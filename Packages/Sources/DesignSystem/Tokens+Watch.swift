@@ -2,9 +2,11 @@
 import SwiftUI
 import UIKit
 
-/// The Watch's type, sized to its boards (2x pictures of a 211 by 257 pt screen) and scaled with
-/// the wrist's text size from there: each is a point size read relative to a text style, so a
-/// larger text size on the Watch grows them all.
+/// The Watch's type, sized to its boards (2x pictures of a 211 by 257 pt screen) except the small
+/// words, raised from the boards' 10 to 12 points to the smallest of Apple's watchOS styles (13,
+/// 14, and 15 points), and scaled with the wrist's text size from there: each is a point size
+/// read relative to a text style, so a larger text size on the Watch grows them all. At each
+/// watch's own default text size the sizes are drawn as written.
 public enum WatchType: CaseIterable, Sendable {
     /// The "++" over the idle and finished pages.
     case mark
@@ -36,15 +38,15 @@ public enum WatchType: CaseIterable, Sendable {
         switch self {
         case .mark: 36
         case .title: 15
-        case .body: 12
-        case .caption, .heading: 10
+        case .body: 15
+        case .caption, .heading: 13
         case .figure: 48
-        case .unit: 11
-        case .label: 11
+        case .unit: 14
+        case .label: 14
         case .key: 17
         case .pairKey: 14
         case .rowName: 14
-        case .rowDetail: 11
+        case .rowDetail: 14
         // The largest "00:00" fits on one line across the SE's 40 mm screen.
         case .time: 40
         }

@@ -39,6 +39,13 @@ enum WatchPage {
     /// How far a first line that runs full width comes down, where the clock comes down to its
     /// row (`clockRoom`), to start under the clock's digits.
     static let underClock: CGFloat = 10
+
+    /// The lines an exercise's name may take on a screen `height` points tall, where the clock
+    /// comes down to its row: two where a second line leaves the figures their full size (the
+    /// 46 mm's 248 points and the 49 mm's 257), else one (the 42 mm's 223).
+    static func nameLines(height: CGFloat, clockRoom: CGFloat) -> Int {
+        clockRoom > 0 && height >= 240 ? 2 : 1
+    }
 }
 
 extension EnvironmentValues {
@@ -46,6 +53,8 @@ extension EnvironmentValues {
     @Entry var watchKeyHeight = WatchPage.keyHeights.upperBound
     /// The room a page's first line leaves for the clock (`WatchPage.clockRoom(cornerRadius:)`).
     @Entry var watchClockRoom: CGFloat = 0
+    /// The lines an exercise's name may take (`WatchPage.nameLines(height:clockRoom:)`).
+    @Entry var watchNameLines = 1
 }
 
 extension View {
@@ -90,9 +99,14 @@ struct WholeScreen<Content: View>: View {
         GeometryReader { proxy in
             let radius = proxy.containerCornerInsets.bottomLeading.height
             let key = WatchPage.key(cornerRadius: radius)
+            let clockRoom = WatchPage.clockRoom(cornerRadius: radius)
             content(proxy.size, key.inset)
                 .environment(\.watchKeyHeight, key.height)
-                .environment(\.watchClockRoom, WatchPage.clockRoom(cornerRadius: radius))
+                .environment(\.watchClockRoom, clockRoom)
+                .environment(
+                    \.watchNameLines,
+                    WatchPage.nameLines(height: proxy.size.height, clockRoom: clockRoom),
+                )
         }
         .ignoresSafeArea()
     }

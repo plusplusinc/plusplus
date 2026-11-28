@@ -27,13 +27,15 @@ struct SetPage: View {
                     .watchShift(cameBy: face.cameBy, leavesBy: face.leavesBy)
                 VStack(alignment: .leading, spacing: 0) {
                     WatchBars(bars: face.bars)
-                        .padding(.top, 7)
+                        .padding(.top, 5)
+                    // Whole, on a second line where one is too narrow: never cut short.
                     Text(face.caption)
                         .ppWatchFont(.caption)
                         .foregroundStyle(Color.pp(.textSecondary))
+                        .fixedSize(horizontal: false, vertical: true)
                         .contentTransition(.opacity)
                         .watchAnimation(WatchMotion.change, value: face.caption)
-                        .padding(.top, 5)
+                        .padding(.top, 4)
                 }
                 .watchPart(.progress)
             }
@@ -67,28 +69,33 @@ struct SetPage: View {
     }
 }
 
-/// The exercise's dot and name. Where the clock comes down to the first line's row (the 49 mm
-/// Ultra), the name starts under the clock, full width, on one line where it fits at full size
-/// and two where it does not, cut short only past two. Where the clock sits above it (the
-/// 40 mm SE), it keeps one line, shrinking and then cut short. Either way the dot centers on the
-/// name's first line, and the header's height holds through an exercise, its name being one.
+/// The exercise's dot and name. Where the clock comes down to the first line's row (the 42, 46,
+/// and 49 mm), the name starts under the clock, full width. On a screen tall enough for a second
+/// line (`WatchPage.nameLines(height:)`, the 46 and 49 mm), it takes one line where it fits at
+/// full size and two where it does not, cut short only past two; elsewhere it keeps one line,
+/// shrinking and then cut short, as it does where the clock sits above it (the 40 mm SE). Either
+/// way the dot centers on the name's first line, the name takes its height whatever the page
+/// offers, and the header's height holds through an exercise, its name being one.
 private struct ExerciseHeader: View {
     let name: String
     let dotColor: Color
     @Environment(\.watchClockRoom) private var clockRoom
+    @Environment(\.watchNameLines) private var nameLines
 
     var body: some View {
-        if clockRoom > 0 {
+        if nameLines > 1 {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 dot
-                title.lineLimit(2)
+                title.lineLimit(nameLines).fixedSize(horizontal: false, vertical: true)
             }
             .underClock()
         } else {
             HStack(spacing: 6) {
                 dot
                 title.lineLimit(1).minimumScaleFactor(0.7)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .underClock()
         }
     }
 
@@ -178,7 +185,7 @@ struct WatchMiddle: View {
     private static let figureGap: CGFloat = 28
     /// Between the digits, cut to their own height (`ppWatchDigits`), and the words over or
     /// under them.
-    private static let wordGap: CGFloat = 7
+    private static let wordGap: CGFloat = 5
 
     private var isDimmed: Bool {
         isWristDown || forcesDim
@@ -209,7 +216,7 @@ struct WatchMiddle: View {
             case let .allLogged(count, detail):
                 VStack(alignment: .leading, spacing: Self.wordGap) {
                     big(count, scale: scale)
-                    small(detail)
+                    wrapping(detail)
                 }
             }
         }
@@ -238,11 +245,24 @@ struct WatchMiddle: View {
             .foregroundStyle(Color.pp(.textSecondary))
             .lineLimit(1)
     }
+
+    /// Words under a figure that may run longer than it, "sets done in 08:03": on two lines
+    /// where one is too narrow, cut short only past two, and never what shrinks the figure to
+    /// fit across.
+    private func wrapping(_ text: String) -> some View {
+        Text(text)
+            .ppWatchFont(.unit)
+            .foregroundStyle(Color.pp(.textSecondary))
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+    }
 }
 
-/// `content` drawn at the largest of a few steps down from its full size that fits the width it
-/// is given, so figures side by side shrink by the same; past the last step, each text shrinks
-/// on its own (`minimumScaleFactor`) rather than be cut short.
+/// `content` drawn at the largest of a few steps down from its full size that fits the room it
+/// is given, wide and high, so figures side by side shrink by the same, and a page whose words
+/// take two lines on a small screen keeps its key in place; past the last step, each text
+/// shrinks on its own (`minimumScaleFactor`) rather than be cut short.
 struct ShrunkToFit<Content: View>: View {
     private static var steps: [CGFloat] {
         [1, 0.92, 0.84, 0.76, 0.68, 0.6]
@@ -251,7 +271,7 @@ struct ShrunkToFit<Content: View>: View {
     @ViewBuilder let content: (CGFloat) -> Content
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
+        ViewThatFits {
             ForEach(Self.steps, id: \.self) { scale in
                 content(scale)
             }

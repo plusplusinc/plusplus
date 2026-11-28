@@ -74,8 +74,8 @@ struct EndChoicePage: View {
 }
 
 /// The right page: the whole workout, scrolled with the crown, opening on the current row. Each
-/// row's detail is one line, its plan as its values read (`WorkoutExercise.value(of:locale:)`),
-/// cut short at its end if it must be.
+/// row's detail is its plan as its values read (`WorkoutExercise.value(of:locale:)`), on a
+/// second line where one is too narrow, as the list scrolls.
 struct ListPage: View {
     let name: String
     let rows: [WatchListRow]
@@ -110,8 +110,7 @@ struct ListPage: View {
                                 Text(row.detail)
                                     .ppWatchFont(.rowDetail)
                                     .foregroundStyle(Color.pp(.textSecondary))
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                         }
                         .id(row.id)
