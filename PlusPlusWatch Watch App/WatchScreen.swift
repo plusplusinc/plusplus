@@ -8,8 +8,9 @@ enum WatchPage {
     static let sideInset: CGFloat = 20
     /// From the screen's top to a page's first line.
     static let topInset: CGFloat = 30
-    /// Under a scrolled list's last row, so it scrolls clear of the page dots.
-    static let listFoot: CGFloat = 30
+    /// From the screen's bottom to the foot of a scrolled list's clear band, above the page
+    /// dots.
+    static let listFoot: CGFloat = 22
     /// A page's key on a screen whose corners have `cornerRadius`: as wide as the page's words,
     /// `sideInset` from the screen's sides and as far from its bottom where its corners follow
     /// the screen's, else just above the page dots (the lowest 8 points), as on the 40 mm SE.

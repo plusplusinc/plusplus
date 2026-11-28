@@ -90,20 +90,33 @@ struct EndChoicePage: View {
     }
 }
 
-/// The right page: the whole workout, scrolled with the crown, opening on the current row. Each
-/// row's detail is its plan as its values read (`WorkoutExercise.value(of:locale:)`), on a
-/// second line where one is too narrow, as the list scrolls.
+/// The right page: the whole workout, scrolled with the crown, opening on the current row in the
+/// middle. Each row's detail is its plan as its values read
+/// (`WorkoutExercise.value(of:locale:)`), on a second line where one is too narrow, as the list
+/// scrolls. Like a wheel, the rows (the workout's name over them, too) are whole only in the
+/// band clear of the clock and the page dots, and shrink and fade as they leave it. The band
+/// starts `WatchPage.topInset` down, and under the clock's line where the clock comes down to it
+/// (`WatchPage.underClock`), so a long name never runs under the clock; it ends
+/// `WatchPage.listFoot` from the bottom. With Reduce Motion, the rows only fade.
 struct ListPage: View {
     let name: String
     let rows: [WatchListRow]
 
     var body: some View {
         WholeScreen { _, _ in
-            rowList
+            ListRows(name: name, rows: rows)
         }
     }
+}
 
-    private var rowList: some View {
+/// The list page's rows, as the screen's corners place them (`WholeScreen`).
+private struct ListRows: View {
+    let name: String
+    let rows: [WatchListRow]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.watchClockRoom) private var clockRoom
+
+    var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 9) {
@@ -111,7 +124,7 @@ struct ListPage: View {
                         .ppWatchFont(.heading)
                         .foregroundStyle(Color.pp(.textPrimary))
                         .lineLimit(1)
-                        .clearOfClock()
+                        .modifier(LeavesTheBand(fadesOnly: reduceMotion))
                     ForEach(rows) { row in
                         HStack(alignment: .firstTextBaseline, spacing: 7) {
                             Circle()
@@ -130,14 +143,18 @@ struct ListPage: View {
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
+                        .modifier(LeavesTheBand(fadesOnly: reduceMotion))
                         .id(row.id)
                     }
                 }
                 .padding(.horizontal, WatchPage.sideInset)
-                .padding(.top, WatchPage.topInset)
-                .padding(.bottom, WatchPage.listFoot)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            // The scroll view is the clear band, its rows drawn past it to the screen's edges,
+            // so a row's scroll transition plays as it leaves the band.
+            .scrollClipDisabled()
+            .padding(.top, WatchPage.topInset + (clockRoom > 0 ? WatchPage.underClock : 0))
+            .padding(.bottom, WatchPage.listFoot)
             .onAppear {
                 if let current = rows.first(where: { $0.dot == .current }) {
                     proxy.scrollTo(current.id, anchor: .center)
@@ -151,6 +168,23 @@ struct ListPage: View {
         case .done: .pp(.done)
         case .current: .pp(.accent)
         case .toDo: .pp(.toDo)
+        }
+    }
+}
+
+/// A list row, or the list's title, shrinking toward its leading edge and fading as it leaves
+/// the list's clear band, as on a wheel: gone by the time a third of it is out, so none of it
+/// reads beside the clock or over the page dots; only fading with Reduce Motion.
+private struct LeavesTheBand: ViewModifier {
+    let fadesOnly: Bool
+
+    func body(content: Content) -> some View {
+        let fadesOnly = fadesOnly
+        return content.scrollTransition(.interactive, axis: .vertical) { effect, phase in
+            let out = min(1, abs(phase.value) * 3)
+            return effect
+                .scaleEffect(fadesOnly ? 1 : 1 - 0.25 * out, anchor: .leading)
+                .opacity(1 - out)
         }
     }
 }
