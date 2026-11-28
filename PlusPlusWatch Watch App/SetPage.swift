@@ -196,10 +196,10 @@ struct WatchMiddle: View {
 
     /// The smallest share of the figure's full size the numbers shrink to, to keep their words
     /// beside them; below it, the words go under.
-    static let besideFloor: CGFloat = 0.85
+    static let besideFloor: CGFloat = 0.7
     /// The sizes tried with the words beside, largest first, down to the floor.
-    private static let besideSteps: [CGFloat] = [1, 0.95, 0.9].filter { $0 > besideFloor }
-        + [besideFloor]
+    private static let besideSteps: [CGFloat] = [1, 0.95, 0.9, 0.85, 0.8, 0.75]
+        .filter { $0 > besideFloor } + [besideFloor]
     /// The figures' ways to draw, in the order tried: words beside at each step, then under.
     private static let fits = besideSteps.map { Fit(isBeside: true, scale: $0) }
         + shrinkSteps.map { Fit(isBeside: false, scale: $0) }
@@ -212,8 +212,9 @@ struct WatchMiddle: View {
     /// Between two figures side by side, words under them.
     private static let figureGap: CGFloat = 28
     /// Between one figure's word and the next figure's number, words beside: plainly wider than
-    /// `besideGap`, so each word reads with its own number.
-    private static let pairGap: CGFloat = 14
+    /// `besideGap`, so each word reads with its own number; it holds as the numbers shrink, as
+    /// the words beside it do.
+    private static let pairGap: CGFloat = 12
     /// Between a number and its word beside it.
     private static let besideGap: CGFloat = 4
     /// Between the digits, cut to their own height (`ppWatchDigits`), and the words over or
@@ -249,7 +250,7 @@ struct WatchMiddle: View {
     /// Each number with its word after it, on the number's baseline; a two-line word's second
     /// line on it, its first above.
     private func beside(_ figures: [PlanFigure], scale: CGFloat) -> some View {
-        HStack(alignment: .lastTextBaseline, spacing: Self.pairGap * scale) {
+        HStack(alignment: .lastTextBaseline, spacing: Self.pairGap) {
             ForEach(figures, id: \.self) { figure in
                 HStack(alignment: .lastTextBaseline, spacing: Self.besideGap * scale) {
                     big(figure.number, scale: scale)

@@ -35,8 +35,13 @@ struct TimePage: View {
             }
         } keys: {
             HStack(spacing: 5) {
-                WatchKey(page.isPaused ? "Continue" : "Pause", isSmall: true, action: pause)
-                WatchKey("End", isSmall: true, action: end)
+                WatchKey(
+                    page.isPaused ? "Continue" : "Pause",
+                    isSmall: true,
+                    part: .leading,
+                    action: pause,
+                )
+                WatchKey("End", isSmall: true, part: .trailing, action: end)
             }
         }
     }
@@ -63,10 +68,22 @@ struct EndChoicePage: View {
         } keys: {
             // Side by side as Skip and +15 are through a rest, of equal widths.
             HStack(spacing: 5) {
-                WatchKey("Discard", isSmall: true, isDestructive: true, action: discard)
-                    .accessibilityLabel("Discard workout")
+                WatchKey(
+                    "Discard",
+                    isSmall: true,
+                    isDestructive: true,
+                    part: offersFinish ? .leading : .whole,
+                    action: discard,
+                )
+                .accessibilityLabel("Discard workout")
                 if offersFinish {
-                    WatchKey("Finish", isPrimary: true, isSmall: true, action: finish)
+                    WatchKey(
+                        "Finish",
+                        isPrimary: true,
+                        isSmall: true,
+                        part: .trailing,
+                        action: finish,
+                    )
                 }
             }
         }

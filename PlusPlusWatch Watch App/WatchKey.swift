@@ -1,11 +1,12 @@
 import DesignSystem
 import SwiftUI
 
-/// A key: a pill, cream for the one primary key, dark otherwise, with the share of a count run
-/// filling it purple from its leading edge. Over the fill its word turns the cream key's dark,
-/// switching where the fill's edge crosses it, as the phone's count key does
-/// (`PrimaryKeyButtonStyle.countKey`). A new word fades in over the old as the key changes
-/// (Pause to Continue), the pill staying.
+/// A key at a page's foot, in the shape the screen's corners give it (`WatchKeyGeometry`), or
+/// one side of that shape split between two keys (`part`): cream for the one primary key, dark
+/// otherwise, with the share of a count run filling it purple from its leading edge. Over the
+/// fill its word turns the cream key's dark, switching where the fill's edge crosses it, as the
+/// phone's count key does (`PrimaryKeyButtonStyle.countKey`). A new word fades in over the old
+/// as the key changes (Pause to Continue), the key staying.
 struct WatchKey: View {
     let title: String
     var fill: Double?
@@ -13,9 +14,10 @@ struct WatchKey: View {
     var isSmall = false
     /// A dark key whose word is red: Discard, beside Finish.
     var isDestructive = false
+    var part = WatchKeyPart.whole
     let action: () -> Void
     /// As the page sets it from the screen's corners (`WatchPage.key(cornerRadius:)`).
-    @Environment(\.watchKeyHeight) private var height
+    @Environment(\.watchKey) private var key
 
     init(
         _ title: LocalizedStringResource,
@@ -23,6 +25,7 @@ struct WatchKey: View {
         isPrimary: Bool = false,
         isSmall: Bool = false,
         isDestructive: Bool = false,
+        part: WatchKeyPart = .whole,
         action: @escaping () -> Void,
     ) {
         self.title = String(localized: title)
@@ -30,6 +33,7 @@ struct WatchKey: View {
         self.isPrimary = isPrimary
         self.isSmall = isSmall
         self.isDestructive = isDestructive
+        self.part = part
         self.action = action
     }
 
@@ -41,21 +45,25 @@ struct WatchKey: View {
                 isPrimary: isPrimary,
                 isSmall: isSmall,
                 isDestructive: isDestructive,
+                part: part,
             )
-            .contentShape(Capsule())
+            .contentShape(key.shape(part))
         }
         .buttonStyle(.plain)
-        .frame(height: height)
+        .frame(height: key.height)
     }
 }
 
-/// A key's face (`WatchKey`), drawn to fill the frame it is given.
+/// A key's face (`WatchKey`), drawn to fill the frame it is given in the key's shape, or its
+/// `part` of it.
 struct KeyFace: View {
     let title: String
     var fill: Double?
     var isPrimary = false
     var isSmall = false
     var isDestructive = false
+    var part = WatchKeyPart.whole
+    @Environment(\.watchKey) private var key
     @Environment(\.isLuminanceReduced) private var isWristDown
     @Environment(\.forcesDim) private var forcesDim
 
@@ -75,14 +83,14 @@ struct KeyFace: View {
             .background {
                 if isDimmed {
                     // Wrist down: an outline, with no fill and no purple.
-                    Capsule().strokeBorder(Color.pp(.borderStrong), lineWidth: 1.5)
+                    key.shape(part).strokeBorder(Color.pp(.borderStrong), lineWidth: 1.5)
                 } else {
-                    Capsule().fill(Color.pp(isPrimary ? .primaryKey : .surface))
+                    key.shape(part).fill(Color.pp(isPrimary ? .primaryKey : .surface))
                 }
                 if let fill, !isDimmed {
                     filled(fill)
                         .foregroundStyle(Color.pp(.done))
-                        .clipShape(Capsule())
+                        .clipShape(key.shape(part))
                 }
             }
             .watchAnimation(WatchMotion.change, value: isPrimary)

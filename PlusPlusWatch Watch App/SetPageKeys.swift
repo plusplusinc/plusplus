@@ -2,13 +2,14 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// The set page's key, which changes shape rather than swapping: one pill keeps its place
+/// The set page's key, which changes shape rather than swapping: one key keeps its place
 /// through every key, its word and fill changing inside it; through a rest it narrows to Skip as
-/// +15 grows out beside it, and back. Through "Start in" it is gone, its room kept.
+/// +15 grows out beside it, the two splitting the one key's outline (`WatchKeyPart`), and back.
+/// Through "Start in" it is gone, its room kept.
 struct SetPageKeys: View {
     let key: WatchFace.Key?
     let tap: (SetPageTap) -> Void
-    @Environment(\.watchKeyHeight) private var height
+    @Environment(\.watchKey) private var geometry
 
     /// Between Skip and +15.
     private static let gap: CGFloat = 5
@@ -21,8 +22,14 @@ struct SetPageKeys: View {
             let extend = isPair ? (width - Self.gap) * Self.extendShare : 0
             ZStack(alignment: .leading) {
                 Button { tap(mainTap) } label: {
-                    KeyFace(title: title, fill: fill, isPrimary: isPrimary, isSmall: isPair)
-                        .contentShape(Capsule())
+                    KeyFace(
+                        title: title,
+                        fill: fill,
+                        isPrimary: isPrimary,
+                        isSmall: isPair,
+                        part: isPair ? .leading : .whole,
+                    )
+                    .contentShape(geometry.shape(isPair ? .leading : .whole))
                 }
                 .buttonStyle(.plain)
                 .frame(width: isPair ? width - Self.gap - extend : width)
@@ -30,8 +37,8 @@ struct SetPageKeys: View {
                 .allowsHitTesting(key != nil)
                 .accessibilityHidden(key == nil)
                 Button { tap(.extendRest) } label: {
-                    KeyFace(title: "+15", isSmall: true)
-                        .contentShape(Capsule())
+                    KeyFace(title: "+15", isSmall: true, part: .trailing)
+                        .contentShape(geometry.shape(.trailing))
                 }
                 .buttonStyle(.plain)
                 .frame(width: max(extend, 1))
@@ -42,10 +49,10 @@ struct SetPageKeys: View {
             }
             .watchAnimation(WatchMotion.change, value: shape)
         }
-        .frame(height: height)
+        .frame(height: geometry.height)
     }
 
-    /// The row's shape, which its pills move between: one key, Skip and +15, or none.
+    /// The row's shape, which its keys move between: one key, Skip and +15, or none.
     private enum Shape: Equatable {
         case one
         case pair
