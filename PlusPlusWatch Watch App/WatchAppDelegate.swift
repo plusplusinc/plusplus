@@ -59,7 +59,7 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
         case .setLogged: device.play(.click)
         case .restEnded: device.play(.notification)
         case .startInEnded: device.play(.start)
-        case .setRanOut: device.play(.success)
+        case .setRanOut: device.play(.stop)
         case .finished:
             device.play(.click)
             Task { @MainActor in

@@ -38,6 +38,10 @@ public final class WatchWorkout {
     /// The set a count is due on, and when it came up: the Watch waits `countGrace` for the
     /// phone's own count before beginning one.
     private var dueSince: (set: PlannedSet, at: Date)?
+    /// The clock of the last count's 0:00 played (`chime(_:at:)`), so it plays once.
+    private var chimed: Double?
+    /// When the clock next wakes: the next change, or a count's 0:00.
+    private(set) var wake: Date?
 
     /// How long the Watch waits for the phone to begin a set's "Start in", which it does as its
     /// screen lands on the set, before beginning it itself.
@@ -162,8 +166,17 @@ public final class WatchWorkout {
 
     private func reschedule() {
         clock?.cancel()
-        guard let live, let next = live.nextChange(after: now()) else { return }
-        let wait = max(0, next.timeIntervalSince(now()))
+        guard let live else {
+            wake = nil
+            return
+        }
+        let date = now()
+        let zero = live.countZero(at: date).flatMap { zero in
+            zero.clock == chimed ? nil : live.workoutSession.date(ofClock: zero.clock)
+        }
+        wake = [live.nextChange(after: date), zero].compactMap(\.self).min()
+        guard let wake else { return }
+        let wait = max(0, wake.timeIntervalSince(date))
         clock = Task { [weak self] in
             try? await Task.sleep(for: .seconds(wait))
             guard !Task.isCancelled else { return }
@@ -171,11 +184,27 @@ public final class WatchWorkout {
         }
     }
 
+    /// Plays a count's end as it reads 0:00 (`LiveWorkout.countZero(at:)`), once; true if it
+    /// did. A millisecond's slack, as the clock read back from the date the wake was set for
+    /// can come out a hair under the 0:00 it was set from.
+    private func chime(_ live: LiveWorkout, at date: Date) -> Bool {
+        guard let zero = live.countZero(at: date), zero.clock != chimed,
+              live.workoutSession.clock(at: date) >= zero.clock - 0.001
+        else { return false }
+        chimed = zero.clock
+        haptic(zero.haptic)
+        return true
+    }
+
     /// The moment the situation changes by itself: a rest or a "Start in" over, a timed set run
-    /// out, or a count due.
-    private func tick() {
+    /// out, or a count due; or a count reading 0:00.
+    func tick() {
         guard let live else { return }
         let date = now()
+        if chime(live, at: date) {
+            reschedule()
+            return
+        }
         let situation = live.situation(at: date)
         if case let .comingUp(set) = situation, !isAlone, isPhoneInReach {
             if dueSince?.set != set {
@@ -209,7 +238,12 @@ public final class WatchWorkout {
         {
             linked.act(.log(logged.planned), at: date)
             haptic(.setRanOut)
+        } else if let zero = live.countZero(at: date.addingTimeInterval(-0.05)),
+                  zero.clock == chimed
+        {
+            // Played as it read 0:00.
         } else {
+            // A skipped rest moving on, or a 0:00 the clock slept through.
             switch before {
             case .resting: haptic(.restEnded)
             case .countingIn: haptic(.startInEnded)
@@ -222,9 +256,11 @@ public final class WatchWorkout {
         self.linked = linked
         changed()
     }
+}
 
-    // MARK: The link
+// MARK: The link
 
+extension WatchWorkout {
     private func handle(_ event: MirrorEvent) {
         switch event {
         case .connected:
@@ -308,6 +344,22 @@ public final class WatchWorkout {
                 sendHeld()
             }
             self?.retrying = nil
+        }
+    }
+}
+
+extension LiveWorkout {
+    /// The clock at which the count on screen reads 0:00 at `date`, and what the wrist plays
+    /// then: a rest run out, or a "Start in" over. Either holds 0:00 a second
+    /// (`LiveWorkout.restHold`, `startInHold`) before the screen moves on, and played at the
+    /// move, the haptic came a second after the 0:00 it marks. Nil for a skipped rest, which
+    /// never reads 0:00, and while paused.
+    func countZero(at date: Date) -> (clock: Double, haptic: WatchHaptic)? {
+        guard !workoutSession.isPaused else { return nil }
+        return switch situation(at: date) {
+        case let .resting(rest) where rest.skippedAt == nil: (rest.endClock, .restEnded)
+        case let .countingIn(count): (count.startClock - Self.startInHold, .startInEnded)
+        default: nil
         }
     }
 }
