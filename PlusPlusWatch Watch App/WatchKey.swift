@@ -88,20 +88,17 @@ struct KeyFace: View {
             .watchAnimation(WatchMotion.change, value: isPrimary)
     }
 
-    /// The word, a new one fading in over the old on the key's change.
+    /// The word, swapped in place on the key's change: the old one gone before the new one
+    /// shows, so the two never overlap.
     private func word(in color: Color) -> some View {
-        ZStack {
-            Text(LocalizedStringKey(title))
-                .ppWatchFont(isSmall ? .pairKey : .key)
-                .foregroundStyle(color)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .padding(.horizontal, 8)
-                .id(title)
-                .transition(.opacity)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .watchAnimation(WatchMotion.change, value: title)
+        Text(verbatim: title)
+            .ppWatchFont(isSmall ? .pairKey : .key)
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 8)
+            .watchSwap(on: title, alignment: .center, rises: false)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// The share `fill` of the key, from its leading edge.

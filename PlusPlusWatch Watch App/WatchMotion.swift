@@ -53,27 +53,34 @@ extension View {
 
     /// A new view in the slot each time `key` changes, swapped as the phone swaps its figures
     /// and a rest (`SetMotion.restSwap`): the old one going over the swap's first part, the new
-    /// one coming over the rest, in one stack so neither moves the other.
-    func watchSwap(on key: some Hashable, alignment: Alignment = .leading) -> some View {
-        ZStack(alignment: alignment) {
-            id(key).transition(.asymmetric(
-                insertion: .modifier(
-                    active: SlotSwap(swap: 0, isComing: true),
-                    identity: SlotSwap(swap: 1, isComing: true),
-                ),
-                removal: .modifier(
-                    active: SlotSwap(swap: 1, isComing: false),
-                    identity: SlotSwap(swap: 0, isComing: false),
-                ),
-            ))
+    /// one coming over the rest, in one stack so neither moves the other. With `rises` off,
+    /// they fade in place: a key's word.
+    func watchSwap(
+        on key: some Hashable,
+        alignment: Alignment = .leading,
+        rises: Bool = true,
+    ) -> some View {
+        let swap = AnyTransition.asymmetric(
+            insertion: .modifier(
+                active: SlotSwap(swap: 0, isComing: true, rises: rises),
+                identity: SlotSwap(swap: 1, isComing: true, rises: rises),
+            ),
+            removal: .modifier(
+                active: SlotSwap(swap: 1, isComing: false, rises: rises),
+                identity: SlotSwap(swap: 0, isComing: false, rises: rises),
+            ),
+        )
+        return ZStack(alignment: alignment) {
+            id(key).transition(swap)
         }
         .watchAnimation(SetMotion.restSwap, value: key)
     }
 
-    /// The exercise's parts, a new set of them each time `exercise` changes, moving as the
-    /// phone's do between exercises: the old ones leaving, the new ones arriving
-    /// (`watchPart(_:)`, `watchShift(cameBy:leavesBy:)`), in one stack so neither moves the
-    /// other.
+    /// The page, a new one each time `exercise` changes, its parts moving as the phone's do
+    /// between exercises: the old ones leaving, the new ones arriving (`watchPart(_:)`,
+    /// `watchShift(cameBy:leavesBy:)`), the two pages in one stack so neither moves the other.
+    /// Set on the whole page: set on each of its header, middle, and key, only the header moved,
+    /// the other two changing at once.
     func watchMove(on exercise: some Hashable, alignment: Alignment = .leading) -> some View {
         ZStack(alignment: alignment) {
             id(exercise).transition(MoveTransition())
@@ -132,6 +139,7 @@ private struct FinishArrival: ViewModifier {
 private struct SlotSwap: ViewModifier, Animatable {
     var swap: CGFloat
     let isComing: Bool
+    let rises: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var animatableData: CGFloat {
@@ -147,7 +155,7 @@ private struct SlotSwap: ViewModifier, Animatable {
         // Going, it drops as it fades; coming, it rises into place.
         content
             .opacity(shown)
-            .offset(y: reduceMotion ? 0 : (1 - shown) * SetMotion.arriveRise)
+            .offset(y: reduceMotion || !rises ? 0 : (1 - shown) * SetMotion.arriveRise)
     }
 }
 

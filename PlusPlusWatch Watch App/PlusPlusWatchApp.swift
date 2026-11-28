@@ -75,6 +75,12 @@ struct WatchRoot: View {
 
 /// The workout's three pages, swiped between: its time, the set, and the whole workout. Read
 /// each second of its clock, or once at `frozenAt`.
+///
+/// Wrist up, the second comes from a task (`keepTime()`), so a change it brings (a rest run out,
+/// "Start in" over) is an ordinary update, which plays the pages' swaps and moves: a
+/// `TimelineView`'s redraw disables the animations of views it inserts and removes. Wrist down,
+/// where nothing moves, a `TimelineView` draws it, as the system needs to update the screen
+/// then.
 struct WorkoutPages: View {
     enum Page: String {
         case time
@@ -89,14 +95,35 @@ struct WorkoutPages: View {
     /// Draws wrist down whatever the wrist does: a screenshot's `-watchDim`.
     var forcesDim = false
     let act: (WorkoutAction) -> Void
+    /// The last second of the workout's clock, wrist up.
+    @State private var second = Date.now
+    @Environment(\.isLuminanceReduced) private var isWristDown
 
     var body: some View {
         if let frozenAt {
             pages(at: frozenAt)
-        } else {
+        } else if isWristDown || forcesDim {
             TimelineView(.periodic(from: live.workoutSession.clockStart, by: 1)) { context in
                 pages(at: context.date)
             }
+        } else {
+            pages(at: second)
+                .task(id: live.workoutSession.clockStart) { await keepTime() }
+        }
+    }
+
+    /// Sets `second` to now, drawn settled, then to each whole second of the clock as it comes.
+    private func keepTime() async {
+        var settled = Transaction()
+        settled.disablesAnimations = true
+        withTransaction(settled) { second = .now }
+        let start = live.workoutSession.clockStart
+        while !Task.isCancelled {
+            let next = start
+                .addingTimeInterval(Date.now.timeIntervalSince(start).rounded(.down) + 1)
+            try? await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow)))
+            guard !Task.isCancelled else { return }
+            second = next
         }
     }
 

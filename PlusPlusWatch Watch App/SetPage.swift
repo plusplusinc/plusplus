@@ -48,17 +48,15 @@ struct SetPage: View {
                 }
                 .watchPart(.progress)
             }
-            .watchMove(on: face.exercise, alignment: .topLeading)
         } middle: {
             WatchMiddle(middle: face.middle, isQuiet: face.isQuiet, countLeft: face.countLeft)
                 .watchSwap(on: MiddleKind(face.middle))
                 .watchPart(.figures)
-                .watchMove(on: face.exercise)
         } keys: {
             SetPageKeys(key: face.key, tap: tap)
                 .watchPart(.equipment)
-                .watchMove(on: face.exercise, alignment: .center)
         }
+        .watchMove(on: face.exercise, alignment: .topLeading)
     }
 
     private var dotColor: Color {
