@@ -10,6 +10,8 @@
 		000000000000000000000019 /* WorkoutStore in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000018 /* WorkoutStore */; };
 		00000000000000000000001C /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = 00000000000000000000001B /* DesignSystem */; };
 		8B5FFCC830BA98E200E3D583 /* PlusPlusWatch Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 8B5FFCBE30BA98E200E3D583 /* PlusPlusWatch Watch App.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		8B9CCB2830BB01DB009DBD08 /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = 8B9CCB2730BB01DB009DBD08 /* DesignSystem */; };
+		8B9CCB2A30BB01E9009DBD08 /* WorkoutStore in Frameworks */ = {isa = PBXBuildFile; productRef = 8B9CCB2930BB01E9009DBD08 /* WorkoutStore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -44,6 +46,7 @@
 		000000000000000000000024 /* Packages */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = Packages; sourceTree = "<group>"; };
 		8B5FFCBE30BA98E200E3D583 /* PlusPlusWatch Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "PlusPlusWatch Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		8B7F246130770B2700389AC8 /* PlusPlusUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PlusPlusUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		8B9CCB2530BB01CE009DBD08 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = Platforms/WatchOS.platform/Developer/SDKs/WatchOS27.2.sdk/System/Library/Frameworks/AVFoundation.framework; sourceTree = DEVELOPER_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -66,6 +69,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8B9CCB2A30BB01E9009DBD08 /* WorkoutStore in Frameworks */,
+				8B9CCB2830BB01DB009DBD08 /* DesignSystem in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -87,6 +92,7 @@
 				000000000000000000000004 /* Config */,
 				8B7F246230770B2700389AC8 /* PlusPlusUITests */,
 				8B5FFCBF30BA98E200E3D583 /* PlusPlusWatch Watch App */,
+				8B9CCB2430BB01CE009DBD08 /* Frameworks */,
 				000000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -109,6 +115,14 @@
 				000000000000000000000009 /* Release.xcconfig */,
 			);
 			path = Config;
+			sourceTree = "<group>";
+		};
+		8B9CCB2430BB01CE009DBD08 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				8B9CCB2530BB01CE009DBD08 /* AVFoundation.framework */,
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -157,6 +171,8 @@
 			);
 			name = "PlusPlusWatch Watch App";
 			packageProductDependencies = (
+				8B9CCB2730BB01DB009DBD08 /* DesignSystem */,
+				8B9CCB2930BB01E9009DBD08 /* WorkoutStore */,
 			);
 			productName = "PlusPlusWatch Watch App";
 			productReference = 8B5FFCBE30BA98E200E3D583 /* PlusPlusWatch Watch App.app */;
@@ -404,6 +420,16 @@
 		00000000000000000000001B /* DesignSystem */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = DesignSystem;
+		};
+		8B9CCB2730BB01DB009DBD08 /* DesignSystem */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 000000000000000000000014 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = DesignSystem;
+		};
+		8B9CCB2930BB01E9009DBD08 /* WorkoutStore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 000000000000000000000014 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = WorkoutStore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
