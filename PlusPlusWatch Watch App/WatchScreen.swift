@@ -38,6 +38,8 @@ enum WatchPage {
 }
 
 extension EnvironmentValues {
+    /// The screen's corner radius, read at the app's root (`readsScreenCorners()`).
+    @Entry var watchCornerRadius: CGFloat = 0
     /// The size and corners a page gives its keys (`WatchPage.key(cornerRadius:)`).
     @Entry var watchKey = WatchPage.key(cornerRadius: 57)
     /// The room a page's first line leaves for the clock (`WatchPage.clockRoom(cornerRadius:)`).
@@ -78,15 +80,15 @@ private struct UnderClock: ViewModifier {
 }
 
 /// The whole screen, edge to edge, with what its corners give a page: its keys' shape and its
-/// first line's room for the clock. The corner radius is the one the system gives the page's
-/// container (`GeometryProxy.containerCornerInsets`): 57 points on the 49 mm Ultra, 28 on the
-/// 40 mm SE.
+/// first line's room for the clock. The corner radius is the screen's, read at the app's root
+/// (`readsScreenCorners()`): 57 points on the 49 mm Ultra, 28 on the 40 mm SE.
 struct WholeScreen<Content: View>: View {
     @ViewBuilder let content: (_ size: CGSize, _ key: WatchKeyGeometry) -> Content
 
+    @Environment(\.watchCornerRadius) private var radius
+
     var body: some View {
         GeometryReader { proxy in
-            let radius = proxy.containerCornerInsets.bottomLeading.height
             let key = WatchPage.key(cornerRadius: radius)
             let clockRoom = WatchPage.clockRoom(cornerRadius: radius)
             content(proxy.size, key)
@@ -98,6 +100,38 @@ struct WholeScreen<Content: View>: View {
                 )
         }
         .ignoresSafeArea()
+    }
+}
+
+extension View {
+    /// Reads the screen's corner radius once, here, where the container is the whole screen,
+    /// for the pages under it (`WholeScreen`). A page inside the paged `TabView` cannot read it
+    /// itself: its container's corners follow the page as it moves, so a page swiped away and
+    /// back can be left with the reading it took off to one side, where its leading corners met
+    /// no screen corner at all (0 points).
+    func readsScreenCorners() -> some View {
+        modifier(ScreenCorners())
+    }
+}
+
+private struct ScreenCorners: ViewModifier {
+    @State private var radius: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.watchCornerRadius, radius)
+            .background {
+                // Edge to edge, as the pages are: inside the safe area the corners read smaller.
+                GeometryReader { _ in
+                    Color.clear
+                        .onGeometryChange(for: CGFloat.self) { proxy in
+                            proxy.containerCornerInsets.bottomLeading.height
+                        } action: { radius in
+                            self.radius = radius
+                        }
+                }
+                .ignoresSafeArea()
+            }
     }
 }
 

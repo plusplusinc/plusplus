@@ -355,6 +355,7 @@ struct ShrunkToFit<Content: View>: View {
     let (live, now) = WatchFixture.set.live
     if let face = live.watchFace(at: now) {
         SetPage(face: face) { _ in }
+            .readsScreenCorners()
             .preferredColorScheme(.dark)
     }
 }

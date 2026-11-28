@@ -12,6 +12,7 @@ struct PlusPlusWatchApp: App {
     var body: some Scene {
         WindowGroup {
             WatchRoot(workout: delegate.workout)
+                .readsScreenCorners()
                 .preferredColorScheme(.dark)
         }
     }
