@@ -23,3 +23,8 @@ CODE_SIGN_ENTITLEMENTS[sdk=watch*] = Config/PlusPlus.entitlements
 INFOPLIST_FILE[sdk=watch*] = Config/Watch-Info.plist
 INFOPLIST_KEY_WKApplication[sdk=watch*] = YES
 INFOPLIST_KEY_WKCompanionAppBundleIdentifier[sdk=watch*] = com.plusplusinc.plusplus
+
+// The Watch's own asset catalog has the accent its system controls take.
+ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME[sdk=watch*] = AccentColor
+// The Watch app's files have previews (SetPage, IdlePage).
+ENABLE_PREVIEWS[sdk=watch*] = YES

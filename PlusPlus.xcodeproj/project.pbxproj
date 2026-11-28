@@ -46,7 +46,6 @@
 		000000000000000000000024 /* Packages */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = Packages; sourceTree = "<group>"; };
 		8B5FFCBE30BA98E200E3D583 /* PlusPlusWatch Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "PlusPlusWatch Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		8B7F246130770B2700389AC8 /* PlusPlusUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PlusPlusUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		8B9CCB2530BB01CE009DBD08 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = Platforms/WatchOS.platform/Developer/SDKs/WatchOS27.2.sdk/System/Library/Frameworks/AVFoundation.framework; sourceTree = DEVELOPER_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -92,7 +91,6 @@
 				000000000000000000000004 /* Config */,
 				8B7F246230770B2700389AC8 /* PlusPlusUITests */,
 				8B5FFCBF30BA98E200E3D583 /* PlusPlusWatch Watch App */,
-				8B9CCB2430BB01CE009DBD08 /* Frameworks */,
 				000000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -115,14 +113,6 @@
 				000000000000000000000009 /* Release.xcconfig */,
 			);
 			path = Config;
-			sourceTree = "<group>";
-		};
-		8B9CCB2430BB01CE009DBD08 /* Frameworks */ = {
-			isa = PBXGroup;
-			children = (
-				8B9CCB2530BB01CE009DBD08 /* AVFoundation.framework */,
-			);
-			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
