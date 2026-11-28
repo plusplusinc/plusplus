@@ -63,10 +63,10 @@ public struct WirePlan: Codable, Equatable, Sendable {
                     sets: row.sets,
                     target: row.target.target,
                     weight: row.weight?.weight,
-                    rest: .byHand(row.rest),
+                    rest: .byHand(seconds: row.rest),
                 ),
                 supersetID: row.supersetID,
-                roundRest: row.roundRest.map(Rest.byHand) ?? .neverSet,
+                roundRest: row.roundRest.map { Rest.byHand(seconds: $0) } ?? .neverSet,
             )
         })
     }

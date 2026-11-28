@@ -109,7 +109,7 @@ public enum WatchFixture: String, CaseIterable, Sendable {
                 sets: sets,
                 target: .reps(8),
                 weight: Weight(30, .pounds),
-                rest: .byHand(rest),
+                rest: .byHand(seconds: rest),
             ),
         )
     }
@@ -119,15 +119,15 @@ public enum WatchFixture: String, CaseIterable, Sendable {
         return [
             WorkoutExercise(
                 exercise: exercise("push-up"),
-                plan: ExercisePlan(sets: sets, target: .reps(12), rest: .byHand(0)),
+                plan: ExercisePlan(sets: sets, target: .reps(12), rest: .byHand(seconds: 0)),
                 supersetID: group,
-                roundRest: .byHand(30),
+                roundRest: .byHand(seconds: 30),
             ),
             WorkoutExercise(
                 exercise: exercise("pull-up"),
-                plan: ExercisePlan(sets: sets, target: .reps(6), rest: .byHand(0)),
+                plan: ExercisePlan(sets: sets, target: .reps(6), rest: .byHand(seconds: 0)),
                 supersetID: group,
-                roundRest: .byHand(30),
+                roundRest: .byHand(seconds: 30),
             ),
         ]
     }
@@ -141,7 +141,12 @@ public enum WatchFixture: String, CaseIterable, Sendable {
     ) -> WorkoutExercise {
         WorkoutExercise(
             exercise: exercise(id),
-            plan: ExercisePlan(sets: sets, target: target, weight: weight, rest: .byHand(rest)),
+            plan: ExercisePlan(
+                sets: sets,
+                target: target,
+                weight: weight,
+                rest: .byHand(seconds: rest),
+            ),
         )
     }
 
