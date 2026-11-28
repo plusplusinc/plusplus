@@ -1,4 +1,3 @@
-#if canImport(Session)
 import DesignSystem
 import SwiftUI
 
@@ -28,4 +27,3 @@ struct IdlePage: View {
     IdlePage()
         .preferredColorScheme(.dark)
 }
-#endif

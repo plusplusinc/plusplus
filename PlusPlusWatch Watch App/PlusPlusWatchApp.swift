@@ -1,4 +1,3 @@
-#if canImport(Session)
 import Session
 import SwiftUI
 import WorkoutStore
@@ -162,4 +161,3 @@ extension SetPageTap {
         }
     }
 }
-#endif

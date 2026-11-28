@@ -1,4 +1,3 @@
-#if canImport(Session)
 import Foundation
 import WorkoutStore
 
@@ -33,4 +32,3 @@ struct WatchLaunchOptions {
     }
     #endif
 }
-#endif

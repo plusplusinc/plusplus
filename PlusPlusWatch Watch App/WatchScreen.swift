@@ -1,4 +1,3 @@
-#if canImport(Session)
 import SwiftUI
 
 /// What every page of the Watch app shares: how far its words and its key stand from the
@@ -111,4 +110,3 @@ extension WatchScreen where Middle == EmptyView {
         self.init(top: top, middle: { EmptyView() }, keys: keys)
     }
 }
-#endif

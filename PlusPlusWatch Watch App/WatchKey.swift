@@ -1,4 +1,3 @@
-#if canImport(Session)
 import DesignSystem
 import SwiftUI
 
@@ -124,4 +123,3 @@ struct KeyFace: View {
         return .pp(isPrimary ? .onPrimaryKey : .textPrimary)
     }
 }
-#endif

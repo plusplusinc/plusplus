@@ -1,4 +1,3 @@
-#if canImport(Session)
 import DesignSystem
 import SwiftUI
 import WorkoutStore
@@ -227,4 +226,3 @@ private struct WatchAnimation<Value: Equatable>: ViewModifier {
             .animation(isStill ? nil : animation, value: value)
     }
 }
-#endif

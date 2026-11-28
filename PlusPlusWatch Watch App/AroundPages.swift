@@ -1,4 +1,3 @@
-#if canImport(Session)
 import DesignSystem
 import SwiftUI
 import WorkoutStore
@@ -185,4 +184,3 @@ struct FinishedPage: View {
         }
     }
 }
-#endif

@@ -1,4 +1,3 @@
-#if canImport(Session)
 import DesignSystem
 import Foundation
 import Health
@@ -74,4 +73,3 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
 extension Logger {
     static let watchApp = Logger(subsystem: "com.plusplusinc.plusplus", category: "watch-app")
 }
-#endif

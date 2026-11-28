@@ -1,4 +1,3 @@
-#if canImport(Session)
 import DesignSystem
 import SwiftUI
 import WorkoutStore
@@ -223,4 +222,3 @@ struct ShrunkToFit<Content: View>: View {
             .preferredColorScheme(.dark)
     }
 }
-#endif

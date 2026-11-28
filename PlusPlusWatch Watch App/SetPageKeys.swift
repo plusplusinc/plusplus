@@ -1,4 +1,3 @@
-#if canImport(Session)
 import DesignSystem
 import SwiftUI
 import WorkoutStore
@@ -100,4 +99,3 @@ struct SetPageKeys: View {
         }
     }
 }
-#endif
