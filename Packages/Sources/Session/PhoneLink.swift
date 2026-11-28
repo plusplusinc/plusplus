@@ -95,6 +95,10 @@ public final class PhoneLink {
         case .ended:
             isConnected = false
             hello?.cancel()
+        case .paused, .resumed:
+            // The Watch turns a pause of its session into the workout's own, which reaches
+            // the phone as the Watch's action.
+            break
         }
     }
 

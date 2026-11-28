@@ -1,5 +1,6 @@
 import Foundation
 import Health
+import Synchronization
 import Testing
 @testable import Session
 @testable import WorkoutStore
@@ -135,6 +136,137 @@ struct WatchWorkoutTests {
             now: { start + 11 },
         )
         #expect(relaunched.live?.workoutSession.sets.count == 1)
+    }
+
+    /// A workout session that pauses and runs again as a real one does: each change it makes
+    /// comes back as an event, as `HKWorkoutSessionDelegate` reports it; a call that changes
+    /// nothing reports nothing. With `holdsReports`, the reports wait for `release()`.
+    final nonisolated class FakeSession: Sendable {
+        let calls = Mutex<[String]>([])
+        let isPaused = Mutex(false)
+        let held = Mutex<[MirrorEvent]?>(nil)
+        let events: AsyncStream<MirrorEvent>
+        let system: AsyncStream<MirrorEvent>.Continuation
+
+        init(holdsReports: Bool = false) {
+            (events, system) = AsyncStream.makeStream(of: MirrorEvent.self)
+            if holdsReports {
+                held.withLock { $0 = [] }
+            }
+        }
+
+        func release() {
+            let reports = held.withLock { held in
+                defer { held = nil }
+                return held ?? []
+            }
+            for report in reports {
+                system.yield(report)
+            }
+        }
+
+        var mirror: WorkoutMirror {
+            WorkoutMirror(
+                events: events,
+                pause: { self.set(paused: true, call: "pause") },
+                resume: { self.set(paused: false, call: "resume") },
+                send: { _ in },
+            )
+        }
+
+        /// The system's own button, the Smart Stack card's.
+        func pressCard(paused: Bool) {
+            set(paused: paused, call: "card")
+        }
+
+        @discardableResult
+        private func set(paused: Bool, call: String) -> Bool {
+            calls.withLock { $0.append(call) }
+            let changed = isPaused.withLock { isPaused in
+                defer { isPaused = paused }
+                return isPaused != paused
+            }
+            guard changed else { return false }
+            let report: MirrorEvent = paused ? .paused : .resumed
+            let isHeld = held.withLock { held in
+                held?.append(report)
+                return held != nil
+            }
+            if !isHeld {
+                system.yield(report)
+            }
+            return true
+        }
+    }
+
+    /// A Watch linked to the phone, on `fake`, its workout on its first set.
+    static func linkedWatch(_ fake: FakeSession) throws -> WatchWorkout {
+        let linked = LinkedWorkout(alone: WatchFixture.benchWorkout, startedAt: WatchFixture.start)
+        let watch = try WatchWorkout(
+            mirror: fake.mirror,
+            saved: JSONEncoder().encode(linked),
+            write: { _ in },
+            haptic: { _ in },
+            now: { WatchFixture.start + 10 },
+        )
+        watch.listen()
+        return watch
+    }
+
+    /// Waits up to two seconds for `condition`.
+    private func eventually(_ condition: () -> Bool) async -> Bool {
+        let start = ContinuousClock.now
+        while !condition() {
+            guard ContinuousClock.now - start < .seconds(2) else { return false }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        return true
+    }
+
+    @Test("The Smart Stack card's pause and play pause and continue the workout, once each")
+    func cardPausesWorkout() async throws {
+        let fake = FakeSession()
+        let watch = try Self.linkedWatch(fake)
+        fake.pressCard(paused: true)
+        #expect(await eventually { watch.live?.workoutSession.isPaused == true })
+        fake.pressCard(paused: false)
+        #expect(await eventually { watch.live?.workoutSession.isPaused == false })
+        try? await Task.sleep(for: .milliseconds(100))
+        // The workout followed; it never called back into the session, which was already there.
+        #expect(fake.calls.withLock { $0 } == ["card", "card"])
+        #expect(watch.live?.workoutSession.pauses.count == 1)
+    }
+
+    @Test("The app's Pause and Continue pause and run the workout session, with no echo")
+    func appPausesSession() async throws {
+        let fake = FakeSession()
+        let watch = try Self.linkedWatch(fake)
+        watch.tap(.pause)
+        #expect(await eventually { fake.isPaused.withLock { $0 } })
+        watch.tap(.resume)
+        #expect(await eventually { !fake.isPaused.withLock { $0 } })
+        try? await Task.sleep(for: .milliseconds(100))
+        // The session's own reports found the workout already there. Its report of Pause may
+        // come after Continue, which then asks to run again: never to pause again.
+        let calls = fake.calls.withLock { $0 }
+        #expect(calls.prefix(2) == ["pause", "resume"])
+        #expect(calls.dropFirst(2).allSatisfy { $0 == "resume" })
+        #expect(watch.live?.workoutSession.pauses.count == 1)
+        #expect(watch.live?.workoutSession.isPaused == false)
+    }
+
+    @Test("The session's report of Pause, come after Continue, leaves the workout going")
+    func lateEchoLeavesWorkoutGoing() async throws {
+        let fake = FakeSession(holdsReports: true)
+        let watch = try Self.linkedWatch(fake)
+        watch.tap(.pause)
+        watch.tap(.resume)
+        #expect(await eventually { fake.calls.withLock { $0 } == ["pause", "resume"] })
+        fake.release()
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(watch.live?.workoutSession.isPaused == false)
+        #expect(watch.live?.workoutSession.pauses.count == 1)
+        #expect(!fake.isPaused.withLock { $0 })
     }
 
     @Test("Finish on the wrist shows the finished page's numbers")

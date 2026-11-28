@@ -25,6 +25,8 @@ extension WorkoutMirror {
             begin: { try await link.begin() },
             end: { await link.end() },
             recover: { await link.recover() },
+            pause: { await link.pause() },
+            resume: { await link.resume() },
             send: { try await link.send($0) },
         )
     }()
@@ -64,6 +66,26 @@ private actor MirrorLink {
     func send(_ data: Data) async throws {
         guard let session else { throw MirrorError.noSession }
         try await session.sendToRemoteWorkoutSession(data: data)
+    }
+
+    func pause() -> Bool {
+        #if os(watchOS)
+        guard let session, session.state == .running else { return false }
+        session.pause()
+        return true
+        #else
+        return false
+        #endif
+    }
+
+    func resume() -> Bool {
+        #if os(watchOS)
+        guard let session, session.state == .paused else { return false }
+        session.resume()
+        return true
+        #else
+        return false
+        #endif
     }
 
     #if os(watchOS)
@@ -155,8 +177,11 @@ private final class MirrorRelay: NSObject, HKWorkoutSessionDelegate, Sendable {
         from fromState: HKWorkoutSessionState,
         date: Date,
     ) {
-        if toState == .ended {
-            continuation.yield(.ended)
+        switch toState {
+        case .ended: continuation.yield(.ended)
+        case .paused: continuation.yield(.paused)
+        case .running where fromState == .paused: continuation.yield(.resumed)
+        default: break
         }
     }
 

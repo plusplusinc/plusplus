@@ -9,6 +9,10 @@ public enum MirrorEvent: Equatable, Sendable {
     case disconnected
     /// The workout session ended.
     case ended
+    /// The workout session paused, or ran again after a pause: by the app's own call, or from
+    /// outside it, as the Smart Stack's workout card does.
+    case paused
+    case resumed
 }
 
 /// The phone and the Watch's link: Apple's mirrored workout session (`HKWorkoutSession`), as
@@ -29,6 +33,11 @@ public struct WorkoutMirror: Sendable {
     public var recover: @Sendable () async -> Bool
     /// Sends to the other device; throws at once when the link is down.
     public var send: @Sendable (Data) async throws -> Void
+    /// Watch: pauses the workout session, or runs it again, so the system's workout card and
+    /// its time agree with the app; nothing where it already is. True if it asked the session
+    /// to change, which then reports `.paused` or `.resumed`.
+    public var pause: @Sendable () async -> Bool
+    public var resume: @Sendable () async -> Bool
 
     public init(
         events: AsyncStream<MirrorEvent>,
@@ -36,6 +45,8 @@ public struct WorkoutMirror: Sendable {
         begin: @escaping @Sendable () async throws -> Void = { },
         end: @escaping @Sendable () async -> Void = { },
         recover: @escaping @Sendable () async -> Bool = { false },
+        pause: @escaping @Sendable () async -> Bool = { false },
+        resume: @escaping @Sendable () async -> Bool = { false },
         send: @escaping @Sendable (Data) async throws -> Void,
     ) {
         self.events = events
@@ -43,6 +54,8 @@ public struct WorkoutMirror: Sendable {
         self.begin = begin
         self.end = end
         self.recover = recover
+        self.pause = pause
+        self.resume = resume
         self.send = send
     }
 

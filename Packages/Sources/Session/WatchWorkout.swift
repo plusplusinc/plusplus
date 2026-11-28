@@ -26,12 +26,12 @@ public final class WatchWorkout {
     /// The last workout's end, for the finished page, until Done.
     public private(set) var ended: LinkEnd?
 
-    private let mirror: WorkoutMirror
+    let mirror: WorkoutMirror
     private let haptic: @MainActor (WatchHaptic) -> Void
     private let write: @MainActor (Data?) -> Void
     private let now: () -> Date
     /// Runs alone, with no phone: the demo.
-    private var isAlone = false
+    private(set) var isAlone = false
     private var clock: Task<Void, Never>?
     private var listening: Task<Void, Never>?
     private var retrying: Task<Void, Never>?
@@ -40,6 +40,9 @@ public final class WatchWorkout {
     private var dueSince: (set: PlannedSet, at: Date)?
     /// The clock of the last count's 0:00 played (`chime(_:at:)`), so it plays once.
     private var chimed: Double?
+    /// What the app last asked the workout session for, until the session reports it
+    /// (`sessionChanged(to:)`).
+    var asked: SessionPause?
     /// When the clock next wakes: the next change, or a count's 0:00.
     private(set) var wake: Date?
 
@@ -131,6 +134,12 @@ public final class WatchWorkout {
 
     /// The wrist did `action`: shown at once, kept, and sent to the phone.
     public func tap(_ action: WorkoutAction) {
+        act(action, followsSession: false)
+    }
+
+    /// `action`, from the wrist or, with `followsSession`, from the workout session, which is
+    /// then already where the action takes it.
+    func act(_ action: WorkoutAction, followsSession: Bool) {
         guard var linked, let before = linked.live else { return }
         let date = now()
         linked.act(action, at: date)
@@ -140,6 +149,9 @@ public final class WatchWorkout {
         }
         if action == .finish || action == .discard {
             finishOnWrist(before, action: action, at: date)
+        }
+        if !followsSession {
+            followPause(from: before)
         }
         changed()
     }
@@ -264,6 +276,10 @@ extension WatchWorkout {
             retry()
         case .ended:
             break
+        case .paused:
+            sessionChanged(to: .paused)
+        case .resumed:
+            sessionChanged(to: .running)
         }
     }
 
@@ -279,9 +295,14 @@ extension WatchWorkout {
                 sendHeld()
             }
         case let .state(state):
+            let before = live
             var linked = linked ?? LinkedWorkout()
             linked.take(state, for: message.session)
             self.linked = linked.live == nil ? nil : linked
+            if let before {
+                // A pause or Continue on the phone reaches the workout session too.
+                followPause(from: before)
+            }
             if let live, !live.workoutSession.isInProgress {
                 ended = LinkEnd(live.workoutSession, at: now())
                 self.linked = nil
