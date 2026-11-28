@@ -46,7 +46,7 @@ struct WatchRoot: View {
         if let ended = workout.ended {
             FinishedPage(end: ended) { workout.dismissEnded() }
         } else if let live = workout.live, live.workoutSession.isInProgress {
-            WorkoutPages(live: live, isPhoneAway: !workout.isPhoneInReach) { action in
+            WorkoutPages(live: live) { action in
                 workout.tap(action)
             }
         } else {
@@ -65,7 +65,6 @@ struct WatchRoot: View {
             WorkoutPages(
                 live: live,
                 frozenAt: options.freeze ? at : nil,
-                isPhoneAway: fixture == .unreachable,
                 page: WorkoutPages.Page(rawValue: options.page ?? "") ?? .set,
                 isEnding: fixture == .endChoice,
                 forcesDim: options.dim || fixture == .dimmed,
@@ -86,7 +85,6 @@ struct WorkoutPages: View {
 
     let live: LiveWorkout
     var frozenAt: Date?
-    var isPhoneAway = false
     @State var page = Page.set
     @State var isEnding = false
     /// Draws wrist down whatever the wrist does: a screenshot's `-watchDim`.
@@ -138,7 +136,7 @@ struct WorkoutPages: View {
     @ViewBuilder
     private func setPage(at date: Date) -> some View {
         if let face = live.watchFace(at: date) {
-            SetPage(face: face, isPhoneAway: isPhoneAway) { tap in
+            SetPage(face: face) { tap in
                 act(tap.action(on: live))
             }
         } else {

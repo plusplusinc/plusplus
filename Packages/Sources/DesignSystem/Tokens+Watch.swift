@@ -14,6 +14,8 @@ public enum WatchType: CaseIterable, Sendable {
     case body
     /// The caption under the name, "Set 2 of 3": SF Mono.
     case caption
+    /// The workout's name over the time page and the list: the caption's SF Mono, semibold.
+    case heading
     /// The large figures and a count: bold SF Mono.
     case figure
     /// What a figure counts, under it: "reps", "lb".
@@ -22,10 +24,8 @@ public enum WatchType: CaseIterable, Sendable {
     case label
     /// A key's word, alone on its row.
     case key
-    /// A key's word, two keys side by side, "Skip" and "+15".
+    /// A key's word, two keys side by side, "Skip" and "+15", "Discard" and "Finish".
     case pairKey
-    /// A button drawn as words, "Discard workout".
-    case textButton
     /// A row in the list page: its name, and its detail under it.
     case rowName
     case rowDetail
@@ -37,13 +37,12 @@ public enum WatchType: CaseIterable, Sendable {
         case .mark: 36
         case .title: 15
         case .body: 12
-        case .caption: 10
+        case .caption, .heading: 10
         case .figure: 48
         case .unit: 11
         case .label: 11
         case .key: 17
         case .pairKey: 14
-        case .textButton: 13
         case .rowName: 14
         case .rowDetail: 11
         // The largest "00:00" fits on one line across the SE's 40 mm screen.
@@ -54,7 +53,7 @@ public enum WatchType: CaseIterable, Sendable {
     var weight: Font.Weight {
         switch self {
         case .mark, .figure, .time: .bold
-        case .title, .key, .pairKey, .textButton, .rowName: .semibold
+        case .title, .key, .pairKey, .rowName, .heading: .semibold
         case .caption: .medium
         case .body, .unit, .label, .rowDetail: .regular
         }
@@ -62,7 +61,7 @@ public enum WatchType: CaseIterable, Sendable {
 
     var design: Font.Design {
         switch self {
-        case .mark, .caption, .figure, .time: .monospaced
+        case .mark, .caption, .heading, .figure, .time: .monospaced
         default: .default
         }
     }
@@ -71,8 +70,8 @@ public enum WatchType: CaseIterable, Sendable {
         switch self {
         case .mark, .figure, .time: .largeTitle
         case .title, .key, .rowName: .headline
-        case .pairKey, .textButton: .body
-        case .body, .unit, .label, .rowDetail, .caption: .footnote
+        case .pairKey: .body
+        case .body, .unit, .label, .rowDetail, .caption, .heading: .footnote
         }
     }
 }

@@ -18,8 +18,6 @@ enum SetPageTap: Equatable {
 /// numbers, or a count), and one key, or Skip and +15 through a rest (`WatchFace`).
 struct SetPage: View {
     let face: WatchFace
-    /// The phone is out of reach: a small mark before the caption.
-    var isPhoneAway = false
     let tap: (SetPageTap) -> Void
 
     var body: some View {
@@ -38,16 +36,10 @@ struct SetPage: View {
                 .clearOfClock()
                 WatchBars(bars: face.bars)
                     .padding(.top, 7)
-                HStack(spacing: 3) {
-                    if isPhoneAway {
-                        Image(systemName: "iphone.slash")
-                            .accessibilityLabel("iPhone out of reach")
-                    }
-                    Text(face.caption)
-                }
-                .ppWatchFont(.caption)
-                .foregroundStyle(Color.pp(.textSecondary))
-                .padding(.top, 5)
+                Text(face.caption)
+                    .ppWatchFont(.caption)
+                    .foregroundStyle(Color.pp(.textSecondary))
+                    .padding(.top, 5)
             }
         } middle: {
             WatchMiddle(middle: face.middle, isQuiet: face.isQuiet)

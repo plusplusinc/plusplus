@@ -14,7 +14,6 @@ public enum WatchFixture: String, CaseIterable, Sendable {
     case perSide
     case superset
     case paused
-    case unreachable
     /// Four sets into a longer workout, for the time and list pages.
     case chestDay
     /// End tapped, with sets logged.
@@ -31,7 +30,7 @@ public enum WatchFixture: String, CaseIterable, Sendable {
     public var live: (live: LiveWorkout, at: Date) {
         switch self {
         case .startIn: Self.run(Self.benchWorkout, sets: 0, then: 0)
-        case .set, .unreachable: Self.run(Self.benchWorkout, sets: 0, then: 6)
+        case .set: Self.run(Self.benchWorkout, sets: 0, then: 6)
         case .chestDay, .endChoice: Self.run(Self.chestDayWorkout, sets: 4, then: 70)
         case .finished: Self.run(Self.pushDayWorkout, sets: 9, then: 5)
         case .dimmed: Self.run(Self.benchWorkout, sets: 1, then: 32)

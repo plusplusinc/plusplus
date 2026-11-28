@@ -13,8 +13,8 @@ struct TimePage: View {
         WatchScreen {
             VStack(alignment: .leading, spacing: 0) {
                 Text(page.name)
-                    .ppWatchFont(.caption)
-                    .foregroundStyle(Color.pp(.textSecondary))
+                    .ppWatchFont(.heading)
+                    .foregroundStyle(Color.pp(.textPrimary))
                     .lineLimit(1)
                     .clearOfClock()
                 ShrunkToFit { scale in
@@ -40,7 +40,7 @@ struct TimePage: View {
     }
 }
 
-/// End's choice: Finish as the key, Discard quieter in red over it; with nothing logged, Discard
+/// End's choice: Discard, a dark key with a red word, beside Finish; with nothing logged, Discard
 /// alone, as on the phone (`WorkoutSession.offersFinish`). Swiping to another page puts it away.
 struct EndChoicePage: View {
     let offersFinish: Bool
@@ -59,15 +59,12 @@ struct EndChoicePage: View {
                     .foregroundStyle(Color.pp(.textSecondary))
             }
         } keys: {
-            VStack(spacing: 0) {
-                Button("Discard workout", role: .destructive, action: discard)
-                    .buttonStyle(.plain)
-                    .ppWatchFont(.textButton)
-                    .foregroundStyle(.red)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 7)
+            // Side by side as Skip and +15 are through a rest, of equal widths.
+            HStack(spacing: 5) {
+                WatchKey("Discard", isSmall: true, isDestructive: true, action: discard)
+                    .accessibilityLabel("Discard workout")
                 if offersFinish {
-                    WatchKey("Finish", isPrimary: true, action: finish)
+                    WatchKey("Finish", isPrimary: true, isSmall: true, action: finish)
                 }
             }
         }
@@ -92,8 +89,8 @@ struct ListPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 9) {
                     Text(name)
-                        .ppWatchFont(.caption)
-                        .foregroundStyle(Color.pp(.textSecondary))
+                        .ppWatchFont(.heading)
+                        .foregroundStyle(Color.pp(.textPrimary))
                         .lineLimit(1)
                         .clearOfClock()
                     ForEach(rows) { row in

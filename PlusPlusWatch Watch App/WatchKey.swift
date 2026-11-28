@@ -11,6 +11,8 @@ struct WatchKey: View {
     var fill: Double?
     var isPrimary = false
     var isSmall = false
+    /// A dark key whose word is red: Discard, beside Finish.
+    var isDestructive = false
     let action: () -> Void
     @Environment(\.isLuminanceReduced) private var isWristDown
     @Environment(\.forcesDim) private var forcesDim
@@ -26,21 +28,23 @@ struct WatchKey: View {
         fill: Double? = nil,
         isPrimary: Bool = false,
         isSmall: Bool = false,
+        isDestructive: Bool = false,
         action: @escaping () -> Void,
     ) {
         self.title = title
         self.fill = fill
         self.isPrimary = isPrimary
         self.isSmall = isSmall
+        self.isDestructive = isDestructive
         self.action = action
     }
 
     var body: some View {
-        Button(action: action) {
+        Button(role: isDestructive ? .destructive : nil, action: action) {
             word(in: textColor)
                 .overlay {
                     if let fill, !isDimmed {
-                        word(in: .onPrimaryKey)
+                        word(in: Color.pp(.onPrimaryKey))
                             .mask(alignment: .leading) { filled(fill) }
                             .accessibilityHidden(true)
                     }
@@ -64,10 +68,10 @@ struct WatchKey: View {
         .frame(height: height)
     }
 
-    private func word(in color: ColorToken) -> some View {
+    private func word(in color: Color) -> some View {
         Text(title)
             .ppWatchFont(isSmall ? .pairKey : .key)
-            .foregroundStyle(Color.pp(color))
+            .foregroundStyle(color)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .padding(.horizontal, 8)
@@ -83,11 +87,14 @@ struct WatchKey: View {
         }
     }
 
-    private var textColor: ColorToken {
+    private var textColor: Color {
         if isDimmed {
-            return .textSecondary
+            return .pp(.textSecondary)
         }
-        return isPrimary ? .onPrimaryKey : .textPrimary
+        if isDestructive {
+            return .red
+        }
+        return .pp(isPrimary ? .onPrimaryKey : .textPrimary)
     }
 }
 #endif
