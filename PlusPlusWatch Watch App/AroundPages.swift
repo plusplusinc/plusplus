@@ -23,6 +23,9 @@ struct TimePage: View {
                         .foregroundStyle(Color.pp(page.isPaused ? .textSecondary : .textPrimary))
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
+                        // Its digits roll up as each second goes, as a count's roll down.
+                        .contentTransition(.numericText(countsDown: false))
+                        .watchAnimation(SetMotion.restRoll, value: page.time)
                 }
                 .padding(.top, 15)
                 .padding(.bottom, 7)
@@ -137,10 +140,15 @@ struct ListPage: View {
     }
 }
 
-/// After a finish: the "++", the workout's name, one line, and Done.
+/// After a finish: the "++", the workout's name, one line, and Done. As it comes up, the phone's
+/// finish plays (`FinishBurst`), and once it and its rest are over the page comes in, top first.
 struct FinishedPage: View {
     let end: LinkEnd
+    /// Plays the finish as the page comes up: off for a screenshot of the page at rest.
+    var plays = true
     let done: () -> Void
+    /// The finishes played, which starts the burst and the page's arrival once as it comes up.
+    @State private var finishes = 0
 
     var body: some View {
         WatchScreen {
@@ -149,18 +157,31 @@ struct FinishedPage: View {
                     .ppWatchFont(.mark)
                     .foregroundStyle(Color.pp(.accent))
                     .accessibilityHidden(true)
-                Text(end.name)
-                    .ppWatchFont(.title)
-                    .foregroundStyle(Color.pp(.textPrimary))
-                    .lineLimit(1)
-                    .padding(.top, 6)
-                Text(end.summary())
-                    .ppWatchFont(.caption)
-                    .foregroundStyle(Color.pp(.textSecondary))
-                    .padding(.top, 2)
+                    .finishArrival(.progress, trigger: finishes)
+                    .overlay(alignment: .leading) {
+                        FinishBurst(trigger: finishes)
+                    }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(end.name)
+                        .ppWatchFont(.title)
+                        .foregroundStyle(Color.pp(.textPrimary))
+                        .lineLimit(1)
+                        .padding(.top, 6)
+                    Text(end.summary())
+                        .ppWatchFont(.caption)
+                        .foregroundStyle(Color.pp(.textSecondary))
+                        .padding(.top, 2)
+                }
+                .finishArrival(.figures, trigger: finishes)
             }
         } keys: {
             WatchKey("Done", isPrimary: true, action: done)
+                .finishArrival(.equipment, trigger: finishes)
+        }
+        .onAppear {
+            if plays {
+                finishes += 1
+            }
         }
     }
 }

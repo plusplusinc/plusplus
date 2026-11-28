@@ -15,7 +15,8 @@ enum SetPageTap: Equatable {
 }
 
 /// The Watch's center page: the exercise up, its set bars and caption, the big middle (its
-/// numbers, or a count), and one key, or Skip and +15 through a rest (`WatchFace`).
+/// numbers, or a count), and one key, or Skip and +15 through a rest (`WatchFace`). It moves as
+/// the phone's current exercise does (`WatchMotion`).
 struct SetPage: View {
     let face: WatchFace
     let tap: (SetPageTap) -> Void
@@ -27,6 +28,7 @@ struct SetPage: View {
                     Circle()
                         .fill(dotColor)
                         .frame(width: 7, height: 7)
+                        .watchAnimation(WatchMotion.change, value: face.dot)
                     Text(face.name)
                         .ppWatchFont(.title)
                         .foregroundStyle(Color.pp(.textPrimary))
@@ -34,17 +36,29 @@ struct SetPage: View {
                         .minimumScaleFactor(0.7)
                 }
                 .clearOfClock()
-                WatchBars(bars: face.bars)
-                    .padding(.top, 7)
-                Text(face.caption)
-                    .ppWatchFont(.caption)
-                    .foregroundStyle(Color.pp(.textSecondary))
-                    .padding(.top, 5)
+                .watchShift(cameBy: face.cameBy, leavesBy: face.leavesBy)
+                VStack(alignment: .leading, spacing: 0) {
+                    WatchBars(bars: face.bars)
+                        .padding(.top, 7)
+                    Text(face.caption)
+                        .ppWatchFont(.caption)
+                        .foregroundStyle(Color.pp(.textSecondary))
+                        .contentTransition(.opacity)
+                        .watchAnimation(WatchMotion.change, value: face.caption)
+                        .padding(.top, 5)
+                }
+                .watchPart(.progress)
             }
+            .watchMove(on: face.exercise, alignment: .topLeading)
         } middle: {
-            WatchMiddle(middle: face.middle, isQuiet: face.isQuiet)
+            WatchMiddle(middle: face.middle, isQuiet: face.isQuiet, countLeft: face.countLeft)
+                .watchSwap(on: MiddleKind(face.middle))
+                .watchPart(.figures)
+                .watchMove(on: face.exercise)
         } keys: {
-            WatchKeys(key: face.key, tap: tap)
+            SetPageKeys(key: face.key, tap: tap)
+                .watchPart(.equipment)
+                .watchMove(on: face.exercise, alignment: .center)
         }
     }
 
@@ -57,7 +71,26 @@ struct SetPage: View {
     }
 }
 
+/// What the middle shows, apart from a count's time, which runs on each second: a change of it
+/// swaps the middle in its slot.
+private enum MiddleKind: Hashable {
+    case figures([PlanFigure])
+    case count(label: String)
+    case timed(of: String)
+    case allLogged
+
+    init(_ middle: WatchFace.Middle) {
+        switch middle {
+        case let .figures(figures): self = .figures(figures)
+        case let .count(label, _): self = .count(label: label)
+        case let .timed(_, of): self = .timed(of: of)
+        case .allLogged: self = .allLogged
+        }
+    }
+}
+
 /// The exercise's set bars, full width: one a set, or a pair for a set done a side at a time.
+/// A bar's color fades on the change that turns it.
 struct WatchBars: View {
     let bars: [[WatchFace.Bar]]
 
@@ -73,6 +106,7 @@ struct WatchBars: View {
                 }
             }
         }
+        .watchAnimation(WatchMotion.change, value: bars)
         .accessibilityHidden(true)
     }
 
@@ -87,12 +121,15 @@ struct WatchBars: View {
 
 /// The big middle: the set's numbers over what they count, or a count with its label, at the
 /// figure's full size where it fits and shrunk together to fit where it does not
-/// (`ShrunkToFit`), a number never cut short.
+/// (`ShrunkToFit`), a number never cut short. A count's digits roll by its seconds
+/// (`countLeft`), down as each goes and up on +15, as the phone's rest does.
 struct WatchMiddle: View {
     let middle: WatchFace.Middle
     var isQuiet = false
+    var countLeft: Double?
     @Environment(\.isLuminanceReduced) private var isWristDown
     @Environment(\.forcesDim) private var forcesDim
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Between two figures side by side.
     private static let figureGap: CGFloat = 28
@@ -119,11 +156,11 @@ struct WatchMiddle: View {
             case let .count(label, time):
                 VStack(alignment: .leading, spacing: Self.wordGap) {
                     small(label)
-                    big(time, scale: scale)
+                    count(time, scale: scale)
                 }
             case let .timed(time, of):
                 VStack(alignment: .leading, spacing: Self.wordGap) {
-                    big(time, scale: scale)
+                    count(time, scale: scale)
                     small(of)
                 }
             case let .allLogged(count, detail):
@@ -134,6 +171,7 @@ struct WatchMiddle: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .watchAnimation(WatchMotion.change, value: isQuiet)
     }
 
     private func big(_ text: String, scale: CGFloat) -> some View {
@@ -142,6 +180,13 @@ struct WatchMiddle: View {
             .foregroundStyle(Color.pp(isQuiet || isDimmed ? .textSecondary : .textPrimary))
             .lineLimit(1)
             .minimumScaleFactor(0.5)
+    }
+
+    /// A count's time, rolling as it changes; with Reduce Motion, at once, as on the phone.
+    private func count(_ text: String, scale: CGFloat) -> some View {
+        big(text, scale: scale)
+            .contentTransition(reduceMotion ? .identity : .numericText(value: countLeft ?? 0))
+            .watchAnimation(SetMotion.restRoll, value: countLeft)
     }
 
     private func small(_ text: String) -> some View {
@@ -167,32 +212,6 @@ struct ShrunkToFit<Content: View>: View {
             ForEach(Self.steps, id: \.self) { scale in
                 content(scale)
             }
-        }
-    }
-}
-
-/// The key, or Skip and +15 through a rest; nothing, its room kept, through "Start in".
-struct WatchKeys: View {
-    let key: WatchFace.Key?
-    let tap: (SetPageTap) -> Void
-    @Environment(\.watchKeyHeight) private var height
-
-    var body: some View {
-        switch key {
-        case let .log(text): WatchKey("\(text)", isPrimary: true) { tap(.log) }
-        case .finish: WatchKey("Finish", isPrimary: true) { tap(.finish) }
-        case .resume: WatchKey("Continue", isPrimary: true) { tap(.resume) }
-        case let .logEarly(fill): WatchKey("Log early", fill: fill) { tap(.logEarly) }
-        case let .rest(fill):
-            GeometryReader { proxy in
-                HStack(spacing: 5) {
-                    WatchKey("Skip", fill: fill, isSmall: true) { tap(.skipRest) }
-                    WatchKey("+15", isSmall: true) { tap(.extendRest) }
-                        .frame(width: (proxy.size.width - 5) * 0.45)
-                }
-            }
-            .frame(height: height)
-        case nil: Color.clear.frame(height: height)
         }
     }
 }

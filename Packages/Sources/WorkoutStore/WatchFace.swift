@@ -45,6 +45,19 @@ public struct WatchFace: Equatable, Sendable {
         case resume
     }
 
+    /// Which way along the workout the page goes between two exercises: down to a later one, or
+    /// back up a superset's loop to its first member, at a round's end.
+    public enum Way: Equatable, Sendable {
+        case down
+        case loop
+    }
+
+    /// The exercise the page is on, which its header stays with.
+    public var exercise: WorkoutExercise.ID
+    /// The way it came from the exercise before it in the workout's order, and the way it goes
+    /// to the one after.
+    public var cameBy: Way
+    public var leavesBy: Way
     public var name: String
     public var dot: Dot
     /// The exercise's sets in order, each one bar, or a pair of bars for one done a side at a
@@ -55,6 +68,17 @@ public struct WatchFace: Equatable, Sendable {
     public var key: Key?
     /// Paused: the middle reads quieter.
     public var isQuiet: Bool
+    /// The whole seconds a count in the middle shows, which its digits roll by: down as each
+    /// goes, up on +15.
+    public var countLeft: Double?
+
+    /// The face with a count of `left` seconds in its middle, shown in whole seconds rounded
+    /// up, as its time reads.
+    func counting(_ left: Double) -> Self {
+        var face = self
+        face.countLeft = max(0, left).rounded(.up)
+        return face
+    }
 }
 
 extension LiveWorkout {
@@ -78,6 +102,7 @@ extension LiveWorkout {
         case let .comingUp(set):
             let left = Double(workout.startIn(before: set))
             return setFace(set, locale: locale, middle: startIn(left, locale: locale), key: nil)
+                .counting(left)
         case let .countingIn(count):
             let left = count.startClock - clock - Self.startInHold
             return setFace(
@@ -86,23 +111,26 @@ extension LiveWorkout {
                 middle: startIn(left, locale: locale),
                 key: nil,
             )
+            .counting(left)
         case let .doing(set, timed?):
             let left = timed.remaining(atClock: clock)
             let length = Double(timed.length)
             let of = String(localized: "of \(Self.countText(length, locale: locale))")
             let middle = WatchFace.Middle.timed(time: Self.countText(left, locale: locale), of: of)
             let key = WatchFace.Key.logEarly(fill: Self.share(run: length - left, of: length))
-            return setFace(set, locale: locale, middle: middle, key: key)
+            return setFace(set, locale: locale, middle: middle, key: key).counting(left)
         case let .doing(set, nil):
             let figures = row(of: set)?.shownFigures(side: set.side, locale: locale) ?? []
             let key = logText.map { WatchFace.Key.log($0) }
             return setFace(set, locale: locale, middle: .figures(figures), key: key)
         case let .resting(rest):
-            let time = Self.countText(rest.shownLeft(atClock: clock), locale: locale)
+            let left = rest.shownLeft(atClock: clock)
+            let time = Self.countText(left, locale: locale)
             let run = (rest.skippedAt ?? clock) - rest.startClock
             let key = WatchFace.Key.rest(fill: Self.share(run: run, of: Double(rest.length)))
             let middle = WatchFace.Middle.count(label: String(localized: "Rest"), time: time)
             return doneFace(after: rest.after, locale: locale, middle: middle, key: key)
+                .counting(left)
         case .allLogged:
             return allLoggedFace(at: now, locale: locale)
         }
@@ -136,6 +164,9 @@ extension LiveWorkout {
             caption += " · " + side.text
         }
         return WatchFace(
+            exercise: set.row,
+            cameBy: way(from: set, by: -1),
+            leavesBy: way(from: set, by: 1),
             name: row(of: set)?.exercise.name ?? "",
             dot: .active,
             bars: bars(of: set.row, upTo: set),
@@ -156,6 +187,9 @@ extension LiveWorkout {
     ) -> WatchFace {
         let lastOfAll = currentSet == nil
         return WatchFace(
+            exercise: set.row,
+            cameBy: way(from: set, by: -1),
+            leavesBy: way(from: set, by: 1),
             name: row(of: set)?.exercise.name ?? "",
             dot: lastOfAll ? .done : .active,
             bars: bars(of: set.row, upTo: nil),
@@ -187,6 +221,20 @@ extension LiveWorkout {
                 return set == current ? .current : .toDo
             }
         }
+    }
+
+    /// The way between `set` and the set `step` from it in the workout's order: back up a loop
+    /// when the later of the two is on an exercise above the earlier's; down otherwise, and with
+    /// no set there.
+    private func way(from set: PlannedSet, by step: Int) -> WatchFace.Way {
+        let order = workout.setOrder
+        let ids = workout.exercises.map(\.id)
+        guard let at = order.firstIndex(of: set), order.indices.contains(at + step),
+              let here = ids.firstIndex(of: set.row),
+              let there = ids.firstIndex(of: order[at + step].row)
+        else { return .down }
+        let (earlier, later) = step > 0 ? (here, there) : (there, here)
+        return later < earlier ? .loop : .down
     }
 
     private func row(of set: PlannedSet) -> WorkoutExercise? {

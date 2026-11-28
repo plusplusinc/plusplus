@@ -60,7 +60,7 @@ struct WatchRoot: View {
     private func fixturePages(_ fixture: WatchFixture) -> some View {
         let (live, at) = fixture.live
         if fixture == .finished {
-            FinishedPage(end: LinkEnd(live.finishing(at: at), at: at)) { }
+            FinishedPage(end: LinkEnd(live.finishing(at: at), at: at), plays: false) { }
         } else {
             WorkoutPages(
                 live: live,
