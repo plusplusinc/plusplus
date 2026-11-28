@@ -2,7 +2,8 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// The left page: the workout's name, its time, how far through it is, and Pause and End.
+/// The left page: the workout's name, its time, how far through it is, and Pause and End. Wrist
+/// down, the time is gray and the keys are outlines.
 struct TimePage: View {
     let page: WatchTimePage
     let pause: () -> Void
@@ -19,7 +20,11 @@ struct TimePage: View {
                 ShrunkToFit { scale in
                     Text(page.time)
                         .ppWatchDigits(.time, scale: scale)
-                        .foregroundStyle(Color.pp(page.isPaused ? .textSecondary : .textPrimary))
+                        // Gray wrist down, as the set page's figures are.
+                        .dimForeground(
+                            .pp(page.isPaused ? .textSecondary : .textPrimary),
+                            dimmed: .pp(.textSecondary),
+                        )
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         // Its digits roll up as each second goes, as a count's roll down.

@@ -64,33 +64,31 @@ struct KeyFace: View {
     var isDestructive = false
     var part = WatchKeyPart.whole
     @Environment(\.watchKey) private var key
-    @Environment(\.isLuminanceReduced) private var isWristDown
-    @Environment(\.forcesDim) private var forcesDim
 
-    private var isDimmed: Bool {
-        isWristDown || forcesDim
-    }
-
+    /// Wrist down, an outline with a gray word, no fill and no purple: the fill and the outline
+    /// are both drawn, one faded out, so the wrist's move crossfades them (`dimOpacity`).
     var body: some View {
         word(in: textColor)
             .overlay {
-                if let fill, !isDimmed {
+                if let fill {
                     word(in: Color.pp(.onPrimaryKey))
                         .mask(alignment: .leading) { filled(fill) }
+                        .dimOpacity(up: 1, down: 0)
                         .accessibilityHidden(true)
                 }
             }
             .background {
-                if isDimmed {
-                    // Wrist down: an outline, with no fill and no purple.
-                    key.shape(part).strokeBorder(Color.pp(.borderStrong), lineWidth: 1.5)
-                } else {
-                    key.shape(part).fill(Color.pp(isPrimary ? .primaryKey : .surface))
-                }
-                if let fill, !isDimmed {
+                key.shape(part)
+                    .fill(Color.pp(isPrimary ? .primaryKey : .surface))
+                    .dimOpacity(up: 1, down: 0)
+                key.shape(part)
+                    .strokeBorder(Color.pp(.borderStrong), lineWidth: 1.5)
+                    .dimOpacity(up: 0, down: 1)
+                if let fill {
                     filled(fill)
                         .foregroundStyle(Color.pp(.done))
                         .clipShape(key.shape(part))
+                        .dimOpacity(up: 1, down: 0)
                 }
             }
             .watchAnimation(WatchMotion.change, value: isPrimary)
@@ -101,7 +99,7 @@ struct KeyFace: View {
     private func word(in color: Color) -> some View {
         Text(verbatim: title)
             .ppWatchFont(isSmall ? .pairKey : .key)
-            .foregroundStyle(color)
+            .dimForeground(color, dimmed: .pp(.textSecondary))
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .padding(.horizontal, 8)
@@ -119,9 +117,6 @@ struct KeyFace: View {
     }
 
     private var textColor: Color {
-        if isDimmed {
-            return .pp(.textSecondary)
-        }
         if isDestructive {
             return .red
         }

@@ -190,8 +190,6 @@ struct WatchMiddle: View {
     let middle: WatchFace.Middle
     var isQuiet = false
     var countLeft: Double?
-    @Environment(\.isLuminanceReduced) private var isWristDown
-    @Environment(\.forcesDim) private var forcesDim
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The smallest share of the figure's full size the numbers shrink to, to keep their words
@@ -220,10 +218,6 @@ struct WatchMiddle: View {
     /// Between the digits, cut to their own height (`ppWatchDigits`), and the words over or
     /// under them.
     private static let wordGap: CGFloat = 5
-
-    private var isDimmed: Bool {
-        isWristDown || forcesDim
-    }
 
     var body: some View {
         Group {
@@ -300,7 +294,10 @@ struct WatchMiddle: View {
     private func big(_ text: String, scale: CGFloat) -> some View {
         Text(text)
             .ppWatchDigits(.figure, scale: scale)
-            .foregroundStyle(Color.pp(isQuiet || isDimmed ? .textSecondary : .textPrimary))
+            .dimForeground(
+                .pp(isQuiet ? .textSecondary : .textPrimary),
+                dimmed: .pp(.textSecondary),
+            )
             .lineLimit(1)
             .minimumScaleFactor(0.5)
     }

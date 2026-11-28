@@ -6,12 +6,14 @@ import WorkoutStore
 /// `-watchFreeze YES` to hold the clock at the fixture's moment, `-watchDim YES` for wrist
 /// down, `-watchName <name>` to show the set page's exercise by another name, for a name's
 /// length, and `-watchFigures "10 reps|135 lb/side"` to show its numbers as others, each a
-/// number and its unit, for their width. Release builds read none of them.
+/// number and its unit, for their width; `-watchDimEvery <seconds>` turns the wrist down and up
+/// on that beat, for a recording of the change. Release builds read none of them.
 struct WatchLaunchOptions {
     var state: String?
     var page: String?
     var freeze = false
     var dim = false
+    var dimEvery: Double?
     var name: String?
     var figures: [PlanFigure]?
 
@@ -23,6 +25,8 @@ struct WatchLaunchOptions {
             page: defaults.string(forKey: "watchPage"),
             freeze: defaults.bool(forKey: "watchFreeze"),
             dim: defaults.bool(forKey: "watchDim"),
+            dimEvery: defaults.object(forKey: "watchDimEvery") == nil
+                ? nil : defaults.double(forKey: "watchDimEvery"),
             name: defaults.string(forKey: "watchName"),
             figures: defaults.string(forKey: "watchFigures").map { text in
                 text.split(separator: "|").map { figure in

@@ -23,18 +23,30 @@ struct PlusPlusWatchApp: App {
 struct WatchRoot: View {
     let workout: WatchWorkout
     private let options = WatchLaunchOptions.current
+    /// Wrist down by `-watchDimEvery`'s beat.
+    @State private var beatDim = false
 
     var body: some View {
         #if DEBUG
-        if let fixture = options.fixture {
-            fixturePages(fixture)
-        } else {
-            running
-                .onAppear {
-                    if options.state == "demo", workout.live == nil {
-                        workout.runAlone(WatchFixture.demo)
+        Group {
+            if let fixture = options.fixture {
+                fixturePages(fixture)
+            } else {
+                running
+                    .onAppear {
+                        if options.state == "demo", workout.live == nil {
+                            workout.runAlone(WatchFixture.demo)
+                        }
                     }
-                }
+            }
+        }
+        .environment(\.forcesDim, options.dim || options.fixture == .dimmed || beatDim)
+        .task {
+            guard let every = options.dimEvery else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(every))
+                beatDim.toggle()
+            }
         }
         #else
         running
@@ -67,7 +79,6 @@ struct WatchRoot: View {
                 frozenAt: options.freeze ? at : nil,
                 page: WorkoutPages.Page(rawValue: options.page ?? "") ?? .set,
                 isEnding: fixture == .endChoice,
-                forcesDim: options.dim || fixture == .dimmed,
             ) { _ in }
         }
     }
@@ -81,7 +92,9 @@ struct WatchRoot: View {
 /// "Start in" over) is an ordinary update, which plays the pages' swaps and moves: a
 /// `TimelineView`'s redraw disables the animations of views it inserts and removes. Wrist down,
 /// where nothing moves, a `TimelineView` draws it, as the system needs to update the screen
-/// then.
+/// then. It is one `TimelineView` either way, its schedule ticking only wrist down
+/// (`WristSchedule`), so the wrist's move keeps the pages, the page shown, and the list's
+/// scroll, and only their look crossfades (`WatchMotion.dimFade`).
 struct WorkoutPages: View {
     enum Page: String {
         case time
@@ -93,24 +106,31 @@ struct WorkoutPages: View {
     var frozenAt: Date?
     @State var page = Page.set
     @State var isEnding = false
-    /// Draws wrist down whatever the wrist does: a screenshot's `-watchDim`.
-    var forcesDim = false
     let act: (WorkoutAction) -> Void
+    @Environment(\.forcesDim) private var forcesDim
     /// The last second of the workout's clock, wrist up.
     @State private var second = Date.now
     @Environment(\.isLuminanceReduced) private var isWristDown
 
     var body: some View {
-        if let frozenAt {
-            pages(at: frozenAt)
-        } else if isWristDown || forcesDim {
-            TimelineView(.periodic(from: live.workoutSession.clockStart, by: 1)) { context in
-                pages(at: context.date)
-            }
-        } else {
-            pages(at: second)
-                .task(id: live.workoutSession.clockStart) { await keepTime() }
+        let start = live.workoutSession.clockStart
+        let isStill = isWristDown || forcesDim
+        TimelineView(WristSchedule(start: start, ticks: isStill && frozenAt == nil)) { context in
+            // Wrist up, the task's second, or the moment the wrist came up until the task has
+            // set it, so what changed while it was down is drawn at once.
+            pages(at: frozenAt ?? (isStill ? context.date : max(second, context.date)))
         }
+        .task(id: Clock(start: start, isStill: isStill)) {
+            if frozenAt == nil, !isStill {
+                await keepTime()
+            }
+        }
+    }
+
+    /// What the wrist-up clock restarts on.
+    private struct Clock: Equatable {
+        let start: Date
+        let isStill: Bool
     }
 
     /// Sets `second` to now, drawn settled, then to each whole second of the clock as it comes.
@@ -139,7 +159,6 @@ struct WorkoutPages: View {
         }
         .tabViewStyle(.page)
         .onChange(of: page) { isEnding = false }
-        .environment(\.forcesDim, forcesDim)
     }
 
     @ViewBuilder
@@ -172,8 +191,29 @@ struct WorkoutPages: View {
     }
 }
 
+/// The pages' timeline: each second of the workout's clock while `ticks` (wrist down), else
+/// once, where a task keeps the time (`WorkoutPages.keepTime()`).
+private struct WristSchedule: TimelineSchedule {
+    let start: Date
+    let ticks: Bool
+
+    func entries(from startDate: Date, mode: TimelineScheduleMode) -> AnyIterator<Date> {
+        if ticks {
+            var entries = PeriodicTimelineSchedule(from: start, by: 1)
+                .entries(from: startDate, mode: mode)
+            return AnyIterator { entries.next() }
+        }
+        var once: Date? = startDate
+        return AnyIterator {
+            defer { once = nil }
+            return once
+        }
+    }
+}
+
 extension EnvironmentValues {
-    /// Draws wrist down whatever the wrist does, for a screenshot (`-watchDim`).
+    /// Draws wrist down whatever the wrist does, for a screenshot (`-watchDim`) or a recording
+    /// (`-watchDimEvery`).
     @Entry var forcesDim = false
 }
 

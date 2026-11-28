@@ -17,8 +17,14 @@ import WorkoutStore
 ///   (`SetMotion.arriveDelay(_:way:)`, `arriveFade`, `arriveRise`). With no pulse to land, the
 ///   shift starts at the change, as the phone's does once its pulse has landed.
 /// With Reduce Motion, parts fade in place, as on the phone. Wrist down, nothing moves, and the
-/// first frame after the wrist comes up is drawn settled.
+/// first frame after the wrist comes up is drawn settled. The look itself, a key's fill to its
+/// outline and white figures to gray, crossfades as the wrist goes down and comes up
+/// (`dimFade`, `dimForeground(_:dimmed:)`, `dimOpacity(up:down:)`), with Reduce Motion too, as
+/// it is a fade; whatever changed while the wrist was down is drawn at once.
 enum WatchMotion {
+    /// The wrist-down look coming and going.
+    static let dimFade = Animation.easeInOut(duration: 0.25)
+
     /// A key's shape, a bar's color, a caption's words changing within one exercise: on the
     /// phone's swap.
     static var change: Animation {
@@ -98,6 +104,18 @@ extension View {
     /// other way up a superset's loop.
     func watchShift(cameBy: WatchFace.Way, leavesBy: WatchFace.Way) -> some View {
         modifier(MoveShift(cameBy: cameBy, leavesBy: leavesBy))
+    }
+
+    /// In `color` wrist up and `dimmed` wrist down, crossfading between them as the wrist moves
+    /// (`WatchMotion.dimFade`); a change of `color` itself is drawn at once.
+    func dimForeground(_ color: Color, dimmed: Color) -> some View {
+        modifier(DimForeground(color: color, dimmed: dimmed))
+    }
+
+    /// At opacity `up` wrist up and `down` wrist down, fading between them as the wrist moves
+    /// (`WatchMotion.dimFade`).
+    func dimOpacity(up: Double, down: Double) -> some View {
+        modifier(DimOpacity(up: up, down: down))
     }
 
     /// One of the finished page's parts, hidden each time `trigger` goes up until the finish's
@@ -216,6 +234,50 @@ private struct MoveShift: ViewModifier {
         case .didDisappear: leavesBy == .down ? -WatchMotion.shift : WatchMotion.shift
         case .identity: 0
         }
+    }
+}
+
+/// The animation scoped to the look's own modifiers (`animation(_:body:)`), so it alone fades
+/// on the wrist's move, under `WatchAnimation`'s "nothing else moves" then.
+private struct DimForeground: ViewModifier {
+    let color: Color
+    let dimmed: Color
+    @Environment(\.isLuminanceReduced) private var isWristDown
+    @Environment(\.forcesDim) private var forcesDim
+
+    func body(content: Content) -> some View {
+        let isDimmed = isWristDown || forcesDim
+        content.animation(WatchMotion.dimFade) { content in
+            content.modifier(ColorMix(dim: isDimmed ? 1 : 0, color: color, dimmed: dimmed))
+        }
+    }
+}
+
+/// `color` mixed toward `dimmed` by `dim`, which alone animates.
+private struct ColorMix: ViewModifier, Animatable {
+    var dim: Double
+    let color: Color
+    let dimmed: Color
+
+    var animatableData: Double {
+        get { dim }
+        set { dim = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(color.mix(with: dimmed, by: dim))
+    }
+}
+
+private struct DimOpacity: ViewModifier {
+    let up: Double
+    let down: Double
+    @Environment(\.isLuminanceReduced) private var isWristDown
+    @Environment(\.forcesDim) private var forcesDim
+
+    func body(content: Content) -> some View {
+        let isDimmed = isWristDown || forcesDim
+        content.animation(WatchMotion.dimFade) { $0.opacity(isDimmed ? down : up) }
     }
 }
 
