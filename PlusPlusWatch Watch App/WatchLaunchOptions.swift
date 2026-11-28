@@ -4,14 +4,16 @@ import WorkoutStore
 /// Debug launch arguments, read once at launch, so a screenshot shows one fixed state of the
 /// boards: `-watchState <WatchFixture>` (or `demo`), `-watchPage time|set|list`,
 /// `-watchFreeze YES` to hold the clock at the fixture's moment, `-watchDim YES` for wrist
-/// down, and `-watchName <name>` to show the set page's exercise by another name, for a name's
-/// length. Release builds read none of them.
+/// down, `-watchName <name>` to show the set page's exercise by another name, for a name's
+/// length, and `-watchFigures "10 reps|135 lb/side"` to show its numbers as others, each a
+/// number and its unit, for their width. Release builds read none of them.
 struct WatchLaunchOptions {
     var state: String?
     var page: String?
     var freeze = false
     var dim = false
     var name: String?
+    var figures: [PlanFigure]?
 
     static let current: Self = {
         #if DEBUG
@@ -22,6 +24,12 @@ struct WatchLaunchOptions {
             freeze: defaults.bool(forKey: "watchFreeze"),
             dim: defaults.bool(forKey: "watchDim"),
             name: defaults.string(forKey: "watchName"),
+            figures: defaults.string(forKey: "watchFigures").map { text in
+                text.split(separator: "|").map { figure in
+                    let parts = figure.split(separator: " ", maxSplits: 1)
+                    return PlanFigure(number: String(parts[0]), unit: parts.dropFirst().joined())
+                }
+            },
         )
         #else
         return Self()

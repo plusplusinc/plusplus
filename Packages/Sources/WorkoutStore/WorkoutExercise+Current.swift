@@ -8,6 +8,21 @@ import Foundation
 public struct PlanFigure: Hashable, Sendable {
     public let number: String
     public let unit: String
+
+    public init(number: String, unit: String) {
+        self.number = number
+        self.unit = unit
+    }
+
+    /// The unit in short lines, for beside its number: what it counts, then the side it is
+    /// for, if any, "lb" "/side", "reps" "per side"; else whole, "reps".
+    public var unitLines: [String] {
+        for side in ["/side", " per side"] where unit.hasSuffix(side) && unit != side {
+            let counts = String(unit.dropLast(side.count))
+            return [counts, side.trimmingCharacters(in: .whitespaces)]
+        }
+        return [unit]
+    }
 }
 
 extension WorkoutExercise {

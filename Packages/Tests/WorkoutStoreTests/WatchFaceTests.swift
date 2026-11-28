@@ -85,6 +85,15 @@ struct WatchFaceTests {
         ]))
     }
 
+    @Test("Beside its number, a unit for one side takes two short lines, what it counts first")
+    func unitLines() {
+        #expect(PlanFigure(number: "25", unit: "lb/side").unitLines == ["lb", "/side"])
+        #expect(PlanFigure(number: "10", unit: "reps per side").unitLines == ["reps", "per side"])
+        #expect(PlanFigure(number: "1:30", unit: "min per side").unitLines == ["min", "per side"])
+        #expect(PlanFigure(number: "135", unit: "lb").unitLines == ["lb"])
+        #expect(PlanFigure(number: "12", unit: "reps").unitLines == ["reps"])
+    }
+
     @Test("A long name reads whole, the same through its set and the rest after")
     func longName() throws {
         let set = try Self.face(.longName)

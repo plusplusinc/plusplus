@@ -40,7 +40,7 @@ struct SetPage: View {
                 .watchPart(.progress)
             }
         } middle: {
-            WatchMiddle(middle: face.middle, isQuiet: face.isQuiet, countLeft: face.countLeft)
+            WatchMiddle(middle: middle, isQuiet: face.isQuiet, countLeft: face.countLeft)
                 .watchSwap(on: MiddleKind(face.middle))
                 .watchPart(.figures)
         } keys: {
@@ -48,6 +48,15 @@ struct SetPage: View {
                 .watchPart(.equipment)
         }
         .watchMove(on: face.exercise, alignment: .topLeading)
+    }
+
+    private var middle: WatchFace.Middle {
+        #if DEBUG
+        if case .figures = face.middle, let figures = WatchLaunchOptions.current.figures {
+            return .figures(figures)
+        }
+        #endif
+        return face.middle
     }
 
     private var header: some View {
@@ -169,10 +178,14 @@ struct WatchBars: View {
     }
 }
 
-/// The big middle: the set's numbers over what they count, or a count with its label, at the
-/// figure's full size where it fits and shrunk together to fit where it does not
-/// (`ShrunkToFit`), a number never cut short. A count's digits roll by its seconds
-/// (`countLeft`), down as each goes and up on +15, as the phone's rest does.
+/// The big middle: the set's numbers, each with what it counts on its line, "10 reps  135 lb",
+/// at the figure's full size or shrunk together down to `besideFloor`, whichever is the largest
+/// that fits across; a per-side word in two short lines beside its number, "lb" over "/side".
+/// Where even the floor does not fit (a narrower watch, longer numbers, larger text), each
+/// number goes over its word instead, as a count and its label do, at full size where it fits
+/// and shrunk together to fit where it does not (`ShrunkToFit`), a number never cut short. A
+/// count's digits roll by its seconds (`countLeft`), down as each goes and up on +15, as the
+/// phone's rest does.
 struct WatchMiddle: View {
     let middle: WatchFace.Middle
     var isQuiet = false
@@ -181,8 +194,28 @@ struct WatchMiddle: View {
     @Environment(\.forcesDim) private var forcesDim
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Between two figures side by side.
+    /// The smallest share of the figure's full size the numbers shrink to, to keep their words
+    /// beside them; below it, the words go under.
+    static let besideFloor: CGFloat = 0.85
+    /// The sizes tried with the words beside, largest first, down to the floor.
+    private static let besideSteps: [CGFloat] = [1, 0.95, 0.9].filter { $0 > besideFloor }
+        + [besideFloor]
+    /// The figures' ways to draw, in the order tried: words beside at each step, then under.
+    private static let fits = besideSteps.map { Fit(isBeside: true, scale: $0) }
+        + shrinkSteps.map { Fit(isBeside: false, scale: $0) }
+
+    private struct Fit: Hashable {
+        let isBeside: Bool
+        let scale: CGFloat
+    }
+
+    /// Between two figures side by side, words under them.
     private static let figureGap: CGFloat = 28
+    /// Between one figure's word and the next figure's number, words beside: plainly wider than
+    /// `besideGap`, so each word reads with its own number.
+    private static let pairGap: CGFloat = 14
+    /// Between a number and its word beside it.
+    private static let besideGap: CGFloat = 4
     /// Between the digits, cut to their own height (`ppWatchDigits`), and the words over or
     /// under them.
     private static let wordGap: CGFloat = 5
@@ -192,36 +225,75 @@ struct WatchMiddle: View {
     }
 
     var body: some View {
-        ShrunkToFit { scale in
-            switch middle {
-            case let .figures(figures):
-                HStack(alignment: .top, spacing: Self.figureGap * scale) {
-                    ForEach(figures, id: \.self) { figure in
-                        VStack(alignment: .leading, spacing: Self.wordGap) {
-                            big(figure.number, scale: scale)
-                            small(figure.unit)
+        Group {
+            if case let .figures(figures) = middle {
+                ViewThatFits {
+                    ForEach(Self.fits, id: \.self) { fit in
+                        if fit.isBeside {
+                            beside(figures, scale: fit.scale)
+                        } else {
+                            under(figures, scale: fit.scale)
                         }
                     }
                 }
-            case let .count(label, time):
-                VStack(alignment: .leading, spacing: Self.wordGap) {
-                    small(label)
-                    count(time, scale: scale)
-                }
-            case let .timed(time, of):
-                VStack(alignment: .leading, spacing: Self.wordGap) {
-                    count(time, scale: scale)
-                    small(of)
-                }
-            case let .allLogged(count, detail):
-                VStack(alignment: .leading, spacing: Self.wordGap) {
-                    big(count, scale: scale)
-                    wrapping(detail)
+            } else {
+                ShrunkToFit { scale in
+                    others(scale: scale)
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .watchAnimation(WatchMotion.change, value: isQuiet)
+    }
+
+    /// Each number with its word after it, on the number's baseline; a two-line word's second
+    /// line on it, its first above.
+    private func beside(_ figures: [PlanFigure], scale: CGFloat) -> some View {
+        HStack(alignment: .lastTextBaseline, spacing: Self.pairGap * scale) {
+            ForEach(figures, id: \.self) { figure in
+                HStack(alignment: .lastTextBaseline, spacing: Self.besideGap * scale) {
+                    big(figure.number, scale: scale)
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(figure.unitLines, id: \.self) { line in
+                            small(line)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func under(_ figures: [PlanFigure], scale: CGFloat) -> some View {
+        HStack(alignment: .top, spacing: Self.figureGap * scale) {
+            ForEach(figures, id: \.self) { figure in
+                VStack(alignment: .leading, spacing: Self.wordGap) {
+                    big(figure.number, scale: scale)
+                    small(figure.unit)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func others(scale: CGFloat) -> some View {
+        switch middle {
+        case let .figures(figures):
+            under(figures, scale: scale)
+        case let .count(label, time):
+            VStack(alignment: .leading, spacing: Self.wordGap) {
+                small(label)
+                count(time, scale: scale)
+            }
+        case let .timed(time, of):
+            VStack(alignment: .leading, spacing: Self.wordGap) {
+                count(time, scale: scale)
+                small(of)
+            }
+        case let .allLogged(count, detail):
+            VStack(alignment: .leading, spacing: Self.wordGap) {
+                big(count, scale: scale)
+                wrapping(detail)
+            }
+        }
     }
 
     private func big(_ text: String, scale: CGFloat) -> some View {
@@ -259,20 +331,19 @@ struct WatchMiddle: View {
     }
 }
 
+/// The sizes `ShrunkToFit` tries, and the figures with their words under, largest first.
+private let shrinkSteps: [CGFloat] = [1, 0.92, 0.84, 0.76, 0.68, 0.6]
+
 /// `content` drawn at the largest of a few steps down from its full size that fits the room it
 /// is given, wide and high, so figures side by side shrink by the same, and a page whose words
 /// take two lines on a small screen keeps its key in place; past the last step, each text
 /// shrinks on its own (`minimumScaleFactor`) rather than be cut short.
 struct ShrunkToFit<Content: View>: View {
-    private static var steps: [CGFloat] {
-        [1, 0.92, 0.84, 0.76, 0.68, 0.6]
-    }
-
     @ViewBuilder let content: (CGFloat) -> Content
 
     var body: some View {
         ViewThatFits {
-            ForEach(Self.steps, id: \.self) { scale in
+            ForEach(shrinkSteps, id: \.self) { scale in
                 content(scale)
             }
         }
