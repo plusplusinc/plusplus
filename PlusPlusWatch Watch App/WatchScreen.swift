@@ -100,8 +100,12 @@ struct WholeScreen<Content: View>: View {
 
 /// A page laid out on the whole screen: its top group `WatchPage.topInset` down, its key (or
 /// keys) at the foot, as far from the screen's bottom as from its sides
-/// (`WatchPage.key(cornerRadius:)`), and its middle centered between them.
+/// (`WatchPage.key(cornerRadius:)`), and its middle centered between them. With
+/// `clipsUnderClock`, for a page whose first line starts under the clock (`underClock()`),
+/// nothing of it draws above that line, so a part moving up out of it ends at its edge rather
+/// than cross the clock.
 struct WatchScreen<Top: View, Middle: View, Keys: View>: View {
+    var clipsUnderClock = false
     @ViewBuilder let top: Top
     @ViewBuilder let middle: Middle
     @ViewBuilder let keys: Keys
@@ -121,6 +125,24 @@ struct WatchScreen<Top: View, Middle: View, Keys: View>: View {
             }
             .padding(.top, WatchPage.topInset)
             .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .modifier(ClippedUnderClock(isOn: clipsUnderClock))
+        }
+    }
+}
+
+/// Where the clock comes down to a page's first row, the page cut off above the line its
+/// first line starts on under the clock (`WatchPage.underClock`).
+private struct ClippedUnderClock: ViewModifier {
+    let isOn: Bool
+    @Environment(\.watchClockRoom) private var room
+
+    func body(content: Content) -> some View {
+        if isOn, room > 0 {
+            content.mask(alignment: .top) {
+                Rectangle().padding(.top, WatchPage.topInset + WatchPage.underClock)
+            }
+        } else {
+            content
         }
     }
 }

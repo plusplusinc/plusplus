@@ -21,7 +21,7 @@ struct SetPage: View {
     let tap: (SetPageTap) -> Void
 
     var body: some View {
-        WatchScreen {
+        WatchScreen(clipsUnderClock: true) {
             VStack(alignment: .leading, spacing: 0) {
                 header
                     .watchShift(cameBy: face.cameBy, leavesBy: face.leavesBy)
