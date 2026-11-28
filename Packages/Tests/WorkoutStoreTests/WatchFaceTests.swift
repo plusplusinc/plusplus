@@ -33,7 +33,7 @@ struct WatchFaceTests {
         #expect(face.key == .log("Log set"))
     }
 
-    @Test("A rest counts down after the set it follows, which reads done")
+    @Test("A rest between two sets counts down after the set it follows, which reads done")
     func resting() throws {
         let face = try Self.face(.resting)
         #expect(face.bars == [[.done], [.toDo], [.toDo]])
@@ -60,6 +60,74 @@ struct WatchFaceTests {
         #expect(count == "9 of 9")
         #expect(detail.hasPrefix("sets done in "))
         #expect(face.key == .finish)
+    }
+
+    /// The page `then` seconds after the first `sets` sets of `workout` were logged.
+    static func face(
+        _ workout: Workout,
+        sets: Int,
+        then: Double,
+    ) throws -> (face: WatchFace, live: LiveWorkout) {
+        let (live, now) = WatchFixture.run(workout, sets: sets, then: then)
+        return try (#require(live.watchFace(at: now, locale: locale)), live)
+    }
+
+    @Test("After an exercise's last set, the rest is on the next exercise: its name and plan")
+    func restBeforeNextExercise() throws {
+        let (face, live) = try Self.face(WatchFixture.pushDayWorkout, sets: 3, then: 10)
+        #expect(face.exercise == live.workout.exercises[1].id)
+        #expect(face.name == "Push-up")
+        #expect(face.dot == .active)
+        #expect(face.bars == [[.toDo], [.toDo], [.toDo]])
+        #expect(face.caption == "3\u{00A0}× 12")
+        #expect(face.middle == .count(label: "Rest", time: "0:50"))
+        #expect(face.cameBy == .down)
+        guard case .rest = face.key else {
+            Issue.record("Expected Skip and +15, got \(String(describing: face.key))")
+            return
+        }
+    }
+
+    @Test("Out of that rest, the same exercise's first set is up, with no move")
+    func nextExerciseAfterRest() throws {
+        let (resting, _) = try Self.face(WatchFixture.pushDayWorkout, sets: 3, then: 10)
+        let (set, _) = try Self.face(WatchFixture.pushDayWorkout, sets: 3, then: 70)
+        #expect(set.exercise == resting.exercise)
+        #expect(set.bars == [[.current], [.toDo], [.toDo]])
+        #expect(set.caption == "Set 1 of 3")
+    }
+
+    @Test("After a set's last side, the rest is on the next exercise, a pair of bars a set")
+    func restAfterLastSide() throws {
+        // The demo: two sets of bench, one of a single-arm press done a side at a time, then
+        // dumbbell rows, also a side at a time.
+        let (face, _) = try Self.face(WatchFixture.demo, sets: 4, then: 5)
+        #expect(face.name == "Dumbbell row")
+        #expect(face.bars == [[.toDo, .toDo], [.toDo, .toDo]])
+        #expect(face.caption.replacing("\u{00A0}", with: " ") == "2 × 10 per side × 25 lb")
+        #expect(face.middle == .count(label: "Rest", time: "0:10"))
+    }
+
+    @Test("After a superset's round, the rest is back on its first member, the round done")
+    func restAfterRound() throws {
+        let (face, live) = try Self.face(WatchFixture.supersetWorkout, sets: 2, then: 10)
+        #expect(face.exercise == live.workout.exercises[0].id)
+        #expect(face.name == "Push-up")
+        #expect(face.bars == [[.done], [.toDo], [.toDo]])
+        #expect(face.caption == "3\u{00A0}× 12")
+        #expect(face.cameBy == .loop)
+        #expect(face.middle == .count(label: "Rest", time: "0:20"))
+    }
+
+    @Test("After the workout's last set there is no rest: all logged, at once")
+    func lastSetOfAll() throws {
+        let (face, _) = try Self.face(WatchFixture.pushDayWorkout, sets: 9, then: 0)
+        #expect(face.name == "Pull-up")
+        #expect(face.key == .finish)
+        guard case .allLogged = face.middle else {
+            Issue.record("Expected all logged, got \(face.middle)")
+            return
+        }
     }
 
     @Test("A timed set counts its own time, with Log early")

@@ -15,7 +15,8 @@ enum SetPageTap: Equatable {
 
 /// The Watch's center page: the exercise up, its set bars and caption, the big middle (its
 /// numbers, or a count), and one key, or Skip and +15 through a rest (`WatchFace`). It moves as
-/// the phone's current exercise does (`WatchMotion`).
+/// the phone's current exercise does (`WatchMotion`): at the log of an exercise's last set, so a
+/// rest between two exercises is on the next one, its plan under its bars.
 struct SetPage: View {
     let face: WatchFace
     let tap: (SetPageTap) -> Void

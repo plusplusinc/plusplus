@@ -129,8 +129,12 @@ extension LiveWorkout {
             let run = (rest.skippedAt ?? clock) - rest.startClock
             let key = WatchFace.Key.rest(fill: Self.share(run: run, of: Double(rest.length)))
             let middle = WatchFace.Middle.count(label: String(localized: "Rest"), time: time)
-            return doneFace(after: rest.after, locale: locale, middle: middle, key: key)
-                .counting(left)
+            // Between two exercises the page leaves the one finished at the log, as the phone's
+            // current exercise does, and rests on the next.
+            let face = rest.next.row == rest.after.row
+                ? doneFace(after: rest.after, locale: locale, middle: middle, key: key)
+                : nextFace(rest.next, locale: locale, middle: middle, key: key)
+            return face.counting(left)
         case .allLogged:
             return allLoggedFace(at: now, locale: locale)
         }
@@ -175,6 +179,20 @@ extension LiveWorkout {
             key: key,
             isQuiet: false,
         )
+    }
+
+    /// The page through a rest before `next`, on another exercise: that exercise's name, its
+    /// bars with none up yet, and, as the phone's next row reads, its plan, "3 × 12".
+    private func nextFace(
+        _ next: PlannedSet,
+        locale: Locale,
+        middle: WatchFace.Middle,
+        key: WatchFace.Key?,
+    ) -> WatchFace {
+        var face = setFace(next, locale: locale, middle: middle, key: key)
+        face.bars = bars(of: next.row, upTo: nil)
+        face.caption = row(of: next)?.compactPlan(locale: locale) ?? ""
+        return face
     }
 
     /// The page just after `set` was logged: its bars purple through it, its caption
