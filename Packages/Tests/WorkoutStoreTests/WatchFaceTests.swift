@@ -85,6 +85,17 @@ struct WatchFaceTests {
         ]))
     }
 
+    @Test("A long name reads whole, the same through its set and the rest after")
+    func longName() throws {
+        let set = try Self.face(.longName)
+        let resting = try Self.face(.longNameResting)
+        #expect(set.name == "Single-arm dumbbell bench press")
+        #expect(resting.name == set.name)
+        #expect(set.caption == "Set 2 of 3 · Left")
+        #expect(resting.caption == "Set 1 of 3 done")
+        #expect(resting.middle == .count(label: "Rest", time: "0:28"))
+    }
+
     @Test("In a superset: rounds, not sets")
     func superset() throws {
         let face = try Self.face(.superset)

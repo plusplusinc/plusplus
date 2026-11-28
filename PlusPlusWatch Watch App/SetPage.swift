@@ -23,19 +23,8 @@ struct SetPage: View {
     var body: some View {
         WatchScreen {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(dotColor)
-                        .frame(width: 7, height: 7)
-                        .watchAnimation(WatchMotion.change, value: face.dot)
-                    Text(face.name)
-                        .ppWatchFont(.title)
-                        .foregroundStyle(Color.pp(.textPrimary))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
-                .clearOfClock()
-                .watchShift(cameBy: face.cameBy, leavesBy: face.leavesBy)
+                header
+                    .watchShift(cameBy: face.cameBy, leavesBy: face.leavesBy)
                 VStack(alignment: .leading, spacing: 0) {
                     WatchBars(bars: face.bars)
                         .padding(.top, 7)
@@ -59,12 +48,69 @@ struct SetPage: View {
         .watchMove(on: face.exercise, alignment: .topLeading)
     }
 
+    private var header: some View {
+        #if DEBUG
+        let name = WatchLaunchOptions.current.name ?? face.name
+        #else
+        let name = face.name
+        #endif
+        return ExerciseHeader(name: name, dotColor: dotColor)
+            .watchAnimation(WatchMotion.change, value: face.dot)
+    }
+
     private var dotColor: Color {
         switch face.dot {
         case .active: .pp(.accent)
         case .done: .pp(.done)
         case .quiet: .pp(.toDo)
         }
+    }
+}
+
+/// The exercise's dot and name. Where the clock comes down to the first line's row (the 49 mm
+/// Ultra), the name starts under the clock, full width, on one line where it fits at full size
+/// and two where it does not, cut short only past two. Where the clock sits above it (the
+/// 40 mm SE), it keeps one line, shrinking and then cut short. Either way the dot centers on the
+/// name's first line, and the header's height holds through an exercise, its name being one.
+private struct ExerciseHeader: View {
+    let name: String
+    let dotColor: Color
+    @Environment(\.watchClockRoom) private var clockRoom
+
+    var body: some View {
+        if clockRoom > 0 {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                dot
+                title.lineLimit(2)
+            }
+            .underClock()
+        } else {
+            HStack(spacing: 6) {
+                dot
+                title.lineLimit(1).minimumScaleFactor(0.7)
+            }
+        }
+    }
+
+    private var title: some View {
+        Text(name)
+            .ppWatchFont(.title)
+            .foregroundStyle(Color.pp(.textPrimary))
+    }
+
+    /// A line of the title's height, holding the dot at its center, so the dot sits on the
+    /// name's first line at any text size.
+    private var dot: some View {
+        Text(verbatim: " ")
+            .ppWatchFont(.title)
+            .hidden()
+            .frame(width: 7)
+            .overlay {
+                Circle()
+                    .fill(dotColor)
+                    .frame(width: 7, height: 7)
+            }
+            .accessibilityHidden(true)
     }
 }
 

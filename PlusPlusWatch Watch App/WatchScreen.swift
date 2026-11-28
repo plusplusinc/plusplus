@@ -35,6 +35,10 @@ enum WatchPage {
     static func clockRoom(cornerRadius: CGFloat) -> CGFloat {
         cornerRadius >= 40 ? 33 : 0
     }
+
+    /// How far a first line that runs full width comes down, where the clock comes down to its
+    /// row (`clockRoom`), to start under the clock's digits.
+    static let underClock: CGFloat = 10
 }
 
 extension EnvironmentValues {
@@ -56,6 +60,22 @@ private struct ClearOfClock: ViewModifier {
 
     func body(content: Content) -> some View {
         content.padding(.trailing, room)
+    }
+}
+
+extension View {
+    /// A page's first line, full width, starting under the clock where the clock comes down to
+    /// it (`WatchPage.underClock`).
+    func underClock() -> some View {
+        modifier(UnderClock())
+    }
+}
+
+private struct UnderClock: ViewModifier {
+    @Environment(\.watchClockRoom) private var room
+
+    func body(content: Content) -> some View {
+        content.padding(.top, room > 0 ? WatchPage.underClock : 0)
     }
 }
 
