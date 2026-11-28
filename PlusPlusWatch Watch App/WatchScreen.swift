@@ -11,8 +11,8 @@ enum WatchPage {
     /// Under a scrolled list's last row, so it scrolls clear of the page dots.
     static let listFoot: CGFloat = 30
     /// A page's key on a screen whose corners have `cornerRadius`: as wide as the page's words,
-    /// `sideInset` from the screen's sides and as far from its bottom, which clears the page
-    /// dots (the lowest 8 points) on every Watch.
+    /// `sideInset` from the screen's sides and as far from its bottom where its corners follow
+    /// the screen's, else just above the page dots (the lowest 8 points), as on the 40 mm SE.
     static func key(cornerRadius: CGFloat) -> WatchKeyGeometry {
         WatchKeyGeometry(cornerRadius: cornerRadius, inset: sideInset)
     }
@@ -82,14 +82,14 @@ private struct UnderClock: ViewModifier {
 /// container (`GeometryProxy.containerCornerInsets`): 57 points on the 49 mm Ultra, 28 on the
 /// 40 mm SE.
 struct WholeScreen<Content: View>: View {
-    @ViewBuilder let content: (_ size: CGSize, _ keyInset: CGFloat) -> Content
+    @ViewBuilder let content: (_ size: CGSize, _ key: WatchKeyGeometry) -> Content
 
     var body: some View {
         GeometryReader { proxy in
             let radius = proxy.containerCornerInsets.bottomLeading.height
             let key = WatchPage.key(cornerRadius: radius)
             let clockRoom = WatchPage.clockRoom(cornerRadius: radius)
-            content(proxy.size, key.inset)
+            content(proxy.size, key)
                 .environment(\.watchKey, key)
                 .environment(\.watchClockRoom, clockRoom)
                 .environment(
@@ -102,8 +102,7 @@ struct WholeScreen<Content: View>: View {
 }
 
 /// A page laid out on the whole screen: its top group `WatchPage.topInset` down, its key (or
-/// keys) at the foot, as far from the screen's bottom as from its sides
-/// (`WatchPage.key(cornerRadius:)`), and its middle centered between them. With
+/// keys) at the foot (`WatchPage.key(cornerRadius:)`), and its middle centered between them. With
 /// `clipsUnderClock`, for a page whose first line starts under the clock (`underClock()`),
 /// nothing of it draws above that line, so a part moving up out of it ends at its edge rather
 /// than cross the clock.
@@ -114,7 +113,7 @@ struct WatchScreen<Top: View, Middle: View, Keys: View>: View {
     @ViewBuilder let keys: Keys
 
     var body: some View {
-        WholeScreen { size, keyInset in
+        WholeScreen { size, key in
             VStack(alignment: .leading, spacing: 0) {
                 top
                     .padding(.horizontal, WatchPage.sideInset)
@@ -123,8 +122,8 @@ struct WatchScreen<Top: View, Middle: View, Keys: View>: View {
                     .padding(.horizontal, WatchPage.sideInset)
                 Spacer(minLength: 4)
                 keys
-                    .padding(.horizontal, keyInset)
-                    .padding(.bottom, keyInset)
+                    .padding(.horizontal, key.inset)
+                    .padding(.bottom, key.bottomInset)
             }
             .padding(.top, WatchPage.topInset)
             .frame(width: size.width, height: size.height, alignment: .topLeading)

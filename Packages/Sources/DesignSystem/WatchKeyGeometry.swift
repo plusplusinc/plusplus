@@ -11,8 +11,13 @@ public struct WatchKeyGeometry: Equatable, Sendable {
     public static let topRadius: CGFloat = 13
 
     public let height: CGFloat
-    /// From the screen's sides, and from its bottom, to the key.
+    /// From the screen's sides to the key.
     public let inset: CGFloat
+    /// From the screen's bottom to the key: `inset`, so the bottom corners share the screen's
+    /// centers; where the screen's corners are too tight to follow (`bottomRadius` no larger
+    /// than `topRadius`, the 40 mm SE), `leastRoom`, above the page dots, leaving the page's
+    /// middle the room.
+    public let bottomInset: CGFloat
     /// The radius of the key's bottom outer corners: the screen's, less the key's inset, so the
     /// two curves share their centers; never under `topRadius`, so a small screen's key is not
     /// pinched at the foot.
@@ -27,7 +32,9 @@ public struct WatchKeyGeometry: Equatable, Sendable {
             Self.heights.upperBound,
         )
         self.inset = inset
-        bottomRadius = max(cornerRadius - inset, Self.topRadius)
+        let follows = cornerRadius - inset > Self.topRadius
+        bottomRadius = follows ? cornerRadius - inset : Self.topRadius
+        bottomInset = follows ? inset : leastRoom
     }
 
     /// The corners of the whole key, or of one part of a split key.

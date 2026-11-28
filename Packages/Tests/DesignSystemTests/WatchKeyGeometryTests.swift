@@ -12,17 +12,27 @@ struct WatchKeyGeometryTests {
         let key = WatchKeyGeometry(cornerRadius: 57, inset: 20)
         #expect(key.height == 56)
         #expect(key.inset == 20)
+        #expect(key.bottomInset == 20)
         #expect(key.bottomRadius == 37)
         #expect(key.radii(.whole) == RectangleCornerRadii(
             topLeading: 13, bottomLeading: 37, bottomTrailing: 37, topTrailing: 13,
         ))
     }
 
-    @Test("On the SE, the bottom corners take the top's radius rather than pinch")
-    func neverPinched() {
+    @Test("On the SE, the bottom corners take the top's radius, and the key sits low")
+    func tightCorners() {
         let key = WatchKeyGeometry(cornerRadius: 28, inset: 20)
         #expect(key.height == 44)
         #expect(key.bottomRadius == WatchKeyGeometry.topRadius)
+        #expect(key.inset == 20)
+        #expect(key.bottomInset == 8)
+    }
+
+    @Test("Corners just wider than the top's are followed, from as far below as beside")
+    func justFollowed() {
+        let key = WatchKeyGeometry(cornerRadius: 34, inset: 20)
+        #expect(key.bottomRadius == 14)
+        #expect(key.bottomInset == 20)
     }
 
     @Test("Split, each key rounds only its own outer bottom corner")
