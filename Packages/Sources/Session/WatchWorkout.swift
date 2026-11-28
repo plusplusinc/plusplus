@@ -222,9 +222,10 @@ public final class WatchWorkout {
         catchUp(live, at: date)
     }
 
-    /// Turns what time did into actions: a timed set run out logged, the next count begun.
+    /// Turns what time did into actions: a timed set run out logged, the next count begun. A
+    /// rest or a "Start in" played its end as it read 0:00 (`chime(_:at:)`); one cut short by a
+    /// tap, Skip, plays nothing, as the person made it end.
     private func catchUp(_ live: LiveWorkout, at date: Date) {
-        let before = live.situation(at: date.addingTimeInterval(-0.05))
         var caught = live
         caught.workoutSession = live.caughtUp(at: date)
         if caught.workoutSession.count == live.workoutSession.count,
@@ -238,17 +239,6 @@ public final class WatchWorkout {
         {
             linked.act(.log(logged.planned), at: date)
             haptic(.setRanOut)
-        } else if let zero = live.countZero(at: date.addingTimeInterval(-0.05)),
-                  zero.clock == chimed
-        {
-            // Played as it read 0:00.
-        } else {
-            // A skipped rest moving on, or a 0:00 the clock slept through.
-            switch before {
-            case .resting: haptic(.restEnded)
-            case .countingIn: haptic(.startInEnded)
-            default: break
-            }
         }
         if let count = caught.workoutSession.count, count != live.workoutSession.count {
             linked.act(.beginCount(count), at: date)

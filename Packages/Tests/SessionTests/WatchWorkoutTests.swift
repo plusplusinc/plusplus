@@ -78,7 +78,7 @@ struct WatchWorkoutTests {
         #expect(recorder.haptics == [.startInEnded, .setRanOut])
     }
 
-    @Test("A skipped rest, which never reads 0:00, plays its end as it moves on")
+    @Test("A skipped rest plays nothing as it moves on: the person ended it")
     func skippedRestEnds() throws {
         let recorder = Recorder()
         let watch = Self.watch(recorder)
@@ -92,7 +92,7 @@ struct WatchWorkoutTests {
         watch.tap(.skipRest)
         let leave = try Self.wake(watch, recorder)
         #expect(abs(leave.timeIntervalSince(skip) - LiveWorkout.skipHold) < 0.01)
-        #expect(recorder.haptics == [.startInEnded, .setLogged, .restEnded])
+        #expect(recorder.haptics == [.startInEnded, .setLogged])
     }
 
     static func watch(_ recorder: Recorder, at date: Date) -> WatchWorkout {
