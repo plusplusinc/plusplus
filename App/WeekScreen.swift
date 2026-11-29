@@ -38,7 +38,7 @@ struct WeekScreen: View {
         let addable = session.recent.filter { !session.weekPlan.order.contains($0.id) }
         return NavigationStack {
             List {
-                Group {
+                VStack(alignment: .leading, spacing: 0) {
                     Text("Week")
                         .ppFixedTitleFont()
                         .foregroundStyle(.pp(.textPrimary))
@@ -48,7 +48,8 @@ struct WeekScreen: View {
                             .padding(.top, Spacing.sm)
                     }
                     caption("Days you train")
-                        .padding(.top, Spacing.md)
+                        .padding(.top, Spacing.lg)
+                        .padding(.bottom, Spacing.sm)
                     DayToggles(
                         days: days,
                         chosen: session.weekPlan.trainingDays,
@@ -63,16 +64,9 @@ struct WeekScreen: View {
                         session.setWeekPlan(plan)
                     }
                     caption("Order")
-                        .padding(.top, Spacing.md)
+                        .padding(.top, Spacing.lg)
                 }
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(
-                    top: Spacing.xs,
-                    leading: Spacing.md,
-                    bottom: Spacing.xs,
-                    trailing: Spacing.md,
-                ))
+                .listRow(top: 0)
                 ForEach(Array(ordered.enumerated()), id: \.element.id) { place, workout in
                     orderRow(workout, place: place, upNext: upNext)
                 }
@@ -84,17 +78,16 @@ struct WeekScreen: View {
                         order: moved,
                     ))
                 }
-                .listRowBackground(Color.pp(.background))
                 if !addable.isEmpty {
                     addRow
                 }
                 Text(Self.howItWorks)
                     .font(.ppCaption)
                     .foregroundStyle(.pp(.textSecondary))
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
+                    .listRow(top: Spacing.md)
             }
             .listStyle(.plain)
+            .environment(\.defaultMinListRowHeight, 0)
             .scrollContentBackground(.hidden)
             .background { Color.pp(.background).ignoresSafeArea() }
             .accessibilityHidden(session.isDrawerOpen)
@@ -165,7 +158,10 @@ struct WeekScreen: View {
                 .accessibilityHidden(true)
         }
         .frame(minHeight: 44)
+        .padding(.vertical, Spacing.xs)
+        .overlay(alignment: .bottom) { RowLine() }
         .accessibilityElement(children: .combine)
+        .listRow(top: 0)
         .swipeActions(edge: .trailing) {
             Button("Remove") {
                 var plan = session.weekPlan
@@ -189,9 +185,13 @@ struct WeekScreen: View {
                     .font(.ppWorkoutName)
                     .foregroundStyle(.pp(.textPrimary))
             }
-            .frame(minHeight: 44)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(.vertical, Spacing.xs)
+            .overlay(alignment: .bottom) { RowLine() }
+            .contentShape(.rect)
         }
-        .listRowBackground(Color.pp(.background))
+        .buttonStyle(.plain)
+        .listRow(top: 0)
         .accessibilityIdentifier("week.add")
     }
 
@@ -264,6 +264,21 @@ struct DayToggles: View {
             }
         }
         .sensoryFeedback(.selection, trigger: chosen)
+    }
+}
+
+extension View {
+    /// A row of Week's list: the screen's margins, no system line (rows draw their own
+    /// `RowLine`), on the screen's ground, which a held row lifts on.
+    fileprivate func listRow(top: CGFloat) -> some View {
+        listRowSeparator(.hidden)
+            .listRowBackground(Color.pp(.background))
+            .listRowInsets(EdgeInsets(
+                top: top,
+                leading: Spacing.md,
+                bottom: 0,
+                trailing: Spacing.md,
+            ))
     }
 }
 
