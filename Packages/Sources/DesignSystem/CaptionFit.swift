@@ -5,7 +5,7 @@ import CoreGraphics
 /// before it, its letters set closer (`closeTracking`) where only that leaves it; then at the end
 /// of a wrapped caption's last line, where the heart rate's room after it (`roomy`, a little
 /// wider than the heart rate) keeps the caption's height (`alone`); else on the row under the
-/// caption. Never off the page, and never a line more.
+/// caption. Never a line more.
 public struct CaptionFit: Equatable, Sendable {
     public enum Place: Equatable, Sendable {
         /// At the line's end; `close`, the caption's letters set closer to leave the room.
