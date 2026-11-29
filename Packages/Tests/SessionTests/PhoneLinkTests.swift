@@ -166,6 +166,25 @@ struct PhoneLinkTests {
         _ = (link, again)
     }
 
+    @Test("An old workout screen going leaves the new one playing the Watch's actions")
+    func outsidePlayerOwner() {
+        let session = AppSession(
+            workout: WatchFixture.benchWorkout,
+            store: nil,
+            namer: .muscleGroupsOnly,
+        )
+        let (old, new) = (UUID(), UUID())
+        var played: [UUID] = []
+        session.playOutside(as: old) { _, _ in played.append(old) }
+        session.playOutside(as: new) { _, _ in played.append(new) }
+        session.stopPlayingOutside(as: old)
+        session.receive(.skipRest, at: .now)
+        #expect(played == [new])
+        session.stopPlayingOutside(as: new)
+        session.receive(.skipRest, at: .now)
+        #expect(played == [new])
+    }
+
     @Test("A message for a workout the phone is not running is answered with its end")
     func unknownSession() async throws {
         let session = AppSession(

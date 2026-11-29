@@ -63,8 +63,8 @@ public final class AppSession {
     /// Called after every change to the workout or its session, at the write, with the session's
     /// write: how the link to the Watch hears of it, a finish before `log` holds it (`PhoneLink`).
     @ObservationIgnored var onWorkoutChange: ((WorkoutSessionWrite?) -> Void)?
-    /// The workout screen's way to play the Watch's action as a tap would (`receive(_:at:)`).
-    @ObservationIgnored public var outsidePlayer: ((WorkoutAction, Date) -> Void)?
+    /// The workout screen playing the Watch's actions as taps (`playOutside(as:_:)`).
+    @ObservationIgnored var outsidePlayer: (owner: UUID, play: (WorkoutAction, Date) -> Void)?
 
     /// The saved workouts, latest first, as of the last read, with each workout left since.
     private var saved: [Workout] = []
