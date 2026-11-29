@@ -60,6 +60,11 @@ public final class AppSession {
     /// The exercises whose delete is confirmed and not yet stored
     /// (`deleteExercise(_:weightUnit:once:)`). Read only by taps, never by a view's body.
     @ObservationIgnored var deleting: Set<Exercise.ID> = []
+    /// Called after every change to the workout or its session, at the write, with the session's
+    /// write: how the link to the Watch hears of it, a finish before `log` holds it (`PhoneLink`).
+    @ObservationIgnored var onWorkoutChange: ((WorkoutSessionWrite?) -> Void)?
+    /// The workout screen playing the Watch's actions as taps (`playOutside(as:_:)`).
+    @ObservationIgnored var outsidePlayer: (owner: UUID, play: (WorkoutAction, Date) -> Void)?
 
     /// The saved workouts, latest first, as of the last read, with each workout left since.
     private var saved: [Workout] = []
@@ -117,6 +122,7 @@ public final class AppSession {
         changeLive { $0.droppingCount(for: workout) }
         current = workout
         saves.yield(WorkoutSave(workout: workout, keepsEmpty: workoutSession != nil))
+        onWorkoutChange?(nil)
     }
 
     /// Opens the drawer, unless one in progress keeps it shut or a row's sheet has been asked for.
@@ -210,6 +216,7 @@ public final class AppSession {
         case .discard: workoutSession = nil
         }
         workoutSessionWrites.yield(.write(write))
+        onWorkoutChange?(write)
     }
 
     /// A workout cleared to nothing while in progress was kept; once it ends, it is deleted, as

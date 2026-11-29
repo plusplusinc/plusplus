@@ -198,9 +198,12 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     /// Finished at `now`, a pause in progress counting as paused, with no count kept. A set
     /// counting is logged first by `LiveWorkout.finishing(at:)`, which knows its row, and is the
     /// one way to finish from outside the package; here it is dropped. Unchanged if already
-    /// finished.
-    func finishing(at now: Date) -> Self {
+    /// finished. Never before its last set or its pause: a Finish from the Watch carries the
+    /// wrist's time, which can trail a set logged on the phone, or the phone's clock.
+    func finishing(at date: Date) -> Self {
         guard isInProgress else { return self }
+        let now = ([date, startedAt] + [pausedAt].compactMap(\.self) + sets.map(\.loggedAt))
+            .max() ?? date
         var finished = resuming(at: now)
         finished.endedAt = now
         finished.count = nil

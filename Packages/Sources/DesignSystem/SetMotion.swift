@@ -45,11 +45,11 @@ public enum SetMotion {
     // MARK: Moving on to another exercise: leave
 
     /// Each part of the current exercise fading out as it goes.
-    static let leaveFade = 0.09
+    public static let leaveFade = 0.09
     /// How far each part drops as it fades out.
-    static let leaveDrop: CGFloat = 6
+    public static let leaveDrop: CGFloat = 6
     /// How long after the part below it each part starts to go, bottom first.
-    static let leaveStagger = 0.025
+    public static let leaveStagger = 0.025
 
     /// When `part` starts to go, from the log, on a move to another exercise `way`: as the shift
     /// starts, bottom first.
@@ -92,12 +92,12 @@ public enum SetMotion {
     }
 
     /// The shift's curve, as Dave tuned it: started from rest, then quick, easing to a stop.
-    static var shiftCurve: Animation {
+    public static var shiftCurve: Animation {
         .timingCurve(0.6, 0, 0.1, 1, duration: moveShift)
     }
 
     /// Moving to another exercise, the shift's length.
-    nonisolated static let moveShift = 0.45
+    public nonisolated static let moveShift = 0.45
     /// How long after the pulse lands the shift starts: the plop plays on a still screen, and the
     /// shift starts as its first squash has sprung back, the wiggle settling as the rows move.
     /// Longer, the landing holds longer. 0.15 s, as Dave asked for a shorter pause (2026-11-01).
@@ -189,15 +189,15 @@ public enum SetMotion {
     // MARK: Arrive
 
     /// Each part of the next exercise fading in as it rises into place.
-    static let arriveFade = 0.16
+    public static let arriveFade = 0.16
     /// How far each part rises as it comes in.
-    static let arriveRise: CGFloat = 8
+    public static let arriveRise: CGFloat = 8
 
     /// When `part` starts to come in, from the log: top first, each once the row has
     /// grown enough to hold it, the progress line once the detail line has gone (`detailOut`).
     /// On a move to another exercise `way`, each comes in once the current exercise's parts,
     /// going as the shift starts, have gone, timed from the shift's start.
-    static func arriveDelay(_ part: Part, way: Way? = nil) -> Double {
+    public static func arriveDelay(_ part: Part, way: Way? = nil) -> Double {
         guard let way else {
             return switch part {
             case .progress: 0.2
@@ -254,6 +254,9 @@ public enum SetMotion {
         .snappy(duration: roll)
     }
 
+    /// Where in that swap the part going has gone and the one coming starts to come in.
+    public static let restHandOff: CGFloat = 0.4
+
     // MARK: The timeline
 
     /// The whole move, from the log to the shift's end, the next exercise's last part in
@@ -264,7 +267,7 @@ public enum SetMotion {
 
     /// The current exercise's parts under its name, top to bottom, which leave and arrive in
     /// turn.
-    enum Part {
+    public enum Part: Sendable {
         case progress
         case figures
         case equipment
