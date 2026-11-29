@@ -70,20 +70,25 @@ func reading<Value: Equatable>(
     _ read: @autoclosure () -> Value,
     becoming expected: Value,
     within timeout: TimeInterval,
+    now: () -> Date = { .now },
 ) -> Value {
-    reading(read(), until: { $0 == expected }, within: timeout)
+    reading(read(), until: { $0 == expected }, within: timeout, now: now)
 }
 
-/// What `read` reads once `done` holds for it, or its last reading after the timeout.
+/// What `read` reads once `done` holds for it, or its last reading after the timeout, by the
+/// times `now` gives. The timeout counts from the first read's answer: on a slow runner one
+/// accessibility query can take longer than the whole timeout (5.3 s on GitHub run
+/// 40232167147), and a deadline counted from the call would end the wait on that stale read.
 @MainActor
 func reading<Value>(
     _ read: @autoclosure () -> Value,
     until done: (Value) -> Bool,
     within timeout: TimeInterval,
+    now: () -> Date = { .now },
 ) -> Value {
-    let deadline = Date.now.addingTimeInterval(timeout)
     var last = read()
-    while !done(last), Date.now < deadline {
+    let deadline = now().addingTimeInterval(timeout)
+    while !done(last), now() < deadline {
         last = read()
     }
     return last
@@ -92,6 +97,9 @@ func reading<Value>(
 /// Whether what `read` reads stops changing for `still` seconds, within the timeout, by the
 /// times `now` gives. The timeout counts from the first read's answer, and two reads are always
 /// compared: on a slow runner one accessibility query can take longer than the whole timeout.
+/// A value first seen by a read asked before the deadline gets its `still` seconds to show it
+/// stopped, even when that read answers past the deadline; a change seen by a read asked after
+/// it ends the wait.
 @MainActor
 func settling<Value: Equatable>(
     _ read: @autoclosure () -> Value,
@@ -102,17 +110,30 @@ func settling<Value: Equatable>(
     var last = read()
     var since = now()
     let deadline = since.addingTimeInterval(timeout)
-    var at: Date
-    repeat {
+    while true {
+        let asked = now()
         let next = read()
-        at = now()
+        let at = now()
         if next != last {
+            guard asked < deadline else { return false }
             (last, since) = (next, at)
         } else if at.timeIntervalSince(since) >= still {
             return true
         }
-    } while at < deadline
-    return false
+    }
+}
+
+/// What `read` reads once it differs from its first reading, or its last reading after
+/// `duration`, by the times `now` gives. The window counts from a read's answer, as `reading`'s
+/// timeout does, so a slow first read still leaves the whole window of reads to compare.
+@MainActor
+func watching<Value: Equatable>(
+    _ read: @autoclosure () -> Value,
+    for duration: TimeInterval,
+    now: () -> Date = { .now },
+) -> Value {
+    let start = read()
+    return reading(read(), until: { $0 != start }, within: duration, now: now)
 }
 
 /// The frames of `elements` once any of them moves, or as they are after `duration`. Whether
@@ -120,6 +141,5 @@ func settling<Value: Equatable>(
 /// view a moment later, as it scrolls a focused field once the keyboard has risen.
 @MainActor
 func watchFrames(of elements: [XCUIElement], for duration: TimeInterval) -> [CGRect] {
-    let start = elements.map(\.frame)
-    return reading(elements.map(\.frame), until: { $0 != start }, within: duration)
+    watching(elements.map(\.frame), for: duration)
 }
