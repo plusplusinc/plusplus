@@ -152,7 +152,7 @@ struct WatchFaceTests {
         let face = try Self.face(.perSide)
         #expect(face.name == "Dumbbell row")
         #expect(face.bars == [[.done, .done], [.current, .toDo], [.toDo, .toDo]])
-        #expect(face.caption == "Set 2 of 3 · Left")
+        #expect(Self.plain(face.caption) == "Set 2 of 3 · Left")
         #expect(face.middle == .figures([
             PlanFigure(number: "10", unit: "reps"), PlanFigure(number: "25", unit: "lb"),
         ]))
@@ -173,7 +173,7 @@ struct WatchFaceTests {
         let resting = try Self.face(.longNameResting)
         #expect(set.name == "Single-arm dumbbell bench press")
         #expect(resting.name == set.name)
-        #expect(set.caption == "Set 2 of 3 · Left")
+        #expect(Self.plain(set.caption) == "Set 2 of 3 · Left")
         #expect(resting.caption == "Set 1 of 3 done")
         #expect(resting.middle == .count(label: "Rest", time: "0:28"))
     }

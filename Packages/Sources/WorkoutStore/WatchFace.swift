@@ -184,7 +184,10 @@ extension LiveWorkout {
     ) -> WatchFace {
         var caption = place(of: set, as: .current, locale: locale)
         if let side = set.side {
-            caption += [.init(" · "), .init(side.text, .current)]
+            // "Set 2 of 3 ·" held together, so a caption that wraps (the 40 mm SE) breaks
+            // after the dot, the second line starting with the side.
+            caption = caption.map { .init($0.text.replacing(" ", with: "\u{00A0}"), $0.bar) }
+            caption += [.init("\u{00A0}· "), .init(side.text, .current)]
         }
         return WatchFace(
             exercise: set.row,
