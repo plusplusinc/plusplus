@@ -16,3 +16,19 @@ INFOPLIST_FILE_WorkoutActivityExtension = WorkoutActivity/Info.plist
 // Embedded in the phone app, so it is copied in, never installed on its own.
 SKIP_INSTALL = $(SKIP_INSTALL_$(TARGET_NAME))
 SKIP_INSTALL_WorkoutActivityExtension = YES
+
+// Xcode's template wrote these into project.pbxproj too, where no tool here deletes them. They
+// are stated here so deleting them there, in Xcode, changes nothing. Metal and the macOS run
+// path do nothing for this target. The two color names name colorsets it doesn't have, so the
+// asset compiler warns: once the project's copies are gone, these two lines go too.
+ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = $(ACCENT_COLOR_$(TARGET_NAME))
+ACCENT_COLOR_WorkoutActivityExtension = AccentColor
+ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = $(WIDGET_BACKGROUND_$(TARGET_NAME))
+WIDGET_BACKGROUND_WorkoutActivityExtension = WidgetBackground
+MTL_ENABLE_DEBUG_INFO = $(MTL_DEBUG_INFO_$(TARGET_NAME)_$(CONFIGURATION))
+MTL_DEBUG_INFO_WorkoutActivityExtension_Debug = INCLUDE_SOURCE
+MTL_DEBUG_INFO_WorkoutActivityExtension_Release = NO
+MTL_FAST_MATH = $(MTL_FAST_MATH_$(TARGET_NAME))
+MTL_FAST_MATH_WorkoutActivityExtension = YES
+LD_RUNPATH_SEARCH_PATHS[sdk=macosx*] = $(inherited) $(MACOS_RUNPATH_$(TARGET_NAME))
+MACOS_RUNPATH_WorkoutActivityExtension = @executable_path/../Frameworks @executable_path/../../../../Frameworks
