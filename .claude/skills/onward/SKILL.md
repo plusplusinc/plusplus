@@ -67,8 +67,8 @@ Their time is the scarce thing, and it is for the product.
   name a part of the screen by what they see and where, a card by its title, an option by what
   it shows, never an item id, a canvas label, or a platform term. One question to a message,
   the next after their reply; each carries its link and says what a yes does. An unanswered
-  one is not re-sent with each update: settle what follows from what is decided and say so,
-  or ask again when the work stops on it. With a build: what changed, that
+  one is not re-sent, or listed as still open, in later updates: settle what follows from
+  what is decided and say so, or ask again once, when the work stops on it. With a build: what changed, that
   it is unverified, and what to do and what they should see. No time estimates. Text
   before a tool call reaches them as a message, so write none that tells them nothing.
 - **What they decided stays decided.** A choice they made stays in every brief and every later
@@ -112,10 +112,8 @@ Their time is the scarce thing, and it is for the product.
 
 ## The agents
 
-- **Where they work.** A session in a worktree of its own (`git rev-parse --show-toplevel`
-  is under `.claude/worktrees/`) builds the slice there, on its branch: Claude Code refuses a
-  builder's edits in a worktree its session doesn't sit in (`docs/agent-tooling.md`). Only a session in the main checkout adds one
-  (`CLAUDE.md`, Branching). Every path you give a planner or builder is absolute, under your worktree's
+- **Where they work.** In your own worktree when you sit in one, on the slice's branch; only a
+  session in the main checkout adds one (`CLAUDE.md`, Branching). Every path you give a planner or builder is absolute, under your worktree's
   `.slices/`; a prompt asking it to save a report asks its hand-back to say what it saved where.
 - Start each verifier with the Agent tool's `isolation: "worktree"`, and say so in its prompt,
   naming the builder's worktree and the branch, so it works in a worktree of its own. Its
@@ -152,7 +150,8 @@ Their time is the scarce thing, and it is for the product.
   `post` (`docs/agent-tooling.md`, "Agent records"); lines from before the PR exists go with
   the first post.
 - **While one runs**, it says nothing until it ends, so every 15 minutes read where it
-  is and send the maintainer that line. A wake you
+  is and send the maintainer that line. Several agents handing back get one message, not
+  one each. A wake you
   set says what was true then: cancel it when you stop what it watches, and a check that has
   finished is a result whatever a watch says.
 - Rewrite the card's State section (`scripts/board.sh state <id> <<'STATE'`) whenever a phase
