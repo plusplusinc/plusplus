@@ -9,12 +9,22 @@
 /* Begin PBXBuildFile section */
 		000000000000000000000019 /* WorkoutStore in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000018 /* WorkoutStore */; };
 		00000000000000000000001C /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = 00000000000000000000001B /* DesignSystem */; };
+		8B5F034A30BC0DA300E3D583 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8B5F034930BC0DA300E3D583 /* WidgetKit.framework */; };
+		8B5F034C30BC0DA300E3D583 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8B5F034B30BC0DA300E3D583 /* SwiftUI.framework */; };
+		8B5F035730BC0DA300E3D583 /* WorkoutActivityExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8B5F034730BC0DA300E3D583 /* WorkoutActivityExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		8B5FFCC830BA98E200E3D583 /* PlusPlusWatch Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 8B5FFCBE30BA98E200E3D583 /* PlusPlusWatch Watch App.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		8B9CCB2830BB01DB009DBD08 /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = 8B9CCB2730BB01DB009DBD08 /* DesignSystem */; };
 		8B9CCB2A30BB01E9009DBD08 /* WorkoutStore in Frameworks */ = {isa = PBXBuildFile; productRef = 8B9CCB2930BB01E9009DBD08 /* WorkoutStore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		8B5F035530BC0DA300E3D583 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 000000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8B5F034630BC0DA300E3D583;
+			remoteInfo = WorkoutActivityExtension;
+		};
 		8B5FFCC630BA98E200E3D583 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 000000000000000000000001 /* Project object */;
@@ -25,6 +35,17 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		8B5F035830BC0DA300E3D583 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				8B5F035730BC0DA300E3D583 /* WorkoutActivityExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		8B5FFCCC30BA98E200E3D583 /* Embed Watch Content */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -44,12 +65,26 @@
 		000000000000000000000008 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		000000000000000000000009 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		000000000000000000000024 /* Packages */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = Packages; sourceTree = "<group>"; };
+		8B5F034730BC0DA300E3D583 /* WorkoutActivityExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WorkoutActivityExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		8B5F034930BC0DA300E3D583 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = /System/Library/Frameworks/WidgetKit.framework; sourceTree = "<absolute>"; };
+		8B5F034B30BC0DA300E3D583 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = /System/Library/Frameworks/SwiftUI.framework; sourceTree = "<absolute>"; };
 		8B5FFCBE30BA98E200E3D583 /* PlusPlusWatch Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "PlusPlusWatch Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		8B7F246130770B2700389AC8 /* PlusPlusUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PlusPlusUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		8B5F035B30BC0DA300E3D583 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 8B5F034630BC0DA300E3D583 /* WorkoutActivityExtension */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		000000000000000000000005 /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = App; sourceTree = "<group>"; };
+		8B5F034D30BC0DA300E3D583 /* WorkoutActivity */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (8B5F035B30BC0DA300E3D583 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = WorkoutActivity; sourceTree = "<group>"; };
 		8B5FFCBF30BA98E200E3D583 /* PlusPlusWatch Watch App */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = "PlusPlusWatch Watch App"; sourceTree = "<group>"; };
 		8B7F246230770B2700389AC8 /* PlusPlusUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = PlusPlusUITests; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -61,6 +96,15 @@
 			files = (
 				000000000000000000000019 /* WorkoutStore in Frameworks */,
 				00000000000000000000001C /* DesignSystem in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8B5F034430BC0DA300E3D583 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8B5F034C30BC0DA300E3D583 /* SwiftUI.framework in Frameworks */,
+				8B5F034A30BC0DA300E3D583 /* WidgetKit.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -91,6 +135,8 @@
 				000000000000000000000004 /* Config */,
 				8B7F246230770B2700389AC8 /* PlusPlusUITests */,
 				8B5FFCBF30BA98E200E3D583 /* PlusPlusWatch Watch App */,
+				8B5F034D30BC0DA300E3D583 /* WorkoutActivity */,
+				8B5F034830BC0DA300E3D583 /* Frameworks */,
 				000000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -101,6 +147,7 @@
 				000000000000000000000006 /* PlusPlus.app */,
 				8B7F246130770B2700389AC8 /* PlusPlusUITests.xctest */,
 				8B5FFCBE30BA98E200E3D583 /* PlusPlusWatch Watch App.app */,
+				8B5F034730BC0DA300E3D583 /* WorkoutActivityExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -115,6 +162,15 @@
 			path = Config;
 			sourceTree = "<group>";
 		};
+		8B5F034830BC0DA300E3D583 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				8B5F034930BC0DA300E3D583 /* WidgetKit.framework */,
+				8B5F034B30BC0DA300E3D583 /* SwiftUI.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -126,11 +182,13 @@
 				000000000000000000000012 /* Frameworks */,
 				000000000000000000000013 /* Resources */,
 				8B5FFCCC30BA98E200E3D583 /* Embed Watch Content */,
+				8B5F035830BC0DA300E3D583 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				8B5FFCC730BA98E200E3D583 /* PBXTargetDependency */,
+				8B5F035630BC0DA300E3D583 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				000000000000000000000005 /* App */,
@@ -143,6 +201,28 @@
 			productName = PlusPlus;
 			productReference = 000000000000000000000006 /* PlusPlus.app */;
 			productType = "com.apple.product-type.application";
+		};
+		8B5F034630BC0DA300E3D583 /* WorkoutActivityExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8B5F035C30BC0DA300E3D583 /* Build configuration list for PBXNativeTarget "WorkoutActivityExtension" */;
+			buildPhases = (
+				8B5F034330BC0DA300E3D583 /* Sources */,
+				8B5F034430BC0DA300E3D583 /* Frameworks */,
+				8B5F034530BC0DA300E3D583 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				8B5F034D30BC0DA300E3D583 /* WorkoutActivity */,
+			);
+			name = WorkoutActivityExtension;
+			packageProductDependencies = (
+			);
+			productName = WorkoutActivityExtension;
+			productReference = 8B5F034730BC0DA300E3D583 /* WorkoutActivityExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 		8B5FFCBD30BA98E200E3D583 /* PlusPlusWatch Watch App */ = {
 			isa = PBXNativeTarget;
@@ -203,6 +283,9 @@
 					000000000000000000000010 = {
 						CreatedOnToolsVersion = 26.6;
 					};
+					8B5F034630BC0DA300E3D583 = {
+						CreatedOnToolsVersion = 27.2;
+					};
 					8B5FFCBD30BA98E200E3D583 = {
 						CreatedOnToolsVersion = 27.2;
 					};
@@ -231,12 +314,20 @@
 				000000000000000000000010 /* PlusPlus */,
 				8B7F246030770B2700389AC8 /* PlusPlusUITests */,
 				8B5FFCBD30BA98E200E3D583 /* PlusPlusWatch Watch App */,
+				8B5F034630BC0DA300E3D583 /* WorkoutActivityExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		000000000000000000000013 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8B5F034530BC0DA300E3D583 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -267,6 +358,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		8B5F034330BC0DA300E3D583 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		8B5FFCBA30BA98E200E3D583 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -284,6 +382,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		8B5F035630BC0DA300E3D583 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8B5F034630BC0DA300E3D583 /* WorkoutActivityExtension */;
+			targetProxy = 8B5F035530BC0DA300E3D583 /* PBXContainerItemProxy */;
+		};
 		8B5FFCC730BA98E200E3D583 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 8B5FFCBD30BA98E200E3D583 /* PlusPlusWatch Watch App */;
@@ -315,6 +418,38 @@
 		00000000000000000000000F /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+			};
+			name = Release;
+		};
+		8B5F035930BC0DA300E3D583 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+			};
+			name = Debug;
+		};
+		8B5F035A30BC0DA300E3D583 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
 			};
 			name = Release;
 		};
@@ -359,6 +494,15 @@
 			buildConfigurations = (
 				00000000000000000000000E /* Debug */,
 				00000000000000000000000F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		8B5F035C30BC0DA300E3D583 /* Build configuration list for PBXNativeTarget "WorkoutActivityExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8B5F035930BC0DA300E3D583 /* Debug */,
+				8B5F035A30BC0DA300E3D583 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

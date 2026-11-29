@@ -22,7 +22,7 @@ extension AppSession {
             }
             current = workout
             saves.yield(WorkoutSave(workout: workout, keepsEmpty: workoutSession != nil))
-            onWorkoutChange?(nil)
+            onWorkoutChange.forEach { $0(nil) }
         case .did, .arrived, .startLanded, .timePassed:
             guard let workoutSession, let live else { return }
             guard let handled = live.handling(event, at: now)?.workoutSession else {
