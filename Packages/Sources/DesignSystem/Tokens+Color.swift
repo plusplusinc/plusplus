@@ -33,8 +33,8 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// white screen in light, where `surfaceRaised`, white too, showed no edge.
     case pill = "ppPill"
     /// The fill of a neutral pill on a `surface` card, as Settings' "Manage in Apple Health": about
-    /// 1.5:1 from the card in both appearances, where `surfaceRaised`, the pill's fill on the
-    /// screen, stood 1.14:1 from it and barely read as a button.
+    /// 1.5:1 from the card in both appearances, where `pill`, the pill's fill on the
+    /// screen, stands about 1.15:1 from it and barely read as a button.
     case pillOnSurface = "ppPillOnSurface"
     /// Something joining a rail, for the moment it joins: an added row's node draws in it, then
     /// settles to `rail`; a group's loop as a drop makes the group, then settling to
