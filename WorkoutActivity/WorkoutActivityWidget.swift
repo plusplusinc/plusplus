@@ -17,6 +17,12 @@ struct WorkoutActivityWidget: Widget {
                     PlusPlusMark()
                         .padding(.leading, 6)
                 }
+                DynamicIslandExpandedRegion(.trailing) {
+                    WorkoutTime(state: state)
+                        .font(.footnote)
+                        .fontDesign(.monospaced)
+                        .padding(.trailing, 6)
+                }
                 DynamicIslandExpandedRegion(.bottom) {
                     LockScreenCard(state: state, inIsland: true)
                 }

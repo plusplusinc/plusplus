@@ -9,8 +9,8 @@ import WidgetKit
 /// out to 0:00 with the app asleep still reads right. Paused, only the workout's time changes.
 struct LockScreenCard: View {
     let state: WorkoutActivityState
-    /// In the long-pressed island: no "++", which stands beside the camera there, and no
-    /// workout's time, only the count.
+    /// In the long-pressed island: no "++" and no workout's time, which stand beside the
+    /// camera there.
     var inIsland = false
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 36
     @ScaledMetric(relativeTo: .body) private var markLift: CGFloat = 0.66
