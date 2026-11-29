@@ -19,10 +19,10 @@ enum SetPageTap: Equatable {
 /// rest between two exercises is on the next one, its plan under its bars.
 struct SetPage: View {
     let face: WatchFace
-    /// The heart rate, "124", at the caption line's end; nil with no fresh reading, where the
-    /// caption has the whole line.
+    /// The heart rate, "124", at the trailing inset (`captionLine`); nil with no fresh reading.
     var heartRate: String?
     let tap: (SetPageTap) -> Void
+    @State private var fit = CaptionFit()
 
     var body: some View {
         WatchScreen(clipsUnderClock: true) {
@@ -42,6 +42,7 @@ struct SetPage: View {
         } middle: {
             WatchMiddle(middle: middle, isQuiet: face.isQuiet, countLeft: face.countLeft)
                 .watchSwap(on: MiddleKind(face.middle))
+                .overlay(alignment: underAlignment) { heartRateUnder }
                 .watchPart(.figures)
         } keys: {
             SetPageKeys(key: face.key, tap: tap)
@@ -50,47 +51,90 @@ struct SetPage: View {
         .watchMove(on: face.exercise, alignment: .topLeading)
     }
 
-    /// The caption and, at its end, the heart rate, only where the caption keeps one line beside
-    /// it, its letters set a little closer where that is what keeps it ("3 × 8/side × 30 lb" on
-    /// the 49 mm). Where it would cost the caption a line, the heart rate is left off this page
-    /// (the time page still shows it) and the caption wraps whole, never cut short, as with no
-    /// heart rate: on the 40 mm a third line ran the count into the keys.
-    @ViewBuilder private var captionLine: some View {
-        if let heartRate {
-            ViewThatFits(in: .horizontal) {
-                beside(heartRate, tracking: 0)
-                beside(heartRate, tracking: Self.closerTracking)
-                caption(tracking: 0).fixedSize(horizontal: false, vertical: true)
+    /// The caption, wrapping whole, never cut short, and the heart rate at the page's trailing
+    /// inset, never left off for room and never adding height: at the end of the caption's last
+    /// line where it fits there, one line or two ("3 × 8/side ×" over "30 lb ♥ 124" on the
+    /// 40 mm); else on the row under it, beside "Rest" or "Start in" (`CaptionFit`).
+    private var captionLine: some View {
+        caption
+            .tracking(heartRate != nil && fit.place == .lineEnd(close: true)
+                ? CaptionFit.closeTracking : 0)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { fit.alone = $0 }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: Self.trailingBaseline) {
+                if let heartRate, !heartRateBelow {
+                    CaptionHeartRate(beats: heartRate)
+                }
             }
-        } else {
-            caption(tracking: 0).fixedSize(horizontal: false, vertical: true)
-        }
+            .background {
+                if let heartRate {
+                    lastLineMeasure(heartRate)
+                }
+            }
     }
 
-    private func beside(_ heartRate: String, tracking: CGFloat) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 0) {
-            caption(tracking: tracking).lineLimit(1).fixedSize()
-            Spacer(minLength: 4)
+    private static let trailingBaseline = Alignment(
+        horizontal: .trailing,
+        vertical: .lastTextBaseline,
+    )
+
+    /// The caption and the heart rate measured, hidden, at the caption's width: the room across,
+    /// the caption's size on one line, the heart rate's width, and the caption's height with the
+    /// heart rate's room after its last line, beside the caption's own height (`CaptionFit`).
+    private func lastLineMeasure(_ heartRate: String) -> some View {
+        ZStack(alignment: .topLeading) {
+            Color.clear
+                .onGeometryChange(for: CGFloat.self, of: \.size.width) { fit.room = $0 }
+            captionText.fixedSize()
+                .onGeometryChange(for: CGSize.self, of: \.size) { fit.oneLine = $0 }
+            captionText.tracking(CaptionFit.closeTracking).fixedSize()
+                .onGeometryChange(for: CGFloat.self, of: \.size.width) { fit.oneLineClose = $0 }
             CaptionHeartRate(beats: heartRate)
+                .onGeometryChange(for: CGFloat.self, of: \.size.width) { fit.heartRate = $0 }
+            (captionText + Text(verbatim: " " + String(repeating: "0", count: heartRate.count + 2)))
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { fit.roomy = $0 }
         }
+        .ppWatchFont(.caption)
+        .hidden()
+        .accessibilityHidden(true)
     }
 
-    /// How much closer the caption's letters set to keep it on one line: 1.2 pt, about a sixth
-    /// of the mono face's advance at 13 pt, its letters still apart; at 0.9 pt the 49 mm's
-    /// tightest caption still wrapped.
-    private static let closerTracking: CGFloat = -1.2
+    private var heartRateBelow: Bool {
+        fit.place == .below
+    }
 
     /// Gray, but for the set's number and side, in the color of their bar (`CaptionRun`).
-    private func caption(tracking: CGFloat) -> some View {
+    private var caption: some View {
+        captionText
+            .ppWatchFont(.caption)
+            // "Set" and "Paused" show only as the bars and the gray; VoiceOver hears them here.
+            .accessibilityLabel(face.isQuiet
+                ? face.spokenCaption + ", " + String(localized: "Paused") : face.spokenCaption)
+    }
+
+    private var captionText: Text {
         face.captionRuns.filter { !$0.isSpokenOnly }.reduce(Text(verbatim: "")) { caption, run in
             let color = run.bar.map(WatchBars.color(of:)) ?? .pp(.textSecondary)
             return caption + Text(verbatim: run.text).foregroundStyle(color)
         }
-        .ppWatchFont(.caption)
-        .tracking(tracking)
-        // "Set" and "Paused" show only as the bars and the gray; VoiceOver hears them here.
-        .accessibilityLabel(face.isQuiet
-            ? face.spokenCaption + ", " + String(localized: "Paused") : face.spokenCaption)
+    }
+
+    /// The heart rate on the row under the caption, at the trailing inset: on the line of the
+    /// middle's first words, "Rest" or "Start in", or at its top where it starts with figures.
+    @ViewBuilder private var heartRateUnder: some View {
+        if let heartRate, heartRateBelow {
+            CaptionHeartRate(beats: heartRate)
+        }
+    }
+
+    private var underAlignment: Alignment {
+        if case .count = face.middle {
+            Alignment(horizontal: .trailing, vertical: .firstTextBaseline)
+        } else {
+            .topTrailing
+        }
     }
 
     private var middle: WatchFace.Middle {
@@ -217,173 +261,6 @@ struct WatchBars: View {
         case .done: .pp(.done)
         case .current: .pp(.accent)
         case .toDo: .pp(.toDo)
-        }
-    }
-}
-
-/// The big middle: the set's numbers, each with what it counts on its line, "10 reps  135 lb",
-/// at the figure's full size or shrunk together down to `besideFloor`, whichever is the largest
-/// that fits across; a per-side word in two short lines beside its number, "lb" over "/side".
-/// Where even the floor does not fit (a narrower watch, longer numbers, larger text), each
-/// number goes over its word instead, as a count and its label do, at full size where it fits
-/// and shrunk together to fit where it does not (`ShrunkToFit`), a number never cut short. A
-/// count's digits roll by its seconds (`countLeft`), down as each goes and up on +15, as the
-/// phone's rest does.
-struct WatchMiddle: View {
-    let middle: WatchFace.Middle
-    var isQuiet = false
-    var countLeft: Double?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// The smallest share of the figure's full size the numbers shrink to, to keep their words
-    /// beside them; below it, the words go under.
-    static let besideFloor: CGFloat = 0.7
-    /// The sizes tried with the words beside, largest first, down to the floor.
-    private static let besideSteps: [CGFloat] = [1, 0.95, 0.9, 0.85, 0.8, 0.75]
-        .filter { $0 > besideFloor } + [besideFloor]
-    /// The figures' ways to draw, in the order tried: words beside at each step, then under.
-    private static let fits = besideSteps.map { Fit(isBeside: true, scale: $0) }
-        + shrinkSteps.map { Fit(isBeside: false, scale: $0) }
-
-    private struct Fit: Hashable {
-        let isBeside: Bool
-        let scale: CGFloat
-    }
-
-    /// Between two figures side by side, words under them.
-    private static let figureGap: CGFloat = 28
-    /// Between one figure's word and the next figure's number, words beside: plainly wider than
-    /// `besideGap`, so each word reads with its own number; it holds as the numbers shrink, as
-    /// the words beside it do.
-    private static let pairGap: CGFloat = 12
-    /// Between a number and its word beside it.
-    private static let besideGap: CGFloat = 4
-    /// Between the digits, cut to their own height (`ppWatchDigits`), and the words over or
-    /// under them.
-    private static let wordGap: CGFloat = 5
-
-    var body: some View {
-        Group {
-            if case let .figures(figures) = middle {
-                ViewThatFits {
-                    ForEach(Self.fits, id: \.self) { fit in
-                        if fit.isBeside {
-                            beside(figures, scale: fit.scale)
-                        } else {
-                            under(figures, scale: fit.scale)
-                        }
-                    }
-                }
-            } else {
-                ShrunkToFit { scale in
-                    others(scale: scale)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .watchAnimation(WatchMotion.change, value: isQuiet)
-    }
-
-    /// Each number with its word after it, on the number's baseline; a two-line word's second
-    /// line on it, its first above.
-    private func beside(_ figures: [PlanFigure], scale: CGFloat) -> some View {
-        HStack(alignment: .lastTextBaseline, spacing: Self.pairGap) {
-            ForEach(figures, id: \.self) { figure in
-                HStack(alignment: .lastTextBaseline, spacing: Self.besideGap * scale) {
-                    big(figure.number, scale: scale)
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(figure.unitLines, id: \.self) { line in
-                            small(line)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func under(_ figures: [PlanFigure], scale: CGFloat) -> some View {
-        HStack(alignment: .top, spacing: Self.figureGap * scale) {
-            ForEach(figures, id: \.self) { figure in
-                VStack(alignment: .leading, spacing: Self.wordGap) {
-                    big(figure.number, scale: scale)
-                    small(figure.unit)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private func others(scale: CGFloat) -> some View {
-        switch middle {
-        case let .figures(figures):
-            under(figures, scale: scale)
-        case let .count(label, time):
-            VStack(alignment: .leading, spacing: Self.wordGap) {
-                small(label)
-                count(time, scale: scale)
-            }
-        case let .timed(time):
-            count(time, scale: scale)
-        case let .allLogged(count, detail):
-            VStack(alignment: .leading, spacing: Self.wordGap) {
-                big(count, scale: scale)
-                wrapping(detail)
-            }
-        }
-    }
-
-    private func big(_ text: String, scale: CGFloat) -> some View {
-        Text(text)
-            .ppWatchDigits(.figure, scale: scale)
-            .dimForeground(
-                .pp(isQuiet ? .textSecondary : .textPrimary),
-                dimmed: .pp(.textSecondary),
-            )
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
-    }
-
-    /// A count's time, rolling as it changes; with Reduce Motion, at once, as on the phone.
-    private func count(_ text: String, scale: CGFloat) -> some View {
-        big(text, scale: scale)
-            .contentTransition(reduceMotion ? .identity : .numericText(value: countLeft ?? 0))
-            .watchAnimation(SetMotion.restRoll, value: countLeft)
-    }
-
-    private func small(_ text: String) -> some View {
-        Text(text)
-            .ppWatchFont(.unit)
-            .foregroundStyle(Color.pp(.textSecondary))
-            .lineLimit(1)
-    }
-
-    /// Words under a figure that may run longer than it, "sets done in 08:03": on two lines
-    /// where one is too narrow, cut short only past two, and never what shrinks the figure to
-    /// fit across.
-    private func wrapping(_ text: String) -> some View {
-        Text(text)
-            .ppWatchFont(.unit)
-            .foregroundStyle(Color.pp(.textSecondary))
-            .lineLimit(2)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// The sizes `ShrunkToFit` tries, and the figures with their words under, largest first.
-private let shrinkSteps: [CGFloat] = [1, 0.92, 0.84, 0.76, 0.68, 0.6]
-
-/// `content` drawn at the largest of a few steps down from its full size that fits the room it
-/// is given, wide and high, so figures side by side shrink by the same, and a page whose words
-/// take two lines on a small screen keeps its key in place; past the last step, each text
-/// shrinks on its own (`minimumScaleFactor`) rather than be cut short.
-struct ShrunkToFit<Content: View>: View {
-    @ViewBuilder let content: (CGFloat) -> Content
-
-    var body: some View {
-        ViewThatFits {
-            ForEach(shrinkSteps, id: \.self) { scale in
-                content(scale)
-            }
         }
     }
 }

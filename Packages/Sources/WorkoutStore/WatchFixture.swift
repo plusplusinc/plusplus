@@ -20,6 +20,8 @@ public enum WatchFixture: String, CaseIterable, Sendable {
     case longNamePausedRest
     /// Resting before it, after another exercise: its plan, per side, under its name.
     case longNameNext
+    /// Resting before the next exercise, after another: its short plan under its name.
+    case next
     case superset
     case paused
     /// Four sets into a longer workout, for the time and list pages.
@@ -50,6 +52,7 @@ public enum WatchFixture: String, CaseIterable, Sendable {
         case .longNameResting: Self.run(Self.singleArmWorkout, sets: 2, then: 32)
         case .longNamePausedRest: Self.pausedInRest
         case .longNameNext: Self.run(Self.benchThenSingleArmWorkout, sets: 1, then: 32)
+        case .next: Self.run(Self.pushDayWorkout, sets: 3, then: 10)
         case .superset: Self.run(Self.supersetWorkout, sets: 2, then: 40)
         case .paused: Self.pausedOnSecondSet
         }
