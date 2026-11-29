@@ -29,7 +29,7 @@ public struct ClearFiltersLabel: View {
             .foregroundStyle(Color.pp(.textPrimary))
             .padding(Spacing.sm)
             .squared()
-            .background(Color.pp(.surfaceRaised), in: .capsule)
+            .background(Color.pp(.pill), in: .capsule)
             .frame(minHeight: 44)
             .contentShape(.rect)
             .accessibilityElement(children: .ignore)
