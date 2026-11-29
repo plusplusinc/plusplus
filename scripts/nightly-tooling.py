@@ -1550,7 +1550,8 @@ def choose(night, now, tried):
             if clashes:
                 touch = "may touch what " + ", ".join(f"#{n} ({', '.join(f)})" for n, f in clashes.items()) + " changes"
                 why = "it " + touch
-                held.append(f"\"{title}\" {touch}; merge or close "
+                # The PRs alone: with each PR's files, a line ran to hundreds of paths.
+                held.append(f"\"{title}\": merge or close "
                             + " and ".join(f"#{n}" for n in clashes) + " so a night can take it")
         if not why:
             # A card that names no files may change the app, so the budget applies to it too.
@@ -1645,7 +1646,8 @@ def next_card(night, now, session, dry_run):
                 night.note(key, value)
     card, detail, held = choose(night, now, {c["item"] for c in night.cards()})
     if not dry_run:
-        night.note("held", held)
+        # Replaced, not added to: an earlier `next` held cards on PRs that have merged since.
+        night.write(NOTES, {**night.notes(), "held": held})
     if not card:
         return None, detail
     item, title, _ = card
