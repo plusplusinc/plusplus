@@ -19,7 +19,7 @@ time. Every `@Model` follows these from the start:
 
 `Store` is the one `@ModelActor`, opened by `Store.open` with its own schema, versioned: every
 stored shape shipped so far is a `VersionedSchema` (`RoutineSchemaV1` to `V14`, then
-`StoreSchemaV15` to `V17`), and `StoreMigrationPlan` runs a lightweight stage between each but
+`StoreSchemaV15` to `V18`), and `StoreMigrationPlan` runs a lightweight stage between each but
 the two moving rows to renamed models, since a plain rename drops them silently. Staged
 migration refuses a store whose shape matches none of the plan's versions, so a shipped version
 never changes: a stored change is a new version, a new stage, and a test that opens the last
@@ -57,10 +57,10 @@ nil), and numbers as done beside the numbers planned, each measure and weight ap
 are, with a `position` for the order logged, (V11) its rest's start and change, (V12) the
 seconds +15 s added (`timeAdded`), and (V13) its rest's skip (`restSkippedAt`); `save(_ workoutSession:)` diffs them by id, as a workout's rows.
 Since V12 it keeps the count under way (`SetCount`).
-Discard and Log's Delete delete it, its sets with it. `launch(weightUnit:)` opens a workout
-session in progress with its workout (an empty one under its id and name if the workout is gone; of two in progress, the
-one started later), else the workout last opened or edited, unless one
-finished after that, which opens the Workouts list.
+Discard and Log's Delete delete it, its sets with it. Launch's order is `Store.launch`'s doc
+comment: a workout session in progress, the week plan's workout up, the workout last opened or
+edited, the Workouts list after a finish. V18's `StoredWeekPlan` holds Week's days, order, and
+start; `WeekPlan` works out what is up.
 
 A row's `exerciseID` resolves through `ExerciseList`, the customized built-ins (V10) and V8's `StoredExercise`s; a row
 it can't resolve is left out at load and kept by saves. `deleteExercise` removes its rows too.
