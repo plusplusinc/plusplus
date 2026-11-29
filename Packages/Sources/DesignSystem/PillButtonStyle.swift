@@ -11,7 +11,7 @@ public struct PillButtonStyle: ButtonStyle {
     /// Its least height at the default text size, a tap target's, scaled with the body style.
     static let touchHeight: CGFloat = 44
 
-    fileprivate var fill: ColorToken = .surfaceRaised
+    fileprivate var fill: ColorToken = .pill
     fileprivate var labelColor: ColorToken = .textPrimary
     fileprivate var filling: KeyFill?
     fileprivate var widens = false

@@ -91,12 +91,13 @@ extension ButtonStyle where Self == PrimaryKeyButtonStyle {
         PrimaryKeyButtonStyle()
     }
 
-    /// A key in the primary key's place and shape, quieter: a dark raised fill on a ledge of the
-    /// well's color, its label in the text's own color, as +15 s beside a count (`CountKeys`).
+    /// A key in the primary key's place and shape, quieter: the `pill` gray on a ledge
+    /// darker than it (`secondaryKeyLedge`), its label in the text's own color, as +15 s beside a
+    /// count (`CountKeys`).
     public static var secondaryKey: PrimaryKeyButtonStyle {
         var style = PrimaryKeyButtonStyle()
-        style.fill = .surfaceRaised
-        style.ledgeFill = .well
+        style.fill = .pill
+        style.ledgeFill = .secondaryKeyLedge
         style.labelColor = .textPrimary
         return style
     }

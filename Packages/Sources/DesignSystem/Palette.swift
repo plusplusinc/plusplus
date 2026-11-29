@@ -69,6 +69,8 @@ nonisolated struct Palette: Sendable {
             .surface: surface.resolved(),
             .surfaceRaised: raised.resolved(),
             .selectionFill: raised.resolved(),
+            .pill: raised.resolved(),
+            .secondaryKeyLedge: well.resolved(),
             .pillOnSurface: stepped(1.69).resolved(),
             .borderStrong: stepped(1.89).resolved(),
             .separator: stepped(2.24).resolved(),

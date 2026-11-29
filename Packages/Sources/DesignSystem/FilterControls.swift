@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// The capsule a filter's button and a sheet's chip both are: one line of `.ppRowDetail` in
-/// the same insets, off on the raised surface, on in the light style, so the two are one
+/// the same insets, off in the `pill` gray, on in the primary key's fill, so the two are one
 /// height. (A chip sheet that floats clear of the screen's edges is drawn at about 96% by the
 /// system, so its chips measure a point shorter on screen than the buttons behind it.)
 private struct FilterCapsule: ViewModifier {
@@ -14,13 +14,13 @@ private struct FilterCapsule: ViewModifier {
             .foregroundStyle(Color.pp(isOn ? .onPrimaryKey : .textPrimary))
             .padding(.horizontal, Spacing.md - Spacing.xs)
             .padding(.vertical, Spacing.sm)
-            .background(Color.pp(isOn ? .primaryKey : .surfaceRaised), in: .capsule)
+            .background(Color.pp(isOn ? .primaryKey : .pill), in: .capsule)
             .animation(.tapChange, value: isOn)
     }
 }
 
 /// What a filter's button shows: a capsule with its words and a small chevron. Off, it reads
-/// the filter's name on the raised surface; on, it reads what is chosen in the light style.
+/// the filter's name in the `pill` gray; on, it reads what is chosen in the primary key's fill.
 /// Every filter's trigger draws this one view, whether it opens a sheet or a menu, so they look
 /// alike. VoiceOver reads the words alone, without the chevron.
 ///
@@ -194,7 +194,7 @@ public struct ChipSheet<Item: Hashable>: View {
 /// broke mid-word.
 ///
 /// The sheet is the screen's own color (`background`), as the exercise sheet and Add exercise
-/// are: an unchosen chip's `surfaceRaised` stands 1.29:1 from it, and 1.14:1 from `surface`. In
+/// are: an unchosen chip's `pill` stands 1.29:1 from it, and 1.14 to 1.17:1 from `surface`. In
 /// Void `sheetGround()` lifts it to a gray over the black screen.
 struct FilterSheetFrame<Content: View>: View {
     let title: String
@@ -316,7 +316,7 @@ struct SmallCapsuleLabel: View {
         .padding(.leading, Spacing.sm)
         .padding(.trailing, Spacing.sm + Spacing.xs)
         .padding(.vertical, Spacing.xs)
-        .background(Color.pp(.surfaceRaised), in: .capsule)
+        .background(Color.pp(.pill), in: .capsule)
     }
 }
 
