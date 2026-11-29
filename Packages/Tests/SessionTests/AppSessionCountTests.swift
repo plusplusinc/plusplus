@@ -182,4 +182,29 @@ struct AppSessionCountTests {
         session.beginCount(at: Self.at(20))
         #expect(session.workoutSession?.count?.startClock == 20 + Self.lead)
     }
+
+    @Test("Customize flipping a counted set to reps and back drops its count and logs nothing")
+    func customizeFlipDropsCount() async throws {
+        let workout = try Self.planks()
+        let store = relaunch()
+        try await store.save(workout, at: Self.at(0))
+        let session = AppSession(workout: workout, store: store, namer: .muscleGroupsOnly)
+        session.start(on: workout.id, at: Self.at(0))
+        session.beginCount(at: Self.at(0))
+        let plank = workout.exercises[0].exercise
+        var settings = plank.settings
+        settings.measure = .reps
+        await session.customize(plank.id, to: settings, weightUnit: .pounds)
+        #expect(!session.current.exercises[0].plan.target.isTime)
+        #expect(session.workoutSession?.count == nil)
+        settings.measure = .time
+        await session.customize(plank.id, to: settings, weightUnit: .pounds)
+        #expect(session.current.exercises[0].plan.target.isTime)
+        #expect(session.workoutSession?.count == nil, "The old count never resumes")
+        #expect(session.workoutSession?.sets.isEmpty == true)
+        await session.writesLanded()
+        let relaunched = try await relaunch().launch(weightUnit: .pounds).workoutSession
+        #expect(relaunched?.count == nil)
+        #expect(relaunched?.sets.isEmpty == true)
+    }
 }

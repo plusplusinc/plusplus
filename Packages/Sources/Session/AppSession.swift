@@ -358,9 +358,12 @@ extension AppSession {
         do {
             try await change(store)
             exercises = listing(exercises)
-            // Gone only if it was left with nothing: it reads as that, under its id.
-            current = try await store.workout(current.id, weightUnit: weightUnit)
-                ?? Workout(id: current.id, name: current.name)
+            // Gone only if it was left with nothing: it reads as that, under its id. An edit
+            // like any other, so a count whose set's measure it flips goes.
+            try await send(.edited(
+                store.workout(current.id, weightUnit: weightUnit)
+                    ?? Workout(id: current.id, name: current.name),
+            ))
         } catch {
             Logger.session.error("The exercise change didn't save: \(error)")
         }
