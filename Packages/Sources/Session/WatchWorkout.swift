@@ -44,6 +44,8 @@ public final class WatchWorkout {
     /// The last count's 0:00 played (`chime(_:at:)`), so it plays once: its workout session's
     /// too, as every workout's first "Start in" ends at the same clock.
     private var chimed: (session: UUID, clock: Double)?
+    /// The workout session last ended, whose late states are dropped.
+    private var endedSession: UUID?
     /// What the app last asked the workout session for, until the session reports it
     /// (`sessionChanged(to:)`).
     var asked: SessionPause?
@@ -308,6 +310,9 @@ extension WatchWorkout {
                 sendHeld()
             }
         case let .state(state):
+            // A state sent before the end can arrive after it, each send its own task: it
+            // would bring the ended workout back.
+            guard message.session != endedSession else { return }
             let before = live
             var linked = linked ?? LinkedWorkout()
             linked.take(state, for: message.session)
@@ -318,6 +323,7 @@ extension WatchWorkout {
             }
             if let live, !live.workoutSession.isInProgress {
                 ended = LinkEnd(live.workoutSession, at: now())
+                endedSession = message.session
                 self.linked = nil
                 Task { await mirror.end() }
             }
@@ -328,6 +334,7 @@ extension WatchWorkout {
             if end.finished || ended == nil {
                 ended = end.finished ? end : nil
             }
+            endedSession = message.session
             linked = nil
             write(nil)
             clock?.cancel()

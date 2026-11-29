@@ -214,7 +214,7 @@ struct WatchWorkoutTests {
     }
 
     /// Waits up to two seconds for `condition`.
-    private func eventually(_ condition: () -> Bool) async -> Bool {
+    func eventually(_ condition: () -> Bool) async -> Bool {
         let start = ContinuousClock.now
         while !condition() {
             guard ContinuousClock.now - start < .seconds(2) else { return false }
