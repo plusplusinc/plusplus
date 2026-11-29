@@ -46,15 +46,19 @@ public struct WatchFace: Equatable, Sendable {
         case resume
     }
 
-    /// A stretch of the caption, in the color of the bar it names ("Set **1** of 3 ·
-    /// **Left**": green while that set or side is up, purple once done), or gray (`bar` nil).
+    /// A stretch of the caption, in the color of the bar it names ("**1** of 3 · **Left**":
+    /// green while that set or side is up, purple once done), or gray (`bar` nil). A spoken-only
+    /// run ("Set ") is heard by VoiceOver and not shown: beside the bars the bare numbers say
+    /// enough, without them they say too little.
     public struct CaptionRun: Equatable, Sendable {
         public var text: String
         public var bar: Bar?
+        public var isSpokenOnly: Bool
 
-        init(_ text: String, _ bar: Bar? = nil) {
+        init(_ text: String, _ bar: Bar? = nil, spokenOnly: Bool = false) {
             self.text = text
             self.bar = bar
+            isSpokenOnly = spokenOnly
         }
     }
 
@@ -85,8 +89,13 @@ public struct WatchFace: Equatable, Sendable {
     /// goes, up on +15.
     public var countLeft: Double?
 
-    /// The caption as it reads, and as VoiceOver hears it: "Set 2 of 3 · Left".
+    /// The caption as it reads: "2 of 3 · Left".
     public var caption: String {
+        captionRuns.filter { !$0.isSpokenOnly }.map(\.text).joined()
+    }
+
+    /// The caption as VoiceOver hears it: "Set 2 of 3 · Left".
+    public var spokenCaption: String {
         captionRuns.map(\.text).joined()
     }
 
@@ -107,7 +116,9 @@ extension LiveWorkout {
             // No "Paused" in the caption: the gray dot, the quiet middle, and Continue say it,
             // and on a two-line name the longer caption pushed the count onto the key.
             face.dot = .quiet
-            face.captionRuns = face.captionRuns.map { .init($0.text) }
+            for index in face.captionRuns.indices {
+                face.captionRuns[index].bar = nil
+            }
             face.key = .resume
             face.isQuiet = true
         }
@@ -175,7 +186,7 @@ extension LiveWorkout {
         return doneFace(after: last.planned, locale: locale, middle: middle, key: .finish)
     }
 
-    /// The page with `set` up: its bars green at it, its caption "Set 2 of 3 · Left".
+    /// The page with `set` up: its bars green at it, its caption "2 of 3 · Left".
     private func setFace(
         _ set: PlannedSet,
         locale: Locale,
@@ -184,9 +195,11 @@ extension LiveWorkout {
     ) -> WatchFace {
         var caption = place(of: set, as: .current, locale: locale)
         if let side = set.side {
-            // "Set 2 of 3 ·" held together, so a caption that wraps (the 40 mm SE) breaks
-            // after the dot, the second line starting with the side.
-            caption = caption.map { .init($0.text.replacing(" ", with: "\u{00A0}"), $0.bar) }
+            // "2 of 3 ·" held together, so a caption that wraps (the 40 mm SE) breaks after the
+            // dot, the second line starting with the side.
+            for index in caption.indices where !caption[index].isSpokenOnly {
+                caption[index].text.replace(" ", with: "\u{00A0}")
+            }
             caption += [.init("\u{00A0}· "), .init(side.text, .current)]
         }
         return WatchFace(
@@ -218,7 +231,7 @@ extension LiveWorkout {
     }
 
     /// The page just after `set` was logged: its bars purple through it, its caption
-    /// "Set 1 of 3 done".
+    /// "1 of 3 done".
     private func doneFace(
         after set: PlannedSet,
         locale: Locale,
@@ -241,7 +254,8 @@ extension LiveWorkout {
         )
     }
 
-    /// "Set 2 of 3", or "Round 2 of 3" in a superset, its number in `bar`'s color.
+    /// "2 of 3", its number in `bar`'s color, heard as "Set 2 of 3", or "Round 2 of 3" in a
+    /// superset.
     private func place(
         of set: PlannedSet,
         as bar: WatchFace.Bar,
@@ -250,7 +264,7 @@ extension LiveWorkout {
         let word = WorkoutExercise.progressWord(inSuperset: workout.isInSuperset(set.row))
         let total = row(of: set)?.plan.sets ?? 0
         return [
-            .init("\(word) "),
+            .init("\(word) ", spokenOnly: true),
             .init(set.round.formatted(.number.locale(locale)), bar),
             .init(" of " + total.formatted(.number.locale(locale))),
         ]

@@ -23,7 +23,7 @@ struct WatchFaceTests {
         #expect(face.name == "Barbell bench press")
         #expect(face.dot == .active)
         #expect(face.bars == [[.current], [.toDo], [.toDo]])
-        #expect(face.caption == "Set 1 of 3")
+        #expect(face.caption == "1 of 3")
         #expect(face.middle == .count(label: "Start in", time: "0:05"))
         #expect(face.key == nil)
     }
@@ -31,7 +31,7 @@ struct WatchFaceTests {
     @Test("A set up shows its numbers and Log set")
     func set() throws {
         let face = try Self.face(.set)
-        #expect(face.caption == "Set 1 of 3")
+        #expect(face.caption == "1 of 3")
         #expect(face.middle == .figures([
             PlanFigure(number: "5", unit: "reps"), PlanFigure(number: "45", unit: "lb"),
         ]))
@@ -42,7 +42,7 @@ struct WatchFaceTests {
     func resting() throws {
         let face = try Self.face(.resting)
         #expect(face.bars == [[.done], [.toDo], [.toDo]])
-        #expect(face.caption == "Set 1 of 3 done")
+        #expect(face.caption == "1 of 3 done")
         #expect(face.middle == .count(label: "Rest", time: "0:28"))
         guard case let .rest(fill) = face.key else {
             Issue.record("Expected Skip and +15, got \(String(describing: face.key))")
@@ -57,7 +57,7 @@ struct WatchFaceTests {
         #expect(face.name == "Pull-up")
         #expect(face.dot == .done)
         #expect(face.bars == [[.done], [.done], [.done]])
-        #expect(face.caption == "Set 3 of 3 done")
+        #expect(face.caption == "3 of 3 done")
         guard case let .allLogged(count, detail) = face.middle else {
             Issue.record("Expected all logged, got \(face.middle)")
             return
@@ -99,7 +99,7 @@ struct WatchFaceTests {
         let (set, _) = try Self.face(WatchFixture.pushDayWorkout, sets: 3, then: 70)
         #expect(set.exercise == resting.exercise)
         #expect(set.bars == [[.current], [.toDo], [.toDo]])
-        #expect(set.caption == "Set 1 of 3")
+        #expect(set.caption == "1 of 3")
     }
 
     @Test("After a set's last side, the rest is on the next exercise, a pair of bars a set")
@@ -152,7 +152,7 @@ struct WatchFaceTests {
         let face = try Self.face(.perSide)
         #expect(face.name == "Dumbbell row")
         #expect(face.bars == [[.done, .done], [.current, .toDo], [.toDo, .toDo]])
-        #expect(Self.plain(face.caption) == "Set 2 of 3 · Left")
+        #expect(Self.plain(face.caption) == "2 of 3 · Left")
         #expect(face.middle == .figures([
             PlanFigure(number: "10", unit: "reps"), PlanFigure(number: "25", unit: "lb"),
         ]))
@@ -173,15 +173,15 @@ struct WatchFaceTests {
         let resting = try Self.face(.longNameResting)
         #expect(set.name == "Single-arm dumbbell bench press")
         #expect(resting.name == set.name)
-        #expect(Self.plain(set.caption) == "Set 2 of 3 · Left")
-        #expect(resting.caption == "Set 1 of 3 done")
+        #expect(Self.plain(set.caption) == "2 of 3 · Left")
+        #expect(resting.caption == "1 of 3 done")
         #expect(resting.middle == .count(label: "Rest", time: "0:28"))
     }
 
     @Test("A long name's rests keep short captions: paused, or a plan for one side")
     func longNameCaptions() throws {
         let paused = try Self.face(.longNamePausedRest)
-        #expect(paused.caption == "Set 1 of 3 done")
+        #expect(paused.caption == "1 of 3 done")
         #expect(paused.middle == .count(label: "Rest", time: "0:50"))
         let next = try Self.face(.longNameNext)
         #expect(next.name == "Single-arm dumbbell bench press")
@@ -189,19 +189,19 @@ struct WatchFaceTests {
         #expect(next.caption.contains("8\u{2060}/\u{2060}side"))
     }
 
-    @Test("In a superset: rounds, not sets")
+    @Test("In a superset: heard as rounds, not sets")
     func superset() throws {
         let face = try Self.face(.superset)
         #expect(face.name == "Push-up")
         #expect(face.bars == [[.done], [.current], [.toDo]])
-        #expect(face.caption == "Round 2 of 3")
+        #expect(face.spokenCaption == "Round 2 of 3")
     }
 
     @Test("Paused: the dot goes quiet, the caption stays short, and the key is Continue")
     func paused() throws {
         let face = try Self.face(.paused)
         #expect(face.dot == .quiet)
-        #expect(face.caption == "Set 2 of 3")
+        #expect(face.caption == "2 of 3")
         #expect(face.key == .resume)
         #expect(face.isQuiet)
     }

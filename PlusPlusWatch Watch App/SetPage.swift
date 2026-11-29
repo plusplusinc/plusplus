@@ -82,15 +82,15 @@ struct SetPage: View {
 
     /// Gray, but for the set's number and side, in the color of their bar (`CaptionRun`).
     private func caption(tracking: CGFloat) -> some View {
-        face.captionRuns.reduce(Text(verbatim: "")) { caption, run in
+        face.captionRuns.filter { !$0.isSpokenOnly }.reduce(Text(verbatim: "")) { caption, run in
             let color = run.bar.map(WatchBars.color(of:)) ?? .pp(.textSecondary)
             return caption + Text(verbatim: run.text).foregroundStyle(color)
         }
         .ppWatchFont(.caption)
         .tracking(tracking)
-        // Paused shows only in gray; VoiceOver hears it here.
+        // "Set" and "Paused" show only as the bars and the gray; VoiceOver hears them here.
         .accessibilityLabel(face.isQuiet
-            ? face.caption + ", " + String(localized: "Paused") : face.caption)
+            ? face.spokenCaption + ", " + String(localized: "Paused") : face.spokenCaption)
     }
 
     private var middle: WatchFace.Middle {
