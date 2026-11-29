@@ -29,7 +29,8 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
             startedAt: date,
         )
         sessionID = session.id
-        let landed = LiveWorkout(workout: workout, workoutSession: session).landingStart(at: date)
+        let live = LiveWorkout(workout: workout, workoutSession: session)
+        let landed = live.handling(.startLanded, at: date)?.workoutSession ?? session
         base = LinkState(rev: 0, watchSeq: 0, plan: workout, session: landed)
     }
 
@@ -40,9 +41,9 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
         var live = LiveWorkout(workout: plan.workout, workoutSession: base.session.session)
         for action in pending {
             guard let wanted = action.action.action,
-                  let session = live.applying(wanted, at: action.at)
+                  let handled = live.handling(.did(wanted), at: action.at)
             else { return nil }
-            live.workoutSession = session
+            live = handled
         }
         return live
     }

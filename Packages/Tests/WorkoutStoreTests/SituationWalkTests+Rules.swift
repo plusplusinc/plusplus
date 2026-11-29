@@ -8,8 +8,7 @@ extension SituationWalkTests.Walk {
 
     /// 6. What holds of every result.
     static func checkInvariants(_ step: SituationWalkTests.Transition, fail: (String) -> Void) {
-        let (live, after, now) = (step.before, step.after, step.now)
-        let situation = after.situation(at: now)
+        let (live, after, situation, now) = (step.before, step.after, step.situation, step.now)
         let session = after.workoutSession
         if case let .resting(rest) = situation, rest.next != after.currentSet {
             fail("rests toward a set not current")
@@ -123,33 +122,19 @@ extension SituationWalkTests.Walk {
         }
     }
 
-    /// The phase a screen opening on `live` takes, by its situation at `now`.
-    static func phase(
-        of live: LiveWorkout?,
-        _ situation: WorkoutSituation,
-        at now: Date,
-    ) -> WorkoutPhase {
-        guard let live else { return .idle }
+    /// Whether a screen opening on `phase` shows `situation`: its rest, settled, or at rest on
+    /// the set where the rest shows on none; a "Start in", a count, or the key.
+    static func opens(_ phase: WorkoutPhase, on situation: WorkoutSituation) -> Bool {
         switch situation {
-        case .notStarted: return .idle
+        case .notStarted: return phase == .idle
         case let .resting(rest):
-            let step = live.hiding([rest.after]).step(logging: rest.after)
-            guard live.rests(after: rest.after, leadingTo: step) else {
-                return .atRest(on: live.countStage(at: now))
+            if case let .resting(shown) = phase {
+                return shown.set == rest.after && shown.beat == .settled
             }
-            var isBack = false
-            if case let .nextExercise(_, way) = step {
-                isBack = way.isBack
-            }
-            return .resting(.init(
-                set: rest.after,
-                isBack: isBack,
-                isWithinExercise: step == .nextSet,
-                beat: .settled,
-            ))
-        case .countingIn: return .timing(.startIn)
-        case .doing(_, .some): return .timing(.counting)
-        case .doing(_, nil), .comingUp, .allLogged, .nothingToDo: return .running
+            return phase.isAtRest
+        case .countingIn: return phase == .timing(.startIn)
+        case .doing(_, .some): return phase == .timing(.counting)
+        case .doing(_, nil), .comingUp, .allLogged, .nothingToDo: return phase == .running
         }
     }
 

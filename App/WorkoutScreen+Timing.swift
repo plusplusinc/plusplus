@@ -295,16 +295,30 @@ extension WorkoutScreen {
 }
 
 extension WorkoutScreen {
-    /// Called at every write of the workout on screen, never from a reaction to it, which
-    /// SwiftUI can skip for a second change in one frame. An edit at rest that made another set
-    /// current, or changed the current set's measure: the count goes with the set it was begun
-    /// for, or, for a measure changed, as the edit was saved (`AppSession.save(_:)`), and a set
-    /// made current, or changed to reps or to a time, opens on the "Start in" due before it
-    /// from now, a timed one on "Start in" in any case, as any with no rest before it. Any
-    /// other edit leaves the count and the phase as they are. A time changed mid-count needs
-    /// nothing here: the count's length follows the row, its start kept, and its watch wakes to
-    /// the new end.
-    func settleCountAfterEdit() {
+    /// `write`, a write of the workout on screen, then the count settled where it changed the
+    /// set current, its measure, or the set counted. Settled at the write, never from a reaction
+    /// to it, which SwiftUI can skip for a second change in one frame; and only for those, so a
+    /// name typed as "Start in" ends leaves the count's own start to its watch.
+    func settlingCount(after write: () -> Void) {
+        let before = countSubject
+        write()
+        if countSubject != before {
+            settleCountAfterEdit()
+        }
+    }
+
+    /// The set current and the set counted, and whether the current one is timed.
+    private var countSubject: (sets: [PlannedSet?], isTimed: Bool) {
+        ([live?.currentSet, live?.setCount?.set], live?.isOnTimedSet == true)
+    }
+
+    /// An edit at rest that made another set current, or changed the current set's measure:
+    /// the count goes with the set it was begun for, or, for a measure changed, as the edit was
+    /// saved (`AppSession.save(_:)`), and a set made current, or changed to reps or to a time,
+    /// opens on the "Start in" due before it from now, a timed one on "Start in" in any case, as
+    /// any with no rest before it. A time changed mid-count needs nothing here: the count's
+    /// length follows the row, its start kept, and its watch wakes to the new end.
+    private func settleCountAfterEdit() {
         guard phase.isAtRest else { return }
         session.beginCount()
         withAnimation(SetMotion.restSwap) {

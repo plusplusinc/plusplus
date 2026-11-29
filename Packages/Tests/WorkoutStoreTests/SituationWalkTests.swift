@@ -253,19 +253,9 @@ extension SituationWalkTests {
         ) -> (LiveWorkout, Kind)? {
             let live = state.live
             let after = live.handling(event, at: now)
-            if let after, after == live, !Self.isStart(event) {
-                if !Self.allowed(from: before, by: event, in: live).contains(before) {
-                    failures.append("\(name): \(before) + \(event): refused, which it may not be")
-                }
-                if case let .did(action) = event,
-                   live.applying(action, at: now) != after.workoutSession
-                {
-                    failures.append("\(name): \(before) + \(event): not the rule the Watch replays")
-                }
-                return nil
-            }
-            let situation = after?.situation(at: now) ?? .notStarted
-            let afterKind = Kind(situation)
+            let isRefused = after == live && !Self.isStart(event)
+            let situation = isRefused ? nil : after?.situation(at: now) ?? .notStarted
+            let afterKind = situation.map(Kind.init) ?? before
             // Described only on a failure: reflecting an event into text is most of a step's cost.
             func fail(_ what: String) {
                 failures
@@ -284,11 +274,11 @@ extension SituationWalkTests {
             {
                 fail("not the rule the Watch replays")
             }
-            guard let after else { return nil }
+            guard let after, let situation else { return nil }
             // 3. A screen opening agrees.
             let shown = after.workoutSession.isInProgress ? after : nil
             let opened = WorkoutPhase(resuming: shown, at: now)
-            if opened != Self.phase(of: shown, situation, at: now) {
+            if !Self.opens(opened, on: shown == nil ? .notStarted : situation) {
                 fail("a screen opens on \(opened)")
             }
             // 4. and 5. Time settled; an event again at the same moment changes nothing more.
@@ -304,6 +294,7 @@ extension SituationWalkTests {
                 Transition(
                     before: live,
                     after: after,
+                    situation: situation,
                     event: event,
                     now: now,
                     isEdited: state.isEdited,
@@ -318,6 +309,8 @@ extension SituationWalkTests {
     struct Transition {
         let before: LiveWorkout
         let after: LiveWorkout
+        /// `after`'s situation at `now`.
+        let situation: WorkoutSituation
         let event: WorkoutEvent
         let now: Date
         /// Whether an edit came earlier on the path.

@@ -186,10 +186,8 @@ struct TimedSetTests {
     @Test("A count over at launch logs at full time, once; the next set's begins from now")
     func caughtUp() throws {
         let live = try Self.started(Self.workout())
-        let caught = LiveWorkout(
-            workout: live.workout,
-            workoutSession: live.caughtUp(at: Self.at(300)),
-        )
+        let caught = try #require(live.handling(.timePassed, at: Self.at(300))?
+            .handling(.arrived, at: Self.at(300)))
         #expect(caught.workoutSession.sets.count == 1)
         #expect(caught.workoutSession.sets.first?.clockWhenLogged == 40)
         #expect(caught.timedSet?.startClock == 300 + Self.lead)

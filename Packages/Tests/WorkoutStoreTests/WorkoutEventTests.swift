@@ -6,17 +6,10 @@ import Testing
 /// edit. A tap is `applying(_:at:)`'s, held by its own tests and the walk.
 @Suite("Workout event")
 struct WorkoutEventTests {
-    static let start = Date(timeIntervalSinceReferenceDate: 1000)
+    static let start = WorkoutSituationTests.start
 
     static func started(_ workout: Workout) -> LiveWorkout {
-        LiveWorkout(
-            workout: workout,
-            workoutSession: WorkoutSession(
-                workoutID: workout.id,
-                workoutName: "Test",
-                startedAt: start,
-            ),
-        )
+        WorkoutSituationTests.started(workout)
     }
 
     @Test("""
@@ -58,37 +51,6 @@ struct WorkoutEventTests {
         #expect(reps.handling(.timePassed, at: later) == reps)
         let arrived = try #require(reps.handling(.arrived, at: later))
         #expect(try arrived.situation(at: later) == .countingIn(#require(arrived.setCount)))
-    }
-
-    @Test("Caught up is time passing, then arriving")
-    func caughtUpIsTimeThenArrival() throws {
-        for (name, workout) in try SituationWalkTests.fixtures() {
-            var live = Self.started(workout)
-            for step in 0 ..< 6 {
-                for seconds in [0.5, 30, 300] {
-                    let now = live.workoutSession
-                        .date(ofClock: live.workoutSession.clock(at: Self.start)
-                            + seconds)
-                    let events = live.handling(.timePassed, at: now)?.handling(.arrived, at: now)
-                    #expect(
-                        SituationWalkTests.Walk.isSame(
-                            live.caughtUp(at: now),
-                            events?.workoutSession,
-                        ),
-                        "\(name), step \(step), \(seconds) s on",
-                    )
-                }
-                // On through the workout: landed, then each set logged once it is up.
-                let now = live.workoutSession.date(ofClock: live.timedSet?.endClock ?? 10)
-                live = try #require(live.handling(.arrived, at: now))
-                if let set = live.currentSet {
-                    live = try #require(live.handling(
-                        .did(.log(set)),
-                        at: now.addingTimeInterval(8),
-                    ))
-                }
-            }
-        }
     }
 
     @Test(

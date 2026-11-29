@@ -15,9 +15,8 @@ extension AppSession {
             change(.save(WorkoutSession(workoutID: id, workoutName: shownName, startedAt: now)))
             closeDrawer()
         case let .edited(workout):
-            if let workoutSession,
-               let edited = LiveWorkout(workout: current, workoutSession: workoutSession)
-                   .handling(event, at: now)?.workoutSession, edited != workoutSession
+            if let edited = live?.handling(event, at: now)?.workoutSession,
+               edited != workoutSession
             {
                 change(.save(edited))
             }
@@ -25,8 +24,7 @@ extension AppSession {
             saves.yield(WorkoutSave(workout: workout, keepsEmpty: workoutSession != nil))
             onWorkoutChange?(nil)
         case .did, .arrived, .startLanded, .timePassed:
-            guard let workoutSession else { return }
-            let live = LiveWorkout(workout: current, workoutSession: workoutSession)
+            guard let workoutSession, let live else { return }
             guard let handled = live.handling(event, at: now)?.workoutSession else {
                 change(.discard(workoutSession.id))
                 deleteIfCleared()
@@ -43,7 +41,11 @@ extension AppSession {
     /// The workout's situation at `now`, worked out from the stored workout session and the
     /// open workout when asked, never kept: `notStarted` with none in progress.
     public func situation(at now: Date = .now) -> WorkoutSituation {
-        guard let workoutSession else { return .notStarted }
-        return LiveWorkout(workout: current, workoutSession: workoutSession).situation(at: now)
+        live?.situation(at: now) ?? .notStarted
+    }
+
+    /// The workout in progress as stored, on the open workout; nil with none.
+    var live: LiveWorkout? {
+        workoutSession.map { LiveWorkout(workout: current, workoutSession: $0) }
     }
 }

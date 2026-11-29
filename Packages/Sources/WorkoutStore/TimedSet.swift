@@ -305,13 +305,6 @@ extension LiveWorkout {
         return extended
     }
 
-    /// The workout as a screen opening at `now` finds it: time settled (`settlingTime(at:)`),
-    /// then the next set's count begun, as `WorkoutEvent.timePassed` then `.arrived` leave it.
-    public func caughtUp(at now: Date) -> WorkoutSession {
-        LiveWorkout(workout: workout, workoutSession: settlingTime(at: now))
-            .beginningCount(at: now)
-    }
-
     /// The workout as time alone leaves it at `now` (`WorkoutEvent.timePassed`): a timed set
     /// whose count is over logged at its full time, as of its end; then, where a rest before the
     /// current set is over, that set's count begun. One set, never a chain. A set with no rest

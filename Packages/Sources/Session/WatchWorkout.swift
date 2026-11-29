@@ -168,7 +168,7 @@ public final class WatchWorkout {
         // A discard leaves no finished page: "No workout running", as one from the phone does.
         ended = nil
         if action == .finish {
-            ended = LinkEnd(before.applying(action, at: date), at: date)
+            ended = LinkEnd(before.handling(.did(action), at: date)?.workoutSession, at: date)
             haptic(.finished)
         }
         if isAlone {

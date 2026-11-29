@@ -103,7 +103,7 @@ struct WorkoutSituationTests {
             timed,
         ))
         // Run out with nobody watching, it is still the set being done until a screen logs it,
-        // as the count's stage and a screen opening then say (`caughtUp`).
+        // as the count's stage and a screen opening then say (`WorkoutEvent.timePassed`).
         Self.expectAgrees(live, at: live.at(clock: timed.endClock + 5))
 
         // Logged early, a rest; its end noticed within a second: the next plank counts from the
