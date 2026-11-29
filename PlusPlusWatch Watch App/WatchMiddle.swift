@@ -8,10 +8,10 @@ import WorkoutStore
 /// Where even the floor does not fit (a narrower watch, longer numbers, larger text), each
 /// number goes over its word instead, as a count and its label do, at full size where it fits
 /// and shrunk together to fit where it does not (`ShrunkToFit`), a number never cut short. A
-/// count keeps its word over it, "Rest", while it shrinks a step at most, and shows alone where
-/// room is shorter (a rest on the 42 mm, and the 40 mm SE's rest before a set a side, its
-/// caption on two lines). A
-/// count's digits roll by its seconds (`countLeft`), down as each goes and up on +15, as the
+/// count keeps its word over it, "Rest", while it shrinks two steps at most (the 42 mm's rests),
+/// and shows alone where room is shorter (the 40 mm SE's rest before a set a side, its caption
+/// on two lines). A count's digits roll by its seconds (`countLeft`), down as each goes and up on
+/// +15, as the
 /// phone's rest does.
 struct WatchMiddle: View {
     let middle: WatchFace.Middle
@@ -34,9 +34,9 @@ struct WatchMiddle: View {
         let scale: CGFloat
     }
 
-    /// A count's ways to draw, in the order tried: under its word while it shrinks a step at
+    /// A count's ways to draw, in the order tried: under its word while it shrinks two steps at
     /// most, then alone.
-    private static let countFits = shrinkSteps.prefix(2)
+    private static let countFits = shrinkSteps.prefix(3)
         .map { CountFit(isLabeled: true, scale: $0) }
         + shrinkSteps.map { CountFit(isLabeled: false, scale: $0) }
 
@@ -78,7 +78,7 @@ struct WatchMiddle: View {
                     }
                 }
             case let .count(label, time):
-                // Its word over it while the count shrinks a step at most; with less room,
+                // Its word over it while the count shrinks two steps at most; with less room,
                 // the count alone, as large as fits.
                 ViewThatFits {
                     ForEach(Self.countFits, id: \.self) { fit in
