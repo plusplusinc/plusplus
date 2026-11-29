@@ -14,7 +14,7 @@ public final class AppSession {
     /// The workout as it was opened. Changes only on a switch, which gives a fresh screen.
     public private(set) var opened: Workout
     /// The open workout as it is now, edits included.
-    public private(set) var current: Workout
+    public internal(set) var current: Workout
     /// Opened by `openDrawer()`, which a locked drawer refuses (`isDrawerLocked`); shut by
     /// `closeDrawer()`.
     public private(set) var isDrawerOpen = false
@@ -81,7 +81,7 @@ public final class AppSession {
     @ObservationIgnored private let namer: WorkoutNamer
     /// Where every change to the workout goes, to be saved one at a time in the order they
     /// happened, so an older version can never land last. Only the newest unsaved one waits.
-    @ObservationIgnored private var saves: AsyncStream<WorkoutSave>.Continuation
+    @ObservationIgnored var saves: AsyncStream<WorkoutSave>.Continuation
     @ObservationIgnored private var saving: Task<Void, Never>
     /// Where every change to a workout session goes, saved in the order they happened. Each
     /// waits its turn: one workout session's end and the next one's start can both be waiting,
@@ -119,10 +119,7 @@ public final class AppSession {
 
     /// Saves a change to the open workout, dropping a count whose set's measure it flips.
     public func save(_ workout: Workout) {
-        changeLive { $0.droppingCount(for: workout) }
-        current = workout
-        saves.yield(WorkoutSave(workout: workout, keepsEmpty: workoutSession != nil))
-        onWorkoutChange?(nil)
+        send(.edited(workout))
     }
 
     /// Opens the drawer, unless one in progress keeps it shut or a row's sheet has been asked for.
@@ -187,9 +184,7 @@ public final class AppSession {
     /// The first set's "Start in" begins as the screen lands on it, and the workout's time
     /// starts as it ends (`landOnFirstSet`).
     public func start(on workout: Workout.ID, at now: Date = .now) {
-        guard canStart(on: workout) else { return }
-        change(.save(WorkoutSession(workoutID: workout, workoutName: shownName, startedAt: now)))
-        closeDrawer()
+        send(.start(workout), at: now)
     }
 
     /// Whether a Start pressed on `workout` may still start: only on the open workout, while

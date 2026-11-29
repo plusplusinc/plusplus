@@ -1,8 +1,8 @@
 import Foundation
 import WorkoutStore
 
-/// The workout in progress: a pause, a set logged, the rest after it, and its end, each through
-/// `change(_:)`.
+/// The workout in progress: a pause, a set logged, the rest after it, and its end, each an event
+/// sent (`send(_:at:)`).
 extension AppSession {
     /// Finishes the workout session, keeping it with the name the workout shows now, and a timed
     /// set counting logged at the time done (`LiveWorkout.finishing(at:)`), and names it as the
@@ -11,9 +11,12 @@ extension AppSession {
     /// landed saves it there from what the store keeps (`catchUpHealth()`); whether the system
     /// lets the app is read then, not in the Finish tap's turn.
     public func finish(at now: Date = .now) {
-        guard let workoutSession else { return }
-        var finished = LiveWorkout(workout: current, workoutSession: workoutSession)
-            .finishing(at: now)
+        send(.did(.finish), at: now)
+    }
+
+    /// `finished`, the workout session as the transition ended it, kept as `finish(at:)` says.
+    func keep(finished ended: WorkoutSession) {
+        var finished = ended
         finished.workoutName = shownName
         finished.healthActivity = HealthActivity(logged: finished.sets, in: exercises)
         change(.save(finished))
@@ -29,38 +32,31 @@ extension AppSession {
     }
 
     /// Ends the workout keeping nothing of it, as if Start never ran: Log has nothing to bring in.
+    /// A workout cleared to nothing is deleted with it.
     public func discard() {
-        guard let workoutSession else { return }
-        change(.discard(workoutSession.id))
-        deleteIfCleared()
+        send(.did(.discard))
     }
 
     /// Pauses the workout, or resumes it if paused.
     public func togglePause(at now: Date = .now) {
         guard let workoutSession else { return }
-        change(.save(
-            workoutSession.isPaused
-                ? workoutSession.resuming(at: now)
-                : workoutSession.pausing(at: now),
-        ))
+        send(.did(workoutSession.isPaused ? .resume : .pause), at: now)
     }
 
-    /// Logs `planned`, a set of `row`, at the numbers `row` plans now, or a timed set at the time
-    /// its count has run (`LiveWorkout.logging`).
-    public func log(_ planned: PlannedSet, of row: WorkoutExercise, at now: Date = .now) {
-        guard let workoutSession else { return }
-        let live = LiveWorkout(workout: current, workoutSession: workoutSession)
-        change(.save(live.logging(planned, of: row, at: now)))
+    /// Logs `planned`, a set of the open workout's row, at the numbers the row plans now, or a
+    /// timed set at the time its count has run (`LiveWorkout.logging`).
+    public func log(_ planned: PlannedSet, at now: Date = .now) {
+        send(.did(.log(planned)), at: now)
     }
 
     /// Extends the rest running after the last set by `seconds`, unless it is over.
     public func extendRest(by seconds: Int, at now: Date = .now) {
-        changeLive { $0.extendingRest(by: seconds, at: now) }
+        send(.did(.extendRest(by: seconds)), at: now)
     }
 
     /// Ends the rest running after the last set now, unless it is over
     /// (`LiveWorkout.skippingRest(at:)`).
     public func skipRest(at now: Date = .now) {
-        changeLive { $0.skippingRest(at: now) }
+        send(.did(.skipRest), at: now)
     }
 }

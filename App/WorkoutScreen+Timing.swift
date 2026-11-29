@@ -79,7 +79,6 @@ extension WorkoutScreen {
     /// A sheet opened while the key fills leaves the set counting, its tap already played.
     func logEarly(
         _ set: PlannedSet,
-        of row: WorkoutExercise,
         impact: WorkoutKey.Impact,
         leadingTo step: LiveWorkout.Step,
     ) {
@@ -97,7 +96,7 @@ extension WorkoutScreen {
             // Stored only where the log shows: End, a sheet, or a stopped sequence meanwhile moved
             // the screen off rest, where a log is refused, and the store would run ahead of it.
             guard phase.isAtRest, editing == nil else { return }
-            session.log(set, of: row, at: tapped)
+            session.log(set, at: tapped)
             play(set, leadingTo: step)
         }
     }

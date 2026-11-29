@@ -161,8 +161,8 @@ extension WorkoutScreen {
         case .back:
             // With Reduce Motion the list jumps back, as the key's swap only fades.
             withAnimation(reduceMotion ? nil : .snappy(duration: 0.4), scrollToCurrent)
-        case let .log(set, current, impact, step):
-            log(set, of: current, impact: impact, leadingTo: step)
+        case let .log(set, _, impact, step):
+            log(set, impact: impact, leadingTo: step)
         case .skipRest:
             skipRest()
         case let .extendRest(seconds):
@@ -181,12 +181,11 @@ extension WorkoutScreen {
 
     private func log(
         _ set: PlannedSet,
-        of current: WorkoutExercise,
         impact: WorkoutKey.Impact,
         leadingTo step: LiveWorkout.Step,
     ) {
         if impact != .runOut, phase.timing == .counting {
-            return logEarly(set, of: current, impact: impact, leadingTo: step)
+            return logEarly(set, impact: impact, leadingTo: step)
         }
         switch impact {
         case .set: setLogs += 1
@@ -194,7 +193,7 @@ extension WorkoutScreen {
         case .runOut: countBeats.ends += 1
         }
         // Stored at once, at the numbers the row shows; then shown, from the workout before it.
-        session.log(set, of: current)
+        session.log(set)
         play(set, leadingTo: step)
     }
 

@@ -16,10 +16,10 @@ extension WorkoutScreen {
             _ = end(session.discard)
         case .pause, .resume:
             withAnimation(liveKey.pauseMovesKey ? SetMotion.restSwap : nil) {
-                session.apply(action, at: date)
+                session.send(.did(action), at: date)
             }
         default:
-            session.apply(action, at: date)
+            session.send(.did(action), at: date)
             settleAtOnce()
         }
     }
