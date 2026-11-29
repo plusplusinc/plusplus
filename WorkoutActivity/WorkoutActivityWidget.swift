@@ -35,7 +35,7 @@ struct WorkoutActivityWidget: Widget {
                     .padding(.horizontal, 6)
                 }
             } compactLeading: {
-                PlaceText(state: state)
+                PlusPlusMark()
             } compactTrailing: {
                 CompactFigure(state: state)
             } minimal: {
@@ -45,8 +45,8 @@ struct WorkoutActivityWidget: Widget {
                         .fontDesign(.monospaced)
                         .foregroundStyle(countColor(state))
                 } else {
-                    PlaceText(state: state)
-                        .font(.caption.weight(.semibold))
+                    PlusPlusMark()
+                        .font(.caption)
                 }
             }
             .keylineTint(state.tint)
@@ -68,19 +68,19 @@ private struct FamilyCard: View {
     }
 }
 
-/// "2/3": the set to do, or the next while resting.
-private struct PlaceText: View {
-    let state: WorkoutActivityState
-
+/// The app's mark, "++": green SF Mono bold, as the finish's "++" is drawn.
+struct PlusPlusMark: View {
     var body: some View {
-        Text(state.place)
-            .fontWeight(.semibold)
+        Text(verbatim: "++")
+            .fontWeight(.bold)
             .fontDesign(.monospaced)
-            .foregroundStyle(state.isResting || state.isPaused ? Ink.primary : Ink.accent)
+            .foregroundStyle(Ink.accent)
+            .accessibilityLabel(Text(verbatim: "PlusPlus"))
     }
 }
 
-/// The compact island's trailing side: the rest's count, a timed set's count, else the reps.
+/// The compact island's trailing side: the rest's count, a timed set's count, else the reps,
+/// with the weight after them where both fit.
 private struct CompactFigure: View {
     let state: WorkoutActivityState
 
@@ -93,15 +93,48 @@ private struct CompactFigure: View {
         } else if state.isFinishing {
             Text("done").foregroundStyle(Ink.secondary)
         } else {
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(state.shortFigure)
-                    .fontWeight(.semibold)
-                    .fontDesign(.monospaced)
-                Text(state.shortUnit)
-                    .font(.footnote)
-                    .foregroundStyle(Ink.secondary)
+            let figures = state.splitFigures
+            ViewThatFits(in: .horizontal) {
+                row(figures)
+                row(Array(figures.prefix(1)))
             }
-            .foregroundStyle(Ink.primary)
+        }
+    }
+
+    private func row(_ figures: [WorkoutActivityState.SplitFigure]) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            ForEach(figures, id: \.self) { figure in
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text(figure.number)
+                        .fontWeight(.semibold)
+                        .fontDesign(.monospaced)
+                        .foregroundStyle(Ink.primary)
+                    Text(figure.unit)
+                        .font(.footnote)
+                        .foregroundStyle(Ink.secondary)
+                }
+                .lineLimit(1)
+                .fixedSize()
+            }
+        }
+    }
+}
+
+extension WorkoutActivityState {
+    struct SplitFigure: Hashable {
+        let number: String
+        let unit: String
+    }
+
+    /// The set's numbers apart from their units, read back from the one string the app sends,
+    /// "5 reps · 45 lb": a try build's shortcut, until the state carries them apart.
+    var splitFigures: [SplitFigure] {
+        figures.components(separatedBy: " · ").filter { !$0.isEmpty }.map { part in
+            let pieces = part.split(separator: " ", maxSplits: 1)
+            return SplitFigure(
+                number: String(pieces.first ?? ""),
+                unit: pieces.count > 1 ? String(pieces[1]) : "",
+            )
         }
     }
 }

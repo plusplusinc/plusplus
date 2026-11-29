@@ -14,6 +14,8 @@ struct LockScreenCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
+                PlusPlusMark()
+                    .font(.body)
                 Text(state.line)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Ink.primary)
@@ -86,21 +88,8 @@ struct LockScreenCard: View {
             .fixedSize()
     }
 
-    private struct Figure: Hashable {
-        let number: String
-        let unit: String
-    }
-
-    /// The set's numbers apart from their units, read back from the one string the app sends,
-    /// "5 reps · 45 lb": a try build's shortcut, until the state carries them apart.
-    private var figures: [Figure] {
-        state.figures.components(separatedBy: " · ").filter { !$0.isEmpty }.map { part in
-            let pieces = part.split(separator: " ", maxSplits: 1)
-            return Figure(
-                number: String(pieces.first ?? ""),
-                unit: pieces.count > 1 ? String(pieces[1]) : "",
-            )
-        }
+    private var figures: [WorkoutActivityState.SplitFigure] {
+        state.splitFigures
     }
 }
 
