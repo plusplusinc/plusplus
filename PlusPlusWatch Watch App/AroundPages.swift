@@ -39,7 +39,7 @@ struct TimePage: View {
                     .lineLimit(1)
             }
         } keys: {
-            HStack(spacing: 5) {
+            KeyPair {
                 WatchKey(
                     page.isPaused ? "Continue" : "Pause",
                     isSmall: true,
@@ -71,8 +71,8 @@ struct EndChoicePage: View {
                     .foregroundStyle(Color.pp(.textSecondary))
             }
         } keys: {
-            // Side by side as Skip and +15 are through a rest, of equal widths.
-            HStack(spacing: 5) {
+            // Side by side as Skip and +15 are through a rest.
+            KeyPair {
                 WatchKey(
                     "Discard",
                     isSmall: true,

@@ -54,6 +54,54 @@ struct WatchKey: View {
     }
 }
 
+/// Two keys side by side, `gap` apart: halves while each word fits its half; else the shorter
+/// word's key as wide as its word needs and the other the rest, where its word shrinks a step if
+/// it must (`KeyFace`): on the SE's 40 mm screen "Continue" in half a row read "Contin…". One key
+/// takes the whole row.
+struct KeyPair: Layout {
+    var gap: CGFloat = 5
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        let width = proposal.width ?? subviews.map { $0.sizeThatFits(.unspecified).width }
+            .reduce(gap * CGFloat(max(0, subviews.count - 1)), +)
+        // As tall as its keys, as an HStack of them is, whatever room is offered.
+        let height = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(
+        in bounds: CGRect,
+        proposal _: ProposedViewSize,
+        subviews: Subviews,
+        cache _: inout (),
+    ) {
+        let widths = Self.widths(
+            needs: subviews.map { $0.sizeThatFits(.unspecified).width },
+            in: bounds.width,
+            gap: gap,
+        )
+        var x = bounds.minX
+        for (subview, width) in zip(subviews, widths) {
+            subview.place(
+                at: CGPoint(x: x, y: bounds.minY),
+                proposal: ProposedViewSize(width: width, height: nil),
+            )
+            x += width + gap
+        }
+    }
+
+    /// Each key's width in `width`, from what each word needs.
+    static func widths(needs: [CGFloat], in width: CGFloat, gap: CGFloat) -> [CGFloat] {
+        guard needs.count == 2 else { return needs.map { _ in width } }
+        let half = (width - gap) / 2
+        guard needs.contains(where: { $0 > half }) else { return [half, half] }
+        let shorter = needs[0] <= needs[1] ? 0 : 1
+        let short = min(needs[shorter], half)
+        let long = width - gap - short
+        return shorter == 0 ? [short, long] : [long, short]
+    }
+}
+
 /// A key's face (`WatchKey`), drawn to fill the frame it is given in the key's shape, or its
 /// `part` of it.
 struct KeyFace: View {
