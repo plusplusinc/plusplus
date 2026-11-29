@@ -61,8 +61,13 @@ public final class AppSession {
     /// (`deleteExercise(_:weightUnit:once:)`). Read only by taps, never by a view's body.
     @ObservationIgnored var deleting: Set<Exercise.ID> = []
 
+    /// The week planned on Week (`AppSession+Week.swift`), and its saves, each after the last.
+    public internal(set) var weekPlan = WeekPlan()
+    @ObservationIgnored var weekPlanSave: Task<Void, Never>?
+    /// Today, for what the week plan has up; a launch argument can set another day.
+    @ObservationIgnored public var now: () -> Date = { .now }
     /// The saved workouts, latest first, as of the last read, with each workout left since.
-    private var saved: [Workout] = []
+    private(set) var saved: [Workout] = []
     private var isSwitching = false
     /// How many times the workout showing or the list has changed, so a read that one overtook
     /// is dropped.
@@ -230,6 +235,7 @@ public final class AppSession {
             let read = try await store.workoutsByRecency(weightUnit: weightUnit)
             guard switches == switchesBefore else { return }
             saved = read
+            keepSavedInWeekPlan()
         } catch {
             Logger.session.error("The recent workouts didn't load: \(error)")
         }
@@ -389,5 +395,6 @@ extension AppSession {
         // A read of the list the delete overtook still holds the workout: dropped.
         switches += 1
         saved.removeAll { $0.id == id }
+        keepSavedInWeekPlan()
     }
 }

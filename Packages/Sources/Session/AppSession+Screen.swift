@@ -9,6 +9,8 @@ extension AppSession {
         case workouts
         /// The open workout, pushed onto the Workouts screen from its list.
         case pushedWorkout
+        /// Week: the days you train and the order of the workouts.
+        case week
         /// Log, its tabs showing.
         case log
         /// A finished workout session, pushed onto Log from its History tab.
@@ -19,7 +21,7 @@ extension AppSession {
         public var isPushed: Bool {
             switch self {
             case .pushedWorkout, .workoutSession: true
-            case .workout, .workouts, .log: false
+            case .workout, .workouts, .week, .log: false
             }
         }
     }
@@ -173,6 +175,7 @@ extension AppSession {
     func land(on place: Showing) {
         switch place {
         case .workouts: screen = .workouts
+        case .week: screen = .week
         case .log: screen = .log
         case .workout: break
         }
@@ -196,6 +199,7 @@ extension AppSession {
     public var showing: Showing {
         switch screen {
         case .workouts: .workouts
+        case .week: .week
         case .log, .workoutSession: .log
         case .workout, .pushedWorkout: .workout
         }
@@ -218,6 +222,7 @@ extension AppSession {
 
     public enum Showing {
         case workouts
+        case week
         case log
         case workout
     }
