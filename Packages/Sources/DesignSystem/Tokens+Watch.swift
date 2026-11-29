@@ -139,6 +139,32 @@ private struct WatchDigits: ViewModifier {
     }
 }
 
+extension View {
+    /// One line of text with the room under its baseline cut away, so what is centered under it
+    /// is centered by its ink. For a line with no descenders: "4 of 18 sets" over the heart rate.
+    public func ppWatchCutBelowBaseline() -> some View {
+        OnBaseline { self }
+    }
+}
+
+/// Its one line of text as tall as its first baseline.
+private struct OnBaseline: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        guard let text = subviews.first else { return .zero }
+        let dimensions = text.dimensions(in: proposal)
+        return CGSize(width: dimensions.width, height: dimensions[.firstTextBaseline])
+    }
+
+    func placeSubviews(
+        in bounds: CGRect,
+        proposal: ProposedViewSize,
+        subviews: Subviews,
+        cache _: inout (),
+    ) {
+        subviews.first?.place(at: bounds.origin, proposal: proposal)
+    }
+}
+
 /// Its one line of text as tall as `capHeight`, from its first baseline up.
 private struct DigitsOnly: Layout {
     let capHeight: CGFloat

@@ -227,6 +227,8 @@ struct SetsDoneBar: View {
                 .ppWatchFont(.caption)
                 .foregroundStyle(Color.pp(.textSecondary))
                 .lineLimit(1)
+                // It has no descenders, so the heart rate under it centers by its ink.
+                .ppWatchCutBelowBaseline()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)

@@ -34,11 +34,13 @@ struct SetPage: View {
                     .watchShift(cameBy: face.cameBy, leavesBy: face.leavesBy)
                 VStack(alignment: .leading, spacing: 0) {
                     WatchBars(bars: face.bars)
-                        .padding(.top, 5)
+                        // 6 under the ink of a name's descender, "Bench press".
+                        .padding(.top, 5.5)
                     captionLine
                         .contentTransition(.opacity)
                         .watchAnimation(WatchMotion.change, value: face.caption)
-                        .padding(.top, 4)
+                        // 6 over its ink, as the bars are under the name's.
+                        .padding(.top, 3.5)
                 }
                 .watchPart(.progress)
             }
