@@ -96,9 +96,40 @@ private struct CompactFigure: View {
             let figures = state.splitFigures
             ViewThatFits(in: .horizontal) {
                 row(figures)
+                if figures.count == 2 {
+                    short(figures[0], at: figures[1])
+                }
                 row(Array(figures.prefix(1)))
             }
         }
+    }
+
+    /// "5 @ 45 lb": the reps at the weight, where both with their words don't fit.
+    private func short(
+        _ reps: WorkoutActivityState.SplitFigure,
+        at weight: WorkoutActivityState.SplitFigure,
+    ) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text(reps.number)
+                .fontWeight(.semibold)
+                .fontDesign(.monospaced)
+                .foregroundStyle(Ink.primary)
+            Text(verbatim: "@")
+                .font(.footnote)
+                .foregroundStyle(Ink.secondary)
+            Text(weight.number)
+                .fontWeight(.semibold)
+                .fontDesign(.monospaced)
+                .foregroundStyle(Ink.primary)
+            Text(weight.unit)
+                .font(.footnote)
+                .foregroundStyle(Ink.secondary)
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .accessibilityLabel(
+            Text(verbatim: "\(reps.number) \(reps.unit), \(weight.number) \(weight.unit)"),
+        )
     }
 
     private func row(_ figures: [WorkoutActivityState.SplitFigure]) -> some View {
