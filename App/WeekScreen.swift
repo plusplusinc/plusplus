@@ -53,7 +53,7 @@ struct WeekScreen: View {
                         .padding(.top, Spacing.lg)
                         .padding(.bottom, Spacing.sm)
                     DayToggles(
-                        days: days,
+                        days: DayToggles.week(in: calendar),
                         chosen: session.weekPlan.trainingDays,
                         today: calendar.component(.weekday, from: session.now()),
                     ) { day in
@@ -197,75 +197,8 @@ struct WeekScreen: View {
         .accessibilityIdentifier("week.add")
     }
 
-    /// The week's days in the phone's order, its first day first: each one's weekday number,
-    /// initial, and full name.
-    private var days: [DayToggles.Day] {
-        let initials = calendar.veryShortStandaloneWeekdaySymbols
-        let names = calendar.standaloneWeekdaySymbols
-        return (0 ..< 7).map { offset in
-            let weekday = (calendar.firstWeekday - 1 + offset) % 7 + 1
-            return DayToggles.Day(
-                weekday: weekday,
-                initial: initials[weekday - 1],
-                name: names[weekday - 1],
-            )
-        }
-    }
-
     private var calendar: Calendar {
         .current
-    }
-}
-
-/// Seven round toggles, one a day: on, a cream fill and a dark letter; off, the screen's gray
-/// fill and a gray letter; today ringed. VoiceOver reads each day's full name, selected while
-/// on; a tap is a selection tick.
-struct DayToggles: View {
-    struct Day: Identifiable {
-        let weekday: Int
-        let initial: String
-        let name: String
-        var id: Int {
-            weekday
-        }
-    }
-
-    let days: [Day]
-    let chosen: Set<Int>
-    let today: Int
-    let toggle: (Int) -> Void
-
-    @ScaledMetric(relativeTo: .body) private var side = 44.0
-    private static let ring: CGFloat = 1.5
-    private static let ringGap: CGFloat = 3
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(days) { day in
-                let isOn = chosen.contains(day.weekday)
-                Button {
-                    toggle(day.weekday)
-                } label: {
-                    Text(day.initial)
-                        .font(.ppButton)
-                        .foregroundStyle(.pp(isOn ? .background : .textSecondary))
-                        .frame(width: side, height: side)
-                        .background(Circle().fill(.pp(isOn ? .textPrimary : .pill)))
-                        .padding(Self.ringGap)
-                        .overlay {
-                            if day.weekday == today {
-                                Circle().strokeBorder(.pp(.textPrimary), lineWidth: Self.ring)
-                            }
-                        }
-                }
-                .buttonStyle(.plain)
-                .frame(maxWidth: .infinity)
-                .accessibilityLabel(day.name)
-                .accessibilityAddTraits(isOn ? .isSelected : [])
-                .accessibilityIdentifier("week.day.\(day.weekday)")
-            }
-        }
-        .sensoryFeedback(.selection, trigger: chosen)
     }
 }
 
