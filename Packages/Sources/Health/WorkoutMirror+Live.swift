@@ -2,6 +2,7 @@
 import Foundation
 import HealthKit
 import OSLog
+import Synchronization
 import WorkoutStore
 
 extension WorkoutMirror {
@@ -61,6 +62,7 @@ private actor MirrorLink {
     func adopt(_ mirrored: HKWorkoutSession) {
         mirrored.delegate = relay
         session = mirrored
+        relay.follow(mirrored)
         relay.continuation.yield(.connected)
     }
 
@@ -105,6 +107,7 @@ private actor MirrorLink {
         session.delegate = relay
         builder.delegate = relay
         self.session = session
+        relay.follow(session)
         self.builder = builder
         Self.askForHeartRate()
         session.prepare()
@@ -137,6 +140,7 @@ private actor MirrorLink {
         guard let recovered else { return false }
         recovered.delegate = relay
         session = recovered
+        relay.follow(recovered)
         let builder = recovered.associatedWorkoutBuilder()
         builder.delegate = relay
         self.builder = builder
@@ -182,12 +186,24 @@ private actor MirrorLink {
     #endif
 }
 
-/// HealthKit's delegate calls, copied into the link's events.
+/// HealthKit's delegate calls, copied into the link's events: the session the link runs on's
+/// only. A session replaced, at a hand-over or a new Start, can still report its end after the
+/// new one connected, which read as the new one's and cut the link.
 private final class MirrorRelay: NSObject, HKWorkoutSessionDelegate, Sendable {
     let continuation: AsyncStream<MirrorEvent>.Continuation
+    private let current = Mutex<ObjectIdentifier?>(nil)
 
     init(continuation: AsyncStream<MirrorEvent>.Continuation) {
         self.continuation = continuation
+    }
+
+    /// Takes `session`'s calls from now on, and no other's.
+    func follow(_ session: HKWorkoutSession) {
+        current.withLock { $0 = ObjectIdentifier(session) }
+    }
+
+    private func isCurrent(_ session: HKWorkoutSession) -> Bool {
+        current.withLock { $0 == ObjectIdentifier(session) }
     }
 
     func workoutSession(
@@ -196,6 +212,7 @@ private final class MirrorRelay: NSObject, HKWorkoutSessionDelegate, Sendable {
         from fromState: HKWorkoutSessionState,
         date: Date,
     ) {
+        guard isCurrent(workoutSession) else { return }
         switch toState {
         case .ended: continuation.yield(.ended)
         case .paused: continuation.yield(.paused)
@@ -212,6 +229,7 @@ private final class MirrorRelay: NSObject, HKWorkoutSessionDelegate, Sendable {
         _ workoutSession: HKWorkoutSession,
         didDisconnectFromRemoteDeviceWithError error: (any Error)?,
     ) {
+        guard isCurrent(workoutSession) else { return }
         continuation.yield(.disconnected)
     }
 
