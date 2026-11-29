@@ -114,6 +114,7 @@ struct TimedSetSnapshotTests {
         assertThemedSnapshots(
             of: screen([plank, next], keys: countKeys(left: 15)),
             width: Self.width,
+            includingLight: true,
         )
     }
 

@@ -28,6 +28,10 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// that marks a group of rows, a superset. At least 3:1 on `background` and on `well`, where a
     /// held superset's loop and line show.
     case rail = "ppRail"
+    /// The fill of a neutral control on the screen: a filter's capsule, a chip, a gray pill, a
+    /// secondary key's face. About 1.29:1 from `background` in both appearances: darker than the
+    /// white screen in light, where `surfaceRaised`, white too, showed no edge.
+    case pill = "ppPill"
     /// The fill of a neutral pill on a `surface` card, as Settings' "Manage in Apple Health": about
     /// 1.5:1 from the card in both appearances, where `surfaceRaised`, the pill's fill on the
     /// screen, stood 1.14:1 from it and barely read as a button.
@@ -39,6 +43,9 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// A set still to do: its bar, filled, a gray nearer the background than `rail`, so `done`
     /// stands apart from it in lightness too.
     case toDo = "ppToDo"
+    /// The ledge under a secondary key's `pill` face, darker than the face in both appearances:
+    /// `well`'s dark, and in light `borderStrong`'s gray, where `well` is lighter than the face.
+    case secondaryKeyLedge = "ppSecondaryKeyLedge"
     /// The fill under the place the drawer marks as showing: a step from the background in
     /// both appearances, further than `surface`.
     case selectionFill = "ppSelectionFill"
@@ -49,7 +56,8 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     case shadow = "ppShadow"
     case surface = "ppSurface"
     /// The fill of something lifted off the screen, such as a row held to be moved: lighter
-    /// than `surface`, as if nearer the light, with no border.
+    /// than `surface`, as if nearer the light, with no border. White in light, as the screen is,
+    /// so there its shadow alone sets it off; a control's fill is `pill`.
     case surfaceRaised = "ppSurfaceRaised"
     case textPrimary = "ppTextPrimary"
     /// Placeholder text: the default title while it is being edited.
