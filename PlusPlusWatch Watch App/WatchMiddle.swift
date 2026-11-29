@@ -115,6 +115,7 @@ struct WatchMiddle: View {
                 .ppWatchDigits(.unit)
             count(time, scale: scale)
         }
+        .preference(key: CountLabeled.self, value: true)
     }
 
     /// Each number with its word after it, on the number's baseline; a two-line word's second
@@ -180,6 +181,16 @@ struct WatchMiddle: View {
             .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Whether the middle shows a count under its word, "Rest" or "Start in", rather than alone:
+/// the set page puts the heart rate on that word's line where the caption has no room for it.
+struct CountLabeled: PreferenceKey {
+    static let defaultValue = false
+
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
     }
 }
 

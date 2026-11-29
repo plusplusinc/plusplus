@@ -23,6 +23,9 @@ struct SetPage: View {
     var heartRate = HeartRate.Shown.noReading
     let tap: (SetPageTap) -> Void
     @State private var fit = CaptionFit()
+    /// Whether the count shows its word over it (`CountLabeled`), the line the heart rate under
+    /// the caption goes on.
+    @State private var countLabeled = false
 
     var body: some View {
         WatchScreen(clipsUnderClock: true) {
@@ -42,6 +45,7 @@ struct SetPage: View {
         } middle: {
             WatchMiddle(middle: middle, isQuiet: face.isQuiet, countLeft: face.countLeft)
                 .padding(.bottom, keyClearance)
+                .onPreferenceChange(CountLabeled.self) { countLabeled = $0 }
                 .watchSwap(on: MiddleKind(face.middle))
                 .overlay(alignment: Self.underAlignment) { heartRateUnder }
                 .watchPart(.figures)
@@ -125,12 +129,12 @@ struct SetPage: View {
     }
 
     /// The heart rate on the row under the caption, at the trailing inset, on the line of the
-    /// middle's first words, "Rest" or "Start in". A middle that starts with its figures or a
-    /// count has no such row, and the heart rate there would cross them, so it is left off: on
-    /// the 40 mm SE, a set done a side at a time with a reading ("2 of 3 · Left" leaves room
-    /// beside it for the outline alone, not the number).
+    /// middle's first words, "Rest" or "Start in". A middle that starts with its figures, or a
+    /// count shown alone for room, has no such row, and the heart rate there would cross them,
+    /// so it is left off: on the 40 mm SE, a set done a side at a time with a reading ("2 of 3 ·
+    /// Left" leaves room beside it for the outline alone, not the number).
     @ViewBuilder private var heartRateUnder: some View {
-        if heartRateBelow, case .count = face.middle {
+        if heartRateBelow, countLabeled, case .count = face.middle {
             CaptionHeartRate(shown: heartRate)
         }
     }
