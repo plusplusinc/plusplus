@@ -80,14 +80,17 @@ struct SetPage: View {
     /// tightest caption still wrapped.
     private static let closerTracking: CGFloat = -1.2
 
+    /// Gray, but for the set's number and side, in the color of their bar (`CaptionRun`).
     private func caption(tracking: CGFloat) -> some View {
-        Text(face.caption)
-            .ppWatchFont(.caption)
-            .tracking(tracking)
-            .foregroundStyle(Color.pp(.textSecondary))
-            // Paused shows only in gray; VoiceOver hears it here.
-            .accessibilityLabel(face.isQuiet
-                ? face.caption + ", " + String(localized: "Paused") : face.caption)
+        face.captionRuns.reduce(Text(verbatim: "")) { caption, run in
+            let color = run.bar.map(WatchBars.color(of:)) ?? .pp(.textSecondary)
+            return caption + Text(verbatim: run.text).foregroundStyle(color)
+        }
+        .ppWatchFont(.caption)
+        .tracking(tracking)
+        // Paused shows only in gray; VoiceOver hears it here.
+        .accessibilityLabel(face.isQuiet
+            ? face.caption + ", " + String(localized: "Paused") : face.caption)
     }
 
     private var middle: WatchFace.Middle {
@@ -175,14 +178,14 @@ private struct ExerciseHeader: View {
 private enum MiddleKind: Hashable {
     case figures([PlanFigure])
     case count(label: String)
-    case timed(of: String)
+    case timed
     case allLogged
 
     init(_ middle: WatchFace.Middle) {
         switch middle {
         case let .figures(figures): self = .figures(figures)
         case let .count(label, _): self = .count(label: label)
-        case let .timed(_, of): self = .timed(of: of)
+        case .timed: self = .timed
         case .allLogged: self = .allLogged
         }
     }
@@ -199,7 +202,7 @@ struct WatchBars: View {
                 HStack(spacing: 2) {
                     ForEach(bars[set].indices, id: \.self) { side in
                         Capsule()
-                            .fill(color(of: bars[set][side]))
+                            .fill(Self.color(of: bars[set][side]))
                             .frame(height: 3)
                     }
                 }
@@ -209,7 +212,7 @@ struct WatchBars: View {
         .accessibilityHidden(true)
     }
 
-    private func color(of bar: WatchFace.Bar) -> Color {
+    static func color(of bar: WatchFace.Bar) -> Color {
         switch bar {
         case .done: .pp(.done)
         case .current: .pp(.accent)
@@ -318,11 +321,8 @@ struct WatchMiddle: View {
                 small(label)
                 count(time, scale: scale)
             }
-        case let .timed(time, of):
-            VStack(alignment: .leading, spacing: Self.wordGap) {
-                count(time, scale: scale)
-                small(of)
-            }
+        case let .timed(time):
+            count(time, scale: scale)
         case let .allLogged(count, detail):
             VStack(alignment: .leading, spacing: Self.wordGap) {
                 big(count, scale: scale)

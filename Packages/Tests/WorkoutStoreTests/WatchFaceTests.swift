@@ -139,7 +139,7 @@ struct WatchFaceTests {
     func timed() throws {
         let face = try Self.face(.timed)
         #expect(face.name == "Plank")
-        #expect(face.middle == .timed(time: "0:42", of: "of 1:00"))
+        #expect(face.middle == .timed(time: "0:42"))
         guard case let .logEarly(fill) = face.key else {
             Issue.record("Expected Log early, got \(String(describing: face.key))")
             return

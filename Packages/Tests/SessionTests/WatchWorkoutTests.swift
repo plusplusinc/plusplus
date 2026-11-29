@@ -38,7 +38,7 @@ struct WatchWorkoutTests {
     /// The count the set page draws at `date`.
     static func count(_ watch: WatchWorkout, at date: Date) -> String? {
         switch watch.live?.watchFace(at: date)?.middle {
-        case let .count(_, time), let .timed(time, _): time
+        case let .count(_, time), let .timed(time): time
         default: nil
         }
     }
