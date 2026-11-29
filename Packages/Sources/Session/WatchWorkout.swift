@@ -161,9 +161,10 @@ public final class WatchWorkout {
     }
 
     private func finishOnWrist(_ before: LiveWorkout, action: WorkoutAction, at date: Date) {
-        let finished = before.applying(action, at: date)
-        ended = LinkEnd(action == .finish ? finished : nil, at: date)
+        // A discard leaves no finished page: "No workout running", as one from the phone does.
+        ended = nil
         if action == .finish {
+            ended = LinkEnd(before.applying(action, at: date), at: date)
             haptic(.finished)
         }
         if isAlone {

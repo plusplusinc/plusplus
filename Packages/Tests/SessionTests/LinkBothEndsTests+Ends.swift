@@ -1,0 +1,153 @@
+import Foundation
+import Health
+import Synchronization
+import Testing
+@testable import Session
+@testable import WorkoutStore
+
+/// How a workout ends and pauses on a phone and a Watch joined: Finish and Discard from each,
+/// what reaches Apple Health, the Watch's own workout session, and a phone with no Watch.
+extension LinkBothEndsTests {
+    @Test("Finish on the wrist ends both: the phone saves one workout to Health, the Watch none")
+    func finishOnWrist() async throws {
+        let link = try await start()
+        let id = try #require(session.workoutSession?.id)
+        let first = try #require(watch.live?.currentSet)
+        watch.tap(.log(first))
+        #expect(await eventually { agree() })
+        watch.tap(.finish)
+        #expect(watch.ended?.finished == true)
+        #expect(await eventually { session.workoutSession == nil })
+        // The Watch ends its workout session, which discards what it collected.
+        #expect(await eventually { wire.sessionEnds.withLock { $0 } >= 1 })
+        await session.healthJobsLanded()
+        let saves = health.saves.withLock { $0 }
+        #expect(saves.map(\.workout.id) == [id])
+        let stored = try await fixture.store().finishedWorkoutSessions()
+        #expect(stored.map(\.id) == [id])
+        #expect(stored.first?.sets.count == 1)
+        #expect(watch.ended?.sets == 1)
+        _ = link
+    }
+
+    @Test("Finish on the phone shows the wrist its finished page, and ends its workout session")
+    func finishOnPhone() async throws {
+        let link = try await start()
+        await session.refreshLog()
+        try logOnPhone()
+        #expect(await eventually { agree() })
+        session.finish(at: .now)
+        #expect(await eventually { wire.sessionEnds.withLock { $0 } >= 1 })
+        #expect(watch.live == nil)
+        #expect(watch.ended?.finished == true)
+        #expect(watch.ended?.sets == 1)
+        await session.healthJobsLanded()
+        #expect(health.saves.withLock { $0 }.count == 1)
+        _ = link
+    }
+
+    @Test(
+        "Discard on either device leaves no workout on both, nothing in Health, no finished page",
+        arguments: [true, false],
+    )
+    func discard(onWrist: Bool) async throws {
+        let link = try await start()
+        let first = try #require(watch.live?.currentSet)
+        watch.tap(.log(first))
+        #expect(await eventually { agree() })
+        if onWrist {
+            watch.tap(.discard)
+        } else {
+            session.discard()
+        }
+        #expect(await eventually { session.workoutSession == nil })
+        #expect(await eventually { wire.sessionEnds.withLock { $0 } >= 1 })
+        #expect(watch.live == nil)
+        #expect(watch.ended == nil)
+        await session.healthJobsLanded()
+        #expect(health.saves.withLock { $0 }.isEmpty)
+        #expect(try await fixture.store().finishedWorkoutSessions().isEmpty)
+        _ = link
+    }
+
+    @Test("Pause on the wrist and Continue on the phone: both agree, and on the time since")
+    func pauseOnWristContinueOnPhone() async throws {
+        let link = try await start()
+        watch.tap(.pause)
+        #expect(await eventually { session.workoutSession?.isPaused == true })
+        #expect(await eventually { wire.isSessionPaused.withLock { $0 } })
+        session.togglePause(at: .now)
+        #expect(await eventually { watch.live?.workoutSession.isPaused == false })
+        #expect(await eventually { !wire.isSessionPaused.withLock { $0 } })
+        #expect(await eventually { agree() })
+        try expectOnePauseAndOneTime()
+        _ = link
+    }
+
+    @Test("Pause on the phone and Continue on the wrist: both agree, and on the time since")
+    func pauseOnPhoneContinueOnWrist() async throws {
+        let link = try await start()
+        session.togglePause(at: .now)
+        #expect(await eventually { watch.live?.workoutSession.isPaused == true })
+        #expect(await eventually { wire.isSessionPaused.withLock { $0 } })
+        watch.tap(.resume)
+        #expect(await eventually { session.workoutSession?.isPaused == false })
+        #expect(await eventually { !wire.isSessionPaused.withLock { $0 } })
+        #expect(await eventually { agree() })
+        try expectOnePauseAndOneTime()
+        _ = link
+    }
+
+    @Test("The Smart Stack card's pause and play reach the phone: both agree, and on the time")
+    func cardPauses() async throws {
+        let link = try await start()
+        wire.pressCard(paused: true)
+        #expect(await eventually { session.workoutSession?.isPaused == true })
+        #expect(watch.live?.workoutSession.isPaused == true)
+        wire.pressCard(paused: false)
+        #expect(await eventually { session.workoutSession?.isPaused == false })
+        #expect(await eventually { agree() })
+        #expect(!wire.isSessionPaused.withLock { $0 })
+        try expectOnePauseAndOneTime()
+        _ = link
+    }
+
+    /// One pause on each device, and the same time on both a minute on.
+    private func expectOnePauseAndOneTime() throws {
+        let phone = try #require(session.workoutSession)
+        let wrist = try #require(watch.live?.workoutSession)
+        #expect(phone.pauses.count == 1)
+        #expect(wrist.pauses == phone.pauses)
+        let later = Date.now.addingTimeInterval(60)
+        #expect(phone.elapsed(at: later) == wrist.elapsed(at: later))
+    }
+
+    @Test("With no Watch, Start asks for one once, nothing is sent, and the workout runs")
+    func noWatch() async throws {
+        let sends = Mutex(0)
+        let opens = Mutex(0)
+        let (events, _) = AsyncStream.makeStream(of: MirrorEvent.self)
+        let mirror = WorkoutMirror(
+            events: events,
+            openWatchApp: {
+                opens.withLock { $0 += 1 }
+                throw MirrorError.unavailable
+            },
+            send: { _ in sends.withLock { $0 += 1 } },
+        )
+        let link = PhoneLink(session: session, mirror: mirror, defaults: fixture.defaults)
+        let start = Date.now.addingTimeInterval(-30)
+        session.start(on: workout.id, at: start)
+        session.landOnFirstSet(at: start)
+        let id = try #require(session.workoutSession?.id)
+        try logOnPhone()
+        session.finish(at: .now)
+        #expect(await eventually { opens.withLock { $0 } == 1 })
+        await session.healthJobsLanded()
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(sends.withLock { $0 } == 0)
+        #expect(opens.withLock { $0 } == 1)
+        #expect(health.saves.withLock { $0 }.map(\.workout.id) == [id])
+        _ = link
+    }
+}
