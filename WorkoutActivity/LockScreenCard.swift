@@ -40,7 +40,11 @@ struct LockScreenCard: View {
             let caption = caption
             // What follows: resting, what the set named asks for; on an exercise's last set,
             // the next exercise.
-            let then = state.isResting ? state.figures : state.next
+            // A time written "1:00" needs no "min" after it.
+            let coming = state.splitFigures
+                .map { $0.number.contains(":") ? $0.number : "\($0.number) \($0.unit)" }
+                .joined(separator: " · ")
+            let then = state.isResting ? coming : state.next
             // No line at all for an exercise of one set with nothing else to say.
             if !caption.characters.isEmpty || !then.isEmpty {
                 HStack(alignment: .firstTextBaseline) {
