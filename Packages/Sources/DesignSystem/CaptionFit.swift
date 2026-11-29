@@ -21,7 +21,8 @@ public struct CaptionFit: Equatable, Sendable {
     public var oneLineClose: CGFloat = 0
     /// The heart rate's width.
     public var heartRate: CGFloat = 0
-    /// The caption's height as drawn, and with the heart rate's room after its last line.
+    /// The caption's height at the line's width, its letters apart as usual, and with the heart
+    /// rate's room after its last line.
     public var alone: CGFloat = 0
     public var roomy: CGFloat = 0
 
@@ -35,14 +36,14 @@ public struct CaptionFit: Equatable, Sendable {
     public init() { }
 
     public var place: Place {
-        // Heights within half a point are a line the same: they are measured apart.
-        let wraps = alone > oneLine.height + 0.5
-        if !wraps, oneLine.width + Self.gap + heartRate <= room {
+        if oneLine.width + Self.gap + heartRate <= room {
             return .lineEnd(close: false)
         }
-        if !wraps, oneLineClose + Self.gap + heartRate <= room {
+        if oneLineClose + Self.gap + heartRate <= room {
             return .lineEnd(close: true)
         }
+        // Heights within half a point are a line the same: they are measured apart.
+        let wraps = alone > oneLine.height + 0.5
         if wraps, roomy <= alone + 0.5 {
             return .lineEnd(close: false)
         }

@@ -38,7 +38,8 @@ struct SetPage: View {
                         .padding(.top, 5.5)
                     captionLine
                         .contentTransition(.opacity)
-                        .watchAnimation(WatchMotion.change, value: face.caption)
+                        // On the runs, so Pause's gray fades in as the figures' does.
+                        .watchAnimation(WatchMotion.change, value: face.shownRuns)
                         .padding(.top, 4)
                 }
                 .watchPart(.progress)
@@ -64,7 +65,6 @@ struct SetPage: View {
         caption
             .tracking(fit.place == .lineEnd(close: true) ? CaptionFit.closeTracking : 0)
             .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) { fit.alone = $0 }
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: Self.trailingBaseline) {
                 if !heartRateBelow {
@@ -96,6 +96,10 @@ struct SetPage: View {
                 // unseen, and dimming doesn't change its width.
                 .environment(\.forcesDim, true)
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { fit.heartRate = $0 }
+            // Measured here, not as drawn, so letters set closer for a caption before it do not
+            // hold this one to its height.
+            captionText.fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { fit.alone = $0 }
             (captionText + Text(verbatim: " " + String(
                 repeating: "0",
                 count: heartRate.digits + 2,
@@ -122,7 +126,7 @@ struct SetPage: View {
     }
 
     private var captionText: Text {
-        face.captionRuns.filter { !$0.isSpokenOnly }.reduce(Text(verbatim: "")) { caption, run in
+        face.shownRuns.reduce(Text(verbatim: "")) { caption, run in
             let color = run.bar.map(WatchBars.color(of:)) ?? .pp(.textSecondary)
             return caption + Text(verbatim: run.text).foregroundStyle(color)
         }

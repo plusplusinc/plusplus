@@ -89,9 +89,14 @@ public struct WatchFace: Equatable, Sendable {
     /// goes, up on +15.
     public var countLeft: Double?
 
+    /// The caption's runs that show, without those VoiceOver alone hears ("Set ").
+    public var shownRuns: [CaptionRun] {
+        captionRuns.filter { !$0.isSpokenOnly }
+    }
+
     /// The caption as it reads: "2 of 3 · Left".
     public var caption: String {
-        captionRuns.filter { !$0.isSpokenOnly }.map(\.text).joined()
+        shownRuns.map(\.text).joined()
     }
 
     /// The caption as VoiceOver hears it: "Set 2 of 3 · Left".
@@ -198,9 +203,9 @@ extension LiveWorkout {
             // "2 of 3 ·" held together, so a caption that wraps (the 40 mm SE) breaks after the
             // dot, the second line starting with the side.
             for index in caption.indices where !caption[index].isSpokenOnly {
-                caption[index].text.replace(" ", with: "\u{00A0}")
+                caption[index].text.replace(" ", with: noBreakSpace)
             }
-            caption += [.init("\u{00A0}· "), .init(side.text, .current)]
+            caption += [.init(noBreakSpace + "· "), .init(side.text, .current)]
         }
         return WatchFace(
             exercise: set.row,
