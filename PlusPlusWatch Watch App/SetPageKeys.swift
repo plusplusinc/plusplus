@@ -21,35 +21,46 @@ struct SetPageKeys: View {
             let width = proxy.size.width
             let extend = isPair ? (width - Self.gap) * Self.extendShare : 0
             ZStack(alignment: .leading) {
-                Button { tap(mainTap) } label: {
-                    KeyFace(
-                        title: title,
-                        fill: fill,
-                        isPrimary: isPrimary,
-                        isSmall: isPair,
-                        part: isPair ? .leading : .whole,
-                    )
-                    .contentShape(geometry.shape(isPair ? .leading : .whole))
-                }
-                .buttonStyle(.plain)
-                .frame(width: isPair ? width - Self.gap - extend : width)
-                .opacity(key == nil ? 0 : 1)
-                .allowsHitTesting(key != nil)
-                .accessibilityHidden(key == nil)
-                Button { tap(.extendRest) } label: {
-                    KeyFace(title: "+15", isSmall: true, part: .trailing)
-                        .contentShape(geometry.shape(.trailing))
-                }
-                .buttonStyle(.plain)
-                .frame(width: max(extend, 1))
-                .opacity(isPair ? 1 : 0)
-                .offset(x: width - extend)
-                .allowsHitTesting(isPair)
-                .accessibilityHidden(!isPair)
+                let main = KeyFace(
+                    title: title,
+                    fill: fill,
+                    isPrimary: isPrimary,
+                    isSmall: isPair,
+                    part: isPair ? .leading : .whole,
+                )
+                .contentShape(geometry.shape(isPair ? .leading : .whole))
+                Self.button(main, shown: key != nil) { tap(mainTap) }
+                    .frame(width: isPair ? width - Self.gap - extend : width)
+                    .opacity(key == nil ? 0 : 1)
+                    .allowsHitTesting(key != nil)
+                let extendFace = KeyFace(title: "+15", isSmall: true, part: .trailing)
+                    .contentShape(geometry.shape(.trailing))
+                Self.button(extendFace, shown: isPair) { tap(.extendRest) }
+                    .frame(width: max(extend, 1))
+                    .opacity(isPair ? 1 : 0)
+                    .offset(x: width - extend)
+                    .allowsHitTesting(isPair)
             }
             .watchAnimation(WatchMotion.change, value: shape)
         }
         .frame(height: geometry.height)
+    }
+
+    /// A key while `shown`; else its face, hidden, kept for the move. A Button faded out stayed in
+    /// the accessibility tree whatever `accessibilityHidden` said, so "+15" was there on a set
+    /// and an empty key through "Start in".
+    @ViewBuilder
+    private static func button(
+        _ face: some View,
+        shown: Bool,
+        action: @escaping () -> Void,
+    ) -> some View {
+        if shown {
+            Button(action: action) { face }.buttonStyle(.plain)
+        } else {
+            // Out of the tree whole: `hidden()`, as the key is faded out here anyway.
+            face.hidden()
+        }
     }
 
     /// The row's shape, which its keys move between: one key, Skip and +15, or none.
