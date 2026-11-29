@@ -199,7 +199,8 @@ struct Ink {
     /// Reads ink until the `_` is lit where `miss` finds nothing wrong with it. Key presses and
     /// taps can return before the app has handled them, so a read after one waits for the state
     /// it checks. After two blink cycles it throws with the last miss, or with none if the `_`
-    /// never lit.
+    /// never lit. As in `reading`, the cycles count from the first read's answer and the last
+    /// word goes to a read asked past them, so one slow screenshot doesn't end the wait.
     @MainActor
     static func withCursor(
         file: StaticString = #filePath,
@@ -207,13 +208,20 @@ struct Ink {
         _ read: () throws -> Self,
         until miss: (Self, _ cursor: Run) -> String?,
     ) throws -> Self {
-        let deadline = Date.now.addingTimeInterval(twoBlinks)
+        var deadline: Date?
         var last = "No _ over two blink cycles"
-        while Date.now < deadline {
+        while true {
+            let asked = Date.now
             let ink = try read()
-            guard let cursor = ink.cursor else { continue }
-            guard let wrong = miss(ink, cursor) else { return ink }
-            last = wrong
+            if let cursor = ink.cursor {
+                guard let wrong = miss(ink, cursor) else { return ink }
+                last = wrong
+            }
+            let end = deadline ?? Date.now.addingTimeInterval(twoBlinks)
+            if asked >= end {
+                break
+            }
+            deadline = end
         }
         return try XCTUnwrap(nil as Self?, last, file: file, line: line)
     }

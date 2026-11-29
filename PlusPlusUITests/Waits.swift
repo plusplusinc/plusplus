@@ -20,8 +20,9 @@ extension XCUIElement {
         !appears(within: timeout)
     }
 
-    /// Whether the element has stopped moving: its frame unchanged for `still` seconds, within
-    /// the timeout from the first frame read's answer (`settling`). A row's place on the rail
+    /// Whether the element has stopped moving: its frame unchanged for `still` seconds, from a
+    /// frame first seen within the timeout (`settling`), so a pass can take up to `still` past
+    /// it. A row's place on the rail
     /// opens frame by frame, and where a view takes taps moves with it, so a tap read from a frame
     /// mid-move lands where the row is going.
     func settles(still: TimeInterval = 0.25, within timeout: TimeInterval = 2) -> Bool {
@@ -76,30 +77,35 @@ func reading<Value: Equatable>(
 }
 
 /// What `read` reads once `done` holds for it, or its last reading after the timeout, by the
-/// times `now` gives. The timeout counts from the first read's answer: on a slow runner one
-/// accessibility query can take longer than the whole timeout (5.3 s on GitHub run
-/// 40232167147), and a deadline counted from the call would end the wait on that stale read.
+/// times `now` gives. On a slow runner one accessibility query can take longer than the whole
+/// timeout (5.3 s on GitHub run 40232167147), so the timeout counts from the first read's
+/// answer, and the last word goes to a read asked at or past the deadline, never to a slow one
+/// asked before it.
 @MainActor
 func reading<Value>(
-    _ read: @autoclosure () -> Value,
-    until done: (Value) -> Bool,
+    _ read: @autoclosure () throws -> Value,
+    until done: (Value) throws -> Bool,
     within timeout: TimeInterval,
     now: () -> Date = { .now },
-) -> Value {
-    var last = read()
+) rethrows -> Value {
+    var last = try read()
     let deadline = now().addingTimeInterval(timeout)
-    while !done(last), now() < deadline {
-        last = read()
+    while try !done(last) {
+        let asked = now()
+        last = try read()
+        if asked >= deadline {
+            break
+        }
     }
     return last
 }
 
-/// Whether what `read` reads stops changing for `still` seconds, within the timeout, by the
-/// times `now` gives. The timeout counts from the first read's answer, and two reads are always
-/// compared: on a slow runner one accessibility query can take longer than the whole timeout.
-/// A value first seen by a read asked before the deadline gets its `still` seconds to show it
-/// stopped, even when that read answers past the deadline; a change seen by a read asked after
-/// it ends the wait.
+/// Whether what `read` reads stops changing for `still` seconds, by the times `now` gives. The
+/// timeout counts from the first read's answer, and two reads are always compared: on a slow
+/// runner one accessibility query can take longer than the whole timeout. A value first seen
+/// by a read asked before the deadline gets its `still` seconds to show it stopped, even when
+/// that read answers past the deadline; a change seen by a read asked at or past it ends the
+/// wait.
 @MainActor
 func settling<Value: Equatable>(
     _ read: @autoclosure () -> Value,
@@ -124,8 +130,8 @@ func settling<Value: Equatable>(
 }
 
 /// What `read` reads once it differs from its first reading, or its last reading after
-/// `duration`, by the times `now` gives. The window counts from a read's answer, as `reading`'s
-/// timeout does, so a slow first read still leaves the whole window of reads to compare.
+/// `duration`, by the times `now` gives. The window is `reading`'s timeout, so a slow read still
+/// leaves the whole window of reads to compare.
 @MainActor
 func watching<Value: Equatable>(
     _ read: @autoclosure () -> Value,

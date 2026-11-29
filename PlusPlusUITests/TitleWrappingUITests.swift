@@ -274,11 +274,7 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
     ) throws {
         let field = title.frame
         // The value can change a frame before the lines are drawn.
-        let drawn = Date.now.addingTimeInterval(2)
-        var ink = try read(field)
-        while ink.lines.count != expected, Date.now < drawn {
-            ink = try read(field)
-        }
+        let ink = try reading(read(field), until: { $0.lines.count == expected }, within: 2)
         defer { attach(ink.shot.screenshot, named: label) }
         // The strip was placed by the frame read before the shot.
         XCTAssertEqual(title.frame, field, "\(label): the field moved while read", line: line)

@@ -35,9 +35,9 @@ final nonisolated class WaitsTests: XCTestCase {
             settling(read(), still: 0.25, within: 2, now: { time }),
             "A frame that kept changing read as settled",
         )
-        // Steps of 1/8 s add up exactly: the 17th read, asked before the deadline, answers at
-        // it with a new frame, and the 18th, asked at the deadline, sees it move again.
-        XCTAssertEqual(reads, 18, "It read on past the timeout, or stopped short of it")
+        // The first read answers at 1/8 s, so the deadline is 2 1/8 s; the wait ends on the first
+        // read asked at it, one 1/8 s step.
+        assertEnded(at: time, from: 2.125, within: 0.125)
     }
 
     /// A read asked just before the deadline that answers a second past it, the first to see the
@@ -85,8 +85,26 @@ final nonisolated class WaitsTests: XCTestCase {
             return "Old"
         }
         XCTAssertEqual(reading(read(), becoming: "New", within: 2, now: { time }), "Old")
-        // The first read answers at 5 s; 16 more in steps of 1/8 s reach the deadline at 7 s.
-        XCTAssertEqual(reads, 17, "It read on past the timeout, or stopped short of it")
+        // The first read answers at 5 s, so the deadline is 7 s.
+        assertEnded(at: time, from: 7, within: 0.125)
+    }
+
+    /// A slow read asked before the deadline doesn't get the last word: its answer is as stale as
+    /// a slow first read's.
+    @MainActor
+    func testReadsAgainAfterASlowReadThatEndsPastTheDeadline() {
+        var time = Date(timeIntervalSinceReferenceDate: 0)
+        var reads = 0
+        func read() -> String {
+            reads += 1
+            time += reads == 2 ? 5 : 0.125
+            return reads < 3 ? "Old" : "New"
+        }
+        XCTAssertEqual(
+            reading(read(), becoming: "New", within: 2, now: { time }),
+            "New",
+            "The wait ended on a slow read asked before the deadline",
+        )
     }
 
     /// The keyboard checks' "nothing moved" watch: a slow first read must not shorten the window
@@ -102,12 +120,24 @@ final nonisolated class WaitsTests: XCTestCase {
             return still
         }
         XCTAssertEqual(watching(read(), for: 1, now: { time }), still)
-        XCTAssertGreaterThanOrEqual(
-            time.timeIntervalSinceReferenceDate,
-            5 + 1,
-            "The watch ended before its window had passed since the first read's answer",
+        // The first read answers at 5 s, so the window runs to 6 s at least; the second read,
+        // at 5 1/8 s, starts it, and reads go on to one asked at its end.
+        assertEnded(at: time, from: 6, within: 0.25)
+    }
+
+    /// The made-up clock's time when the wait returned: from its deadline to `slack` past it,
+    /// a read's step or two, so it neither gave up early nor read on.
+    private func assertEnded(
+        at time: Date,
+        from deadline: TimeInterval,
+        within slack: TimeInterval,
+        line: UInt = #line,
+    ) {
+        let ended = time.timeIntervalSinceReferenceDate
+        XCTAssertTrue(
+            (deadline ... deadline + slack).contains(ended),
+            "It ended at \(ended) s, not from \(deadline) s to \(deadline + slack) s",
+            line: line,
         )
-        // The second read answers at 5 1/8 s and starts the window; 8 more reach its end.
-        XCTAssertEqual(reads, 10, "It read on past the window, or stopped short of it")
     }
 }
