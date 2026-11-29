@@ -24,38 +24,6 @@ struct CaptionHeartRate: View {
     }
 }
 
-/// Two settings of one text, wrapping in the width offered: the second, set closer, only where
-/// it takes fewer lines than the first, else the first. For the set page's caption beside the
-/// heart rate. The one not shown is placed far off the screen.
-struct FewestLines: Layout {
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
-        chosen(subviews, width: proposal.width).size
-    }
-
-    func placeSubviews(
-        in bounds: CGRect,
-        proposal _: ProposedViewSize,
-        subviews: Subviews,
-        cache _: inout (),
-    ) {
-        let (index, _) = chosen(subviews, width: bounds.width)
-        let wrapped = ProposedViewSize(width: bounds.width, height: nil)
-        for (at, subview) in subviews.enumerated() {
-            let point = at == index ? bounds.origin : CGPoint(x: -10000, y: bounds.minY)
-            subview.place(at: point, proposal: wrapped)
-        }
-    }
-
-    private func chosen(_ subviews: Subviews, width: CGFloat?) -> (index: Int, size: CGSize) {
-        let wrapped = ProposedViewSize(width: width, height: nil)
-        let sizes = subviews.map { $0.sizeThatFits(wrapped) }
-        guard sizes.count == 2, sizes[1].height < sizes[0].height - 0.5 else {
-            return (0, sizes.first ?? .zero)
-        }
-        return (1, sizes[1])
-    }
-}
-
 /// The heart rate large, in the time page's middle: a red heart, the number in the figures'
 /// mono face, smaller than the workout's time, and "bpm" small and gray beside it.
 struct LargeHeartRate: View {

@@ -32,15 +32,10 @@ struct SetPage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     WatchBars(bars: face.bars)
                         .padding(.top, 5)
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        // All the width the heart rate leaves: beside a spacer it was offered
-                        // half of it, and wrapped where it fits.
-                        caption.frame(maxWidth: .infinity, alignment: .leading)
-                        if let heartRate {
-                            CaptionHeartRate(beats: heartRate)
-                        }
-                    }
-                    .padding(.top, 4)
+                    captionLine
+                        .contentTransition(.opacity)
+                        .watchAnimation(WatchMotion.change, value: face.caption)
+                        .padding(.top, 4)
                 }
                 .watchPart(.progress)
             }
@@ -55,20 +50,29 @@ struct SetPage: View {
         .watchMove(on: face.exercise, alignment: .topLeading)
     }
 
-    /// The caption, in the width the heart rate leaves it, whole and wrapping, never cut short:
-    /// its letters set a little closer where that saves it a line ("3 × 8/side × 30 lb" on one
-    /// line beside a heart rate on the 49 mm).
-    private var caption: some View {
-        FewestLines {
-            captionText(tracking: 0)
-            captionText(tracking: Self.closerTracking)
+    /// The caption and, at its end, the heart rate, only where the caption keeps one line beside
+    /// it, its letters set a little closer where that is what keeps it ("3 × 8/side × 30 lb" on
+    /// the 49 mm). Where it would cost the caption a line, the heart rate is left off this page
+    /// (the time page still shows it) and the caption wraps whole, never cut short, as with no
+    /// heart rate: on the 40 mm a third line ran the count into the keys.
+    @ViewBuilder private var captionLine: some View {
+        if let heartRate {
+            ViewThatFits(in: .horizontal) {
+                beside(heartRate, tracking: 0)
+                beside(heartRate, tracking: Self.closerTracking)
+                caption(tracking: 0).fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            caption(tracking: 0).fixedSize(horizontal: false, vertical: true)
         }
-        // Paused shows only in gray; VoiceOver hears it here.
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(face.isQuiet
-            ? face.caption + ", " + String(localized: "Paused") : face.caption)
-        .contentTransition(.opacity)
-        .watchAnimation(WatchMotion.change, value: face.caption)
+    }
+
+    private func beside(_ heartRate: String, tracking: CGFloat) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            caption(tracking: tracking).lineLimit(1).fixedSize()
+            Spacer(minLength: 4)
+            CaptionHeartRate(beats: heartRate)
+        }
     }
 
     /// How much closer the caption's letters set to keep it on one line: 1.2 pt, about a sixth
@@ -76,11 +80,14 @@ struct SetPage: View {
     /// tightest caption still wrapped.
     private static let closerTracking: CGFloat = -1.2
 
-    private func captionText(tracking: CGFloat) -> some View {
+    private func caption(tracking: CGFloat) -> some View {
         Text(face.caption)
             .ppWatchFont(.caption)
             .tracking(tracking)
             .foregroundStyle(Color.pp(.textSecondary))
+            // Paused shows only in gray; VoiceOver hears it here.
+            .accessibilityLabel(face.isQuiet
+                ? face.caption + ", " + String(localized: "Paused") : face.caption)
     }
 
     private var middle: WatchFace.Middle {
