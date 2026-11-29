@@ -69,7 +69,7 @@ fi
 # their work. Adherence falls as instructions grow, so adding a line means cutting one. Lower a
 # number when a cut leaves room; raise one only in a PR that says what the added words earn.
 CLAUDE_MD_WORDS=1700
-AGENT_DOCS_WORDS=27497
+AGENT_DOCS_WORDS=27494
 budget=$whole_tree
 for path in "$@"; do
     case "$path" in */CLAUDE.md | CLAUDE.md | *.claude/agents/* | *.claude/skills/* | *.claude/rules/* | *docs/agent-tooling.md) budget=true ;; esac
@@ -82,7 +82,7 @@ if $budget; then
         status=1
     fi
     if [ "$agent_docs" -gt "$AGENT_DOCS_WORDS" ]; then
-        echo "agent docs (CLAUDE.md, .claude/agents, skills, rules, docs/agent-tooling.md): $((agent_docs)) words, over their budget of $AGENT_DOCS_WORDS. Cut as many as were added: a rule a script or check now holds, one said in another file, or one the ledger shows unused." >&2
+        echo "agent docs (CLAUDE.md, .claude/agents, skills, rules, docs/agent-tooling.md): $((agent_docs)) words, $((agent_docs - AGENT_DOCS_WORDS)) over their budget of $AGENT_DOCS_WORDS. Cut as many as were added: a rule a script or check now holds, one said in another file, or one the ledger shows unused." >&2
         status=1
     fi
 fi
