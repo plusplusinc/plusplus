@@ -29,6 +29,7 @@ struct StoredNamesTests {
         15: StoreSchemaV15.self,
         16: StoreSchemaV16.self,
         17: StoreSchemaV17.self,
+        18: StoreSchemaV18.self,
     ]
 
     /// Every stored entity's properties and the version each first shipped in, written down from
@@ -125,6 +126,12 @@ struct StoredNamesTests {
             "workout": 6,
         ],
         // A session up to 15, and from 16 the workout: `id` is in both.
+        "StoredWeekPlan": [
+            "editedAt": 18,
+            "id": 18,
+            "trainingDays": 18,
+            "workoutOrder": 18,
+        ],
         "StoredWorkout": [
             "countAdded": 12,
             "countRound": 12,
