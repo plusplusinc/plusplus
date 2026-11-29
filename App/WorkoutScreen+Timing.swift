@@ -295,22 +295,15 @@ extension WorkoutScreen {
 }
 
 extension WorkoutScreen {
-    /// What an edit at rest can change under a count: the set current, whether it is timed, and
-    /// the set the stored count is for.
-    var countSubject: CountSubject {
-        CountSubject(
-            set: live?.currentSet,
-            isTimed: live?.isOnTimedSet == true,
-            counted: live?.setCount?.set,
-        )
-    }
-
-    /// An edit at rest made another set current, or changed the current set's measure: the
-    /// count goes with the set it was begun for, or, for a measure changed, as the edit was
-    /// saved (`AppSession.save(_:)`), and a set made current, or changed to reps or to a time,
-    /// opens on the "Start in" due before it from now, a timed one on "Start in" in any case, as
-    /// any with no rest before it. A time changed mid-count needs nothing here: the count's
-    /// length follows the row, its start kept, and its watch wakes to the new end.
+    /// Called at every write of the workout on screen, never from a reaction to it, which
+    /// SwiftUI can skip for a second change in one frame. An edit at rest that made another set
+    /// current, or changed the current set's measure: the count goes with the set it was begun
+    /// for, or, for a measure changed, as the edit was saved (`AppSession.save(_:)`), and a set
+    /// made current, or changed to reps or to a time, opens on the "Start in" due before it
+    /// from now, a timed one on "Start in" in any case, as any with no rest before it. Any
+    /// other edit leaves the count and the phase as they are. A time changed mid-count needs
+    /// nothing here: the count's length follows the row, its start kept, and its watch wakes to
+    /// the new end.
     func settleCountAfterEdit() {
         guard phase.isAtRest else { return }
         session.beginCount()
@@ -318,12 +311,6 @@ extension WorkoutScreen {
             phase.settleCount(on: live?.countStage(at: .now))
         }
     }
-}
-
-struct CountSubject: Equatable {
-    let set: PlannedSet?
-    let isTimed: Bool
-    let counted: PlannedSet?
 }
 
 /// The beats of a set the screen plays: "Start in" reaching 0, with a light tap, and the
@@ -357,6 +344,5 @@ extension View {
         sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: screen.countBeats.starts)
             .sensoryFeedback(.impact(weight: .heavy), trigger: screen.countBeats.ends)
             .task(id: screen.countWatch) { await screen.watchCount() }
-            .onChange(of: screen.countSubject) { screen.settleCountAfterEdit() }
     }
 }
