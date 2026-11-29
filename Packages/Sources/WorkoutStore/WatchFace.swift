@@ -1,0 +1,320 @@
+import Foundation
+
+/// What the Watch's set page shows at a moment, as plain values, so its views hold no rules: the
+/// exercise's name and dot, its set bars, the caption under them, the big middle, and the key.
+/// Read from `LiveWorkout.situation(at:)`, at the moment, so a view that reads it once a second
+/// counts down with no tick stored.
+public struct WatchFace: Equatable, Sendable {
+    /// The dot before the name: green while a set is up, purple once the last is logged, gray
+    /// while paused.
+    public enum Dot: Equatable, Sendable {
+        case active
+        case done
+        case quiet
+    }
+
+    /// One bar: a set logged (purple), the one up (green), or one to do (gray).
+    public enum Bar: Equatable, Sendable {
+        case done
+        case current
+        case toDo
+    }
+
+    /// The big middle of the page.
+    public enum Middle: Equatable, Sendable {
+        /// The set's numbers, each over what it counts: "5" "reps", "45" "lb".
+        case figures([PlanFigure])
+        /// A count with its label over it: "Start in" "0:05", "Rest" "0:28".
+        case count(label: String, time: String)
+        /// A timed set's own count, "0:42", with no "of 1:00" under it: the bar and the key's
+        /// fill already say how far it has run.
+        case timed(time: String)
+        /// Every set logged: "9 of 9" over "sets done in 24:10".
+        case allLogged(count: String, detail: String)
+    }
+
+    /// The key at the bottom; nil through "Start in", which takes no log (as on the phone).
+    public enum Key: Equatable, Sendable {
+        /// Logs the set, saying what it logs: "Log set", "Log left".
+        case log(String)
+        /// Skip and +15, with the share of the rest run, which fills Skip.
+        case rest(fill: Double)
+        /// Logs a timed set before its count ends, with the share run, which fills it.
+        case logEarly(fill: Double)
+        case finish
+        /// Resumes a paused workout: "Continue", as the phone's key says.
+        case resume
+    }
+
+    /// A stretch of the caption, in the color of the bar it names ("**1** of 3 · **Left**":
+    /// green while that set or side is up, purple once done), or gray (`bar` nil). A spoken-only
+    /// run ("Set ") is heard by VoiceOver and not shown: beside the bars the bare numbers say
+    /// enough, without them they say too little.
+    public struct CaptionRun: Equatable, Sendable {
+        public var text: String
+        public var bar: Bar?
+        public var isSpokenOnly: Bool
+
+        init(_ text: String, _ bar: Bar? = nil, spokenOnly: Bool = false) {
+            self.text = text
+            self.bar = bar
+            isSpokenOnly = spokenOnly
+        }
+    }
+
+    /// Which way along the workout the page goes between two exercises: down to a later one, or
+    /// back up a superset's loop to its first member, at a round's end.
+    public enum Way: Equatable, Sendable {
+        case down
+        case loop
+    }
+
+    /// The exercise the page is on, which its header stays with.
+    public var exercise: WorkoutExercise.ID
+    /// The way it came from the exercise before it in the workout's order, and the way it goes
+    /// to the one after.
+    public var cameBy: Way
+    public var leavesBy: Way
+    public var name: String
+    public var dot: Dot
+    /// The exercise's sets in order, each one bar, or a pair of bars for one done a side at a
+    /// time.
+    public var bars: [[Bar]]
+    public var captionRuns: [CaptionRun]
+    public var middle: Middle
+    public var key: Key?
+    /// Paused: the middle reads quieter.
+    public var isQuiet: Bool
+    /// The whole seconds a count in the middle shows, which its digits roll by: down as each
+    /// goes, up on +15.
+    public var countLeft: Double?
+
+    /// The caption's runs that show, without those VoiceOver alone hears ("Set ").
+    public var shownRuns: [CaptionRun] {
+        captionRuns.filter { !$0.isSpokenOnly }
+    }
+
+    /// The caption as it reads: "2 of 3 · Left".
+    public var caption: String {
+        shownRuns.map(\.text).joined()
+    }
+
+    /// The caption as VoiceOver hears it: "Set 2 of 3 · Left".
+    public var spokenCaption: String {
+        captionRuns.map(\.text).joined()
+    }
+
+    /// The face with a count of `left` seconds in its middle, shown in whole seconds rounded
+    /// up, as its time reads.
+    func counting(_ left: Double) -> Self {
+        var face = self
+        face.countLeft = max(0, left).rounded(.up)
+        return face
+    }
+}
+
+extension LiveWorkout {
+    /// The set page at `now`; nil with no workout in progress or nothing in it to do.
+    public func watchFace(at now: Date, locale: Locale = .current) -> WatchFace? {
+        guard var face = unpausedFace(at: now, locale: locale) else { return nil }
+        if workoutSession.isPaused {
+            // No "Paused" in the caption: the gray dot, the quiet middle, and Continue say it,
+            // and on a two-line name the longer caption pushed the count onto the key.
+            face.dot = .quiet
+            for index in face.captionRuns.indices {
+                face.captionRuns[index].bar = nil
+            }
+            face.key = .resume
+            face.isQuiet = true
+        }
+        return face
+    }
+
+    private func unpausedFace(at now: Date, locale: Locale) -> WatchFace? {
+        let clock = workoutSession.clock(at: now)
+        switch situation(at: now) {
+        case .notStarted, .nothingToDo:
+            return nil
+        case let .comingUp(set):
+            let left = Double(workout.startIn(before: set))
+            return setFace(set, locale: locale, middle: startIn(left, locale: locale), key: nil)
+                .counting(left)
+        case let .countingIn(count):
+            let left = count.startClock - clock - Self.startInHold
+            return setFace(
+                count.set,
+                locale: locale,
+                middle: startIn(left, locale: locale),
+                key: nil,
+            )
+            .counting(left)
+        case let .doing(set, timed?):
+            let left = timed.remaining(atClock: clock)
+            let length = Double(timed.length)
+            let middle = WatchFace.Middle.timed(time: Self.countText(left, locale: locale))
+            let key = WatchFace.Key.logEarly(fill: Self.share(run: length - left, of: length))
+            return setFace(set, locale: locale, middle: middle, key: key).counting(left)
+        case let .doing(set, nil):
+            let figures = row(of: set)?.shownFigures(side: set.side, locale: locale) ?? []
+            let key = logText.map { WatchFace.Key.log($0) }
+            return setFace(set, locale: locale, middle: .figures(figures), key: key)
+        case let .resting(rest):
+            let left = rest.shownLeft(atClock: clock)
+            let time = Self.countText(left, locale: locale)
+            let run = (rest.skippedAt ?? clock) - rest.startClock
+            let key = WatchFace.Key.rest(fill: Self.share(run: run, of: Double(rest.length)))
+            let middle = WatchFace.Middle.count(label: String(localized: "Rest"), time: time)
+            // Between two exercises the page leaves the one finished at the log, as the phone's
+            // current exercise does, and rests on the next.
+            let face = rest.next.row == rest.after.row
+                ? doneFace(after: rest.after, locale: locale, middle: middle, key: key)
+                : nextFace(rest.next, locale: locale, middle: middle, key: key)
+            return face.counting(left)
+        case .allLogged:
+            return allLoggedFace(at: now, locale: locale)
+        }
+    }
+
+    private func startIn(_ left: Double, locale: Locale) -> WatchFace.Middle {
+        .count(label: String(localized: "Start in"), time: Self.countText(left, locale: locale))
+    }
+
+    /// After the last set: "9 of 9" "sets done in 24:10", and Finish.
+    private func allLoggedFace(at now: Date, locale: Locale) -> WatchFace? {
+        guard let last = workoutSession.sets.last else { return nil }
+        let total = workout.setOrder.count
+        let elapsed = WorkoutSession.elapsedText(workoutSession.elapsed(at: now), locale: locale)
+        let middle = WatchFace.Middle.allLogged(
+            count: String(localized: "\(workoutSession.sets.count) of \(total)"),
+            detail: String(localized: "sets done in \(elapsed)"),
+        )
+        return doneFace(after: last.planned, locale: locale, middle: middle, key: .finish)
+    }
+
+    /// The page with `set` up: its bars green at it, its caption "2 of 3 · Left".
+    private func setFace(
+        _ set: PlannedSet,
+        locale: Locale,
+        middle: WatchFace.Middle,
+        key: WatchFace.Key?,
+    ) -> WatchFace {
+        var caption = place(of: set, as: .current, locale: locale)
+        if let side = set.side {
+            // "2 of 3 ·" held together, so a caption that wraps (the 40 mm SE) breaks after the
+            // dot, the second line starting with the side.
+            for index in caption.indices where !caption[index].isSpokenOnly {
+                caption[index].text.replace(" ", with: noBreakSpace)
+            }
+            caption += [.init(noBreakSpace + "· "), .init(side.text, .current)]
+        }
+        return WatchFace(
+            exercise: set.row,
+            cameBy: way(from: set, by: -1),
+            leavesBy: way(from: set, by: 1),
+            name: row(of: set)?.exercise.name ?? "",
+            dot: .active,
+            bars: bars(of: set.row, upTo: set),
+            captionRuns: caption,
+            middle: middle,
+            key: key,
+            isQuiet: false,
+        )
+    }
+
+    /// The page through a rest before `next`, on another exercise: that exercise's name, its
+    /// bars with none up yet, and, as the phone's next row reads, its plan, "3 × 12".
+    private func nextFace(
+        _ next: PlannedSet,
+        locale: Locale,
+        middle: WatchFace.Middle,
+        key: WatchFace.Key?,
+    ) -> WatchFace {
+        var face = setFace(next, locale: locale, middle: middle, key: key)
+        face.bars = bars(of: next.row, upTo: nil)
+        face.captionRuns = [.init(row(of: next)?.compactPlan(locale: locale) ?? "")]
+        return face
+    }
+
+    /// The page just after `set` was logged: its bars purple through it, its caption
+    /// "1 of 3 done".
+    private func doneFace(
+        after set: PlannedSet,
+        locale: Locale,
+        middle: WatchFace.Middle,
+        key: WatchFace.Key?,
+    ) -> WatchFace {
+        let lastOfAll = currentSet == nil
+        return WatchFace(
+            exercise: set.row,
+            cameBy: way(from: set, by: -1),
+            leavesBy: way(from: set, by: 1),
+            name: row(of: set)?.exercise.name ?? "",
+            dot: lastOfAll ? .done : .active,
+            bars: bars(of: set.row, upTo: nil),
+            captionRuns: place(of: set, as: .done, locale: locale)
+                + [.init(" " + String(localized: "done"))],
+            middle: middle,
+            key: key,
+            isQuiet: false,
+        )
+    }
+
+    /// "2 of 3", its number in `bar`'s color, heard as "Set 2 of 3", or "Round 2 of 3" in a
+    /// superset.
+    private func place(
+        of set: PlannedSet,
+        as bar: WatchFace.Bar,
+        locale: Locale,
+    ) -> [WatchFace.CaptionRun] {
+        let word = WorkoutExercise.progressWord(inSuperset: workout.isInSuperset(set.row))
+        let total = row(of: set)?.plan.sets ?? 0
+        return [
+            .init("\(word) ", spokenOnly: true),
+            .init(set.round.formatted(.number.locale(locale)), bar),
+            .init(" of " + total.formatted(.number.locale(locale))),
+        ]
+    }
+
+    /// The row's bars: each set's sides purple once logged, `current` green, the rest gray.
+    private func bars(of id: WorkoutExercise.ID, upTo current: PlannedSet?) -> [[WatchFace.Bar]] {
+        guard let item = workout.exercises.first(where: { $0.id == id }) else { return [] }
+        let logged = Set(workoutSession.sets.map(\.planned))
+        return (1 ... max(1, item.plan.sets)).map { round in
+            item.sides.map { side in
+                let set = PlannedSet(row: id, round: round, side: side)
+                if logged.contains(set) {
+                    return .done
+                }
+                return set == current ? .current : .toDo
+            }
+        }
+    }
+
+    /// The way between `set` and the set `step` from it in the workout's order: back up a loop
+    /// when the later of the two is on an exercise above the earlier's; down otherwise, and with
+    /// no set there.
+    private func way(from set: PlannedSet, by step: Int) -> WatchFace.Way {
+        let order = workout.setOrder
+        let ids = workout.exercises.map(\.id)
+        guard let at = order.firstIndex(of: set), order.indices.contains(at + step),
+              let here = ids.firstIndex(of: set.row),
+              let there = ids.firstIndex(of: order[at + step].row)
+        else { return .down }
+        let (earlier, later) = step > 0 ? (here, there) : (there, here)
+        return later < earlier ? .loop : .down
+    }
+
+    private func row(of set: PlannedSet) -> WorkoutExercise? {
+        workout.exercises.first { $0.id == set.row }
+    }
+
+    /// A count as it reads, whole seconds rounded up so 0:00 shows only at the end: "0:05".
+    static func countText(_ seconds: Double, locale: Locale) -> String {
+        Duration.seconds(max(0, seconds).rounded(.up))
+            .formatted(.time(pattern: .minuteSecond).locale(locale))
+    }
+
+    private static func share(run: Double, of length: Double) -> Double {
+        length > 0 ? min(1, max(0, run / length)) : 1
+    }
+}

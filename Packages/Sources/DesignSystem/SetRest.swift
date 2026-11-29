@@ -230,7 +230,7 @@ struct SetRoom: View, Animatable {
     }
 
     /// Where in the swap the figures have gone and the rest starts to come in, or back.
-    static let handOff: CGFloat = 0.4
+    static let handOff = SetMotion.restHandOff
 }
 
 /// A wait going or coming in the figures' slot as another kind takes its place, `swap` from 0 to
@@ -365,8 +365,8 @@ extension View {
 
 /// A part's fade over a change from 0 to 1: 0 until `start`, 1 `width` later, and whole by the
 /// change's end however late `start` is.
-enum RestRoomFade {
-    static func fade(_ share: CGFloat, from start: CGFloat, width: CGFloat) -> CGFloat {
+public enum RestRoomFade {
+    public static func fade(_ share: CGFloat, from start: CGFloat, width: CGFloat) -> CGFloat {
         min(max((share - min(start, 1 - width)) / width, 0), 1)
     }
 }
