@@ -90,16 +90,19 @@ private struct CompactFigure: View {
                 row(figures)
                 if figures.count == 2 {
                     short(figures[0], at: figures[1])
+                    short(figures[0], at: figures[1], showsUnit: false)
                 }
                 row(Array(figures.prefix(1)))
             }
         }
     }
 
-    /// "5 @ 45 lb": the reps at the weight, where both with their words don't fit.
+    /// "5 @ 45 lb": the reps at the weight, where both with their words don't fit; without
+    /// the weight's unit, "10 @ 100", where that doesn't either.
     private func short(
         _ reps: WorkoutActivityState.SplitFigure,
         at weight: WorkoutActivityState.SplitFigure,
+        showsUnit: Bool = true,
     ) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 3) {
             Text(reps.number)
@@ -113,9 +116,11 @@ private struct CompactFigure: View {
                 .fontWeight(.semibold)
                 .fontDesign(.monospaced)
                 .foregroundStyle(Ink.primary)
-            Text(weight.unit)
-                .font(.footnote)
-                .foregroundStyle(Ink.secondary)
+            if showsUnit {
+                Text(weight.unit)
+                    .font(.footnote)
+                    .foregroundStyle(Ink.secondary)
+            }
         }
         .lineLimit(1)
         .fixedSize()
