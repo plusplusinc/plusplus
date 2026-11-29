@@ -10,6 +10,12 @@ extension AppSession {
         closeDrawer()
     }
 
+    /// Draws again what reads today, at a new day or back from the background: what is up, its
+    /// line, and Week's ringed day. Setting `now` again tells what observes it.
+    public func newDay() {
+        now = now
+    }
+
     /// Changes the week plan, started now if this gives it its first day and workout, shown at
     /// once and saved after any save before it.
     public func setWeekPlan(_ plan: WeekPlan) {
@@ -43,9 +49,11 @@ extension AppSession {
     }
 
     /// Takes a workout no longer saved, deleted or cleared to nothing, out of the order, as the
-    /// store has.
+    /// store has. Called only with `saved` just read, so a list that never loaded empties
+    /// nothing.
     func keepSavedInWeekPlan() {
-        let kept = weekPlan.keeping(Set(saved.map(\.id) + [current.id]))
+        let open = current.isEmpty ? [] : [current.id]
+        let kept = weekPlan.keeping(Set(saved.map(\.id) + open))
         if kept != weekPlan {
             weekPlan = kept
         }

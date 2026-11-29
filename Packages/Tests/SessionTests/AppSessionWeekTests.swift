@@ -64,6 +64,27 @@ struct AppSessionWeekTests {
         #expect(try await relaunch().weekPlan().order == [push.id])
     }
 
+    @Test("A delete before the list was ever read takes only that workout out of the order")
+    func deleteBeforeListRead() async throws {
+        let legs = Workout(name: "Legs")
+        try await relaunch().save(legs, at: Date(timeIntervalSinceReferenceDate: 1))
+        let session = session()
+        session.setWeekPlan(WeekPlan(trainingDays: [2], order: [push.id, pull.id, legs.id]))
+        await session.weekPlanLanded()
+        await session.delete(pull.id)
+        #expect(session.weekPlan.order == [push.id, legs.id])
+        #expect(try await relaunch().weekPlan().order == [push.id, legs.id])
+    }
+
+    @Test("The open workout cleared to nothing leaves the order once the list is read")
+    func clearedOpenWorkout() async {
+        let cleared = Workout()
+        let session = AppSession(workout: cleared, store: relaunch(), namer: .muscleGroupsOnly)
+        session.setWeekPlan(WeekPlan(trainingDays: [2], order: [cleared.id, push.id]))
+        await session.refreshRecent(weightUnit: .pounds)
+        #expect(session.weekPlan.order == [push.id])
+    }
+
     @Test("The workout up shows its line once the log is read, and none after its finish")
     func upLine() async {
         let session = session()

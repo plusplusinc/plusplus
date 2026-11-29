@@ -64,8 +64,8 @@ public final class AppSession {
     /// The week planned on Week (`AppSession+Week.swift`), and its saves, each after the last.
     public internal(set) var weekPlan = WeekPlan()
     @ObservationIgnored var weekPlanSave: Task<Void, Never>?
-    /// Today, for what the week plan has up; a launch argument can set another day.
-    @ObservationIgnored public var now: () -> Date = { .now }
+    /// Today, for the week plan; a launch argument sets another day. `newDay()` redraws with it.
+    public var now: () -> Date = { .now }
     /// The saved workouts, latest first, as of the last read, with each workout left since.
     private(set) var saved: [Workout] = []
     private var isSwitching = false
@@ -395,6 +395,6 @@ extension AppSession {
         // A read of the list the delete overtook still holds the workout: dropped.
         switches += 1
         saved.removeAll { $0.id == id }
-        keepSavedInWeekPlan()
+        weekPlan.remove(id)
     }
 }

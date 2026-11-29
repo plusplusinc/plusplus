@@ -100,6 +100,17 @@ struct StoreWeekTests {
         #expect(try await launch(on: 25).workout?.id == Week.legs)
     }
 
+    @Test("A plan saved after a delete never stores the deleted workout's id")
+    func saveAfterDelete() async throws {
+        let store = try await seed()
+        try await store.deleteWorkout(Week.pull)
+        try await store.save(Week.plan)
+        let stored = try ModelContext(container).fetch(FetchDescriptor<StoredWeekPlan>())
+        #expect(stored.map(\.workoutOrder) == [
+            [Week.push, Week.legs].map(\.uuidString).joined(separator: ","),
+        ])
+    }
+
     @Test("A plan started and never done keeps its start, and launch opens the first in it")
     func neverDone() async throws {
         let store = try await seed()

@@ -75,13 +75,14 @@ public struct WeekPlan: Equatable, Sendable {
     /// from last to first, whichever day it was done and whether or not it was the one up; with
     /// none done, the first. It is up from the first day you train after the day that one
     /// finished, and stays up every day after, a day you train or not, until a workout in the
-    /// order is finished. Never before the plan started: from the first day you train on or
-    /// after that day, so a plan made on a Monday you train and never done reads "Up next, since
-    /// Monday" on Wednesday. With no days chosen nothing is ever up.
+    /// order is finished. A plan starts at its first workout: finishes from before it started
+    /// count for nothing, and with none since, the first is up from the first day you train on
+    /// or after the day it started, so a plan made on a Monday you train and never done reads
+    /// "Up next, since Monday" on Wednesday. With no days chosen nothing is ever up.
     public func upNext(finishes: [WorkoutFinish], now: Date, calendar: Calendar) -> UpNext? {
         guard let first = order.first else { return nil }
         let last = finishes
-            .filter { order.contains($0.workoutID) }
+            .filter { order.contains($0.workoutID) && $0.endedAt >= startedAt ?? .distantPast }
             .max { $0.endedAt < $1.endedAt }
         // The one after the last done; to have only the one up move the order on, this is
         // where it would change.

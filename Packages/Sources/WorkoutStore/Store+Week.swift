@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import SwiftData
 
 extension Store {
@@ -10,14 +11,16 @@ extension Store {
         return stored.weekPlan.keeping(saved)
     }
 
-    /// Saves the week plan, edited at `now`.
+    /// Saves the week plan, edited at `now`, its order holding only saved workouts: a change
+    /// saved after a delete never puts the deleted workout back.
     public func save(_ weekPlan: WeekPlan, at now: Date = .now) throws {
+        let saved = try Set(modelContext.fetch(FetchDescriptor<StoredWorkout>()).map(\.id))
         let target = try storedWeekPlan() ?? {
             let new = StoredWeekPlan(id: UUID())
             modelContext.insert(new)
             return new
         }()
-        target.write(weekPlan)
+        target.write(weekPlan.keeping(saved))
         target.editedAt = now
         try modelContext.save()
     }
@@ -42,20 +45,27 @@ extension Store {
 
     /// The workout up now that launch opens, marked opened at `now`: the week plan's, while
     /// no other workout has been opened or edited since the start of the day it became up.
-    /// Nil otherwise, for launch's own rule.
+    /// Nil otherwise, for launch's own rule. A mark that doesn't save is logged, not thrown:
+    /// the workout up still opens.
     func workoutUp(
         among workouts: [StoredWorkout],
         now: Date,
         calendar: Calendar,
     ) throws -> StoredWorkout? {
-        let plan = try weekPlan()
+        guard let stored = try storedWeekPlan() else { return nil }
+        let plan = stored.weekPlan.keeping(Set(workouts.map(\.id)))
         guard let upNext = try plan.upNext(finishes: finishes(), now: now, calendar: calendar),
               upNext.isUp, let upFrom = upNext.upFrom,
               let up = workouts.first(where: { $0.id == upNext.workoutID }),
               !workouts.contains(where: { $0.id != up.id && $0.recency >= upFrom })
         else { return nil }
         up.openedAt = now
-        try modelContext.save()
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            Logger.storage.error("The workout up didn't save as opened: \(error)")
+        }
         return up
     }
 

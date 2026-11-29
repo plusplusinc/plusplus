@@ -31,7 +31,7 @@ so a stored number never changes meaning if an exercise's measure does), and `we
 `weightUnit`, the unit's raw string. Each is optional, and nil means never stored: a row saved
 before plans existed reads as its exercise's default, field by field, as does a value out of
 range or for the other measure; a weight never stored, or in an unknown unit, reads as the
-exercise's starting weight in the region's unit, which `launch(weightUnit:)` is given. A
+exercise's starting weight in the region's unit, which `launch` is given. A
 saved weight keeps its own unit. Since V7 a row also carries its rest: `rest`, the seconds the
 user last set, nil if never, and `isRestAuto`, true while rest follows the reps or time, which
 keeps `rest` for when Auto goes off; and its superset's `roundRest` and `isRoundRestAuto`, the

@@ -176,13 +176,16 @@ struct WeekPlanTests {
         #expect(Week.line(plan, [], on: 27) == "Up next, since Thursday")
     }
 
-    @Test("Finishes before the plan started move the order on but are never missed")
+    @Test("A plan starts at its first workout, whatever was done before it started")
     func doneBeforeStart() {
         var plan = Week.plan
         plan.markStart(at: Week.nov(25))
-        let finishes = [Week.done(Week.push, 16)]
-        #expect(Week.upNext(plan, finishes, on: 26)?.workoutID == Week.pull)
+        let finishes = [Week.done(Week.push, 16), Week.done(Week.pull, 25, 8)]
+        #expect(Week.upNext(plan, finishes, on: 26)?.workoutID == Week.push)
         #expect(Week.line(plan, finishes, on: 26) == "Up today")
+        // Done once it started, it counts.
+        let since = finishes + [Week.done(Week.push, 26)]
+        #expect(Week.upNext(plan, since, on: 27)?.workoutID == Week.pull)
     }
 
     @Test("A plan starts once it has a day and a workout, and again after it is emptied")
