@@ -10,8 +10,11 @@ extension AppSession {
         closeDrawer()
     }
 
-    /// Changes the week plan, shown at once and saved after any save before it.
+    /// Changes the week plan, started now if this gives it its first day and workout, shown at
+    /// once and saved after any save before it.
     public func setWeekPlan(_ plan: WeekPlan) {
+        var plan = plan
+        plan.markStart(at: now())
         guard plan != weekPlan else { return }
         weekPlan = plan
         let previous = weekPlanSave

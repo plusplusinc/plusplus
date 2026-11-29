@@ -2,20 +2,53 @@ import Foundation
 
 /// The week planned on Week: the days you train, and the workouts in the order they come up.
 /// On each day you train, the next workout in the order is up, and a missed one stays up until
-/// it is done (`upNext(finishes:now:calendar:)`). Only these two are stored; what is up is
-/// worked out each time from them and the finished workouts.
+/// it is done (`upNext(finishes:now:calendar:)`). Only these two and the day it started are
+/// stored; what is up is worked out each time from them and the finished workouts.
 public struct WeekPlan: Equatable, Sendable {
     /// Calendar weekday numbers, 1 (Sunday) to 7 (Saturday), whatever the week's first day.
-    public var trainingDays: Set<Int>
-    /// Saved workouts' ids, each at most once, in the order they come up.
-    public private(set) var order: [Workout.ID]
+    public var trainingDays: Set<Int> {
+        didSet { endIfEmpty() }
+    }
 
-    public init(trainingDays: Set<Int> = [], order: [Workout.ID] = []) {
+    /// Saved workouts' ids, each at most once, in the order they come up.
+    public private(set) var order: [Workout.ID] {
+        didSet { endIfEmpty() }
+    }
+
+    /// When the plan started: first had a day to train and a workout in its order
+    /// (`markStart(at:)`). Nothing is up before the first day you train from that day on, so a
+    /// plan never trained counts its misses from its start. Nil while it lacks either.
+    public private(set) var startedAt: Date?
+
+    public init(trainingDays: Set<Int> = [], order: [Workout.ID] = [], startedAt: Date? = nil) {
         self.trainingDays = trainingDays.filter { (1 ... 7).contains($0) }
         self.order = []
-        for id in order {
-            add(id)
+        for id in order where !self.order.contains(id) {
+            self.order.append(id)
         }
+        let isSet = !self.trainingDays.isEmpty && !self.order.isEmpty
+        self.startedAt = isSet ? startedAt : nil
+    }
+
+    /// Starts the plan at `now` if it has a day and a workout and had not started.
+    public mutating func markStart(at now: Date) {
+        if startedAt == nil, !trainingDays.isEmpty, !order.isEmpty {
+            startedAt = now
+        }
+    }
+
+    /// A plan emptied of its days or its workouts starts again when it is set up again.
+    private mutating func endIfEmpty() {
+        if trainingDays.isEmpty || order.isEmpty {
+            startedAt = nil
+        }
+    }
+
+    /// Puts the order in the order of `ids`, the ones in it; any of it left out keeps its turn
+    /// after them.
+    public mutating func reorder(_ ids: [Workout.ID]) {
+        let kept = ids.filter(order.contains)
+        order = kept + order.filter { !kept.contains($0) }
     }
 
     /// Adds `id` at the end of the order, unless it is in it already.
@@ -30,17 +63,9 @@ public struct WeekPlan: Equatable, Sendable {
         order.removeAll { $0 == id }
     }
 
-    /// Moves the workouts at `offsets` to before `destination`, as a list's `onMove` gives them.
-    public mutating func move(fromOffsets offsets: IndexSet, toOffset destination: Int) {
-        let moving = offsets.sorted().filter(order.indices.contains).map { order[$0] }
-        let before = order.prefix(destination).count { !moving.contains($0) }
-        order.removeAll { moving.contains($0) }
-        order.insert(contentsOf: moving, at: before)
-    }
-
     /// The plan with only the workouts in `kept` in its order: a workout deleted drops out.
     public func keeping(_ kept: Set<Workout.ID>) -> Self {
-        Self(trainingDays: trainingDays, order: order.filter(kept.contains))
+        Self(trainingDays: trainingDays, order: order.filter(kept.contains), startedAt: startedAt)
     }
 
     /// The workout next in the order, whether it is up today, and since which day; nil with no
@@ -50,8 +75,9 @@ public struct WeekPlan: Equatable, Sendable {
     /// from last to first, whichever day it was done and whether or not it was the one up; with
     /// none done, the first. It is up from the first day you train after the day that one
     /// finished, and stays up every day after, a day you train or not, until a workout in the
-    /// order is finished. With none done it is up on any day you train, today included, and
-    /// otherwise from the next. With no days chosen nothing is ever up.
+    /// order is finished. Never before the plan started: from the first day you train on or
+    /// after that day, so a plan made on a Monday you train and never done reads "Up next, since
+    /// Monday" on Wednesday. With no days chosen nothing is ever up.
     public func upNext(finishes: [WorkoutFinish], now: Date, calendar: Calendar) -> UpNext? {
         guard let first = order.first else { return nil }
         let last = finishes
@@ -63,19 +89,23 @@ public struct WeekPlan: Equatable, Sendable {
             .flatMap { order.firstIndex(of: $0.workoutID) }
             .map { order[(order.index(after: $0)) % order.count] } ?? first
         let today = calendar.startOfDay(for: now)
-        let upFrom: Date? = if let last {
-            firstTrainingDay(after: calendar.startOfDay(for: last.endedAt), calendar: calendar)
-        } else if isTrainingDay(today, calendar: calendar) {
-            today
-        } else {
-            firstTrainingDay(after: today, calendar: calendar)
+        // With no start stored, nothing done starts it today.
+        let fromStart = (startedAt ?? (last == nil ? now : nil)).flatMap { started in
+            let start = calendar.startOfDay(for: started)
+            return isTrainingDay(start, calendar: calendar)
+                ? start
+                : firstTrainingDay(after: start, calendar: calendar)
         }
-        let start = order.firstIndex(of: next) ?? 0
+        let afterLast = last.flatMap {
+            firstTrainingDay(after: calendar.startOfDay(for: $0.endedAt), calendar: calendar)
+        }
+        let upFrom = [fromStart, afterLast].compactMap(\.self).max()
+        let place = order.firstIndex(of: next) ?? 0
         return UpNext(
             workoutID: next,
             upFrom: upFrom,
             isUp: upFrom.map { $0 <= today } ?? false,
-            queue: Array(order[start...] + order[..<start]),
+            queue: Array(order[place...] + order[..<place]),
         )
     }
 

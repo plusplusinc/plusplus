@@ -31,7 +31,11 @@ extension LaunchOptions {
             ids[name] = workout.id
         }
         try await store.save(
-            WeekPlan(trainingDays: [2, 3, 5, 6, 7], order: weekWorkouts.compactMap { ids[$0.0] }),
+            WeekPlan(
+                trainingDays: [2, 3, 5, 6, 7],
+                order: weekWorkouts.compactMap { ids[$0.0] },
+                startedAt: edited,
+            ),
             at: edited,
         )
         let done = UserDefaults.standard.string(forKey: "seedWeekDone") ?? ""

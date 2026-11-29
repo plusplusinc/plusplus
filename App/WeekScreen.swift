@@ -75,10 +75,9 @@ struct WeekScreen: View {
                 .onMove { offsets, destination in
                     var moved = ordered.map(\.id)
                     moved.move(fromOffsets: offsets, toOffset: destination)
-                    session.setWeekPlan(WeekPlan(
-                        trainingDays: session.weekPlan.trainingDays,
-                        order: moved,
-                    ))
+                    var plan = session.weekPlan
+                    plan.reorder(moved)
+                    session.setWeekPlan(plan)
                 }
                 if !addable.isEmpty {
                     addRow

@@ -100,6 +100,26 @@ struct StoreWeekTests {
         #expect(try await launch(on: 25).workout?.id == Week.legs)
     }
 
+    @Test("A plan started and never done keeps its start, and launch opens the first in it")
+    func neverDone() async throws {
+        let store = try await seed()
+        var plan = Week.plan
+        plan.markStart(at: Week.nov(23, 7))
+        try await store.save(plan)
+        #expect(try await relaunch().weekPlan().startedAt == Week.nov(23, 7))
+        #expect(try await launch(on: 25).workout?.id == Week.push)
+    }
+
+    @Test("A workout done that is not in the order leaves launch to the plan")
+    func doneOutsideOrder() async throws {
+        let store = try await seed()
+        let other = Workout(name: "Unwind")
+        try await store.save(other, at: Week.nov(16))
+        try await finish(push, on: 23, in: store)
+        try await finish(other, on: 24, in: store)
+        #expect(try await launch(on: 25).workout?.id == Week.pull)
+    }
+
     @Test("With no days chosen, launch keeps today's rule")
     func launchWithNoDays() async throws {
         let store = try await seed()

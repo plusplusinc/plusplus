@@ -129,6 +129,7 @@ struct StoredNamesTests {
         "StoredWeekPlan": [
             "editedAt": 18,
             "id": 18,
+            "startedAt": 18,
             "trainingDays": 18,
             "workoutOrder": 18,
         ],

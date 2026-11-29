@@ -18,6 +18,8 @@ enum StoreSchemaV18: VersionedSchema {
         var trainingDays = ""
         /// The workouts' ids in their order, joined by commas.
         var workoutOrder = ""
+        /// When the plan started (`WeekPlan.startedAt`); nil while it lacks a day or a workout.
+        var startedAt: Date?
         var editedAt = Date.distantPast
 
         init(id: UUID) {
@@ -34,6 +36,7 @@ extension StoredWeekPlan {
         WeekPlan(
             trainingDays: Set(trainingDays.split(separator: ",").compactMap { Int($0) }),
             order: workoutOrder.split(separator: ",").compactMap { UUID(uuidString: String($0)) },
+            startedAt: startedAt,
         )
     }
 
@@ -44,5 +47,6 @@ extension StoredWeekPlan {
             to: plan.trainingDays.sorted().map(String.init).joined(separator: ","),
         )
         update(\.workoutOrder, to: plan.order.map(\.uuidString).joined(separator: ","))
+        update(\.startedAt, to: plan.startedAt)
     }
 }
