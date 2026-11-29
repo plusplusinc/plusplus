@@ -30,6 +30,36 @@ extension LinkBothEndsTests {
         _ = link
     }
 
+    @Test("Finish on the wrist out of reach ends the phone's workout at the wrist's time, once")
+    func finishOutOfReach() async throws {
+        let link = try await start()
+        let id = try #require(session.workoutSession?.id)
+        let first = try #require(watch.live?.currentSet)
+        watch.tap(.log(first))
+        #expect(await eventually { agree() })
+        wire.cut()
+        watch.tap(.finish)
+        // The wrist shows its finished page at once, and holds the Finish for the phone.
+        #expect(watch.ended?.finished == true)
+        let held = try #require(watch.linked?.pending.last)
+        #expect(held.action.action == .finish)
+        #expect(await eventually { !watch.isPhoneInReach })
+        #expect(session.workoutSession?.isInProgress == true)
+
+        // Back in reach, later than the tap: the phone ends the workout at the tap's time.
+        wire.connect()
+        #expect(await eventually { session.workoutSession == nil })
+        #expect(await eventually { watch.linked == nil })
+        await session.healthJobsLanded()
+        let stored = try await fixture.store().finishedWorkoutSessions()
+        #expect(stored.map(\.id) == [id])
+        #expect(stored.first?.endedAt == held.at)
+        #expect(health.saves.withLock { $0 }.map(\.workout.id) == [id])
+        #expect(watch.ended?.finished == true)
+        #expect(watch.ended?.sets == 1)
+        _ = link
+    }
+
     @Test("Finish on the phone shows the wrist its finished page, and ends its workout session")
     func finishOnPhone() async throws {
         let link = try await start()
