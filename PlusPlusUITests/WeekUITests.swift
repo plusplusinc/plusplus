@@ -39,6 +39,21 @@ final nonisolated class WeekUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Thursday"].isSelected, "Thursday isn't on")
         XCTAssertFalse(app.buttons["Wednesday"].isSelected, "Wednesday is on")
         attach(named: "week")
+        XCTContext.runActivity(named: "Held and dragged onto Pull, Legs comes up after Push") { _ in
+            let legs = app.staticTexts["Legs"].firstMatch
+            let pull = app.staticTexts["Pull"].firstMatch
+            legs.press(forDuration: 0.8, thenDragTo: pull)
+            // Push, Legs, Pull: the order goes on from Push, the last done, so Legs is up now,
+            // since the same Tuesday.
+            XCTAssertTrue(
+                app.staticTexts["Next: Legs, then Pull, then Push"].appears(within: 3),
+                "The Next line didn't follow the drag",
+            )
+            XCTAssertTrue(
+                app.staticTexts["2, Legs, Up next, since Tuesday"].exists,
+                "Legs isn't second and up",
+            )
+        }
     }
 
     /// Thursday, with Pull done on Wednesday's rest day: launch opens Legs, up today; Start
