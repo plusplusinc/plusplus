@@ -10,6 +10,8 @@ enum WatchPage {
     static let topInset: CGFloat = 30
     /// The least room between a page's top group, its middle, and its key (`WatchScreen`).
     static let leastGap: CGFloat = 4
+    /// The least room between two parts' ink, where their frames are cut to it.
+    static let leastInk: CGFloat = 6
     /// The least room between the set page's figures or count and the key under them, their
     /// digits cut to their own height (`ppWatchDigits`): 8 between the ink, and 1 for a round
     /// digit's foot, which dips under the baseline.

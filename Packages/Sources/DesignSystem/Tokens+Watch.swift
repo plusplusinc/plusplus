@@ -140,19 +140,20 @@ private struct WatchDigits: ViewModifier {
 }
 
 extension View {
-    /// One line of text with the room under its baseline cut away, so what is centered under it
-    /// is centered by its ink. For a line with no descenders: "4 of 18 sets" over the heart rate.
+    /// Text with the room under its last baseline cut away, so what is centered under it is
+    /// centered by its ink, and the room under it is measured from its ink. For words with no
+    /// descenders: "4 of 18 sets" over the heart rate, "sets done in 08:03" over Finish.
     public func ppWatchCutBelowBaseline() -> some View {
         OnBaseline { self }
     }
 }
 
-/// Its one line of text as tall as its first baseline.
+/// Its text as tall as its last baseline.
 private struct OnBaseline: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
         guard let text = subviews.first else { return .zero }
         let dimensions = text.dimensions(in: proposal)
-        return CGSize(width: dimensions.width, height: dimensions[.firstTextBaseline])
+        return CGSize(width: dimensions.width, height: dimensions[.lastTextBaseline])
     }
 
     func placeSubviews(

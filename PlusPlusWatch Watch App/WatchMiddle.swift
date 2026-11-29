@@ -55,6 +55,9 @@ struct WatchMiddle: View {
     /// Between the digits, cut to their own height (`ppWatchDigits`), and the words over or
     /// under them.
     private static let wordGap: CGFloat = 5
+    /// Between all logged's count and the words under it, whose line keeps its room over their
+    /// letters: 6.5 between the ink, so the SE's two lines of words fit over Finish.
+    private static let detailGap: CGFloat = 4
     /// Between a count's word over it, "Rest", and its digits, both cut to their own height:
     /// the least room between two lines' ink, 6, and 1.5 for a round digit's top and a round
     /// letter's foot, "S", which pass the cap height and the baseline.
@@ -95,7 +98,7 @@ struct WatchMiddle: View {
                 // across too, they were measured with no width, two lines' height on one, and
                 // the count sat high.
                 ShrunkToFit(in: .vertical) { scale in
-                    VStack(alignment: .leading, spacing: Self.wordGap) {
+                    VStack(alignment: .leading, spacing: Self.detailGap) {
                         big(count, scale: scale)
                         wrapping(detail)
                     }
@@ -180,6 +183,8 @@ struct WatchMiddle: View {
             .foregroundStyle(Color.pp(.textSecondary))
             .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
+            // Cut at its last baseline, so the key's least gap is from its ink (`SetPage`).
+            .ppWatchCutBelowBaseline()
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

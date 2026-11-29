@@ -39,8 +39,7 @@ struct SetPage: View {
                     captionLine
                         .contentTransition(.opacity)
                         .watchAnimation(WatchMotion.change, value: face.caption)
-                        // 6 over its ink, as the bars are under the name's.
-                        .padding(.top, 3.5)
+                        .padding(.top, 4)
                 }
                 .watchPart(.progress)
             }
@@ -146,11 +145,11 @@ struct SetPage: View {
     )
 
     /// The least room between the middle and the key: `WatchPage.keyClearance` under figures or
-    /// a count; the page's least gap under all logged's words, whose line's foot already sits
-    /// below their ink.
+    /// a count; under all logged's words, cut at their baseline, the least room between two
+    /// parts' ink and half a point for a round digit's foot, "08:03".
     private var keyGap: CGFloat {
         if case .allLogged = face.middle {
-            WatchPage.leastGap
+            WatchPage.leastInk + 0.5
         } else {
             WatchPage.keyClearance
         }
