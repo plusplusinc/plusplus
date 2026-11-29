@@ -42,7 +42,7 @@ struct SetPage: View {
         } middle: {
             WatchMiddle(middle: middle, isQuiet: face.isQuiet, countLeft: face.countLeft)
                 .watchSwap(on: MiddleKind(face.middle))
-                .overlay(alignment: underAlignment) { heartRateUnder }
+                .overlay(alignment: Self.underAlignment) { heartRateUnder }
                 .watchPart(.figures)
         } keys: {
             SetPageKeys(key: face.key, tap: tap)
@@ -121,21 +121,20 @@ struct SetPage: View {
         }
     }
 
-    /// The heart rate on the row under the caption, at the trailing inset: on the line of the
-    /// middle's first words, "Rest" or "Start in", or at its top where it starts with figures.
+    /// The heart rate on the row under the caption, at the trailing inset, on the line of the
+    /// middle's first words, "Rest" or "Start in". A middle that starts with its figures or a
+    /// count has no such row, and the heart rate there would cross them, so it is left off: on
+    /// the 40 mm SE, a set done a side at a time ("2 of 3 · Left" leaves no room beside it).
     @ViewBuilder private var heartRateUnder: some View {
-        if let heartRate, heartRateBelow {
+        if let heartRate, heartRateBelow, case .count = face.middle {
             CaptionHeartRate(beats: heartRate)
         }
     }
 
-    private var underAlignment: Alignment {
-        if case .count = face.middle {
-            Alignment(horizontal: .trailing, vertical: .firstTextBaseline)
-        } else {
-            .topTrailing
-        }
-    }
+    private static let underAlignment = Alignment(
+        horizontal: .trailing,
+        vertical: .firstTextBaseline,
+    )
 
     private var middle: WatchFace.Middle {
         #if DEBUG
