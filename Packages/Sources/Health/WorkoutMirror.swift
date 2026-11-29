@@ -1,4 +1,5 @@
 import Foundation
+import WorkoutStore
 
 /// What the link between the phone and the Watch reports.
 public enum MirrorEvent: Equatable, Sendable {
@@ -13,6 +14,8 @@ public enum MirrorEvent: Equatable, Sendable {
     /// outside it, as the Smart Stack's workout card does.
     case paused
     case resumed
+    /// Watch: the workout session's newest heart rate reading, as its builder collects it.
+    case heartRate(HeartRate)
 }
 
 /// The phone and the Watch's link: Apple's mirrored workout session (`HKWorkoutSession`), as
@@ -23,10 +26,11 @@ public struct WorkoutMirror: Sendable {
     /// Phone: brings up the Watch app to start a workout session that mirrors here. Throws
     /// with no Watch, or none in reach.
     public var openWatchApp: @Sendable () async throws -> Void
-    /// Watch: starts a strength workout session and its mirroring to the phone.
+    /// Watch: starts a strength workout session and its mirroring to the phone, asking once to
+    /// read heart rate, which its builder then reports (`MirrorEvent.heartRate`).
     public var begin: @Sendable () async throws -> Void
-    /// Watch: ends the workout session and discards what it collected: the phone saves the
-    /// workout to Apple Health from its own times.
+    /// Watch: ends the workout session and discards what it collected, heart rate included: the
+    /// phone saves the workout to Apple Health from its own times.
     public var end: @Sendable () async -> Void
     /// Watch: takes back a workout session the system kept through a relaunch, and mirrors it
     /// again; false with none.

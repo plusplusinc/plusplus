@@ -2,6 +2,7 @@
 import Foundation
 import HealthKit
 import OSLog
+import WorkoutStore
 
 extension WorkoutMirror {
     /// The link through HealthKit, in the order the link test proved on both devices
@@ -102,8 +103,10 @@ private actor MirrorLink {
             workoutConfiguration: configuration,
         )
         session.delegate = relay
+        builder.delegate = relay
         self.session = session
         self.builder = builder
+        Self.askForHeartRate()
         session.prepare()
         let start = Date()
         await mirror()
@@ -134,9 +137,25 @@ private actor MirrorLink {
         guard let recovered else { return false }
         recovered.delegate = relay
         session = recovered
-        builder = recovered.associatedWorkoutBuilder()
+        let builder = recovered.associatedWorkoutBuilder()
+        builder.delegate = relay
+        self.builder = builder
         await mirror()
         return true
+    }
+
+    /// Asks to read heart rate, which the builder's data source already collects for a workout,
+    /// once: Apple's sheet shows only while it is undecided. Not waited on, so a workout starts
+    /// at once; without it, no reading comes and the pages show none.
+    private static func askForHeartRate() {
+        let heartRate = HKQuantityType(.heartRate)
+        Task {
+            do {
+                try await HealthClient.store.requestAuthorization(toShare: [], read: [heartRate])
+            } catch {
+                Logger.mirror.error("Asking to read heart rate failed: \(error)")
+            }
+        }
     }
 
     private func mirror() async {
@@ -205,6 +224,30 @@ private final class MirrorRelay: NSObject, HKWorkoutSessionDelegate, Sendable {
         }
     }
 }
+
+#if os(watchOS)
+/// The builder's calls: each new heart rate it collects, as an event.
+extension MirrorRelay: HKLiveWorkoutBuilderDelegate {
+    func workoutBuilder(
+        _ workoutBuilder: HKLiveWorkoutBuilder,
+        didCollectDataOf collectedTypes: Set<HKSampleType>,
+    ) {
+        let heartRate = HKQuantityType(.heartRate)
+        guard collectedTypes.contains(heartRate),
+              let statistics = workoutBuilder.statistics(for: heartRate),
+              let quantity = statistics.mostRecentQuantity(),
+              let interval = statistics.mostRecentQuantityDateInterval()
+        else { return }
+        let perMinute = HKUnit.count().unitDivided(by: .minute())
+        continuation.yield(.heartRate(HeartRate(
+            beatsPerMinute: quantity.doubleValue(for: perMinute),
+            at: interval.end,
+        )))
+    }
+
+    func workoutBuilderDidCollectEvent(_: HKLiveWorkoutBuilder) { }
+}
+#endif
 
 extension Logger {
     static let mirror = Logger(subsystem: "com.plusplusinc.plusplus", category: "mirror")

@@ -2,10 +2,14 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// The left page: the workout's name, its time, how far through it is, and Pause and End. Wrist
-/// down, the time is gray and the keys are outlines.
+/// The left page: the workout's name, its time, how far through it is (one bar filling with the
+/// sets done, their count under it), the heart rate large in the room above the keys while a
+/// reading is fresh, and Pause and End. Wrist down, the time and the heart rate are gray and the
+/// keys are outlines.
 struct TimePage: View {
     let page: WatchTimePage
+    /// "124"; nil with no fresh reading, where the middle stays empty.
+    var heartRate: String?
     let pause: () -> Void
     let end: () -> Void
 
@@ -32,11 +36,12 @@ struct TimePage: View {
                         .watchAnimation(SetMotion.restRoll, value: page.time)
                 }
                 .padding(.top, 15)
-                .padding(.bottom, 7)
-                Text(page.progress)
-                    .ppWatchFont(.unit)
-                    .foregroundStyle(Color.pp(.textSecondary))
-                    .lineLimit(1)
+                .padding(.bottom, 9)
+                SetsDoneBar(share: page.doneShare, count: page.count, spoken: page.progress)
+            }
+        } middle: {
+            if let heartRate {
+                LargeHeartRate(beats: heartRate)
             }
         } keys: {
             KeyPair {

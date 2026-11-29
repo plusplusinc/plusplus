@@ -53,12 +53,21 @@ struct WatchRoot: View {
         #endif
     }
 
+    /// `-watchHeartRate`'s reading, fresh whenever it is read; nil in a release build.
+    private var fedHeartRate: HeartRate? {
+        #if DEBUG
+        options.heartRate.map { HeartRate(beatsPerMinute: $0, at: .distantFuture) }
+        #else
+        nil
+        #endif
+    }
+
     @ViewBuilder
     private var running: some View {
         if let ended = workout.ended {
             FinishedPage(end: ended) { workout.dismissEnded() }
         } else if let live = workout.live, live.workoutSession.isInProgress {
-            WorkoutPages(live: live) { action in
+            WorkoutPages(live: live, heartRate: fedHeartRate ?? workout.heartRate) { action in
                 workout.tap(action)
             }
         } else {
@@ -76,6 +85,7 @@ struct WatchRoot: View {
         } else {
             WorkoutPages(
                 live: live,
+                heartRate: fedHeartRate,
                 frozenAt: options.freeze ? at : nil,
                 page: WorkoutPages.Page(rawValue: options.page ?? "") ?? .set,
                 isEnding: fixture == .endChoice,
@@ -103,6 +113,8 @@ struct WorkoutPages: View {
     }
 
     let live: LiveWorkout
+    /// The newest heart rate reading, shown on the set and time pages while fresh.
+    var heartRate: HeartRate?
     var frozenAt: Date?
     @State var page = Page.set
     @State var isEnding = false
@@ -171,7 +183,7 @@ struct WorkoutPages: View {
                 discard: { act(.discard) },
             )
         } else {
-            TimePage(page: time) {
+            TimePage(page: time, heartRate: heartRate?.shown(at: date)) {
                 act(time.isPaused ? .resume : .pause)
             } end: {
                 isEnding = true
@@ -182,7 +194,7 @@ struct WorkoutPages: View {
     @ViewBuilder
     private func setPage(at date: Date) -> some View {
         if let face = live.watchFace(at: date) {
-            SetPage(face: face) { tap in
+            SetPage(face: face, heartRate: heartRate?.shown(at: date)) { tap in
                 act(tap.action(on: live))
             }
         } else {

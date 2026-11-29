@@ -4,7 +4,11 @@ import Foundation
 public struct WatchTimePage: Equatable, Sendable {
     public var name: String
     public var time: String
-    /// "4 of 9 sets done".
+    /// The share of the workout's sets done, which its one bar fills by.
+    public var doneShare: Double
+    /// Under the bar: "4 of 9 sets".
+    public var count: String
+    /// The bar and its count, to VoiceOver: "4 of 9 sets done".
     public var progress: String
     public var isPaused: Bool
     /// Whether End offers Finish: only once a set is logged (`WorkoutSession.offersFinish`).
@@ -29,11 +33,15 @@ public struct WatchListRow: Equatable, Sendable, Identifiable {
 extension LiveWorkout {
     /// The left page at `now`.
     public func watchTimePage(at now: Date, locale: Locale = .current) -> WatchTimePage {
-        let done = workoutSession.sets.count.formatted(.number.locale(locale))
-        let total = workout.setOrder.count.formatted(.number.locale(locale))
+        let doneCount = workoutSession.sets.count
+        let totalCount = workout.setOrder.count
+        let done = doneCount.formatted(.number.locale(locale))
+        let total = totalCount.formatted(.number.locale(locale))
         return WatchTimePage(
             name: workoutName,
             time: WorkoutSession.elapsedText(workoutSession.elapsed(at: now), locale: locale),
+            doneShare: totalCount > 0 ? min(1, Double(doneCount) / Double(totalCount)) : 0,
+            count: String(localized: "\(done) of \(total) sets"),
             progress: String(localized: "\(done) of \(total) sets done"),
             isPaused: workoutSession.isPaused,
             offersFinish: workoutSession.offersFinish,
@@ -88,7 +96,8 @@ extension WorkoutExercise {
         return parts.map { part in
             guard part == .target,
                   exercise.isPerSide else { return value(of: part, locale: locale) }
-            return plan.target.number(locale: locale) + "/side"
+            // Word joiners keep "8/side" whole where a line breaks: it broke after the slash.
+            return plan.target.number(locale: locale) + "\u{2060}/\u{2060}side"
         }
         .joined(separator: "\(noBreakSpace)× ")
     }

@@ -19,6 +19,9 @@ enum SetPageTap: Equatable {
 /// rest between two exercises is on the next one, its plan under its bars.
 struct SetPage: View {
     let face: WatchFace
+    /// The heart rate, "124", at the caption line's end; nil with no fresh reading, where the
+    /// caption has the whole line.
+    var heartRate: String?
     let tap: (SetPageTap) -> Void
 
     var body: some View {
@@ -29,17 +32,15 @@ struct SetPage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     WatchBars(bars: face.bars)
                         .padding(.top, 5)
-                    // Whole, on a second line where one is too narrow: never cut short.
-                    Text(face.caption)
-                        .ppWatchFont(.caption)
-                        .foregroundStyle(Color.pp(.textSecondary))
-                        .fixedSize(horizontal: false, vertical: true)
-                        // Paused shows only in gray; VoiceOver hears it here.
-                        .accessibilityLabel(face.isQuiet
-                            ? face.caption + ", " + String(localized: "Paused") : face.caption)
-                        .contentTransition(.opacity)
-                        .watchAnimation(WatchMotion.change, value: face.caption)
-                        .padding(.top, 4)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        // All the width the heart rate leaves: beside a spacer it was offered
+                        // half of it, and wrapped where it fits.
+                        caption.frame(maxWidth: .infinity, alignment: .leading)
+                        if let heartRate {
+                            CaptionHeartRate(beats: heartRate)
+                        }
+                    }
+                    .padding(.top, 4)
                 }
                 .watchPart(.progress)
             }
@@ -52,6 +53,34 @@ struct SetPage: View {
                 .watchPart(.equipment)
         }
         .watchMove(on: face.exercise, alignment: .topLeading)
+    }
+
+    /// The caption, in the width the heart rate leaves it, whole and wrapping, never cut short:
+    /// its letters set a little closer where that saves it a line ("3 × 8/side × 30 lb" on one
+    /// line beside a heart rate on the 49 mm).
+    private var caption: some View {
+        FewestLines {
+            captionText(tracking: 0)
+            captionText(tracking: Self.closerTracking)
+        }
+        // Paused shows only in gray; VoiceOver hears it here.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(face.isQuiet
+            ? face.caption + ", " + String(localized: "Paused") : face.caption)
+        .contentTransition(.opacity)
+        .watchAnimation(WatchMotion.change, value: face.caption)
+    }
+
+    /// How much closer the caption's letters set to keep it on one line: 1.2 pt, about a sixth
+    /// of the mono face's advance at 13 pt, its letters still apart; at 0.9 pt the 49 mm's
+    /// tightest caption still wrapped.
+    private static let closerTracking: CGFloat = -1.2
+
+    private func captionText(tracking: CGFloat) -> some View {
+        Text(face.caption)
+            .ppWatchFont(.caption)
+            .tracking(tracking)
+            .foregroundStyle(Color.pp(.textSecondary))
     }
 
     private var middle: WatchFace.Middle {

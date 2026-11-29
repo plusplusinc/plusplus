@@ -7,6 +7,11 @@ import Testing
 struct WatchFaceTests {
     static let locale = Locale(identifier: "en_US")
 
+    /// `text` with its no-break spaces as spaces and its word joiners gone, as it reads.
+    static func plain(_ text: String) -> String {
+        text.replacing("\u{00A0}", with: " ").replacing("\u{2060}", with: "")
+    }
+
     static func face(_ fixture: WatchFixture) throws -> WatchFace {
         let (live, now) = fixture.live
         return try #require(live.watchFace(at: now, locale: locale))
@@ -104,7 +109,7 @@ struct WatchFaceTests {
         let (face, _) = try Self.face(WatchFixture.demo, sets: 4, then: 5)
         #expect(face.name == "Dumbbell row")
         #expect(face.bars == [[.toDo, .toDo], [.toDo, .toDo]])
-        #expect(face.caption.replacing("\u{00A0}", with: " ") == "2 × 10/side × 25 lb")
+        #expect(Self.plain(face.caption) == "2 × 10/side × 25 lb")
         #expect(face.middle == .count(label: "Rest", time: "0:10"))
     }
 
@@ -180,7 +185,8 @@ struct WatchFaceTests {
         #expect(paused.middle == .count(label: "Rest", time: "0:50"))
         let next = try Self.face(.longNameNext)
         #expect(next.name == "Single-arm dumbbell bench press")
-        #expect(next.caption.replacing("\u{00A0}", with: " ") == "3 × 8/side × 30 lb")
+        #expect(Self.plain(next.caption) == "3 × 8/side × 30 lb")
+        #expect(next.caption.contains("8\u{2060}/\u{2060}side"))
     }
 
     @Test("In a superset: rounds, not sets")
@@ -203,10 +209,7 @@ struct WatchFaceTests {
     @Test("The list's rows read their plans in one short line, as the sheet reads each value")
     func listDetails() {
         let (live, _) = WatchFixture.chestDay.live
-        let details = live.watchList(locale: Self.locale).map { $0.detail.replacing(
-            "\u{00A0}",
-            with: " ",
-        ) }
+        let details = live.watchList(locale: Self.locale).map { Self.plain($0.detail) }
         #expect(details == [
             "3 × 12 · done",
             "Set 2 of 3",

@@ -99,6 +99,9 @@ public final class PhoneLink {
             // The Watch turns a pause of its session into the workout's own, which reaches
             // the phone as the Watch's action.
             break
+        case .heartRate:
+            // Only the Watch's builder reads heart rate; the phone shows none.
+            break
         }
     }
 

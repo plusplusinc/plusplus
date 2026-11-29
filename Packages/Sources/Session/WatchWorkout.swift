@@ -25,6 +25,9 @@ public final class WatchWorkout {
     public private(set) var isPhoneInReach = true
     /// The last workout's end, for the finished page, until Done.
     public private(set) var ended: LinkEnd?
+    /// The workout session's newest heart rate reading, shown while fresh
+    /// (`HeartRate.shown(at:)`).
+    public private(set) var heartRate: HeartRate?
 
     let mirror: WorkoutMirror
     private let haptic: @MainActor (WatchHaptic) -> Void
@@ -280,6 +283,8 @@ extension WatchWorkout {
             sessionChanged(to: .paused)
         case .resumed:
             sessionChanged(to: .running)
+        case let .heartRate(reading):
+            heartRate = reading
         }
     }
 
