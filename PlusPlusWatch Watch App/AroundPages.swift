@@ -7,8 +7,7 @@ import WorkoutStore
 /// and End. Wrist down, the time and the heart rate are gray and the keys are outlines.
 struct TimePage: View {
     let page: WatchTimePage
-    /// "124"; nil with no fresh reading, where the heart's outline shows alone.
-    var heartRate: String?
+    var heartRate = HeartRate.Shown.none
     let pause: () -> Void
     let end: () -> Void
 
@@ -39,7 +38,7 @@ struct TimePage: View {
                 SetsDoneBar(share: page.doneShare, count: page.count, spoken: page.progress)
             }
         } middle: {
-            LargeHeartRate(beats: heartRate)
+            LargeHeartRate(shown: heartRate)
         } keys: {
             KeyPair {
                 WatchKey(

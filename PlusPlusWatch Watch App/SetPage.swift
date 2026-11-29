@@ -19,9 +19,8 @@ enum SetPageTap: Equatable {
 /// rest between two exercises is on the next one, its plan under its bars.
 struct SetPage: View {
     let face: WatchFace
-    /// The heart rate, "124", at the trailing inset (`captionLine`); nil with no fresh reading,
-    /// where the heart's outline shows alone.
-    var heartRate: String?
+    /// The heart rate at the trailing inset (`captionLine`, `CaptionHeartRate`).
+    var heartRate = HeartRate.Shown.none
     let tap: (SetPageTap) -> Void
     @State private var fit = CaptionFit()
 
@@ -64,7 +63,7 @@ struct SetPage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: Self.trailingBaseline) {
                 if !heartRateBelow {
-                    CaptionHeartRate(beats: heartRate)
+                    CaptionHeartRate(shown: heartRate)
                 }
             }
             .background { lastLineMeasure }
@@ -87,18 +86,25 @@ struct SetPage: View {
                 .onGeometryChange(for: CGSize.self, of: \.size) { fit.oneLine = $0 }
             captionText.tracking(CaptionFit.closeTracking).fixedSize()
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { fit.oneLineClose = $0 }
-            CaptionHeartRate(beats: heartRate)
+            CaptionHeartRate(shown: heartRate)
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { fit.heartRate = $0 }
-            (captionText + Text(verbatim: " " + String(
-                repeating: "0",
-                count: (heartRate?.count ?? 0) + 2,
-            )))
-            .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) { fit.roomy = $0 }
+            (captionText + Text(verbatim: " " + String(repeating: "0", count: digits + 2)))
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { fit.roomy = $0 }
         }
         .ppWatchFont(.caption)
         .hidden()
         .accessibilityHidden(true)
+    }
+
+    /// How many digits wide the heart rate's number shows: the number's, the waiting dots' two,
+    /// or none.
+    private var digits: Int {
+        switch heartRate {
+        case let .reading(beats): beats.count
+        case .waiting: 2
+        case .none: 0
+        }
     }
 
     private var heartRateBelow: Bool {
@@ -128,7 +134,7 @@ struct SetPage: View {
     /// beside it for the outline alone, not the number).
     @ViewBuilder private var heartRateUnder: some View {
         if heartRateBelow, case .count = face.middle {
-            CaptionHeartRate(beats: heartRate)
+            CaptionHeartRate(shown: heartRate)
         }
     }
 

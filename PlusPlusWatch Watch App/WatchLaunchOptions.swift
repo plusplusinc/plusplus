@@ -9,7 +9,9 @@ import WorkoutStore
 /// number and its unit, for their width; `-watchDimEvery <seconds>` turns the wrist down and up
 /// on that beat, for a recording of the change; `-watchHeartRate <bpm>` shows that heart rate,
 /// always fresh, and a fixture without it shows no reading (the heart's outline alone), as the
-/// simulator gives none. Release builds read none of them.
+/// simulator gives none; `-watchHeartWait <seconds>` shows the workout waiting for its first
+/// reading that long, then that heart rate, or none without one. Release builds read none of
+/// them.
 struct WatchLaunchOptions {
     var state: String?
     var page: String?
@@ -19,6 +21,7 @@ struct WatchLaunchOptions {
     var name: String?
     var figures: [PlanFigure]?
     var heartRate: Double?
+    var heartWait: Double?
 
     static let current: Self = {
         #if DEBUG
@@ -39,6 +42,8 @@ struct WatchLaunchOptions {
             },
             heartRate: defaults.object(forKey: "watchHeartRate") == nil
                 ? nil : defaults.double(forKey: "watchHeartRate"),
+            heartWait: defaults.object(forKey: "watchHeartWait") == nil
+                ? nil : defaults.double(forKey: "watchHeartWait"),
         )
         #else
         return Self()

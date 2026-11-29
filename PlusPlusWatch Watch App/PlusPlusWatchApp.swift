@@ -25,6 +25,8 @@ struct WatchRoot: View {
     private let options = WatchLaunchOptions.current
     /// Wrist down by `-watchDimEvery`'s beat.
     @State private var beatDim = false
+    /// `-watchHeartWait`'s wait over.
+    @State private var heartWaitOver = false
 
     var body: some View {
         #if DEBUG
@@ -48,6 +50,11 @@ struct WatchRoot: View {
                 beatDim.toggle()
             }
         }
+        .task {
+            guard let wait = options.heartWait else { return }
+            try? await Task.sleep(for: .seconds(wait))
+            heartWaitOver = true
+        }
         #else
         running
         #endif
@@ -62,12 +69,28 @@ struct WatchRoot: View {
         #endif
     }
 
+    /// Waiting for `-watchHeartWait`'s seconds, then `-watchHeartRate`'s reading, or none
+    /// without one; nil without it, and in a release build.
+    private var heldHeartRate: HeartRate.Shown? {
+        #if DEBUG
+        guard options.heartWait != nil else { return nil }
+        guard heartWaitOver else { return .waiting }
+        return fedHeartRate?.shown(at: .now).map(HeartRate.Shown.reading) ?? HeartRate.Shown.none
+        #else
+        nil
+        #endif
+    }
+
     @ViewBuilder
     private var running: some View {
         if let ended = workout.ended {
             FinishedPage(end: ended) { workout.dismissEnded() }
         } else if let live = workout.live, live.workoutSession.isInProgress {
-            WorkoutPages(live: live, heartRate: fedHeartRate ?? workout.heartRate) { action in
+            WorkoutPages(
+                live: live,
+                heartRate: fedHeartRate ?? workout.heartRate,
+                heldHeartRate: heldHeartRate,
+            ) { action in
                 workout.tap(action)
             }
         } else {
@@ -86,6 +109,7 @@ struct WatchRoot: View {
             WorkoutPages(
                 live: live,
                 heartRate: fedHeartRate,
+                heldHeartRate: heldHeartRate,
                 frozenAt: options.freeze ? at : nil,
                 page: WorkoutPages.Page(rawValue: options.page ?? "") ?? .set,
                 isEnding: fixture == .endChoice,
@@ -113,8 +137,11 @@ struct WorkoutPages: View {
     }
 
     let live: LiveWorkout
-    /// The newest heart rate reading, shown on the set and time pages while fresh.
+    /// The newest heart rate reading, shown on the set and time pages while fresh, and the
+    /// workout waiting for its first (`HeartRate.shown(_:startedAt:at:)`).
     var heartRate: HeartRate?
+    /// What to show of the heart rate in its place, for a recording (`-watchHeartWait`).
+    var heldHeartRate: HeartRate.Shown?
     var frozenAt: Date?
     @State var page = Page.set
     @State var isEnding = false
@@ -183,7 +210,7 @@ struct WorkoutPages: View {
                 discard: { act(.discard) },
             )
         } else {
-            TimePage(page: time, heartRate: HeartRate.shown(heartRate, at: date)) {
+            TimePage(page: time, heartRate: shownHeartRate(at: date)) {
                 act(time.isPaused ? .resume : .pause)
             } end: {
                 isEnding = true
@@ -194,12 +221,17 @@ struct WorkoutPages: View {
     @ViewBuilder
     private func setPage(at date: Date) -> some View {
         if let face = live.watchFace(at: date) {
-            SetPage(face: face, heartRate: HeartRate.shown(heartRate, at: date)) { tap in
+            SetPage(face: face, heartRate: shownHeartRate(at: date)) { tap in
                 act(tap.action(on: live))
             }
         } else {
             IdlePage()
         }
+    }
+
+    private func shownHeartRate(at date: Date) -> HeartRate.Shown {
+        heldHeartRate
+            ?? HeartRate.shown(heartRate, startedAt: live.workoutSession.startedAt, at: date)
     }
 }
 

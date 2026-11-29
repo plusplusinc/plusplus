@@ -21,12 +21,37 @@ struct HeartRateTests {
         #expect(reading.shown(at: Self.read + HeartRate.shownFor + 1, locale: Self.locale) == nil)
     }
 
-    @Test("Fresh, stale, or no reading at all: the number only while fresh")
-    func states() {
+    @Test("A fresh reading shows its number; one gone stale shows none, never waiting again")
+    func reading() {
+        let start = Self.read - 60
         let reading = HeartRate(beatsPerMinute: 124, at: Self.read)
-        #expect(HeartRate.shown(reading, at: Self.read + 5, locale: Self.locale) == "124")
-        #expect(HeartRate.shown(reading, at: Self.read + 31, locale: Self.locale) == nil)
-        #expect(HeartRate.shown(nil, at: Self.read, locale: Self.locale) == nil)
+        let shown = { (now: Date) in
+            HeartRate.shown(reading, startedAt: start, at: now, locale: Self.locale)
+        }
+        #expect(shown(Self.read + 5) == .reading("124"))
+        #expect(shown(Self.read + 31) == .none)
+    }
+
+    @Test("Waiting from the workout's start until its first reading, under the limit")
+    func waiting() {
+        let start = Self.read
+        #expect(HeartRate.shown(nil, startedAt: start, at: start) == .waiting)
+        #expect(HeartRate.shown(nil, startedAt: start, at: start + 14) == .waiting)
+        #expect(HeartRate.shown(nil, startedAt: start, at: start + HeartRate.waitsFor) == .none)
+        // The last workout's reading is not this one's.
+        let earlier = HeartRate(beatsPerMinute: 124, at: start - 1)
+        #expect(HeartRate.shown(earlier, startedAt: start, at: start + 5) == .waiting)
+        let first = HeartRate(beatsPerMinute: 124, at: start + 5)
+        #expect(
+            HeartRate.shown(first, startedAt: start, at: start + 6, locale: Self.locale)
+                == .reading("124"),
+        )
+    }
+
+    @Test("No reading after the limit shows none")
+    func none() {
+        let start = Self.read
+        #expect(HeartRate.shown(nil, startedAt: start, at: start + 60) == .none)
     }
 
     @Test("The time page's bar fills by the share of sets done, its count under it")
