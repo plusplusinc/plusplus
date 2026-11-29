@@ -21,6 +21,9 @@ struct ControlContrastTests {
         )
         let step = wcagContrast(pill, screen)
         #expect(step >= 1.25, "pill is \(String(format: "%.2f", step)):1 from the screen")
+        // The green + on an offer's small capsule is a mark, held to the 3:1 for graphics.
+        let plus = wcagContrast(Color.pp(.accent).resolve(in: environment), pill)
+        #expect(plus >= 3, "accent is \(String(format: "%.2f", plus)):1 on pill")
         let lip = wcagContrast(ledge, pill)
         #expect(lip >= 1.3, "the ledge is \(String(format: "%.2f", lip)):1 from the key's face")
         #expect(

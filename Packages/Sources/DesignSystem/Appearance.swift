@@ -79,7 +79,7 @@ private struct SheetGround: ViewModifier {
                     // black. Centered on the sheet's outline, which clips its outer half: a
                     // point shows.
                     ConcentricRectangle()
-                        .stroke(.pp(.pill), lineWidth: 2)
+                        .stroke(.pp(.surfaceRaised), lineWidth: 2)
                         .ignoresSafeArea()
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
