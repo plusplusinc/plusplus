@@ -56,7 +56,7 @@ struct LargeHeartRate: View {
                 Text("bpm")
                     .ppWatchFont(.unit)
                     .foregroundStyle(Color.pp(.textSecondary))
-                    .transition(.opacity)
+                    .transition(HeartRateNumber.arrival)
             }
         }
         .lineLimit(1)
@@ -83,7 +83,7 @@ private struct HeartRateNumber: View {
             Text(verbatim: beats)
                 .dimForeground(.pp(.textPrimary), dimmed: .pp(.textSecondary))
                 .contentTransition(.numericText())
-                .transition(.opacity)
+                .transition(Self.arrival)
         case .waiting:
             WaitingDots(digits: digits)
                 .transition(.opacity)
@@ -91,6 +91,15 @@ private struct HeartRateNumber: View {
             EmptyView()
         }
     }
+
+    /// The number, and "bpm", coming in once the heart has mostly gone by where it moves aside
+    /// for a number wider than the dots, as the phone's swap hands off; going with the swap.
+    static let arrival = AnyTransition.asymmetric(
+        insertion: .opacity.animation(
+            WatchMotion.change.delay(SetMotion.roll * SetMotion.restHandOff),
+        ),
+        removal: .opacity,
+    )
 }
 
 /// Three gray dots in the room of `digits`, on their baseline, lighting in turn while the
@@ -123,7 +132,9 @@ private struct WaitingDots: View {
 }
 
 /// The heart: filled red with a fresh reading, a gray outline without one, read as "nothing
-/// yet", swapping by the symbol's replace; wrist down either dims to half.
+/// yet"; wrist down either dims to half. One heart, the fill fading over the outline in its
+/// place, so a heart that moves as the number comes moves as one: the symbol's replace draws
+/// the old symbol where it was and the new where it goes, two hearts for a frame.
 private struct HeartMark: View {
     let shown: HeartRate.Shown
 
@@ -133,10 +144,15 @@ private struct HeartMark: View {
         } else {
             false
         }
-        Image(systemName: isFresh ? "heart.fill" : "heart")
-            .foregroundStyle(isFresh ? Color.red : Color.pp(.textSecondary))
-            .contentTransition(.symbolEffect(.replace))
-            .dimOpacity(up: 1, down: 0.5)
+        ZStack {
+            Image(systemName: "heart")
+                .foregroundStyle(Color.pp(.textSecondary))
+                .opacity(isFresh ? 0 : 1)
+            Image(systemName: "heart.fill")
+                .foregroundStyle(Color.red)
+                .opacity(isFresh ? 1 : 0)
+        }
+        .dimOpacity(up: 1, down: 0.5)
     }
 
     static func spoken(_ shown: HeartRate.Shown) -> String {
