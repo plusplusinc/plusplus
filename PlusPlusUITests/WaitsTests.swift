@@ -125,6 +125,29 @@ final nonisolated class WaitsTests: XCTestCase {
         assertEnded(at: time, from: 6, within: 0.25)
     }
 
+    /// The watch's first comparing read is the one a deadline counted from the call would end
+    /// on: with it slower than the window, a frame that moves near the window's end must still
+    /// be seen.
+    @MainActor
+    func testWatchSeesAMoveLateInItsWindowAfterASlowFirstComparingRead() {
+        var time = Date(timeIntervalSinceReferenceDate: 0)
+        var reads = 0
+        let still = CGRect(x: 0, y: 100, width: 50, height: 44)
+        let moved = CGRect(x: 0, y: 60, width: 50, height: 44)
+        func read() -> CGRect {
+            reads += 1
+            // The second read answers at 5 1/8 s, so the window runs to 6 1/8 s; the tenth is
+            // asked at 6 s.
+            time += reads == 2 ? 5 : 0.125
+            return reads < 10 ? still : moved
+        }
+        XCTAssertEqual(
+            watching(read(), for: 1, now: { time }),
+            moved,
+            "The watch ended before its window did, and missed a frame that moved in it",
+        )
+    }
+
     /// The made-up clock's time when the wait returned: from its deadline to `slack` past it,
     /// a read's step or two, so it neither gave up early nor read on.
     private func assertEnded(
