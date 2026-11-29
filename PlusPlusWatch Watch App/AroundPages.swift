@@ -33,7 +33,8 @@ struct TimePage: View {
                         .contentTransition(.numericText(countsDown: false))
                         .watchAnimation(SetMotion.restRoll, value: page.time)
                 }
-                .padding(.top, 15)
+                // As far under the name's ink as over the bar.
+                .padding(.top, 6)
                 .padding(.bottom, 9)
                 SetsDoneBar(share: page.doneShare, count: page.count, spoken: page.progress)
             }
