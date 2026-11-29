@@ -60,10 +60,16 @@ private actor MirrorLink {
 
     /// Phone: a mirrored session handed over, in place of the last.
     func adopt(_ mirrored: HKWorkoutSession) {
-        mirrored.delegate = relay
-        session = mirrored
-        relay.follow(mirrored)
+        take(mirrored)
         relay.continuation.yield(.connected)
+    }
+
+    /// `session` in place of the last: the relay follows it before it is its delegate, so none
+    /// of its first calls is taken for an old session's and dropped.
+    private func take(_ session: HKWorkoutSession) {
+        relay.follow(session)
+        session.delegate = relay
+        self.session = session
     }
 
     func send(_ data: Data) async throws {
@@ -104,10 +110,8 @@ private actor MirrorLink {
             healthStore: store,
             workoutConfiguration: configuration,
         )
-        session.delegate = relay
+        take(session)
         builder.delegate = relay
-        self.session = session
-        relay.follow(session)
         self.builder = builder
         Self.askForHeartRate()
         session.prepare()
@@ -138,9 +142,7 @@ private actor MirrorLink {
             }
         }
         guard let recovered else { return false }
-        recovered.delegate = relay
-        session = recovered
-        relay.follow(recovered)
+        take(recovered)
         let builder = recovered.associatedWorkoutBuilder()
         builder.delegate = relay
         self.builder = builder

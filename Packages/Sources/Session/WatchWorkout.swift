@@ -310,8 +310,7 @@ extension WatchWorkout {
                 sendHeld()
             }
         case let .state(state):
-            // A state sent before the end can arrive after it, each send its own task: it
-            // would bring the ended workout back.
+            // A state sent before the end can arrive after it and bring the workout back.
             guard message.session != endedSession else { return }
             let before = live
             var linked = linked ?? LinkedWorkout()
@@ -321,7 +320,8 @@ extension WatchWorkout {
                 // A pause or Continue on the phone reaches the workout session too.
                 followPause(from: before)
             }
-            if let live, !live.workoutSession.isInProgress {
+            // Ended by the phone's state; a Finish it has not heard is held and sent again.
+            if let live, linked.base?.session.session.isInProgress == false {
                 ended = LinkEnd(live.workoutSession, at: now())
                 endedSession = message.session
                 self.linked = nil
@@ -331,8 +331,8 @@ extension WatchWorkout {
             reschedule()
         case let .ended(end):
             guard linked?.sessionID == message.session || linked == nil else { return }
-            if end.finished || ended == nil {
-                ended = end.finished ? end : nil
+            if end.finished {
+                ended = end
             }
             endedSession = message.session
             linked = nil
