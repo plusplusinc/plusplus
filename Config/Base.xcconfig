@@ -71,7 +71,10 @@ GENERATE_INFOPLIST_FILE = YES
 // App Store Connect refuses a build with no app icon, so this is required for TestFlight. The
 // icon is App/AppIcon.icon, an Icon Composer document: vector layers plus Liquid Glass settings,
 // rendered by the asset compiler for every platform and appearance.
-ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+// The Live Activity's extension has none, so it is keyed on the target's name.
+ASSETCATALOG_COMPILER_APPICON_NAME = $(APP_ICON_$(TARGET_NAME:c99extidentifier))
+APP_ICON_PlusPlus = AppIcon
+APP_ICON_PlusPlusWatch_Watch_App = AppIcon
 INFOPLIST_KEY_CFBundleDisplayName = PlusPlus
 // The launch screen is black whatever the phone's appearance, as the app opens on Dark by
 // default and a launch screen cannot read the stored choice. Its color is the app's
@@ -109,6 +112,7 @@ ENABLE_USER_SCRIPT_SANDBOXING = YES
 ALWAYS_SEARCH_USER_PATHS = NO
 ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES
 
+#include "LiveActivity.xcconfig"
 #include "Watch.xcconfig"
 
 // Optional developer-local overrides (team ID, custom bundle id). Gitignored; absent by default.

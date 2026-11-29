@@ -89,6 +89,17 @@ extension LiveWorkout {
         return state
     }
 
+    /// When the activity next changes with nothing written, as time passes in the app: a rest
+    /// moving on, or a "Start in" ending. Nil while paused, or with neither ahead.
+    public func activityChange(after now: Date) -> Date? {
+        guard !workoutSession.isPaused else { return nil }
+        return switch situation(at: now) {
+        case let .resting(rest): workoutSession.date(ofClock: rest.leaveClock)
+        case let .countingIn(count): workoutSession.date(ofClock: count.startClock)
+        default: nil
+        }
+    }
+
     /// The activity's line, bars, caption, and count, by the workout's situation.
     private func activityBody(
         at now: Date,

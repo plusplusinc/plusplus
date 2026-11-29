@@ -137,6 +137,25 @@ struct WorkoutActivityTests {
         #expect(ended.activityState(at: now, locale: Self.locale) == nil)
     }
 
+    @Test("Resting, it next changes as the rest moves on, and from then shows the set up")
+    func changesAsRestMovesOn() throws {
+        let (live, now) = WatchFixture.resting.live
+        let change = try #require(live.activityChange(after: now))
+        let rest = try #require(live.rest())
+        #expect(change == live.workoutSession.date(ofClock: rest.leaveClock))
+        let after = try Self.state(live, at: change)
+        #expect(!after.isResting)
+        #expect(after.bars == [[.done], [.current], [.toDo]])
+    }
+
+    @Test("Paused, or on a set with nothing counting, it changes only when written")
+    func noChangeWithoutCount() {
+        let (paused, pausedNow) = WatchFixture.longNamePausedRest.live
+        #expect(paused.activityChange(after: pausedNow) == nil)
+        let (set, setNow) = WatchFixture.set.live
+        #expect(set.activityChange(after: setNow) == nil)
+    }
+
     @Test("Its encoded value stays far under ActivityKit's 4 KB")
     func size() throws {
         let state = try Self.state(.longNamePausedRest)

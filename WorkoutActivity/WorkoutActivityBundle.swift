@@ -1,16 +1,10 @@
-//
-//  WorkoutActivityBundle.swift
-//  WorkoutActivity
-//
-//  Created by Dave Cole on 11/29/26.
-//
-
-import WidgetKit
 import SwiftUI
+import WidgetKit
 
+/// The extension holds the workout's Live Activity alone: no Home or Lock Screen widget.
 @main
 struct WorkoutActivityBundle: WidgetBundle {
     var body: some Widget {
-        WorkoutActivity()
+        WorkoutActivityWidget()
     }
 }

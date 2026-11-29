@@ -1,0 +1,134 @@
+import SwiftUI
+
+/// The app's colors the activity draws with, from this extension's copies of the design
+/// system's colorsets (`ppAccent` and the rest), which follow the phone's appearance.
+enum Ink {
+    static let background = Color("ppBackground")
+    static let primary = Color("ppTextPrimary")
+    static let secondary = Color("ppTextSecondary")
+    /// Green: what's active.
+    static let accent = Color("ppAccent")
+    /// Purple: done, and a rest.
+    static let done = Color("ppDone")
+    /// A set still to do.
+    static let toDo = Color("ppToDo")
+}
+
+extension WorkoutActivityState {
+    /// The color of the island's key line and its figures: green while a set is up, purple
+    /// while resting, gray while paused.
+    var tint: Color {
+        if isPaused {
+            Ink.secondary
+        } else if isResting {
+            Ink.done
+        } else {
+            Ink.accent
+        }
+    }
+}
+
+/// The set bars across the width: one per set, a pair of halves for a set done a side at a
+/// time, purple done, green the one up, gray to do; all gray while paused.
+struct ActivityBars: View {
+    let bars: [[WorkoutActivityState.Bar]]
+    let isPaused: Bool
+    var height: CGFloat = 4
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(bars.indices, id: \.self) { index in
+                HStack(spacing: 3) {
+                    ForEach(bars[index].indices, id: \.self) { side in
+                        Capsule()
+                            .fill(color(bars[index][side]))
+                            .frame(height: height)
+                    }
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func color(_ bar: WorkoutActivityState.Bar) -> Color {
+        guard !isPaused else { return Ink.toDo }
+        return switch bar {
+        case .done: Ink.done
+        case .current: Ink.accent
+        case .toDo: Ink.toDo
+        }
+    }
+}
+
+/// A count the system runs from its dates with the app asleep, or its held seconds while
+/// paused or not yet begun. A timer text fills whatever width it is given, so it is laid in the
+/// room of its widest reading, "0:00" or "00:00", leading-aligned.
+struct CountText: View {
+    let count: WorkoutActivityState.Count
+
+    var body: some View {
+        Text(count.end.timeIntervalSince(count.start) >= 600 ? "00:00" : "0:00")
+            .hidden()
+            .overlay(alignment: .leading) {
+                if let held = count.held {
+                    Text(Self.text(held))
+                } else {
+                    Text(timerInterval: count.start ... count.end, countsDown: true)
+                        .multilineTextAlignment(.leading)
+                }
+            }
+            .monospacedDigit()
+    }
+
+    /// Whole seconds rounded up, so 0:00 shows only at the end, as the app's counts read.
+    static func text(_ seconds: Double) -> String {
+        Duration.seconds(max(0, seconds).rounded(.up)).formatted(.time(pattern: .minuteSecond))
+    }
+}
+
+/// The workout's time, counting up from its start with the app asleep, or "Paused".
+struct WorkoutTime: View {
+    let state: WorkoutActivityState
+
+    var body: some View {
+        Group {
+            if state.isPaused {
+                Text("Paused")
+            } else {
+                Text("00:00")
+                    .hidden()
+                    .overlay(alignment: .trailing) {
+                        Text(timerInterval: state.timeStart ... .distantFuture, countsDown: false)
+                            .multilineTextAlignment(.trailing)
+                    }
+            }
+        }
+        .monospacedDigit()
+        .foregroundStyle(state.isResting || state.isPaused ? Ink.secondary : Ink.accent)
+    }
+}
+
+/// "Start in 0:04", small, before a timed set: its count runs to `startInEnd`.
+struct StartInText: View {
+    let state: WorkoutActivityState
+
+    var body: some View {
+        if let end = state.startInEnd {
+            HStack(spacing: 4) {
+                Text("Start in")
+                if let held = state.heldStartIn {
+                    Text(CountText.text(held))
+                } else {
+                    Text("0:00")
+                        .hidden()
+                        .overlay(alignment: .leading) {
+                            Text(timerInterval: min(.now, end) ... end, countsDown: true)
+                                .multilineTextAlignment(.leading)
+                        }
+                }
+            }
+            .monospacedDigit()
+            .foregroundStyle(Ink.secondary)
+        }
+    }
+}
