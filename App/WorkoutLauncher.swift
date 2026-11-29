@@ -46,6 +46,8 @@ struct WorkoutLauncher: View {
                         .id(session.opened.id)
                 case .workouts, .pushedWorkout:
                     WorkoutsScreen(session: session, namer: namer, finishBeats: $finishBeats)
+                case .week:
+                    WeekScreen(session: session, namer: namer)
                 case .log, .workoutSession:
                     LogScreen(session: session)
                 }
@@ -73,11 +75,18 @@ struct WorkoutLauncher: View {
                     let launch = await launch()
                     let session = await AppSession(
                         launch: launch,
+                        weekPlan: weekPlan(),
                         exercises: exercises(),
                         store: store,
                         namer: namer,
                         health: HealthSaving(client: healthClient),
                     )
+                    session.now = now
+                    // With a plan, the log is read before the first frame, so the line under
+                    // the workout up shows with it rather than after.
+                    if !session.weekPlan.order.isEmpty, !session.weekPlan.trainingDays.isEmpty {
+                        await session.refreshLog()
+                    }
                     // A timed set that ran out while the app was away is logged, before the
                     // screen opens on the workout.
                     session.catchUp()
@@ -108,6 +117,27 @@ struct WorkoutLauncher: View {
         #endif
     }
 
+    /// Today; in a debug build, `-today` can set another day (`LaunchOptions.today`).
+    private var now: () -> Date {
+        #if DEBUG
+        if let today = LaunchOptions.today {
+            return { today }
+        }
+        #endif
+        return { .now }
+    }
+
+    /// Read after `launch()`, which may reset the store first.
+    private func weekPlan() async -> WeekPlan {
+        guard let store else { return WeekPlan() }
+        do {
+            return try await store.weekPlan()
+        } catch {
+            Logger.app.error("No week plan: it didn't load: \(error)")
+            return WeekPlan()
+        }
+    }
+
     /// Read after `launch()`, which may reset the store first.
     private func exercises() async -> ExerciseList {
         guard let store else { return .builtIn }
@@ -131,7 +161,7 @@ struct WorkoutLauncher: View {
                 )
             }
             #endif
-            return try await store.launch(weightUnit: WeightUnit(region: locale))
+            return try await store.launch(weightUnit: WeightUnit(region: locale), now: now())
         } catch {
             Logger.app.error("Opening a new workout: the saved one didn't load: \(error)")
             return .newWorkout
