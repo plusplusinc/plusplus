@@ -58,7 +58,10 @@ final class WorkoutActivityKeeper {
         guard let session, let workoutSession = session.workoutSession else { return end() }
         let live = LiveWorkout(workout: session.current, workoutSession: workoutSession)
         guard let state = live.activityState(at: now) else { return end() }
-        if let change = live.activityChange(after: now) {
+        let change = live.activityChange(after: now)
+        // Stale at a rest's end, so the card shows the set up then with the app asleep.
+        let content = ActivityContent(state: state, staleDate: state.isResting ? change : nil)
+        if let change {
             wake = Task { [weak self] in
                 // Just past the change, so the situation read then is the one after it.
                 try? await Task.sleep(for: .seconds(change.timeIntervalSinceNow + 0.05))
@@ -70,7 +73,7 @@ final class WorkoutActivityKeeper {
             guard state != shown else { return }
             shown = state
             let id = running.id
-            send { await Self.update(id, to: state) }
+            send { await Self.update(id, to: content) }
             return
         }
         end()
@@ -78,7 +81,7 @@ final class WorkoutActivityKeeper {
         do {
             let started = try WorkoutActivity.request(
                 attributes: WorkoutActivityAttributes(workoutSessionID: workoutSession.id),
-                content: ActivityContent(state: state, staleDate: nil),
+                content: content,
             )
             running = Running(id: started.id, workoutSessionID: workoutSession.id)
             shown = state
@@ -103,9 +106,11 @@ final class WorkoutActivityKeeper {
             .end(nil, dismissalPolicy: .immediate)
     }
 
-    @concurrent private static func update(_ id: String, to state: WorkoutActivityState) async {
-        await WorkoutActivity.activities.first { $0.id == id }?
-            .update(ActivityContent(state: state, staleDate: nil))
+    @concurrent private static func update(
+        _ id: String,
+        to content: ActivityContent<WorkoutActivityState>,
+    ) async {
+        await WorkoutActivity.activities.first { $0.id == id }?.update(content)
     }
 
     private func send(_ work: @escaping @MainActor () async -> Void) {

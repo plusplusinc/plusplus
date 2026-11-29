@@ -7,11 +7,11 @@ import WidgetKit
 struct WorkoutActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: WorkoutActivityAttributes.self) { context in
-            FamilyCard(state: context.state)
+            FamilyCard(state: context.state.drawn(isStale: context.isStale))
                 .activityBackgroundTint(Ink.background)
                 .activitySystemActionForegroundColor(Ink.primary)
         } dynamicIsland: { context in
-            let state = context.state
+            let state = context.state.drawn(isStale: context.isStale)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Text(state.caption.components(separatedBy: " · ").first ?? "")

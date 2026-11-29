@@ -15,6 +15,22 @@ enum Ink {
 }
 
 extension WorkoutActivityState {
+    /// The state as the card draws it: past a rest's end (the content's stale date, which the
+    /// app sets to it), the set it names is up, its bar green and the count gone, though the
+    /// app is asleep and can't say so.
+    func drawn(isStale: Bool) -> Self {
+        guard isStale, isResting, !isPaused else { return self }
+        var next = self
+        next.isResting = false
+        next.count = nil
+        if let set = bars.firstIndex(where: { $0.contains(.toDo) }),
+           let side = bars[set].firstIndex(of: .toDo)
+        {
+            next.bars[set][side] = .current
+        }
+        return next
+    }
+
     /// The color of the island's key line and its figures: green while a set is up, purple
     /// while resting, gray while paused.
     var tint: Color {
