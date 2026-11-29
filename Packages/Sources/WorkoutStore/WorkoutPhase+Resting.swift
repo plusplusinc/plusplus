@@ -35,32 +35,43 @@ extension WorkoutPhase {
         self = Self(resuming: live, at: now)
     }
 
-    /// Where a screen opening on `live` is, as after a relaunch: out of a workout with none; in
-    /// the rest after its last set, drawn and settled, while one runs at `now`, its hold at 0:00
-    /// included (`WorkoutRest.isOver(atClock:)`); else at rest on
-    /// the next set.
+    /// Where a screen opening on `live` is, as after a relaunch, by its situation at `now`
+    /// (`LiveWorkout.situation(at:)`): out of a workout with none; in the rest after its last
+    /// set, drawn and settled, while one runs, its hold at 0:00 included; in "Start in", or a
+    /// timed set's count; else at rest on the next set, a count still due included. A rest
+    /// toward a row moved above the set it follows, which the screen draws no rest for, is at
+    /// rest on that row's set.
     public init(resuming live: LiveWorkout?, at now: Date) {
         guard let live else {
             self = .idle
             return
         }
-        self = .atRest(on: live.countStage(at: now))
-        guard let rest = live.rest(), !rest.isOver(atClock: live.workoutSession.clock(at: now))
-        else { return }
-        let step = live.hiding([rest.after]).step(logging: rest.after)
-        guard live.rests(after: rest.after, leadingTo: step) else {
-            return
+        switch live.situation(at: now) {
+        case .notStarted:
+            self = .idle
+        case let .resting(rest):
+            let step = live.hiding([rest.after]).step(logging: rest.after)
+            guard live.rests(after: rest.after, leadingTo: step) else {
+                self = .atRest(on: live.countStage(at: now))
+                return
+            }
+            var isBack = false
+            if case let .nextExercise(_, way) = step {
+                isBack = way.isBack
+            }
+            self = .resting(Resting(
+                set: rest.after,
+                isBack: isBack,
+                isWithinExercise: step == .nextSet,
+                beat: .settled,
+            ))
+        case .countingIn:
+            self = .timing(.startIn)
+        case .doing(_, .some):
+            self = .timing(.counting)
+        case .doing(_, nil), .comingUp, .allLogged, .nothingToDo:
+            self = .running
         }
-        var isBack = false
-        if case let .nextExercise(_, way) = step {
-            isBack = way.isBack
-        }
-        self = .resting(Resting(
-            set: rest.after,
-            isBack: isBack,
-            isWithinExercise: step == .nextSet,
-            beat: .settled,
-        ))
     }
 
     /// Within one exercise, the swap back is over: the next set is up, timed (`count`, begun as

@@ -1,8 +1,9 @@
 import Foundation
 
-/// Something a person, or the clock, did to a workout in progress, on either device. The phone
-/// and the Watch both change a workout only through `LiveWorkout.applying(_:at:)`, so each runs
-/// one rule for it.
+/// Something a person, or the clock, did to a workout in progress, on either device: the facts
+/// the link carries and the other device replays. The phone and the Watch both change a
+/// workout only through `LiveWorkout.handling(_:at:)`, whose taps (`WorkoutEvent.did`) are
+/// `applying(_:at:)`, so each runs one rule for it.
 public enum WorkoutAction: Equatable, Sendable {
     /// Logs the set at its row's numbers, or a timed set at the time its count ran.
     case log(PlannedSet)
@@ -64,8 +65,8 @@ extension LiveWorkout {
     /// When the situation next changes with nobody touching it: a rest's `leaveClock`, a "Start
     /// in"'s end, a timed set's end; `now` while a count is due and none is begun, which the
     /// device showing it begins. Nil while paused, on a set of reps, all logged, or not in
-    /// progress. With `caughtUp(at:)`, which logs a count run out and begins the next set's,
-    /// this is all a clock does to a workout.
+    /// progress. With `WorkoutEvent.timePassed`, which logs a count run out and begins the
+    /// count out of a rest over, this is all a clock does to a workout.
     public func nextChange(after now: Date) -> Date? {
         guard workoutSession.isInProgress, !workoutSession.isPaused else { return nil }
         switch situation(at: now) {

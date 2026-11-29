@@ -79,7 +79,6 @@ extension WorkoutScreen {
     /// A sheet opened while the key fills leaves the set counting, its tap already played.
     func logEarly(
         _ set: PlannedSet,
-        of row: WorkoutExercise,
         impact: WorkoutKey.Impact,
         leadingTo step: LiveWorkout.Step,
     ) {
@@ -97,7 +96,7 @@ extension WorkoutScreen {
             // Stored only where the log shows: End, a sheet, or a stopped sequence meanwhile moved
             // the screen off rest, where a log is refused, and the store would run ahead of it.
             guard phase.isAtRest, editing == nil else { return }
-            session.log(set, of: row, at: tapped)
+            session.log(set, at: tapped)
             play(set, leadingTo: step)
         }
     }
@@ -296,35 +295,36 @@ extension WorkoutScreen {
 }
 
 extension WorkoutScreen {
-    /// What an edit at rest can change under a count: the set current, whether it is timed, and
-    /// the set the stored count is for.
-    var countSubject: CountSubject {
-        CountSubject(
-            set: live?.currentSet,
-            isTimed: live?.isOnTimedSet == true,
-            counted: live?.setCount?.set,
-        )
+    /// `write`, a write of the workout on screen, then the count settled where it changed the
+    /// set current, its measure, or the set counted. Settled at the write, never from a reaction
+    /// to it, which SwiftUI can skip for a second change in one frame; and only for those, so a
+    /// name typed as "Start in" ends leaves the count's own start to its watch.
+    func settlingCount(after write: () -> Void) {
+        let before = countSubject
+        write()
+        if countSubject != before {
+            settleCountAfterEdit()
+        }
     }
 
-    /// An edit at rest made another set current, or changed the current set's measure: the
-    /// count goes with the set it was begun for, or, for a measure changed, as the edit was
+    /// The set current and the set counted, and whether the current one is timed.
+    private var countSubject: (sets: [PlannedSet?], isTimed: Bool) {
+        ([live?.currentSet, live?.setCount?.set], live?.isOnTimedSet == true)
+    }
+
+    /// An edit at rest that made another set current, or changed the current set's measure:
+    /// the count goes with the set it was begun for, or, for a measure changed, as the edit was
     /// saved (`AppSession.save(_:)`), and a set made current, or changed to reps or to a time,
     /// opens on the "Start in" due before it from now, a timed one on "Start in" in any case, as
     /// any with no rest before it. A time changed mid-count needs nothing here: the count's
     /// length follows the row, its start kept, and its watch wakes to the new end.
-    func settleCountAfterEdit() {
+    private func settleCountAfterEdit() {
         guard phase.isAtRest else { return }
         session.beginCount()
         withAnimation(SetMotion.restSwap) {
             phase.settleCount(on: live?.countStage(at: .now))
         }
     }
-}
-
-struct CountSubject: Equatable {
-    let set: PlannedSet?
-    let isTimed: Bool
-    let counted: PlannedSet?
 }
 
 /// The beats of a set the screen plays: "Start in" reaching 0, with a light tap, and the
@@ -358,6 +358,5 @@ extension View {
         sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: screen.countBeats.starts)
             .sensoryFeedback(.impact(weight: .heavy), trigger: screen.countBeats.ends)
             .task(id: screen.countWatch) { await screen.watchCount() }
-            .onChange(of: screen.countSubject) { screen.settleCountAfterEdit() }
     }
 }

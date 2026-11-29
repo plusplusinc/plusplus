@@ -68,7 +68,7 @@ struct AppSessionCountTests {
             ("start", { session.start(on: workout.id, at: Self.at(6)) }),
             ("landed", { session.beginCount(at: Self.at(6)) }),
             ("+15 s", { session.extendCount(by: 15, at: Self.at(20)) }),
-            ("log", { session.log(planned, of: row, at: Self.at(30)) }),
+            ("log", { session.log(planned, at: Self.at(30)) }),
         ]
         for step in steps {
             step.change()
@@ -94,7 +94,7 @@ struct AppSessionCountTests {
         session.start(on: workout.id, at: Self.at(-Self.lead))
         session.beginCount(at: Self.at(-Self.lead))
         // Logged early at 20 s: its rest runs from 20 to 50.
-        session.log(PlannedSet(row: row.id, round: 1, side: nil), of: row, at: Self.at(20))
+        session.log(PlannedSet(row: row.id, round: 1, side: nil), at: Self.at(20))
         let steps: [(name: String, change: () -> Void)] = [
             ("+15 s", { session.extendRest(by: 15, at: Self.at(25)) }),
             ("skip", { session.skipRest(at: Self.at(30)) }),
@@ -181,5 +181,30 @@ struct AppSessionCountTests {
         #expect(relaunched?.count == nil)
         session.beginCount(at: Self.at(20))
         #expect(session.workoutSession?.count?.startClock == 20 + Self.lead)
+    }
+
+    @Test("Customize flipping a counted set to reps and back drops its count and logs nothing")
+    func customizeFlipDropsCount() async throws {
+        let workout = try Self.planks()
+        let store = relaunch()
+        try await store.save(workout, at: Self.at(0))
+        let session = AppSession(workout: workout, store: store, namer: .muscleGroupsOnly)
+        session.start(on: workout.id, at: Self.at(0))
+        session.beginCount(at: Self.at(0))
+        let plank = workout.exercises[0].exercise
+        var settings = plank.settings
+        settings.measure = .reps
+        await session.customize(plank.id, to: settings, weightUnit: .pounds)
+        #expect(!session.current.exercises[0].plan.target.isTime)
+        #expect(session.workoutSession?.count == nil)
+        settings.measure = .time
+        await session.customize(plank.id, to: settings, weightUnit: .pounds)
+        #expect(session.current.exercises[0].plan.target.isTime)
+        #expect(session.workoutSession?.count == nil, "The old count never resumes")
+        #expect(session.workoutSession?.sets.isEmpty == true)
+        await session.writesLanded()
+        let relaunched = try await relaunch().launch(weightUnit: .pounds).workoutSession
+        #expect(relaunched?.count == nil)
+        #expect(relaunched?.sets.isEmpty == true)
     }
 }

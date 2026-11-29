@@ -168,7 +168,7 @@ public final class WatchWorkout {
         // A discard leaves no finished page: "No workout running", as one from the phone does.
         ended = nil
         if action == .finish {
-            ended = LinkEnd(before.applying(action, at: date), at: date)
+            ended = LinkEnd(before.handling(.did(action), at: date)?.workoutSession, at: date)
             haptic(.finished)
         }
         if isAlone {
@@ -247,17 +247,13 @@ public final class WatchWorkout {
         catchUp(live, at: date)
     }
 
-    /// Turns what time did into actions: a timed set run out logged, the next count begun. A
-    /// rest or a "Start in" played its end as it read 0:00 (`chime(_:at:)`); one cut short by a
-    /// tap, Skip, plays nothing, as the person made it end.
+    /// Turns what time did into actions: time passing, then the wrist at rest on the set
+    /// (`LiveWorkout.handling(_:at:)`), the phone's own events, so a timed set run out is
+    /// logged and the next count begun; the phone hears their results. A rest or a "Start in"
+    /// played its end as it read 0:00 (`chime(_:at:)`); one cut short by a tap, Skip, plays
+    /// nothing, as the person made it end.
     private func catchUp(_ live: LiveWorkout, at date: Date) {
-        var caught = live
-        caught.workoutSession = live.caughtUp(at: date)
-        if caught.workoutSession.count == live.workoutSession.count,
-           caught.workoutSession.sets.count == live.workoutSession.sets.count
-        {
-            caught.workoutSession = live.beginningCount(at: date)
-        }
+        let caught = live.handling(.timePassed, at: date)?.handling(.arrived, at: date) ?? live
         var linked = linked ?? LinkedWorkout()
         if caught.workoutSession.sets.count > live.workoutSession.sets.count,
            let logged = caught.workoutSession.sets.last

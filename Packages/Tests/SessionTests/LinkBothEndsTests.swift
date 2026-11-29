@@ -60,8 +60,7 @@ struct LinkBothEndsTests {
         let running = try #require(session.workoutSession)
         let live = LiveWorkout(workout: session.current, workoutSession: running)
         let set = try #require(live.currentSet)
-        let row = try #require(session.current.exercises.first { $0.id == set.row })
-        session.log(set, of: row, at: .now)
+        session.log(set, at: .now)
     }
 
     @Test("A set logged on either device shows on the other, with the same rest")
