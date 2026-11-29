@@ -3,7 +3,7 @@
 # runs at midnight in a worktree of its own), and the removal of the launchd agent that ran it before.
 #
 #   scripts/nightly-retro.sh catch-up <night-dir>  # bring the main checkout up to origin/main
-#   scripts/nightly-retro.sh show                  # the night's retro reply and digest
+#   scripts/nightly-retro.sh show                  # the night's last reply, its recap, and digest
 #   scripts/nightly-retro.sh uninstall             # remove the old launchd agent and its plist
 #
 # show reads the reply from the night's transcript (scripts/conversations.py --retro-reply),

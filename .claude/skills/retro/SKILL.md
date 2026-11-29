@@ -209,7 +209,7 @@ approve.
 The night skill (`.claude/skills/night/`), which a scheduled task in the Claude app runs at
 midnight, starts `/retro nightly` between its tally and its digest (`docs/agent-tooling.md`,
 "The nightly retro").
-`scripts/nightly-retro.sh show` prints the night's last reply and digest. `<main checkout>`, from any worktree, is the parent of `git rev-parse --path-format=absolute
+`<main checkout>`, from any worktree, is the parent of `git rev-parse --path-format=absolute
 --git-common-dir`. Each `/retro nightly` does this, in order:
 
 1. **Note the start.** `date -u +%Y-%m-%dT%H:%M:%SZ`, kept to save in step 5, so work that
@@ -237,7 +237,7 @@ midnight, starts `/retro nightly` between its tally and its digest (`docs/agent-
 5. **Report and save.** When the extract ran and the subagent finished (or there was
    nothing), save the start time from step 1: `scripts/conversations.py --last-run <it>`. If either failed,
    leave the file, so the next night covers this one too. Print: "Nightly retro <date>: <PR URL, or no PR>", the
-   findings, and the digest: `show` prints that reply.
+   findings, and the digest.
 
 On request, a session over one merge or a range runs sections 1 to 4 itself, in its own
 worktree from `origin/main`.
