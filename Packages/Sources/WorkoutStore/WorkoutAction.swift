@@ -1,8 +1,9 @@
 import Foundation
 
-/// Something a person, or the clock, did to a workout in progress, on either device. The phone
-/// and the Watch both change a workout only through `LiveWorkout.applying(_:at:)`, so each runs
-/// one rule for it.
+/// Something a person, or the clock, did to a workout in progress, on either device: the facts
+/// the link carries and the other device replays. The phone and the Watch both change a
+/// workout only through `LiveWorkout.handling(_:at:)`, whose taps (`WorkoutEvent.did`) are
+/// `applying(_:at:)`, so each runs one rule for it.
 public enum WorkoutAction: Equatable, Sendable {
     /// Logs the set at its row's numbers, or a timed set at the time its count ran.
     case log(PlannedSet)
