@@ -7,7 +7,7 @@ import WorkoutStore
 /// and End. Wrist down, the time and the heart rate are gray and the keys are outlines.
 struct TimePage: View {
     let page: WatchTimePage
-    var heartRate = HeartRate.Shown.none
+    var heartRate = HeartRate.Shown.noReading
     let pause: () -> Void
     let end: () -> Void
 

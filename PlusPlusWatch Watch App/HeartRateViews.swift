@@ -15,11 +15,11 @@ struct CaptionHeartRate: View {
         HStack(alignment: .firstTextBaseline, spacing: 3) {
             HeartMark(shown: shown)
                 .imageScale(.small)
-            HeartRateNumber(shown: shown, digits: "00")
+            HeartRateNumber(shown: shown)
         }
         .ppWatchFont(.caption)
         .fixedSize()
-        .watchAnimation(WatchMotion.change, value: shown)
+        .modifier(HeartRateChange(shown: shown))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(HeartMark.spoken(shown))
     }
@@ -50,17 +50,17 @@ struct LargeHeartRate: View {
             HeartMark(shown: shown)
                 .ppWatchFont(.title)
                 .imageScale(.large)
-            HeartRateNumber(shown: shown, digits: "00")
+            HeartRateNumber(shown: shown)
                 .numberFont()
-            if case .reading = shown {
+            if shown.isReading {
                 Text("bpm")
                     .ppWatchFont(.unit)
                     .foregroundStyle(Color.pp(.textSecondary))
-                    .transition(HeartRateNumber.arrival)
+                    .modifier(ArrivesAfterHeart())
             }
         }
         .lineLimit(1)
-        .watchAnimation(WatchMotion.change, value: shown)
+        .modifier(HeartRateChange(shown: shown))
     }
 }
 
@@ -71,30 +71,70 @@ extension View {
     }
 }
 
+extension HeartRate.Shown {
+    /// How many digits wide the number shows: its own, the waiting dots' room, or none.
+    var digits: Int {
+        switch self {
+        case let .reading(beats): beats.count
+        case .waiting: WaitingDots.room.count
+        case .noReading: 0
+        }
+    }
+
+    var isReading: Bool {
+        if case .reading = self {
+            true
+        } else {
+            false
+        }
+    }
+}
+
+/// A change of what the heart rate shows, animated as the page's changes are; at once with
+/// Reduce Motion, so the heart does not slide and the number does not roll.
+private struct HeartRateChange: ViewModifier {
+    let shown: HeartRate.Shown
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.watchAnimation(reduceMotion ? nil : WatchMotion.change, value: shown)
+    }
+}
+
 /// The number, in the font around it; waiting, three gray dots lighting in turn in the room of
-/// `digits` (still with Reduce Motion and wrist down); with none, nothing, its room closing.
+/// two digits (still with Reduce Motion and wrist down); with none, nothing, its room closing.
 private struct HeartRateNumber: View {
     let shown: HeartRate.Shown
-    let digits: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         switch shown {
         case let .reading(beats):
             Text(verbatim: beats)
                 .dimForeground(.pp(.textPrimary), dimmed: .pp(.textSecondary))
-                .contentTransition(.numericText())
-                .transition(Self.arrival)
+                .contentTransition(reduceMotion ? .identity : .numericText())
+                .modifier(ArrivesAfterHeart())
         case .waiting:
-            WaitingDots(digits: digits)
+            WaitingDots()
                 .transition(.opacity)
-        case .none:
+        case .noReading:
             EmptyView()
         }
     }
+}
 
-    /// The number, and "bpm", coming in once the heart has mostly gone by where it moves aside
-    /// for a number wider than the dots, as the phone's swap hands off; going with the swap.
-    static let arrival = AnyTransition.asymmetric(
+/// The number, and "bpm", coming in once the heart has mostly gone by where it moves aside for
+/// a number wider than the dots, as the phone's swap hands off; going with the swap. Wrist
+/// down, at once, as the page's other changes are.
+private struct ArrivesAfterHeart: ViewModifier {
+    @Environment(\.isLuminanceReduced) private var isWristDown
+    @Environment(\.forcesDim) private var forcesDim
+
+    func body(content: Content) -> some View {
+        content.transition(isWristDown || forcesDim ? .identity : Self.arrival)
+    }
+
+    private static let arrival = AnyTransition.asymmetric(
         insertion: .opacity.animation(
             WatchMotion.change.delay(SetMotion.roll * SetMotion.restHandOff),
         ),
@@ -102,17 +142,18 @@ private struct HeartRateNumber: View {
     )
 }
 
-/// Three gray dots in the room of `digits`, on their baseline, lighting in turn while the
+/// Three gray dots in the room of two digits, on their baseline, lighting in turn while the
 /// wrist is up and Reduce Motion is off. The effect is the dots' own, so it redraws nothing
 /// around them.
 private struct WaitingDots: View {
-    let digits: String
+    /// The room the dots take, as wide as these digits.
+    static let room = "00"
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isLuminanceReduced) private var isWristDown
     @Environment(\.forcesDim) private var forcesDim
 
     var body: some View {
-        Text(verbatim: digits)
+        Text(verbatim: Self.room)
             .hidden()
             .overlay(alignment: Self.onBaseline) {
                 Image(systemName: "ellipsis")
@@ -141,18 +182,13 @@ private struct HeartMark: View {
     let shown: HeartRate.Shown
 
     var body: some View {
-        let isFresh = if case .reading = shown {
-            true
-        } else {
-            false
-        }
         ZStack {
             Image(systemName: "heart")
                 .foregroundStyle(Color.pp(.textSecondary))
-                .opacity(isFresh ? 0 : 1)
+                .opacity(shown.isReading ? 0 : 1)
             Image(systemName: "heart.fill")
                 .foregroundStyle(Color.red)
-                .opacity(isFresh ? 1 : 0)
+                .opacity(shown.isReading ? 1 : 0)
         }
         .dimOpacity(up: 1, down: 0.5)
     }
@@ -161,7 +197,7 @@ private struct HeartMark: View {
         switch shown {
         case let .reading(beats): String(localized: "Heart rate, \(beats) beats per minute")
         case .waiting: String(localized: "Heart rate, measuring")
-        case .none: String(localized: "Heart rate, no reading")
+        case .noReading: String(localized: "Heart rate, no reading")
         }
     }
 }

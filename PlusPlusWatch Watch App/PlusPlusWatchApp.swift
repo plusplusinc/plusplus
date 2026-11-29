@@ -51,8 +51,8 @@ struct WatchRoot: View {
             }
         }
         .task {
-            guard let wait = options.heartWait else { return }
-            try? await Task.sleep(for: .seconds(wait))
+            guard let wait = options.heartWait,
+                  await (try? Task.sleep(for: .seconds(wait))) != nil else { return }
             heartWaitOver = true
         }
         #else
@@ -75,7 +75,8 @@ struct WatchRoot: View {
         #if DEBUG
         guard options.heartWait != nil else { return nil }
         guard heartWaitOver else { return .waiting }
-        return fedHeartRate?.shown(at: .now).map(HeartRate.Shown.reading) ?? HeartRate.Shown.none
+        // From long before, so with no reading the wait is over.
+        return HeartRate.shown(fedHeartRate, startedAt: .distantPast, at: .now)
         #else
         nil
         #endif

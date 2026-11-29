@@ -29,7 +29,7 @@ struct HeartRateTests {
             HeartRate.shown(reading, startedAt: start, at: now, locale: Self.locale)
         }
         #expect(shown(Self.read + 5) == .reading("124"))
-        #expect(shown(Self.read + 31) == .none)
+        #expect(shown(Self.read + 31) == .noReading)
     }
 
     @Test("Waiting from the workout's start until its first reading, under the limit")
@@ -37,7 +37,8 @@ struct HeartRateTests {
         let start = Self.read
         #expect(HeartRate.shown(nil, startedAt: start, at: start) == .waiting)
         #expect(HeartRate.shown(nil, startedAt: start, at: start + 14) == .waiting)
-        #expect(HeartRate.shown(nil, startedAt: start, at: start + HeartRate.waitsFor) == .none)
+        #expect(HeartRate
+            .shown(nil, startedAt: start, at: start + HeartRate.waitsFor) == .noReading)
         // The last workout's reading is not this one's.
         let earlier = HeartRate(beatsPerMinute: 124, at: start - 1)
         #expect(HeartRate.shown(earlier, startedAt: start, at: start + 5) == .waiting)
@@ -49,9 +50,9 @@ struct HeartRateTests {
     }
 
     @Test("No reading after the limit shows none")
-    func none() {
+    func noReading() {
         let start = Self.read
-        #expect(HeartRate.shown(nil, startedAt: start, at: start + 60) == .none)
+        #expect(HeartRate.shown(nil, startedAt: start, at: start + 60) == .noReading)
     }
 
     @Test("The time page's bar fills by the share of sets done, its count under it")

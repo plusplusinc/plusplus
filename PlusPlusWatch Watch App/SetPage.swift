@@ -20,7 +20,7 @@ enum SetPageTap: Equatable {
 struct SetPage: View {
     let face: WatchFace
     /// The heart rate at the trailing inset (`captionLine`, `CaptionHeartRate`).
-    var heartRate = HeartRate.Shown.none
+    var heartRate = HeartRate.Shown.noReading
     let tap: (SetPageTap) -> Void
     @State private var fit = CaptionFit()
 
@@ -88,24 +88,20 @@ struct SetPage: View {
             captionText.tracking(CaptionFit.closeTracking).fixedSize()
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { fit.oneLineClose = $0 }
             CaptionHeartRate(shown: heartRate)
+                // Hidden, so held still as wrist down: its waiting dots don't light in turn
+                // unseen, and dimming doesn't change its width.
+                .environment(\.forcesDim, true)
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { fit.heartRate = $0 }
-            (captionText + Text(verbatim: " " + String(repeating: "0", count: digits + 2)))
-                .fixedSize(horizontal: false, vertical: true)
-                .onGeometryChange(for: CGFloat.self, of: \.size.height) { fit.roomy = $0 }
+            (captionText + Text(verbatim: " " + String(
+                repeating: "0",
+                count: heartRate.digits + 2,
+            )))
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { fit.roomy = $0 }
         }
         .ppWatchFont(.caption)
         .hidden()
         .accessibilityHidden(true)
-    }
-
-    /// How many digits wide the heart rate's number shows: the number's, the waiting dots' two,
-    /// or none.
-    private var digits: Int {
-        switch heartRate {
-        case let .reading(beats): beats.count
-        case .waiting: 2
-        case .none: 0
-        }
     }
 
     private var heartRateBelow: Bool {

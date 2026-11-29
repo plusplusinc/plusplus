@@ -35,7 +35,7 @@ public struct HeartRate: Equatable, Sendable {
         case waiting
         /// No fresh reading: none after the wait, one gone stale, or reading denied, which
         /// comes as none.
-        case none
+        case noReading
     }
 
     /// What the pages show at `now` for the latest `reading` in a workout started at `start`: its
@@ -48,8 +48,8 @@ public struct HeartRate: Equatable, Sendable {
         locale: Locale = .current,
     ) -> Shown {
         if let reading, reading.at >= start {
-            return reading.shown(at: now, locale: locale).map(Shown.reading) ?? .none
+            return reading.shown(at: now, locale: locale).map(Shown.reading) ?? .noReading
         }
-        return now.timeIntervalSince(start) < waitsFor ? .waiting : .none
+        return now.timeIntervalSince(start) < waitsFor ? .waiting : .noReading
     }
 }

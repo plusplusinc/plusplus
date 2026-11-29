@@ -52,8 +52,9 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Changing on `value` with `animation`; none wrist down, or as the wrist comes up.
-    func watchAnimation(_ animation: Animation, value: some Equatable) -> some View {
+    /// Changing on `value` with `animation`, or at once with none; none wrist down, or as the
+    /// wrist comes up.
+    func watchAnimation(_ animation: Animation?, value: some Equatable) -> some View {
         modifier(WatchAnimation(animation: animation, value: value))
     }
 
@@ -282,7 +283,7 @@ private struct DimOpacity: ViewModifier {
 }
 
 private struct WatchAnimation<Value: Equatable>: ViewModifier {
-    let animation: Animation
+    let animation: Animation?
     let value: Value
     @Environment(\.isLuminanceReduced) private var isWristDown
     @Environment(\.forcesDim) private var forcesDim
