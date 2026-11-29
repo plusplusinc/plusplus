@@ -30,10 +30,10 @@ final nonisolated class WeekUITests: XCTestCase {
         XCTAssertTrue(line.appears(), "No line under the workout up")
         XCTAssertEqual(line.label, "Up next, since Tuesday")
         attach(named: "launch-missed")
-        app.openDrawer(andTap: "Week")
+        app.openDrawer(andTap: "Routine")
         XCTAssertTrue(
-            app.staticTexts["Next: Pull, then Legs, then Push"].appears(),
-            "Week's Next line doesn't start from Pull",
+            app.staticTexts["2, Pull, Up next, since Tuesday"].appears(),
+            "Pull isn't second and up",
         )
         XCTAssertTrue(app.buttons["Thursday"].exists, "No day toggles")
         XCTAssertTrue(app.buttons["Thursday"].isSelected, "Thursday isn't on")
@@ -46,11 +46,7 @@ final nonisolated class WeekUITests: XCTestCase {
             // Push, Legs, Pull: the order goes on from Push, the last done, so Legs is up now,
             // since the same Tuesday.
             XCTAssertTrue(
-                app.staticTexts["Next: Legs, then Pull, then Push"].appears(within: 3),
-                "The Next line didn't follow the drag",
-            )
-            XCTAssertTrue(
-                app.staticTexts["2, Legs, Up next, since Tuesday"].exists,
+                app.staticTexts["2, Legs, Up next, since Tuesday"].appears(within: 3),
                 "Legs isn't second and up",
             )
         }

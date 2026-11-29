@@ -33,7 +33,7 @@ struct DrawerSnapshotTests {
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 Button("Workouts", systemImage: "checklist") { }
                     .buttonStyle(.drawer(isSelected: showing == .workouts))
-                Button("Week", systemImage: "calendar") { }
+                Button("Routine", systemImage: "calendar") { }
                     .buttonStyle(.drawer(isSelected: showing == .week))
                 Button("Log", systemImage: "book.closed") { }
                     .buttonStyle(.drawer(isSelected: showing == .log))

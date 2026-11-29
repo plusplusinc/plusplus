@@ -57,7 +57,7 @@ struct DrawerMenu: View {
                     }
                     // An open workout is one of the Workouts, so it marks their row too.
                     .buttonStyle(.drawer(isSelected: showing == .workouts || showing == .workout))
-                    Button("Week", systemImage: "calendar") {
+                    Button("Routine", systemImage: "calendar") {
                         go(to: .week, from: showing)
                     }
                     .buttonStyle(.drawer(isSelected: showing == .week))

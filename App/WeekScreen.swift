@@ -3,19 +3,17 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// Week, the drawer's place between Workouts and Log: the days you train and the workouts in
-/// the order they come up (`WeekPlan`). Under the large title, "Next: Pull, then Legs, then
-/// Push", the whole order once from the workout next, its name green while it is up; then
-/// "Days you train", seven round toggles in the phone's week, its first day first as Log's
-/// calendar, today ringed, each tap a selection tick; then "Order", one row a workout with its
-/// place in SF Mono and a grip, and under the next one's name its line, green while up ("Up
-/// today", "Up next, since Tuesday"), gray before ("Up Thursday"). A row held drags to a new
-/// place; swiped left it shows a gray Remove, as the workout stays in Workouts. "Add workout"
-/// opens a sheet of the saved workouts not in the order, a tap adding one to the end; it hides
-/// when every workout is in. A gray line under it says how the order works.
+/// Routine, the drawer's place between Workouts and Log: the days you train and the workouts
+/// in the order they come up (`WeekPlan`). Under the large title, "Days you train", seven
+/// round toggles in the phone's week, its first day first as Log's calendar, today ringed,
+/// each tap a selection tick; then "Workouts", one row a workout with its place in SF Mono and
+/// a grip, and under the next one's name its line, green while up ("Up today", "Up next, since
+/// Tuesday"), gray before ("Up Thursday"). A row held drags to a new place; swiped left it
+/// shows a gray Remove, as the workout stays in Workouts. "Add workout" opens a sheet of the
+/// saved workouts not in the order, a tap adding one to the end; it hides when every workout
+/// is in.
 ///
-/// With no workout in the order there is no "Next" line; with no days chosen, nothing is up,
-/// so nothing is green.
+/// With no days chosen, nothing is up, so nothing is green.
 struct WeekScreen: View {
     @Bindable var session: AppSession
     let namer: WorkoutNamer
@@ -24,11 +22,6 @@ struct WeekScreen: View {
     /// The column a row's place, or Add workout's +, sits in, so the names line up.
     @ScaledMetric(relativeTo: .subheadline) private var leadingColumn = 20.0
     @Environment(\.locale) private var locale
-
-    static let howItWorks = """
-    On each day you train, the next workout in the order is up. Miss one and it stays up until \
-    you do it.
-    """
 
     var body: some View {
         let byID = Dictionary(
@@ -41,14 +34,10 @@ struct WeekScreen: View {
         return NavigationStack {
             List {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Week")
+                    Text("Routine")
                         .ppFixedTitleFont()
                         .foregroundStyle(.pp(.textPrimary))
                         .accessibilityAddTraits(.isHeader)
-                    if let upNext, !ordered.isEmpty {
-                        nextLine(upNext, names: byID)
-                            .padding(.top, Spacing.sm)
-                    }
                     caption("Days you train")
                         .padding(.top, Spacing.lg)
                         .padding(.bottom, Spacing.sm)
@@ -65,7 +54,7 @@ struct WeekScreen: View {
                         }
                         session.setWeekPlan(plan)
                     }
-                    caption("Order")
+                    caption("Workouts")
                         .padding(.top, Spacing.lg)
                 }
                 .listRow(top: 0)
@@ -82,10 +71,6 @@ struct WeekScreen: View {
                 if !addable.isEmpty {
                     addRow
                 }
-                Text(Self.howItWorks)
-                    .font(.ppCaption)
-                    .foregroundStyle(.pp(.textSecondary))
-                    .listRow(top: Spacing.md)
             }
             .listStyle(.plain)
             .environment(\.defaultMinListRowHeight, 0)
@@ -111,21 +96,6 @@ struct WeekScreen: View {
             await session.refreshRecent(weightUnit: WeightUnit(region: locale))
             await session.refreshLog()
         }
-    }
-
-    /// "Next: Pull, then Legs, then Push", the first name green while it is up.
-    private func nextLine(_ upNext: UpNext, names: [Workout.ID: Workout]) -> some View {
-        let names = upNext.queue.compactMap { names[$0].map(namer.listedName(of:)) }
-        var line = AttributedString("Next: ")
-        var first = AttributedString(names.first ?? "")
-        if upNext.isUp {
-            first.foregroundColor = .pp(.accent)
-        }
-        line += first
-        line += AttributedString(names.dropFirst().map { ", then \($0)" }.joined())
-        return Text(line)
-            .font(.ppWorkoutLength)
-            .foregroundStyle(.pp(.textPrimary))
     }
 
     private func caption(_ title: String) -> some View {
