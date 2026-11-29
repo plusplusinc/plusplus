@@ -14,25 +14,11 @@ struct WorkoutActivityWidget: Widget {
             let state = context.state.drawn(isStale: context.isStale)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Text(state.caption.components(separatedBy: " · ").first ?? "")
-                        .font(.footnote)
-                        .fontDesign(.monospaced)
-                        .foregroundStyle(Ink.secondary)
+                    PlusPlusMark()
                         .padding(.leading, 6)
                 }
-                DynamicIslandExpandedRegion(.trailing) {
-                    WorkoutTime(state: state)
-                        .font(.footnote)
-                        .fontDesign(.monospaced)
-                        .padding(.trailing, 6)
-                }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ActivityLine(state: state)
-                        ActivityBars(bars: state.bars, isPaused: state.isPaused)
-                        ActivityCountRow(state: state)
-                    }
-                    .padding(.horizontal, 6)
+                    LockScreenCard(state: state, inIsland: true)
                 }
             } compactLeading: {
                 PlusPlusMark()

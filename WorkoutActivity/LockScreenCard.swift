@@ -9,6 +9,9 @@ import WidgetKit
 /// out to 0:00 with the app asleep still reads right. Paused, only the workout's time changes.
 struct LockScreenCard: View {
     let state: WorkoutActivityState
+    /// In the long-pressed island: no "++", which stands beside the camera there, and no
+    /// workout's time, only the count.
+    var inIsland = false
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 36
     @ScaledMetric(relativeTo: .body) private var markLift: CGFloat = 0.66
 
@@ -17,33 +20,45 @@ struct LockScreenCard: View {
             HStack(alignment: .firstTextBaseline) {
                 // Level with the middle of the name's capitals, as the rail's dot is: at one
                 // size a "+" of SF Mono sits that much under it.
-                PlusPlusMark()
-                    .font(.body)
-                    .baselineOffset(markLift)
+                if !inIsland {
+                    PlusPlusMark()
+                        .font(.body)
+                        .baselineOffset(markLift)
+                }
                 Text(state.line)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Ink.primary)
                     .lineLimit(1)
                 Spacer(minLength: 8)
-                WorkoutTime(state: state)
-                    .font(.footnote)
-                    .fontDesign(.monospaced)
-            }
-            ActivityBars(bars: state.bars, isPaused: state.isPaused)
-            HStack(alignment: .firstTextBaseline) {
-                Text(caption)
-                Spacer(minLength: 8)
-                if state.isResting, !state.figures.isEmpty {
-                    Text("then \(state.figures)")
-                        .lineLimit(1)
+                if !inIsland {
+                    WorkoutTime(state: state)
+                        .font(.footnote)
+                        .fontDesign(.monospaced)
                 }
             }
-            .font(.footnote)
-            .fontDesign(.monospaced)
-            .foregroundStyle(Ink.secondary)
+            ActivityBars(bars: state.bars, isPaused: state.isPaused)
+            let caption = caption
+            // What follows: resting, what the set named asks for; on an exercise's last set,
+            // the next exercise.
+            let then = state.isResting ? state.figures : state.next
+            // No line at all for an exercise of one set with nothing else to say.
+            if !caption.characters.isEmpty || !then.isEmpty {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(caption)
+                        .layoutPriority(1)
+                    Spacer(minLength: 8)
+                    if !then.isEmpty {
+                        Text("then \(then)")
+                            .lineLimit(1)
+                    }
+                }
+                .font(.footnote)
+                .fontDesign(.monospaced)
+                .foregroundStyle(Ink.secondary)
+            }
             large
         }
-        .padding(14)
+        .padding(inIsland ? 6 : 14)
     }
 
     /// The count while one runs or holds, else the set's numbers; after the last set, their
@@ -99,12 +114,18 @@ struct LockScreenCard: View {
     private var caption: AttributedString {
         let color: Color? = state.isFinishing ? Ink.done : state.isResting ? nil : Ink.accent
         var whole = AttributedString()
-        let parts = state.caption.components(separatedBy: " · ")
+        var parts = state.caption.components(separatedBy: " · ")
+        // "Set 1 of 1" says nothing: an exercise of one set shows only its side or what
+        // follows in its round.
+        let oneSet = state.bars.count == 1
+        if oneSet {
+            parts.removeFirst()
+        }
         for (index, part) in parts.enumerated() {
             if index > 0 {
                 whole += AttributedString(" · ")
             }
-            if index == 0 {
+            if index == 0, !oneSet {
                 let words = part.split(separator: " ")
                 for (at, word) in words.enumerated() {
                     var run = AttributedString((at > 0 ? " " : "") + word)

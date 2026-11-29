@@ -71,6 +71,9 @@ public struct WorkoutActivityState: Codable, Hashable, Sendable {
     public var isPaused: Bool
     public var isResting: Bool
     public var isFinishing: Bool
+    /// The exercise that follows the line's, by name, while its last set is up; empty before
+    /// its last set, in a superset's round (the caption names the partner), and at the end.
+    public var next: String = ""
 }
 
 extension LiveWorkout {
@@ -181,6 +184,7 @@ extension LiveWorkout {
         state.caption = activityPlace(of: last.planned, locale: locale) + " "
             + String(localized: "done")
         state.isFinishing = true
+        state.next = ""
         return state
     }
 
@@ -228,7 +232,19 @@ extension LiveWorkout {
             isPaused: false,
             isResting: false,
             isFinishing: false,
+            next: nextExercise(after: set) ?? "",
         )
+    }
+
+    /// The exercise whose set follows `set`, when it is another's: none in a superset's round,
+    /// where the caption names it, or after the workout's last set.
+    private func nextExercise(after set: PlannedSet) -> String? {
+        guard nextInRound(after: set) == nil else { return nil }
+        let order = workout.setOrder
+        guard let at = order.firstIndex(of: set), order.indices.contains(at + 1),
+              order[at + 1].row != set.row
+        else { return nil }
+        return row(of: order[at + 1])?.exercise.name
     }
 
     /// "Set 2 of 3", or "Round 2 of 3" in a superset.
