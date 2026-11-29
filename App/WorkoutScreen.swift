@@ -237,6 +237,7 @@ struct WorkoutScreen: View {
                             isTitleUnderBar = !isVisible
                         }
                     }
+                    upLine
                     let equipment = workout.exercises.map(\.exercise).equipment
                     if !equipment.isEmpty {
                         Capsules(equipment.map(\.name))
