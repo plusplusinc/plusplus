@@ -10,6 +10,8 @@ the main checkout's: `scripts/nightly-tooling.py night` prints `<night>`, its
 alone, nothing piped or chained: past 7:45 the guard passes only such a call. In order:
 
 1. **Begin.** Keep what `scripts/conversations.py --last-run` prints. `<n> begin <night>`.
+   Load `mcp__ccd_session_mgmt__set_remote_control` (ToolSearch, `select:`) and call it with
+   `self`, `true`, to show the night on the maintainer's phone; refused, go on.
 2. **Read usage.** Load `mcp__ccd_session_mgmt__get_usage` with ToolSearch (`select:` it), call
    it with no arguments, and Write what it returned, as it is, or its error, to `.build/usage.json`
    in this session's folder. `<n> usage <night> <that file>`; when it exits 1, `<n> outcome

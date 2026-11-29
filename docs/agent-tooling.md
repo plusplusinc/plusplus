@@ -219,15 +219,13 @@ not get it, and `/run` records what it is good for and where it is unreliable.
 
 `swift-lsp` from the official marketplace is enabled in `.claude/settings.json`. SourceKit-LSP
 indexes the Swift packages with no configuration, giving go-to-definition, references, and
-diagnostics. It does not understand the `.xcodeproj`, which is fine because nearly all code
-lives in packages.
+diagnostics. It does not understand the `.xcodeproj`; nearly all code lives in packages.
 
 ## The nightly retro
 
 A scheduled task in the Claude desktop app, `plusplus-night`, starts a session every midnight
 in a worktree of its own, cut from `main`, whose stored prompt is one line that runs `/night`
-(`.claude/skills/night/SKILL.md`), so what the night does lives in the repo. The session uses the
-app's login and the app's usage tool. The maintainer sets its permission mode to Auto in the
+(`.claude/skills/night/SKILL.md`), so what the night does lives in the repo. The maintainer sets its permission mode to Auto in the
 app, since the default mode stops at its first command to ask. The task runs
 only while the app is open.
 
