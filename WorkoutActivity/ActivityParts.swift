@@ -99,10 +99,19 @@ struct CountText: View {
 /// "Paused" and the time it stopped at.
 struct WorkoutTime: View {
     let state: WorkoutActivityState
+    /// Beside the island's camera there is no room for the word: a pause mark and the time.
+    var isShort = false
 
     var body: some View {
         Group {
-            if state.isPaused {
+            if state.isPaused, isShort {
+                HStack(spacing: 4) {
+                    Image(systemName: "pause.fill")
+                        .accessibilityLabel(Text("Paused"))
+                    Text(CountText.text(state.heldTime))
+                }
+                .fixedSize()
+            } else if state.isPaused {
                 Text("Paused \(CountText.text(state.heldTime))")
             } else {
                 Text("00:00")

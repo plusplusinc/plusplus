@@ -18,7 +18,7 @@ struct WorkoutActivityWidget: Widget {
                         .padding(.leading, 6)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    WorkoutTime(state: state)
+                    WorkoutTime(state: state, isShort: true)
                         .font(.footnote)
                         .fontDesign(.monospaced)
                         .padding(.trailing, 6)
@@ -171,4 +171,45 @@ extension WorkoutActivityState {
 /// and purple is what's done, and a count is neither.
 private func countColor(_: WorkoutActivityState) -> Color {
     Ink.primary
+}
+
+extension WorkoutActivityState {
+    /// A state for the previews: Backward arm circles, one timed set, paused or running.
+    static func preview(isPaused: Bool, sets: Int = 1, isResting: Bool = false) -> Self {
+        Self(
+            line: "Backward arm circles",
+            figures: isResting ? "5 reps · 45 lb" : "1:00 min",
+            shortFigure: "1:00",
+            shortUnit: "",
+            bars: (0 ..< sets).map { [$0 == 0 ? (isResting ? .toDo : .current) : .toDo] },
+            caption: "Set 1 of \(sets)",
+            place: "1/\(sets)",
+            timeStart: .now.addingTimeInterval(-39),
+            heldTime: 39,
+            count: Count(
+                kind: isResting ? .rest : .timedSet,
+                start: .now,
+                end: .now.addingTimeInterval(75),
+                held: isPaused ? 75 : nil,
+            ),
+            startInEnd: nil,
+            heldStartIn: nil,
+            isPaused: isPaused,
+            isResting: isResting,
+            isFinishing: false,
+            next: isResting ? "" : "Forward arm circles",
+        )
+    }
+}
+
+#Preview(
+    "Long-pressed island",
+    as: .dynamicIsland(.expanded),
+    using: WorkoutActivityAttributes(workoutSessionID: UUID()),
+) {
+    WorkoutActivityWidget()
+} contentStates: {
+    WorkoutActivityState.preview(isPaused: true)
+    WorkoutActivityState.preview(isPaused: false, sets: 3)
+    WorkoutActivityState.preview(isPaused: false, sets: 3, isResting: true)
 }

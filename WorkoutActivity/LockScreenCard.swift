@@ -15,8 +15,11 @@ struct LockScreenCard: View {
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 36
     @ScaledMetric(relativeTo: .body) private var markLift: CGFloat = 0.66
 
+    /// The large row's size in the island, which has less height than the card.
+    @ScaledMetric(relativeTo: .largeTitle) private var islandSize: CGFloat = 30
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: inIsland ? 6 : 8) {
             HStack(alignment: .firstTextBaseline) {
                 // Level with the middle of the name's capitals, as the rail's dot is: at one
                 // size a "+" of SF Mono sits that much under it.
@@ -45,57 +48,82 @@ struct LockScreenCard: View {
                 .map { $0.number.contains(":") ? $0.number : "\($0.number) \($0.unit)" }
                 .joined(separator: " · ")
             let then = state.isResting ? coming : state.next
-            // No line at all for an exercise of one set with nothing else to say.
-            if !caption.characters.isEmpty || !then.isEmpty {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(caption)
-                        .layoutPriority(1)
+            if inIsland {
+                // The island is short: the caption and what follows stand at the large row's
+                // end, not on a line of their own.
+                HStack(alignment: .lastTextBaseline) {
+                    large(size: islandSize)
                     Spacer(minLength: 8)
-                    if !then.isEmpty {
-                        Text("then \(then)")
-                            .lineLimit(1)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        if !caption.characters.isEmpty {
+                            Text(caption)
+                        }
+                        if !then.isEmpty {
+                            Text("then \(then)")
+                        }
+                        StartInText(state: state)
                     }
+                    .lineLimit(1)
+                    .font(.footnote)
+                    .fontDesign(.monospaced)
+                    .foregroundStyle(Ink.secondary)
                 }
-                .font(.footnote)
-                .fontDesign(.monospaced)
-                .foregroundStyle(Ink.secondary)
+            } else {
+                // No line at all for an exercise of one set with nothing else to say.
+                if !caption.characters.isEmpty || !then.isEmpty {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(caption)
+                            .layoutPriority(1)
+                        Spacer(minLength: 8)
+                        if !then.isEmpty {
+                            Text("then \(then)")
+                                .lineLimit(1)
+                        }
+                    }
+                    .font(.footnote)
+                    .fontDesign(.monospaced)
+                    .foregroundStyle(Ink.secondary)
+                }
+                HStack(alignment: .firstTextBaseline) {
+                    large(size: size)
+                    Spacer(minLength: 0)
+                    StartInText(state: state)
+                        .font(.footnote)
+                        .fontDesign(.monospaced)
+                }
             }
-            large
         }
-        .padding(inIsland ? 6 : 14)
+        .padding(.horizontal, inIsland ? 6 : 14)
+        .padding(.vertical, inIsland ? 0 : 14)
     }
 
     /// The count while one runs or holds, else the set's numbers; after the last set, their
     /// room, empty.
-    @ViewBuilder private var large: some View {
-        if let count = state.count {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                CountText(count: count)
-                    .font(.system(size: size, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Ink.primary)
-                if count.kind == .rest {
-                    unit("rest")
+    private func large(size: CGFloat) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            if let count = state.count {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    CountText(count: count)
+                        .font(.system(size: size, weight: .bold, design: .monospaced))
+                        .foregroundStyle(Ink.primary)
+                    if count.kind == .rest {
+                        unit("rest")
+                    }
                 }
-                Spacer(minLength: 0)
-                StartInText(state: state)
-                    .font(.footnote)
-                    .fontDesign(.monospaced)
-            }
-        } else {
-            HStack(alignment: .firstTextBaseline, spacing: 14) {
+            } else {
                 ForEach(figures, id: \.self) { figure in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        number(figure.number)
+                        number(figure.number, size: size)
                         unit(figure.unit)
                     }
                 }
                 // Holds the row's height after the last set, when there are no numbers.
-                number(" ").accessibilityHidden(true)
+                number(" ", size: size).accessibilityHidden(true)
             }
         }
     }
 
-    private func number(_ text: String) -> some View {
+    private func number(_ text: String, size: CGFloat) -> some View {
         Text(text)
             .font(.system(size: size, weight: .bold, design: .monospaced))
             .foregroundStyle(Ink.primary)
