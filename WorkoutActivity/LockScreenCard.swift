@@ -27,7 +27,7 @@ struct LockScreenCard: View {
             }
             ActivityBars(bars: state.bars, isPaused: state.isPaused)
             HStack(alignment: .firstTextBaseline) {
-                Text(state.caption)
+                Text(caption)
                 Spacer(minLength: 8)
                 if state.isResting, !state.figures.isEmpty {
                     Text("then \(state.figures)")
@@ -86,6 +86,38 @@ struct LockScreenCard: View {
             .foregroundStyle(Ink.secondary)
             .lineLimit(1)
             .fixedSize()
+    }
+
+    /// The caption, gray, but for the set's number and its side, in the color of the bar they
+    /// name, as on the workout screen and the Watch: green while that set is up, purple once
+    /// done; gray while resting, when the set named is still to do. Read back from the one
+    /// string the app sends, "Set 2 of 3 · Left": a try build's shortcut.
+    private var caption: AttributedString {
+        let color: Color? = state.isFinishing ? Ink.done : state.isResting ? nil : Ink.accent
+        var whole = AttributedString()
+        let parts = state.caption.components(separatedBy: " · ")
+        for (index, part) in parts.enumerated() {
+            if index > 0 {
+                whole += AttributedString(" · ")
+            }
+            if index == 0 {
+                let words = part.split(separator: " ")
+                for (at, word) in words.enumerated() {
+                    var run = AttributedString((at > 0 ? " " : "") + word)
+                    if at == 1 {
+                        run.foregroundColor = color
+                    }
+                    whole += run
+                }
+            } else {
+                var run = AttributedString(part)
+                if !part.hasPrefix("then") {
+                    run.foregroundColor = color
+                }
+                whole += run
+            }
+        }
+        return whole
     }
 
     private var figures: [WorkoutActivityState.SplitFigure] {

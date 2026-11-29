@@ -139,8 +139,8 @@ extension WorkoutActivityState {
     }
 }
 
-/// A rest's count purple, a timed set's green while it runs, gray while it holds.
-private func countColor(_ state: WorkoutActivityState) -> Color {
-    guard let count = state.count, count.runs, !state.isPaused else { return Ink.secondary }
-    return count.kind == .rest ? Ink.done : Ink.accent
+/// A count is white, as on the workout screen, running or held: green is the set that's up
+/// and purple is what's done, and a count is neither.
+private func countColor(_: WorkoutActivityState) -> Color {
+    Ink.primary
 }

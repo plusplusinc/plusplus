@@ -8,7 +8,7 @@ enum Ink {
     static let secondary = Color("ppTextSecondary")
     /// Green: what's active.
     static let accent = Color("ppAccent")
-    /// Purple: done, and a rest.
+    /// Purple: done, and nothing else.
     static let done = Color("ppDone")
     /// A set still to do.
     static let toDo = Color("ppToDo")
@@ -31,16 +31,10 @@ extension WorkoutActivityState {
         return next
     }
 
-    /// The color of the island's key line and its figures: green while a set is up, purple
-    /// while resting, gray while paused.
+    /// The color of the island's key line: green while a set is up, gray while resting or
+    /// paused. Never purple, which says done, and a rest isn't.
     var tint: Color {
-        if isPaused {
-            Ink.secondary
-        } else if isResting {
-            Ink.done
-        } else {
-            Ink.accent
-        }
+        isPaused || isResting ? Ink.secondary : Ink.accent
     }
 }
 
