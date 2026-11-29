@@ -21,6 +21,8 @@ struct WeekScreen: View {
     let namer: WorkoutNamer
 
     @State private var isAdding = false
+    /// The column a row's place, or Add workout's +, sits in, so the names line up.
+    @ScaledMetric(relativeTo: .subheadline) private var leadingColumn = 20.0
     @Environment(\.locale) private var locale
 
     static let howItWorks = """
@@ -138,10 +140,11 @@ struct WeekScreen: View {
     private func orderRow(_ workout: Workout, place: Int, upNext: UpNext?) -> some View {
         let isNext = upNext?.workoutID == workout.id
         let line = isNext ? upNext?.line(now: session.now(), calendar: calendar) : nil
-        return HStack(spacing: Spacing.md) {
+        return HStack(spacing: Spacing.sm) {
             Text("\(place + 1)")
                 .font(.ppRowDetailNumber)
                 .foregroundStyle(.pp(.textSecondary))
+                .frame(width: leadingColumn, alignment: .leading)
             VStack(alignment: .leading, spacing: Spacing.xxs) {
                 Text(namer.listedName(of: workout))
                     .font(.ppWorkoutName)
@@ -176,10 +179,10 @@ struct WeekScreen: View {
         Button {
             isAdding = true
         } label: {
-            HStack(spacing: Spacing.md) {
+            HStack(spacing: Spacing.sm) {
                 Image(systemName: "plus")
-                    .imageScale(.large)
                     .foregroundStyle(.pp(.accent))
+                    .frame(width: leadingColumn, alignment: .leading)
                     .accessibilityHidden(true)
                 Text("Add workout")
                     .font(.ppWorkoutName)
