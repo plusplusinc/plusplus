@@ -57,16 +57,6 @@ struct PhoneLinkTests {
     /// Each test's own, as the link keeps what it applied there.
     private let defaults = UserDefaults(suiteName: "PhoneLinkTests.\(UUID())")!
 
-    /// Waits up to two seconds for `condition`.
-    private func eventually(_ condition: () -> Bool) async -> Bool {
-        let start = ContinuousClock.now
-        while !condition() {
-            guard ContinuousClock.now - start < .seconds(2) else { return false }
-            try? await Task.sleep(for: .milliseconds(20))
-        }
-        return true
-    }
-
     @Test("Start brings up the Watch app once; a handed-over session hears hello, then the workout")
     func startAndConnect() async throws {
         let workout = WatchFixture.benchWorkout

@@ -213,16 +213,6 @@ struct WatchWorkoutTests {
         return watch
     }
 
-    /// Waits up to two seconds for `condition`.
-    func eventually(_ condition: () -> Bool) async -> Bool {
-        let start = ContinuousClock.now
-        while !condition() {
-            guard ContinuousClock.now - start < .seconds(2) else { return false }
-            try? await Task.sleep(for: .milliseconds(20))
-        }
-        return true
-    }
-
     @Test("The Smart Stack card's pause and play pause and continue the workout, once each")
     func cardPausesWorkout() async throws {
         let fake = FakeSession()

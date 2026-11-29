@@ -31,16 +31,6 @@ struct LinkBothEndsTests {
         watch.listen()
     }
 
-    /// Waits up to three seconds for `condition`.
-    func eventually(_ condition: () -> Bool) async -> Bool {
-        let start = ContinuousClock.now
-        while !condition() {
-            guard ContinuousClock.now - start < .seconds(3) else { return false }
-            try? await Task.sleep(for: .milliseconds(20))
-        }
-        return true
-    }
-
     /// The phone's link as a launch makes it, over the wire as it stands and this test's own
     /// defaults, which a relaunch reads again.
     func launchLink() -> PhoneLink {

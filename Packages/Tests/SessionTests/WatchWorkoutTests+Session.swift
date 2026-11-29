@@ -93,13 +93,7 @@ extension WatchWorkoutTests {
         /// order, so once it answers a hello sent last, it has handled those before it.
         @MainActor func handledAll(session: UUID) async throws -> Bool {
             try phoneSends(.hello, session: session)
-            for _ in 0 ..< 100 {
-                if sent.withLock({ $0.contains(.hello) }) {
-                    return true
-                }
-                try await Task.sleep(for: .milliseconds(20))
-            }
-            return false
+            return await eventually { sent.withLock { $0.contains(.hello) } }
         }
     }
 }
