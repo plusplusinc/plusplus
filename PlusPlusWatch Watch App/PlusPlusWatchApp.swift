@@ -183,7 +183,7 @@ struct WorkoutPages: View {
                 discard: { act(.discard) },
             )
         } else {
-            TimePage(page: time, heartRate: heartRate?.shown(at: date)) {
+            TimePage(page: time, heartRate: HeartRate.shown(heartRate, at: date)) {
                 act(time.isPaused ? .resume : .pause)
             } end: {
                 isEnding = true
@@ -194,7 +194,7 @@ struct WorkoutPages: View {
     @ViewBuilder
     private func setPage(at date: Date) -> some View {
         if let face = live.watchFace(at: date) {
-            SetPage(face: face, heartRate: heartRate?.shown(at: date)) { tap in
+            SetPage(face: face, heartRate: HeartRate.shown(heartRate, at: date)) { tap in
                 act(tap.action(on: live))
             }
         } else {

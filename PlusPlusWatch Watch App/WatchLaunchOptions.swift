@@ -8,7 +8,8 @@ import WorkoutStore
 /// length, and `-watchFigures "10 reps|135 lb/side"` to show its numbers as others, each a
 /// number and its unit, for their width; `-watchDimEvery <seconds>` turns the wrist down and up
 /// on that beat, for a recording of the change; `-watchHeartRate <bpm>` shows that heart rate,
-/// always fresh. Release builds read none of them.
+/// always fresh, and a fixture without it shows no reading (the heart's outline alone), as the
+/// simulator gives none. Release builds read none of them.
 struct WatchLaunchOptions {
     var state: String?
     var page: String?

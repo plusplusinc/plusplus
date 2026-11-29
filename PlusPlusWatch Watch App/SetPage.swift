@@ -19,7 +19,8 @@ enum SetPageTap: Equatable {
 /// rest between two exercises is on the next one, its plan under its bars.
 struct SetPage: View {
     let face: WatchFace
-    /// The heart rate, "124", at the trailing inset (`captionLine`); nil with no fresh reading.
+    /// The heart rate, "124", at the trailing inset (`captionLine`); nil with no fresh reading,
+    /// where the heart's outline shows alone.
     var heartRate: String?
     let tap: (SetPageTap) -> Void
     @State private var fit = CaptionFit()
@@ -57,21 +58,16 @@ struct SetPage: View {
     /// 40 mm); else on the row under it, beside "Rest" or "Start in" (`CaptionFit`).
     private var captionLine: some View {
         caption
-            .tracking(heartRate != nil && fit.place == .lineEnd(close: true)
-                ? CaptionFit.closeTracking : 0)
+            .tracking(fit.place == .lineEnd(close: true) ? CaptionFit.closeTracking : 0)
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { fit.alone = $0 }
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: Self.trailingBaseline) {
-                if let heartRate, !heartRateBelow {
+                if !heartRateBelow {
                     CaptionHeartRate(beats: heartRate)
                 }
             }
-            .background {
-                if let heartRate {
-                    lastLineMeasure(heartRate)
-                }
-            }
+            .background { lastLineMeasure }
     }
 
     private static let trailingBaseline = Alignment(
@@ -81,8 +77,9 @@ struct SetPage: View {
 
     /// The caption and the heart rate measured, hidden, at the caption's width: the room across,
     /// the caption's size on one line, the heart rate's width, and the caption's height with the
-    /// heart rate's room after its last line, beside the caption's own height (`CaptionFit`).
-    private func lastLineMeasure(_ heartRate: String) -> some View {
+    /// heart rate's room after its last line, beside the caption's own height (`CaptionFit`):
+    /// as it shows, the number or the outline alone.
+    private var lastLineMeasure: some View {
         ZStack(alignment: .topLeading) {
             Color.clear
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { fit.room = $0 }
@@ -92,9 +89,12 @@ struct SetPage: View {
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { fit.oneLineClose = $0 }
             CaptionHeartRate(beats: heartRate)
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { fit.heartRate = $0 }
-            (captionText + Text(verbatim: " " + String(repeating: "0", count: heartRate.count + 2)))
-                .fixedSize(horizontal: false, vertical: true)
-                .onGeometryChange(for: CGFloat.self, of: \.size.height) { fit.roomy = $0 }
+            (captionText + Text(verbatim: " " + String(
+                repeating: "0",
+                count: (heartRate?.count ?? 0) + 2,
+            )))
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { fit.roomy = $0 }
         }
         .ppWatchFont(.caption)
         .hidden()
@@ -124,9 +124,10 @@ struct SetPage: View {
     /// The heart rate on the row under the caption, at the trailing inset, on the line of the
     /// middle's first words, "Rest" or "Start in". A middle that starts with its figures or a
     /// count has no such row, and the heart rate there would cross them, so it is left off: on
-    /// the 40 mm SE, a set done a side at a time ("2 of 3 · Left" leaves no room beside it).
+    /// the 40 mm SE, a set done a side at a time with a reading ("2 of 3 · Left" leaves room
+    /// beside it for the outline alone, not the number).
     @ViewBuilder private var heartRateUnder: some View {
-        if let heartRate, heartRateBelow, case .count = face.middle {
+        if heartRateBelow, case .count = face.middle {
             CaptionHeartRate(beats: heartRate)
         }
     }

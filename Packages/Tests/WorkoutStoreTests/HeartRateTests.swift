@@ -15,10 +15,18 @@ struct HeartRateTests {
         #expect(reading.shown(at: Self.read + HeartRate.shownFor, locale: Self.locale) == "124")
     }
 
-    @Test("A reading older than it is shown for shows nothing")
+    @Test("A reading older than it is shown for shows no number: the outline alone")
     func stale() {
         let reading = HeartRate(beatsPerMinute: 124, at: Self.read)
         #expect(reading.shown(at: Self.read + HeartRate.shownFor + 1, locale: Self.locale) == nil)
+    }
+
+    @Test("Fresh, stale, or no reading at all: the number only while fresh")
+    func states() {
+        let reading = HeartRate(beatsPerMinute: 124, at: Self.read)
+        #expect(HeartRate.shown(reading, at: Self.read + 5, locale: Self.locale) == "124")
+        #expect(HeartRate.shown(reading, at: Self.read + 31, locale: Self.locale) == nil)
+        #expect(HeartRate.shown(nil, at: Self.read, locale: Self.locale) == nil)
     }
 
     @Test("The time page's bar fills by the share of sets done, its count under it")

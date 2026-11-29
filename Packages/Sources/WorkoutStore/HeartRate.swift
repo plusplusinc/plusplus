@@ -22,4 +22,11 @@ public struct HeartRate: Equatable, Sendable {
         guard now.timeIntervalSince(at) <= Self.shownFor else { return nil }
         return Int(beatsPerMinute.rounded()).formatted(.number.locale(locale))
     }
+
+    /// The number the pages show for the latest `reading` at `now`; nil with no fresh reading,
+    /// none yet or older than `shownFor` (and with reading denied, which comes as none), where
+    /// the pages show the heart's outline alone.
+    public static func shown(_ reading: Self?, at now: Date, locale: Locale = .current) -> String? {
+        reading?.shown(at: now, locale: locale)
+    }
 }
