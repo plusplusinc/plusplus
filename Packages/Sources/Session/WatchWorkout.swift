@@ -41,8 +41,9 @@ public final class WatchWorkout {
     /// The set a count is due on, and when it came up: the Watch waits `countGrace` for the
     /// phone's own count before beginning one.
     private var dueSince: (set: PlannedSet, at: Date)?
-    /// The clock of the last count's 0:00 played (`chime(_:at:)`), so it plays once.
-    private var chimed: Double?
+    /// The last count's 0:00 played (`chime(_:at:)`), so it plays once: its workout session's
+    /// too, as every workout's first "Start in" ends at the same clock.
+    private var chimed: (session: UUID, clock: Double)?
     /// What the app last asked the workout session for, until the session reports it
     /// (`sessionChanged(to:)`).
     var asked: SessionPause?
@@ -187,7 +188,7 @@ public final class WatchWorkout {
         }
         let date = now()
         let zero = live.countZero(at: date).flatMap { zero in
-            zero.clock == chimed ? nil : live.workoutSession.date(ofClock: zero.clock)
+            isChimed(zero.clock, in: live) ? nil : live.workoutSession.date(ofClock: zero.clock)
         }
         wake = [live.nextChange(after: date), zero].compactMap(\.self).min()
         guard let wake else { return }
@@ -203,12 +204,16 @@ public final class WatchWorkout {
     /// did. A millisecond's slack, as the clock read back from the date the wake was set for
     /// can come out a hair under the 0:00 it was set from.
     private func chime(_ live: LiveWorkout, at date: Date) -> Bool {
-        guard let zero = live.countZero(at: date), zero.clock != chimed,
+        guard let zero = live.countZero(at: date), !isChimed(zero.clock, in: live),
               live.workoutSession.clock(at: date) >= zero.clock - 0.001
         else { return false }
-        chimed = zero.clock
+        chimed = (live.workoutSession.id, zero.clock)
         haptic(zero.haptic)
         return true
+    }
+
+    private func isChimed(_ clock: Double, in live: LiveWorkout) -> Bool {
+        chimed?.session == live.workoutSession.id && chimed?.clock == clock
     }
 
     /// The moment the situation changes by itself: a rest or a "Start in" over, a timed set run

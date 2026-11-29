@@ -42,7 +42,20 @@ struct PhoneLinkTests {
                 }
             }
         }
+
+        func ends() -> [LinkEnd] {
+            sent.withLock { $0 }.compactMap {
+                if case let .ended(end) = $0.body {
+                    end
+                } else {
+                    nil
+                }
+            }
+        }
     }
+
+    /// Each test's own, as the link keeps what it applied there.
+    private let defaults = UserDefaults(suiteName: "PhoneLinkTests.\(UUID())")!
 
     /// Waits up to two seconds for `condition`.
     private func eventually(_ condition: () -> Bool) async -> Bool {
@@ -59,7 +72,7 @@ struct PhoneLinkTests {
         let workout = WatchFixture.benchWorkout
         let session = AppSession(workout: workout, store: nil, namer: .muscleGroupsOnly)
         let fake = FakeMirror()
-        let link = PhoneLink(session: session, mirror: fake.mirror)
+        let link = PhoneLink(session: session, mirror: fake.mirror, defaults: defaults)
         session.start(on: workout.id, at: .now)
         #expect(await eventually { fake.opened.withLock { $0 } == 1 })
 
@@ -78,7 +91,7 @@ struct PhoneLinkTests {
         let workout = WatchFixture.benchWorkout
         let session = AppSession(workout: workout, store: nil, namer: .muscleGroupsOnly)
         let fake = FakeMirror()
-        let link = PhoneLink(session: session, mirror: fake.mirror)
+        let link = PhoneLink(session: session, mirror: fake.mirror, defaults: defaults)
         let start = Date.now.addingTimeInterval(-30)
         session.start(on: workout.id, at: start)
         session.landOnFirstSet(at: start)
@@ -99,6 +112,60 @@ struct PhoneLinkTests {
         _ = link
     }
 
+    @Test("Finish on the phone tells the Watch it finished, before the log holds it")
+    func finishOnPhone() async throws {
+        let workout = WatchFixture.benchWorkout
+        let session = AppSession(workout: workout, store: nil, namer: .muscleGroupsOnly)
+        let fake = FakeMirror()
+        let link = PhoneLink(session: session, mirror: fake.mirror, defaults: defaults)
+        let start = Date.now.addingTimeInterval(-30)
+        session.start(on: workout.id, at: start)
+        session.landOnFirstSet(at: start)
+        fake.watch.yield(.connected)
+        #expect(await eventually { fake.sent.withLock { $0 }.contains { $0.body == .hello } })
+        let running = try #require(session.workoutSession)
+        let set = try #require(LiveWorkout(workout: workout, workoutSession: running).currentSet)
+        session.receive(.log(set), at: .now)
+        #expect(session.workoutSession?.sets.count == 1)
+        #expect(session.log == nil)
+        session.finish()
+        #expect(await eventually { fake.ends().first?.finished == true })
+        #expect(fake.ends().first?.sets == 1)
+        _ = link
+    }
+
+    @Test("A relaunched phone applies no Watch action twice, and its states still count")
+    func relaunch() async throws {
+        let workout = WatchFixture.benchWorkout
+        let session = AppSession(workout: workout, store: nil, namer: .muscleGroupsOnly)
+        let fake = FakeMirror()
+        var link: PhoneLink? = PhoneLink(session: session, mirror: fake.mirror, defaults: defaults)
+        let start = Date.now.addingTimeInterval(-30)
+        session.start(on: workout.id, at: start)
+        session.landOnFirstSet(at: start)
+        fake.watch.yield(.connected)
+        let running = try #require(session.workoutSession)
+        let set = try #require(LiveWorkout(workout: workout, workoutSession: running).currentSet)
+        let rest = try LinkMessage(session: running.id, body: .actions([
+            LinkAction(seq: 1, at: .now, action: .log(set)),
+        ])).encoded()
+        fake.watch.yield(.received(rest))
+        #expect(await eventually { fake.states().last?.watchSeq == 1 })
+        let before = try #require(fake.states().last?.rev)
+        let once = session.workoutSession
+        #expect(once?.sets.count == 1)
+
+        link = nil
+        let relaunched = FakeMirror()
+        let again = PhoneLink(session: session, mirror: relaunched.mirror, defaults: defaults)
+        relaunched.watch.yield(.connected)
+        relaunched.watch.yield(.received(rest))
+        #expect(await eventually { relaunched.states().last?.watchSeq == 1 })
+        #expect(session.workoutSession == once)
+        #expect(try #require(relaunched.states().last?.rev) > before)
+        _ = (link, again)
+    }
+
     @Test("A message for a workout the phone is not running is answered with its end")
     func unknownSession() async throws {
         let session = AppSession(
@@ -107,7 +174,7 @@ struct PhoneLinkTests {
             namer: .muscleGroupsOnly,
         )
         let fake = FakeMirror()
-        let link = PhoneLink(session: session, mirror: fake.mirror)
+        let link = PhoneLink(session: session, mirror: fake.mirror, defaults: defaults)
         let stray = UUID()
         try fake.watch.yield(.received(LinkMessage(session: stray, body: .hello).encoded()))
         #expect(await eventually {

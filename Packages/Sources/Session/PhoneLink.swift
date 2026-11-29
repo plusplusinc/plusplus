@@ -20,10 +20,13 @@ public final class PhoneLink {
     private var isConnected = false
     /// Whether the Watch has answered on the mirrored session since it was handed over.
     private var isAnswered = false
-    /// Rises with every state sent; the Watch keeps only the highest.
-    private var rev = 0
-    /// The highest Watch action applied, by workout session.
-    private var applied: [UUID: Int] = [:]
+    /// Rises with every state sent; the Watch keeps only the highest. It starts from the clock,
+    /// so a relaunched phone's states still rise above the last one the Watch kept.
+    private var rev: Int
+    /// The workout session last finished, from its write: `log` may not hold it yet.
+    private var finished: WorkoutSession?
+    /// Where the highest Watch action applied is kept, so a relaunch does not apply one twice.
+    private let defaults: UserDefaults
     /// Whether the next state carries the plan: after a (re)connect, and after an edit.
     private var sendsPlan = true
     private var planSent: Workout?
@@ -34,12 +37,19 @@ public final class PhoneLink {
     /// The least time between two states, so a burst of taps sends the newest only.
     static let stateSpacing = 0.15
 
-    public init(session: AppSession, mirror: WorkoutMirror, now: @escaping () -> Date = { .now }) {
+    public init(
+        session: AppSession,
+        mirror: WorkoutMirror,
+        defaults: UserDefaults = .standard,
+        now: @escaping () -> Date = { .now },
+    ) {
         self.session = session
         self.mirror = mirror
+        self.defaults = defaults
         self.now = now
+        rev = Int(now().timeIntervalSince1970 * 1000)
         running = session.workoutSession
-        session.onWorkoutChange = { [weak self] in self?.workoutChanged() }
+        session.onWorkoutChange = { [weak self] write in self?.workoutChanged(write) }
         let events = mirror.events
         listening = Task { [weak self] in
             for await event in events {
@@ -50,18 +60,19 @@ public final class PhoneLink {
 
     // MARK: The phone's changes
 
-    private func workoutChanged() {
+    private func workoutChanged(_ write: AppSession.WorkoutSessionWrite?) {
         guard let session else { return }
+        if case let .save(saved)? = write, !saved.isInProgress {
+            finished = saved
+        }
         let current = session.workoutSession
         if let running, current?.id != running.id {
-            let ended = session.log?.workoutSessions.last { $0.id == running.id }
-            sendEnd(LinkEnd(ended, at: now()), for: running.id)
+            sendEnd(end(of: running.id), for: running.id)
         }
         running = current
         guard let current else { return }
         if opened != current.id, current.sets.isEmpty {
             opened = current.id
-            applied[current.id] = 0
             let mirror = mirror
             Task {
                 do {
@@ -128,7 +139,7 @@ public final class PhoneLink {
             return
         }
         guard let running, message.session == running.id else {
-            send(.ended(LinkEnd(nil, at: now())), session: message.session)
+            send(.ended(end(of: message.session)), session: message.session)
             return
         }
         switch message.body {
@@ -136,10 +147,10 @@ public final class PhoneLink {
             sendsPlan = true
             sendStateSoon()
         case let .actions(actions):
-            var highest = applied[running.id] ?? 0
+            var highest = applied(in: running.id)
             for action in actions.sorted(by: { $0.seq < $1.seq }) where action.seq > highest {
                 highest = action.seq
-                applied[running.id] = highest
+                setApplied(highest, in: running.id)
                 if let wanted = action.action.action {
                     session?.receive(wanted, at: action.at)
                 }
@@ -166,7 +177,7 @@ public final class PhoneLink {
         let plan = sendsPlan ? session.current : nil
         let state = LinkState(
             rev: rev,
-            watchSeq: applied[running.id] ?? 0,
+            watchSeq: applied(in: running.id),
             plan: plan,
             session: running,
         )
@@ -176,6 +187,28 @@ public final class PhoneLink {
         }
         send(.state(state), session: running.id)
     }
+
+    /// How workout session `id` ended: finished if it is the one just finished or in the log,
+    /// else discarded.
+    private func end(of id: UUID) -> LinkEnd {
+        let ended = finished?.id == id ? finished : session?.log?.workoutSessions
+            .last { $0.id == id }
+        return LinkEnd(ended, at: now())
+    }
+
+    /// The highest Watch action applied to workout session `id`; one session is kept at a time.
+    private func applied(in id: UUID) -> Int {
+        defaults.string(forKey: Self.appliedSessionKey) == id.uuidString
+            ? defaults.integer(forKey: Self.appliedKey) : 0
+    }
+
+    private func setApplied(_ seq: Int, in id: UUID) {
+        defaults.set(id.uuidString, forKey: Self.appliedSessionKey)
+        defaults.set(seq, forKey: Self.appliedKey)
+    }
+
+    private static let appliedSessionKey = "watchLink.appliedSession"
+    private static let appliedKey = "watchLink.applied"
 
     /// The workout ended: three tries a second apart, as the Watch may be a moment away.
     private func sendEnd(_ end: LinkEnd, for id: UUID) {
