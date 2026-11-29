@@ -1,0 +1,114 @@
+import Foundation
+
+/// The Watch's left page: the workout's name, its time, and how far through it is.
+public struct WatchTimePage: Equatable, Sendable {
+    public var name: String
+    public var time: String
+    /// The share of the workout's sets done, which its one bar fills by.
+    public var doneShare: Double
+    /// Under the bar: "4 of 9 sets".
+    public var count: String
+    /// The bar and its count, to VoiceOver: "4 of 9 sets done".
+    public var progress: String
+    public var isPaused: Bool
+    /// Whether End offers Finish: only once a set is logged (`WorkoutSession.offersFinish`).
+    public var offersFinish: Bool
+}
+
+/// One row of the Watch's right page: the whole workout.
+public struct WatchListRow: Equatable, Sendable, Identifiable {
+    public enum Dot: Equatable, Sendable {
+        case done
+        case current
+        case toDo
+    }
+
+    public var id: WorkoutExercise.ID
+    public var name: String
+    /// "3 × 12 · done", "Set 2 of 3", "3 × 10 × 25 lb".
+    public var detail: String
+    public var dot: Dot
+}
+
+extension LiveWorkout {
+    /// The left page at `now`.
+    public func watchTimePage(at now: Date, locale: Locale = .current) -> WatchTimePage {
+        let doneCount = workoutSession.sets.count
+        let totalCount = workout.setOrder.count
+        let done = doneCount.formatted(.number.locale(locale))
+        let total = counted(totalCount, "set", "sets", locale: locale)
+        return WatchTimePage(
+            name: workoutName,
+            time: WorkoutSession.elapsedText(workoutSession.elapsed(at: now), locale: locale),
+            doneShare: totalCount > 0 ? min(1, Double(doneCount) / Double(totalCount)) : 0,
+            count: "\(done) of \(total)",
+            progress: spokenProgress(done: doneCount, total: totalCount, locale: locale),
+            isPaused: workoutSession.isPaused,
+            offersFinish: workoutSession.offersFinish,
+        )
+    }
+
+    /// The right page's rows, the current one's detail as the set page's caption reads.
+    public func watchList(locale: Locale = .current) -> [WatchListRow] {
+        let finished = finishedRows
+        let current = currentSet
+        return workout.exercises.map { row in
+            let plan = row.compactPlan(locale: locale)
+            if finished.contains(row.id) {
+                return WatchListRow(
+                    id: row.id,
+                    name: row.exercise.name,
+                    detail: plan + " · " + String(localized: "done"),
+                    dot: .done,
+                )
+            }
+            if let current, current.row == row.id {
+                let word = WorkoutExercise.progressWord(inSuperset: workout.isInSuperset(row.id))
+                let round = current.round.formatted(.number.locale(locale))
+                let sets = row.plan.sets.formatted(.number.locale(locale))
+                return WatchListRow(
+                    id: row.id,
+                    name: row.exercise.name,
+                    detail: "\(word) \(round) of \(sets)",
+                    dot: .current,
+                )
+            }
+            return WatchListRow(id: row.id, name: row.exercise.name, detail: plan, dot: .toDo)
+        }
+    }
+
+    /// The name the workout session keeps, else the workout's.
+    var workoutName: String {
+        workoutSession.workoutName.isEmpty ? workout.name : workoutSession.workoutName
+    }
+}
+
+extension WorkoutExercise {
+    /// The plan in one short line for the Watch's list and its rest before an exercise, its
+    /// values as its sheet reads them (`value(of:locale:)`) joined by "×", but for one side
+    /// "/side", as a pair's weight reads, not the sheet's "per side": "3 × 12",
+    /// "3 × 10/side × 25 lb", "3 × 1m".
+    func compactPlan(locale: Locale) -> String {
+        var parts: [PlanPart] = [.sets, .target]
+        if shownWeight != nil {
+            parts.append(.weight)
+        }
+        return parts.map { part in
+            guard part == .target,
+                  exercise.isPerSide else { return value(of: part, locale: locale) }
+            // Word joiners keep "8/side" whole where a line breaks: it broke after the slash.
+            return plan.target.number(locale: locale) + "\u{2060}/\u{2060}side"
+        }
+        .joined(separator: "\(noBreakSpace)× ")
+    }
+}
+
+extension LinkEnd {
+    /// The finished page's line: "9 sets in 24:10".
+    public func summary(locale: Locale = .current) -> String {
+        let time = WorkoutSession.elapsedText(.seconds(elapsed), locale: locale)
+        let count = sets.formatted(.number.locale(locale))
+        return sets == 1 ? String(localized: "1 set in \(time)")
+            : String(localized: "\(count) sets in \(time)")
+    }
+}

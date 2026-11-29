@@ -24,14 +24,20 @@ extension WorkoutScreen {
     /// the app (`windowTouchesOff(_:)`). With VoiceOver, straight to Log, with no
     /// burst, the two impacts still playing a beat apart.
     func finish() {
+        finish(at: .now)
+    }
+
+    /// The same, the workout finished at `date`: the Watch's Finish, at the wrist's tap, which
+    /// can reach the phone late when it was out of reach.
+    func finish(at date: Date) {
         guard !voiceOver else {
-            guard end({ session.finish() }) else { return }
+            guard end({ session.finish(at: date) }) else { return }
             finishBeats.strike()
             session.showLog()
             return
         }
         let hold = PrimaryKeyButtonStyle.finishBurst + PrimaryKeyButtonStyle.finishRest
-        guard end(holdingStill: true, { session.finish() }) else { return }
+        guard end(holdingStill: true, { session.finish(at: date) }) else { return }
         // The burst draws its second "+" on the same constant as the second impact, from the
         // first's trigger.
         finishBeats.strike()

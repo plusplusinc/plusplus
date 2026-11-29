@@ -57,7 +57,7 @@ unnamed workout is named for its exercises, and nothing syncs yet. The ++ drawer
 between your latest workouts, starts a new one, and opens the Workouts screen, which lists them
 all with each one's length and the muscles it works, filters them by muscle, equipment, and
 length, and opens one with a tap. Start runs a workout, logged set by set
-with a tap, moving on through its exercises in order. Status, architecture, and the branching rules are in
+with a tap, moving on through its exercises in order, from the phone or the Apple Watch. Status, architecture, and the branching rules are in
 [CLAUDE.md](CLAUDE.md); the PR check in
 [docs/pr-check.md](docs/pr-check.md); Xcode Cloud and TestFlight builds in
 [docs/xcode-cloud.md](docs/xcode-cloud.md).
