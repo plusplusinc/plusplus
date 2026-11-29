@@ -9,7 +9,8 @@ import WorkoutStore
 /// number goes over its word instead, as a count and its label do, at full size where it fits
 /// and shrunk together to fit where it does not (`ShrunkToFit`), a number never cut short. A
 /// count keeps its word over it, "Rest", while it shrinks a step at most, and shows alone where
-/// room is shorter (the 40 mm SE's rest before a set a side, its caption on two lines). A
+/// room is shorter (a rest on the 42 mm, and the 40 mm SE's rest before a set a side, its
+/// caption on two lines). A
 /// count's digits roll by its seconds (`countLeft`), down as each goes and up on +15, as the
 /// phone's rest does.
 struct WatchMiddle: View {

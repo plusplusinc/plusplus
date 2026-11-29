@@ -136,7 +136,8 @@ struct SetPage: View {
     /// middle's first words, "Rest" or "Start in". A middle that starts with its figures, or a
     /// count shown alone for room, has no such row, and the heart rate there would cross them,
     /// so it is left off: on the 40 mm SE, a set done a side at a time with a reading ("2 of 3 ·
-    /// Left" leaves room beside it for the outline alone, not the number).
+    /// Left" leaves room beside it for the outline alone, not the number); on the 42 mm, a rest
+    /// before a set a side, whose plan fills the caption's line and whose count shows alone.
     @ViewBuilder private var heartRateUnder: some View {
         if heartRateBelow, countLabeled, case .count = face.middle {
             CaptionHeartRate(shown: heartRate)
