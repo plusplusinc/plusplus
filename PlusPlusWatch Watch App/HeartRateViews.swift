@@ -125,6 +125,8 @@ private struct WaitingDots: View {
                         .variableColor.iterative,
                         isActive: !(reduceMotion || isWristDown || forcesDim),
                     )
+                    // Still, all three are lit: wrist down they dim as the heart does.
+                    .dimOpacity(up: 1, down: 0.5)
             }
     }
 
