@@ -197,7 +197,6 @@ extension WorkoutActivityState {
             isPaused: isPaused,
             isResting: isResting,
             isFinishing: false,
-            next: isResting ? "" : "Forward arm circles",
         )
     }
 }

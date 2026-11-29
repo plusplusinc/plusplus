@@ -52,5 +52,4 @@ nonisolated struct WorkoutActivityState: Codable, Hashable, Sendable {
     var isPaused: Bool
     var isResting: Bool
     var isFinishing: Bool
-    var next: String = ""
 }

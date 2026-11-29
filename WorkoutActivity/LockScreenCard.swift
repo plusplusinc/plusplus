@@ -41,13 +41,12 @@ struct LockScreenCard: View {
             }
             ActivityBars(bars: state.bars, isPaused: state.isPaused)
             let caption = caption
-            // What follows: resting, what the set named asks for; on an exercise's last set,
-            // the next exercise.
+            // Resting, what the set named asks for, since the count has its numbers' place.
             // A time written "1:00" needs no "min" after it.
             let coming = state.splitFigures
                 .map { $0.number.contains(":") ? $0.number : "\($0.number) \($0.unit)" }
                 .joined(separator: " · ")
-            let then = state.isResting ? coming : state.next
+            let then = state.isResting ? coming : ""
             if inIsland {
                 // The island is short: the caption and what follows stand at the large row's
                 // end, not on a line of their own.
