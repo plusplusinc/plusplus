@@ -219,28 +219,19 @@ not get it, and `/run` records what it is good for and where it is unreliable.
 
 `swift-lsp` from the official marketplace is enabled in `.claude/settings.json`. SourceKit-LSP
 indexes the Swift packages with no configuration, giving go-to-definition, references, and
-diagnostics. It does not understand the `.xcodeproj`, which is fine because nearly all code
-lives in packages.
+diagnostics. It does not understand the `.xcodeproj`; nearly all code lives in packages.
 
 ## The nightly retro
 
 A scheduled task in the Claude desktop app, `plusplus-night`, starts a session every midnight
 in a worktree of its own, cut from `main`, whose stored prompt is one line that runs `/night`
-(`.claude/skills/night/SKILL.md`), so what the night does lives in the repo. The session uses the
-app's login and the app's usage tool. The maintainer sets its permission mode to Auto in the
+(`.claude/skills/night/SKILL.md`), so what the night does lives in the repo. The maintainer sets its permission mode to Auto in the
 app, since the default mode stops at its first command to ask. The task runs
 only while the app is open.
 
 The night fast-forwards the main checkout to `origin/main`, since it runs that checkout's
-`scripts/nightly-tooling.py` and the next night's worktree is cut from its `main`; one off `main`,
-or whose uncommitted change `origin/main` also changed, stays as it is, and the digest's top says
-so. The tallies (see "Agent records") go to the night's folder, the main checkout's
-`.build/retro/<date>/`, so no agent needs
-`scripts/agent-record.py`. The retro reads the conversation through `scripts/conversations.py`,
-which drops the tool calls and the night's own sessions, so a day reads in tens of kilobytes.
-A failed night says so in the digest's first line and, if the session lasts to its digest, in
-one push notification.
-`scripts/nightly-retro.sh show` prints the retro's reply and the digest. An Amphetamine trigger on power, with
+`scripts/nightly-tooling.py` and the next night's worktree is cut from its `main`; when it can't, the digest's top says so. A night that lasts to its digest ends on a recap and pushes its first line: whether the night
+ran, and what needs the maintainer. An Amphetamine trigger on power, with
 closed-display mode, keeps the Mac awake with the lid closed.
 
 After the retro the night runs the setup review when due, then standalone cards carrying a

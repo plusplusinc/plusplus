@@ -16,8 +16,7 @@ with its sets, reps or time, weight, and rest, some joined into supersets, saved
 it is edited, and logged set by set on that same screen; a Workouts screen listing and
 filtering the saved ones; and Log, the finished ones. Settings, from the drawer, picks Light,
 Dark, or the phone's, Void makes dark true black, and Apple Health gets finished workouts once
-allowed. Nothing syncs yet, and there is no
-watch app yet.
+allowed. The Watch app runs a saved workout too; nothing syncs yet.
 
 This file does not say how a feature looks or behaves. That is in the doc comments of the types
 that draw it, which `.claude/rules/swiftui.md` maps, and, as designed, in the board README

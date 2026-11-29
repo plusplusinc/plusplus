@@ -7,18 +7,16 @@ import Testing
 struct WorkoutPhaseTests {
     private static let row = UUID()
     private static let other = UUID()
-    static let logged = PlannedSet(row: row, round: 1)
-    private static let next = PlannedSet(row: other, round: 1)
+    static let logged = PlannedSet(row: row, round: 1, side: nil)
+    private static let next = PlannedSet(row: other, round: 1, side: nil)
 
     static let down = LiveWorkout.Step.nextExercise(
         to: next,
-        isBack: false,
-        startsRound: false,
+        way: .onward,
     )
     private static let round = LiveWorkout.Step.nextExercise(
-        to: PlannedSet(row: other, round: 2),
-        isBack: true,
-        startsRound: true,
+        to: PlannedSet(row: other, round: 2, side: nil),
+        way: .backIntoLaterRound,
     )
 
     /// A beat of a sequence, applied by name.
@@ -228,7 +226,7 @@ struct WorkoutPhaseTests {
         for phase in Self.everyPhase + Self.startAndEnd {
             for hasLiveWorkout in [false, true] {
                 var stopped = phase
-                let live = LiveWorkout(workout: Workout(), loggedWorkout: Self.loggedWorkout)
+                let live = LiveWorkout(workout: Workout(), workoutSession: Self.workoutSession)
                 stopped.settleAtOnce(resuming: hasLiveWorkout ? live : nil, at: .now)
                 #expect(
                     stopped == (hasLiveWorkout ? .running : .idle),
@@ -236,7 +234,7 @@ struct WorkoutPhaseTests {
                 )
                 #expect(stopped.takesLog == hasLiveWorkout, "The key logs only with a workout")
                 var ended = stopped
-                let endable = ended.end(Self.loggedWorkout)
+                let endable = ended.end(Self.workoutSession)
                 #expect(endable == hasLiveWorkout, "End ends only a workout")
             }
         }

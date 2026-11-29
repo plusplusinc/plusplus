@@ -12,6 +12,8 @@ struct WorkoutScreen: View {
 
     /// The workout as drawn. Written only through `workout`, which saves each change.
     @State private var shownWorkout: Workout
+    /// Whose the Watch's actions are, so a screen going leaves the next one's in place.
+    @State private var screenID = UUID()
     /// Saves every change, and opens the drawer.
     let session: AppSession
     let namer: WorkoutNamer
@@ -141,10 +143,10 @@ struct WorkoutScreen: View {
     ) {
         _finishBeats = finishBeats
         _shownWorkout = State(initialValue: session.opened)
-        _opensOnCurrent = State(initialValue: session.loggedWorkout != nil)
+        _opensOnCurrent = State(initialValue: session.workoutSession != nil)
         _phase = State(initialValue: WorkoutPhase(
-            resuming: session.loggedWorkout
-                .map { LiveWorkout(workout: session.opened, loggedWorkout: $0) },
+            resuming: session.workoutSession
+                .map { LiveWorkout(workout: session.opened, workoutSession: $0) },
             at: .now,
         ))
         _footShowsEmpty = State(initialValue: session.opened.exercises.isEmpty)
@@ -338,7 +340,11 @@ struct WorkoutScreen: View {
         } floating: {
             addButton
         }
-        .onDisappear { stopSequence() }
+        .onAppear { session.playOutside(as: screenID) { perform(outside: $0, at: $1) } }
+        .onDisappear {
+            session.stopPlayingOutside(as: screenID)
+            stopSequence()
+        }
         .modifier(AddExerciseOnArrival(session: session))
         // Cancelled as the screen goes, so the wait never outlives it.
         .task(id: createdWait) { await showCreated() }

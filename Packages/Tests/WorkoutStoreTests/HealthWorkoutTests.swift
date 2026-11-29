@@ -10,14 +10,24 @@ struct HealthWorkoutTests {
         Date(timeIntervalSinceReferenceDate: seconds)
     }
 
-    private static func started() -> LoggedWorkout {
-        LoggedWorkout(workoutID: UUID(), workoutName: "Upper", startedAt: at(100))
+    private static func started() -> WorkoutSession {
+        WorkoutSession(workoutID: UUID(), workoutName: "Upper", startedAt: at(100))
     }
 
     /// Health's length for `workout`: start to end, its pauses left out.
     private static func length(_ workout: HealthWorkout) -> Duration {
         .seconds(workout.end.timeIntervalSince(workout.start)
             - workout.pauses.reduce(0) { $0 + $1.duration })
+    }
+
+    @Test("A Finish timed before the pause or the last set, as the Watch's can be, ends there")
+    func finishNotBeforeLast() throws {
+        let paused = Self.started().pausing(at: Self.at(300)).finishing(at: Self.at(250))
+        #expect(paused.endedAt == Self.at(300))
+        #expect(try Self.length(HealthWorkout(paused, in: .builtIn)) == .seconds(200))
+        let (live, _) = WatchFixture.resting.live
+        let last = try #require(live.workoutSession.sets.last).loggedAt
+        #expect(live.finishing(at: last - 30).endedAt == last)
     }
 
     @Test(
@@ -68,7 +78,7 @@ struct HealthWorkoutTests {
         ] as [(Double, [(Double, Double)])],
     )
     func timesNotKept(pausedSeconds: Double, pauses: [(Double, Double)]) {
-        let finished = LoggedWorkout(
+        let finished = WorkoutSession(
             workoutID: UUID(),
             workoutName: "Upper",
             startedAt: Self.at(100),
@@ -86,7 +96,7 @@ struct HealthWorkoutTests {
         arguments: [90.0, 100],
     )
     func endNotAfterStart(end: Double) {
-        let finished = LoggedWorkout(
+        let finished = WorkoutSession(
             workoutID: UUID(),
             workoutName: "Upper",
             startedAt: Self.at(100),

@@ -1,14 +1,14 @@
 import Foundation
 
-/// A logged workout: one time through a workout, from Start to Finish. Running, paused, and
+/// A workout session: one time through a workout, from Start to Finish. Running, paused, and
 /// finished follow from its dates, so there is no state to fall out of step with them. Every change
 /// takes the moment it happens, `now`, so the clock is the caller's.
-public struct LoggedWorkout: Identifiable, Equatable, Sendable {
+public struct WorkoutSession: Identifiable, Equatable, Sendable {
     public let id: UUID
     /// The workout it runs. An id, not the workout, so deleting the workout leaves this one.
     public var workoutID: UUID
     /// The workout's name, written at Start and again at Finish, so a rename or delete after it
-    /// ends leaves the logged workout as it was.
+    /// ends leaves the workout session as it was.
     public var workoutName: String
     public var startedAt: Date
     /// When the pause in progress began; nil while running.
@@ -198,9 +198,12 @@ public struct LoggedWorkout: Identifiable, Equatable, Sendable {
     /// Finished at `now`, a pause in progress counting as paused, with no count kept. A set
     /// counting is logged first by `LiveWorkout.finishing(at:)`, which knows its row, and is the
     /// one way to finish from outside the package; here it is dropped. Unchanged if already
-    /// finished.
-    func finishing(at now: Date) -> Self {
+    /// finished. Never before its last set or its pause: a Finish from the Watch carries the
+    /// wrist's time, which can trail a set logged on the phone, or the phone's clock.
+    func finishing(at date: Date) -> Self {
         guard isInProgress else { return self }
+        let now = ([date, startedAt] + [pausedAt].compactMap(\.self) + sets.map(\.loggedAt))
+            .max() ?? date
         var finished = resuming(at: now)
         finished.endedAt = now
         finished.count = nil

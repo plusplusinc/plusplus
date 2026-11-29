@@ -14,6 +14,8 @@ struct WorkoutLauncher: View {
     let resetsStore: Bool
 
     @State private var session: AppSession?
+    /// The link to the Watch, beside the session it follows.
+    @State private var link: PhoneLink?
     /// A finish's two impacts, held here so they outlive the workout screen, which a finish
     /// with VoiceOver takes away at once.
     @State private var finishBeats = FinishBeats()
@@ -46,14 +48,14 @@ struct WorkoutLauncher: View {
                         .id(session.opened.id)
                 case .workouts, .pushedWorkout:
                     WorkoutsScreen(session: session, namer: namer, finishBeats: $finishBeats)
-                case .log, .loggedWorkout:
+                case .log, .workoutSession:
                     LogScreen(session: session)
                 }
             }
             // A finish's hold before its way to Log is still: no touch reaches the screen, its
             // bar, or the drawer until the way opens the drawer.
             .windowTouchesOff(session.isLeadPending)
-            .keepsScreenOn(session.loggedWorkout != nil)
+            .keepsScreenOn(session.workoutSession != nil)
             // A binding, so a finish redraws only the haptics, not this whole view.
             .finishHaptics($finishBeats)
             // A way through the drawer that the app leaves mid-way lands where it was going,
@@ -81,6 +83,7 @@ struct WorkoutLauncher: View {
                     // A timed set that ran out while the app was away is logged, before the
                     // screen opens on the workout.
                     session.catchUp()
+                    link = PhoneLink(session: session, mirror: .live)
                     let weightUnit = WeightUnit(region: locale)
                     // On the Workouts list, after a finish, the list is read before the first
                     // frame, so it never shows empty and then fills.

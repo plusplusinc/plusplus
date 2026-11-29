@@ -1,6 +1,6 @@
 ---
 name: night
-description: The night's whole job, run by the Claude app's scheduled task "plusplus-night" at midnight: read usage, catch up, tally, run the retro, the setup review when due, and the night's cards, then write the digest, whose first line says whether the night ran. Never use it by hand or with the maintainer.
+description: The night's whole job, run by the Claude app's scheduled task "plusplus-night" at midnight: read usage, catch up, tally, run the retro, the setup review when due, and the night's cards, then write the digest, whose first line says whether the night ran, and the recap. Never use it by hand or with the maintainer.
 ---
 
 Nobody is here to ask, so never ask: a step that can't go on records why and goes to step 8.
@@ -10,6 +10,8 @@ the main checkout's: `scripts/nightly-tooling.py night` prints `<night>`, its
 alone, nothing piped or chained: past 7:45 the guard passes only such a call. In order:
 
 1. **Begin.** Keep what `scripts/conversations.py --last-run` prints. `<n> begin <night>`.
+   Load `mcp__ccd_session_mgmt__set_remote_control` (ToolSearch, `select:`) and call it with
+   `self`, `true`, to show the night on the maintainer's phone; refused, go on.
 2. **Read usage.** Load `mcp__ccd_session_mgmt__get_usage` with ToolSearch (`select:` it), call
    it with no arguments, and Write what it returned, as it is, or its error, to `.build/usage.json`
    in this session's folder. `<n> usage <night> <that file>`; when it exits 1, `<n> outcome
@@ -32,10 +34,15 @@ alone, nothing piped or chained: past 7:45 the guard passes only such a call. In
      waiting for the merge).
    - Exit 1: stop repeating.
    - Exit 2 from `next` or `decide`: `<n> outcome <night> failed cards "<its line>"`, and stop.
-8. **Digest.** `<n> digest <night>`. When its first line says "failed", and only then, load
-   `PushNotification` with ToolSearch and send that line after "PlusPlus: ".
+8. **Digest.** `<n> digest <night>`.
+9. **Recap.** Reply last, from the retro's report and the digest, in plain words
+   about the app, never its runs, tests, or files. First line, under 180 characters: the
+   digest's first, then what needs the maintainer, or "nothing needs you". Then, each where it has
+   any: **Needs you** (each product call a card or PR waits on, linked), **Landed** (with its
+   undo), **Retro** (found and fixed), **Stuck** (and what frees it), **Usage**. Load
+   `PushNotification` with ToolSearch and send the first line after "PlusPlus: ".
 
 Steps 3 and 4 never stop the night: a failed catch-up tops the digest, and the retro reports a
 failed tally. Any other step that can't be done runs `outcome <night> failed <step> "<why>"`.
 A call the night's guard denies says why: do as it says. After the retro's report, write no text
-but a failure's line: `scripts/nightly-retro.sh show` prints that reply.
+but the recap: `scripts/nightly-retro.sh show` prints that reply.

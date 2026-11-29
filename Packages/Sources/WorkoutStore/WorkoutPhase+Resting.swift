@@ -45,15 +45,15 @@ extension WorkoutPhase {
             return
         }
         self = .atRest(on: live.countStage(at: now))
-        guard let rest = live.rest(), !rest.isOver(atClock: live.loggedWorkout.clock(at: now))
+        guard let rest = live.rest(), !rest.isOver(atClock: live.workoutSession.clock(at: now))
         else { return }
         let step = live.hiding([rest.after]).step(logging: rest.after)
         guard live.rests(after: rest.after, leadingTo: step) else {
             return
         }
         var isBack = false
-        if case let .nextExercise(_, back, _) = step {
-            isBack = back
+        if case let .nextExercise(_, way) = step {
+            isBack = way.isBack
         }
         self = .resting(Resting(
             set: rest.after,
@@ -113,11 +113,11 @@ extension WorkoutPhase {
         }
         // Out of a rest, the next round shows from the start, its words arriving with its
         // segments and figures: held on the round just done, the caption read "Round 1 of 3" over
-        // the next round's green segment for half a second.
+        // the next round's green segment for half a second. So a move back into a later round
+        // goes as `.back`, which holds no round.
         self = .movingOn(Move(
             set: rest.set,
-            isBack: rest.isBack,
-            startsRound: false,
+            way: rest.isBack ? .back : .onward,
             beat: .shown,
             isFromRest: true,
         ))
@@ -143,11 +143,11 @@ extension WorkoutPhase {
         return set
     }
 
-    /// As a logged workout ends, the one ending, as it was, until its time has faded: the time
+    /// As a workout session ends, the one ending, as it was, until its time has faded: the time
     /// key's glass stays in the bar while the time fades out of it.
-    public var endingLoggedWorkout: LoggedWorkout? {
+    public var endingWorkoutSession: WorkoutSession? {
         guard case let .ending(ending) = self, ending.beat < .timeGone else { return nil }
-        return ending.loggedWorkout
+        return ending.workoutSession
     }
 
     /// The rest under way, if one is.
