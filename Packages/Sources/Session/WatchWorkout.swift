@@ -99,7 +99,9 @@ public final class WatchWorkout {
         do {
             try await mirror.begin()
         } catch {
+            // It may have got as far as running, which would keep it running until next launch.
             Logger.watch.error("The workout session did not begin: \(error)")
+            await mirror.end()
             return
         }
         try? await Task.sleep(for: .seconds(Self.startWait))
