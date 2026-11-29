@@ -10,12 +10,16 @@ import WidgetKit
 struct LockScreenCard: View {
     let state: WorkoutActivityState
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 36
+    @ScaledMetric(relativeTo: .body) private var markLift: CGFloat = 0.66
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
+                // Level with the middle of the name's capitals, as the rail's dot is: at one
+                // size a "+" of SF Mono sits that much under it.
                 PlusPlusMark()
                     .font(.body)
+                    .baselineOffset(markLift)
                 Text(state.line)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Ink.primary)
