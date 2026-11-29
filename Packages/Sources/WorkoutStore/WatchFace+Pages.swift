@@ -76,15 +76,21 @@ extension LiveWorkout {
 }
 
 extension WorkoutExercise {
-    /// The plan in one short line for the Watch's list, its values as its sheet reads them
-    /// (`value(of:locale:)`) joined by "×": "3 × 12", "3 × 10 × 25 lb/side", "3 × 1m".
+    /// The plan in one short line for the Watch's list and its rest before an exercise, its
+    /// values as its sheet reads them (`value(of:locale:)`) joined by "×", but for one side
+    /// "/side", as a pair's weight reads, not the sheet's "per side": "3 × 12",
+    /// "3 × 10/side × 25 lb", "3 × 1m".
     func compactPlan(locale: Locale) -> String {
         var parts: [PlanPart] = [.sets, .target]
         if shownWeight != nil {
             parts.append(.weight)
         }
-        return parts.map { value(of: $0, locale: locale) }
-            .joined(separator: "\(noBreakSpace)× ")
+        return parts.map { part in
+            guard part == .target,
+                  exercise.isPerSide else { return value(of: part, locale: locale) }
+            return plan.target.number(locale: locale) + "/side"
+        }
+        .joined(separator: "\(noBreakSpace)× ")
     }
 }
 

@@ -104,7 +104,7 @@ struct WatchFaceTests {
         let (face, _) = try Self.face(WatchFixture.demo, sets: 4, then: 5)
         #expect(face.name == "Dumbbell row")
         #expect(face.bars == [[.toDo, .toDo], [.toDo, .toDo]])
-        #expect(face.caption.replacing("\u{00A0}", with: " ") == "2 × 10 per side × 25 lb")
+        #expect(face.caption.replacing("\u{00A0}", with: " ") == "2 × 10/side × 25 lb")
         #expect(face.middle == .count(label: "Rest", time: "0:10"))
     }
 
@@ -173,6 +173,16 @@ struct WatchFaceTests {
         #expect(resting.middle == .count(label: "Rest", time: "0:28"))
     }
 
+    @Test("A long name's rests keep short captions: paused, or a plan for one side")
+    func longNameCaptions() throws {
+        let paused = try Self.face(.longNamePausedRest)
+        #expect(paused.caption == "Set 1 of 3 done")
+        #expect(paused.middle == .count(label: "Rest", time: "0:50"))
+        let next = try Self.face(.longNameNext)
+        #expect(next.name == "Single-arm dumbbell bench press")
+        #expect(next.caption.replacing("\u{00A0}", with: " ") == "3 × 8/side × 30 lb")
+    }
+
     @Test("In a superset: rounds, not sets")
     func superset() throws {
         let face = try Self.face(.superset)
@@ -181,11 +191,11 @@ struct WatchFaceTests {
         #expect(face.caption == "Round 2 of 3")
     }
 
-    @Test("Paused: the dot goes quiet, the caption says so, and the key is Continue")
+    @Test("Paused: the dot goes quiet, the caption stays short, and the key is Continue")
     func paused() throws {
         let face = try Self.face(.paused)
         #expect(face.dot == .quiet)
-        #expect(face.caption == "Set 2 of 3 · Paused")
+        #expect(face.caption == "Set 2 of 3")
         #expect(face.key == .resume)
         #expect(face.isQuiet)
     }
@@ -200,7 +210,7 @@ struct WatchFaceTests {
         #expect(details == [
             "3 × 12 · done",
             "Set 2 of 3",
-            "3 × 10 per side × 25 lb",
+            "3 × 10/side × 25 lb",
             "3 × 1m",
             "3 × 8",
         ])

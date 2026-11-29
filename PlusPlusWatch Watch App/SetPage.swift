@@ -34,6 +34,9 @@ struct SetPage: View {
                         .ppWatchFont(.caption)
                         .foregroundStyle(Color.pp(.textSecondary))
                         .fixedSize(horizontal: false, vertical: true)
+                        // Paused shows only in gray; VoiceOver hears it here.
+                        .accessibilityLabel(face.isQuiet
+                            ? face.caption + ", " + String(localized: "Paused") : face.caption)
                         .contentTransition(.opacity)
                         .watchAnimation(WatchMotion.change, value: face.caption)
                         .padding(.top, 4)

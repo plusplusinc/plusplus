@@ -86,8 +86,9 @@ extension LiveWorkout {
     public func watchFace(at now: Date, locale: Locale = .current) -> WatchFace? {
         guard var face = unpausedFace(at: now, locale: locale) else { return nil }
         if workoutSession.isPaused {
+            // No "Paused" in the caption: the gray dot, the quiet middle, and Continue say it,
+            // and on a two-line name the longer caption pushed the count onto the key.
             face.dot = .quiet
-            face.caption += " · " + String(localized: "Paused")
             face.key = .resume
             face.isQuiet = true
         }

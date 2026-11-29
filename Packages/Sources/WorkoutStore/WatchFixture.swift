@@ -16,6 +16,10 @@ public enum WatchFixture: String, CaseIterable, Sendable {
     case longName
     /// The same, resting after its first set.
     case longNameResting
+    /// The same, paused through that rest.
+    case longNamePausedRest
+    /// Resting before it, after another exercise: its plan, per side, under its name.
+    case longNameNext
     case superset
     case paused
     /// Four sets into a longer workout, for the time and list pages.
@@ -44,6 +48,8 @@ public enum WatchFixture: String, CaseIterable, Sendable {
         case .perSide: Self.run(Self.rowWorkout, sets: 2, then: 70)
         case .longName: Self.run(Self.singleArmWorkout, sets: 2, then: 70)
         case .longNameResting: Self.run(Self.singleArmWorkout, sets: 2, then: 32)
+        case .longNamePausedRest: Self.pausedInRest
+        case .longNameNext: Self.run(Self.benchThenSingleArmWorkout, sets: 1, then: 32)
         case .superset: Self.run(Self.supersetWorkout, sets: 2, then: 40)
         case .paused: Self.pausedOnSecondSet
         }
@@ -89,6 +95,11 @@ public enum WatchFixture: String, CaseIterable, Sendable {
     ])
 
     static let singleArmWorkout = Workout(name: "Push day", exercises: [
+        singleArmRow(sets: 3, rest: 60),
+    ])
+
+    static let benchThenSingleArmWorkout = Workout(name: "Push day", exercises: [
+        row("barbell-bench-press", sets: 1, .reps(5), Weight(45, .pounds), rest: 60),
         singleArmRow(sets: 3, rest: 60),
     ])
 
@@ -199,6 +210,13 @@ public enum WatchFixture: String, CaseIterable, Sendable {
         now = afterRest(live, from: now)
         live.workoutSession = live.beginningCount(at: now)
         live.workoutSession = live.workoutSession.pausing(at: now + 8)
+        return (live, now + 20)
+    }
+
+    /// The single-arm press's first set logged, paused ten seconds into the rest after it.
+    private static var pausedInRest: (LiveWorkout, Date) {
+        var (live, now) = run(singleArmWorkout, sets: 2, then: 10)
+        live.workoutSession = live.workoutSession.pausing(at: now)
         return (live, now + 20)
     }
 }
