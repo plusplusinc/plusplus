@@ -105,8 +105,8 @@ private struct WatchFont: ViewModifier {
 extension View {
     /// Digits in the Watch's type with the room above their tops and under their baseline cut
     /// away, so the frame is the digits' own height: figures centered between two edges look
-    /// centered, with no line's leading above them. For one line of digits, which have no
-    /// descenders: the figures and counts.
+    /// centered, with no line's leading above them. For one line with no descenders: the
+    /// figures and counts, and the word over a count, "Rest".
     public func ppWatchDigits(_ type: WatchType, scale: CGFloat = 1) -> some View {
         modifier(WatchDigits(type: type, scale: scale))
     }

@@ -8,6 +8,8 @@ import WorkoutStore
 /// Where even the floor does not fit (a narrower watch, longer numbers, larger text), each
 /// number goes over its word instead, as a count and its label do, at full size where it fits
 /// and shrunk together to fit where it does not (`ShrunkToFit`), a number never cut short. A
+/// count keeps its word over it, "Rest", while it shrinks a step at most, and shows alone where
+/// room is shorter (the 40 mm SE's rest before a set a side, its caption on two lines). A
 /// count's digits roll by its seconds (`countLeft`), down as each goes and up on +15, as the
 /// phone's rest does.
 struct WatchMiddle: View {
@@ -31,6 +33,17 @@ struct WatchMiddle: View {
         let scale: CGFloat
     }
 
+    /// A count's ways to draw, in the order tried: under its word while it shrinks a step at
+    /// most, then alone.
+    private static let countFits = shrinkSteps.prefix(2)
+        .map { CountFit(isLabeled: true, scale: $0) }
+        + shrinkSteps.map { CountFit(isLabeled: false, scale: $0) }
+
+    private struct CountFit: Hashable {
+        let isLabeled: Bool
+        let scale: CGFloat
+    }
+
     /// Between two figures side by side, words under them.
     private static let figureGap: CGFloat = 28
     /// Between one figure's word and the next figure's number, words beside: plainly wider than
@@ -42,10 +55,15 @@ struct WatchMiddle: View {
     /// Between the digits, cut to their own height (`ppWatchDigits`), and the words over or
     /// under them.
     private static let wordGap: CGFloat = 5
+    /// Between a count's word over it, "Rest", and its digits, both cut to their own height:
+    /// the least room between two lines' ink, 6, and 1.5 for a round digit's top and a round
+    /// letter's foot, "S", which pass the cap height and the baseline.
+    private static let labelGap: CGFloat = 7.5
 
     var body: some View {
         Group {
-            if case let .figures(figures) = middle {
+            switch middle {
+            case let .figures(figures):
                 ViewThatFits {
                     ForEach(Self.fits, id: \.self) { fit in
                         if fit.isBeside {
@@ -55,14 +73,48 @@ struct WatchMiddle: View {
                         }
                     }
                 }
-            } else {
+            case let .count(label, time):
+                // Its word over it while the count shrinks a step at most; with less room,
+                // the count alone, as large as fits.
+                ViewThatFits {
+                    ForEach(Self.countFits, id: \.self) { fit in
+                        if fit.isLabeled {
+                            labeled(label, time, scale: fit.scale)
+                        } else {
+                            count(time, scale: fit.scale)
+                                .accessibilityLabel(Text(verbatim: "\(label), \(time)"))
+                        }
+                    }
+                }
+            case let .timed(time):
                 ShrunkToFit { scale in
-                    others(scale: scale)
+                    count(time, scale: scale)
+                }
+            case let .allLogged(count, detail):
+                // Fitted high only, so its words are measured at the page's width: fitted
+                // across too, they were measured with no width, two lines' height on one, and
+                // the count sat high.
+                ShrunkToFit(in: .vertical) { scale in
+                    VStack(alignment: .leading, spacing: Self.wordGap) {
+                        big(count, scale: scale)
+                        wrapping(detail)
+                    }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .watchAnimation(WatchMotion.change, value: isQuiet)
+    }
+
+    /// A count under its word, "Rest" or "Start in".
+    private func labeled(_ label: String, _ time: String, scale: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: Self.labelGap) {
+            small(label)
+                // Cut to its letters' height, as the digits are: the caption over it is as far
+                // from its ink as from the figures' on a set.
+                .ppWatchDigits(.unit)
+            count(time, scale: scale)
+        }
     }
 
     /// Each number with its word after it, on the number's baseline; a two-line word's second
@@ -89,25 +141,6 @@ struct WatchMiddle: View {
                     big(figure.number, scale: scale)
                     small(figure.unit)
                 }
-            }
-        }
-    }
-
-    @ViewBuilder private func others(scale: CGFloat) -> some View {
-        switch middle {
-        case let .figures(figures):
-            under(figures, scale: scale)
-        case let .count(label, time):
-            VStack(alignment: .leading, spacing: Self.wordGap) {
-                small(label)
-                count(time, scale: scale)
-            }
-        case let .timed(time):
-            count(time, scale: scale)
-        case let .allLogged(count, detail):
-            VStack(alignment: .leading, spacing: Self.wordGap) {
-                big(count, scale: scale)
-                wrapping(detail)
             }
         }
     }
@@ -139,14 +172,14 @@ struct WatchMiddle: View {
 
     /// Words under a figure that may run longer than it, "sets done in 08:03": on two lines
     /// where one is too narrow, cut short only past two, and never what shrinks the figure to
-    /// fit across.
+    /// fit across, only to fit high.
     private func wrapping(_ text: String) -> some View {
         Text(text)
             .ppWatchFont(.unit)
             .foregroundStyle(Color.pp(.textSecondary))
             .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -156,12 +189,22 @@ private let shrinkSteps: [CGFloat] = [1, 0.92, 0.84, 0.76, 0.68, 0.6]
 /// `content` drawn at the largest of a few steps down from its full size that fits the room it
 /// is given, wide and high, so figures side by side shrink by the same, and a page whose words
 /// take two lines on a small screen keeps its key in place; past the last step, each text
-/// shrinks on its own (`minimumScaleFactor`) rather than be cut short.
+/// shrinks on its own (`minimumScaleFactor`) rather than be cut short. Fitted in `axes`; in
+/// one, the other's room is given as it is, so words that wrap are measured at their width.
 struct ShrunkToFit<Content: View>: View {
-    @ViewBuilder let content: (CGFloat) -> Content
+    let axes: Axis.Set
+    let content: (CGFloat) -> Content
+
+    init(
+        in axes: Axis.Set = [.horizontal, .vertical],
+        @ViewBuilder content: @escaping (CGFloat) -> Content,
+    ) {
+        self.axes = axes
+        self.content = content
+    }
 
     var body: some View {
-        ViewThatFits {
+        ViewThatFits(in: axes) {
             ForEach(shrinkSteps, id: \.self) { scale in
                 content(scale)
             }

@@ -8,12 +8,19 @@ enum WatchPage {
     static let sideInset: CGFloat = 20
     /// From the screen's top to a page's first line.
     static let topInset: CGFloat = 30
+    /// The least room between a page's top group, its middle, and its key (`WatchScreen`).
+    static let leastGap: CGFloat = 4
+    /// The least room between the set page's figures or count and the key under them, their
+    /// digits cut to their own height (`ppWatchDigits`): 8 between the ink, and 1 for a round
+    /// digit's foot, which dips under the baseline.
+    static let keyClearance: CGFloat = 9
     /// From the screen's bottom to the foot of a scrolled list's clear band, above the page
     /// dots.
     static let listFoot: CGFloat = 22
     /// A page's key on a screen whose corners have `cornerRadius`: as wide as the page's words,
     /// `sideInset` from the screen's sides and as far from its bottom where its corners follow
-    /// the screen's, else just above the page dots (the lowest 8 points), as on the 40 mm SE.
+    /// the screen's, else just clear of the page dots (`WatchKeyGeometry.aboveDots`), as on the
+    /// 40 mm SE.
     static func key(cornerRadius: CGFloat) -> WatchKeyGeometry {
         WatchKeyGeometry(cornerRadius: cornerRadius, inset: sideInset)
     }
@@ -152,10 +159,10 @@ struct WatchScreen<Top: View, Middle: View, Keys: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 top
                     .padding(.horizontal, WatchPage.sideInset)
-                Spacer(minLength: 4)
+                Spacer(minLength: WatchPage.leastGap)
                 middle
                     .padding(.horizontal, WatchPage.sideInset)
-                Spacer(minLength: 4)
+                Spacer(minLength: WatchPage.leastGap)
                 keys
                     .padding(.horizontal, key.inset)
                     .padding(.bottom, key.bottomInset)

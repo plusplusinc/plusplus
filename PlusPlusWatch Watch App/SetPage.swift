@@ -41,6 +41,7 @@ struct SetPage: View {
             }
         } middle: {
             WatchMiddle(middle: middle, isQuiet: face.isQuiet, countLeft: face.countLeft)
+                .padding(.bottom, keyClearance)
                 .watchSwap(on: MiddleKind(face.middle))
                 .overlay(alignment: Self.underAlignment) { heartRateUnder }
                 .watchPart(.figures)
@@ -142,6 +143,17 @@ struct SetPage: View {
         horizontal: .trailing,
         vertical: .firstTextBaseline,
     )
+
+    /// Room under the middle, over the page's least gap, so its figures or count stand at least
+    /// `WatchPage.keyClearance` off the key; none under all logged's words, whose line's foot
+    /// already sits below their ink.
+    private var keyClearance: CGFloat {
+        if case .allLogged = face.middle {
+            0
+        } else {
+            WatchPage.keyClearance - WatchPage.leastGap
+        }
+    }
 
     private var middle: WatchFace.Middle {
         #if DEBUG
