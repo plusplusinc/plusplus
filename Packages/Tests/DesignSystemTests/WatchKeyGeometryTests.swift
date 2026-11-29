@@ -25,7 +25,8 @@ struct WatchKeyGeometryTests {
         #expect(key.height == 44)
         #expect(key.bottomRadius == WatchKeyGeometry.topRadius)
         #expect(key.inset == 20)
-        #expect(key.bottomInset == 8)
+        // Clear of the page dots, the lowest 8 points, by 2.
+        #expect(key.bottomInset == 10)
     }
 
     @Test("Corners just wider than the top's are followed, from as far below as beside")
