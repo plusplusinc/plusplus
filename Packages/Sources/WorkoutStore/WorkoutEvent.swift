@@ -1,0 +1,73 @@
+import Foundation
+
+/// Something that happens to a workout on this device: Start, a tap here or on the other
+/// device, the screen coming to rest on a set, time passing, an edit to the plan. Every change
+/// to a workout in progress is one, through `LiveWorkout.handling(_:at:)`.
+///
+/// The taps are `WorkoutAction`, the link's vocabulary, which the other device replays at the
+/// sender's date. The rest stay local: replayed on the other device, an arrival or time passing
+/// would begin a count from that device's state, so what crosses the wire is their result
+/// (`.beginCount`, `.log`). Start and an edit cross as the plan, never as an action.
+///
+/// From each situation (`WorkoutSituation`), read before and after at the event's moment:
+///
+/// - `comingUp`: `arrived` or `startLanded` leads to `countingIn`, or to `doing` on a timed set
+///   out of a rest over within `missedBy` with none due. `timePassed` begins the count only out
+///   of a rest over (`comingUp` covers a rest's end not yet noticed); with no rest before the
+///   set, it changes nothing.
+/// - `countingIn`: its end leads to `doing` by the clock alone; nothing is stored.
+/// - `doing`: `did(.log(current))` leads to `resting`, `comingUp`, `doing` (the same exercise's
+///   next set, none due), or `allLogged`; on a timed set, `timePassed` at or past its end does
+///   the same at its full time, and `did(.extendCount)` lengthens it.
+/// - `resting`: `did(.extendRest)` lengthens it, `did(.skipRest)` ends it `skipHold` after the
+///   tap, and `timePassed` past its leave leads to the next set's situation.
+/// - `allLogged`, `nothingToDo`: `edited` with a set added leads back to that set, `resting`
+///   included where the last logged set's rest has not run out.
+/// - Any in progress: `did(.log)` logs any set not yet logged, in any situation; "Start in"
+///   taking no log is the key's (`WorkoutPhase.takesLog`), not this rule's. `did(.beginCount)`
+///   adopts a count for the current set when none earlier is held. `did(.pause)` and
+///   `did(.resume)` keep the situation. `edited` drops only a count whose set's measure flipped;
+///   the count due after it is begun by the screen. `did(.finish)` and `did(.discard)` lead to
+///   `notStarted`; `start` changes nothing.
+///
+/// No event settles time first, so the phone and the Watch's replay of the same action store
+/// the same thing.
+public enum WorkoutEvent: Equatable, Sendable {
+    /// Start on the workout: the session builds the workout session.
+    case start(Workout.ID)
+    /// A tap, here or on the other device: the facts both devices replay.
+    case did(WorkoutAction)
+    /// The screen has come to rest on the current set (`LiveWorkout.beginningCount(at:)`).
+    case arrived
+    /// Start has landed on the first set (`LiveWorkout.landingStart(at:)`).
+    case startLanded
+    /// The clock reached, or passed, a deadline (`LiveWorkout.settlingTime(at:)`).
+    case timePassed
+    /// The open workout changed under the run.
+    case edited(Workout)
+}
+
+extension LiveWorkout {
+    /// The workout after `event` at `now`; nil once discarded. Unchanged where the event no
+    /// longer applies. A workout already ended is the session's to refuse: it holds none.
+    public func handling(_ event: WorkoutEvent, at now: Date) -> LiveWorkout? {
+        var handled = self
+        switch event {
+        case .start:
+            return self
+        case let .did(action):
+            guard let applied = applying(action, at: now) else { return nil }
+            handled.workoutSession = applied
+        case .arrived:
+            handled.workoutSession = beginningCount(at: now)
+        case .startLanded:
+            handled.workoutSession = landingStart(at: now)
+        case .timePassed:
+            handled.workoutSession = settlingTime(at: now)
+        case let .edited(edited):
+            handled.workoutSession = droppingCount(for: edited)
+            handled.workout = edited
+        }
+        return handled
+    }
+}

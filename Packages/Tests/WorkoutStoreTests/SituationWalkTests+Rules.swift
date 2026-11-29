@@ -1,0 +1,171 @@
+import Foundation
+@testable import WorkoutStore
+
+/// What the walk checks each transition against: the table, the phase a screen opens on, and
+/// the invariants.
+extension SituationWalkTests.Walk {
+    typealias Kind = SituationWalkTests.Kind
+
+    /// 6. What holds of every result.
+    static func checkInvariants(_ step: SituationWalkTests.Transition, fail: (String) -> Void) {
+        let (live, after, now) = (step.before, step.after, step.now)
+        let situation = after.situation(at: now)
+        let session = after.workoutSession
+        if case let .resting(rest) = situation, rest.next != after.currentSet {
+            fail("rests toward a set not current")
+        }
+        if session.isInProgress, (situation == .allLogged) != after.isDone {
+            fail("all logged is not done")
+        }
+        let grown = session.sets.count - live.workoutSession.sets.count
+        if grown < 0 || grown > 1 {
+            fail("logged \(grown) sets")
+        }
+        if Set(session.sets.map(\.planned)).count != session.sets.count {
+            fail("a set logged twice")
+        }
+        // An edit leaves a count for a set no longer current stored, unread, until the next
+        // arrival clears it.
+        if !step.isEdited, !isEdit(step.event), session.isInProgress, let count = session.count,
+           count.set != after.currentSet
+        {
+            fail("a count kept for a set not current")
+        }
+        if !session.sets.isEmpty, session.isInProgress, session.clock(at: now) < 0 {
+            fail("the clock reads below zero after a log")
+        }
+        // In a pause, time passing settles only what was due as it began: a count run out, or
+        // a rest over and its next count. Later in the pause, it changes nothing more.
+        if live.workoutSession.isPaused, step.event == .timePassed,
+           after.handling(.timePassed, at: now.addingTimeInterval(40)) != after
+        {
+            fail("time passed in a pause")
+        }
+        // Of the workout before alone: once a moment, with Start, which every state is given.
+        if isStart(step.event), let skipped = live.rest(), let tap = skipped.skippedAt {
+            for again in [WorkoutAction.extendRest(by: 15), .skipRest]
+                where live.applying(again, at: now) != live.workoutSession
+            {
+                fail("\(again) changed a skipped rest")
+            }
+            let clock = live.workoutSession.clock(at: now)
+            if skipped.shownLeft(atClock: clock) != skipped.shownLeft(atClock: clock + 5) {
+                fail("a skipped rest's time moved")
+            }
+            if skipped.leaveClock > tap + LiveWorkout.skipHold {
+                fail("a skipped rest leaves late")
+            }
+        }
+    }
+
+    /// Whether two results store the same, a logged set's fresh id aside: each log makes one.
+    static func isSame(_ one: WorkoutSession?, _ other: WorkoutSession?) -> Bool {
+        guard var one, var other else { return one == nil && other == nil }
+        let sameSets = one.sets.count == other.sets.count
+            && zip(one.sets, other.sets).allSatisfy { first, second in
+                first.planned == second.planned && first.target == second.target
+                    && first.loggedAt == second.loggedAt
+                    && first.clockWhenLogged == second.clockWhenLogged
+                    && first.timeAdded == second.timeAdded
+                    && first.restAdjustment == second.restAdjustment
+                    && first.restSkippedAt == second.restSkippedAt
+            }
+        one.sets = []
+        other.sets = []
+        return sameSets && one == other
+    }
+
+    static func isStart(_ event: WorkoutEvent) -> Bool {
+        if case .start = event {
+            return true
+        }
+        return false
+    }
+
+    static func isEdit(_ event: WorkoutEvent) -> Bool {
+        if case .edited = event {
+            return true
+        }
+        return false
+    }
+
+    /// The cases `event` may lead to from `before`, as `WorkoutEvent`'s doc comment says.
+    static func allowed(
+        from before: Kind,
+        by event: WorkoutEvent,
+        in live: LiveWorkout,
+    ) -> Set<Kind> {
+        let next: Set<Kind> = [.resting, .comingUp, .doing, .countingIn, .allLogged]
+        guard before != .notStarted else { return [.notStarted] }
+        switch event {
+        case .start, .did(.skipRest), .did(.extendRest), .did(.extendCount), .did(.pause),
+             .did(.resume):
+            return [before]
+        case .arrived, .startLanded:
+            return before == .comingUp ? [.countingIn, .doing] : [before]
+        case .timePassed:
+            switch before {
+            case .comingUp where live.rest() != nil: return [.countingIn, .doing]
+            case .doing: return next
+            default: return [before]
+            }
+        case let .did(.beginCount(count)):
+            // Of two counts for the set, the earlier start wins: one begun now ends a "Start in".
+            let begins = [.comingUp, .countingIn].contains(before) && count.set == live.currentSet
+            return begins ? [.doing, .countingIn] : [before]
+        case let .did(.log(set)):
+            let isLogged = live.workoutSession.sets.contains { $0.planned == set }
+            return isLogged ? [before] : next.subtracting([.countingIn])
+        case .did(.finish), .did(.discard):
+            return [.notStarted]
+        case .edited:
+            return next.union([.nothingToDo])
+        }
+    }
+
+    /// The phase a screen opening on `live` takes, by its situation at `now`.
+    static func phase(
+        of live: LiveWorkout?,
+        _ situation: WorkoutSituation,
+        at now: Date,
+    ) -> WorkoutPhase {
+        guard let live else { return .idle }
+        switch situation {
+        case .notStarted: return .idle
+        case let .resting(rest):
+            let step = live.hiding([rest.after]).step(logging: rest.after)
+            guard live.rests(after: rest.after, leadingTo: step) else {
+                return .atRest(on: live.countStage(at: now))
+            }
+            var isBack = false
+            if case let .nextExercise(_, way) = step {
+                isBack = way.isBack
+            }
+            return .resting(.init(
+                set: rest.after,
+                isBack: isBack,
+                isWithinExercise: step == .nextSet,
+                beat: .settled,
+            ))
+        case .countingIn: return .timing(.startIn)
+        case .doing(_, .some): return .timing(.counting)
+        case .doing(_, nil), .comingUp, .allLogged, .nothingToDo: return .running
+        }
+    }
+
+    /// Whether the same event again at the same moment changes nothing more: all but the
+    /// extends, which add, and those that end the workout or change its plan. A landing on a
+    /// workout holding a count for a set no longer current, as after its rows were all
+    /// deleted mid-"Start in", first clears the count and lands only the next time
+    /// (`landingStart(at:)`).
+    static func isIdempotent(_ event: WorkoutEvent, on live: LiveWorkout) -> Bool {
+        switch event {
+        case .did(.extendRest), .did(.extendCount), .did(.finish), .did(.discard), .edited:
+            false
+        case .startLanded:
+            live.workoutSession.count == nil || live.setCount != nil
+        default:
+            true
+        }
+    }
+}
