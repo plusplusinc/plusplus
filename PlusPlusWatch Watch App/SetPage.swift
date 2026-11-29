@@ -28,7 +28,7 @@ struct SetPage: View {
     @State private var countLabeled = false
 
     var body: some View {
-        WatchScreen(clipsUnderClock: true) {
+        WatchScreen(clipsUnderClock: true, keyGap: keyGap) {
             VStack(alignment: .leading, spacing: 0) {
                 header
                     .watchShift(cameBy: face.cameBy, leavesBy: face.leavesBy)
@@ -44,7 +44,6 @@ struct SetPage: View {
             }
         } middle: {
             WatchMiddle(middle: middle, isQuiet: face.isQuiet, countLeft: face.countLeft)
-                .padding(.bottom, keyClearance)
                 .onPreferenceChange(CountLabeled.self) { countLabeled = $0 }
                 .watchSwap(on: MiddleKind(face.middle))
                 .overlay(alignment: Self.underAlignment) { heartRateUnder }
@@ -144,14 +143,14 @@ struct SetPage: View {
         vertical: .firstTextBaseline,
     )
 
-    /// Room under the middle, over the page's least gap, so its figures or count stand at least
-    /// `WatchPage.keyClearance` off the key; none under all logged's words, whose line's foot
-    /// already sits below their ink.
-    private var keyClearance: CGFloat {
+    /// The least room between the middle and the key: `WatchPage.keyClearance` under figures or
+    /// a count; the page's least gap under all logged's words, whose line's foot already sits
+    /// below their ink.
+    private var keyGap: CGFloat {
         if case .allLogged = face.middle {
-            0
+            WatchPage.leastGap
         } else {
-            WatchPage.keyClearance - WatchPage.leastGap
+            WatchPage.keyClearance
         }
     }
 

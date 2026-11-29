@@ -150,6 +150,9 @@ private struct ScreenCorners: ViewModifier {
 /// than cross the clock.
 struct WatchScreen<Top: View, Middle: View, Keys: View>: View {
     var clipsUnderClock = false
+    /// The least room between the middle and the keys; with room to spare the middle is
+    /// centered all the same.
+    var keyGap = WatchPage.leastGap
     @ViewBuilder let top: Top
     @ViewBuilder let middle: Middle
     @ViewBuilder let keys: Keys
@@ -162,7 +165,7 @@ struct WatchScreen<Top: View, Middle: View, Keys: View>: View {
                 Spacer(minLength: WatchPage.leastGap)
                 middle
                     .padding(.horizontal, WatchPage.sideInset)
-                Spacer(minLength: WatchPage.leastGap)
+                Spacer(minLength: keyGap)
                 keys
                     .padding(.horizontal, key.inset)
                     .padding(.bottom, key.bottomInset)

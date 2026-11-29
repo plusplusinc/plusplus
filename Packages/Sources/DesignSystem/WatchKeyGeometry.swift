@@ -17,20 +17,22 @@ public struct WatchKeyGeometry: Equatable, Sendable {
     /// centers; where the screen's corners are too tight to follow (`bottomRadius` no larger
     /// than `topRadius`, the 40 mm SE), `aboveDots`, leaving the page's middle the room.
     public let bottomInset: CGFloat
+    /// The page dots' room, the screen's lowest 8 points.
+    public static let pageDots: CGFloat = 8
     /// From the screen's bottom to a key that does not follow its corners: clear of the page
-    /// dots, the lowest 8 points, by 2.
-    public static let aboveDots: CGFloat = 10
+    /// dots by 2.
+    public static let aboveDots: CGFloat = pageDots + 2
     /// The radius of the key's bottom outer corners: the screen's, less the key's inset, so the
     /// two curves share their centers; never under `topRadius`, so a small screen's key is not
     /// pinched at the foot.
     public let bottomRadius: CGFloat
 
     /// The key on a screen whose corners have `cornerRadius`, `inset` from its sides and bottom.
-    /// Its height is the boards' 56 where the corners leave room above `leastRoom` and comes
-    /// down toward 44 where they do not, as the round key's did.
-    public init(cornerRadius: CGFloat, inset: CGFloat, leastRoom: CGFloat = 8) {
+    /// Its height is the boards' 56 where the corners leave room above the page dots
+    /// (`pageDots`) and comes down toward 44 where they do not, as the round key's did.
+    public init(cornerRadius: CGFloat, inset: CGFloat) {
         height = min(
-            max(2 * (cornerRadius - leastRoom), Self.heights.lowerBound),
+            max(2 * (cornerRadius - Self.pageDots), Self.heights.lowerBound),
             Self.heights.upperBound,
         )
         self.inset = inset
