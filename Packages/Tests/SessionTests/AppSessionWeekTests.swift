@@ -1,4 +1,5 @@
 import Foundation
+import Health
 import SwiftData
 import Testing
 @testable import Session
@@ -16,7 +17,11 @@ struct AppSessionWeekTests {
         exercises: Exercise.builtIn(id: "push-up")
             .map { [WorkoutExercise(exercise: $0, weightUnit: .pounds)] } ?? [],
     )
-    private let pull = Workout(name: "Pull")
+    private let pull = Workout(
+        name: "Pull",
+        exercises: Exercise.builtIn(id: "push-up")
+            .map { [WorkoutExercise(exercise: $0, weightUnit: .pounds)] } ?? [],
+    )
 
     init() async throws {
         container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
@@ -83,6 +88,76 @@ struct AppSessionWeekTests {
         session.setWeekPlan(WeekPlan(trainingDays: [2], order: [cleared.id, push.id]))
         await session.refreshRecent(weightUnit: .pounds)
         #expect(session.weekPlan.order == [push.id])
+    }
+
+    /// Launched on a Wednesday onto Push, the latest edited, with Pull up from Thursday; then
+    /// the next day, after `touch`.
+    private func newDayAfterLaunch(touch: (AppSession) -> Void) async throws -> AppSession {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let wednesday = try #require(calendar.date(from: DateComponents(
+            year: 2026, month: 11, day: 25, hour: 9,
+        )))
+        try await relaunch().save(push, at: Date(timeIntervalSinceReferenceDate: 2))
+        var plan = WeekPlan(trainingDays: [5], order: [pull.id])
+        plan.markStart(at: wednesday)
+        try await relaunch().save(plan)
+        let launch = try await relaunch().launch(
+            weightUnit: .pounds, now: wednesday, calendar: calendar,
+        )
+        #expect(launch.workout?.id == push.id)
+        let session = AppSession(
+            launch: launch,
+            today: wednesday,
+            weekPlan: plan,
+            store: relaunch(),
+            namer: .muscleGroupsOnly,
+            health: HealthSaving(client: .unavailable),
+        )
+        touch(session)
+        session.now = { wednesday.addingTimeInterval(86400) }
+        await session.newDay(weightUnit: .pounds, calendar: calendar)
+        return session
+    }
+
+    @Test("At a new day, the workout launch opened, untouched, gives way to the one now up")
+    func newDayRepicks() async throws {
+        let session = try await newDayAfterLaunch { _ in }
+        #expect(session.current.id == pull.id)
+        #expect(session.screen == .workout)
+    }
+
+    @Test("Start on the workout a new day opened still brings up the Watch app")
+    func newDayStartsOnWatch() async throws {
+        let session = try await newDayAfterLaunch { _ in }
+        let fake = PhoneLinkTests.FakeMirror()
+        let link = try PhoneLink(
+            session: session,
+            mirror: fake.mirror,
+            defaults: #require(UserDefaults(suiteName: "AppSessionWeekTests.\(UUID())")),
+        )
+        session.start(on: pull.id)
+        #expect(session.workoutSession?.workoutID == pull.id)
+        #expect(await eventually { fake.opened.withLock { $0 } == 1 })
+        _ = link
+    }
+
+    @Test("At a new day, a workout edited since launch stays")
+    func newDayKeepsEdited() async throws {
+        let session = try await newDayAfterLaunch { session in
+            var edited = session.current
+            edited.name = "Push day"
+            session.save(edited)
+        }
+        #expect(session.current.id == push.id)
+    }
+
+    @Test("At a new day, a workout started since launch stays")
+    func newDayKeepsStarted() async throws {
+        let session = try await newDayAfterLaunch { session in
+            session.start(on: session.current.id)
+        }
+        #expect(session.current.id == push.id)
     }
 
     @Test("The workout up shows its line once the log is read, and none after its finish")

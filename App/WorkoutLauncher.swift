@@ -69,13 +69,13 @@ struct WorkoutLauncher: View {
                     session.finishThroughDrawer()
                 } else {
                     session.catchUpHealth()
-                    session.newDay()
+                    Task { await session.newDay(weightUnit: WeightUnit(region: locale)) }
                 }
             }
             .onReceive(
                 NotificationCenter.default
                     .publisher(for: UIApplication.significantTimeChangeNotification),
-            ) { _ in session.newDay() }
+            ) { _ in Task { await session.newDay(weightUnit: WeightUnit(region: locale)) } }
         } else {
             Color.pp(.background)
                 .ignoresSafeArea()
@@ -83,6 +83,7 @@ struct WorkoutLauncher: View {
                     let launch = await launch()
                     let session = await AppSession(
                         launch: launch,
+                        today: now(),
                         weekPlan: weekPlan(),
                         exercises: exercises(),
                         store: store,

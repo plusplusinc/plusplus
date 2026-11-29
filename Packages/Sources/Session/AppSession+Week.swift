@@ -11,9 +11,27 @@ extension AppSession {
     }
 
     /// Draws again what reads today, at a new day or back from the background: what is up, its
-    /// line, and Week's ringed day. Setting `now` again tells what observes it.
-    public func newDay() {
+    /// line, and Week's ringed day. Setting `now` again tells what observes it. On a day after
+    /// the one launch opened its workout, while that workout shows untouched (`launchPick`),
+    /// opens what a launch would open now, if that is another workout.
+    public func newDay(weightUnit: WeightUnit, calendar: Calendar = .current) async {
         now = now
+        guard let pick = launchPick, let store, pick.id == current.id,
+              !calendar.isDate(pick.day, inSameDayAs: now())
+        else { return }
+        let launch: Store.Launch
+        do {
+            launch = try await store.launch(weightUnit: weightUnit, now: now(), calendar: calendar)
+        } catch {
+            Logger.session.error("The workout up didn't load at a new day: \(error)")
+            return
+        }
+        // Checked again after the read: a tap meanwhile keeps what it touched.
+        guard case let .workout(next) = launch, launchPick?.id == current.id,
+              next.id != current.id, screen == .workout, workoutSession == nil, !isSwitching
+        else { return }
+        show(next, on: .workout)
+        launchPick = (next.id, now())
     }
 
     /// Changes the week plan, started now if this gives it its first day and workout, shown at
