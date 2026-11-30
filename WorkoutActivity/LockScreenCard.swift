@@ -16,6 +16,7 @@ struct LockScreenCard: View {
     /// In the long-pressed island: no "++" and no workout's time, which stand beside the
     /// camera there.
     var inIsland = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 36
     @ScaledMetric(relativeTo: .body) private var markLift: CGFloat = 0.66
 
@@ -126,6 +127,12 @@ struct LockScreenCard: View {
                 }
             }
             .smallText()
+            // As "Start in" ends it leaves upward and what's next comes up under it, together,
+            // as a counter turns; a crossfade left both half there in one place. With Reduce
+            // Motion, the fade.
+            .id(state.startInEnd == nil)
+            .transition(reduceMotion ? .opacity : .push(from: .bottom))
+            .animation(.snappy, value: state.startInEnd == nil)
             // Ahead of the spacer, so a name cut to fit takes all the room the numbers leave.
             .layoutPriority(0.5)
         }
