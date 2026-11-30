@@ -8,17 +8,18 @@ extension View {
     /// and each build reaches the container as a preference: rows built three times in one frame
     /// log "Bound preference SwipeActionsValuesPreferenceKey tried to update multiple times per
     /// frame" for each row, as an add or a drop did with them. Here SwiftUI usually compares them
-    /// with the last and builds them again only when `title` or `value` changed; not always, so
-    /// what keeps a row's first layout from logging it is that nothing in that frame runs its
-    /// body a third time (`Rail`'s node measures, the workout screen's title).
+    /// with the last and builds them again only when `title`, `value`, or `isOn` changed; not
+    /// always, so what keeps a row's first layout from logging it is that nothing in that frame
+    /// runs its body a third time (`Rail`'s node measures, the workout screen's title).
     ///
     /// So `action` is the one from the last build, not the latest: it should act only on `value`
     /// and on state it reaches through storage (`@State`, an observed object), never on a `let`
     /// or an `@Environment` value of the view that made it, which may be an earlier copy's.
     ///
-    /// Not `isOn`, the row has no action, so VoiceOver offers none: a disabled row's swipe
-    /// doesn't open, but its button stays among the row's actions. The modifier stays on either
-    /// way, so the row keeps its identity as it turns on and off.
+    /// While `isOn` is false the row has no action, so VoiceOver offers none: disabling a row
+    /// stops its swipe opening but leaves the button among its actions. Off, the row still slides
+    /// aside to nothing, so a caller turning it off also disables the row. The modifier stays on
+    /// either way, so the row keeps its identity as it turns on and off.
     public func rowSwipe<Value: Equatable>(
         _ title: LocalizedStringKey,
         value: Value,
@@ -33,7 +34,7 @@ extension View {
 struct RowSwipe<Value: Equatable>: ViewModifier, Equatable {
     let title: LocalizedStringKey
     let value: Value
-    var isOn = true
+    let isOn: Bool
     let action: (Value) -> Void
 
     static func == (lhs: Self, rhs: Self) -> Bool {
