@@ -13,8 +13,9 @@ public struct WatchFace: Equatable, Sendable {
         case quiet
     }
 
-    /// One bar: a set logged (purple), the one up (green), or one to do (gray).
-    public enum Bar: Equatable, Sendable {
+    /// One bar: a set logged (purple), the one up (green), or one to do (gray). Coded by name,
+    /// as the Live Activity's state carries it to the widget extension.
+    public enum Bar: String, Codable, Equatable, Sendable {
         case done
         case current
         case toDo
@@ -276,7 +277,7 @@ extension LiveWorkout {
     }
 
     /// The row's bars: each set's sides purple once logged, `current` green, the rest gray.
-    private func bars(of id: WorkoutExercise.ID, upTo current: PlannedSet?) -> [[WatchFace.Bar]] {
+    func bars(of id: WorkoutExercise.ID, upTo current: PlannedSet?) -> [[WatchFace.Bar]] {
         guard let item = workout.exercises.first(where: { $0.id == id }) else { return [] }
         let logged = Set(workoutSession.sets.map(\.planned))
         return (1 ... max(1, item.plan.sets)).map { round in
@@ -304,7 +305,7 @@ extension LiveWorkout {
         return later < earlier ? .loop : .down
     }
 
-    private func row(of set: PlannedSet) -> WorkoutExercise? {
+    func row(of set: PlannedSet) -> WorkoutExercise? {
         workout.exercises.first { $0.id == set.row }
     }
 

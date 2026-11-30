@@ -86,12 +86,8 @@ extension WorkoutScreen {
         // the second side's words keep their room there: the line stacked on the second side
         // alone, and the equipment below jumped down a line between the two. With this side
         // logged: else the other led back to it, and a superset's member promised no rest.
-        if let side = set.side, let last = Side.allCases.last, side != last, let shown {
-            focus.after = afterText(
-                for: PlannedSet(row: set.row, round: set.round, side: last),
-                in: shown,
-                after: [set],
-            )?.text
+        if let last = set.lastSide, let shown {
+            focus.after = afterText(for: last, in: shown, after: [set])?.text
             focus.showsAfter = false
         }
         timedCaption(&focus, of: item)

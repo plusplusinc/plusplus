@@ -1,0 +1,23 @@
+// The Live Activity's widget extension, included from Base.xcconfig.
+//
+// The project's configurations apply to every target, so the extension's settings are keyed on
+// its target's name, as Base.xcconfig reads them; the rest of Base.xcconfig (Swift 6, the
+// deployment target, signing, versions) is the app's and applies to it unchanged.
+
+// The app shows a workout in progress as a Live Activity, which this extension draws.
+INFOPLIST_KEY_NSSupportsLiveActivities = $(SUPPORTS_LIVE_ACTIVITIES_$(TARGET_NAME))
+SUPPORTS_LIVE_ACTIVITIES_PlusPlus = YES
+
+SDKROOT_WorkoutActivityExtension = iphoneos
+SUPPORTED_PLATFORMS_WorkoutActivityExtension = iphoneos iphonesimulator
+BUNDLE_ID_SUFFIX_WorkoutActivityExtension = .WorkoutActivity
+// Only the extension point; the rest of its Info is generated.
+INFOPLIST_FILE_WorkoutActivityExtension = WorkoutActivity/Info.plist
+// Embedded in the phone app, so it is copied in, never installed on its own.
+SKIP_INSTALL = $(SKIP_INSTALL_$(TARGET_NAME))
+SKIP_INSTALL_WorkoutActivityExtension = YES
+
+// Xcode's template wrote this into project.pbxproj too; it is stated here so deleting it there,
+// in Xcode, changes nothing. The macOS run path does nothing for this target.
+LD_RUNPATH_SEARCH_PATHS[sdk=macosx*] = $(inherited) $(MACOS_RUNPATH_$(TARGET_NAME))
+MACOS_RUNPATH_WorkoutActivityExtension = @executable_path/../Frameworks @executable_path/../../../../Frameworks
