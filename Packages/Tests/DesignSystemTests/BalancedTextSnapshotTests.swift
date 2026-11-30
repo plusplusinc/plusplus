@@ -5,28 +5,20 @@ import DesignSystem
 import SwiftUI
 import Testing
 
-/// A bar's title in `BalancedLines`, at the room a workout's bar leaves it between End and the
-/// time: its lines about the same length once it wraps.
-@Suite("Balanced lines")
-struct BalancedLinesSnapshotTests {
+/// `BalancedText` as a bar's title, held to two lines in the room a workout's bar leaves it
+/// between End and the time: its lines about the same length once it wraps.
+@Suite("Balanced text")
+struct BalancedTextSnapshotTests {
     /// About the room between End and the time on an iPhone 17.
     private static let room: CGFloat = 180
 
     private func title(_ name: String) -> some View {
-        BalancedLines {
-            Text(name)
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
-                .multilineTextAlignment(.center)
-            Text(name)
-                .hidden()
-        }
-        .font(.ppInlineTitle)
-        .foregroundStyle(.pp(.textPrimary))
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(width: Self.room)
-        .padding(Spacing.sm)
-        .background(Color.pp(.background))
+        BalancedText(name, lineLimit: 2, minimumScaleFactor: 0.8)
+            .font(.ppInlineTitle)
+            .foregroundStyle(.pp(.textPrimary))
+            .frame(width: Self.room)
+            .padding(Spacing.sm)
+            .background(Color.pp(.background))
     }
 
     @Test("A name that fits stays on one line")

@@ -137,23 +137,16 @@ extension WorkoutScreen {
                 scrollPosition.scrollTo(edge: .top)
             }
         } label: {
-            // Gray only for New workout, as in the title.
             // A name too long for the room between End and the time wraps to a second line,
-            // centered, its two lines about the same length, and shrinks only if two lines are
-            // not enough.
-            BalancedLines {
-                Text(shownName ?? Self.defaultName)
-                    .foregroundStyle(.pp(shownName == nil ? .textSecondary : .textPrimary))
-                    .lineLimit(2)
-                    .minimumScaleFactor(Self.smallTitleShrink)
-                    .multilineTextAlignment(.center)
-                // The copy `BalancedLines` measures.
-                Text(shownName ?? Self.defaultName)
-                    .hidden()
-            }
+            // its two lines about the same length, and shrinks only if two are not enough.
+            BalancedText(
+                shownName ?? Self.defaultName,
+                lineLimit: 2,
+                minimumScaleFactor: Self.smallTitleShrink,
+            )
             .font(.ppInlineTitle)
-            // The bar offers one line's height; the name takes its own.
-            .fixedSize(horizontal: false, vertical: true)
+            // Gray only for New workout, as in the title.
+            .foregroundStyle(.pp(shownName == nil ? .textSecondary : .textPrimary))
         }
         .buttonStyle(.plain)
         // A heading, as the system's own bar title is.
