@@ -88,17 +88,57 @@ struct PhoneLinkTests {
         fake.watch.yield(.connected)
         let running = try #require(session.workoutSession)
         let set = try #require(LiveWorkout(workout: workout, workoutSession: running).currentSet)
+        let now = Date.now
         let actions = LinkMessage(session: running.id, body: .actions([
-            LinkAction(seq: 1, at: .now, action: .log(set)),
-            LinkAction(seq: 2, at: .now, action: .extendRest(by: 15)),
+            LinkAction(seq: 1, at: now, action: .log(set)),
+            LinkAction(seq: 2, at: now, action: .extendRest(by: 15)),
+            LinkAction(seq: 3, at: now.addingTimeInterval(1), action: .skipRest),
+            LinkAction(seq: 4, at: now.addingTimeInterval(2), action: .pause),
+            LinkAction(seq: 5, at: now.addingTimeInterval(3), action: .resume),
         ]))
         let data = try actions.encoded()
         fake.watch.yield(.received(data))
         fake.watch.yield(.received(data))
-        #expect(await eventually { fake.states().last?.watchSeq == 2 })
+        #expect(await eventually { fake.states().last?.watchSeq == 5 })
         let logged = try #require(session.workoutSession)
         #expect(logged.sets.count == 1)
         #expect(logged.sets.first?.restAdjustment == 15)
+        #expect(logged.sets.first?.restSkippedAt != nil)
+        #expect(logged.pauses.count == 1)
+        _ = link
+    }
+
+    @Test("A launch into a workout in progress asks the Watch for what it holds")
+    func helloOnLaunch() async throws {
+        let workout = WatchFixture.benchWorkout
+        let session = AppSession(workout: workout, store: nil, namer: .muscleGroupsOnly)
+        session.start(on: workout.id, at: .now)
+        let fake = FakeMirror()
+        let link = PhoneLink(session: session, mirror: fake.mirror, defaults: defaults)
+        let id = try #require(session.workoutSession?.id)
+        #expect(await eventually {
+            fake.sent.withLock { $0 }.contains { $0 == LinkMessage(session: id, body: .hello) }
+        })
+        _ = link
+    }
+
+    @Test("Coming to the front asks the Watch again for what it holds")
+    func helloOnComingForward() async throws {
+        let workout = WatchFixture.benchWorkout
+        let session = AppSession(workout: workout, store: nil, namer: .muscleGroupsOnly)
+        let fake = FakeMirror()
+        let link = PhoneLink(session: session, mirror: fake.mirror, defaults: defaults)
+        session.start(on: workout.id, at: .now)
+        fake.watch.yield(.connected)
+        let id = try #require(session.workoutSession?.id)
+        try fake.watch.yield(.received(LinkMessage(session: id, body: .hello).encoded()))
+        #expect(await eventually { !fake.states().isEmpty })
+        let answered = fake.sent.withLock { $0.count }
+
+        link.comeForward()
+        #expect(await eventually {
+            fake.sent.withLock { $0.dropFirst(answered) }.contains { $0.body == .hello }
+        })
         _ = link
     }
 

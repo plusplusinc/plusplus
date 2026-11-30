@@ -35,6 +35,9 @@ public struct WorkoutMirror: Sendable {
     /// Watch: takes back a workout session the system kept through a relaunch, and mirrors it
     /// again; false with none.
     public var recover: @Sendable () async -> Bool
+    /// Watch: hands the running workout session to the phone again, which reports `.connected`
+    /// once it took: the system brings up a phone app it ended, which a send alone does not.
+    public var remirror: @Sendable () async -> Void
     /// Sends to the other device; throws at once when the link is down.
     public var send: @Sendable (Data) async throws -> Void
     /// Watch: pauses the workout session, or runs it again, so the system's workout card and
@@ -49,6 +52,7 @@ public struct WorkoutMirror: Sendable {
         begin: @escaping @Sendable () async throws -> Void = { },
         end: @escaping @Sendable () async -> Void = { },
         recover: @escaping @Sendable () async -> Bool = { false },
+        remirror: @escaping @Sendable () async -> Void = { },
         pause: @escaping @Sendable () async -> Bool = { false },
         resume: @escaping @Sendable () async -> Bool = { false },
         send: @escaping @Sendable (Data) async throws -> Void,
@@ -58,6 +62,7 @@ public struct WorkoutMirror: Sendable {
         self.begin = begin
         self.end = end
         self.recover = recover
+        self.remirror = remirror
         self.pause = pause
         self.resume = resume
         self.send = send

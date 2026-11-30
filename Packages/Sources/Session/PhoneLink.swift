@@ -56,6 +56,18 @@ public final class PhoneLink {
                 self?.handle(event)
             }
         }
+        // A launch into a workout in progress asks the Watch for what it holds.
+        if running != nil {
+            sayHello()
+        }
+    }
+
+    /// The app came to the front: asks the Watch for what it holds, as what it sent while the
+    /// app was in the background may never have been applied.
+    public func comeForward() {
+        guard running != nil else { return }
+        isAnswered = false
+        sayHello()
     }
 
     // MARK: The phone's changes
