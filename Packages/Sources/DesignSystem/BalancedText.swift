@@ -25,8 +25,10 @@ public struct BalancedText: View {
                 .minimumScaleFactor(minimumScaleFactor)
                 .multilineTextAlignment(.center)
             // The copy the layout measures: a text held to its line limit keeps its height
-            // however narrow it gets, so only one without a limit shows where a line begins.
+            // however narrow it gets, so only one without a limit shows where a line begins. No
+            // limit set here, whatever one is set around this view.
             Text(string)
+                .lineLimit(nil)
                 .hidden()
         }
         // Its lines' own height, where a bar offers one line's.
