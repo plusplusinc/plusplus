@@ -89,24 +89,22 @@ struct LockScreenCard: View {
     }
 
     /// The large numbers, or the count, with what's next at the row's end on their baseline.
-    /// Short of room, what's next wraps to two lines first, then a unit with a side stacks,
-    /// "lb" over "/side", then both; then a name too long for the room left wraps to two lines
+    /// "next" is always its first line. Short of room, a unit with a side stacks, "lb" over
+    /// "/side"; then a name too long for the room left wraps to two lines
     /// and is cut with "…"; and where even its least room is too wide, at the largest text
     /// sizes, what's next is left out whole. The numbers keep their one size and are never cut.
     private func largeRow(size: CGFloat) -> some View {
         ViewThatFits(in: .horizontal) {
-            largeRow(size: size, stacksUnits: false, wraps: false)
-            largeRow(size: size, stacksUnits: false, wraps: true)
-            largeRow(size: size, stacksUnits: true, wraps: true)
-            largeRow(size: size, stacksUnits: true, wraps: true, nameRoom: nameRoom)
-            largeRow(size: size, stacksUnits: true, wraps: true, showsNext: false)
+            largeRow(size: size, stacksUnits: false)
+            largeRow(size: size, stacksUnits: true)
+            largeRow(size: size, stacksUnits: true, nameRoom: nameRoom)
+            largeRow(size: size, stacksUnits: true, showsNext: false)
         }
     }
 
     private func largeRow(
         size: CGFloat,
         stacksUnits: Bool,
-        wraps: Bool,
         nameRoom: CGFloat? = nil,
         showsNext: Bool = true,
     ) -> some View {
@@ -118,7 +116,7 @@ struct LockScreenCard: View {
                 StartInText(state: state)
                 // Not beside "Start in", where it would read as what starts in that time.
                 if showsNext, state.startInEnd == nil, let next = state.next {
-                    NextText(next: next, wraps: wraps, nameRoom: nameRoom)
+                    NextText(next: next, nameRoom: nameRoom)
                 }
             }
             .smallText()

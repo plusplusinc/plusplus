@@ -94,15 +94,14 @@ extension WorkoutActivityState {
     }
 }
 
-/// What's next, small: "next", dimmer, then what it names, brighter, so the two read apart with
-/// nothing between them; "last set" has no label. Where it `wraps`, "next" stands alone on the
-/// first line and what it names stays whole on the second. With `nameRoom`, short of room, the
+/// What's next, small: "next", dimmer, alone on the first line, and what it names, brighter,
+/// whole on the second, so the word is always in one place; "last set" has no label and is one
+/// line. With `nameRoom`, short of room, the
 /// name keeps at least that width, wrapping to two lines, then cut with "…". With a detail,
 /// always three lines: "next", the name, and the numbers, which stay whole while the name cuts
 /// to one line.
 struct NextText: View {
     let next: WorkoutActivityState.Next
-    let wraps: Bool
     var nameRoom: CGFloat?
 
     var body: some View {
@@ -120,13 +119,11 @@ struct NextText: View {
                         .lineLimit(1)
                         .fixedSize()
                 }
-            } else if let label, wraps || nameRoom != nil {
+            } else if let label {
                 VStack(alignment: .trailing, spacing: 2) {
                     label.lineLimit(1).fixedSize()
                     name(text, lines: 2)
                 }
-            } else if let label {
-                Text("\(label) \(text)").lineLimit(1).fixedSize()
             } else {
                 text.lineLimit(1).fixedSize()
             }
