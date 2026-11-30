@@ -15,28 +15,36 @@ extension View {
     /// So `action` is the one from the last build, not the latest: it should act only on `value`
     /// and on state it reaches through storage (`@State`, an observed object), never on a `let`
     /// or an `@Environment` value of the view that made it, which may be an earlier copy's.
+    ///
+    /// Not `isOn`, the row has no action, so VoiceOver offers none: a disabled row's swipe
+    /// doesn't open, but its button stays among the row's actions. The modifier stays on either
+    /// way, so the row keeps its identity as it turns on and off.
     public func rowSwipe<Value: Equatable>(
         _ title: LocalizedStringKey,
         value: Value,
+        isOn: Bool = true,
         action: @escaping (Value) -> Void,
     ) -> some View {
-        modifier(RowSwipe(title: title, value: value, action: action))
+        modifier(RowSwipe(title: title, value: value, isOn: isOn, action: action))
     }
 }
 
-/// `rowSwipe(_:value:action:)`'s actions, equal while what they show and act on is.
+/// `rowSwipe(_:value:isOn:action:)`'s actions, equal while what they show and act on is.
 struct RowSwipe<Value: Equatable>: ViewModifier, Equatable {
     let title: LocalizedStringKey
     let value: Value
+    var isOn = true
     let action: (Value) -> Void
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.title == rhs.title && lhs.value == rhs.value
+        lhs.title == rhs.title && lhs.value == rhs.value && lhs.isOn == rhs.isOn
     }
 
     func body(content: Content) -> some View {
         content.swipeActions(edge: .trailing) {
-            Button(title, role: .destructive) { action(value) }
+            if isOn {
+                Button(title, role: .destructive) { action(value) }
+            }
         }
     }
 }
