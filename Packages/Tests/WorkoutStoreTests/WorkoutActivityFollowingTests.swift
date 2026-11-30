@@ -40,10 +40,11 @@ extension WorkoutActivityTests {
         #expect(next.start == live.workoutSession.date(ofClock: begun.startClock))
         #expect(next.end.timeIntervalSince(next.start) == 60)
         // Another set of the same exercise has no "Start in": the count runs from the move.
-        #expect(state.nextStartInEnd == nil)
+        let rest = try #require(live.rest())
+        #expect(next.start == live.workoutSession.date(ofClock: rest.leaveClock))
     }
 
-    @Test("Resting before another exercise's timed set, \"Start in\" runs between the two")
+    @Test("Resting before another exercise's timed set, its count starts past \"Start in\"")
     func restIntoStartIn() throws {
         let (live, now) = try WatchFixture.run(Self.benchThenPlank(), sets: 1, then: 5)
         let state = try Self.state(live, at: now)
@@ -51,11 +52,10 @@ extension WorkoutActivityTests {
         let begun = try Self.begun(live)
         #expect(next.start == live.workoutSession.date(ofClock: begun.startClock))
         #expect(next.end.timeIntervalSince(next.start) == 45)
-        let startInEnd = try #require(state.nextStartInEnd)
-        #expect(next.start.timeIntervalSince(startInEnd) == LiveWorkout.startInHold)
         let rest = try #require(live.rest())
         let leave = live.workoutSession.date(ofClock: rest.leaveClock)
-        #expect(startInEnd.timeIntervalSince(leave) == Double(LiveWorkout.startIn))
+        #expect(next.start.timeIntervalSince(leave)
+            == Double(LiveWorkout.startIn) + LiveWorkout.startInHold)
     }
 
     @Test("+15 s moves what follows the rest on with it")
@@ -79,7 +79,6 @@ extension WorkoutActivityTests {
         let begun = try #require(live.timedSet)
         #expect(next.start == live.workoutSession.date(ofClock: begun.startClock))
         #expect(next.start.timeIntervalSince(now) < 10)
-        #expect(state.nextStartInEnd == next.start - LiveWorkout.startInHold)
     }
 
     @Test("Paused mid-rest before a timed set, nothing follows, since no date holds")
@@ -89,7 +88,6 @@ extension WorkoutActivityTests {
         let state = try Self.state(live, at: now + 30)
         #expect(state.isPaused)
         #expect(state.nextCount == nil)
-        #expect(state.nextStartInEnd == nil)
     }
 
     @Test("Past the rest, with the count not yet begun, it runs on the dates the rest carried")
@@ -101,13 +99,12 @@ extension WorkoutActivityTests {
         let after = try Self.state(live, at: past)
         #expect(!after.isResting)
         #expect(after.count == resting.nextCount)
-        #expect(after.startInEnd == resting.nextStartInEnd)
+        #expect(after.startInEnd == nil)
     }
 
     @Test("Resting before a reps set, nothing follows: its numbers are what the card shows")
     func restIntoReps() throws {
         let state = try Self.state(.resting)
         #expect(state.nextCount == nil)
-        #expect(state.nextStartInEnd == nil)
     }
 }

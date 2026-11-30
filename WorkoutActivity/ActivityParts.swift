@@ -17,16 +17,13 @@ enum Ink {
 extension WorkoutActivityState {
     /// The state as the card draws it: past a rest's end (the content's stale date, which the
     /// app sets to it), the set it names is up, its bar green, though the app is asleep and
-    /// can't say so; a timed set's count runs from its own dates, "Start in" before it, and any
-    /// other count is gone.
+    /// can't say so; a timed set's count runs from its own dates, and any other count is gone.
     func drawn(isStale: Bool) -> Self {
         guard isStale, isResting, !isPaused else { return self }
         var next = self
         next.isResting = false
         next.count = nextCount
-        next.startInEnd = nextStartInEnd
         next.nextCount = nil
-        next.nextStartInEnd = nil
         if let set = bars.firstIndex(where: { $0.contains(.toDo) }),
            let side = bars[set].firstIndex(of: .toDo)
         {
@@ -196,8 +193,7 @@ struct StartInText: View {
     let state: WorkoutActivityState
 
     var body: some View {
-        // Drawn once it has run out, as by a stale date reached late, it would read 0:00 for good.
-        if let end = state.startInEnd, state.heldStartIn != nil || end > .now {
+        if let end = state.startInEnd {
             HStack(spacing: 4) {
                 Text("Start in")
                 if let held = state.heldStartIn {

@@ -81,12 +81,11 @@ public struct WorkoutActivityState: Codable, Hashable, Sendable {
     /// "Start in"'s seconds left while paused.
     public var heldStartIn: Double?
     /// Resting before a timed set, the set's count as it will run once the rest moves on, with
-    /// no update from the app asleep: the card draws it from the rest's end (its stale date).
-    /// Nil otherwise, and while paused, when no date holds.
+    /// no update from the app asleep: the card draws it from the rest's end (its stale date),
+    /// reading its full length through any "Start in" before it. Nil otherwise, and while
+    /// paused, when no date holds. The "Start in" itself isn't carried: drawn once, by a stale
+    /// date the system reaches when it will, it would read 0:00 beside the set's count for good.
     public var nextCount: Count?
-    /// With `nextCount`, the moment the "Start in" before it reads 0:00; nil where none runs
-    /// before the set.
-    public var nextStartInEnd: Date?
     public var isPaused: Bool
     public var isResting: Bool
     public var isFinishing: Bool
@@ -133,11 +132,10 @@ extension LiveWorkout {
             // Its dates only give its length, so they are kept from the clock's start, which
             // leaves the state the same from one update to the next.
             var state = activitySet(set, locale: locale)
-            // Out of a rest that just moved on, the count runs as the screen will begin it, from
-            // the rest's move: the same dates the card drew from the rest's stale date.
+            // Out of a rest that just moved on, as the app wakes in the background, the count
+            // runs as the screen will begin it: the dates the card drew from the rest's end.
             if let rest = rest(), let following = activityFollowing(rest) {
-                state.count = following.count
-                state.startInEnd = following.startInEnd
+                state.count = following
             } else if let length = timedLength(of: set) {
                 state.count = activityCount(.timedSet, 0, length, left: length, runs: false)
             }
@@ -182,9 +180,7 @@ extension LiveWorkout {
                 left: rest.shownLeft(atClock: clock),
                 runs: rest.skippedAt == nil,
             )
-            let following = activityFollowing(rest)
-            state.nextCount = following?.count
-            state.nextStartInEnd = following?.startInEnd
+            state.nextCount = activityFollowing(rest)
             return state
         case .allLogged:
             return activityFinishing(locale: locale)
@@ -204,20 +200,15 @@ extension LiveWorkout {
         return state
     }
 
-    /// What follows `rest` when the set after it is timed: its count from where the screen begins
-    /// it as the rest moves on (`beginningCount(at:)`), or where a skip already began it, and the
-    /// "Start in" before it, if one is due. Nil before a reps set, and while paused, when the
-    /// rest's end has no date.
-    private func activityFollowing(
-        _ rest: WorkoutRest,
-    ) -> (count: WorkoutActivityState.Count, startInEnd: Date?)? {
+    /// The count of the timed set after `rest`, from where the screen begins it as the rest
+    /// moves on (`beginningCount(at:)`), past any "Start in" due, or where a skip already began
+    /// it. Nil before a reps set, and while paused, when the rest's end has no date.
+    private func activityFollowing(_ rest: WorkoutRest) -> WorkoutActivityState.Count? {
         guard !workoutSession.isPaused, let length = timedLength(of: rest.next) else { return nil }
         let start = timedSet?.set == rest.next
             ? timedSet?.startClock ?? rest.leaveClock
             : rest.leaveClock + countLead(before: rest.next)
-        let count = activityCount(.timedSet, start, start + length, left: length)
-        let startInEnd = start > rest.leaveClock ? start - Self.startInHold : nil
-        return (count, startInEnd.map(workoutSession.date(ofClock:)))
+        return activityCount(.timedSet, start, start + length, left: length)
     }
 
     /// A count from `start` to `end` on the workout's clock, running, or holding `left` while
