@@ -24,22 +24,14 @@ struct LockScreenCard: View {
         VStack(alignment: .leading, spacing: inIsland ? 6 : 8) {
             if inIsland {
                 // The island has no line for the caption, and the large row's numbers can fill
-                // it, so the caption stands whole at the name's end; under the name where the
-                // two don't fit side by side, as at the largest text sizes.
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline) {
-                        name.fixedSize()
-                        Spacer(minLength: 8)
-                        islandCaption
-                    }
-                    // The name cut short with "…", as at the largest text sizes: held at its whole
-                    // width it would widen the island's content past its edges, which cut it on
-                    // both sides, and a second line would push the large row past its bottom.
-                    HStack(alignment: .firstTextBaseline) {
-                        name.lineLimit(1)
-                        Spacer(minLength: 8)
-                        islandCaption.layoutPriority(1)
-                    }
+                // it, so the caption stands whole at the name's end, and the name is cut short
+                // with "…" where the two don't fit, as at the largest text sizes: held whole it
+                // would widen the island's content past its edges, which cut it on both sides,
+                // and a second line would push the large row past the island's bottom.
+                HStack(alignment: .firstTextBaseline) {
+                    name
+                    Spacer(minLength: 8)
+                    islandCaption.layoutPriority(1)
                 }
             } else {
                 HStack(alignment: .firstTextBaseline) {

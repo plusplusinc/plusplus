@@ -59,8 +59,8 @@ final class WorkoutActivityKeeper {
         let live = LiveWorkout(workout: session.current, workoutSession: workoutSession)
         guard let state = live.activityState(at: now) else { return end() }
         let change = live.activityChange(after: now)
-        // Stale at a rest's end, so the card shows the set up then with the app asleep.
-        let content = ActivityContent(state: state, staleDate: state.isResting ? change : nil)
+        // Stale at a rest's or a "Start in"'s end, so the card moves on with the app asleep.
+        let content = ActivityContent(state: state, staleDate: change)
         if let change {
             wake = Task { [weak self] in
                 // Just past the change, so the situation read then is the one after it.

@@ -15,12 +15,17 @@ enum Ink {
 }
 
 extension WorkoutActivityState {
-    /// The state as the card draws it: past a rest's end (the content's stale date, which the
-    /// app sets to it), the set it names is up, its bar green, though the app is asleep and
-    /// can't say so; a timed set's count runs from its own dates, and any other count is gone.
+    /// The state as the card draws it past the content's stale date, which the app sets to a
+    /// rest's or a "Start in"'s end, though the app is asleep and can't say so. Past a rest,
+    /// the set it names is up, its bar green; a timed set's count runs from its own dates, and
+    /// any other count is gone. Past a "Start in", it is gone, and the set's count runs.
     func drawn(isStale: Bool) -> Self {
-        guard isStale, isResting, !isPaused else { return self }
+        guard isStale, !isPaused else { return self }
         var next = self
+        guard isResting else {
+            next.startInEnd = nil
+            return next
+        }
         next.isResting = false
         next.count = nextCount
         next.nextCount = nil

@@ -149,6 +149,25 @@ struct WorkoutActivityTests {
         #expect(second.next == "then rest 0:30")
     }
 
+    @Test("A superset member's first side names the member that follows its last side")
+    func supersetFirstSide() throws {
+        var workout = try Workout(name: "Pull", exercises: [
+            WorkoutExercise(
+                exercise: #require(Exercise.builtIn(id: "dumbbell-row")),
+                plan: ExercisePlan(sets: 2, target: .reps(10), rest: .byHand(seconds: 60)),
+            ),
+            WorkoutExercise(
+                exercise: #require(Exercise.builtIn(id: "pull-up")),
+                plan: ExercisePlan(sets: 2, target: .reps(5), rest: .byHand(seconds: 60)),
+            ),
+        ])
+        workout.join(workout.exercises[0].id, .below)
+        let state = try Self.state(workout, sets: 0, then: 6)
+        #expect(state.line == "Dumbbell row")
+        #expect(state.side == "Left")
+        #expect(state.next == "then Pull-up")
+    }
+
     @Test("The workout's last set says \"last set\", as the workout screen's caption does")
     func lastSetNext() throws {
         let state = try Self.state(WatchFixture.pushDayWorkout, sets: 8, then: 70)

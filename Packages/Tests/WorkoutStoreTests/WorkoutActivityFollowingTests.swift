@@ -100,6 +100,12 @@ extension WorkoutActivityTests {
         #expect(!after.isResting)
         #expect(after.count == resting.nextCount)
         #expect(after.startInEnd == nil)
+        // Opened long after, the screen begins a fresh "Start in" from then: the count holds
+        // whole until it does, rather than one the rest's end began minutes ago.
+        let late = try Self.state(live, at: past + 600)
+        let held = try #require(late.count)
+        #expect(!held.runs)
+        #expect(held.held == 45)
     }
 
     @Test("Resting before a reps set, nothing follows: its numbers are what the card shows")

@@ -149,7 +149,11 @@ extension LiveWorkout {
             var state = activitySet(set, locale: locale)
             // Out of a rest that just moved on, as the app wakes in the background, the count
             // runs as the screen will begin it: the dates the card drew from the rest's end.
-            if let rest = rest(), let following = activityFollowing(rest) {
+            // Later than `missedBy` past it, the screen begins a fresh "Start in" from then
+            // (`beginningCount(at:)`), so until it does the count holds whole.
+            if let rest = rest(), clock - rest.leaveClock <= Self.missedBy,
+               let following = activityFollowing(rest)
+            {
                 state.count = following
             } else if let length = timedLength(of: set) {
                 state.count = activityCount(.timedSet, 0, length, left: length, runs: false)
@@ -285,21 +289,15 @@ extension LiveWorkout {
     /// (`follower(of:after:)`), from a set's first side what follows its last, as its room is
     /// kept there; else, in a superset, the member done next in the same round.
     private func activityNext(after set: PlannedSet, locale: Locale) -> String? {
-        var last = set
-        var earlier: [PlannedSet] = []
-        if let side = set.side, let lastSide = Side.allCases.last, side != lastSide {
-            last = PlannedSet(row: set.row, round: set.round, side: lastSide)
-            earlier = [set]
-        }
-        switch follower(of: last, after: earlier) {
+        let last = set.lastSide ?? set
+        switch follower(of: last, after: set.lastSide == nil ? [] : [set]) {
         case .lastSet:
             return String(localized: "last set")
         case let .rest(seconds):
-            let clock = Duration.seconds(seconds)
-                .formatted(.time(pattern: .minuteSecond).locale(locale))
+            let clock = SetTarget.clock(seconds, locale: locale)
             return String(localized: "then rest \(clock)")
         case nil:
-            return nextInRound(after: set).map { String(localized: "then \($0)") }
+            return nextInRound(after: last).map { String(localized: "then \($0)") }
         }
     }
 
