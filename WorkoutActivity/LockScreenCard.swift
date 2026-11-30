@@ -7,7 +7,9 @@ import WidgetKit
 /// one size: the set's numbers, each with its unit beside it, or a count, a rest's with "rest"
 /// beside it; and at that row's end, small, what's next, "then rest 2:30". Resting, the name is
 /// already the next set's and what's next says what it asks for, so a rest run out to 0:00
-/// with the app asleep still reads right. Paused, only the workout's time changes.
+/// with the app asleep still reads right. Resting before another exercise, the title is
+/// "Rest", one bar fills over the rest in place of the set bars, and what's next names the
+/// exercise with its numbers under it. Paused, only the workout's time changes.
 /// After the last set there is nothing large, and the card is only as tall as what it says.
 struct LockScreenCard: View {
     let state: WorkoutActivityState
