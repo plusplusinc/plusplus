@@ -16,6 +16,37 @@ extension LinkBothEndsTests {
         }
     }
 
+    /// How many resend beats make `seconds`.
+    static func beats(_ seconds: Double) -> Int {
+        Int(seconds / WatchWorkout.resendInterval)
+    }
+
+    @Test(
+        "Out of reach, held taps hand the session over again, waiting twice as long each time",
+    )
+    func remirrorOutOfReach() async throws {
+        let link = try await start()
+        wire.cut()
+        wire.remirrorConnects.withLock { $0 = false }
+        let first = try #require(watch.live?.currentSet)
+        watch.tap(.log(first))
+        #expect(await eventually { !watch.isPhoneInReach })
+
+        try await resend(times: Self.beats(WatchWorkout.remirrorAfter))
+        #expect(await eventually { wire.remirrors.withLock { $0 } == 1 })
+        try await resend(times: Self.beats(WatchWorkout.remirrorAfter * 2) - 1)
+        try await resendWaits()
+        #expect(wire.remirrors.withLock { $0 } == 1)
+        try await resend()
+        #expect(await eventually { wire.remirrors.withLock { $0 } == 2 })
+
+        // The hand-over that takes brings the log, and the waits start over.
+        wire.remirrorConnects.withLock { $0 = true }
+        wire.connect()
+        #expect(await eventually { agree() })
+        _ = link
+    }
+
     /// Fails, rather than waits for good, when no resend waits on the timer.
     func resendWaits() async throws {
         try #require(await eventually { timer.hasSleeper }, "No resend waits on the timer")
@@ -68,7 +99,7 @@ extension LinkBothEndsTests {
         try await resendWaits()
         #expect(session.workoutSession?.sets.isEmpty == true)
 
-        let beats = Int(WatchWorkout.remirrorAfter / WatchWorkout.resendInterval)
+        let beats = Self.beats(WatchWorkout.remirrorAfter)
         try await resend(times: beats - 1)
         #expect(wire.remirrors.withLock { $0 } == 0)
         try await resend()

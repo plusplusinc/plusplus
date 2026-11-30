@@ -62,12 +62,14 @@ struct WorkoutLauncher: View {
             // closed. Back at the front, Apple Health gets what it is owed, for saving turned
             // on in the Health app or the system's settings meanwhile, and the Watch is asked
             // for what it holds.
-            .onChange(of: scenePhase) { _, phase in
+            .onChange(of: scenePhase) { old, phase in
                 if phase != .active {
                     session.finishThroughDrawer()
                 } else {
                     session.catchUpHealth()
-                    link?.comeForward()
+                    if old == .background {
+                        link?.comeForward()
+                    }
                 }
             }
         } else {

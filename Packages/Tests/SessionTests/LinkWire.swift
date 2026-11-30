@@ -29,8 +29,10 @@ final nonisolated class LinkWire: Sendable {
     /// The phone app holds no mirrored session, as after the system ended it: its sends fail,
     /// and the Watch's return as sent and are lost, until the link comes up again.
     let phoneHasNoSession = Mutex(false)
-    /// How often the Watch handed its workout session to the phone again.
+    /// How often the Watch handed its workout session to the phone again, and whether a
+    /// hand-over brings the link up.
     let remirrors = Mutex(0)
+    let remirrorConnects = Mutex(true)
     /// Whether the Watch's workout session is paused, and how often it was ended.
     let isSessionPaused = Mutex(false)
     let sessionEnds = Mutex(0)
@@ -60,7 +62,9 @@ final nonisolated class LinkWire: Sendable {
             end: { self.sessionEnds.withLock { $0 += 1 } },
             remirror: {
                 self.remirrors.withLock { $0 += 1 }
-                self.connect()
+                if self.remirrorConnects.withLock({ $0 }) {
+                    self.connect()
+                }
             },
             pause: { self.setSession(paused: true) },
             resume: { self.setSession(paused: false) },

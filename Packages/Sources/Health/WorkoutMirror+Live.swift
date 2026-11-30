@@ -154,14 +154,16 @@ private actor MirrorLink {
     /// Mirroring stopped and started again on the running session: Apple's
     /// `startMirroringToCompanionDevice` launches a phone app that is not running and hands it
     /// the session, which a send to an ended phone app does not. A stop that fails, as one with
-    /// no mirroring up does, still starts it.
+    /// no mirroring up does, still starts it; one the workout ended or replaced while it
+    /// stopped does not.
     func remirror() async {
-        guard let session, session.state != .ended else { return }
+        guard let stopped = session, stopped.state != .ended else { return }
         do {
-            try await session.stopMirroringToCompanionDevice()
+            try await stopped.stopMirroringToCompanionDevice()
         } catch {
             Logger.mirror.info("Mirroring did not stop before starting again: \(error)")
         }
+        guard session === stopped, stopped.state != .ended else { return }
         await mirror()
     }
 

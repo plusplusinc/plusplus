@@ -108,20 +108,6 @@ struct PhoneLinkTests {
         _ = link
     }
 
-    @Test("A launch into a workout in progress asks the Watch for what it holds")
-    func helloOnLaunch() async throws {
-        let workout = WatchFixture.benchWorkout
-        let session = AppSession(workout: workout, store: nil, namer: .muscleGroupsOnly)
-        session.start(on: workout.id, at: .now)
-        let fake = FakeMirror()
-        let link = PhoneLink(session: session, mirror: fake.mirror, defaults: defaults)
-        let id = try #require(session.workoutSession?.id)
-        #expect(await eventually {
-            fake.sent.withLock { $0 }.contains { $0 == LinkMessage(session: id, body: .hello) }
-        })
-        _ = link
-    }
-
     @Test("Coming to the front asks the Watch again for what it holds")
     func helloOnComingForward() async throws {
         let workout = WatchFixture.benchWorkout

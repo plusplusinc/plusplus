@@ -40,9 +40,10 @@ public final class WatchWorkout {
     private var clock: Task<Void, Never>?
     private var listening: Task<Void, Never>?
     var resending: Task<Void, Never>?
-    /// Resends that went out with no word back from the phone since: a phone app the system
-    /// ended takes them as sent and drops them, until mirroring hands it a session again.
-    var unanswered = 0
+    /// How long held actions have gone out again with no state from the phone confirming one,
+    /// and how long that may run before the next hand-over (`remirrorAfter`, doubling).
+    var unconfirmed = 0.0
+    var remirrorWait = WatchWorkout.remirrorAfter
     /// The set a count is due on, and when it came up: the Watch waits `countGrace` for the
     /// phone's own count before beginning one.
     private var dueSince: (set: PlannedSet, at: Date)?
@@ -62,13 +63,6 @@ public final class WatchWorkout {
     public static let countGrace = 2.0
     /// How long the Watch waits for the phone's first state after Start before giving up.
     public static let startWait = 30.0
-    /// How often the Watch sends again the actions the phone has not confirmed, while it holds
-    /// any: a send that returns is no proof the phone applied it, as a phone app in the
-    /// background or ended by the system takes it and does nothing.
-    public static let resendInterval = 5.0
-    /// How long resends that go out go unanswered before the Watch hands its workout session to
-    /// the phone again, which brings up a phone app the system ended.
-    public static let remirrorAfter = 30.0
 
     public init(
         mirror: WorkoutMirror,
@@ -290,11 +284,9 @@ extension WatchWorkout {
         switch event {
         case .connected:
             isPhoneInReach = true
-            unanswered = 0
             sendHeld()
         case let .received(data):
             isPhoneInReach = true
-            unanswered = 0
             receive(data)
         case .disconnected:
             isPhoneInReach = false
@@ -326,7 +318,11 @@ extension WatchWorkout {
             guard message.session != endedSession else { return }
             let before = live
             var linked = linked ?? LinkedWorkout()
+            let held = linked.pending.count
             linked.take(state, for: message.session)
+            if linked.pending.count < held {
+                phoneConfirmed()
+            }
             self.linked = linked.live == nil ? nil : linked
             if let before {
                 // A pause or Continue on the phone reaches the workout session too.
@@ -358,14 +354,13 @@ extension WatchWorkout {
 
     /// Sends the actions the phone has not confirmed, and again each `resendInterval` until a
     /// state confirms them (`LinkedWorkout.take(_:for:)`).
-    private func sendHeld() {
-        guard !isAlone, let linked, let session = linked.sessionID, !linked.pending.isEmpty
-        else { return }
-        send(.actions(linked.pending), session: session)
+    func sendHeld() {
+        guard let held else { return }
+        send(.actions(held.actions), session: held.session)
         resendHeld()
     }
 
-    func send(_ body: LinkMessage.Body, session: UUID) {
+    private func send(_ body: LinkMessage.Body, session: UUID) {
         guard !isAlone, let data = try? LinkMessage(session: session, body: body).encoded()
         else { return }
         let mirror = mirror
