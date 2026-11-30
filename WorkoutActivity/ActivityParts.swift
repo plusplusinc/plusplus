@@ -36,6 +36,62 @@ extension WorkoutActivityState {
     var tint: Color {
         isPaused || isResting ? Ink.secondary : Ink.accent
     }
+
+    /// "Set 2 of 3", or "Round 2 of 3"; nil for an exercise of one set.
+    var placeText: String? {
+        place.map { "\($0.word) \($0.number.formatted()) of \($0.total.formatted())" }
+    }
+
+    /// Under the bars: "Set 2 of 3 · Left", "Round 1 of 3 · then Pull-up", "Set 3 of 3 done",
+    /// gray, but for the set's number and its side, in the color of the bar they name, as on
+    /// the workout screen and the Watch: green while that set is up, purple once done; gray
+    /// while resting, when the set named is still to do.
+    var caption: AttributedString {
+        let color: Color? = isFinishing ? Ink.done : isResting ? nil : Ink.accent
+        var parts: [AttributedString] = []
+        if let place {
+            var number = AttributedString(place.number.formatted())
+            number.foregroundColor = color
+            var text = AttributedString("\(place.word) ") + number
+                + AttributedString(" of \(place.total.formatted())")
+            if isFinishing {
+                text += AttributedString(" " + String(localized: "done"))
+            }
+            parts.append(text)
+        }
+        if let side {
+            var text = AttributedString(side)
+            text.foregroundColor = color
+            parts.append(text)
+        }
+        if let partner {
+            parts.append(AttributedString(String(localized: "then \(partner)")))
+        }
+        return parts.enumerated().reduce(into: AttributedString()) { whole, part in
+            if part.offset > 0 {
+                whole += AttributedString(" · ")
+            }
+            whole += part.element
+        }
+    }
+
+    /// What the set asks for in a line, "5 reps · 45 lb", "1:00".
+    var figuresText: String {
+        figures
+            .map { $0.unit.isEmpty ? $0.number : "\($0.number) \($0.unit)" }
+            .joined(separator: " · ")
+    }
+}
+
+extension View {
+    /// The activity's small gray text, the caption and what stands beside the large row: SF
+    /// Mono at the footnote size, medium weight, as Apple's guidelines ask of a Live
+    /// Activity's text.
+    func smallText() -> some View {
+        font(.footnote.weight(.medium))
+            .fontDesign(.monospaced)
+            .foregroundStyle(Ink.secondary)
+    }
 }
 
 /// The set bars across the width: one per set, a pair of halves for a set done a side at a
@@ -127,7 +183,8 @@ struct WorkoutTime: View {
     }
 }
 
-/// "Start in 0:04", small, before a timed set: its count runs to `startInEnd`.
+/// "Start in 0:04", small, before a timed set: its count runs to `startInEnd`. The font is the
+/// caller's.
 struct StartInText: View {
     let state: WorkoutActivityState
 

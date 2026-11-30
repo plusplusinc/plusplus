@@ -4,6 +4,10 @@ import WidgetKit
 
 /// The workout's Live Activity: the Lock Screen card, the Dynamic Island in its three sizes,
 /// and the Watch's Smart Stack card. No buttons: a tap anywhere opens the app on its workout.
+///
+/// Where the island is limited in width (the phone in landscape, or beside other activities),
+/// each side has a 28 pt circle: "++" on the left, the reps' number alone on the right, and
+/// nothing there for a count, which can't fit, so the system hides that side.
 struct WorkoutActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: WorkoutActivityAttributes.self) { context in
@@ -29,15 +33,7 @@ struct WorkoutActivityWidget: Widget {
             } compactTrailing: {
                 CompactFigure(state: state)
             } minimal: {
-                if let count = state.count, count.runs || state.isPaused {
-                    CountText(count: count)
-                        .font(.caption.weight(.semibold))
-                        .fontDesign(.monospaced)
-                        .foregroundStyle(countColor(state))
-                } else {
-                    PlusPlusMark()
-                        .font(.caption)
-                }
+                MinimalFigure(state: state)
             }
             .keylineTint(state.tint)
         }
@@ -75,106 +71,59 @@ struct PlusPlusMark: View {
     }
 }
 
-/// The compact island's trailing side: the rest's count, a timed set's count, else the reps,
-/// with the weight after them where both fit.
+/// The compact island's trailing side: the rest's count, a timed set's count, else the reps.
+/// Limited in width, the reps' number alone, and nothing in place of a count or "done".
 private struct CompactFigure: View {
     let state: WorkoutActivityState
+    @Environment(\.isDynamicIslandLimitedInWidth) private var isLimited
 
     var body: some View {
         if let count = state.count {
-            CountText(count: count)
-                .fontWeight(.semibold)
-                .fontDesign(.monospaced)
-                .foregroundStyle(countColor(state))
+            if !isLimited {
+                CountText(count: count)
+                    .fontWeight(.semibold)
+                    .fontDesign(.monospaced)
+                    .foregroundStyle(Ink.primary)
+            }
         } else if state.isFinishing {
-            Text("done").foregroundStyle(Ink.secondary)
-        } else {
+            if !isLimited {
+                Text("done").foregroundStyle(Ink.secondary)
+            }
+        } else if let reps = state.figures.first {
             // The reps alone: each side of the camera has about 52 pt before the island
             // pushes the clock and the battery off, and the weight with them takes more.
-            row(Array(state.splitFigures.prefix(1)))
-        }
-    }
-
-    private func row(_ figures: [WorkoutActivityState.SplitFigure]) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            ForEach(figures, id: \.self) { figure in
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(figure.number)
-                        .fontWeight(.semibold)
-                        .fontDesign(.monospaced)
-                        .foregroundStyle(Ink.primary)
-                    Text(figure.unit)
-                        .font(.footnote)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(reps.number)
+                    .fontWeight(.semibold)
+                    .fontDesign(.monospaced)
+                    .foregroundStyle(Ink.primary)
+                if !isLimited {
+                    Text(reps.unit)
+                        .font(.footnote.weight(.medium))
                         .foregroundStyle(Ink.secondary)
                 }
-                .lineLimit(1)
-                .fixedSize()
             }
+            .lineLimit(1)
+            .fixedSize()
         }
     }
 }
 
-extension WorkoutActivityState {
-    struct SplitFigure: Hashable {
-        let number: String
-        let unit: String
-    }
+/// The island beside another app's activity: the count while one runs or holds, else "++".
+/// Limited in width, "++" alone, since a count doesn't fit a 28 pt circle.
+private struct MinimalFigure: View {
+    let state: WorkoutActivityState
+    @Environment(\.isDynamicIslandLimitedInWidth) private var isLimited
 
-    /// The set's numbers apart from their units, read back from the one string the app sends,
-    /// "5 reps · 45 lb": a try build's shortcut, until the state carries them apart.
-    var splitFigures: [SplitFigure] {
-        figures.components(separatedBy: " · ").filter { !$0.isEmpty }.map { part in
-            let pieces = part.split(separator: " ", maxSplits: 1)
-            return SplitFigure(
-                number: String(pieces.first ?? ""),
-                unit: pieces.count > 1 ? String(pieces[1]) : "",
-            )
+    var body: some View {
+        if !isLimited, let count = state.count, count.runs || state.isPaused {
+            CountText(count: count)
+                .font(.caption.weight(.semibold))
+                .fontDesign(.monospaced)
+                .foregroundStyle(Ink.primary)
+        } else {
+            PlusPlusMark()
+                .font(.caption)
         }
     }
-}
-
-/// A count is white, as on the workout screen, running or held: green is the set that's up
-/// and purple is what's done, and a count is neither.
-private func countColor(_: WorkoutActivityState) -> Color {
-    Ink.primary
-}
-
-extension WorkoutActivityState {
-    /// A state for the previews: Backward arm circles, one timed set, paused or running.
-    static func preview(isPaused: Bool, sets: Int = 1, isResting: Bool = false) -> Self {
-        Self(
-            line: "Backward arm circles",
-            figures: isResting ? "5 reps · 45 lb" : "1:00 min",
-            shortFigure: "1:00",
-            shortUnit: "",
-            bars: (0 ..< sets).map { [$0 == 0 ? (isResting ? .toDo : .current) : .toDo] },
-            caption: "Set 1 of \(sets)",
-            place: "1/\(sets)",
-            timeStart: .now.addingTimeInterval(-39),
-            heldTime: 39,
-            count: Count(
-                kind: isResting ? .rest : .timedSet,
-                start: .now,
-                end: .now.addingTimeInterval(75),
-                held: isPaused ? 75 : nil,
-            ),
-            startInEnd: nil,
-            heldStartIn: nil,
-            isPaused: isPaused,
-            isResting: isResting,
-            isFinishing: false,
-        )
-    }
-}
-
-#Preview(
-    "Long-pressed island",
-    as: .dynamicIsland(.expanded),
-    using: WorkoutActivityAttributes(workoutSessionID: UUID()),
-) {
-    WorkoutActivityWidget()
-} contentStates: {
-    WorkoutActivityState.preview(isPaused: true)
-    WorkoutActivityState.preview(isPaused: false, sets: 3)
-    WorkoutActivityState.preview(isPaused: false, sets: 3, isResting: true)
 }
