@@ -21,18 +21,33 @@ struct WorkoutActivityTests {
         return try state(live, at: now)
     }
 
-    @Test("A set to do names it with its numbers, its bar green, and no count")
+    static func figures(_ state: WorkoutActivityState) -> [String] {
+        state.figures.map { "\($0.number)|\($0.unit)" }
+    }
+
+    @Test("A set to do names it with its numbers apart from their units, its bar green, no count")
     func setToDo() throws {
         let state = try Self.state(.set)
         #expect(state.line == "Barbell bench press")
-        #expect(state.figures == "5 reps · 45 lb")
+        #expect(Self.figures(state) == ["5|reps", "45|lb"])
         #expect(state.bars == [[.current], [.toDo], [.toDo]])
-        #expect(state.caption == "Set 1 of 3")
-        #expect(state.place == "1/3")
-        #expect(state.shortFigure == "5")
-        #expect(state.shortUnit == "reps")
+        #expect(state.place == .init(word: "Set", number: 1, total: 3))
+        #expect(state.side == nil)
+        #expect(state.partner == nil)
         #expect(state.count == nil)
+        #expect(state.startInEnd == nil)
         #expect(!state.isResting)
+        #expect(!state.isPaused)
+        #expect(!state.isFinishing)
+    }
+
+    @Test("Before a reps set, \"Start in\" shows nothing: the set is up, its numbers large")
+    func countingInToReps() throws {
+        let state = try Self.state(.startIn)
+        #expect(state.count == nil)
+        #expect(state.startInEnd == nil)
+        #expect(Self.figures(state) == ["5|reps", "45|lb"])
+        #expect(state.bars == [[.current], [.toDo], [.toDo]])
     }
 
     @Test("Resting names the next set already, with the rest running to its real end")
@@ -40,8 +55,8 @@ struct WorkoutActivityTests {
         let (live, now) = WatchFixture.resting.live
         let state = try Self.state(live, at: now)
         #expect(state.line == "Barbell bench press")
-        #expect(state.caption == "Set 2 of 3")
-        #expect(state.place == "2/3")
+        #expect(state.place == .init(word: "Set", number: 2, total: 3))
+        #expect(Self.figures(state) == ["5|reps", "45|lb"])
         #expect(state.bars == [[.done], [.toDo], [.toDo]])
         #expect(state.isResting)
         let count = try #require(state.count)
@@ -63,8 +78,7 @@ struct WorkoutActivityTests {
         let (live, now) = WatchFixture.run(WatchFixture.plankWorkout, sets: 0, then: 0)
         let state = try Self.state(live, at: now)
         #expect(state.line == "Plank")
-        #expect(state.figures == "1:00 min")
-        #expect(state.shortFigure == "1:00")
+        #expect(Self.figures(state) == ["1:00|"])
         let count = try #require(state.count)
         #expect(count.kind == .timedSet)
         #expect(count.runs)
@@ -103,8 +117,10 @@ struct WorkoutActivityTests {
     func perSide() throws {
         let state = try Self.state(.longName)
         #expect(state.line == "Single-arm dumbbell bench press")
-        #expect(state.figures == "8 reps · 30 lb")
-        #expect(state.caption == "Set 2 of 3 · Left")
+        #expect(Self.figures(state) == ["8|reps", "30|lb"])
+        #expect(state.place == .init(word: "Set", number: 2, total: 3))
+        #expect(state.side == "Left")
+        #expect(state.partner == nil)
         #expect(state.bars == [[.done, .done], [.current, .toDo], [.toDo, .toDo]])
     }
 
@@ -112,19 +128,51 @@ struct WorkoutActivityTests {
     func supersetRound() throws {
         let first = try Self.state(WatchFixture.supersetWorkout, sets: 0, then: 6)
         #expect(first.line == "Push-up")
-        #expect(first.caption == "Round 1 of 3 · then Pull-up")
+        #expect(first.place == .init(word: "Round", number: 1, total: 3))
+        #expect(first.partner == "Pull-up")
         let second = try Self.state(WatchFixture.supersetWorkout, sets: 1, then: 6)
         #expect(second.line == "Pull-up")
-        #expect(second.caption == "Round 1 of 3")
+        #expect(second.place == .init(word: "Round", number: 1, total: 3))
+        #expect(second.partner == nil)
     }
 
-    @Test("After the last set: Finish workout, every bar purple, and no count")
+    @Test("An exercise of one set has no place, since \"Set 1 of 1\" says nothing")
+    func oneSet() throws {
+        let state = try Self.state(WatchFixture.benchThenSingleArmWorkout, sets: 0, then: 6)
+        #expect(state.line == "Barbell bench press")
+        #expect(state.place == nil)
+        #expect(state.bars == [[.current]])
+        #expect(Self.figures(state) == ["5|reps", "45|lb"])
+    }
+
+    @Test("Resting before a timed set, its time reads 1:00 with no \"min\" after it")
+    func restBeforeTimedSet() throws {
+        let state = try Self.state(WatchFixture.plankWorkout, sets: 1, then: 5)
+        #expect(state.isResting)
+        #expect(state.count?.kind == .rest)
+        #expect(Self.figures(state) == ["1:00|"])
+    }
+
+    @Test("A timed set under a minute keeps its unit, \"45\" \"seconds\"")
+    func shortTimedSet() throws {
+        let workout = try Workout(name: "Core", exercises: [
+            WorkoutExercise(
+                exercise: #require(Exercise.builtIn(id: "plank")),
+                plan: ExercisePlan(sets: 2, target: .time(seconds: 45), rest: .byHand(seconds: 30)),
+            ),
+        ])
+        let state = try Self.state(workout, sets: 1, then: 5)
+        #expect(Self.figures(state) == ["45|seconds"])
+    }
+
+    @Test("After the last set: Finish workout, every bar purple, its place, and no count")
     func lastSet() throws {
         let state = try Self.state(.allLogged)
         #expect(state.line == "Finish workout")
         #expect(state.figures.isEmpty)
         #expect(state.bars == [[.done], [.done], [.done]])
-        #expect(state.caption == "Set 3 of 3 done")
+        #expect(state.place == .init(word: "Set", number: 3, total: 3))
+        #expect(state.side == nil)
         #expect(state.count == nil)
         #expect(state.isFinishing)
     }

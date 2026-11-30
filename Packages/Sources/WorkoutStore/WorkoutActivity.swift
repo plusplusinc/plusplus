@@ -42,21 +42,36 @@ public struct WorkoutActivityState: Codable, Hashable, Sendable {
         }
     }
 
+    /// One of the set's numbers with what it counts: "5" "reps", "45" "lb", "45" "seconds". A
+    /// time of a minute or more is written "1:00" and needs no "min" after it, so its unit is
+    /// only "per side" or empty.
+    public struct Figure: Codable, Hashable, Sendable {
+        public var number: String
+        public var unit: String
+    }
+
+    /// Where the set stands in its exercise, "Set 2 of 3", or "Round 2 of 3" in a superset.
+    public struct Place: Codable, Hashable, Sendable {
+        /// "Set", or "Round" in a superset.
+        public var word: String
+        public var number: Int
+        public var total: Int
+    }
+
     /// What to do next: the exercise's name, or "Finish workout" once every set is logged.
     public var line: String
-    /// What the set asks for, "5 reps · 45 lb", "45 seconds"; empty after the last set.
-    public var figures: String
-    /// The island's short form of it: "5" over "reps", or a timed set's "0:45" with no unit.
-    public var shortFigure: String
-    public var shortUnit: String
+    /// What the set asks for, the reps or time first; empty after the last set.
+    public var figures: [Figure]
     /// The line's exercise's sets in order, each one bar, or a pair for a set done a side at a
     /// time.
     public var bars: [[Bar]]
-    /// Under the bars: "Set 2 of 3", "Set 2 of 3 · Left", "Round 2 of 3 · then Dip",
-    /// "Set 3 of 3 done".
-    public var caption: String
-    /// The island's form of where it is: "2/3".
-    public var place: String
+    /// Under the bars, where the set stands; nil for an exercise of one set, where "Set 1 of 1"
+    /// would say nothing. After the last set, the last one's, which reads as done.
+    public var place: Place?
+    /// The side a set done a side at a time works, "Left".
+    public var side: String?
+    /// In a superset, the member done next in the same round, "Pull-up".
+    public var partner: String?
     /// When the workout's time stood at zero, as if there had been no pauses: its time counts up
     /// from here.
     public var timeStart: Date
@@ -168,18 +183,16 @@ extension LiveWorkout {
         }
     }
 
-    /// After the last set: "Finish workout", the last exercise's bars all purple, "Set 3 of 3
-    /// done".
+    /// After the last set: "Finish workout", the last exercise's bars all purple, and its last
+    /// set's place, which the card reads as done.
     private func activityFinishing(locale: Locale) -> WorkoutActivityState? {
         guard let last = workoutSession.sets.last else { return nil }
         var state = activitySet(last.planned, locale: locale)
         state.line = String(localized: "Finish workout")
-        state.figures = ""
-        state.shortFigure = ""
-        state.shortUnit = ""
+        state.figures = []
+        state.side = nil
+        state.partner = nil
         state.bars = activityBars(of: last.planned.row, upTo: nil)
-        state.caption = activityPlace(of: last.planned, locale: locale) + " "
-            + String(localized: "done")
         state.isFinishing = true
         return state
     }
@@ -201,28 +214,21 @@ extension LiveWorkout {
         )
     }
 
-    /// The set to do: its name and numbers, its bars green at it, its caption.
+    /// The set to do: its name and numbers, its bars green at it, where it stands.
     private func activitySet(_ set: PlannedSet, locale: Locale) -> WorkoutActivityState {
         let item = row(of: set)
-        let figures = item?.shownFigures(side: set.side, locale: locale) ?? []
         let total = item?.plan.sets ?? 0
-        var caption = activityPlace(of: set, locale: locale)
-        if let side = set.side {
-            caption += " · " + side.text
-        } else if let partner = nextInRound(after: set) {
-            caption += " · " + String(localized: "then \(partner)")
-        }
-        let short = figures.first
         return WorkoutActivityState(
             line: item?.exercise.name ?? "",
-            figures: figures.map { "\($0.number) \($0.unit)" }.joined(separator: " · "),
-            shortFigure: timedLength(of: set).map { Self.countText($0, locale: locale) }
-                ?? short?.number ?? "",
-            shortUnit: timedLength(of: set) == nil ? short?.unitLines.first ?? "" : "",
+            figures: item.map { activityFigures(of: $0, side: set.side, locale: locale) } ?? [],
             bars: activityBars(of: set.row, upTo: set),
-            caption: caption,
-            place: set.round.formatted(.number.locale(locale)) + "/"
-                + total.formatted(.number.locale(locale)),
+            place: total > 1 ? .init(
+                word: WorkoutExercise.progressWord(inSuperset: workout.isInSuperset(set.row)),
+                number: set.round,
+                total: total,
+            ) : nil,
+            side: set.side?.text,
+            partner: set.side == nil ? nextInRound(after: set) : nil,
             timeStart: workoutSession.clockStart,
             heldTime: 0,
             isPaused: false,
@@ -231,12 +237,25 @@ extension LiveWorkout {
         )
     }
 
-    /// "Set 2 of 3", or "Round 2 of 3" in a superset.
-    private func activityPlace(of set: PlannedSet, locale: Locale) -> String {
-        let word = WorkoutExercise.progressWord(inSuperset: workout.isInSuperset(set.row))
-        let total = row(of: set)?.plan.sets ?? 0
-        return "\(word) \(set.round.formatted(.number.locale(locale))) of "
-            + total.formatted(.number.locale(locale))
+    /// The set's numbers as the current exercise shows them, but for a time of a minute or
+    /// more, whose "1:00" needs no "min": only what follows it, "per side", if anything.
+    private func activityFigures(
+        of item: WorkoutExercise,
+        side: Side?,
+        locale: Locale,
+    ) -> [WorkoutActivityState.Figure] {
+        let plain = item.figures(side: side, locale: locale)
+        let isClock = if case let .time(seconds) = item.plan.target {
+            seconds >= 60
+        } else {
+            false
+        }
+        return item.shownFigures(side: side, locale: locale).enumerated().map { index, figure in
+            .init(
+                number: figure.number,
+                unit: index == 0 && isClock ? plain[0].unit : figure.unit,
+            )
+        }
     }
 
     /// In a superset, the member done after `set` in the same round, by name: none after the
