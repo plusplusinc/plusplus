@@ -95,6 +95,8 @@ struct LockScreenCard: View {
         }
         .padding(.horizontal, inIsland ? 6 : 14)
         .padding(.vertical, inIsland ? 0 : 14)
+        // With no large row under them, the island's bars would run into its rounded bottom.
+        .padding(.bottom, inIsland && state.isFinishing ? 12 : 0)
     }
 
     /// The count while one runs or holds, else the set's numbers.
