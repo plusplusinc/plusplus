@@ -18,15 +18,20 @@ extension WorkoutActivityState {
     /// The state as the card draws it past the content's stale date, which the app sets to a
     /// rest's or a "Start in"'s end, though the app is asleep and can't say so. Past a rest,
     /// the set it names is up, its bar green; a timed set's count runs from its own dates, and
-    /// any other count is gone. Past a "Start in", it is gone, and the set's count runs.
+    /// any other count is gone. Past a "Start in", it is gone, and the set's count runs. Past a
+    /// timed set's count, the activity as its log leaves it, the rest after it or what's next.
     func drawn(isStale: Bool) -> Self {
         guard isStale, !isPaused else { return self }
+        if let ended = whenCountEnds.first {
+            return ended
+        }
         var next = self
         guard isResting else {
             next.startInEnd = nil
             return next
         }
         next.isResting = false
+        next.isRestBeforeExercise = false
         next.count = nextCount
         next.nextCount = nil
         next.next = nextOnceUp
@@ -39,10 +44,16 @@ extension WorkoutActivityState {
         return next
     }
 
-    /// The color of the island's key line: green while a set is up, gray while resting or
-    /// paused. Never purple, which says done, and a rest isn't.
+    /// The color of the island's key line: green while a set is up, gray while resting, paused
+    /// or not, since a pause grays only the workout's time. Never purple, which says done, and
+    /// a rest isn't.
     var tint: Color {
-        isPaused || isResting ? Ink.secondary : Ink.accent
+        isResting ? Ink.secondary : Ink.accent
+    }
+
+    /// The card's title: "Rest" resting before another exercise, else the line.
+    var title: String {
+        isRestBeforeExercise ? String(localized: "Rest") : line
     }
 
     /// "Set 2 of 3", or "Round 2 of 3"; nil for an exercise of one set.
@@ -55,6 +66,8 @@ extension WorkoutActivityState {
     /// the workout screen and the Watch: green while that set is up, purple once done; gray
     /// while resting, when the set named is still to do.
     var caption: AttributedString {
+        // Resting before another exercise, its place belongs to a set not begun.
+        guard !isRestBeforeExercise else { return AttributedString() }
         let color: Color? = isFinishing ? Ink.done : isResting ? nil : Ink.accent
         var parts: [AttributedString] = []
         if let place {
@@ -83,29 +96,94 @@ extension WorkoutActivityState {
 
 /// What's next, small: "next", dimmer, then what it names, brighter, so the two read apart with
 /// nothing between them; "last set" has no label. Where it `wraps`, "next" stands alone on the
-/// first line and what it names stays whole on the second, a name never split from itself.
+/// first line and what it names stays whole on the second. With `nameRoom`, short of room, the
+/// name keeps at least that width, wrapping to two lines, then cut with "…". With a detail,
+/// always three lines: "next", the name, and the numbers, which stay whole while the name cuts
+/// to one line.
 struct NextText: View {
     let next: WorkoutActivityState.Next
     let wraps: Bool
+    var nameRoom: CGFloat?
 
     var body: some View {
         let label = next.label.map { Text($0).foregroundStyle(Ink.secondary.opacity(0.7)) }
         let text = Text(next.text).foregroundStyle(next.label == nil ? Ink.secondary : Ink.primary)
         Group {
-            if let label, wraps {
+            if let detail = next.detail {
                 VStack(alignment: .trailing, spacing: 2) {
-                    label
-                    text
+                    if let label {
+                        label.lineLimit(1).fixedSize()
+                    }
+                    name(text, lines: 1)
+                    Text(detail)
+                        .foregroundStyle(Ink.primary)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+            } else if let label, wraps || nameRoom != nil {
+                VStack(alignment: .trailing, spacing: 2) {
+                    label.lineLimit(1).fixedSize()
+                    name(text, lines: 2)
                 }
             } else if let label {
-                Text("\(label) \(text)")
+                Text("\(label) \(text)").lineLimit(1).fixedSize()
             } else {
-                text
+                text.lineLimit(1).fixedSize()
             }
         }
-        .lineLimit(1)
-        .fixedSize()
         .accessibilityElement(children: .combine)
+    }
+
+    /// The name whole, or, with `nameRoom`, in the width offered, at least that much, wrapping
+    /// to `lines` and then cut.
+    @ViewBuilder
+    private func name(_ text: Text, lines: Int) -> some View {
+        if let nameRoom {
+            text
+                .lineLimit(lines)
+                .truncationMode(.tail)
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(
+                    minWidth: nameRoom,
+                    idealWidth: nameRoom,
+                    maxWidth: .infinity,
+                    alignment: .trailing,
+                )
+        } else {
+            text.lineLimit(1).fixedSize()
+        }
+    }
+}
+
+/// The rest's bar, in place of the set bars resting before another exercise: one bar across
+/// the width, the set bars' gray, filling with purple from the rest's start to its end, by
+/// itself with the app asleep; held, as paused or skipped, at the share it had.
+struct RestBar: View {
+    let count: WorkoutActivityState.Count
+    var height: CGFloat = 4
+
+    var body: some View {
+        Capsule()
+            .fill(Ink.toDo)
+            .frame(height: height)
+            .overlay {
+                if let held = count.held {
+                    let length = count.end.timeIntervalSince(count.start)
+                    ProgressView(value: length > 0 ? max(0, min(1, 1 - held / length)) : 1)
+                        .progressViewStyle(.linear)
+                } else {
+                    // A date-relative progress view runs on its own in a Live Activity; it takes
+                    // no custom style, so only its tint is ours.
+                    ProgressView(timerInterval: count.start ... count.end, countsDown: false) {
+                        EmptyView()
+                    } currentValueLabel: {
+                        EmptyView()
+                    }
+                }
+            }
+            .tint(Ink.done)
+            .accessibilityHidden(true)
     }
 }
 
@@ -152,12 +230,12 @@ struct ActivityBars: View {
 
 /// A count the system runs from its dates with the app asleep, or its held seconds while
 /// paused or not yet begun. A timer text fills whatever width it is given, so it is laid in the
-/// room of its widest reading, "0:00" or "00:00", leading-aligned.
+/// room of its widest reading, "0:00", "00:00", or past an hour "0:00:00", leading-aligned.
 struct CountText: View {
     let count: WorkoutActivityState.Count
 
     var body: some View {
-        Text(count.end.timeIntervalSince(count.start) >= 600 ? "00:00" : "0:00")
+        Text(Self.room(count.end.timeIntervalSince(count.start)))
             .hidden()
             .overlay(alignment: .leading) {
                 if let held = count.held {
@@ -168,6 +246,11 @@ struct CountText: View {
                 }
             }
             .monospacedDigit()
+    }
+
+    /// The widest reading of a count of `length` seconds.
+    static func room(_ length: Double) -> String {
+        length >= 3600 ? "0:00:00" : length >= 600 ? "00:00" : "0:00"
     }
 
     /// Whole seconds rounded up, so 0:00 shows only at the end, as the app's counts read; past

@@ -51,6 +51,7 @@ nonisolated struct WorkoutActivityState: Codable, Hashable, Sendable {
     struct Next: Codable, Hashable {
         var label: String?
         var text: String
+        var detail: String?
     }
 
     var line: String
@@ -66,7 +67,9 @@ nonisolated struct WorkoutActivityState: Codable, Hashable, Sendable {
     var startInEnd: Date?
     var heldStartIn: Double?
     var nextCount: Count?
+    var whenCountEnds: [Self]
     var isPaused: Bool
     var isResting: Bool
+    var isRestBeforeExercise: Bool
     var isFinishing: Bool
 }

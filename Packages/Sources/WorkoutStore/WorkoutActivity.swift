@@ -59,15 +59,18 @@ public struct WorkoutActivityState: Codable, Hashable, Sendable {
     public struct Next: Codable, Hashable, Sendable {
         public var label: String?
         public var text: String
+        /// Under what it names, that exercise's numbers, "12 reps 10 lb/side": only resting
+        /// before another exercise, where `text` is its name.
+        public var detail: String?
 
         /// What's next under the label "next".
-        public static func named(_ text: String) -> Self {
-            .init(label: String(localized: "next"), text: text)
+        public static func named(_ text: String, detail: String? = nil) -> Self {
+            .init(label: String(localized: "next"), text: text, detail: detail)
         }
 
         /// Read as one line, "next rest 2:30".
         public var whole: String {
-            [label, text].compactMap(\.self).joined(separator: " ")
+            [label, text, detail].compactMap(\.self).joined(separator: " ")
         }
     }
 
@@ -108,14 +111,28 @@ public struct WorkoutActivityState: Codable, Hashable, Sendable {
     /// paused, when no date holds. The "Start in" itself isn't carried: drawn once, by a stale
     /// date the system reaches when it will, it would read 0:00 beside the set's count for good.
     public var nextCount: Count?
+    /// During a timed set's running count, the activity once the count runs out and the set is
+    /// logged, the rest after it, the next set, or "Finish workout", which the card shows past
+    /// the count's end (its stale date) with the app asleep. At most one: an array, since a
+    /// value can't hold its own type directly. Empty otherwise.
+    public var whenCountEnds: [Self]
     public var isPaused: Bool
     public var isResting: Bool
+    /// Resting before another exercise, outside the superset of the set before it: the card is
+    /// titled "Rest", a bar fills over the rest in place of the set bars, and what's next names
+    /// the exercise with its numbers under it (`Next.detail`). The line, bars, and place are
+    /// still the coming set's, which the card shows once the rest moves on.
+    public var isRestBeforeExercise: Bool
     public var isFinishing: Bool
 }
 
 extension WorkoutActivityState {
     /// What the set asks for in a line, its numbers each with its unit, "10 reps 25 lb", "1:00".
     var figuresText: String {
+        Self.text(of: figures)
+    }
+
+    static func text(of figures: [Figure]) -> String {
         figures
             .map { $0.unit.isEmpty ? $0.number : "\($0.number) \($0.unit)" }
             .joined(separator: " ")
@@ -139,12 +156,15 @@ extension LiveWorkout {
     }
 
     /// When the activity next changes with nothing written, as time passes in the app: a rest
-    /// moving on, or a "Start in" ending. Nil while paused, or with neither ahead.
+    /// moving on, a "Start in" ending, or a timed set's count running out. Nil while paused, or
+    /// with none ahead.
     public func activityChange(after now: Date) -> Date? {
         guard !workoutSession.isPaused else { return nil }
         return switch situation(at: now) {
         case let .resting(rest): workoutSession.date(ofClock: rest.leaveClock)
         case let .countingIn(count): workoutSession.date(ofClock: count.startClock)
+        case let .doing(_, timed?) where !timed.isOver(atClock: workoutSession.clock(at: now)):
+            workoutSession.date(ofClock: timed.endClock)
         default: nil
         }
     }
@@ -201,34 +221,74 @@ extension LiveWorkout {
                     left: timed.remaining(atClock: clock),
                 )
             }
+            if let timed, !workoutSession.isPaused, !timed.isOver(atClock: clock) {
+                state.whenCountEnds = activityWhenCountEnds(timed, locale: locale)
+            }
             return state
         case let .resting(rest):
-            // The line moves on to the set that comes next as the rest begins, so at 0:00 the
-            // card already says what to do; no bar is green while resting.
-            var state = activitySet(rest.next, locale: locale)
-            state.bars = bars(of: rest.next.row, upTo: nil)
-            state.isResting = true
-            // What's next is the set's numbers, the count having their place.
-            state.nextOnceUp = state.next
-            state.next = .named(state.figuresText)
-            state.count = activityCount(
-                .rest,
-                rest.startClock,
-                rest.endClock,
-                left: rest.shownLeft(atClock: clock),
-                runs: rest.skippedAt == nil,
-            )
-            state.nextCount = activityFollowing(rest)
-            return state
+            return activityResting(rest, clock: clock, locale: locale)
         case .allLogged:
             return activityFinishing(locale: locale)
         }
     }
 
-    /// After the last set: "Finish workout", the last exercise's bars all purple, and its last
-    /// set's place, which the card reads as done.
+    /// Resting: the line moves on to the set that comes next as the rest begins, so at 0:00 the
+    /// card already says what to do; no bar is green while resting. What's next is the set's
+    /// numbers, the count having their place; before another exercise, its name with its
+    /// numbers under it.
+    private func activityResting(
+        _ rest: WorkoutRest,
+        clock: Double,
+        locale: Locale,
+    ) -> WorkoutActivityState {
+        var state = activitySet(rest.next, locale: locale)
+        state.bars = bars(of: rest.next.row, upTo: nil)
+        state.isResting = true
+        state.nextOnceUp = state.next
+        state.isRestBeforeExercise = leadsToAnotherExercise(rest)
+        state.next = state.isRestBeforeExercise
+            ? .named(state.line, detail: state.figuresText)
+            : .named(state.figuresText)
+        state.count = activityCount(
+            .rest,
+            rest.startClock,
+            rest.endClock,
+            left: rest.shownLeft(atClock: clock),
+            runs: rest.skippedAt == nil,
+        )
+        state.nextCount = activityFollowing(rest)
+        return state
+    }
+
+    /// Whether `rest` leads to another exercise outside the superset of the set before it:
+    /// not between one exercise's sets, nor between a superset's rounds.
+    private func leadsToAnotherExercise(_ rest: WorkoutRest) -> Bool {
+        guard rest.next.row != rest.after.row else { return false }
+        let superset = row(of: rest.next)?.supersetID
+        return superset == nil || superset != row(of: rest.after)?.supersetID
+    }
+
+    /// The activity once `timed`'s count runs out and the set is logged, as the app would log
+    /// it then (`settlingTime(at:)`), read at that moment.
+    private func activityWhenCountEnds(
+        _ timed: TimedSet,
+        locale: Locale,
+    ) -> [WorkoutActivityState] {
+        guard let item = row(of: timed.set) else { return [] }
+        let end = workoutSession.date(ofClock: timed.endClock)
+        var ended = self
+        // A hair past the end, so the clock read back from the date is past it too.
+        ended.workoutSession = logging(timed.set, of: item, at: end + 0.001)
+        guard var state = ended.activityState(at: end + 0.001, locale: locale) else { return [] }
+        state.whenCountEnds = []
+        return [state]
+    }
+
+    /// After the last set: "Finish workout", the bars all purple of the last exercise that still
+    /// has a set logged, and its last set's place, which the card reads as done.
     private func activityFinishing(locale: Locale) -> WorkoutActivityState? {
-        guard let last = workoutSession.sets.last else { return nil }
+        guard let last = workoutSession.sets.last(where: { row(of: $0.planned) != nil })
+        else { return nil }
         var state = activitySet(last.planned, locale: locale)
         state.line = String(localized: "Finish workout")
         state.figures = []
@@ -283,56 +343,12 @@ extension LiveWorkout {
             next: activityNext(after: set, locale: locale),
             timeStart: workoutSession.clockStart,
             heldTime: 0,
+            whenCountEnds: [],
             isPaused: false,
             isResting: false,
+            isRestBeforeExercise: false,
             isFinishing: false,
         )
-    }
-
-    /// The set's numbers as the current exercise shows them, but for a time of a minute or
-    /// more, whose "1:00" needs no "min": only what follows it, "per side", if anything.
-    private func activityFigures(
-        of item: WorkoutExercise,
-        side: Side?,
-        locale: Locale,
-    ) -> [WorkoutActivityState.Figure] {
-        item.shownFigures(side: side, locale: locale, namesMinutes: false).map {
-            .init(number: $0.number, unit: $0.unit)
-        }
-    }
-
-    /// What follows `set` as the workout screen's caption line says it
-    /// (`follower(of:after:)`), from a set's first side what follows its last, as its room is
-    /// kept there; else, in a superset, the member done next in the same round.
-    private func activityNext(
-        after set: PlannedSet,
-        locale: Locale,
-    ) -> WorkoutActivityState.Next? {
-        let last = set.lastSide ?? set
-        switch follower(of: last, after: set.lastSide == nil ? [] : [set]) {
-        case .lastSet:
-            return .init(label: nil, text: String(localized: "last set"))
-        case let .rest(seconds):
-            let clock = SetTarget.clock(seconds, locale: locale)
-            return .named(String(localized: "rest \(clock)"))
-        case nil:
-            return nextInRound(after: last).map { .named($0) }
-        }
-    }
-
-    /// In a superset, the member done after `set` in the same round, by name: none after the
-    /// round's last, or outside a superset.
-    private func nextInRound(after set: PlannedSet) -> String? {
-        guard let item = row(of: set), let superset = item.supersetID else { return nil }
-        let order = workout.setOrder
-        guard let at = order.firstIndex(of: set), order.indices.contains(at + 1) else {
-            return nil
-        }
-        let next = order[at + 1]
-        guard next.round == set.round, next.row != set.row,
-              let other = row(of: next), other.supersetID == superset
-        else { return nil }
-        return other.exercise.name
     }
 
     /// A timed set's length now, its +15 s taps in; nil for a reps set.

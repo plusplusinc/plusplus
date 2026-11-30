@@ -73,6 +73,19 @@ extension WorkoutActivityTests {
     @Test("Its encoded keys and cases are the ones the widget extension's copy decodes")
     func encodedShape() throws {
         let date = WatchFixture.start
+        var ended = WorkoutActivityState(
+            line: "Rest",
+            figures: [],
+            bars: [[.done]],
+            timeStart: date,
+            heldTime: 0,
+            whenCountEnds: [],
+            isPaused: false,
+            isResting: true,
+            isRestBeforeExercise: true,
+            isFinishing: false,
+        )
+        ended.next = .named("Overhead press", detail: "5 reps 45 lb")
         let state = WorkoutActivityState(
             line: "Plank",
             figures: [.init(number: "45", unit: "seconds")],
@@ -87,8 +100,10 @@ extension WorkoutActivityTests {
             startInEnd: date,
             heldStartIn: 3,
             nextCount: .init(kind: .timedSet, start: date + 50, end: date + 95, held: nil),
+            whenCountEnds: [ended],
             isPaused: true,
             isResting: false,
+            isRestBeforeExercise: false,
             isFinishing: false,
         )
         let data = try JSONEncoder().encode(state)
@@ -96,9 +111,12 @@ extension WorkoutActivityTests {
         let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(Set(json.keys) == [
             "line", "figures", "bars", "place", "side", "next", "nextOnceUp", "timeStart",
-            "heldTime", "count", "startInEnd", "heldStartIn", "nextCount", "isPaused", "isResting",
-            "isFinishing",
+            "heldTime", "count", "startInEnd", "heldStartIn", "nextCount", "whenCountEnds",
+            "isPaused", "isResting", "isRestBeforeExercise", "isFinishing",
         ])
+        let inner = try #require((json["whenCountEnds"] as? [[String: Any]])?.first)
+        let next = try #require(inner["next"] as? [String: Any])
+        #expect(Set(next.keys) == ["label", "text", "detail"])
         let count = try #require(json["count"] as? [String: Any])
         #expect(Set(count.keys) == ["kind", "start", "end", "held"])
         #expect(count["kind"] as? String == "timedSet")

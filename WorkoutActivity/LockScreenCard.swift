@@ -19,6 +19,9 @@ struct LockScreenCard: View {
 
     /// The large row's size in the island, which has less height than the card.
     @ScaledMetric(relativeTo: .largeTitle) private var islandSize: CGFloat = 30
+    /// The least width a name under "next" keeps, short of room, before what's next is left out:
+    /// about eight characters a line.
+    @ScaledMetric(relativeTo: .footnote) private var nameRoom: CGFloat = 64
 
     var body: some View {
         VStack(alignment: .leading, spacing: inIsland ? 6 : 8) {
@@ -47,7 +50,11 @@ struct LockScreenCard: View {
                         .fontDesign(.monospaced)
                 }
             }
-            ActivityBars(bars: state.bars)
+            if state.isRestBeforeExercise, let count = state.count {
+                RestBar(count: count)
+            } else {
+                ActivityBars(bars: state.bars)
+            }
             // No line at all for an exercise of one set, which has no place to say.
             let caption = state.caption
             if !inIsland, !caption.characters.isEmpty {
@@ -66,7 +73,7 @@ struct LockScreenCard: View {
     }
 
     private var name: some View {
-        Text(state.line)
+        Text(state.title)
             .font(.body.weight(.semibold))
             .foregroundStyle(Ink.primary)
             .lineLimit(1)
@@ -81,14 +88,15 @@ struct LockScreenCard: View {
 
     /// The large numbers, or the count, with what's next at the row's end on their baseline.
     /// Short of room, what's next wraps to two lines first, then a unit with a side stacks,
-    /// "lb" over "/side", then both; and where even that is too wide, at the largest text
-    /// sizes, what's next is left out whole: cut short it reads "then re…", worse than
-    /// nothing. The numbers keep their one size and are never cut.
+    /// "lb" over "/side", then both; then a name too long for the room left wraps to two lines
+    /// and is cut with "…"; and where even its least room is too wide, at the largest text
+    /// sizes, what's next is left out whole. The numbers keep their one size and are never cut.
     private func largeRow(size: CGFloat) -> some View {
         ViewThatFits(in: .horizontal) {
             largeRow(size: size, stacksUnits: false, wraps: false)
             largeRow(size: size, stacksUnits: false, wraps: true)
             largeRow(size: size, stacksUnits: true, wraps: true)
+            largeRow(size: size, stacksUnits: true, wraps: true, nameRoom: nameRoom)
             largeRow(size: size, stacksUnits: true, wraps: true, showsNext: false)
         }
     }
@@ -97,6 +105,7 @@ struct LockScreenCard: View {
         size: CGFloat,
         stacksUnits: Bool,
         wraps: Bool,
+        nameRoom: CGFloat? = nil,
         showsNext: Bool = true,
     ) -> some View {
         HStack(alignment: .lastTextBaseline, spacing: 0) {
@@ -106,10 +115,12 @@ struct LockScreenCard: View {
             VStack(alignment: .trailing, spacing: 2) {
                 StartInText(state: state)
                 if showsNext, let next = state.next {
-                    NextText(next: next, wraps: wraps)
+                    NextText(next: next, wraps: wraps, nameRoom: nameRoom)
                 }
             }
             .smallText()
+            // Ahead of the spacer, so a name cut to fit takes all the room the numbers leave.
+            .layoutPriority(0.5)
         }
     }
 
@@ -123,7 +134,8 @@ struct LockScreenCard: View {
                         .font(.system(size: size, weight: .bold, design: .monospaced))
                         .foregroundStyle(Ink.primary)
                         .fixedSize()
-                    if count.kind == .rest {
+                    // Before another exercise the title says "Rest".
+                    if count.kind == .rest, !state.isRestBeforeExercise {
                         unit(["rest"])
                     }
                 }
@@ -168,29 +180,36 @@ struct LockScreenCard: View {
 
 /// The Watch's Smart Stack card, the Lock Screen card cut to its small size: the name, the
 /// bars, then the one large thing, the set's numbers, or the count with "rest" and the next
-/// set's place beside it.
+/// set's place beside it. Resting before another exercise: "Rest", the rest's filling bar, the
+/// count, and the exercise's name where the place stands.
 struct SmallCard: View {
     let state: WorkoutActivityState
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(state.line)
+            Text(state.title)
                 .font(.headline)
                 .lineLimit(1)
                 .foregroundStyle(Ink.primary)
-            ActivityBars(bars: state.bars, height: 3)
+            if state.isRestBeforeExercise, let count = state.count {
+                RestBar(count: count, height: 3)
+            } else {
+                ActivityBars(bars: state.bars, height: 3)
+            }
             if let count = state.count {
                 HStack(alignment: .lastTextBaseline, spacing: 4) {
                     CountText(count: count)
                         .font(.system(.title, design: .monospaced, weight: .bold))
-                    if count.kind == .rest {
+                    if count.kind == .rest, !state.isRestBeforeExercise {
                         Text("rest")
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(Ink.secondary)
                     }
                     Spacer(minLength: 0)
-                    if let place = state.placeText {
-                        Text(place)
+                    if let beside = state.isRestBeforeExercise ? state.next?.text : state
+                        .placeText
+                    {
+                        Text(beside)
                             .font(.caption2.weight(.medium))
                             .fontDesign(.monospaced)
                             .foregroundStyle(Ink.secondary)
@@ -198,11 +217,15 @@ struct SmallCard: View {
                     }
                 }
             } else if state.figures.isEmpty {
-                // White, as the Watch's other large text is.
-                Text(String(state.caption.characters))
-                    .font(.system(.title3, design: .monospaced, weight: .bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                // White, as the Watch's other large text is; nothing after an exercise of one
+                // set, which has no place to say.
+                let caption = String(state.caption.characters)
+                if !caption.isEmpty {
+                    Text(caption)
+                        .font(.system(.title3, design: .monospaced, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
             } else {
                 // Each number with its unit beside it, as on the Lock Screen card.
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
