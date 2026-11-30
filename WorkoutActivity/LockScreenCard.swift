@@ -116,7 +116,8 @@ struct LockScreenCard: View {
             Spacer(minLength: 12)
             VStack(alignment: .trailing, spacing: 2) {
                 StartInText(state: state)
-                if showsNext, let next = state.next {
+                // Not beside "Start in", where it would read as what starts in that time.
+                if showsNext, state.startInEnd == nil, let next = state.next {
                     NextText(next: next, wraps: wraps, nameRoom: nameRoom)
                 }
             }
