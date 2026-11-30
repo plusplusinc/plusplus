@@ -124,7 +124,11 @@ extension WorkoutScreen {
 }
 
 extension WorkoutScreen {
-    /// The title, small in the bar. As a tap on the status bar does, a tap brings the title back.
+    /// How far the bar's title shrinks once two lines are not enough for it.
+    private static let smallTitleShrink = 0.8
+
+    /// The title, small in the bar, on up to two lines. As a tap on the status bar does, a tap
+    /// brings the title back.
     /// At the accessibility text sizes the bar keeps touches on its title for the large content
     /// viewer, so there the button is reached through VoiceOver only.
     private func smallTitle(_ shownName: String?) -> some View {
@@ -134,10 +138,22 @@ extension WorkoutScreen {
             }
         } label: {
             // Gray only for New workout, as in the title.
-            Text(shownName ?? Self.defaultName)
-                .font(.ppInlineTitle)
-                .foregroundStyle(.pp(shownName == nil ? .textSecondary : .textPrimary))
-                .lineLimit(1)
+            // A name too long for the room between End and the time wraps to a second line,
+            // centered, its two lines about the same length, and shrinks only if two lines are
+            // not enough.
+            BalancedLines {
+                Text(shownName ?? Self.defaultName)
+                    .foregroundStyle(.pp(shownName == nil ? .textSecondary : .textPrimary))
+                    .lineLimit(2)
+                    .minimumScaleFactor(Self.smallTitleShrink)
+                    .multilineTextAlignment(.center)
+                // The copy `BalancedLines` measures.
+                Text(shownName ?? Self.defaultName)
+                    .hidden()
+            }
+            .font(.ppInlineTitle)
+            // The bar offers one line's height; the name takes its own.
+            .fixedSize(horizontal: false, vertical: true)
         }
         .buttonStyle(.plain)
         // A heading, as the system's own bar title is.
