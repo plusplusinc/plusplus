@@ -102,6 +102,9 @@ extension WorkoutActivityState {
 /// "next", the name, and the numbers, which stay whole while the name cuts to one line.
 struct NextText: View {
     let next: WorkoutActivityState.Next
+    /// Short of room for the name on one line: "next" keeps its own line and the name takes
+    /// two under it, as even as its words allow. Tried before `joins`.
+    var splitsName = false
     var joins = false
     var nameRoom: CGFloat?
 
@@ -119,6 +122,15 @@ struct NextText: View {
                         .foregroundStyle(Ink.primary)
                         .lineLimit(1)
                         .fixedSize()
+                }
+            } else if let label, splitsName, let (head, tail) = Self.halves(
+                of: next.text,
+                after: "",
+            ) {
+                VStack(alignment: .trailing, spacing: 2) {
+                    label.lineLimit(1).fixedSize()
+                    name(Text(head).foregroundStyle(Ink.primary), lines: 1)
+                    name(Text(tail).foregroundStyle(Ink.primary), lines: 1)
                 }
             } else if let label, joins || nameRoom != nil,
                       let (head, tail) = Self.halves(of: next.text, after: next.label ?? "")
@@ -152,7 +164,7 @@ struct NextText: View {
     }
 
     private static func longest(_ halves: (String, String), _ label: String) -> Int {
-        max(label.count + 1 + halves.0.count, halves.1.count)
+        max((label.isEmpty ? 0 : label.count + 1) + halves.0.count, halves.1.count)
     }
 
     /// The name whole, or, with `nameRoom`, in the width offered, at least that much, wrapping
