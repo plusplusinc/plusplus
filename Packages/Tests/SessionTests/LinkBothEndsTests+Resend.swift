@@ -8,12 +8,17 @@ import Testing
 /// held and sent again until the phone's state confirms it, the phone asks for it, and a phone
 /// app the system ended gets the workout session handed to it again.
 extension LinkBothEndsTests {
-    /// Moves the Watch's resend timer on by `count` beats, each once the resend is asleep.
-    func resend(times count: Int = 1) async {
+    /// Moves the Watch's resend timer on by `count` beats, each once a resend waits on it.
+    func resend(times count: Int = 1) async throws {
         for _ in 0 ..< count {
-            await timer.sleeper()
+            try await resendWaits()
             timer.advance(by: .seconds(WatchWorkout.resendInterval))
         }
+    }
+
+    /// Fails, rather than waits for good, when no resend waits on the timer.
+    func resendWaits() async throws {
+        try #require(await eventually { timer.hasSleeper }, "No resend waits on the timer")
     }
 
     @Test("A log the phone app took and dropped goes again on the timer, with no new tap, once")
@@ -22,15 +27,15 @@ extension LinkBothEndsTests {
         wire.dropsWatchSends.withLock { $0 = true }
         let first = try #require(watch.live?.currentSet)
         watch.tap(.log(first))
-        await timer.sleeper()
+        try await resendWaits()
         #expect(session.workoutSession?.sets.isEmpty == true)
 
         wire.dropsWatchSends.withLock { $0 = false }
-        await resend()
+        try await resend()
         #expect(await eventually { agree() })
         #expect(session.workoutSession?.sets.count == 1)
         // Confirmed, the resends stop.
-        await resend()
+        try await resend()
         #expect(await eventually { !timer.hasSleeper })
         #expect(session.workoutSession?.sets.count == 1)
         _ = link
@@ -43,7 +48,7 @@ extension LinkBothEndsTests {
         let first = try #require(watch.live?.currentSet)
         watch.tap(.log(first))
         watch.tap(.pause)
-        await timer.sleeper()
+        try await resendWaits()
         wire.dropsWatchSends.withLock { $0 = false }
 
         link.comeForward()
@@ -60,13 +65,13 @@ extension LinkBothEndsTests {
         link = launchLink()
         let first = try #require(watch.live?.currentSet)
         watch.tap(.log(first))
-        await timer.sleeper()
+        try await resendWaits()
         #expect(session.workoutSession?.sets.isEmpty == true)
 
         let beats = Int(WatchWorkout.remirrorAfter / WatchWorkout.resendInterval)
-        await resend(times: beats - 1)
+        try await resend(times: beats - 1)
         #expect(wire.remirrors.withLock { $0 } == 0)
-        await resend()
+        try await resend()
         #expect(await eventually { wire.remirrors.withLock { $0 } == 1 })
         #expect(await eventually { agree() })
         #expect(session.workoutSession?.sets.map(\.planned) == [first])
