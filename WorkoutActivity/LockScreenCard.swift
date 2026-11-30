@@ -81,14 +81,15 @@ struct LockScreenCard: View {
 
     /// The large numbers, or the count, with what's next at the row's end on their baseline.
     /// Short of room, what's next wraps to two lines first, then a unit with a side stacks,
-    /// "lb" over "/side", then both; and where even that is too wide, what's next is cut short
-    /// with "…". The numbers keep their one size and are never cut.
+    /// "lb" over "/side", then both; and where even that is too wide, at the largest text
+    /// sizes, what's next is left out whole: cut short it reads "then re…", worse than
+    /// nothing. The numbers keep their one size and are never cut.
     private func largeRow(size: CGFloat) -> some View {
         ViewThatFits(in: .horizontal) {
             largeRow(size: size, stacksUnits: false, wraps: false)
             largeRow(size: size, stacksUnits: false, wraps: true)
             largeRow(size: size, stacksUnits: true, wraps: true)
-            largeRow(size: size, stacksUnits: true, wraps: true, truncates: true)
+            largeRow(size: size, stacksUnits: true, wraps: true, showsNext: false)
         }
     }
 
@@ -96,7 +97,7 @@ struct LockScreenCard: View {
         size: CGFloat,
         stacksUnits: Bool,
         wraps: Bool,
-        truncates: Bool = false,
+        showsNext: Bool = true,
     ) -> some View {
         HStack(alignment: .lastTextBaseline, spacing: 0) {
             large(size: size, stacksUnits: stacksUnits)
@@ -104,10 +105,10 @@ struct LockScreenCard: View {
             Spacer(minLength: 12)
             VStack(alignment: .trailing, spacing: 2) {
                 StartInText(state: state)
-                ForEach(nextLines(wraps: wraps), id: \.self) { line in
+                ForEach(showsNext ? nextLines(wraps: wraps) : [], id: \.self) { line in
                     Text(line)
                         .lineLimit(1)
-                        .fixedSize(horizontal: !truncates, vertical: false)
+                        .fixedSize()
                 }
             }
             .smallText()
