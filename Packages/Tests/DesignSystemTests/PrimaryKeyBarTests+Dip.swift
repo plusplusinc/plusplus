@@ -40,13 +40,23 @@ extension PrimaryKeyBarTests {
         }
     }
 
-    /// The key and the floating button as automation reads them at one moment; the key is nil
-    /// while none is drawn.
+    /// The time of the frame the main thread was last told of, which a read after it sees drawn.
+    private final class FrameClock: NSObject {
+        private(set) var frame: CFTimeInterval = 0
+
+        @objc func tick(_ link: CADisplayLink) {
+            frame = link.targetTimestamp
+        }
+    }
+
+    /// The key and the floating button as automation reads them at one moment, and the time of
+    /// the frame they're drawn for; the key is nil while none is drawn.
     fileprivate struct Sample {
         let key: CGRect?
         let words: String?
         let isOut: Bool
         let floating: CGRect
+        let frame: CFTimeInterval
 
         /// How far the floating button's bottom is above the key's top.
         var gap: CGFloat? {
@@ -79,6 +89,10 @@ extension PrimaryKeyBarTests {
             let window = UIWindow.sceneless(hosting: host, at: .large)
             defer { window.isHidden = true }
             window.settle()
+            let clock = FrameClock()
+            let link = CADisplayLink(target: clock, selector: #selector(FrameClock.tick(_:)))
+            link.add(to: .main, forMode: .common)
+            defer { link.invalidate() }
             @MainActor func sample() throws -> Sample {
                 let leaves = AccessibilityTree.leaves(under: host.view)
                 let floating = leaves.first { $0.accessibilityLabel == "Add exercise" }
@@ -91,6 +105,7 @@ extension PrimaryKeyBarTests {
                     isOut: key?.accessibilityValue == "out",
                     floating: #require(floating, "the floating button went from the tree")
                         .accessibilityFrame,
+                    frame: clock.frame,
                 )
             }
             let rest = try sample()
@@ -145,20 +160,31 @@ extension PrimaryKeyBarTests {
         let end = try #require(run.floatingDrop.last)
         #expect(abs(end) < 0.5, "it didn't come back where it began: \(end)")
         let restKey = try #require(run.rest.key)
-        let rising = run.samples.filter { $0.words == "Skip rest" }.compactMap(\.key)
-        let first = try #require(rising.first, "the next key never came in")
+        let turn = try #require(
+            run.samples.first { $0.words == "Skip rest" && $0.key != nil },
+            "the next key never came in",
+        )
+        let first = try #require(turn.key)
         #expect(first.minY - restKey.minY > deepest / 2, "the next key came in risen: \(first)")
         // The turn comes as the drop as drawn ends, not on a timer or a completion that can come
-        // before the first frame or frames late: the key going is last drawn within its last
-        // frame's step of the bottom, where the next one is first drawn.
+        // before the first frame or frames late: the key going is last drawn within the travel
+        // its pace had time for before the next one is first drawn, at the bottom (`DropEnd`).
         let lowest = try #require(run.samples.compactMap(\.key).map(\.minY).max())
         #expect(abs(lowest - first.minY) < 1, "the next key started short of the bottom: \(first)")
         // The bottom is past the key's own height below its place: turned at 70% of the drop, the
         // two met there and the checks above passed.
         #expect(lowest - restKey.minY > restKey.height, "the swap turned short of the bottom")
-        let going = run.samples.filter { $0.words == "Log set" }.compactMap(\.key)
-        let last = try #require(going.last)
-        #expect(lowest - last.minY < 15, "the swap turned before the drop ended: \(last)")
+        let going = run.samples.filter { $0.words == "Log set" }.compactMap { sample in
+            sample.key.map { DropEnd.Drawn(y: $0.minY, frame: sample.frame) }
+        }
+        let drop = DropEnd(drawn: going, bottom: lowest, turn: turn.frame)
+        #expect(
+            drop.turnedAtEnd,
+            """
+            the swap turned before the drop ended: \(drop.shortfall ?? 0) pt short at \
+            \(drop.drawn.suffix(2)), could reach \(drop.reach ?? 0) by the turn at \(turn.frame)
+            """,
+        )
     }
 
     /// At the largest text sizes a rest's keys are taller than Log set. The button took the
