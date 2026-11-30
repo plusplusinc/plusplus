@@ -13,12 +13,9 @@ import Foundation
 /// (`WorkoutActivity/WorkoutActivityState.swift`, a copy while the extension doesn't link the
 /// package).
 public struct WorkoutActivityState: Codable, Hashable, Sendable {
-    /// One set bar: logged (purple), the one up (green), or one to do (gray).
-    public enum Bar: String, Codable, Sendable {
-        case done
-        case current
-        case toDo
-    }
+    /// One set bar, as the Watch draws it: logged (purple), the one up (green), or one to do
+    /// (gray).
+    public typealias Bar = WatchFace.Bar
 
     /// A count the system runs: a rest, or a timed set's own count.
     public struct Count: Codable, Hashable, Sendable {
@@ -126,15 +123,11 @@ extension LiveWorkout {
             return nil
         case let .comingUp(set):
             // Nothing runs until the screen begins the set's count: a timed set's holds whole.
+            // Its dates only give its length, so they are kept from the clock's start, which
+            // leaves the state the same from one update to the next.
             var state = activitySet(set, locale: locale)
             if let length = timedLength(of: set) {
-                state.count = activityCount(
-                    .timedSet,
-                    clock,
-                    clock + length,
-                    left: length,
-                    runs: false,
-                )
+                state.count = activityCount(.timedSet, 0, length, left: length, runs: false)
             }
             return state
         case let .countingIn(setCount):
@@ -168,7 +161,7 @@ extension LiveWorkout {
             // The line moves on to the set that comes next as the rest begins, so at 0:00 the
             // card already says what to do; no bar is green while resting.
             var state = activitySet(rest.next, locale: locale)
-            state.bars = activityBars(of: rest.next.row, upTo: nil)
+            state.bars = bars(of: rest.next.row, upTo: nil)
             state.isResting = true
             state.count = activityCount(
                 .rest,
@@ -192,7 +185,6 @@ extension LiveWorkout {
         state.figures = []
         state.side = nil
         state.partner = nil
-        state.bars = activityBars(of: last.planned.row, upTo: nil)
         state.isFinishing = true
         return state
     }
@@ -221,7 +213,7 @@ extension LiveWorkout {
         return WorkoutActivityState(
             line: item?.exercise.name ?? "",
             figures: item.map { activityFigures(of: $0, side: set.side, locale: locale) } ?? [],
-            bars: activityBars(of: set.row, upTo: set),
+            bars: bars(of: set.row, upTo: set),
             place: total > 1 ? .init(
                 word: WorkoutExercise.progressWord(inSuperset: workout.isInSuperset(set.row)),
                 number: set.round,
@@ -244,17 +236,8 @@ extension LiveWorkout {
         side: Side?,
         locale: Locale,
     ) -> [WorkoutActivityState.Figure] {
-        let plain = item.figures(side: side, locale: locale)
-        let isClock = if case let .time(seconds) = item.plan.target {
-            seconds >= 60
-        } else {
-            false
-        }
-        return item.shownFigures(side: side, locale: locale).enumerated().map { index, figure in
-            .init(
-                number: figure.number,
-                unit: index == 0 && isClock ? plain[0].unit : figure.unit,
-            )
+        item.shownFigures(side: side, locale: locale, namesMinutes: false).map {
+            .init(number: $0.number, unit: $0.unit)
         }
     }
 
@@ -273,24 +256,6 @@ extension LiveWorkout {
         return other.exercise.name
     }
 
-    /// The row's bars: each set's sides purple once logged, `current` green, the rest gray.
-    private func activityBars(
-        of id: WorkoutExercise.ID,
-        upTo current: PlannedSet?,
-    ) -> [[WorkoutActivityState.Bar]] {
-        guard let item = workout.exercises.first(where: { $0.id == id }) else { return [] }
-        let logged = Set(workoutSession.sets.map(\.planned))
-        return (1 ... max(1, item.plan.sets)).map { round in
-            item.sides.map { side in
-                let set = PlannedSet(row: id, round: round, side: side)
-                if logged.contains(set) {
-                    return .done
-                }
-                return set == current ? .current : .toDo
-            }
-        }
-    }
-
     /// A timed set's length now, its +15 s taps in; nil for a reps set.
     private func timedLength(of set: PlannedSet) -> Double? {
         guard let item = row(of: set), case let .time(seconds) = item.plan.target else {
@@ -298,9 +263,5 @@ extension LiveWorkout {
         }
         let added = setCount?.set == set ? setCount?.added ?? 0 : 0
         return Double(seconds + added)
-    }
-
-    private func row(of set: PlannedSet) -> WorkoutExercise? {
-        workout.exercises.first { $0.id == set.row }
     }
 }

@@ -15,12 +15,13 @@ extension AppSession {
             change(.save(WorkoutSession(workoutID: id, workoutName: shownName, startedAt: now)))
             closeDrawer()
         case let .edited(workout):
-            if let edited = live?.handling(event, at: now)?.workoutSession,
-               edited != workoutSession
-            {
+            // Worked out against the workout before the edit, but stored after it is in place,
+            // so what follows the change (the Watch, the Live Activity) reads the two together.
+            let edited = live?.handling(event, at: now)?.workoutSession
+            current = workout
+            if let edited, edited != workoutSession {
                 change(.save(edited))
             }
-            current = workout
             saves.yield(WorkoutSave(workout: workout, keepsEmpty: workoutSession != nil))
             onWorkoutChange.forEach { $0(nil) }
         case .did, .arrived, .startLanded, .timePassed:

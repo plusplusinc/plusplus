@@ -50,10 +50,8 @@ struct LockScreenCard: View {
                         .fontDesign(.monospaced)
                 }
             }
-            ActivityBars(bars: state.bars, isPaused: state.isPaused)
+            ActivityBars(bars: state.bars)
             let caption = state.caption
-            // Resting, what the set named asks for, since the count has its numbers' place.
-            let then = state.isResting ? state.figuresText : ""
             if inIsland {
                 // The island is short: what follows stands at the large row's end, not on a
                 // line of its own.
@@ -62,9 +60,7 @@ struct LockScreenCard: View {
                         large(size: islandSize)
                         Spacer(minLength: 8)
                         VStack(alignment: .trailing, spacing: 2) {
-                            if !then.isEmpty {
-                                Text("then \(then)")
-                            }
+                            then
                             StartInText(state: state)
                         }
                         .lineLimit(1)
@@ -78,22 +74,18 @@ struct LockScreenCard: View {
                 // No line at all for an exercise of one set with nothing else to say.
                 // What follows stands at the caption's end, or under it where the two don't fit
                 // side by side, as at the largest text sizes.
-                if !caption.characters.isEmpty || !then.isEmpty {
+                if !caption.characters.isEmpty || state.isResting {
                     ViewThatFits(in: .horizontal) {
                         HStack(alignment: .firstTextBaseline) {
                             Text(caption)
                             Spacer(minLength: 8)
-                            if !then.isEmpty {
-                                Text("then \(then)")
-                            }
+                            then
                         }
                         .lineLimit(1)
                         .fixedSize(horizontal: false, vertical: true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(caption)
-                            if !then.isEmpty {
-                                Text("then \(then)")
-                            }
+                            then
                         }
                     }
                     .smallText()
@@ -119,6 +111,14 @@ struct LockScreenCard: View {
             .font(.body.weight(.semibold))
             .foregroundStyle(Ink.primary)
             .lineLimit(1)
+    }
+
+    /// Resting, what the set named asks for, "then 5 reps · 45 lb", since the count has its
+    /// numbers' place.
+    @ViewBuilder private var then: some View {
+        if state.isResting {
+            Text("then \(state.figuresText)")
+        }
     }
 
     private var islandCaption: some View {
@@ -178,7 +178,7 @@ struct SmallCard: View {
                 .font(.headline)
                 .lineLimit(1)
                 .foregroundStyle(Ink.primary)
-            ActivityBars(bars: state.bars, isPaused: state.isPaused, height: 3)
+            ActivityBars(bars: state.bars, height: 3)
             if let count = state.count {
                 HStack(alignment: .lastTextBaseline, spacing: 4) {
                     CountText(count: count)

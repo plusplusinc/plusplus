@@ -98,7 +98,6 @@ extension View {
 /// time, purple done, green the one up, gray to do, paused or not.
 struct ActivityBars: View {
     let bars: [[WorkoutActivityState.Bar]]
-    let isPaused: Bool
     var height: CGFloat = 4
 
     var body: some View {
@@ -145,9 +144,12 @@ struct CountText: View {
             .monospacedDigit()
     }
 
-    /// Whole seconds rounded up, so 0:00 shows only at the end, as the app's counts read.
+    /// Whole seconds rounded up, so 0:00 shows only at the end, as the app's counts read; past
+    /// an hour with the hours, "1:02:33", as a timer text reads it.
     static func text(_ seconds: Double) -> String {
-        Duration.seconds(max(0, seconds).rounded(.up)).formatted(.time(pattern: .minuteSecond))
+        let whole = max(0, seconds).rounded(.up)
+        return Duration.seconds(whole)
+            .formatted(.time(pattern: whole >= 3600 ? .hourMinuteSecond : .minuteSecond))
     }
 }
 
@@ -170,7 +172,8 @@ struct WorkoutTime: View {
             } else if state.isPaused {
                 Text("Paused \(CountText.text(state.heldTime))")
             } else {
-                Text("00:00")
+                // The room of its reading past an hour, "1:02:33", which a workout often runs to.
+                Text("0:00:00")
                     .hidden()
                     .overlay(alignment: .trailing) {
                         Text(timerInterval: state.timeStart ... .distantFuture, countsDown: false)

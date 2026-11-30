@@ -88,6 +88,18 @@ struct WorkoutActivityTests {
         #expect(count.start.timeIntervalSince(startInEnd) == LiveWorkout.startInHold)
     }
 
+    @Test("A timed set up with no count begun holds its count whole, the same at every update")
+    func timedSetComingUp() throws {
+        var (live, now) = WatchFixture.run(WatchFixture.plankWorkout, sets: 0, then: 0)
+        live.workoutSession.count = nil
+        let state = try Self.state(live, at: now)
+        let count = try #require(state.count)
+        #expect(count.held == 60)
+        #expect(count.end.timeIntervalSince(count.start) == 60)
+        #expect(state.startInEnd == nil)
+        #expect(try Self.state(live, at: now + 30) == state)
+    }
+
     @Test("A timed set's count runs to its end")
     func timedSet() throws {
         let (live, now) = WatchFixture.timed.live
