@@ -9,6 +9,10 @@ import WidgetKit
 /// each side has a 28 pt circle: "++" on the left, the reps' number alone on the right, and
 /// nothing there for a count, which can't fit, so the system hides that side.
 struct WorkoutActivityWidget: Widget {
+    /// The long-pressed island's text grows no larger: it is at most 160 pt tall, and past
+    /// this size its large row is cut off at the bottom.
+    private static let largestIslandText = DynamicTypeSize.xxxLarge
+
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: WorkoutActivityAttributes.self) { context in
             FamilyCard(state: context.state.drawn(isStale: context.isStale))
@@ -18,15 +22,18 @@ struct WorkoutActivityWidget: Widget {
                 DynamicIslandExpandedRegion(.leading) {
                     PlusPlusMark()
                         .padding(.leading, 6)
+                        .dynamicTypeSize(...Self.largestIslandText)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     WorkoutTime(state: state, isShort: true)
                         .font(.footnote)
                         .fontDesign(.monospaced)
                         .padding(.trailing, 6)
+                        .dynamicTypeSize(...Self.largestIslandText)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     LockScreenCard(state: state, inIsland: true)
+                        .dynamicTypeSize(...Self.largestIslandText)
                 }
             } compactLeading: {
                 PlusPlusMark()

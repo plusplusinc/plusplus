@@ -21,28 +21,30 @@ struct LockScreenCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: inIsland ? 6 : 8) {
-            HStack(alignment: .firstTextBaseline) {
-                // Level with the middle of the name's capitals, as the rail's dot is: at one
-                // size a "+" of SF Mono sits that much under it.
-                if !inIsland {
+            if inIsland {
+                // The island has no line for the caption, and the large row's numbers can fill
+                // it, so the caption stands whole at the name's end; under the name where the
+                // two don't fit side by side, as at the largest text sizes.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) {
+                        name.fixedSize()
+                        Spacer(minLength: 8)
+                        islandCaption
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        name
+                        islandCaption
+                    }
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    // Level with the middle of the name's capitals, as the rail's dot is: at
+                    // one size a "+" of SF Mono sits that much under it.
                     PlusPlusMark()
                         .font(.body)
                         .baselineOffset(markLift)
-                }
-                Text(state.line)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Ink.primary)
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                if inIsland {
-                    // The island has no line for the caption, and the large row's numbers can
-                    // fill it, so the caption stands whole at the name's end.
-                    Text(state.caption)
-                        .smallText()
-                        .lineLimit(1)
-                        .fixedSize()
-                        .layoutPriority(1)
-                } else {
+                    name
+                    Spacer(minLength: 8)
                     WorkoutTime(state: state)
                         .font(.footnote)
                         .fontDesign(.monospaced)
@@ -66,19 +68,32 @@ struct LockScreenCard: View {
                             StartInText(state: state)
                         }
                         .lineLimit(1)
+                        // Smaller rather than cut off where the large row leaves too little
+                        // room, as at the larger text sizes.
+                        .minimumScaleFactor(0.6)
                         .smallText()
                     }
                 }
             } else {
                 // No line at all for an exercise of one set with nothing else to say.
+                // What follows stands at the caption's end, or under it where the two don't fit
+                // side by side, as at the largest text sizes.
                 if !caption.characters.isEmpty || !then.isEmpty {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(caption)
-                            .layoutPriority(1)
-                        Spacer(minLength: 8)
-                        if !then.isEmpty {
-                            Text("then \(then)")
-                                .lineLimit(1)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(caption)
+                            Spacer(minLength: 8)
+                            if !then.isEmpty {
+                                Text("then \(then)")
+                            }
+                        }
+                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(caption)
+                            if !then.isEmpty {
+                                Text("then \(then)")
+                            }
                         }
                     }
                     .smallText()
@@ -97,6 +112,20 @@ struct LockScreenCard: View {
         .padding(.vertical, inIsland ? 0 : 14)
         // With no large row under them, the island's bars would run into its rounded bottom.
         .padding(.bottom, inIsland && state.isFinishing ? 12 : 0)
+    }
+
+    private var name: some View {
+        Text(state.line)
+            .font(.body.weight(.semibold))
+            .foregroundStyle(Ink.primary)
+            .lineLimit(1)
+    }
+
+    private var islandCaption: some View {
+        Text(state.caption)
+            .smallText()
+            .lineLimit(1)
+            .fixedSize()
     }
 
     /// The count while one runs or holds, else the set's numbers.
