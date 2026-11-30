@@ -79,22 +79,33 @@ extension WorkoutActivityState {
             whole += part.element
         }
     }
+}
 
-    /// What's next in two lines of about equal length, split between words, "then Incline" over
-    /// "dumbbell press", for a large row with no room for it in one; nil for a single word.
-    var nextLines: [String]? {
-        guard let next else { return nil }
-        let words = next.split(separator: " ").map(String.init)
-        guard words.count > 1 else { return nil }
-        let split = (1 ..< words.count).min { first, second in
-            let one = words[..<first].joined(separator: " ").count
-            let two = words[..<second].joined(separator: " ").count
-            return abs(next.count - 2 * one) < abs(next.count - 2 * two)
-        } ?? 1
-        return [
-            words[..<split].joined(separator: " "),
-            words[split...].joined(separator: " "),
-        ]
+/// What's next, small: "next", dimmer, then what it names, brighter, so the two read apart with
+/// nothing between them; "last set" has no label. Where it `wraps`, "next" stands alone on the
+/// first line and what it names stays whole on the second, a name never split from itself.
+struct NextText: View {
+    let next: WorkoutActivityState.Next
+    let wraps: Bool
+
+    var body: some View {
+        let label = next.label.map { Text($0).foregroundStyle(Ink.secondary.opacity(0.7)) }
+        let text = Text(next.text).foregroundStyle(next.label == nil ? Ink.secondary : Ink.primary)
+        Group {
+            if let label, wraps {
+                VStack(alignment: .trailing, spacing: 2) {
+                    label
+                    text
+                }
+            } else if let label {
+                Text("\(label) \(text)")
+            } else {
+                text
+            }
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .accessibilityElement(children: .combine)
     }
 }
 

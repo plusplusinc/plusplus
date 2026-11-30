@@ -55,6 +55,22 @@ public struct WorkoutActivityState: Codable, Hashable, Sendable {
         public var total: Int
     }
 
+    /// What's next: "next", dimmer, before what it names, or with no label, "last set".
+    public struct Next: Codable, Hashable, Sendable {
+        public var label: String?
+        public var text: String
+
+        /// What's next under the label "next".
+        public static func named(_ text: String) -> Self {
+            .init(label: String(localized: "next"), text: text)
+        }
+
+        /// Read as one line, "next rest 2:30".
+        public var whole: String {
+            [label, text].compactMap(\.self).joined(separator: " ")
+        }
+    }
+
     /// What to do next: the exercise's name, or "Finish workout" once every set is logged.
     public var line: String
     /// What the set asks for, the reps or time first; empty after the last set.
@@ -67,14 +83,14 @@ public struct WorkoutActivityState: Codable, Hashable, Sendable {
     public var place: Place?
     /// The side a set done a side at a time works, "Left".
     public var side: String?
-    /// What's next, small at the large row's end: during a set, what follows it, "then rest
+    /// What's next, small at the large row's end: during a set, what follows it, "next rest
     /// 2:30", "last set" on the workout's last, or in a superset the member done next in the
-    /// same round, "then Pull-up"; resting, what the set named asks for, "then 10 reps 25 lb",
-    /// "then 1:00". Nil for nothing, and after the last set.
-    public var next: String?
+    /// same round, "next Pull-up"; resting, what the set named asks for, "next 10 reps 25 lb",
+    /// "next 1:00". Nil for nothing, and after the last set.
+    public var next: Next?
     /// Resting, what's next once the set named is up, which the card shows past the rest's end
     /// (its stale date) with the app asleep; nil otherwise.
-    public var nextOnceUp: String?
+    public var nextOnceUp: Next?
     /// When the workout's time stood at zero, as if there had been no pauses: its time counts up
     /// from here.
     public var timeStart: Date
@@ -194,7 +210,7 @@ extension LiveWorkout {
             state.isResting = true
             // What's next is the set's numbers, the count having their place.
             state.nextOnceUp = state.next
-            state.next = String(localized: "then \(state.figuresText)")
+            state.next = .named(state.figuresText)
             state.count = activityCount(
                 .rest,
                 rest.startClock,
@@ -288,16 +304,19 @@ extension LiveWorkout {
     /// What follows `set` as the workout screen's caption line says it
     /// (`follower(of:after:)`), from a set's first side what follows its last, as its room is
     /// kept there; else, in a superset, the member done next in the same round.
-    private func activityNext(after set: PlannedSet, locale: Locale) -> String? {
+    private func activityNext(
+        after set: PlannedSet,
+        locale: Locale,
+    ) -> WorkoutActivityState.Next? {
         let last = set.lastSide ?? set
         switch follower(of: last, after: set.lastSide == nil ? [] : [set]) {
         case .lastSet:
-            return String(localized: "last set")
+            return .init(label: nil, text: String(localized: "last set"))
         case let .rest(seconds):
             let clock = SetTarget.clock(seconds, locale: locale)
-            return String(localized: "then rest \(clock)")
+            return .named(String(localized: "rest \(clock)"))
         case nil:
-            return nextInRound(after: last).map { String(localized: "then \($0)") }
+            return nextInRound(after: last).map { .named($0) }
         }
     }
 

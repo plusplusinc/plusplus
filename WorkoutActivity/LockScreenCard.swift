@@ -105,20 +105,12 @@ struct LockScreenCard: View {
             Spacer(minLength: 12)
             VStack(alignment: .trailing, spacing: 2) {
                 StartInText(state: state)
-                ForEach(showsNext ? nextLines(wraps: wraps) : [], id: \.self) { line in
-                    Text(line)
-                        .lineLimit(1)
-                        .fixedSize()
+                if showsNext, let next = state.next {
+                    NextText(next: next, wraps: wraps)
                 }
             }
             .smallText()
         }
-    }
-
-    /// What's next as the row lays it: one line, or two where it `wraps`.
-    private func nextLines(wraps: Bool) -> [String] {
-        guard let next = state.next else { return [] }
-        return wraps ? state.nextLines ?? [next] : [next]
     }
 
     /// The count while one runs or holds, else the set's numbers, each unit beside its number,

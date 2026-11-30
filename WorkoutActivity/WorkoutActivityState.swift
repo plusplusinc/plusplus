@@ -48,13 +48,18 @@ nonisolated struct WorkoutActivityState: Codable, Hashable, Sendable {
         var total: Int
     }
 
+    struct Next: Codable, Hashable {
+        var label: String?
+        var text: String
+    }
+
     var line: String
     var figures: [Figure]
     var bars: [[Bar]]
     var place: Place?
     var side: String?
-    var next: String?
-    var nextOnceUp: String?
+    var next: Next?
+    var nextOnceUp: Next?
     var timeStart: Date
     var heldTime: Double
     var count: Count?
