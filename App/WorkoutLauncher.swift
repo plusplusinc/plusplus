@@ -69,14 +69,11 @@ struct WorkoutLauncher: View {
                     session.finishThroughDrawer()
                 } else {
                     session.catchUpHealth()
-<<<<<<< HEAD
                     if old == .background {
                         link?.comeForward()
                     }
-=======
                     // A rest or count may have moved on while the app was away.
                     activity?.refresh()
->>>>>>> origin/main
                 }
             }
         } else {
