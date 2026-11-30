@@ -154,4 +154,27 @@ extension WorkoutActivityTests {
         let data = try JSONEncoder().encode(state)
         #expect(data.count < 2048)
     }
+
+    @Test("A hundred-letter name on twenty sets a side, mid-count, still encodes under 4 KB")
+    func sizeWithLongNameAndManySets() throws {
+        let name = String(repeating: "Single-arm ", count: 9) + "press"
+        let long = WorkoutExercise(
+            exercise: Exercise(created: CreatedExercise(
+                id: "created:long",
+                name: name,
+                muscleGroups: [.chest],
+                equipment: [.dumbbells],
+                isPerSide: true,
+                createdAt: WatchFixture.start,
+            )),
+            plan: ExercisePlan(sets: 20, target: .time(seconds: 60), rest: .byHand(seconds: 90)),
+        )
+        let state = try Self.state(Workout(name: "Long", exercises: [long]), sets: 0, then: 24)
+        #expect(state.line.count >= 100)
+        #expect(state.bars.joined().count == 40)
+        #expect(state.count?.runs == true)
+        // The nested value is the long name and all its bars over again.
+        #expect(state.whenCountEnds.first?.line == name)
+        #expect(try JSONEncoder().encode(state).count < 4096)
+    }
 }
