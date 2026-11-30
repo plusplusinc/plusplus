@@ -85,6 +85,8 @@ extension WorkoutActivityTests {
             count: .init(kind: .timedSet, start: date, end: date + 45, held: 45),
             startInEnd: date,
             heldStartIn: 3,
+            nextCount: .init(kind: .timedSet, start: date + 50, end: date + 95, held: nil),
+            nextStartInEnd: date + 49,
             isPaused: true,
             isResting: false,
             isFinishing: false,
@@ -94,7 +96,8 @@ extension WorkoutActivityTests {
         let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(Set(json.keys) == [
             "line", "figures", "bars", "place", "side", "partner", "timeStart", "heldTime",
-            "count", "startInEnd", "heldStartIn", "isPaused", "isResting", "isFinishing",
+            "count", "startInEnd", "heldStartIn", "nextCount", "nextStartInEnd", "isPaused",
+            "isResting", "isFinishing",
         ])
         let count = try #require(json["count"] as? [String: Any])
         #expect(Set(count.keys) == ["kind", "start", "end", "held"])

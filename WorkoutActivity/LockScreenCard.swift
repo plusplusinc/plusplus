@@ -31,9 +31,14 @@ struct LockScreenCard: View {
                         Spacer(minLength: 8)
                         islandCaption
                     }
+                    // Each line cut short with "…" where even alone it is too wide, as at the
+                    // largest text sizes: a line held at its whole width would widen the island's
+                    // content past its edges, which cut it on both sides.
                     VStack(alignment: .leading, spacing: 2) {
                         name
-                        islandCaption
+                        Text(state.caption)
+                            .smallText()
+                            .lineLimit(1)
                     }
                 }
             } else {

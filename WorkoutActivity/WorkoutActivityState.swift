@@ -59,6 +59,8 @@ nonisolated struct WorkoutActivityState: Codable, Hashable, Sendable {
     var count: Count?
     var startInEnd: Date?
     var heldStartIn: Double?
+    var nextCount: Count?
+    var nextStartInEnd: Date?
     var isPaused: Bool
     var isResting: Bool
     var isFinishing: Bool

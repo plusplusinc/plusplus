@@ -80,6 +80,13 @@ public struct WorkoutActivityState: Codable, Hashable, Sendable {
     public var startInEnd: Date?
     /// "Start in"'s seconds left while paused.
     public var heldStartIn: Double?
+    /// Resting before a timed set, the set's count as it will run once the rest moves on, with
+    /// no update from the app asleep: the card draws it from the rest's end (its stale date).
+    /// Nil otherwise, and while paused, when no date holds.
+    public var nextCount: Count?
+    /// With `nextCount`, the moment the "Start in" before it reads 0:00; nil where none runs
+    /// before the set.
+    public var nextStartInEnd: Date?
     public var isPaused: Bool
     public var isResting: Bool
     public var isFinishing: Bool
@@ -126,7 +133,12 @@ extension LiveWorkout {
             // Its dates only give its length, so they are kept from the clock's start, which
             // leaves the state the same from one update to the next.
             var state = activitySet(set, locale: locale)
-            if let length = timedLength(of: set) {
+            // Out of a rest that just moved on, the count runs as the screen will begin it, from
+            // the rest's move: the same dates the card drew from the rest's stale date.
+            if let rest = rest(), let following = activityFollowing(rest) {
+                state.count = following.count
+                state.startInEnd = following.startInEnd
+            } else if let length = timedLength(of: set) {
                 state.count = activityCount(.timedSet, 0, length, left: length, runs: false)
             }
             return state
@@ -170,6 +182,9 @@ extension LiveWorkout {
                 left: rest.shownLeft(atClock: clock),
                 runs: rest.skippedAt == nil,
             )
+            let following = activityFollowing(rest)
+            state.nextCount = following?.count
+            state.nextStartInEnd = following?.startInEnd
             return state
         case .allLogged:
             return activityFinishing(locale: locale)
@@ -187,6 +202,22 @@ extension LiveWorkout {
         state.partner = nil
         state.isFinishing = true
         return state
+    }
+
+    /// What follows `rest` when the set after it is timed: its count from where the screen begins
+    /// it as the rest moves on (`beginningCount(at:)`), or where a skip already began it, and the
+    /// "Start in" before it, if one is due. Nil before a reps set, and while paused, when the
+    /// rest's end has no date.
+    private func activityFollowing(
+        _ rest: WorkoutRest,
+    ) -> (count: WorkoutActivityState.Count, startInEnd: Date?)? {
+        guard !workoutSession.isPaused, let length = timedLength(of: rest.next) else { return nil }
+        let start = timedSet?.set == rest.next
+            ? timedSet?.startClock ?? rest.leaveClock
+            : rest.leaveClock + countLead(before: rest.next)
+        let count = activityCount(.timedSet, start, start + length, left: length)
+        let startInEnd = start > rest.leaveClock ? start - Self.startInHold : nil
+        return (count, startInEnd.map(workoutSession.date(ofClock:)))
     }
 
     /// A count from `start` to `end` on the workout's clock, running, or holding `left` while
