@@ -1,6 +1,7 @@
 import CoreGraphics
 import SwiftUI
 import Testing
+@testable import DesignSystem
 
 /// A key going down in a swap, as samples read it, and the turn to the next key, for whether the
 /// turn came as the drop as drawn ended (`PrimaryKeyBarTests/floatingDipsWithSwap()`).
@@ -11,7 +12,9 @@ import Testing
 /// a lower rate. So the shortfall is held to how far the key could have gone in the time to the
 /// turn, at the pace of its last step drawn, half again for an ease-in speeding up: never a fixed
 /// distance. A turn that cost the drop its last two frames, as a timed turn did, is short of
-/// twice the step it had the time for, at any frame rate.
+/// twice the step it had the time for, at any frame rate. One that cost it a single frame is
+/// caught where that frame was a whole step from the bottom, as on frames from the drop's start;
+/// one that lost less, or whose turn frame went unread, is within the margin.
 struct DropEnd {
     /// One place the key going was drawn at, and the time of the frame it was drawn for.
     struct Drawn: CustomStringConvertible {
@@ -37,20 +40,21 @@ struct DropEnd {
 
     /// How far the key going could have gone from its last place drawn by the turn: its last
     /// step's pace over the time to the turn, and half again, since an ease-in's speed grows
-    /// from one frame to the next. Nil while the drop has fewer than two places drawn.
+    /// from one frame to the next. Nil while the drop has no step of its own read at two
+    /// frames: the place it starts from is left out, as it stands there for frames before the
+    /// drop begins.
     var reach: CGFloat? {
         // The first read of each place drawn, so a frame read twice counts once.
-        let steps = drawn.reduce(into: [Drawn]()) { steps, now in
-            if steps.last?.y != now.y {
-                steps.append(now)
+        let places = drawn.reduce(into: [Drawn]()) { places, now in
+            if places.last?.y != now.y {
+                places.append(now)
             }
         }
-        guard steps.count >= 2 else { return nil }
-        let last = steps[steps.count - 1]
-        let before = steps[steps.count - 2]
-        let stepTime = last.frame - before.frame
-        guard stepTime > 0 else { return nil }
-        let pace = (last.y - before.y) / stepTime
+        .dropFirst()
+        guard let last = places.last,
+              let before = places.last(where: { $0.frame < last.frame })
+        else { return nil }
+        let pace = (last.y - before.y) / (last.frame - before.frame)
         return 1.5 * pace * (turn - last.frame)
     }
 
@@ -62,14 +66,16 @@ struct DropEnd {
     }
 }
 
-/// The check over drops drawn frame by frame on an ease-in, as a key goes down in a swap: the
-/// frame rate, where the frames fall, a slow frame, and a frame unread decide the last step, and
-/// the check holds through each.
+/// The check over drops drawn frame by frame on an ease-in, as `Animation.keyDrop` is: the frame
+/// rate, where the frames fall, a slow frame, and a frame unread decide the last step, and the
+/// check holds through each.
 @Suite("Where a swap's drop ends")
 struct DropEndTests {
-    /// The drop the key bar's swap draws on the simulator: 74 pt in 0.2 s.
+    /// The drop the key bar's swap draws on the simulator, measured: 74 pt.
     private static let depth: CGFloat = 74
-    private static let length = 0.2
+    private static let length = PrimaryKeyButtonStyle.swapHalf
+    private nonisolated static let rates = [120.0, 60, 30]
+    private static let phases = [0, 0.25, 0.5, 0.75]
 
     /// The drop drawn on frames `rate` a second, the first `phase` of a frame after its start,
     /// and the turn on the first frame past its end, `late` by that much as a slow frame is, or
@@ -96,11 +102,9 @@ struct DropEndTests {
         depth * UnitCurve.easeIn.value(at: time / length)
     }
 
-    private static let phases = [0, 0.25, 0.5, 0.75]
-
     @Test(
         "A turn as the drop ends passes, however its frames fall, slow, or go unread",
-        arguments: [120.0, 60, 30],
+        arguments: rates,
     )
     func turnAtEndPasses(rate: Double) {
         let ways: [(late: Double, unread: Set<Int>)] = [
@@ -136,7 +140,7 @@ struct DropEndTests {
     /// As a timed turn did, 28 pt short.
     @Test(
         "A turn that cost the drop its last two frames fails, however its frames fall",
-        arguments: [120.0, 60, 30],
+        arguments: rates,
     )
     func turnTwoFramesEarlyFails(rate: Double) {
         for phase in Self.phases {
@@ -149,10 +153,25 @@ struct DropEndTests {
 
     /// Frames from the drop's start, as the simulator draws it: one frame lost leaves it short
     /// by two steps.
-    @Test("A turn that cost the drop its last frame, on frames from its start, fails")
-    func turnOneFrameEarlyFails() {
-        for rate in [120.0, 60, 30] {
-            #expect(!Self.drop(rate: rate, lost: 1).turnedAtEnd, "passed at \(rate) Hz")
-        }
+    @Test(
+        "A turn that cost the drop its last frame, on frames from its start, fails",
+        arguments: rates,
+    )
+    func turnOneFrameEarlyFails(rate: Double) {
+        #expect(!Self.drop(rate: rate, lost: 1).turnedAtEnd)
+    }
+
+    /// A step read at one frame's time twice, as when the frame clock's tick and the drawing
+    /// fall the other way round: the pace is taken from the last place read at an earlier frame.
+    @Test("A place read at the frame time of the one before it is paced from an earlier frame")
+    func sharedFrameTimeIsPaced() throws {
+        let drop = Self.drop(rate: 60)
+        var drawn = drop.drawn
+        let last = try #require(drawn.last)
+        drawn.removeLast()
+        let before = try #require(drawn.last)
+        drawn.append(DropEnd.Drawn(y: last.y, frame: before.frame))
+        let shared = DropEnd(drawn: drawn, bottom: drop.bottom, turn: drop.turn)
+        #expect(shared.turnedAtEnd, "no pace from a frame shared: reach \(shared.reach ?? -1)")
     }
 }

@@ -160,15 +160,16 @@ extension PrimaryKeyBarTests {
         let end = try #require(run.floatingDrop.last)
         #expect(abs(end) < 0.5, "it didn't come back where it began: \(end)")
         let restKey = try #require(run.rest.key)
-        let turn = try #require(
-            run.samples.first { $0.words == "Skip rest" && $0.key != nil },
+        let rising = run.samples.filter { $0.words == "Skip rest" }
+        let (first, turn) = try #require(
+            rising.lazy.compactMap { sample in sample.key.map { ($0, sample.frame) } }.first,
             "the next key never came in",
         )
-        let first = try #require(turn.key)
         #expect(first.minY - restKey.minY > deepest / 2, "the next key came in risen: \(first)")
         // The turn comes as the drop as drawn ends, not on a timer or a completion that can come
-        // before the first frame or frames late: the key going is last drawn within the travel
-        // its pace had time for before the next one is first drawn, at the bottom (`DropEnd`).
+        // before the first frame: the key going is last drawn within the travel its pace had
+        // time for before the next one is first drawn, at the bottom (`DropEnd`). A turn late
+        // stands the key at the bottom, which this doesn't check.
         let lowest = try #require(run.samples.compactMap(\.key).map(\.minY).max())
         #expect(abs(lowest - first.minY) < 1, "the next key started short of the bottom: \(first)")
         // The bottom is past the key's own height below its place: turned at 70% of the drop, the
@@ -177,12 +178,14 @@ extension PrimaryKeyBarTests {
         let going = run.samples.filter { $0.words == "Log set" }.compactMap { sample in
             sample.key.map { DropEnd.Drawn(y: $0.minY, frame: sample.frame) }
         }
-        let drop = DropEnd(drawn: going, bottom: lowest, turn: turn.frame)
+        let drop = DropEnd(drawn: going, bottom: lowest, turn: turn)
+        let reach = try #require(drop.reach, "no step of the drop read at two frames: \(going)")
+        let shortfall = try #require(drop.shortfall)
         #expect(
-            drop.turnedAtEnd,
+            shortfall <= reach,
             """
-            the swap turned before the drop ended: \(drop.shortfall ?? 0) pt short at \
-            \(drop.drawn.suffix(2)), could reach \(drop.reach ?? 0) by the turn at \(turn.frame)
+            the swap turned before the drop ended: \(shortfall) pt short at \
+            \(going.suffix(2)), could reach \(reach) by the turn at \(turn)
             """,
         )
     }
