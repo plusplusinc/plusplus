@@ -146,6 +146,11 @@ extension LiveWorkout {
         at now: Date,
         locale: Locale = .current,
     ) -> WorkoutActivityState? {
+        // A count run out that the screen hasn't logged yet, as with the phone locked, reads as
+        // logged: the card's value never stops on its 0:00.
+        if let ended = loggingRunOutCount(at: now) {
+            return ended.activityState(at: now, locale: locale)
+        }
         let clock = workoutSession.clock(at: now)
         guard var state = activityBody(at: now, clock: clock, locale: locale) else { return nil }
         state.timeStart = workoutSession.clockStart
@@ -160,6 +165,9 @@ extension LiveWorkout {
     /// with none ahead.
     public func activityChange(after now: Date) -> Date? {
         guard !workoutSession.isPaused else { return nil }
+        if let ended = loggingRunOutCount(at: now) {
+            return ended.activityChange(after: now)
+        }
         return switch situation(at: now) {
         case let .resting(rest): workoutSession.date(ofClock: rest.leaveClock)
         case let .countingIn(count): workoutSession.date(ofClock: count.startClock)
@@ -274,14 +282,22 @@ extension LiveWorkout {
         _ timed: TimedSet,
         locale: Locale,
     ) -> [WorkoutActivityState] {
-        guard let item = row(of: timed.set) else { return [] }
-        let end = workoutSession.date(ofClock: timed.endClock)
-        var ended = self
         // A hair past the end, so the clock read back from the date is past it too.
-        ended.workoutSession = logging(timed.set, of: item, at: end + 0.001)
-        guard var state = ended.activityState(at: end + 0.001, locale: locale) else { return [] }
+        let end = workoutSession.date(ofClock: timed.endClock) + 0.001
+        guard var state = activityState(at: end, locale: locale) else { return [] }
         state.whenCountEnds = []
         return [state]
+    }
+
+    /// The workout with the timed set whose count ran out by `now` logged at its end, as time
+    /// passing logs it (`settlingTime(at:)`); nil with no such set, or while paused.
+    private func loggingRunOutCount(at now: Date) -> LiveWorkout? {
+        guard !workoutSession.isPaused, let timed = timedSet,
+              timed.isOver(atClock: workoutSession.clock(at: now)), let item = currentExercise
+        else { return nil }
+        var ended = self
+        ended.workoutSession = logging(timed.set, of: item, at: now)
+        return ended
     }
 
     /// After the last set: "Finish workout", the bars all purple of the last exercise that still

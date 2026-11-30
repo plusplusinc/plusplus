@@ -66,6 +66,9 @@ extension WorkoutActivityTests {
         var settled = live
         settled.workoutSession = live.settlingTime(at: end + 0.5)
         #expect(try Self.state(settled, at: end + 0.5) == ended)
+        // Run out with the screen not yet logging it, as with the phone locked, the same.
+        #expect(try Self.state(live, at: end + 0.5) == ended)
+        #expect(live.activityChange(after: end + 0.5) == settled.activityChange(after: end + 0.5))
     }
 
     @Test("A timed set's last carries \"Finish workout\"; paused, or run out, it carries nothing")
