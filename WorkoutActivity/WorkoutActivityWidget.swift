@@ -85,48 +85,10 @@ private struct CompactFigure: View {
         } else if state.isFinishing {
             Text("done").foregroundStyle(Ink.secondary)
         } else {
-            let figures = state.splitFigures
-            ViewThatFits(in: .horizontal) {
-                row(figures)
-                if figures.count == 2 {
-                    short(figures[0], at: figures[1])
-                    short(figures[0], at: figures[1], showsUnit: false)
-                }
-                row(Array(figures.prefix(1)))
-            }
+            // The reps alone: each side of the camera has about 52 pt before the island
+            // pushes the clock and the battery off, and the weight with them takes more.
+            row(Array(state.splitFigures.prefix(1)))
         }
-    }
-
-    /// "5 @ 45 lb": the reps at the weight, where both with their words don't fit; without
-    /// the weight's unit, "10 @ 100", where that doesn't either.
-    private func short(
-        _ reps: WorkoutActivityState.SplitFigure,
-        at weight: WorkoutActivityState.SplitFigure,
-        showsUnit: Bool = true,
-    ) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 3) {
-            Text(reps.number)
-                .fontWeight(.semibold)
-                .fontDesign(.monospaced)
-                .foregroundStyle(Ink.primary)
-            Text(verbatim: "@")
-                .font(.footnote)
-                .foregroundStyle(Ink.secondary)
-            Text(weight.number)
-                .fontWeight(.semibold)
-                .fontDesign(.monospaced)
-                .foregroundStyle(Ink.primary)
-            if showsUnit {
-                Text(weight.unit)
-                    .font(.footnote)
-                    .foregroundStyle(Ink.secondary)
-            }
-        }
-        .lineLimit(1)
-        .fixedSize()
-        .accessibilityLabel(
-            Text(verbatim: "\(reps.number) \(reps.unit), \(weight.number) \(weight.unit)"),
-        )
     }
 
     private func row(_ figures: [WorkoutActivityState.SplitFigure]) -> some View {
