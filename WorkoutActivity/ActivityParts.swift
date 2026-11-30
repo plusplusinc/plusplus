@@ -24,6 +24,8 @@ extension WorkoutActivityState {
         next.isResting = false
         next.count = nextCount
         next.nextCount = nil
+        next.next = nextOnceUp
+        next.nextOnceUp = nil
         if let set = bars.firstIndex(where: { $0.contains(.toDo) }),
            let side = bars[set].firstIndex(of: .toDo)
         {
@@ -43,7 +45,7 @@ extension WorkoutActivityState {
         place.map { "\($0.word) \($0.number.formatted()) of \($0.total.formatted())" }
     }
 
-    /// Under the bars: "Set 2 of 3 · Left", "Round 1 of 3 · then Pull-up", "Set 3 of 3 done",
+    /// Under the bars, where the set stands: "Set 2 of 3", "Set 1 of 3 Left", "Set 3 of 3 done",
     /// gray, but for the set's number and its side, in the color of the bar they name, as on
     /// the workout screen and the Watch: green while that set is up, purple once done; gray
     /// while resting, when the set named is still to do.
@@ -65,22 +67,29 @@ extension WorkoutActivityState {
             text.foregroundColor = color
             parts.append(text)
         }
-        if let partner {
-            parts.append(AttributedString(String(localized: "then \(partner)")))
-        }
         return parts.enumerated().reduce(into: AttributedString()) { whole, part in
             if part.offset > 0 {
-                whole += AttributedString(" · ")
+                whole += AttributedString(" ")
             }
             whole += part.element
         }
     }
 
-    /// What the set asks for in a line, "5 reps · 45 lb", "1:00".
-    var figuresText: String {
-        figures
-            .map { $0.unit.isEmpty ? $0.number : "\($0.number) \($0.unit)" }
-            .joined(separator: " · ")
+    /// What's next in two lines of about equal length, split between words, "then Incline" over
+    /// "dumbbell press", for a large row with no room for it in one; nil for a single word.
+    var nextLines: [String]? {
+        guard let next else { return nil }
+        let words = next.split(separator: " ").map(String.init)
+        guard words.count > 1 else { return nil }
+        let split = (1 ..< words.count).min { first, second in
+            let one = words[..<first].joined(separator: " ").count
+            let two = words[..<second].joined(separator: " ").count
+            return abs(next.count - 2 * one) < abs(next.count - 2 * two)
+        } ?? 1
+        return [
+            words[..<split].joined(separator: " "),
+            words[split...].joined(separator: " "),
+        ]
     }
 }
 

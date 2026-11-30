@@ -59,6 +59,7 @@ enum LaunchOptions {
             loggedSets: defaults.string(forKey: "seedWorkout").flatMap { Int($0) }
                 .map { max($0, 0) },
             time: defaults.string(forKey: "seedTime").flatMap { Int($0) }.map { max($0, 1) },
+            weight: defaults.string(forKey: "seedWeight").flatMap { Double($0) },
         )
     }
 
@@ -112,6 +113,9 @@ struct SeededWorkout {
     let loggedSets: Int?
     /// `-seedTime <seconds>`: every timed row's time, so a timed set runs out in seconds.
     let time: Int?
+    /// `-seedWeight <amount>`: every weighted row's weight, in its unit, for the widest numbers
+    /// a screen or the Live Activity lays out.
+    let weight: Double?
 
     func workout(weightUnit: WeightUnit) -> Workout {
         var workout = Workout(
@@ -123,6 +127,9 @@ struct SeededWorkout {
                 }
                 if let time, case .time = row.plan.target {
                     row.plan.target = .time(seconds: time)
+                }
+                if let weight {
+                    row.plan.weight?.amount = weight
                 }
                 return row
             },

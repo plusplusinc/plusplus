@@ -2,11 +2,12 @@ import SwiftUI
 import WidgetKit
 
 /// The workout on the Lock Screen, laid out as the workout screen's current exercise is: the
-/// exercise's name with the workout's time at the line's end, the set bars, the caption line,
-/// then what matters now, large, always in the same place and at one size: the set's numbers,
-/// each with its unit beside it, or a count, a rest's with "rest" beside it. Resting, the name
-/// is already the next set's and the caption line's end says what it asks for, so a rest run
-/// out to 0:00 with the app asleep still reads right. Paused, only the workout's time changes.
+/// exercise's name with the workout's time at the line's end, the set bars, the caption line
+/// saying where the set stands, then what matters now, large, always in the same place and at
+/// one size: the set's numbers, each with its unit beside it, or a count, a rest's with "rest"
+/// beside it; and at that row's end, small, what's next, "then rest 2:30". Resting, the name is
+/// already the next set's and what's next says what it asks for, so a rest run out to 0:00
+/// with the app asleep still reads right. Paused, only the workout's time changes.
 /// After the last set there is nothing large, and the card is only as tall as what it says.
 struct LockScreenCard: View {
     let state: WorkoutActivityState
@@ -31,14 +32,13 @@ struct LockScreenCard: View {
                         Spacer(minLength: 8)
                         islandCaption
                     }
-                    // Each line cut short with "…" where even alone it is too wide, as at the
-                    // largest text sizes: a line held at its whole width would widen the island's
-                    // content past its edges, which cut it on both sides.
-                    VStack(alignment: .leading, spacing: 2) {
-                        name
-                        Text(state.caption)
-                            .smallText()
-                            .lineLimit(1)
+                    // The name cut short with "…", as at the largest text sizes: held at its whole
+                    // width it would widen the island's content past its edges, which cut it on
+                    // both sides, and a second line would push the large row past its bottom.
+                    HStack(alignment: .firstTextBaseline) {
+                        name.lineLimit(1)
+                        Spacer(minLength: 8)
+                        islandCaption.layoutPriority(1)
                     }
                 }
             } else {
@@ -56,53 +56,15 @@ struct LockScreenCard: View {
                 }
             }
             ActivityBars(bars: state.bars)
+            // No line at all for an exercise of one set, which has no place to say.
             let caption = state.caption
-            if inIsland {
-                // The island is short: what follows stands at the large row's end, not on a
-                // line of its own.
-                if !state.isFinishing {
-                    HStack(alignment: .lastTextBaseline) {
-                        large(size: islandSize)
-                        Spacer(minLength: 8)
-                        VStack(alignment: .trailing, spacing: 2) {
-                            then
-                            StartInText(state: state)
-                        }
-                        .lineLimit(1)
-                        // Smaller rather than cut off where the large row leaves too little
-                        // room, as at the larger text sizes.
-                        .minimumScaleFactor(0.6)
-                        .smallText()
-                    }
-                }
-            } else {
-                // No line at all for an exercise of one set with nothing else to say.
-                // What follows stands at the caption's end, or under it where the two don't fit
-                // side by side, as at the largest text sizes.
-                if !caption.characters.isEmpty || state.isResting {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(caption)
-                            Spacer(minLength: 8)
-                            then
-                        }
-                        .lineLimit(1)
-                        .fixedSize(horizontal: false, vertical: true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(caption)
-                            then
-                        }
-                    }
+            if !inIsland, !caption.characters.isEmpty {
+                Text(caption)
                     .smallText()
-                }
-                if !state.isFinishing {
-                    HStack(alignment: .firstTextBaseline) {
-                        large(size: size)
-                        Spacer(minLength: 0)
-                        StartInText(state: state)
-                            .smallText()
-                    }
-                }
+                    .lineLimit(1)
+            }
+            if !state.isFinishing {
+                largeRow(size: inIsland ? islandSize : size)
             }
         }
         .padding(.horizontal, inIsland ? 6 : 14)
@@ -118,14 +80,6 @@ struct LockScreenCard: View {
             .lineLimit(1)
     }
 
-    /// Resting, what the set named asks for, "then 5 reps · 45 lb", since the count has its
-    /// numbers' place.
-    @ViewBuilder private var then: some View {
-        if state.isResting {
-            Text("then \(state.figuresText)")
-        }
-    }
-
     private var islandCaption: some View {
         Text(state.caption)
             .smallText()
@@ -133,28 +87,71 @@ struct LockScreenCard: View {
             .fixedSize()
     }
 
-    /// The count while one runs or holds, else the set's numbers.
-    private func large(size: CGFloat) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 14) {
+    /// The large numbers, or the count, with what's next at the row's end on their baseline.
+    /// Short of room, what's next wraps to two lines first, then a unit with a side stacks,
+    /// "lb" over "/side", then both; and where even that is too wide, what's next is cut short
+    /// with "…". The numbers keep their one size and are never cut.
+    private func largeRow(size: CGFloat) -> some View {
+        ViewThatFits(in: .horizontal) {
+            largeRow(size: size, stacksUnits: false, wraps: false)
+            largeRow(size: size, stacksUnits: false, wraps: true)
+            largeRow(size: size, stacksUnits: true, wraps: true)
+            largeRow(size: size, stacksUnits: true, wraps: true, truncates: true)
+        }
+    }
+
+    private func largeRow(
+        size: CGFloat,
+        stacksUnits: Bool,
+        wraps: Bool,
+        truncates: Bool = false,
+    ) -> some View {
+        HStack(alignment: .lastTextBaseline, spacing: 0) {
+            large(size: size, stacksUnits: stacksUnits)
+                .layoutPriority(1)
+            Spacer(minLength: 12)
+            VStack(alignment: .trailing, spacing: 2) {
+                StartInText(state: state)
+                ForEach(nextLines(wraps: wraps), id: \.self) { line in
+                    Text(line)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: !truncates, vertical: false)
+                }
+            }
+            .smallText()
+        }
+    }
+
+    /// What's next as the row lays it: one line, or two where it `wraps`.
+    private func nextLines(wraps: Bool) -> [String] {
+        guard let next = state.next else { return [] }
+        return wraps ? state.nextLines ?? [next] : [next]
+    }
+
+    /// The count while one runs or holds, else the set's numbers, each unit beside its number,
+    /// or, where `stacksUnits`, a unit with a side in two lines, its last on the baseline.
+    private func large(size: CGFloat, stacksUnits: Bool) -> some View {
+        HStack(alignment: .lastTextBaseline, spacing: 14) {
             if let count = state.count {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                HStack(alignment: .lastTextBaseline, spacing: 6) {
                     CountText(count: count)
                         .font(.system(size: size, weight: .bold, design: .monospaced))
                         .foregroundStyle(Ink.primary)
+                        .fixedSize()
                     if count.kind == .rest {
-                        unit("rest")
+                        unit(["rest"])
                     }
                 }
             } else {
                 ForEach(state.figures, id: \.self) { figure in
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    HStack(alignment: .lastTextBaseline, spacing: 6) {
                         Text(figure.number)
                             .font(.system(size: size, weight: .bold, design: .monospaced))
                             .foregroundStyle(Ink.primary)
                             .lineLimit(1)
                             .fixedSize()
                         if !figure.unit.isEmpty {
-                            unit(figure.unit)
+                            unit(stacksUnits ? Self.unitLines(figure.unit) : [figure.unit])
                         }
                     }
                 }
@@ -162,12 +159,25 @@ struct LockScreenCard: View {
         }
     }
 
-    private func unit(_ text: String) -> some View {
-        Text(text)
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(Ink.secondary)
-            .lineLimit(1)
-            .fixedSize()
+    private func unit(_ lines: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(lines, id: \.self) { line in
+                Text(line)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(Ink.secondary)
+    }
+
+    /// A unit in short lines, what it counts, then the side it is for, "lb" "/side", "reps"
+    /// "per side"; else whole: `PlanFigure.unitLines`, which this extension can't reach.
+    static func unitLines(_ unit: String) -> [String] {
+        for side in ["/side", " per side"] where unit.hasSuffix(side) && unit != side {
+            return [String(unit.dropLast(side.count)), side.trimmingCharacters(in: .whitespaces)]
+        }
+        return [unit]
     }
 }
 

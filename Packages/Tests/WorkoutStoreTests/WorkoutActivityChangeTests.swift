@@ -79,7 +79,8 @@ extension WorkoutActivityTests {
             bars: [[.done, .current], [.toDo]],
             place: .init(word: "Set", number: 1, total: 2),
             side: "Left",
-            partner: "Pull-up",
+            next: "then 5 reps 45 lb",
+            nextOnceUp: "then Pull-up",
             timeStart: date,
             heldTime: 12,
             count: .init(kind: .timedSet, start: date, end: date + 45, held: 45),
@@ -94,8 +95,8 @@ extension WorkoutActivityTests {
         #expect(try JSONDecoder().decode(WorkoutActivityState.self, from: data) == state)
         let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(Set(json.keys) == [
-            "line", "figures", "bars", "place", "side", "partner", "timeStart", "heldTime",
-            "count", "startInEnd", "heldStartIn", "nextCount", "isPaused", "isResting",
+            "line", "figures", "bars", "place", "side", "next", "nextOnceUp", "timeStart",
+            "heldTime", "count", "startInEnd", "heldStartIn", "nextCount", "isPaused", "isResting",
             "isFinishing",
         ])
         let count = try #require(json["count"] as? [String: Any])

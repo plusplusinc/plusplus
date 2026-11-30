@@ -33,7 +33,7 @@ struct WorkoutActivityTests {
         #expect(state.bars == [[.current], [.toDo], [.toDo]])
         #expect(state.place == .init(word: "Set", number: 1, total: 3))
         #expect(state.side == nil)
-        #expect(state.partner == nil)
+        #expect(state.next == "then rest 1:00")
         #expect(state.count == nil)
         #expect(state.startInEnd == nil)
         #expect(!state.isResting)
@@ -132,20 +132,45 @@ struct WorkoutActivityTests {
         #expect(Self.figures(state) == ["8|reps", "30|lb"])
         #expect(state.place == .init(word: "Set", number: 2, total: 3))
         #expect(state.side == "Left")
-        #expect(state.partner == nil)
+        // From the first side, what follows the set's last side, as the screen keeps its room.
+        #expect(state.next == "then rest 1:00")
         #expect(state.bars == [[.done, .done], [.current, .toDo], [.toDo, .toDo]])
     }
 
-    @Test("In a superset's round, the caption names the member that follows in it")
+    @Test("In a superset's round, what's next names the member that follows, then the round's rest")
     func supersetRound() throws {
         let first = try Self.state(WatchFixture.supersetWorkout, sets: 0, then: 6)
         #expect(first.line == "Push-up")
         #expect(first.place == .init(word: "Round", number: 1, total: 3))
-        #expect(first.partner == "Pull-up")
+        #expect(first.next == "then Pull-up")
         let second = try Self.state(WatchFixture.supersetWorkout, sets: 1, then: 6)
         #expect(second.line == "Pull-up")
         #expect(second.place == .init(word: "Round", number: 1, total: 3))
-        #expect(second.partner == nil)
+        #expect(second.next == "then rest 0:30")
+    }
+
+    @Test("The workout's last set says \"last set\", as the workout screen's caption does")
+    func lastSetNext() throws {
+        let state = try Self.state(WatchFixture.pushDayWorkout, sets: 8, then: 70)
+        #expect(state.line == "Pull-up")
+        #expect(state.place == .init(word: "Set", number: 3, total: 3))
+        #expect(state.next == "last set")
+    }
+
+    @Test("An exercise's last set says the rest before the next one, never its name")
+    func exerciseLastSetNext() throws {
+        let state = try Self.state(WatchFixture.pushDayWorkout, sets: 2, then: 70)
+        #expect(state.place == .init(word: "Set", number: 3, total: 3))
+        #expect(state.next == "then rest 1:00")
+    }
+
+    @Test("Resting, what's next is the set's numbers, and its own once the rest moves on")
+    func restingNext() throws {
+        let state = try Self.state(.resting)
+        #expect(state.next == "then 5 reps 45 lb")
+        #expect(state.nextOnceUp == "then rest 1:00")
+        let set = try Self.state(.set)
+        #expect(set.nextOnceUp == nil)
     }
 
     @Test("An exercise of one set has no place, since \"Set 1 of 1\" says nothing")
@@ -155,6 +180,7 @@ struct WorkoutActivityTests {
         #expect(state.place == nil)
         #expect(state.bars == [[.current]])
         #expect(Self.figures(state) == ["5|reps", "45|lb"])
+        #expect(state.next == "then rest 1:00")
     }
 
     @Test("Resting before a timed set, its time reads 1:00 with no \"min\" after it")
@@ -163,6 +189,7 @@ struct WorkoutActivityTests {
         #expect(state.isResting)
         #expect(state.count?.kind == .rest)
         #expect(Self.figures(state) == ["1:00|"])
+        #expect(state.next == "then 1:00")
     }
 
     @Test("A timed set under a minute keeps its unit, \"45\" \"seconds\"")
@@ -185,6 +212,7 @@ struct WorkoutActivityTests {
         #expect(state.bars == [[.done], [.done], [.done]])
         #expect(state.place == .init(word: "Set", number: 3, total: 3))
         #expect(state.side == nil)
+        #expect(state.next == nil)
         #expect(state.count == nil)
         #expect(state.isFinishing)
     }
