@@ -96,7 +96,9 @@ struct LockScreenCard: View {
     private func largeRow(size: CGFloat) -> some View {
         ViewThatFits(in: .horizontal) {
             largeRow(size: size, stacksUnits: false)
+            largeRow(size: size, stacksUnits: false, joins: true)
             largeRow(size: size, stacksUnits: true)
+            largeRow(size: size, stacksUnits: true, joins: true)
             largeRow(size: size, stacksUnits: true, nameRoom: nameRoom)
             largeRow(size: size, stacksUnits: true, showsNext: false)
         }
@@ -105,6 +107,7 @@ struct LockScreenCard: View {
     private func largeRow(
         size: CGFloat,
         stacksUnits: Bool,
+        joins: Bool = false,
         nameRoom: CGFloat? = nil,
         showsNext: Bool = true,
     ) -> some View {
@@ -116,7 +119,7 @@ struct LockScreenCard: View {
                 StartInText(state: state)
                 // Not beside "Start in", where it would read as what starts in that time.
                 if showsNext, state.startInEnd == nil, let next = state.next {
-                    NextText(next: next, nameRoom: nameRoom)
+                    NextText(next: next, joins: joins, nameRoom: nameRoom)
                 }
             }
             .smallText()

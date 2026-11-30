@@ -96,12 +96,13 @@ extension WorkoutActivityState {
 
 /// What's next, small: "next", dimmer, alone on the first line, and what it names, brighter,
 /// whole on the second, so the word is always in one place; "last set" has no label and is one
-/// line. With `nameRoom`, short of room, the
-/// name keeps at least that width, wrapping to two lines, then cut with "…". With a detail,
-/// always three lines: "next", the name, and the numbers, which stay whole while the name cuts
-/// to one line.
+/// line. Where it `joins`, short of room, the name's first words go up beside "next", the two
+/// lines as even as its words allow, and never a third. With `nameRoom`, shorter still, each
+/// line keeps at least that width and is cut with "…". With a detail, always three lines:
+/// "next", the name, and the numbers, which stay whole while the name cuts to one line.
 struct NextText: View {
     let next: WorkoutActivityState.Next
+    var joins = false
     var nameRoom: CGFloat?
 
     var body: some View {
@@ -119,16 +120,39 @@ struct NextText: View {
                         .lineLimit(1)
                         .fixedSize()
                 }
+            } else if let label, joins || nameRoom != nil,
+                      let (head, tail) = Self.halves(of: next.text, after: next.label ?? "")
+            {
+                VStack(alignment: .trailing, spacing: 2) {
+                    name(Text("\(label) \(Text(head).foregroundStyle(Ink.primary))"), lines: 1)
+                    name(Text(tail).foregroundStyle(Ink.primary), lines: 1)
+                }
             } else if let label {
                 VStack(alignment: .trailing, spacing: 2) {
                     label.lineLimit(1).fixedSize()
-                    name(text, lines: 2)
+                    name(text, lines: 1)
                 }
             } else {
                 text.lineLimit(1).fixedSize()
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// A name of two words or more in two parts, the first to stand after `label` on its line,
+    /// split where the two lines come out nearest in length. The font is monospaced, so a
+    /// line's characters are its width.
+    static func halves(of name: String, after label: String) -> (String, String)? {
+        let words = name.split(separator: " ")
+        guard words.count > 1 else { return nil }
+        let splits = (1 ..< words.count).map { count in
+            (words[..<count].joined(separator: " "), words[count...].joined(separator: " "))
+        }
+        return splits.min { longest($0, label) < longest($1, label) }
+    }
+
+    private static func longest(_ halves: (String, String), _ label: String) -> Int {
+        max(label.count + 1 + halves.0.count, halves.1.count)
     }
 
     /// The name whole, or, with `nameRoom`, in the width offered, at least that much, wrapping
