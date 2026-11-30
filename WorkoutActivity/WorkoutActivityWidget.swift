@@ -8,8 +8,6 @@ struct WorkoutActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: WorkoutActivityAttributes.self) { context in
             FamilyCard(state: context.state.drawn(isStale: context.isStale))
-                .activityBackgroundTint(Ink.background)
-                .activitySystemActionForegroundColor(Ink.primary)
         } dynamicIsland: { context in
             let state = context.state.drawn(isStale: context.isStale)
             return DynamicIsland {
@@ -54,8 +52,14 @@ private struct FamilyCard: View {
 
     var body: some View {
         switch family {
-        case .small: SmallCard(state: state)
-        default: LockScreenCard(state: state)
+        case .small:
+            SmallCard(state: state)
+                .activityBackgroundTint(.black)
+                .activitySystemActionForegroundColor(.white)
+        default:
+            LockScreenCard(state: state)
+                .activityBackgroundTint(Ink.background)
+                .activitySystemActionForegroundColor(Ink.primary)
         }
     }
 }

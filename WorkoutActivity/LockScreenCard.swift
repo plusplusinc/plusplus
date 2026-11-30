@@ -261,7 +261,7 @@ struct SmallCard: View {
             Text(state.line)
                 .font(.headline)
                 .lineLimit(1)
-                .foregroundStyle(state.isPaused ? Ink.secondary : Ink.primary)
+                .foregroundStyle(Ink.primary)
             ActivityBars(bars: state.bars, isPaused: state.isPaused, height: 3)
             if let count = state.count {
                 HStack(alignment: .lastTextBaseline, spacing: 4) {
@@ -277,14 +277,31 @@ struct SmallCard: View {
                         .foregroundStyle(Ink.secondary)
                         .lineLimit(1)
                 }
-            } else {
-                Text(state.figures.isEmpty ? state.caption : state.figures)
+            } else if state.figures.isEmpty {
+                Text(state.caption)
                     .font(.system(.title3, design: .monospaced, weight: .bold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
+            } else {
+                // Each number with its unit beside it, as on the Lock Screen card.
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    ForEach(state.splitFigures, id: \.self) { figure in
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text(figure.number)
+                                .font(.system(.title2, design: .monospaced, weight: .bold))
+                            Text(figure.unit)
+                                .font(.footnote)
+                                .foregroundStyle(Ink.secondary)
+                        }
+                    }
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
             }
         }
         .foregroundStyle(Ink.primary)
         .padding(.horizontal, 4)
+        // The Watch's card is dark whatever the phone's appearance, as the Watch app is.
+        .environment(\.colorScheme, .dark)
     }
 }
