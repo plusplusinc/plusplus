@@ -33,7 +33,17 @@ struct LockScreenCard: View {
                     .foregroundStyle(Ink.primary)
                     .lineLimit(1)
                 Spacer(minLength: 8)
-                if !inIsland {
+                if inIsland {
+                    // The island has no line for the caption, and the large row's numbers can
+                    // fill it, so the caption stands whole at the name's end.
+                    Text(caption)
+                        .font(.footnote)
+                        .fontDesign(.monospaced)
+                        .foregroundStyle(Ink.secondary)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .layoutPriority(1)
+                } else {
                     WorkoutTime(state: state)
                         .font(.footnote)
                         .fontDesign(.monospaced)
@@ -48,15 +58,12 @@ struct LockScreenCard: View {
                 .joined(separator: " · ")
             let then = state.isResting ? coming : ""
             if inIsland {
-                // The island is short: the caption and what follows stand at the large row's
-                // end, not on a line of their own.
+                // The island is short: what follows stands at the large row's end, not on a
+                // line of its own.
                 HStack(alignment: .lastTextBaseline) {
                     large(size: islandSize)
                     Spacer(minLength: 8)
                     VStack(alignment: .trailing, spacing: 2) {
-                        if !caption.characters.isEmpty {
-                            Text(caption)
-                        }
                         if !then.isEmpty {
                             Text("then \(then)")
                         }
