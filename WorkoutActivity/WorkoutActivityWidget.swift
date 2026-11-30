@@ -1,0 +1,136 @@
+import ActivityKit
+import SwiftUI
+import WidgetKit
+
+/// The workout's Live Activity: the Lock Screen card, the Dynamic Island in its three sizes,
+/// and the Watch's Smart Stack card. No buttons: a tap anywhere opens the app on its workout.
+///
+/// Where the island is limited in width (the phone in landscape, or beside other activities),
+/// each side has a 28 pt circle: "++" on the left, the reps' number alone on the right, and
+/// nothing there for a count, which can't fit, so the system hides that side.
+struct WorkoutActivityWidget: Widget {
+    /// The long-pressed island's text grows no larger: it is at most 160 pt tall, and past
+    /// this size its large row is cut off at the bottom.
+    private static let largestIslandText = DynamicTypeSize.xxxLarge
+
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: WorkoutActivityAttributes.self) { context in
+            FamilyCard(state: context.state.drawn(isStale: context.isStale))
+        } dynamicIsland: { context in
+            let state = context.state.drawn(isStale: context.isStale)
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    PlusPlusMark()
+                        .padding(.leading, 6)
+                        .dynamicTypeSize(...Self.largestIslandText)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    WorkoutTime(state: state, isShort: true)
+                        .font(.footnote)
+                        .fontDesign(.monospaced)
+                        .padding(.trailing, 6)
+                        .dynamicTypeSize(...Self.largestIslandText)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    LockScreenCard(state: state, inIsland: true)
+                        .dynamicTypeSize(...Self.largestIslandText)
+                }
+            } compactLeading: {
+                PlusPlusMark()
+            } compactTrailing: {
+                CompactFigure(state: state)
+            } minimal: {
+                MinimalFigure(state: state)
+            }
+            .keylineTint(state.tint)
+        }
+        .supplementalActivityFamilies([.small])
+    }
+}
+
+/// The Lock Screen card, or, on the Watch, its small cut.
+private struct FamilyCard: View {
+    let state: WorkoutActivityState
+    @Environment(\.activityFamily) private var family
+
+    var body: some View {
+        switch family {
+        case .small:
+            SmallCard(state: state)
+                .activityBackgroundTint(.black)
+                .activitySystemActionForegroundColor(.white)
+        default:
+            LockScreenCard(state: state)
+                .activityBackgroundTint(Ink.background)
+                .activitySystemActionForegroundColor(Ink.primary)
+        }
+    }
+}
+
+/// The app's mark, "++": green SF Mono bold, as the finish's "++" is drawn.
+struct PlusPlusMark: View {
+    var body: some View {
+        Text(verbatim: "++")
+            .fontWeight(.bold)
+            .fontDesign(.monospaced)
+            .foregroundStyle(Ink.accent)
+            .accessibilityLabel(Text(verbatim: "PlusPlus"))
+    }
+}
+
+/// The compact island's trailing side: the rest's count, a timed set's count, else the reps.
+/// Limited in width, the reps' number alone, and nothing in place of a count or "done".
+private struct CompactFigure: View {
+    let state: WorkoutActivityState
+    @Environment(\.isDynamicIslandLimitedInWidth) private var isLimited
+
+    var body: some View {
+        if let count = state.count {
+            if !isLimited {
+                CountText(count: count)
+                    .fontWeight(.semibold)
+                    .fontDesign(.monospaced)
+                    .foregroundStyle(Ink.primary)
+            }
+        } else if state.isFinishing {
+            if !isLimited {
+                Text("done").foregroundStyle(Ink.secondary)
+            }
+        } else if let reps = state.figures.first {
+            // The reps alone: each side of the camera has about 52 pt before the island
+            // pushes the clock and the battery off, and the weight with them takes more.
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(reps.number)
+                    .fontWeight(.semibold)
+                    .fontDesign(.monospaced)
+                    .foregroundStyle(Ink.primary)
+                if !isLimited {
+                    Text(reps.unit)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(Ink.secondary)
+                }
+            }
+            .lineLimit(1)
+            .fixedSize()
+        }
+    }
+}
+
+/// The island beside another app's activity: the count while one runs or holds, else "++".
+/// Limited in width, "++" alone, since a count doesn't fit a 28 pt circle.
+private struct MinimalFigure: View {
+    let state: WorkoutActivityState
+    @Environment(\.isDynamicIslandLimitedInWidth) private var isLimited
+
+    var body: some View {
+        if !isLimited, let count = state.count, count.runs || state.isPaused {
+            CountText(count: count)
+                .font(.caption.weight(.semibold))
+                .fontDesign(.monospaced)
+                .foregroundStyle(Ink.primary)
+        } else {
+            PlusPlusMark()
+                .font(.caption)
+        }
+    }
+}

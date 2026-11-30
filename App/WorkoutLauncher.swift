@@ -16,6 +16,8 @@ struct WorkoutLauncher: View {
     @State private var session: AppSession?
     /// The link to the Watch, beside the session it follows.
     @State private var link: PhoneLink?
+    /// The workout's Live Activity, beside the session it follows.
+    @State private var activity: WorkoutActivityKeeper?
     /// A finish's two impacts, held here so they outlive the workout screen, which a finish
     /// with VoiceOver takes away at once.
     @State private var finishBeats = FinishBeats()
@@ -67,9 +69,14 @@ struct WorkoutLauncher: View {
                     session.finishThroughDrawer()
                 } else {
                     session.catchUpHealth()
+<<<<<<< HEAD
                     if old == .background {
                         link?.comeForward()
                     }
+=======
+                    // A rest or count may have moved on while the app was away.
+                    activity?.refresh()
+>>>>>>> origin/main
                 }
             }
         } else {
@@ -88,6 +95,7 @@ struct WorkoutLauncher: View {
                     // screen opens on the workout.
                     session.catchUp()
                     link = PhoneLink(session: session, mirror: .live)
+                    activity = WorkoutActivityKeeper(session: session)
                     let weightUnit = WeightUnit(region: locale)
                     // On the Workouts list, after a finish, the list is read before the first
                     // frame, so it never shows empty and then fills.

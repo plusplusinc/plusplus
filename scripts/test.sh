@@ -60,6 +60,13 @@ case "$MODE" in
         # reboot, and any other simulator is a person's. The reset creates it on first use.
         if is_own_simulator; then
             "$ROOT/scripts/sim.sh" reset
+            # A workout left running keeps its Live Activity through a reboot, and liveactivitiesd
+            # launches the app for it, suspended, seconds after boot; XCUITest's first launch
+            # then ends that process and can fail on it ("No such process"). Uninstalling ends
+            # the process and its activities; the test run installs the app afresh.
+            if bundle_id=$(app_bundle_id 2> /dev/null); then
+                xcrun simctl uninstall "$SIMULATOR_NAME" "$bundle_id"
+            fi
         else
             echo "not resetting \"$SIMULATOR_NAME\": only the checkout's own simulator is reset" >&2
         fi
