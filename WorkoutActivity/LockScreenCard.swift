@@ -114,6 +114,7 @@ struct LockScreenCard: View {
     ) -> some View {
         HStack(alignment: .lastTextBaseline, spacing: 0) {
             large(size: size, stacksUnits: stacksUnits)
+                .rolls(on: largeKey, reduceMotion: reduceMotion)
                 .layoutPriority(1)
             Spacer(minLength: 12)
             VStack(alignment: .trailing, spacing: 2) {
@@ -124,15 +125,22 @@ struct LockScreenCard: View {
                 }
             }
             .smallText()
-            // As "Start in" ends it leaves upward and what's next comes up under it, together,
-            // as a counter turns; a crossfade left both half there in one place. With Reduce
-            // Motion, the fade.
-            .id(state.startInEnd == nil)
-            .transition(reduceMotion ? .opacity : .push(from: .bottom))
-            .animation(.snappy, value: state.startInEnd == nil)
+            .rolls(on: nextKey, reduceMotion: reduceMotion)
             // Ahead of the spacer, so a name cut to fit takes all the room the numbers leave.
             .layoutPriority(0.5)
         }
+    }
+
+    /// What the large side shows, as its roll knows it: a count by its kind, so +15 s, a pause,
+    /// and its own running change it in place, else the set's numbers.
+    private var largeKey: String {
+        state.count.map { "\($0.kind)" } ?? state.figures.map { $0.number + $0.unit }.joined()
+    }
+
+    /// What the row's end shows: "Start in", or what's next by its words.
+    private var nextKey: String {
+        guard state.startInEnd == nil else { return "Start in" }
+        return [state.next?.text, state.next?.detail].compactMap(\.self).joined(separator: "\n")
     }
 
     /// The count while one runs or holds, else the set's numbers, each unit beside its number,

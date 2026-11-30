@@ -249,6 +249,20 @@ struct ActivityBars: View {
     }
 }
 
+extension View {
+    /// The card's one motion. Where one thing gives way to another in its place (a set's
+    /// numbers to a rest's count, "Start in" to what's next), the old leaves upward as the new
+    /// comes up under it, together, on the app's `.snappy`, as a counter turns: a crossfade
+    /// left both half there in one place. A value changing within the same thing (a bar's
+    /// color, the set's number, the time graying, a count running or given +15 s) changes
+    /// where it is, as the system draws it. With Reduce Motion, the fade.
+    func rolls(on key: some Hashable, reduceMotion: Bool) -> some View {
+        id(key)
+            .transition(reduceMotion ? .opacity : .push(from: .bottom))
+            .animation(.snappy, value: key)
+    }
+}
+
 /// A count the system runs from its dates with the app asleep, or its held seconds while
 /// paused or not yet begun. A timer text fills whatever width it is given, so it is laid in the
 /// room of its widest reading, "0:00", "00:00", or past an hour "0:00:00", leading-aligned.
