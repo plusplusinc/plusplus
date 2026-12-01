@@ -290,11 +290,11 @@ struct ExerciseSheet<Customize: View>: View {
         return ZStack(alignment: .topLeading) {
             Text(explanation)
                 .opacity(isAuto ? 1 : 0)
-                .accessibilityHidden(!isAuto)
+                .accessibilityShown(isAuto)
             Text(held)
                 .opacity(isAuto ? 0 : 1)
                 .accessibilityLabel(spokenHeld)
-                .accessibilityHidden(isAuto)
+                .accessibilityShown(!isAuto)
         }
     }
 

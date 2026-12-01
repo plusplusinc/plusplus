@@ -113,7 +113,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
                     .padding(.horizontal, Self.inset)
                     .padding(.vertical, Spacing.sm)
                     .opacity(isOpen ? 1 : 0)
-                    .accessibilityHidden(!isOpen)
+                    .accessibilityShown(isOpen)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: isOpen ? nil : 0, alignment: .top)
                     .clipped()
@@ -226,7 +226,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         .fixedSize(horizontal: false, vertical: true)
         .opacity(isOpen ? 1 : 0)
         .allowsHitTesting(isOpen)
-        .accessibilityHidden(!isOpen)
+        .accessibilityShown(isOpen)
         // Once for the pair of keys, so a step plays one tick.
         // On the number, not the text, which changes shape as the row opens and shuts.
         .sensoryFeedback(.selection, trigger: changeKey)
@@ -278,7 +278,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
                     label.opacity(showsTag ? 1 : 0)
                 }
             }
-            .accessibilityHidden(!showsTag)
+            .accessibilityShown(showsTag)
         }
     }
 

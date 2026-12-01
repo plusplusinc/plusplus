@@ -89,10 +89,9 @@ public struct FinishBurst: View {
         .font(.ppFinishBurst)
         .foregroundStyle(.pp(.accent))
         .allowsHitTesting(false)
-        // An empty representation, as `hiddenBehindDrawer` uses: `accessibilityHidden` kept
-        // VoiceOver off it, but automation and `axe describe-ui` still read its text over the
-        // key, between bursts too, at opacity 0.
-        .accessibilityRepresentation { }
+        // `accessibilityHidden` kept VoiceOver off it, but automation and `axe describe-ui` still
+        // read its text over the key, between bursts too, at opacity 0.
+        .accessibilityShown(false)
     }
 
     /// Both "+"s `time` into the burst, `spacing` apart. Nonisolated, as the animator draws off

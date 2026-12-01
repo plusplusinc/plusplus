@@ -45,6 +45,42 @@ struct ValueRowAccessibilityTests {
         #expect(steps == [.increase, .decrease])
     }
 
+    /// A closed row keeps its stepper, switch, and footer laid out at no height; marked
+    /// `accessibilityHidden`, they stayed in the tree automation reads, keys and all.
+    @Test("A closed row's keys, switch, and footer leave the tree, and open, they're in it")
+    func closedRowLeavesItsStepperOut() throws {
+        let stepper = ["Decrease", "Increase", "Switch", "Footer"]
+        #expect(try labels(isOpen: false, showsTag: true).allSatisfy { !stepper.contains($0) })
+        #expect(try Set(stepper).isSubset(of: labels(isOpen: true, showsTag: true)))
+    }
+
+    /// Hidden, the tag keeps its room, faded; marked `accessibilityHidden`, it stayed a node.
+    @Test("A hidden tag leaves the tree, and shown, it's in it")
+    func hiddenTagLeavesTheTree() throws {
+        #expect(try !labels(isOpen: false, showsTag: false).contains("Auto"))
+        #expect(try labels(isOpen: false, showsTag: true).contains("Auto"))
+    }
+
+    /// Every label in a Rest row's tree, tagged Auto, with a switch and a footer.
+    private func labels(isOpen: Bool, showsTag: Bool) throws -> [String] {
+        let row = ValueRow(
+            label: "Rest",
+            value: "1m",
+            tag: "Auto",
+            showsTag: showsTag,
+            spokenValue: "1 minute",
+            isOpen: isOpen,
+            canDecrease: true,
+            canIncrease: true,
+            onToggle: { },
+            onStep: { _ in },
+            accessory: Text(verbatim: "Switch"),
+            footer: Text(verbatim: "Footer"),
+        )
+        return try AccessibilityTree.nodes(of: row.frame(width: 402))
+            .compactMap(\.accessibilityLabel)
+    }
+
     /// The value of the element VoiceOver reads for a Rest row, tagged Auto.
     private func spokenValue(showsTag: Bool) throws -> String? {
         let row = ValueRow(
