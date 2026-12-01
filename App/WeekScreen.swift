@@ -47,7 +47,7 @@ struct WeekScreen: View {
                         .ppFixedTitleFont()
                         .foregroundStyle(.pp(.textPrimary))
                         .accessibilityAddTraits(.isHeader)
-                    caption("Days")
+                    PageCaption("Days")
                         .padding(.top, Spacing.lg)
                         .padding(.bottom, Spacing.sm)
                     DayToggles(
@@ -63,12 +63,21 @@ struct WeekScreen: View {
                         }
                         session.setWeekPlan(plan)
                     }
-                    caption("Workouts")
-                        .padding(.top, Spacing.lg)
-                    ReorderStack(ordered, onMove: reorder, row: { workout in
-                        orderRow(workout, in: ordered, upNext: upNext)
-                    })
-                    addRow
+                    HeadedCard("Workouts") {
+                        ReorderStack(ordered, onMove: reorder, row: { workout in
+                            orderRow(workout, in: ordered, upNext: upNext)
+                        })
+                        addRow
+                    }
+                    .padding(.top, Spacing.lg)
+                    HeadedCard("Coming up") {
+                        ComingUpList(
+                            comingUp(byID: byID),
+                            emptyNote: "Nothing coming up",
+                        )
+                    }
+                    .padding(.top, Spacing.lg)
+                    .padding(.bottom, Spacing.xl)
                 }
                 .padding(.horizontal, Spacing.md)
             }
@@ -117,12 +126,30 @@ struct WeekScreen: View {
         }
     }
 
-    private func caption(_ title: String) -> some View {
-        Text(title)
-            .font(.ppCaption)
-            .fontWeight(.semibold)
-            .foregroundStyle(.pp(.textSecondary))
-            .accessibilityAddTraits(.isHeader)
+    /// Coming up's rows: the session's days, each dated "Thu 3" in the locale's words, or
+    /// "Today", with its workout's name.
+    private func comingUp(byID: [Workout.ID: Workout]) -> [ComingUpList.Entry] {
+        let now = session.now()
+        return session.comingUp.compactMap { coming in
+            guard let workout = byID[coming.workoutID] else { return nil }
+            let isToday = calendar.isDate(coming.day, inSameDayAs: now)
+            return ComingUpList.Entry(
+                date: isToday ? "Today" : dated(coming.day, .dateTime.weekday(.abbreviated).day()),
+                spokenDate: isToday
+                    ? "Today"
+                    : dated(coming.day, .dateTime.weekday(.wide).month(.wide).day()),
+                isToday: isToday,
+                workout: namer.listedName(of: workout),
+            )
+        }
+    }
+
+    private func dated(_ day: Date, _ style: Date.FormatStyle) -> String {
+        var style = style
+        style.locale = locale
+        style.calendar = calendar
+        style.timeZone = calendar.timeZone
+        return day.formatted(style)
     }
 
     /// A workout's row: its place, name, and line, its tap, VoiceOver's moves, and its gray

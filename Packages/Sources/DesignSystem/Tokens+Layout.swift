@@ -15,4 +15,7 @@ public enum Radius {
     public static let sm: CGFloat = 8
     /// A key-shaped button.
     public static let key: CGFloat = 11
+    /// A card of rows: a Settings group, a Routine card. Concentric with a key inset
+    /// `Spacing.sm` inside it.
+    public static let card: CGFloat = Spacing.sm + key
 }
