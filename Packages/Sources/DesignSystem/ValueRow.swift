@@ -13,8 +13,8 @@ public enum StepKey: Sendable, Hashable {
 /// accessibility sizes: always laid out, it only fades with `showsTag`, so nothing in the row
 /// moves or rewraps as it comes and goes. While it's open, an optional accessory sits under the
 /// stepper inside its fill, past a hairline, and an optional footer sits under the fill, as a
-/// grouped list's footer does; both go through `accessibilityShown`, so neither may keep `@State`
-/// of its own. VoiceOver reads the row as one element, its value in words and then its tag while
+/// grouped list's footer does; both leave the accessibility tree while the row is closed.
+/// VoiceOver reads the row as one element, its value in words and then its tag while
 /// it shows, and steps it with a swipe up or down. An optional `ValueRuler` sits under the keys,
 /// edge to edge of the fill; with one, the value's digits roll up or down by the way `number`
 /// went (`change`), a time's units each kept in place as its shape changes (`TimePiece`), a
