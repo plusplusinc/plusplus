@@ -19,7 +19,7 @@ time. Every `@Model` follows these from the start:
 
 `Store` is the one `@ModelActor`, opened by `Store.open` with its own schema, versioned: every
 stored shape shipped so far is a `VersionedSchema` (`RoutineSchemaV1` to `V14`, then
-`StoreSchemaV15` to `V18`), and `StoreMigrationPlan` runs a lightweight stage between each but
+`StoreSchemaV15` to `V19`), and `StoreMigrationPlan` runs a lightweight stage between each but
 the two moving rows to renamed models, since a plain rename drops them silently. Staged
 migration refuses a store whose shape matches none of the plan's versions, so a shipped version
 never changes: a stored change is a new version, a new stage, and a test that opens the last
@@ -60,7 +60,7 @@ Since V12 it keeps the count under way (`SetCount`).
 Discard and Log's Delete delete it, its sets with it. Launch's order is `Store.launch`'s doc
 comment: a workout session in progress, the week plan's workout up, the workout last opened or
 edited, the Workouts list after a finish. V18's `StoredWeekPlan` holds Week's days, order, and
-start; `WeekPlan` works out what is up.
+start, and since V19 Loop or Shuffle and Shuffle's draw; `WeekPlan` works out what is up.
 
 A row's `exerciseID` resolves through `ExerciseList`, the customized built-ins (V10) and V8's `StoredExercise`s; a row
 it can't resolve is left out at load and kept by saves. `deleteExercise` removes its rows too.

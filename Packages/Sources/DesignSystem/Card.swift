@@ -4,7 +4,8 @@ import SwiftUI
 /// step below the screen, or on Void's black a step above it, with no border or shadow, and
 /// not clipping, so a held row's shadow spills past it. Its content is inset `Spacing.md` at
 /// the sides and not at all above and below: the rows give their own room. No caption shows;
-/// VoiceOver hears the card's `name` as its group's label.
+/// VoiceOver hears the card's `name` as a header before its rows, as it heard the captions
+/// these cards had.
 public struct Card<Content: View>: View {
     private let name: String
     private let content: Content
@@ -16,15 +17,23 @@ public struct Card<Content: View>: View {
 
     public var body: some View {
         // One stack, so the card is one ground under every row, not one each.
-        VStack(alignment: .leading, spacing: 0) { content }
-            .padding(.horizontal, Spacing.md)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                Color.pp(.well),
-                in: .rect(cornerRadius: Radius.card, style: .continuous),
-            )
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(name)
+        VStack(alignment: .leading, spacing: 0) {
+            // A point tall along the card's top, taking no room: a group's label would do, but
+            // a `.contain` group puts `ReorderStack`'s hidden held card in the tree too.
+            Color.clear
+                .frame(maxWidth: .infinity, maxHeight: 1)
+                .padding(.bottom, -1)
+                .accessibilityElement()
+                .accessibilityLabel(name)
+                .accessibilityAddTraits(.isHeader)
+            content
+        }
+        .padding(.horizontal, Spacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            Color.pp(.well),
+            in: .rect(cornerRadius: Radius.card, style: .continuous),
+        )
     }
 }
 

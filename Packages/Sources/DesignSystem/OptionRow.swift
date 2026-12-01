@@ -60,12 +60,11 @@ public struct OptionRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .overlay(alignment: .bottom) { RowLine().opacity(isLast ? 0 : 1) }
-        .sensoryFeedback(.selection, trigger: isChosen) { _, chosen in chosen }
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(spokenDetail)
-        .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+        .overlay(alignment: .bottom) { RowLine().opacity(isLast ? 0 : 1) }
+        .sensoryFeedback(.selection, trigger: isChosen) { _, chosen in chosen }
     }
 
     @ViewBuilder

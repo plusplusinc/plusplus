@@ -39,8 +39,20 @@ struct RoutineCardsSnapshotTests {
                 )
             }
             Card("Order") {
-                option("Loop", line: Self.loopLine, preview: preview, isChosen: !shuffles)
-                option("Shuffle", line: Self.shuffleLine, preview: preview, isChosen: shuffles)
+                option(
+                    "Loop",
+                    line: Self.loopLine,
+                    preview: preview,
+                    isChosen: !shuffles,
+                    isLast: false,
+                )
+                option(
+                    "Shuffle",
+                    line: Self.shuffleLine,
+                    preview: preview,
+                    isChosen: shuffles,
+                    isLast: true,
+                )
             }
         }
         .padding(Spacing.md)
@@ -52,13 +64,14 @@ struct RoutineCardsSnapshotTests {
         line: String,
         preview: QueuePreview?,
         isChosen: Bool,
+        isLast: Bool,
     ) -> some View {
         let shown = isChosen ? preview : nil
         return OptionRow(
             title,
             details: shown?.candidates ?? [Text(line)],
             isChosen: isChosen,
-            isLast: title == "Shuffle",
+            isLast: isLast,
         ) { }
     }
 
@@ -90,7 +103,13 @@ struct RoutineCardsSnapshotTests {
     func narrow() {
         assertThemedSnapshots(
             of: Card("Order") {
-                option("Loop", line: Self.loopLine, preview: Self.preview, isChosen: true)
+                option(
+                    "Loop",
+                    line: Self.loopLine,
+                    preview: Self.preview,
+                    isChosen: true,
+                    isLast: true,
+                )
             }
             .padding(Spacing.md)
             .background(Color.pp(.background)),
