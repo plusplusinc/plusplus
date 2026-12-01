@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Routine's Coming up, the rows of a `HeadedCard`: a day a row, its date in SF Mono, gray
+/// Routine's Queue, the rows of a `HeadedCard`: a day a row, its date in SF Mono, gray
 /// ("Thu 3"), or "Today" in green, then the workout's name, with no time and nothing to tap.
 /// The dates sit in one column as wide as the widest of them, as the system lays them out, so
 /// the names line up; at the accessibility sizes the date sits above the name instead. A line
@@ -9,7 +9,7 @@ import SwiftUI
 /// Rows keep their places by position, so a change of plan rewrites them where they stand and
 /// nothing above moves; the list grows or shrinks at its end. VoiceOver reads each row as one
 /// element, its spoken date and then its workout.
-public struct ComingUpList: View {
+public struct QueueList: View {
     /// A day and its workout, as shown.
     public struct Entry: Equatable {
         let date: String
@@ -90,13 +90,13 @@ public struct ComingUpList: View {
 }
 
 #Preview {
-    HeadedCard("Coming up") {
-        ComingUpList([
+    HeadedCard("Queue") {
+        QueueList([
             .init(date: "Today", spokenDate: "Today", isToday: true, workout: "Pull"),
             .init(date: "Thu 3", spokenDate: "Thursday, December 3", workout: "Legs"),
             .init(date: "Fri 4", spokenDate: "Friday, December 4", workout: "Push"),
             .init(date: "Mon 14", spokenDate: "Monday, December 14", workout: "Pull"),
-        ], emptyNote: "Nothing coming up")
+        ], emptyNote: "Choose a day to line the workouts up")
     }
     .padding(.horizontal, Spacing.md)
     .frame(maxHeight: .infinity, alignment: .top)

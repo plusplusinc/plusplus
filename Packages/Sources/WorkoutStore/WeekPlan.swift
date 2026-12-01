@@ -111,35 +111,35 @@ public struct WeekPlan: Equatable, Sendable {
     }
 
     /// The workouts the plan puts on each coming day, from today through the 13 days after it,
-    /// as Routine's Coming up lists them; none with no days chosen or no workout in the order.
+    /// as Routine's Queue lists them; none with no days chosen or no workout in the order.
     ///
     /// The first is the one up (`upNext(finishes:now:calendar:)`), on the day it is up from,
     /// or today once that day has come: a missed one that slid is up today, a day you train or
     /// not, as its row reads "Up next". Each day you train after it takes the next in the
     /// order, coming around to the first after the last, as if each were done on its day.
-    public func comingUp(
+    public func queue(
         finishes: [WorkoutFinish],
         now: Date,
         calendar: Calendar,
         days: Int = 14,
-    ) -> [Coming] {
+    ) -> [Queued] {
         guard let up = upNext(finishes: finishes, now: now, calendar: calendar),
               let upFrom = up.upFrom
         else { return [] }
         let today = calendar.startOfDay(for: now)
         guard let end = calendar.date(byAdding: .day, value: days, to: today) else { return [] }
         var day = max(upFrom, today)
-        var coming: [Coming] = []
+        var coming: [Queued] = []
         while day < end {
-            coming.append(Coming(day: day, workoutID: up.queue[coming.count % up.queue.count]))
+            coming.append(Queued(day: day, workoutID: up.queue[coming.count % up.queue.count]))
             guard let next = firstTrainingDay(after: day, calendar: calendar) else { break }
             day = next
         }
         return coming
     }
 
-    /// A day and the workout the plan puts on it (`comingUp(finishes:now:calendar:days:)`).
-    public struct Coming: Equatable, Sendable {
+    /// A day and the workout the plan puts on it (`queue(finishes:now:calendar:days:)`).
+    public struct Queued: Equatable, Sendable {
         /// The start of the day.
         public let day: Date
         public let workoutID: Workout.ID

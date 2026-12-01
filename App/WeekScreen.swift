@@ -20,14 +20,14 @@ import WorkoutStore
 /// workout and moves it with Move up and Move down; swiped left it shows a gray Remove, as the
 /// workout stays in Workouts. "Add workout", always there, opens a sheet: "Create workout" first,
 /// which adds a new workout to the end and pushes it to be built (`startNewInWeek()`), then the
-/// saved workouts not in the order, a tap adding one to the end. Under it, "Coming up" over a
-/// second card (`ComingUpList`): each day you train through the 13 days after today, dated
-/// "Thu 3" or "Today", with the workout the order puts on it (`WeekPlan.comingUp`), the one up
+/// saved workouts not in the order, a tap adding one to the end. Under it, "Queue" over a
+/// third card (`QueueList`): each day you train through the 13 days after today, dated
+/// "Thu 3" or "Today", with the workout the order puts on it (`WeekPlan.queue`), the one up
 /// first, so it and the green row agree; nothing to tap. It changes at once as a day, the order,
 /// or a finish does.
 ///
-/// With no days chosen, nothing is up, so nothing is green, and Coming up reads "Nothing coming
-/// up", as it does with no workouts.
+/// With no days chosen, nothing is up, so nothing is green, and Queue holds one line, "Choose a
+/// day to line the workouts up"; with days and no workouts, "Add a workout to line it up".
 struct WeekScreen: View {
     @Bindable var session: AppSession
     let namer: WorkoutNamer
@@ -81,10 +81,12 @@ struct WeekScreen: View {
                         addRow
                     }
                     .padding(.top, Spacing.lg)
-                    HeadedCard("Coming up") {
-                        ComingUpList(
-                            comingUp(byID: byID),
-                            emptyNote: "Nothing coming up",
+                    HeadedCard("Queue") {
+                        QueueList(
+                            queueRows(byID: byID),
+                            emptyNote: session.weekPlan.trainingDays.isEmpty
+                                ? "Choose a day to line the workouts up"
+                                : "Add a workout to line it up",
                         )
                     }
                     .padding(.top, Spacing.lg)
@@ -137,14 +139,14 @@ struct WeekScreen: View {
         }
     }
 
-    /// Coming up's rows: the session's days, each dated "Thu 3" in the locale's words, or
+    /// Queue's rows: the session's days, each dated "Thu 3" in the locale's words, or
     /// "Today", with its workout's name.
-    private func comingUp(byID: [Workout.ID: Workout]) -> [ComingUpList.Entry] {
+    private func queueRows(byID: [Workout.ID: Workout]) -> [QueueList.Entry] {
         let now = session.now()
-        return session.comingUp.compactMap { coming in
+        return session.queue.compactMap { coming in
             guard let workout = byID[coming.workoutID] else { return nil }
             let isToday = calendar.isDate(coming.day, inSameDayAs: now)
-            return ComingUpList.Entry(
+            return QueueList.Entry(
                 date: isToday ? "Today" : dated(coming.day, .dateTime.weekday(.abbreviated).day()),
                 spokenDate: isToday
                     ? "Today"

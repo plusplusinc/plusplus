@@ -5,7 +5,7 @@ import WorkoutStore
 /// In `WeekFixture`'s week: training Monday, Tuesday, Thursday, Friday, and Saturday; Push,
 /// Pull, Legs; Monday is Nov 23, 2026 ("Nov 31" is Dec 1).
 @Suite("What the week plan puts on each coming day")
-struct ComingUpTests {
+struct WeekQueueTests {
     typealias Week = WeekFixture
 
     /// The listed days, as November's day numbers, each with its workout.
@@ -19,7 +19,7 @@ struct ComingUpTests {
         on day: Int,
         hour: Int = 9,
     ) -> [Entry] {
-        plan.comingUp(finishes: finishes, now: Week.nov(day, hour), calendar: Week.calendar)
+        plan.queue(finishes: finishes, now: Week.nov(day, hour), calendar: Week.calendar)
             .map { coming in
                 let first = Week.calendar.startOfDay(for: Week.nov(1))
                 let offset = Week.calendar.dateComponents([.day], from: first, to: coming.day).day

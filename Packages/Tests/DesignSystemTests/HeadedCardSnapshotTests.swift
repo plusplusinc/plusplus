@@ -6,18 +6,18 @@ import Testing
 @testable import DesignSystem
 
 /// Routine's two cards, from plain values: Workouts' rows on a card under its caption, and
-/// Coming up's dated list, "Today" green, then the same card empty with its one line. On
+/// Queue's dated list, "Today" green, then the same card empty with its one line. On
 /// Void's black the card rises a step instead of sinking.
-@Suite("Headed card and Coming up, drawn")
+@Suite("Headed card and Queue, drawn")
 struct HeadedCardSnapshotTests {
-    private static let entries: [ComingUpList.Entry] = [
+    private static let entries: [QueueList.Entry] = [
         .init(date: "Today", spokenDate: "Today", isToday: true, workout: "Pull"),
         .init(date: "Thu 3", spokenDate: "Thursday, December 3", workout: "Legs"),
         .init(date: "Fri 4", spokenDate: "Friday, December 4", workout: "Push"),
         .init(date: "Mon 14", spokenDate: "Monday, December 14", workout: "Pull"),
     ]
 
-    private func page(coming: [ComingUpList.Entry] = Self.entries) -> some View {
+    private func page(coming: [QueueList.Entry] = Self.entries) -> some View {
         VStack(spacing: Spacing.lg) {
             HeadedCard("Workouts") {
                 OrderRow(
@@ -46,20 +46,20 @@ struct HeadedCardSnapshotTests {
                 }
                 .padding(.vertical, Spacing.md)
             }
-            HeadedCard("Coming up") {
-                ComingUpList(coming, emptyNote: "Nothing coming up")
+            HeadedCard("Queue") {
+                QueueList(coming, emptyNote: "Choose a day to line the workouts up")
             }
         }
         .padding(Spacing.md)
         .background(Color.pp(.background))
     }
 
-    @Test("Workouts and Coming up on their cards, captions on the cards' content")
+    @Test("Workouts and Queue on their cards, captions on the cards' content")
     func cards() {
         assertThemedSnapshots(of: page(), width: 390)
     }
 
-    @Test("Coming up with nothing to list shows its one line")
+    @Test("Queue with nothing to list shows its one line")
     func empty() {
         assertThemedSnapshots(of: page(coming: []), width: 390, atLargestSize: false)
     }

@@ -18,7 +18,7 @@ public struct PageCaption: View {
     }
 }
 
-/// A card of rows under its caption, as Routine's "Workouts" and "Coming up": the caption above
+/// A card of rows under its caption, as Routine's "Workouts" and "Queue": the caption above
 /// the card, its leading edge on the card's content, not the card's edge; the card a rounded
 /// `well`, sunk a step below the screen, or on Void's black a step above it, with no border or
 /// shadow, and not clipping, so a held row's shadow spills past it. Its content is inset
@@ -55,11 +55,11 @@ public struct HeadedCard<Content: View>: View {
                 OrderRow(place: 1, title: name, length: "45 min", exercises: ["Bench press"])
             }
         }
-        HeadedCard("Coming up") {
-            ComingUpList([
+        HeadedCard("Queue") {
+            QueueList([
                 .init(date: "Today", spokenDate: "Today", isToday: true, workout: "Pull"),
                 .init(date: "Thu 3", spokenDate: "Thursday, December 3", workout: "Legs"),
-            ], emptyNote: "Nothing coming up")
+            ], emptyNote: "Choose a day to line the workouts up")
         }
     }
     .padding(.horizontal, Spacing.md)
