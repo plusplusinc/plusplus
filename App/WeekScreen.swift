@@ -6,21 +6,26 @@ import WorkoutStore
 /// Routine, the drawer's place between Workouts and Log: the days you train and the workouts
 /// in the order they come up (`WeekPlan`). Under the large title, "Days", seven
 /// round toggles in the phone's week, its first day first as Log's calendar, today ringed,
-/// each tap a selection tick; then "Workouts", one row a workout with its place in SF Mono and
-/// a grip, and under the next one's name its line, green while up ("Up today", "Up next, since
-/// Tuesday"), gray before ("Up Thursday"). A row held drags to a new place; swiped left it
-/// shows a gray Remove, as the workout stays in Workouts. "Add workout" opens a sheet of the
-/// saved workouts not in the order, a tap adding one to the end; it hides when every workout
-/// is in.
+/// each tap a selection tick; then "Workouts", one row a workout (`OrderRow`) with its place in
+/// SF Mono where a rail's node would be, and under the next one's name its line, green while up
+/// ("Up today", "Up next, since Tuesday"), gray before ("Up Thursday"). A row held anywhere lifts
+/// and drags to a new place as an exercise does on the workout screen (`ReorderStack`), and
+/// VoiceOver moves it with Move up and Move down; swiped left it shows a gray Remove, as the
+/// workout stays in Workouts. "Add workout" opens a sheet of the saved workouts not in the
+/// order, a tap adding one to the end; it hides when every workout is in.
 ///
 /// With no days chosen, nothing is up, so nothing is green.
 struct WeekScreen: View {
     @Bindable var session: AppSession
     let namer: WorkoutNamer
 
+    /// The SF Symbol trailing each row as the cue that rows move, or none: a row lifts on a hold
+    /// anywhere, as on the workout screen, whose rows show none. SF Symbols has no 2 by 3 grid
+    /// of dots; `line.3.horizontal` is the system's own reorder grip, and reads as a menu.
+    static let grip: String? = nil
+
     @State private var isAdding = false
-    /// The column a row's place, or Add workout's +, sits in, so the names line up.
-    @ScaledMetric(relativeTo: .subheadline) private var leadingColumn = 20.0
+    @State private var scrollPosition = ScrollPosition()
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -32,7 +37,7 @@ struct WeekScreen: View {
         let upNext = session.upNext
         let addable = session.recent.filter { !session.weekPlan.order.contains($0.id) }
         return NavigationStack {
-            List {
+            ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Routine")
                         .ppFixedTitleFont()
@@ -56,25 +61,19 @@ struct WeekScreen: View {
                     }
                     caption("Workouts")
                         .padding(.top, Spacing.lg)
+                    ReorderStack(ordered, onMove: reorder, row: { workout in
+                        orderRow(workout, in: ordered, upNext: upNext)
+                    })
+                    if !addable.isEmpty {
+                        addRow
+                    }
                 }
-                .listRow(top: 0)
-                ForEach(Array(ordered.enumerated()), id: \.element.id) { place, workout in
-                    orderRow(workout, place: place, upNext: upNext)
-                }
-                .onMove { offsets, destination in
-                    var moved = ordered.map(\.id)
-                    moved.move(fromOffsets: offsets, toOffset: destination)
-                    var plan = session.weekPlan
-                    plan.reorder(moved)
-                    session.setWeekPlan(plan)
-                }
-                if !addable.isEmpty {
-                    addRow
-                }
+                .padding(.horizontal, Spacing.md)
             }
-            .listStyle(.plain)
-            .environment(\.defaultMinListRowHeight, 0)
-            .scrollContentBackground(.hidden)
+            .scrollPosition($scrollPosition)
+            .railAutoscroll($scrollPosition)
+            // One row open at a time, closed by a scroll or a tap anywhere else.
+            .swipeActionsContainer()
             .background { Color.pp(.background).ignoresSafeArea() }
             .accessibilityHidden(session.isDrawerOpen)
             .navigationBarTitleDisplayMode(.inline)
@@ -106,64 +105,61 @@ struct WeekScreen: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    private func orderRow(_ workout: Workout, place: Int, upNext: UpNext?) -> some View {
+    /// A workout's row: its place, name, and line, VoiceOver's moves, and its gray Remove,
+    /// outermost, as the workout screen's swipe is, so the stack's hold goes outside it.
+    private func orderRow(_ workout: Workout, in ordered: [Workout], upNext: UpNext?) -> some View {
+        let ids = ordered.map(\.id)
+        let place = ids.firstIndex(of: workout.id) ?? 0
         let isNext = upNext?.workoutID == workout.id
         let line = isNext ? upNext?.line(now: session.now(), calendar: calendar) : nil
-        return HStack(spacing: Spacing.sm) {
-            Text("\(place + 1)")
-                .font(.ppRowDetailNumber)
-                .foregroundStyle(.pp(.textSecondary))
-                .frame(width: leadingColumn, alignment: .leading)
-            VStack(alignment: .leading, spacing: Spacing.xxs) {
-                Text(namer.listedName(of: workout))
-                    .font(.ppWorkoutName)
-                    .foregroundStyle(.pp(.textPrimary))
-                if let line {
-                    Text(line)
-                        .font(.ppRowDetail)
-                        .foregroundStyle(.pp(upNext?.isUp == true ? .accent : .textSecondary))
-                }
+        return OrderRow(
+            place: place + 1,
+            title: namer.listedName(of: workout),
+            line: line,
+            isUp: isNext && upNext?.isUp == true,
+            grip: Self.grip,
+        )
+        // None where it would do nothing: at an end, or with one row.
+        .accessibilityActions {
+            if place > 0 {
+                Button("Move up") { reorder(ids.moving(place, to: place - 1)) }
             }
-            Spacer(minLength: Spacing.sm)
-            Image(systemName: "line.3.horizontal")
-                .foregroundStyle(.pp(.textSecondary))
-                .accessibilityHidden(true)
-        }
-        .frame(minHeight: 44)
-        .padding(.vertical, Spacing.xs)
-        .overlay(alignment: .bottom) { RowLine() }
-        .accessibilityElement(children: .combine)
-        .listRow(top: 0)
-        .swipeActions(edge: .trailing) {
-            Button("Remove") {
-                var plan = session.weekPlan
-                plan.remove(workout.id)
-                session.setWeekPlan(plan)
+            if place + 1 < ids.count {
+                Button("Move down") { reorder(ids.moving(place, to: place + 1)) }
             }
-            .tint(.pp(.rail))
         }
+        .rowSwipe("Remove", value: workout.id, tint: .pp(.rail)) { id in
+            var plan = session.weekPlan
+            plan.remove(id)
+            session.setWeekPlan(plan)
+        }
+    }
+
+    private func reorder(_ ids: [Workout.ID]) {
+        var plan = session.weekPlan
+        plan.reorder(ids)
+        session.setWeekPlan(plan)
     }
 
     private var addRow: some View {
         Button {
             isAdding = true
         } label: {
-            HStack(spacing: Spacing.sm) {
-                Image(systemName: "plus")
-                    .foregroundStyle(.pp(.accent))
-                    .frame(width: leadingColumn, alignment: .leading)
-                    .accessibilityHidden(true)
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                PlaceColumn {
+                    Image(systemName: "plus")
+                        .foregroundStyle(.pp(.accent))
+                        .accessibilityHidden(true)
+                }
                 Text("Add workout")
                     .font(.ppWorkoutName)
                     .foregroundStyle(.pp(.textPrimary))
             }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .padding(.vertical, Spacing.xs)
-            .overlay(alignment: .bottom) { RowLine() }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, Spacing.md)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .listRow(top: 0)
         .accessibilityIdentifier("week.add")
     }
 
@@ -172,18 +168,12 @@ struct WeekScreen: View {
     }
 }
 
-extension View {
-    /// A row of Week's list: the screen's margins, no system line (rows draw their own
-    /// `RowLine`), on the screen's ground, which a held row lifts on.
-    fileprivate func listRow(top: CGFloat) -> some View {
-        listRowSeparator(.hidden)
-            .listRowBackground(Color.pp(.background))
-            .listRowInsets(EdgeInsets(
-                top: top,
-                leading: Spacing.md,
-                bottom: 0,
-                trailing: Spacing.md,
-            ))
+extension Array {
+    /// The array with the element at `from` moved to `to`.
+    fileprivate func moving(_ from: Index, to: Index) -> Self {
+        var moved = self
+        moved.insert(moved.remove(at: from), at: to)
+        return moved
     }
 }
 
