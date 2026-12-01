@@ -158,7 +158,14 @@ public struct UpNext: Equatable, Sendable {
 
     /// What it says under the workout's name: "Up today", "Up next, since Tuesday", or, from a
     /// week back, "Up next, since Nov 17"; not up, "Up Thursday". Nil with no days chosen.
-    public func line(now: Date, calendar: Calendar, locale: Locale = .current) -> String? {
+    /// `short`, as a Routine row leads its line with it, an up one since an earlier day reads
+    /// "Up next" alone.
+    public func line(
+        now: Date,
+        calendar: Calendar,
+        locale: Locale = .current,
+        short: Bool = false,
+    ) -> String? {
         guard let upFrom else { return nil }
         guard isUp else {
             return "Up \(Self.day(upFrom, calendar: calendar, locale: locale, wide: true))"
@@ -166,6 +173,9 @@ public struct UpNext: Equatable, Sendable {
         let today = calendar.startOfDay(for: now)
         if upFrom == today {
             return "Up today"
+        }
+        if short {
+            return "Up next"
         }
         let days = calendar.dateComponents([.day], from: upFrom, to: today).day ?? 0
         let since = Self.day(upFrom, calendar: calendar, locale: locale, wide: days < 7)

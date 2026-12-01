@@ -33,23 +33,25 @@ final nonisolated class WeekUITests: XCTestCase {
         XCTAssertEqual(line.label, "Up next, since Tuesday")
         attach(named: "launch-missed")
         app.openDrawer(andTap: "Routine")
+        let pull = app.buttons["2, Pull"]
+        XCTAssertTrue(pull.appears(), "Pull isn't second")
         XCTAssertTrue(
-            app.buttons["2, Pull, Up next, since Tuesday"].appears(),
-            "Pull isn't second and up",
+            (pull.value as? String)?.hasPrefix("Up next, since Tuesday, ") == true,
+            "Pull isn't up",
         )
         XCTAssertTrue(app.buttons["Thursday"].exists, "No day toggles")
         XCTAssertTrue(app.buttons["Thursday"].isSelected, "Thursday isn't on")
         XCTAssertFalse(app.buttons["Wednesday"].isSelected, "Wednesday is on")
         attach(named: "week")
         XCTContext.runActivity(named: "Held and dragged onto Pull, Legs comes up after Push") { _ in
-            let legs = app.staticTexts["Legs"].firstMatch
-            let pull = app.staticTexts["Pull"].firstMatch
-            legs.press(forDuration: 0.8, thenDragTo: pull)
+            app.buttons["3, Legs"].press(forDuration: 0.8, thenDragTo: pull)
             // Push, Legs, Pull: the order goes on from Push, the last done, so Legs is up now,
             // since the same Tuesday.
+            let legs = app.buttons["2, Legs"]
+            XCTAssertTrue(legs.appears(within: 3), "Legs isn't second")
             XCTAssertTrue(
-                app.buttons["2, Legs, Up next, since Tuesday"].appears(within: 3),
-                "Legs isn't second and up",
+                (legs.value as? String)?.hasPrefix("Up next, since Tuesday, ") == true,
+                "Legs isn't up",
             )
             XCTAssertFalse(app.buttons["BackButton"].exists, "The hold opened Legs as it let go")
         }

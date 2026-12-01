@@ -6,9 +6,10 @@ import WorkoutStore
 /// Routine, the drawer's place between Workouts and Log: the days you train and the workouts
 /// in the order they come up (`WeekPlan`). Under the large title, "Days", seven
 /// round toggles in the phone's week, its first day first as Log's calendar, today ringed,
-/// each tap a selection tick; then "Workouts", one row a workout (`OrderRow`) with its place in
-/// SF Mono where a rail's node would be, and under the next one's name its line, green while up
-/// ("Up today", "Up next, since Tuesday"), gray before ("Up Thursday"). A row tapped pushes its
+/// each tap a selection tick; then "Workouts", one row a workout (`OrderRow`): a grip where a
+/// rail's node would be, the name, under it the length and the exercises, and a chevron. The
+/// next one's line leads with green words while it is up ("Up today", "Up next"; VoiceOver
+/// hears "Up next, since Tuesday"), gray before ("Up Thursday"). A row tapped pushes its
 /// workout on the workout screen, back returning here, as a Workouts row does there. A row held
 /// anywhere lifts and drags to a new place as an exercise does on the workout screen
 /// (`ReorderStack`), and lets go without opening; VoiceOver reads it as a button that opens the
@@ -23,11 +24,6 @@ struct WeekScreen: View {
     let namer: WorkoutNamer
     /// A pushed workout's finishes, whose impacts play above this screen.
     @Binding var finishBeats: FinishBeats
-
-    /// The SF Symbol trailing each row as the cue that rows move, or none: a row lifts on a hold
-    /// anywhere, as on the workout screen, whose rows show none. SF Symbols has no 2 by 3 grid
-    /// of dots; `line.3.horizontal` is the system's own reorder grip, and reads as a menu.
-    static let grip: String? = nil
 
     @State private var isAdding = false
     @State private var scrollPosition = ScrollPosition()
@@ -136,14 +132,15 @@ struct WeekScreen: View {
     private func orderRow(_ workout: Workout, in ordered: [Workout], upNext: UpNext?) -> some View {
         let ids = ordered.map(\.id)
         let place = ids.firstIndex(of: workout.id) ?? 0
-        let isNext = upNext?.workoutID == workout.id
-        let line = isNext ? upNext?.line(now: session.now(), calendar: calendar) : nil
+        let next = upNext?.workoutID == workout.id ? upNext : nil
         return OrderRow(
             place: place + 1,
             title: namer.listedName(of: workout),
-            line: line,
-            isUp: isNext && upNext?.isUp == true,
-            grip: Self.grip,
+            lead: next?.line(now: session.now(), calendar: calendar, short: true),
+            spokenLead: next?.line(now: session.now(), calendar: calendar),
+            isUp: next?.isUp == true,
+            length: workout.summary.map { "\($0.minutes) min" },
+            exercises: workout.exercises.map(\.exercise.name),
         )
         .onTapGesture { open(workout.id) }
         .accessibilityAddTraits(.isButton)
