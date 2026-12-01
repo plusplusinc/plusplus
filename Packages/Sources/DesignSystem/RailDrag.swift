@@ -83,6 +83,13 @@ nonisolated enum RailDrag {
     /// crosses another row's text: within it, the card is nearly over its own gap.
     static let settleReach: CGFloat = 16
 
+    /// How opaque a card's fill and shadow are, `lifted` risen (0 to 1) with its top at `top`:
+    /// let go, settling to `rest`, it stays opaque until within `settleReach` of it.
+    static func cardOpacity(lifted: Double, top: CGFloat, rest: CGFloat?) -> Double {
+        let away = rest.map { min(abs(top - $0) / settleReach, 1) } ?? 0
+        return max(lifted, away)
+    }
+
     /// The rows moving aside as the gap goes to a new slot: quicker than `.railChange`.
     static let gap = Animation.snappy(duration: 0.2)
     /// The card settling into the gap as it is dropped.

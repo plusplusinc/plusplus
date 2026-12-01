@@ -122,7 +122,8 @@ struct CardLook: ViewModifier {
 /// How far down a plain row its node is, measured from a hidden one-line row at the current text
 /// size: what shapes a held card, whichever row it is. The rows' own nodes can't give it in a
 /// workout whose only row is the current exercise, its node on its large name well down the row.
-private struct PlainRowNode: View {
+/// A `ReorderStack`'s card is shaped from it too, so it lifts as a rail's does.
+struct PlainRowNode: View {
     @Binding var y: CGFloat?
 
     var body: some View {
@@ -181,13 +182,12 @@ struct LiftedCard: View, Animatable {
     }
 
     var body: some View {
-        let away = rest.map { min(abs(top - $0) / RailDrag.settleReach, 1) } ?? 0
         GeometryReader { proxy in
             let at = proxy[node]
             let inset = topInset(at: at, proxy: proxy)
             CardFill(nodeX: at.x, plainNodeY: plainNodeY, top: inset, size: proxy.size)
                 .shadow(color: .pp(.shadow), radius: RailDrag.liftedShadow)
-                .opacity(max(lifted, away))
+                .opacity(RailDrag.cardOpacity(lifted: lifted, top: top, rest: rest))
                 .preference(key: HeldCardInset.self, value: inset)
             // Not faded with the card: they are the rail's own strokes, so they look the same at
             // any lift, where faded, the fill and the shadow fading under them would shade them.
