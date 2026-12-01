@@ -38,9 +38,10 @@ Leaf views take plain values and closures so they preview and snapshot without a
 - Every tappable element other than a `Button` gets `.accessibilityAddTraits(.isButton)`;
   icon-only controls get `.accessibilityLabel`; decorative images get
   `.accessibilityHidden(true)`, but a view already `.hidden()` gets nothing more: the modifier
-  gives the empty view an unlabeled element of its own. A decorative text, such as the finish's
-  "++", gets an empty `accessibilityRepresentation`: marked `accessibilityHidden`, it stays in
-  the tree that automation and `axe describe-ui` read, even at opacity 0.
+  gives the empty view an unlabeled element of its own. Hide anything else, the finish's "++"
+  or a closed row's keys, with `accessibilityShown(_:)`: marked `accessibilityHidden`, it stays
+  in the tree automation and `axe describe-ui` read. VoiceOver gets a copy with its own `@State`,
+  so a screen stays on `accessibilityHidden`.
 - Motion is snappy: every animation names its curve, `.snappy` unless the code it joins names
   another, never a bare `withAnimation` or the default spring, and quicker than `.snappy`'s
   default where it answers a tap: rows going onto and off a rail use `.railChange`, and a key
@@ -137,8 +138,7 @@ Each of these cost a round; the code at the named spot works around it.
 - Never add or remove a toolbar item to show or hide it: keep the item and fade its content.
   The bar draws its edge effect only while the title item shows something.
 - Controls in a navigation bar or `safeAreaBar` are hosted apart from the screen and ignore
-  `accessibilityHidden`: behind the drawer each applies `.hiddenBehindDrawer()`, and a faded bar
-  item hides from VoiceOver with `accessibilityShown(_:)`. A bar item's elements update only
+  `accessibilityHidden`: behind the drawer each applies `.hiddenBehindDrawer()`. A bar item's elements update only
   with its host's state, so their state lives there (`BarSearchField`'s `isOpen`). A
   `TimelineView` in a navigation bar item looped layout with a count,
   stalling it: the time key ticks from a task (`WorkoutTimeKey`).
