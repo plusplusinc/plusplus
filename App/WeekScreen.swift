@@ -7,7 +7,7 @@ import WorkoutStore
 /// in the order they come up (`WeekPlan`). Under the large title, `Spacing.lg` below it, three
 /// cards `Spacing.md` apart, with no headings; VoiceOver hears each card's name, "Days",
 /// "Workouts", "Order" (`Card`). The days: seven round toggles in the
-/// phone's week, its first day first as Log's calendar, today ringed, each tap a selection
+/// phone's week, its first day first as Log's calendar, today ringed in green, each tap a selection
 /// tick, the first and last circles on the content line the other cards' rows keep. Then
 /// the workouts, one row a workout
 /// (`OrderRow`), and "Add workout" last in it, its + in the grips' place and its words lined up
@@ -22,15 +22,17 @@ import WorkoutStore
 /// workout stays in Workouts. "Add workout", always there, opens a sheet: "Create workout" first,
 /// which adds a new workout to the end and pushes it to be built (`startNewInWeek()`), then the
 /// saved workouts not in the order, a tap adding one to the end. Under it, the order's card,
-/// two options (`OptionRow`), "Loop" and "Shuffle" (`WeekPlan.Ordering`), Loop until Shuffle is
-/// chosen. Under the chosen one, a preview of the next four (`WeekPlan.queue`), "Pull today,
-/// Legs Thursday, Push Friday, Pull Saturday", the first green while it is up, so it and the
-/// green row agree, fewer where four don't fit two lines (`QueuePreview`); under the other, one
-/// line on what it does. The preview changes at once as a day, the order, a finish, or the
-/// option does.
+/// two options (`OptionRow`), "Loop", "Repeats the workouts in order", and "Shuffle", "Picks the
+/// next workout automatically" (`WeekPlan.Ordering`), Loop until Shuffle is chosen. Each shows,
+/// chosen or not, what it puts on today and the six days after (`WeekPlan.week`,
+/// `WeekPreview`): a line a day you train, "Tue  Pull", today's weekday green when it is one,
+/// the other option's as choosing it now would give (`AppSession.week(under:)`). A preview
+/// changes at once as a day, the order, a finish, or the option does; when that changes its
+/// line count, the card, last on the page, grows or shrinks on `previewResize`, at once under
+/// Reduce Motion.
 ///
-/// With no days chosen, nothing is up, so nothing is green, and with no days or no workouts
-/// there is nothing to preview: the chosen option shows its line too.
+/// With no days chosen or no workouts there is nothing to preview: each option shows its name
+/// and line alone.
 struct WeekScreen: View {
     @Bindable var session: AppSession
     let namer: WorkoutNamer
@@ -49,6 +51,10 @@ struct WeekScreen: View {
     /// stack, as on Workouts.
     @State private var pushedEnd: EndChoices?
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The order card's change of height as a preview gains or loses a line.
+    static let previewResize: Animation = .snappy
 
     var body: some View {
         let byID = Dictionary(
@@ -99,12 +105,17 @@ struct WeekScreen: View {
                         addRow
                     }
                     .padding(.top, Spacing.md)
+                    let previews = WeekPlan.Ordering.allCases.map { preview($0, byID: byID) }
                     Card("Order") {
-                        let preview = preview(byID: byID, upNext: upNext)
-                        ForEach(WeekPlan.Ordering.allCases, id: \.self) { ordering in
-                            orderingRow(ordering, preview: preview)
+                        ForEach(WeekPlan.Ordering.allCases.indices, id: \.self) { index in
+                            orderingRow(WeekPlan.Ordering.allCases[index], preview: previews[index])
                         }
                     }
+                    // Last on the page, it grows and shrinks below everything else.
+                    .animation(
+                        reduceMotion ? nil : Self.previewResize,
+                        value: previews.map { $0?.days.count ?? 0 },
+                    )
                     .padding(.top, Spacing.md)
                     .padding(.bottom, Spacing.xl)
                 }
@@ -173,34 +184,37 @@ struct WeekScreen: View {
         }
     }
 
-    /// The next four, each its workout's name and its day's word ("today", "Thursday", "Dec 9");
-    /// nil with nothing to preview.
-    private func preview(byID: [Workout.ID: Workout], upNext: UpNext?) -> QueuePreview? {
+    /// What `ordering` puts on today and the six days after, chosen or not; nil with nothing to
+    /// preview.
+    private func preview(
+        _ ordering: WeekPlan.Ordering,
+        byID: [Workout.ID: Workout],
+    ) -> WeekPreview? {
         let now = session.now()
-        let entries = session.queue.compactMap { coming in
+        let days = session.week(under: ordering).compactMap { coming in
             byID[coming.workoutID].map {
-                QueuePreview.Entry(
+                WeekPreview.Day(
+                    weekday: coming.weekday(calendar: calendar, locale: locale),
+                    spokenWeekday: coming.weekday(calendar: calendar, locale: locale, wide: true),
                     workout: namer.listedName(of: $0),
-                    day: coming.dayWord(now: now, calendar: calendar, locale: locale),
+                    isToday: calendar.isDate(coming.day, inSameDayAs: now),
                 )
             }
         }
-        return entries.isEmpty ? nil : QueuePreview(entries, isUp: upNext?.isUp == true)
+        return days.isEmpty ? nil : WeekPreview(days)
     }
 
-    /// Loop's or Shuffle's row: the preview under the chosen one, its line under the other.
-    private func orderingRow(_ ordering: WeekPlan.Ordering, preview: QueuePreview?) -> some View {
-        let isChosen = session.weekPlan.ordering == ordering
-        let line = switch ordering {
-        case .loop: "In this order, around again"
-        case .shuffle: "A new order each time around"
+    /// Loop's or Shuffle's row: its line, then its week.
+    private func orderingRow(_ ordering: WeekPlan.Ordering, preview: WeekPreview?) -> some View {
+        let detail = switch ordering {
+        case .loop: "Repeats the workouts in order"
+        case .shuffle: "Picks the next workout automatically"
         }
-        let shown = isChosen ? preview : nil
         return OptionRow(
             ordering == .loop ? "Loop" : "Shuffle",
-            details: shown?.candidates ?? [Text(line)],
-            spokenDetail: shown?.spoken ?? line,
-            isChosen: isChosen,
+            detail: detail,
+            preview: preview,
+            isChosen: session.weekPlan.ordering == ordering,
             isLast: ordering == WeekPlan.Ordering.allCases.last,
         ) {
             session.chooseOrdering(ordering)

@@ -1,7 +1,10 @@
 import SwiftUI
 
 /// Seven round toggles, one a day, in the order given: on, a cream fill and a dark letter; off,
-/// the gray fill and a gray letter; today ringed, the ring drawn outside the circle's room. The
+/// the gray fill and a gray letter. Today, from the outside in: a green ring at the circle's
+/// edge, a thin strip of whatever is behind (the card's ground, dark on the dark card), then its
+/// fill, a little smaller than its neighbors'; nothing outside the circle, so the gaps between
+/// circles stay equal. VoiceOver hears today's value, "Today". The
 /// first circle's edge is on the row's leading edge and the last one's on its trailing edge, so
 /// in a card they line up with what the cards around hold, with equal gaps between (`DayRow`).
 /// Each is up to 44 pt, scaling with the text, and smaller where seven with their gaps don't
@@ -31,8 +34,10 @@ public struct DayToggles: View {
     let toggle: (Int) -> Void
 
     @ScaledMetric(relativeTo: .body) private var side = 44.0
-    private static let ring: CGFloat = 1.5
-    private static let ringGap: CGFloat = 3
+    /// Today's green ring, at the circle's own edge, and the strip of the card between it and
+    /// the day's fill, both inside the circle.
+    private static let ring: CGFloat = 2.5
+    private static let ringGap: CGFloat = 2
 
     public init(days: [Day], chosen: Set<Int>, today: Int, toggle: @escaping (Int) -> Void) {
         self.days = days
@@ -58,20 +63,27 @@ public struct DayToggles: View {
                 Button {
                     toggle(day.weekday)
                 } label: {
-                    Text(day.initial)
-                        .font(.ppButton)
-                        .minimumScaleFactor(0.5)
-                        .lineLimit(1)
-                        .foregroundStyle(.pp(isOn ? .background : .textSecondary))
-                        .padding(Spacing.xxs)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    let inset = day.weekday == today ? Self.ring + Self.ringGap : 0
+                    // The circle's size is its share's, never its letter's, so today's inset
+                    // shrinks the fill and, at the largest sizes, the letter, not the circle.
+                    Color.clear
                         .aspectRatio(1, contentMode: .fit)
-                        .background(Circle().fill(.pp(isOn ? .textPrimary : .pill)))
                         .overlay {
-                            if day.weekday == today {
-                                Circle()
-                                    .strokeBorder(.pp(.textPrimary), lineWidth: Self.ring)
-                                    .padding(-(Self.ringGap + Self.ring))
+                            Circle()
+                                .fill(.pp(isOn ? .textPrimary : .pill))
+                                .padding(inset)
+                        }
+                        .overlay {
+                            Text(day.initial)
+                                .font(.ppButton)
+                                .minimumScaleFactor(0.5)
+                                .lineLimit(1)
+                                .foregroundStyle(.pp(isOn ? .background : .textSecondary))
+                                .padding(Spacing.xxs + inset)
+                        }
+                        .overlay {
+                            if inset > 0 {
+                                Circle().strokeBorder(.pp(.accent), lineWidth: Self.ring)
                             }
                         }
                         .frame(maxWidth: .infinity)
@@ -79,6 +91,7 @@ public struct DayToggles: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(day.name)
+                .accessibilityValue(day.weekday == today ? "Today" : "")
                 .accessibilityAddTraits(isOn ? .isSelected : [])
                 .accessibilityIdentifier("week.day.\(day.weekday)")
             }

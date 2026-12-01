@@ -5,92 +5,95 @@ import SwiftUI
 import Testing
 @testable import DesignSystem
 
-/// Routine's last two cards, from plain values: the workouts' rows on a card with no caption,
-/// and Loop and Shuffle, the chosen one previewing what comes next, "Pull today" green, the
-/// other its one line. On Void's black the cards rise a step instead of sinking.
+/// Routine's last two cards, from plain values, with names as long as the maintainer's: the
+/// workouts' rows on a card with no caption, and Loop and Shuffle, each saying what it does and
+/// showing its week, a line a day, today's weekday green, the last lines fading. On Void's black
+/// the cards rise a step instead of sinking.
 @Suite("Routine's cards, drawn")
 struct RoutineCardsSnapshotTests {
-    private static let preview = QueuePreview([
-        .init(workout: "Pull", day: "today"),
-        .init(workout: "Legs", day: "Thursday"),
-        .init(workout: "Push", day: "Friday"),
-        .init(workout: "Pull", day: "Saturday"),
-    ], isUp: true)
+    private static let old = "Don\u{2019}t feel like an old man yet"
+    private static let kids = "Throwing my kids up in the air"
+    private static let foundation = "Foundation builder"
 
-    private static let loopLine = "In this order, around again"
-    private static let shuffleLine = "A new order each time around"
+    private static func week(_ names: [String]) -> WeekPreview {
+        let days = [
+            ("Tue", "Tuesday"),
+            ("Wed", "Wednesday"),
+            ("Thu", "Thursday"),
+            ("Fri", "Friday"),
+            ("Mon", "Monday"),
+        ]
+        return WeekPreview(zip(days, names).enumerated().map { index, pair in
+            .init(
+                weekday: pair.0.0,
+                spokenWeekday: pair.0.1,
+                workout: pair.1,
+                isToday: index == 0,
+            )
+        })
+    }
 
-    private func page(preview: QueuePreview? = Self.preview, shuffles: Bool = false) -> some View {
+    private static let loop = week([old, kids, foundation, old, kids])
+    private static let shuffle = week([old, foundation, kids, foundation, old])
+
+    private func page(previews: Bool = true, shuffles: Bool = false) -> some View {
         VStack(spacing: Spacing.md) {
             Card("Workouts") {
                 OrderRow(
                     place: 1,
-                    title: "Push",
-                    length: "45 min",
-                    exercises: ["Bench press", "Overhead press", "Incline dumbbell press"],
+                    title: Self.old,
+                    lead: "Up today",
+                    isUp: true,
+                    length: "35 min",
+                    exercises: ["Forward arm circles", "Backward arm circles", "Inchworm"],
                 )
                 OrderRow(
                     place: 2,
-                    title: "Pull",
-                    lead: "Up today",
-                    isUp: true,
-                    length: "40 min",
-                    exercises: ["Pull-up", "Barbell row"],
+                    title: Self.kids,
+                    length: "25 min",
+                    exercises: ["Forward arm circles", "Backward arm circles", "Inchworm"],
                 )
             }
-            Card("Order") {
-                option(
-                    "Loop",
-                    line: Self.loopLine,
-                    preview: preview,
-                    isChosen: !shuffles,
-                    isLast: false,
-                )
-                option(
-                    "Shuffle",
-                    line: Self.shuffleLine,
-                    preview: preview,
-                    isChosen: shuffles,
-                    isLast: true,
-                )
-            }
+            order(previews: previews, shuffles: shuffles)
         }
         .padding(Spacing.md)
         .background(Color.pp(.background))
     }
 
-    private func option(
-        _ title: String,
-        line: String,
-        preview: QueuePreview?,
-        isChosen: Bool,
-        isLast: Bool,
-    ) -> some View {
-        let shown = isChosen ? preview : nil
-        return OptionRow(
-            title,
-            details: shown?.candidates ?? [Text(line)],
-            isChosen: isChosen,
-            isLast: isLast,
-        ) { }
+    private func order(previews: Bool, shuffles: Bool) -> some View {
+        Card("Order") {
+            OptionRow(
+                "Loop",
+                detail: "Repeats the workouts in order",
+                preview: previews ? Self.loop : nil,
+                isChosen: !shuffles,
+            ) { }
+            OptionRow(
+                "Shuffle",
+                detail: "Picks the next workout automatically",
+                preview: previews ? Self.shuffle : nil,
+                isChosen: shuffles,
+                isLast: true,
+            ) { }
+        }
     }
 
-    @Test("Loop chosen previews what comes next; Shuffle reads its line")
+    @Test("Both options show their week at full strength, only the mark saying which is chosen")
     func loopChosen() {
         assertThemedSnapshots(of: page(), width: 390)
     }
 
-    @Test("Shuffle chosen previews what comes next; Loop reads its line, both rows as tall")
+    @Test("Shuffle chosen moves only the mark")
     func shuffleChosen() {
         assertThemedSnapshots(of: page(shuffles: true), width: 390, atLargestSize: false)
     }
 
-    @Test("With nothing to preview, the chosen option reads its line too")
+    @Test("With nothing to preview, each option shows its name and line alone")
     func nothingToPreview() {
-        assertThemedSnapshots(of: page(preview: nil), width: 390, atLargestSize: false)
+        assertThemedSnapshots(of: page(previews: false), width: 390, atLargestSize: false)
     }
 
-    @Test("On Void, the cards rise a step off the black")
+    @Test("On Void, the cards rise a step off the black, and the fade still reaches the card")
     func void() {
         assertThemedSnapshots(
             of: page().environment(\.isVoid, true),
@@ -99,21 +102,13 @@ struct RoutineCardsSnapshotTests {
         )
     }
 
-    @Test("Where four don't fit two lines, the preview drops entries from the end")
+    @Test("Where a name can't fit, it is cut at its tail, and the weekdays keep their column")
     func narrow() {
         assertThemedSnapshots(
-            of: Card("Order") {
-                option(
-                    "Loop",
-                    line: Self.loopLine,
-                    preview: Self.preview,
-                    isChosen: true,
-                    isLast: true,
-                )
-            }
-            .padding(Spacing.md)
-            .background(Color.pp(.background)),
-            width: 260,
+            of: order(previews: true, shuffles: false)
+                .padding(Spacing.md)
+                .background(Color.pp(.background)),
+            width: 300,
             atLargestSize: false,
         )
     }

@@ -19,11 +19,24 @@ extension LaunchOptions {
         UserDefaults.standard.bool(forKey: "seedWeek")
     }
 
+    /// `-seedWeekLong YES`, with `-seedWeek`: the three named as the maintainer's are, as long as
+    /// names get, in place of Push, Pull, and Legs, which `-seedWeekDone` still names them by.
+    private static var seedsLongNames: Bool {
+        UserDefaults.standard.bool(forKey: "seedWeekLong")
+    }
+
+    private static let longNames = [
+        "Push": "Don\u{2019}t feel like an old man yet",
+        "Pull": "Throwing my kids up in the air",
+        "Legs": "Foundation builder",
+    ]
+
     static func seedWeek(_ store: Store, weightUnit: WeightUnit) async throws {
         let edited = (today ?? .now).addingTimeInterval(-7 * 86400)
         var ids: [String: Workout.ID] = [:]
         for (name, rows) in weekWorkouts {
-            let workout = Workout(name: name, exercises: rows.compactMap { id in
+            let shown = seedsLongNames ? longNames[name] ?? name : name
+            let workout = Workout(name: shown, exercises: rows.compactMap { id in
                 Exercise.builtIn(id: id)
                     .map { WorkoutExercise(exercise: $0, weightUnit: weightUnit) }
             })
@@ -46,7 +59,7 @@ extension LaunchOptions {
             let end = day.addingTimeInterval(18 * 3600)
             var finished = WorkoutSession(
                 workoutID: id,
-                workoutName: parts[0],
+                workoutName: seedsLongNames ? longNames[parts[0]] ?? parts[0] : parts[0],
                 startedAt: end.addingTimeInterval(-45 * 60),
             )
             finished.endedAt = end

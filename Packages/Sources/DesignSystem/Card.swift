@@ -45,10 +45,10 @@ public struct Card<Content: View>: View {
             }
         }
         Card("Order") {
-            OptionRow("Loop", details: [Text("In this order, around again")], isChosen: true) { }
+            OptionRow("Loop", detail: "Repeats the workouts in order", isChosen: true) { }
             OptionRow(
                 "Shuffle",
-                details: [Text("A new order each time around")],
+                detail: "Picks the next workout automatically",
                 isChosen: false,
             ) { }
         }
