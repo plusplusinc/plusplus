@@ -1,9 +1,13 @@
 import SwiftUI
 
 /// Seven round toggles, one a day, in the order given: on, a cream fill and a dark letter; off,
-/// the gray fill and a gray letter; today ringed. Each is 44 pt, scaling with the text, and no
-/// wider than a seventh of the row, so the week stays on one line at every text size.
-/// VoiceOver reads each day's full name, selected while on; a tap is a selection tick.
+/// the gray fill and a gray letter; today ringed, the ring drawn outside the circle's room. The
+/// first circle's edge is on the row's leading edge and the last one's on its trailing edge, so
+/// in a card they line up with what the cards around hold, with equal gaps between (`DayRow`).
+/// Each is up to 44 pt, scaling with the text, and smaller where seven with their gaps don't
+/// fit, so the week stays on one line at every text size; a tap anywhere in a day's share of
+/// the row toggles it. VoiceOver reads each day's full name, selected while on; a tap is a
+/// selection tick.
 public struct DayToggles: View {
     public struct Day: Identifiable, Sendable {
         /// The Calendar weekday number, 1 (Sunday) to 7.
@@ -48,7 +52,7 @@ public struct DayToggles: View {
     }
 
     public var body: some View {
-        HStack(spacing: 0) {
+        DayRow(side: side, minGap: Spacing.sm) {
             ForEach(days) { day in
                 let isOn = chosen.contains(day.weekday)
                 Button {
@@ -60,25 +64,71 @@ public struct DayToggles: View {
                         .lineLimit(1)
                         .foregroundStyle(.pp(isOn ? .background : .textSecondary))
                         .padding(Spacing.xxs)
-                        .frame(maxWidth: side, maxHeight: side)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .aspectRatio(1, contentMode: .fit)
                         .background(Circle().fill(.pp(isOn ? .textPrimary : .pill)))
-                        .padding(Self.ringGap)
                         .overlay {
                             if day.weekday == today {
-                                Circle().strokeBorder(.pp(.textPrimary), lineWidth: Self.ring)
+                                Circle()
+                                    .strokeBorder(.pp(.textPrimary), lineWidth: Self.ring)
+                                    .padding(-(Self.ringGap + Self.ring))
                             }
                         }
-                        .contentShape(.circle)
+                        .frame(maxWidth: .infinity)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .frame(maxWidth: .infinity)
                 .accessibilityLabel(day.name)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
                 .accessibilityIdentifier("week.day.\(day.weekday)")
             }
         }
         .sensoryFeedback(.selection, trigger: chosen)
+    }
+}
+
+/// One row of circles, the first and last flush with the row's ends and equal gaps between:
+/// each circle `side` across, or smaller where the row is too narrow for them `minGap` apart.
+/// A view gets its circle's width and a gap's, half a gap to each side, so the whole row takes
+/// taps, and draws its circle centered in it.
+private struct DayRow: Layout {
+    let side: CGFloat
+    let minGap: CGFloat
+
+    private func diameter(in width: CGFloat, count: Int) -> CGFloat {
+        guard count > 0 else { return 0 }
+        return max(0, min(side, (width - minGap * CGFloat(count - 1)) / CGFloat(count)))
+    }
+
+    func sizeThatFits(
+        proposal: ProposedViewSize,
+        subviews: Subviews,
+        cache _: inout (),
+    ) -> CGSize {
+        let count = CGFloat(subviews.count)
+        let natural = side * count + minGap * max(0, count - 1)
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? natural
+        return CGSize(width: width, height: diameter(in: width, count: subviews.count))
+    }
+
+    func placeSubviews(
+        in bounds: CGRect,
+        proposal _: ProposedViewSize,
+        subviews: Subviews,
+        cache _: inout (),
+    ) {
+        let diameter = diameter(in: bounds.width, count: subviews.count)
+        let gaps = CGFloat(max(1, subviews.count - 1))
+        let gap = (bounds.width - diameter * CGFloat(subviews.count)) / gaps
+        for (index, subview) in subviews.enumerated() {
+            subview.place(
+                at: CGPoint(
+                    x: bounds.minX + CGFloat(index) * (diameter + gap) - gap / 2,
+                    y: bounds.minY,
+                ),
+                proposal: ProposedViewSize(width: diameter + gap, height: diameter),
+            )
+        }
     }
 }
 

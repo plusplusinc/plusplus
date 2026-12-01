@@ -4,9 +4,11 @@ import SwiftUI
 import WorkoutStore
 
 /// Routine, the drawer's place between Workouts and Log: the days you train and the workouts
-/// in the order they come up (`WeekPlan`). Under the large title, "Days", seven
-/// round toggles in the phone's week, its first day first as Log's calendar, today ringed,
-/// each tap a selection tick; then "Workouts" over a card (`HeadedCard`), one row a workout
+/// in the order they come up (`WeekPlan`). Under the large title, three cards, each under its
+/// heading on the cards' content line (`HeadedCard`). "Days": seven round toggles in the
+/// phone's week, its first day first as Log's calendar, today ringed, each tap a selection
+/// tick, the first and last circles on the content line the other cards' rows keep. Then
+/// "Workouts", one row a workout
 /// (`OrderRow`), and "Add workout" last in it, its + in the grips' place and its words lined up
 /// with the names: a grip at the card's content edge, the name, under it the length and the
 /// exercises, and a chevron at the trailing content edge. The
@@ -54,22 +56,24 @@ struct WeekScreen: View {
                         .ppFixedTitleFont()
                         .foregroundStyle(.pp(.textPrimary))
                         .accessibilityAddTraits(.isHeader)
-                    PageCaption("Days")
-                        .padding(.top, Spacing.lg)
-                        .padding(.bottom, Spacing.sm)
-                    DayToggles(
-                        days: DayToggles.week(in: calendar),
-                        chosen: session.weekPlan.trainingDays,
-                        today: calendar.component(.weekday, from: session.now()),
-                    ) { day in
-                        var plan = session.weekPlan
-                        if plan.trainingDays.contains(day) {
-                            plan.trainingDays.remove(day)
-                        } else {
-                            plan.trainingDays.insert(day)
+                    HeadedCard("Days") {
+                        DayToggles(
+                            days: DayToggles.week(in: calendar),
+                            chosen: session.weekPlan.trainingDays,
+                            today: calendar.component(.weekday, from: session.now()),
+                        ) { day in
+                            var plan = session.weekPlan
+                            if plan.trainingDays.contains(day) {
+                                plan.trainingDays.remove(day)
+                            } else {
+                                plan.trainingDays.insert(day)
+                            }
+                            session.setWeekPlan(plan)
                         }
-                        session.setWeekPlan(plan)
+                        // As much room above and below the circles as the card gives their ends.
+                        .padding(.vertical, Spacing.md)
                     }
+                    .padding(.top, Spacing.lg)
                     HeadedCard("Workouts") {
                         ReorderStack(ordered, onMove: reorder, row: { workout in
                             orderRow(workout, in: ordered, upNext: upNext)
