@@ -60,13 +60,19 @@ extension AppSession {
 
     /// Chooses Loop or Shuffle for the week's order; Shuffle chosen the first time draws from
     /// `seed` (`WeekPlan.choose(_:finishes:seed:)`).
-    public func chooseOrdering(
-        _ ordering: WeekPlan.Ordering,
-        seed: UInt64 = .random(in: .min ... .max),
-    ) {
-        var plan = weekPlan
-        plan.choose(ordering, finishes: logFinishes, seed: seed)
-        setWeekPlan(plan)
+    /// `seed`, or the session's own (`shuffleSeed`), the one Routine's Shuffle preview drew
+    /// from before it was chosen.
+    public func chooseOrdering(_ ordering: WeekPlan.Ordering, seed: UInt64? = nil) {
+        setWeekPlan(weekPlan.choosing(ordering, finishes: logFinishes, seed: seed ?? shuffleSeed))
+    }
+
+    /// What `ordering` puts on today and the six days after (`WeekPlan.week`), chosen or not:
+    /// the one not chosen as it would be if chosen now, the plan unchanged. Empty until the log
+    /// is read, and with no day chosen or no workout in the order.
+    public func week(under ordering: WeekPlan.Ordering) -> [WeekPlan.Queued] {
+        guard log != nil else { return [] }
+        return weekPlan.choosing(ordering, finishes: logFinishes, seed: shuffleSeed)
+            .week(finishes: logFinishes, now: now(), calendar: .current)
     }
 
     /// The workout next in the week's order, and whether it is up today, from the finished
@@ -74,13 +80,6 @@ extension AppSession {
     public var upNext: UpNext? {
         guard log != nil else { return nil }
         return weekPlan.upNext(finishes: logFinishes, now: now(), calendar: .current)
-    }
-
-    /// The next four workouts and the day the week plan puts each on, the one up first; empty
-    /// until the log is read, and with no day chosen or no workout in the order.
-    public var queue: [WeekPlan.Queued] {
-        guard log != nil else { return [] }
-        return weekPlan.queue(finishes: logFinishes, now: now(), calendar: .current)
     }
 
     /// The log's finishes, none until it is read.

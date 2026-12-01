@@ -161,14 +161,17 @@ extension WeekPlan {
 }
 
 extension WeekPlan.Queued {
-    /// The day as Routine's preview names it: "today"; a weekday, "Thursday", within the six
-    /// days after; from a week on, a date, "Dec 9".
-    public func dayWord(now: Date, calendar: Calendar, locale: Locale = .current) -> String {
-        let today = calendar.startOfDay(for: now)
-        let days = calendar.dateComponents([.day], from: today, to: day).day ?? 0
-        if days <= 0 {
-            return "today"
-        }
-        return UpNext.day(day, calendar: calendar, locale: locale, wide: days < 7)
+    /// The day's weekday as Routine's preview names it, "Tue", or `wide`, as VoiceOver hears
+    /// it, "Tuesday".
+    public func weekday(
+        calendar: Calendar,
+        locale: Locale = .current,
+        wide: Bool = false,
+    ) -> String {
+        var style = Date.FormatStyle.dateTime.weekday(wide ? .wide : .abbreviated)
+        style.locale = locale
+        style.calendar = calendar
+        style.timeZone = calendar.timeZone
+        return day.formatted(style)
     }
 }

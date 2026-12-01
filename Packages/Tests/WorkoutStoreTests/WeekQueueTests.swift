@@ -106,13 +106,68 @@ struct WeekQueueTests {
         #expect(coming(mondays, [Week.done(Week.push, 23)], on: 24).map(\.day) == [30, 37, 44, 51])
     }
 
-    @Test("The preview names today, the weekdays of the next six days, then dates")
-    func dayWords() {
-        let mondays = WeekPlan(trainingDays: [2, 3], order: Week.plan.order)
-        let words = mondays.queue(finishes: [], now: Week.nov(24), calendar: Week.calendar)
-            .map { $0.dayWord(now: Week.nov(24), calendar: Week.calendar, locale: Week.locale) }
-        // From a plan never started: today, then Monday, Tuesday a week on, and Monday after.
-        #expect(words == ["today", "Monday", "Dec 1", "Dec 7"])
+    /// What `plan` puts on each day of the week from Nov `day`, as November's day numbers.
+    private func week(_ plan: WeekPlan, _ finishes: [WorkoutFinish], on day: Int) -> [Entry] {
+        plan.week(finishes: finishes, now: Week.nov(day), calendar: Week.calendar).map { coming in
+            let first = Week.calendar.startOfDay(for: Week.nov(1))
+            let offset = Week.calendar.dateComponents([.day], from: first, to: coming.day).day
+            return Entry(day: (offset ?? 0) + 1, workout: coming.workoutID)
+        }
+    }
+
+    @Test("The week lists today, if you train, and each day you train in the six after, no more")
+    func weekOnTime() {
+        #expect(week(Week.plan, [Week.done(Week.push, 23)], on: 24) == [
+            Entry(24, Week.pull), Entry(26, Week.legs), Entry(27, Week.push),
+            Entry(28, Week.pull), Entry(30, Week.legs),
+        ])
+    }
+
+    @Test("On a day off, a missed workout is today's in the week, then each day you train")
+    func weekMissed() {
+        #expect(week(Week.plan, [Week.done(Week.push, 23)], on: 25) == [
+            Entry(25, Week.pull), Entry(26, Week.legs), Entry(27, Week.push),
+            Entry(28, Week.pull), Entry(30, Week.legs), Entry(31, Week.push),
+        ])
+    }
+
+    @Test("On a day off with nothing missed, the week starts on the next day you train")
+    func weekTodayOff() {
+        #expect(week(Week.plan, [Week.done(Week.pull, 24)], on: 25) == [
+            Entry(26, Week.legs), Entry(27, Week.push), Entry(28, Week.pull),
+            Entry(30, Week.legs), Entry(31, Week.push),
+        ])
+    }
+
+    @Test("The other ordering's week is what choosing it now gives, and the plan is unchanged")
+    func otherOrderingsWeek() {
+        let finishes = [Week.done(Week.push, 23)]
+        let loop = Week.plan
+        let previewed = week(loop.choosing(.shuffle, finishes: finishes, seed: 7), finishes, on: 24)
+        #expect(loop == Week.plan)
+        #expect(loop.ordering == .loop && loop.shuffle == nil)
+        var shuffled = loop
+        shuffled.choose(.shuffle, finishes: finishes, seed: 7)
+        #expect(week(shuffled, finishes, on: 24) == previewed)
+        // Back on Loop, Shuffle's preview keeps the draw it has, whatever seed is offered.
+        var back = shuffled
+        back.choose(.loop, finishes: finishes, seed: 7)
+        let again = week(back.choosing(.shuffle, finishes: finishes, seed: 99), finishes, on: 24)
+        #expect(again == previewed)
+        #expect(week(shuffled.choosing(.loop, finishes: finishes, seed: 7), finishes, on: 24)
+            == week(Week.plan, finishes, on: 24))
+    }
+
+    @Test("A day reads as its weekday, short in the list and whole for VoiceOver")
+    func weekdayNames() throws {
+        let first = try #require(Week.plan.week(
+            finishes: [Week.done(Week.push, 23)],
+            now: Week.nov(24),
+            calendar: Week.calendar,
+        ).first)
+        #expect(first.weekday(calendar: Week.calendar, locale: Week.locale) == "Tue")
+        #expect(first
+            .weekday(calendar: Week.calendar, locale: Week.locale, wide: true) == "Tuesday")
     }
 
     @Test("With no days chosen or no workouts, nothing is listed")

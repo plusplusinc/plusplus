@@ -156,6 +156,27 @@ public struct WeekPlan: Equatable, Sendable {
         return queued
     }
 
+    /// What the plan puts on today and each of the six days after, one a day you train, in date
+    /// order, as Routine's order card previews it: `queue(finishes:now:calendar:count:)` within
+    /// the week from today, so a missed one up is today's, a day you train or not, and with
+    /// nothing up today the list starts on the next day you train.
+    public func week(finishes: [WorkoutFinish], now: Date, calendar: Calendar) -> [Queued] {
+        let today = calendar.startOfDay(for: now)
+        guard let end = calendar.date(byAdding: .day, value: 7, to: today) else { return [] }
+        // At most one a day, so seven reach the week's end.
+        return queue(finishes: finishes, now: now, calendar: calendar, count: 7)
+            .filter { $0.day < end }
+    }
+
+    /// The plan as it would be with `ordering` chosen now (`choose(_:finishes:seed:)`), this
+    /// one unchanged: what Routine previews under the option not chosen. Shuffle never chosen
+    /// draws from `seed`, so the preview is the draw the same seed's choice keeps.
+    public func choosing(_ ordering: Ordering, finishes: [WorkoutFinish], seed: UInt64) -> Self {
+        var chosen = self
+        chosen.choose(ordering, finishes: finishes, seed: seed)
+        return chosen
+    }
+
     /// A day and the workout the plan puts on it (`queue(finishes:now:calendar:count:)`).
     public struct Queued: Equatable, Sendable {
         /// The start of the day.
