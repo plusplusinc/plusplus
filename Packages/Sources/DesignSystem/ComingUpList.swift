@@ -3,7 +3,7 @@ import SwiftUI
 /// Routine's Coming up, the rows of a `HeadedCard`: a day a row, its date in SF Mono, gray
 /// ("Thu 3"), or "Today" in green, then the workout's name, with no time and nothing to tap.
 /// The dates sit in one column as wide as the widest of them, as the system lays them out, so
-/// the names line up; at the accessibility sizes the name wraps under its own start. A line
+/// the names line up; at the accessibility sizes the date sits above the name instead. A line
 /// between rows, none under the last. With no rows, `emptyNote` alone, gray, in a row's room.
 ///
 /// Rows keep their places by position, so a change of plan rewrites them where they stand and
@@ -27,6 +27,7 @@ public struct ComingUpList: View {
 
     private let entries: [Entry]
     private let emptyNote: String
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public init(_ entries: [Entry], emptyNote: String) {
         self.entries = entries
@@ -50,20 +51,32 @@ public struct ComingUpList: View {
     }
 
     private func row(_ entry: Entry, isLast: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.md) {
-            // Every date, hidden, so the column is as wide as the widest.
-            ZStack(alignment: .leading) {
-                ForEach(Set(entries.map(\.date)).sorted(), id: \.self) { date in
-                    Text(date).hidden()
-                }
-                Text(entry.date)
-                    .foregroundStyle(.pp(entry.isToday ? .accent : .textSecondary))
-            }
+        let date = Text(entry.date)
             .font(.ppRowDetailNumber)
-            Text(entry.workout)
-                .font(.ppRowDetail)
-                .foregroundStyle(.pp(.textPrimary))
-                .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(.pp(entry.isToday ? .accent : .textSecondary))
+        let workout = Text(entry.workout)
+            .font(.ppRowDetail)
+            .foregroundStyle(.pp(.textPrimary))
+            .frame(maxWidth: .infinity, alignment: .leading)
+        return Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    date
+                    workout
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.md) {
+                    // Every date, hidden, so the column is as wide as the widest.
+                    ZStack(alignment: .leading) {
+                        ForEach(Set(entries.map(\.date)).sorted(), id: \.self) {
+                            Text($0).font(.ppRowDetailNumber).hidden()
+                        }
+                        date
+                    }
+                    .fixedSize()
+                    workout
+                }
+            }
         }
         .padding(.vertical, Self.rowInset)
         .overlay(alignment: .bottom) { RowLine().opacity(isLast ? 0 : 1) }

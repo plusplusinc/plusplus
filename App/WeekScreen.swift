@@ -6,7 +6,8 @@ import WorkoutStore
 /// Routine, the drawer's place between Workouts and Log: the days you train and the workouts
 /// in the order they come up (`WeekPlan`). Under the large title, "Days", seven
 /// round toggles in the phone's week, its first day first as Log's calendar, today ringed,
-/// each tap a selection tick; then "Workouts", one row a workout (`OrderRow`): a grip where a
+/// each tap a selection tick; then "Workouts" over a card (`HeadedCard`), one row a workout
+/// (`OrderRow`), and "Add workout" last in it: a grip where a
 /// rail's node would be, the name, under it the length and the exercises, and a chevron. The
 /// next one's line leads with green words while it is up ("Up today", "Up next"; VoiceOver
 /// hears "Up next, since Tuesday"), gray before ("Up Thursday"). A row tapped pushes its
@@ -16,9 +17,14 @@ import WorkoutStore
 /// workout and moves it with Move up and Move down; swiped left it shows a gray Remove, as the
 /// workout stays in Workouts. "Add workout", always there, opens a sheet: "Create workout" first,
 /// which adds a new workout to the end and pushes it to be built (`startNewInWeek()`), then the
-/// saved workouts not in the order, a tap adding one to the end.
+/// saved workouts not in the order, a tap adding one to the end. Under it, "Coming up" over a
+/// second card (`ComingUpList`): each day you train through the 13 days after today, dated
+/// "Thu 3" or "Today", with the workout the order puts on it (`WeekPlan.comingUp`), the one up
+/// first, so it and the green row agree; nothing to tap. It changes at once as a day, the order,
+/// or a finish does.
 ///
-/// With no days chosen, nothing is up, so nothing is green.
+/// With no days chosen, nothing is up, so nothing is green, and Coming up reads "Nothing coming
+/// up", as it does with no workouts.
 struct WeekScreen: View {
     @Bindable var session: AppSession
     let namer: WorkoutNamer
