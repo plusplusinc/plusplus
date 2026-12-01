@@ -48,8 +48,59 @@ extension StoreUpgradeTests {
         #expect(workout.exercises.map(\.exercise.id) == ["push-up"])
         #expect(try await store.finishedWorkoutSessions().map(\.id) == [sessionID])
         #expect(try await store.weekPlan() == WeekPlan())
-        // And it takes a plan once opened.
+        // And it takes a plan once opened, Loop until Shuffle is chosen.
         try await store.save(WeekPlan(trainingDays: [2], order: [workoutID]))
         #expect(try await store.weekPlan().order == [workoutID])
+        #expect(try await store.weekPlan().ordering == .loop)
+    }
+
+    @Test("A V18 store opens with its week plan intact, on Loop, and takes Shuffle")
+    func upgradeBeforeShuffle() async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "PlusPlus.store")
+        let workoutIDs = [UUID(), UUID()]
+        let started = Date(timeIntervalSinceReferenceDate: 100)
+
+        do {
+            let schema = Schema(versionedSchema: StoreSchemaV18.self)
+            let old = try ModelContainer(
+                for: schema,
+                configurations: ModelConfiguration(schema: schema, url: url),
+            )
+            let context = ModelContext(old)
+            for (index, id) in workoutIDs.enumerated() {
+                let workout = StoreSchemaV16.StoredWorkout(id: id)
+                workout.name = "Workout \(index)"
+                workout.editedAt = Date(timeIntervalSinceReferenceDate: 1)
+                context.insert(workout)
+                let row = StoreSchemaV16.StoredWorkoutExercise(
+                    id: UUID(),
+                    exerciseID: "push-up",
+                    position: 0,
+                )
+                context.insert(row)
+                row.workout = workout
+            }
+            let plan = StoreSchemaV18.StoredWeekPlan(id: UUID())
+            plan.trainingDays = "2,5"
+            plan.workoutOrder = workoutIDs.map(\.uuidString).joined(separator: ",")
+            plan.startedAt = started
+            plan.editedAt = started
+            context.insert(plan)
+            try context.save()
+        }
+
+        let store = try Self.current(at: url)
+        let plan = try await store.weekPlan()
+        #expect(plan == WeekPlan(trainingDays: [2, 5], order: workoutIDs, startedAt: started))
+        #expect(plan.ordering == .loop)
+        #expect(plan.shuffle == nil)
+        var shuffled = plan
+        shuffled.choose(.shuffle, finishes: [], seed: 5)
+        try await store.save(shuffled)
+        #expect(try await store.weekPlan() == shuffled)
     }
 }

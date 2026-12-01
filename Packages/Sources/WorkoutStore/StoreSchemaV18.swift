@@ -27,26 +27,3 @@ enum StoreSchemaV18: VersionedSchema {
         }
     }
 }
-
-typealias StoredWeekPlan = StoreSchemaV18.StoredWeekPlan
-
-extension StoredWeekPlan {
-    /// The plan as stored; a day or id this build can't read is left out.
-    var weekPlan: WeekPlan {
-        WeekPlan(
-            trainingDays: Set(trainingDays.split(separator: ",").compactMap { Int($0) }),
-            order: workoutOrder.split(separator: ",").compactMap { UUID(uuidString: String($0)) },
-            startedAt: startedAt,
-        )
-    }
-
-    /// Sets only the fields that changed.
-    func write(_ plan: WeekPlan) {
-        update(
-            \.trainingDays,
-            to: plan.trainingDays.sorted().map(String.init).joined(separator: ","),
-        )
-        update(\.workoutOrder, to: plan.order.map(\.uuidString).joined(separator: ","))
-        update(\.startedAt, to: plan.startedAt)
-    }
-}

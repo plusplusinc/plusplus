@@ -38,10 +38,12 @@ extension AppSession {
     /// once and saved after any save before it. Stored with the open workout kept in its order
     /// even before the workout itself is stored, so one made on Week and then built is in the
     /// order after a relaunch, whichever save lands first; the store reads only saved workouts
-    /// back.
+    /// back. Shuffle's draw is settled at the round under way in the plan before the change, so
+    /// the change keeps what is done this round (`WeekPlan.Shuffle`).
     public func setWeekPlan(_ plan: WeekPlan) {
         var plan = plan
         plan.markStart(at: now())
+        plan.settleShuffle(from: weekPlan, finishes: logFinishes)
         guard plan != weekPlan else { return }
         weekPlan = plan
         let previous = weekPlanSave
@@ -56,18 +58,34 @@ extension AppSession {
         }
     }
 
+    /// Chooses Loop or Shuffle for the week's order; Shuffle chosen the first time draws from
+    /// `seed` (`WeekPlan.choose(_:finishes:seed:)`).
+    public func chooseOrdering(
+        _ ordering: WeekPlan.Ordering,
+        seed: UInt64 = .random(in: .min ... .max),
+    ) {
+        var plan = weekPlan
+        plan.choose(ordering, finishes: logFinishes, seed: seed)
+        setWeekPlan(plan)
+    }
+
     /// The workout next in the week's order, and whether it is up today, from the finished
     /// workouts in the log; nil until the log is read, and with no workout in the order.
     public var upNext: UpNext? {
-        guard let log else { return nil }
-        return weekPlan.upNext(finishes: log.finishes, now: now(), calendar: .current)
+        guard log != nil else { return nil }
+        return weekPlan.upNext(finishes: logFinishes, now: now(), calendar: .current)
     }
 
-    /// The workout the week plan puts on each day of the next two weeks, the one up first;
-    /// empty until the log is read, and with no day chosen or no workout in the order.
+    /// The next four workouts and the day the week plan puts each on, the one up first; empty
+    /// until the log is read, and with no day chosen or no workout in the order.
     public var queue: [WeekPlan.Queued] {
-        guard let log else { return [] }
-        return weekPlan.queue(finishes: log.finishes, now: now(), calendar: .current)
+        guard log != nil else { return [] }
+        return weekPlan.queue(finishes: logFinishes, now: now(), calendar: .current)
+    }
+
+    /// The log's finishes, none until it is read.
+    var logFinishes: [WorkoutFinish] {
+        log?.finishes ?? []
     }
 
     /// The line under the open workout's name while it is up and not started: "Up today", or
@@ -83,7 +101,7 @@ extension AppSession {
     /// (`leaveWeekIfEmpty()`): one just made there is empty until built.
     func keepSavedInWeekPlan() {
         let open = current.isEmpty && screen != .weekWorkout ? [] : [current.id]
-        let kept = weekPlan.keeping(Set(saved.map(\.id) + open))
+        let kept = weekPlan.keeping(Set(saved.map(\.id) + open), finishes: logFinishes)
         if kept != weekPlan {
             weekPlan = kept
         }

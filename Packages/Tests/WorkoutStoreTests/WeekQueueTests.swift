@@ -44,9 +44,8 @@ struct WeekQueueTests {
     @Test("On time, the one up is today's and each day you train after takes the next, around")
     func onTime() {
         let listed = coming([Week.done(Week.push, 23)], on: 24)
-        #expect(Array(listed.prefix(5)) == [
-            Entry(24, Week.pull), Entry(26, Week.legs), Entry(27, Week.push),
-            Entry(28, Week.pull), Entry(30, Week.legs),
+        #expect(listed == [
+            Entry(24, Week.pull), Entry(26, Week.legs), Entry(27, Week.push), Entry(28, Week.pull),
         ])
     }
 
@@ -100,12 +99,20 @@ struct WeekQueueTests {
         ])
     }
 
-    @Test("Nothing is listed past the 13 days after today")
-    func twoWeekEnd() {
-        let listed = coming([Week.done(Week.push, 23)], on: 24)
-        // Mon Dec 7 is the 13th day after Tue Nov 24; Tue Dec 8 is two weeks on.
-        #expect(listed.last?.day == 37)
-        #expect(listed.count == 10)
+    @Test("Four are listed, however far off the fourth")
+    func fourListed() {
+        #expect(coming([Week.done(Week.push, 23)], on: 24).count == 4)
+        let mondays = WeekPlan(trainingDays: [2], order: Week.plan.order)
+        #expect(coming(mondays, [Week.done(Week.push, 23)], on: 24).map(\.day) == [30, 37, 44, 51])
+    }
+
+    @Test("The preview names today, the weekdays of the next six days, then dates")
+    func dayWords() {
+        let mondays = WeekPlan(trainingDays: [2, 3], order: Week.plan.order)
+        let words = mondays.queue(finishes: [], now: Week.nov(24), calendar: Week.calendar)
+            .map { $0.dayWord(now: Week.nov(24), calendar: Week.calendar, locale: Week.locale) }
+        // From a plan never started: today, then Monday, Tuesday a week on, and Monday after.
+        #expect(words == ["today", "Monday", "Dec 1", "Dec 7"])
     }
 
     @Test("With no days chosen or no workouts, nothing is listed")

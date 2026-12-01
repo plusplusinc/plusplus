@@ -8,7 +8,7 @@ extension Store {
     public func weekPlan() throws -> WeekPlan {
         guard let stored = try storedWeekPlan() else { return WeekPlan() }
         let saved = try Set(modelContext.fetch(FetchDescriptor<StoredWorkout>()).map(\.id))
-        return stored.weekPlan.keeping(saved)
+        return try stored.weekPlan.keeping(saved, finishes: finishes())
     }
 
     /// Saves the week plan, edited at `now`, its order holding only saved workouts and `open`,
@@ -46,9 +46,11 @@ extension Store {
     }
 
     /// Takes a workout deleted out of the stored order, unsaved: the delete's own save takes it.
+    /// Shuffle's draw is settled first, so the round under way keeps what is done in it.
     func dropFromWeekPlan(_ id: Workout.ID) throws {
         guard let stored = try storedWeekPlan() else { return }
         var plan = stored.weekPlan
+        try plan.settle(finishes: finishes())
         plan.remove(id)
         stored.write(plan)
     }
@@ -63,8 +65,9 @@ extension Store {
         calendar: Calendar,
     ) throws -> StoredWorkout? {
         guard let stored = try storedWeekPlan() else { return nil }
-        let plan = stored.weekPlan.keeping(Set(workouts.map(\.id)))
-        guard let upNext = try plan.upNext(finishes: finishes(), now: now, calendar: calendar),
+        let finishes = try finishes()
+        let plan = stored.weekPlan.keeping(Set(workouts.map(\.id)), finishes: finishes)
+        guard let upNext = plan.upNext(finishes: finishes, now: now, calendar: calendar),
               upNext.isUp, let upFrom = upNext.upFrom,
               let up = workouts.first(where: { $0.id == upNext.workoutID }),
               !workouts.contains(where: { $0.id != up.id && $0.recency >= upFrom })

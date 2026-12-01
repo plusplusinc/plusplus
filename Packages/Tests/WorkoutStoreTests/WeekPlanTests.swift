@@ -15,6 +15,8 @@ enum WeekFixture {
         return calendar
     }()
 
+    static let locale = Locale(identifier: "en_US")
+
     static let plan = WeekPlan(trainingDays: [2, 3, 5, 6, 7], order: [push, pull, legs])
 
     /// Nov `day`, 2026, at `hour`.
@@ -59,7 +61,6 @@ struct WeekPlanTests {
         #expect(upNext.isUp)
         #expect(upNext.upFrom == Week.calendar.startOfDay(for: Week.nov(24)))
         #expect(Week.line(finishes, on: 24) == "Up today")
-        #expect(upNext.queue == [Week.pull, Week.legs, Week.push])
     }
 
     @Test("A missed workout stays up through a rest day and the next day you train")
@@ -137,9 +138,7 @@ struct WeekPlanTests {
         let plan = Week.plan.keeping([Week.pull, Week.legs])
         #expect(plan.order == [Week.pull, Week.legs])
         let finishes = [Week.done(Week.push, 23)]
-        let upNext = Week.upNext(plan, finishes, on: 24)
-        #expect(upNext?.workoutID == Week.pull)
-        #expect(upNext?.queue == [Week.pull, Week.legs])
+        #expect(Week.upNext(plan, finishes, on: 24)?.workoutID == Week.pull)
     }
 
     @Test("With no days chosen nothing is ever up, though the order still has a next")
