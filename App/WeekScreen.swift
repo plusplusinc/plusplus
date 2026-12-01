@@ -4,11 +4,12 @@ import SwiftUI
 import WorkoutStore
 
 /// Routine, the drawer's place between Workouts and Log: the days you train and the workouts
-/// in the order they come up (`WeekPlan`). Under the large title, three cards, each under its
-/// heading on the cards' content line (`HeadedCard`). "Days": seven round toggles in the
+/// in the order they come up (`WeekPlan`). Under the large title, `Spacing.lg` below it, three
+/// cards `Spacing.md` apart, with no headings; VoiceOver hears each card's name, "Days",
+/// "Workouts", "Order" (`Card`). The days: seven round toggles in the
 /// phone's week, its first day first as Log's calendar, today ringed, each tap a selection
 /// tick, the first and last circles on the content line the other cards' rows keep. Then
-/// "Workouts", one row a workout
+/// the workouts, one row a workout
 /// (`OrderRow`), and "Add workout" last in it, its + in the grips' place and its words lined up
 /// with the names: a grip at the card's content edge, the name, under it the length and the
 /// exercises, and a chevron at the trailing content edge. The
@@ -20,14 +21,16 @@ import WorkoutStore
 /// workout and moves it with Move up and Move down; swiped left it shows a gray Remove, as the
 /// workout stays in Workouts. "Add workout", always there, opens a sheet: "Create workout" first,
 /// which adds a new workout to the end and pushes it to be built (`startNewInWeek()`), then the
-/// saved workouts not in the order, a tap adding one to the end. Under it, "Queue" over a
-/// third card (`QueueList`): each day you train through the 13 days after today, dated
-/// "Thu 3" or "Today", with the workout the order puts on it (`WeekPlan.queue`), the one up
-/// first, so it and the green row agree; nothing to tap. It changes at once as a day, the order,
-/// or a finish does.
+/// saved workouts not in the order, a tap adding one to the end. Under it, the order's card,
+/// two options (`OptionRow`), "Loop" and "Shuffle" (`WeekPlan.Ordering`), Loop until Shuffle is
+/// chosen. Under the chosen one, a preview of the next four (`WeekPlan.queue`), "Pull today,
+/// Legs Thursday, Push Friday, Pull Saturday", the first green while it is up, so it and the
+/// green row agree, fewer where four don't fit two lines (`QueuePreview`); under the other, one
+/// line on what it does. The preview changes at once as a day, the order, a finish, or the
+/// option does.
 ///
-/// With no days chosen, nothing is up, so nothing is green, and Queue holds one line, "Choose a
-/// day to line the workouts up"; with days and no workouts, "Add a workout to line it up".
+/// With no days chosen, nothing is up, so nothing is green, and with no days or no workouts
+/// there is nothing to preview: the chosen option shows its line too.
 struct WeekScreen: View {
     @Bindable var session: AppSession
     let namer: WorkoutNamer
@@ -56,7 +59,7 @@ struct WeekScreen: View {
                         .ppFixedTitleFont()
                         .foregroundStyle(.pp(.textPrimary))
                         .accessibilityAddTraits(.isHeader)
-                    HeadedCard("Days") {
+                    Card("Days") {
                         DayToggles(
                             days: DayToggles.week(in: calendar),
                             chosen: session.weekPlan.trainingDays,
@@ -74,22 +77,20 @@ struct WeekScreen: View {
                         .padding(.vertical, Spacing.md)
                     }
                     .padding(.top, Spacing.lg)
-                    HeadedCard("Workouts") {
+                    Card("Workouts") {
                         ReorderStack(ordered, onMove: reorder, row: { workout in
                             orderRow(workout, in: ordered, upNext: upNext)
                         })
                         addRow
                     }
-                    .padding(.top, Spacing.lg)
-                    HeadedCard("Queue") {
-                        QueueList(
-                            queueRows(byID: byID),
-                            emptyNote: session.weekPlan.trainingDays.isEmpty
-                                ? "Choose a day to line the workouts up"
-                                : "Add a workout to line it up",
-                        )
+                    .padding(.top, Spacing.md)
+                    Card("Order") {
+                        let preview = preview(byID: byID, upNext: upNext)
+                        ForEach(WeekPlan.Ordering.allCases, id: \.self) { ordering in
+                            orderingRow(ordering, preview: preview)
+                        }
                     }
-                    .padding(.top, Spacing.lg)
+                    .padding(.top, Spacing.md)
                     .padding(.bottom, Spacing.xl)
                 }
                 .padding(.horizontal, Spacing.md)
@@ -139,30 +140,39 @@ struct WeekScreen: View {
         }
     }
 
-    /// Queue's rows: the session's days, each dated "Thu 3" in the locale's words, or
-    /// "Today", with its workout's name.
-    private func queueRows(byID: [Workout.ID: Workout]) -> [QueueList.Entry] {
+    /// The next four, each its workout's name and its day's word ("today", "Thursday", "Dec 9");
+    /// nil with nothing to preview.
+    private func preview(byID: [Workout.ID: Workout], upNext: UpNext?) -> QueuePreview? {
         let now = session.now()
-        return session.queue.compactMap { coming in
-            guard let workout = byID[coming.workoutID] else { return nil }
-            let isToday = calendar.isDate(coming.day, inSameDayAs: now)
-            return QueueList.Entry(
-                date: isToday ? "Today" : dated(coming.day, .dateTime.weekday(.abbreviated).day()),
-                spokenDate: isToday
-                    ? "Today"
-                    : dated(coming.day, .dateTime.weekday(.wide).month(.wide).day()),
-                isToday: isToday,
-                workout: namer.listedName(of: workout),
-            )
+        let entries = session.queue.compactMap { coming in
+            byID[coming.workoutID].map {
+                QueuePreview.Entry(
+                    workout: namer.listedName(of: $0),
+                    day: coming.dayWord(now: now, calendar: calendar, locale: locale),
+                )
+            }
         }
+        return entries.isEmpty ? nil : QueuePreview(entries, isUp: upNext?.isUp == true)
     }
 
-    private func dated(_ day: Date, _ style: Date.FormatStyle) -> String {
-        var style = style
-        style.locale = locale
-        style.calendar = calendar
-        style.timeZone = calendar.timeZone
-        return day.formatted(style)
+    /// Loop's or Shuffle's row: the preview under the chosen one, its line under the other.
+    private func orderingRow(_ ordering: WeekPlan.Ordering, preview: QueuePreview?) -> some View {
+        let isChosen = session.weekPlan.ordering == ordering
+        let line = switch ordering {
+        case .loop: "In this order, around again"
+        case .shuffle: "A new order each time around"
+        }
+        let shown = isChosen ? preview : nil
+        return OptionRow(
+            ordering == .loop ? "Loop" : "Shuffle",
+            details: shown?.candidates ?? [Text(line)],
+            spokenDetail: shown?.spoken ?? line,
+            isChosen: isChosen,
+            isLast: ordering == WeekPlan.Ordering.allCases.last,
+        ) {
+            session.chooseOrdering(ordering)
+        }
+        .accessibilityIdentifier("week.\(ordering.rawValue)")
     }
 
     /// A workout's row: its place, name, and line, its tap, VoiceOver's moves, and its gray

@@ -59,7 +59,7 @@ final nonisolated class WeekUITests: XCTestCase {
             app.buttons["1, Push"].swipeOpen()
             XCTAssertTrue(app.buttons["Remove"].appears(), "The swipe showed no Remove")
             XCTAssertFalse(app.buttons["BackButton"].exists, "The swipe opened Push")
-            app.staticTexts["Days"].tap()
+            app.staticTexts["Routine"].firstMatch.tap()
             XCTAssertTrue(app.buttons["Remove"].disappears(), "Remove stayed out")
         }
         XCTContext.runActivity(named: "Tapped, Pull opens, and back returns to Routine") { _ in
@@ -78,6 +78,26 @@ final nonisolated class WeekUITests: XCTestCase {
             let rows = app.buttons.matching(identifier: "week.row")
             XCTAssertEqual(rows.count, 3, "The empty workout stayed in the order")
         }
+        XCTContext.runActivity(named: "Shuffle, tapped, stays chosen after a relaunch") { _ in
+            shuffleSurvivesRelaunch(app)
+        }
+    }
+
+    /// Shuffle's tap reaches the plan, and the plan's Shuffle the store. What it draws is
+    /// `WeekShuffleTests`', and every stored field's round trip `StoreWeekTests`'.
+    @MainActor
+    private func shuffleSurvivesRelaunch(_ app: XCUIApplication) {
+        let shuffle = app.buttons["week.shuffle"]
+        shuffle.tap()
+        XCTAssertTrue(
+            reading(shuffle.isSelected, becoming: true, within: 3),
+            "The tap didn't choose Shuffle",
+        )
+        app.relaunch()
+        app.openDrawer(andTap: "Routine")
+        XCTAssertTrue(shuffle.appears(), "No Shuffle on Routine after the relaunch")
+        XCTAssertTrue(shuffle.isSelected, "Shuffle wasn't kept")
+        XCTAssertFalse(app.buttons["week.loop"].isSelected, "Loop is chosen too")
     }
 
     /// Thursday, with Pull done on Wednesday's rest day: launch opens Legs, up today; Start
