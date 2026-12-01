@@ -4,7 +4,7 @@ import SwiftUI
 import WorkoutStore
 
 /// Routine, the drawer's place between Workouts and Log: the days you train and the workouts
-/// in the order they come up (`WeekPlan`). Under the large title, "Schedule", seven
+/// in the order they come up (`WeekPlan`). Under the large title, "Days", seven
 /// round toggles in the phone's week, its first day first as Log's calendar, today ringed,
 /// each tap a selection tick; then "Workouts", one row a workout with its place in SF Mono and
 /// a grip, and under the next one's name its line, green while up ("Up today", "Up next, since
@@ -38,7 +38,7 @@ struct WeekScreen: View {
                         .ppFixedTitleFont()
                         .foregroundStyle(.pp(.textPrimary))
                         .accessibilityAddTraits(.isHeader)
-                    caption("Schedule")
+                    caption("Days")
                         .padding(.top, Spacing.lg)
                         .padding(.bottom, Spacing.sm)
                     DayToggles(
