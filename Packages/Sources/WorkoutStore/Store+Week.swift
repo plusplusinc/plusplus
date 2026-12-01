@@ -11,10 +11,20 @@ extension Store {
         return stored.weekPlan.keeping(saved)
     }
 
-    /// Saves the week plan, edited at `now`, its order holding only saved workouts: a change
-    /// saved after a delete never puts the deleted workout back.
-    public func save(_ weekPlan: WeekPlan, at now: Date = .now) throws {
-        let saved = try Set(modelContext.fetch(FetchDescriptor<StoredWorkout>()).map(\.id))
+    /// Saves the week plan, edited at `now`, its order holding only saved workouts and `open`,
+    /// the workout open as it changed, which may not be saved yet: a change saved after a
+    /// delete never puts the deleted workout back, and a workout made on Week keeps its place
+    /// once its own first save lands, before or after this one. `weekPlan()` reads back only
+    /// saved workouts, so one never saved shows nowhere.
+    public func save(
+        _ weekPlan: WeekPlan,
+        at now: Date = .now,
+        keeping open: Workout.ID? = nil,
+    ) throws {
+        var saved = try Set(modelContext.fetch(FetchDescriptor<StoredWorkout>()).map(\.id))
+        if let open {
+            saved.insert(open)
+        }
         let target = try storedWeekPlan() ?? {
             let new = StoredWeekPlan(id: UUID())
             modelContext.insert(new)

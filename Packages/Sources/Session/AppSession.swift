@@ -246,15 +246,20 @@ public final class AppSession {
         }
     }
 
-    /// Pushes a saved workout onto the Workouts screen. The open one shows as it is now, edits
-    /// included.
-    public func open(_ id: Workout.ID, weightUnit: WeightUnit) async {
+    /// Pushes a saved workout onto the Workouts screen, or onto Week from its order, where back
+    /// returns. The open one shows as it is now, edits included.
+    public func open(
+        _ id: Workout.ID,
+        weightUnit: WeightUnit,
+        from place: Showing = .workouts,
+    ) async {
+        let pushed: Screen = place == .week ? .weekWorkout : .pushedWorkout
         guard !isSwitching else { return }
         guard id != current.id else {
-            return show(current)
+            return show(current, on: pushed)
         }
         guard let store else { return }
-        await switchTo {
+        await switchTo(pushing: pushed) {
             do {
                 return try await store.openWorkout(id, weightUnit: weightUnit)
             } catch {
@@ -294,7 +299,10 @@ public final class AppSession {
     /// Lets the last edit land, then pushes the workout `next` gives, if any. An edit made while
     /// `next` runs lands before the next workout shows, too. A switch already under way takes
     /// the tap. Internal so a test can hold `next`.
-    func switchTo(_ next: () async -> Workout?) async {
+    func switchTo(
+        pushing pushed: Screen = .pushedWorkout,
+        _ next: () async -> Workout?,
+    ) async {
         guard !isSwitching else { return }
         isSwitching = true
         defer { isSwitching = false }
@@ -302,7 +310,7 @@ public final class AppSession {
         let workout = await next()
         await finishSaving()
         if let workout {
-            show(workout)
+            show(workout, on: pushed)
         }
     }
 

@@ -8,16 +8,21 @@ import WorkoutStore
 /// round toggles in the phone's week, its first day first as Log's calendar, today ringed,
 /// each tap a selection tick; then "Workouts", one row a workout (`OrderRow`) with its place in
 /// SF Mono where a rail's node would be, and under the next one's name its line, green while up
-/// ("Up today", "Up next, since Tuesday"), gray before ("Up Thursday"). A row held anywhere lifts
-/// and drags to a new place as an exercise does on the workout screen (`ReorderStack`), and
-/// VoiceOver moves it with Move up and Move down; swiped left it shows a gray Remove, as the
-/// workout stays in Workouts. "Add workout" opens a sheet of the saved workouts not in the
-/// order, a tap adding one to the end; it hides when every workout is in.
+/// ("Up today", "Up next, since Tuesday"), gray before ("Up Thursday"). A row tapped pushes its
+/// workout on the workout screen, back returning here, as a Workouts row does there. A row held
+/// anywhere lifts and drags to a new place as an exercise does on the workout screen
+/// (`ReorderStack`), and lets go without opening; VoiceOver reads it as a button that opens the
+/// workout and moves it with Move up and Move down; swiped left it shows a gray Remove, as the
+/// workout stays in Workouts. "Add workout", always there, opens a sheet: "Create workout" first,
+/// which adds a new workout to the end and pushes it to be built (`startNewInWeek()`), then the
+/// saved workouts not in the order, a tap adding one to the end.
 ///
 /// With no days chosen, nothing is up, so nothing is green.
 struct WeekScreen: View {
     @Bindable var session: AppSession
     let namer: WorkoutNamer
+    /// A pushed workout's finishes, whose impacts play above this screen.
+    @Binding var finishBeats: FinishBeats
 
     /// The SF Symbol trailing each row as the cue that rows move, or none: a row lifts on a hold
     /// anywhere, as on the workout screen, whose rows show none. SF Symbols has no 2 by 3 grid
@@ -26,6 +31,9 @@ struct WeekScreen: View {
 
     @State private var isAdding = false
     @State private var scrollPosition = ScrollPosition()
+    /// End asked on the pushed workout in progress: its dialog shows from here, outside the
+    /// stack, as on Workouts.
+    @State private var pushedEnd: EndChoices?
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -64,9 +72,7 @@ struct WeekScreen: View {
                     ReorderStack(ordered, onMove: reorder, row: { workout in
                         orderRow(workout, in: ordered, upNext: upNext)
                     })
-                    if !addable.isEmpty {
-                        addRow
-                    }
+                    addRow
                 }
                 .padding(.horizontal, Spacing.md)
             }
@@ -76,6 +82,16 @@ struct WeekScreen: View {
             .swipeActionsContainer()
             .background { Color.pp(.background).ignoresSafeArea() }
             .accessibilityHidden(session.isDrawerOpen)
+            .navigationDestination(isPresented: isWorkoutPushed) {
+                // Each workout opened gives a fresh screen: scroll, sheets, and title.
+                WorkoutScreen(
+                    session: session,
+                    namer: namer,
+                    finishBeats: $finishBeats,
+                    pushedEnd: $pushedEnd,
+                )
+                .id(session.opened.id)
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -83,14 +99,22 @@ struct WeekScreen: View {
                 }
             }
             .sheet(isPresented: $isAdding) {
-                AddToWeekSheet(workouts: addable.map { ($0.id, namer.listedName(of: $0)) }) {
-                    var plan = session.weekPlan
-                    plan.add($0)
-                    session.setWeekPlan(plan)
-                    isAdding = false
-                }
+                AddToWeekSheet(
+                    workouts: addable.map { ($0.id, namer.listedName(of: $0)) },
+                    create: {
+                        isAdding = false
+                        Task { await session.startNewInWeek() }
+                    },
+                    add: {
+                        var plan = session.weekPlan
+                        plan.add($0)
+                        session.setWeekPlan(plan)
+                        isAdding = false
+                    },
+                )
             }
         }
+        .endWorkoutDialog(choosing: $pushedEnd, session: session)
         .task {
             await session.refreshRecent(weightUnit: WeightUnit(region: locale))
             await session.refreshLog()
@@ -105,8 +129,10 @@ struct WeekScreen: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    /// A workout's row: its place, name, and line, VoiceOver's moves, and its gray Remove,
-    /// outermost, as the workout screen's swipe is, so the stack's hold goes outside it.
+    /// A workout's row: its place, name, and line, its tap, VoiceOver's moves, and its gray
+    /// Remove, outermost, as the workout screen's swipe is, so the stack's hold goes outside it.
+    /// The tap sits inside the swipe and the hold, as an exercise row's does: the hold's UIKit
+    /// press, once it begins, cancels the tap, and a swipe is a drag, which a tap never takes.
     private func orderRow(_ workout: Workout, in ordered: [Workout], upNext: UpNext?) -> some View {
         let ids = ordered.map(\.id)
         let place = ids.firstIndex(of: workout.id) ?? 0
@@ -119,6 +145,9 @@ struct WeekScreen: View {
             isUp: isNext && upNext?.isUp == true,
             grip: Self.grip,
         )
+        .onTapGesture { open(workout.id) }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("week.row")
         // None where it would do nothing: at an end, or with one row.
         .accessibilityActions {
             if place > 0 {
@@ -132,6 +161,22 @@ struct WeekScreen: View {
             var plan = session.weekPlan
             plan.remove(id)
             session.setWeekPlan(plan)
+        }
+    }
+
+    private func open(_ id: Workout.ID) {
+        Task { await session.open(id, weightUnit: WeightUnit(region: locale), from: .week) }
+    }
+
+    /// The stack's push: the session's workout pushed onto Week, which the back button and the
+    /// back swipe pop.
+    private var isWorkoutPushed: Binding<Bool> {
+        Binding {
+            session.screen == .weekWorkout
+        } set: { isPushed in
+            if !isPushed {
+                session.popWorkout()
+            }
         }
     }
 
@@ -177,20 +222,33 @@ extension Array {
     }
 }
 
-/// The saved workouts not in the order, by name; a tap adds one and closes the sheet.
+/// "Create workout", the Workouts list's create row, then the saved workouts not in the order,
+/// by name; with every saved workout in, the create row alone. A tap on either closes the sheet.
 private struct AddToWeekSheet: View {
     let workouts: [(id: Workout.ID, name: String)]
+    let create: () -> Void
     let add: (Workout.ID) -> Void
 
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            List(workouts, id: \.id) { workout in
-                Button(workout.name) { add(workout.id) }
-                    .font(.ppWorkoutName)
-                    .foregroundStyle(.pp(.textPrimary))
-                    .listRowBackground(Color.clear)
+            List {
+                Button(action: create) {
+                    CreateLabel(title: "Create workout", detail: nil)
+                        // A list draws the separator from the row's first text, past the +; this
+                        // one starts at the row's edge, as the workouts' rows do.
+                        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("week.create")
+                .listRowBackground(Color.clear)
+                ForEach(workouts, id: \.id) { workout in
+                    Button(workout.name) { add(workout.id) }
+                        .font(.ppWorkoutName)
+                        .foregroundStyle(.pp(.textPrimary))
+                        .listRowBackground(Color.clear)
+                }
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
@@ -214,5 +272,6 @@ private struct AddToWeekSheet: View {
             namer: .muscleGroupsOnly,
         ),
         namer: .muscleGroupsOnly,
+        finishBeats: .constant(FinishBeats()),
     )
 }

@@ -3,7 +3,9 @@ import XCTest
 /// The week plan on screen, in the drawings' week (`-seedWeek`): Push, Pull, and Legs on
 /// Monday, Tuesday, Thursday, Friday, and Saturday, with today set by `-today`. What is up on
 /// each day is `WeekPlanTests`', and launch's choice among workouts `StoreWeekTests`'; this
-/// checks that launch lands on it with its line, and that Week shows the same.
+/// checks that launch lands on it with its line, and that Week shows the same; and that a row's
+/// hold, swipe, and tap each reach only their own action, back and Create workout's push coming
+/// back to Week. What the order keeps through them is `AppSessionWeekTests`'.
 ///
 /// `nonisolated` because XCTestCase's initializers are; the test drives the UI on the main actor.
 final nonisolated class WeekUITests: XCTestCase {
@@ -32,7 +34,7 @@ final nonisolated class WeekUITests: XCTestCase {
         attach(named: "launch-missed")
         app.openDrawer(andTap: "Routine")
         XCTAssertTrue(
-            app.staticTexts["2, Pull, Up next, since Tuesday"].appears(),
+            app.buttons["2, Pull, Up next, since Tuesday"].appears(),
             "Pull isn't second and up",
         )
         XCTAssertTrue(app.buttons["Thursday"].exists, "No day toggles")
@@ -46,9 +48,33 @@ final nonisolated class WeekUITests: XCTestCase {
             // Push, Legs, Pull: the order goes on from Push, the last done, so Legs is up now,
             // since the same Tuesday.
             XCTAssertTrue(
-                app.staticTexts["2, Legs, Up next, since Tuesday"].appears(within: 3),
+                app.buttons["2, Legs, Up next, since Tuesday"].appears(within: 3),
                 "Legs isn't second and up",
             )
+            XCTAssertFalse(app.buttons["BackButton"].exists, "The hold opened Legs as it let go")
+        }
+        XCTContext.runActivity(named: "Swiped, Push shows Remove and opens nothing") { _ in
+            app.buttons["1, Push"].swipeOpen()
+            XCTAssertTrue(app.buttons["Remove"].appears(), "The swipe showed no Remove")
+            XCTAssertFalse(app.buttons["BackButton"].exists, "The swipe opened Push")
+            app.staticTexts["Days"].tap()
+            XCTAssertTrue(app.buttons["Remove"].disappears(), "Remove stayed out")
+        }
+        XCTContext.runActivity(named: "Tapped, Pull opens, and back returns to Routine") { _ in
+            app.buttons["3, Pull"].tap()
+            XCTAssertEqual(app.workoutTitle.value(becoming: "Pull"), "Pull")
+            app.tapBack()
+            XCTAssertTrue(app.buttons["3, Pull"].appears(), "Back didn't return to Routine")
+        }
+        XCTContext.runActivity(named: "Create workout opens one; left empty, it isn't kept") { _ in
+            app.buttons["week.add"].tap()
+            app.buttons["week.create"].tap()
+            XCTAssertTrue(app.buttons["BackButton"].appears(), "Create workout opened nothing")
+            XCTAssertEqual(app.workoutTitle.value(becoming: "New workout"), "New workout")
+            app.tapBack()
+            XCTAssertTrue(app.buttons["3, Pull"].appears(), "Back didn't return to Routine")
+            let rows = app.buttons.matching(identifier: "week.row")
+            XCTAssertEqual(rows.count, 3, "The empty workout stayed in the order")
         }
     }
 

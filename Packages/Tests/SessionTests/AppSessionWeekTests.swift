@@ -90,6 +90,57 @@ struct AppSessionWeekTests {
         #expect(session.weekPlan.order == [push.id])
     }
 
+    @Test("A workout opened from Week pushes onto Week, and back returns to Week")
+    func openFromWeek() async {
+        let session = session()
+        session.showWeek()
+        await session.open(pull.id, weightUnit: .pounds, from: .week)
+        #expect(session.screen == .weekWorkout)
+        #expect(session.current.id == pull.id)
+        session.popWorkout()
+        #expect(session.screen == .week)
+    }
+
+    @Test("A workout made on Week goes at the end of the order, and leaves it if left empty")
+    func newOnWeekLeftEmpty() async throws {
+        let session = session()
+        session.setWeekPlan(WeekPlan(trainingDays: [2], order: [push.id]))
+        session.showWeek()
+        await session.startNewInWeek()
+        let made = session.current
+        #expect(session.screen == .weekWorkout)
+        #expect(made.isEmpty)
+        #expect(session.weekPlan.order == [push.id, made.id])
+        // A read of the list while it is open keeps it, empty as it is.
+        await session.refreshRecent(weightUnit: .pounds)
+        #expect(session.weekPlan.order == [push.id, made.id])
+        session.popWorkout()
+        #expect(session.screen == .week)
+        #expect(session.weekPlan.order == [push.id])
+        await session.writesLanded()
+        await session.weekPlanLanded()
+        #expect(try await relaunch().weekPlan().order == [push.id])
+    }
+
+    @Test("A workout made on Week and built stays at the end of the order through a relaunch")
+    func newOnWeekBuilt() async throws {
+        let session = session()
+        session.setWeekPlan(WeekPlan(trainingDays: [2], order: [push.id]))
+        session.showWeek()
+        await session.startNewInWeek()
+        // The plan's save, holding the new workout, lands before the workout's first save.
+        await session.weekPlanLanded()
+        var built = session.current
+        let pushUp = try #require(Exercise.builtIn(id: "push-up"))
+        built.exercises = [WorkoutExercise(exercise: pushUp, weightUnit: .pounds)]
+        session.save(built)
+        session.popWorkout()
+        #expect(session.weekPlan.order == [push.id, built.id])
+        await session.writesLanded()
+        await session.weekPlanLanded()
+        #expect(try await relaunch().weekPlan().order == [push.id, built.id])
+    }
+
     /// Launched on a Wednesday onto Push, the latest edited, with Pull up from Thursday; then
     /// the next day, after `touch`.
     private func newDayAfterLaunch(touch: (AppSession) -> Void) async throws -> AppSession {

@@ -35,17 +35,21 @@ extension AppSession {
     }
 
     /// Changes the week plan, started now if this gives it its first day and workout, shown at
-    /// once and saved after any save before it.
+    /// once and saved after any save before it. Stored with the open workout kept in its order
+    /// even before the workout itself is stored, so one made on Week and then built is in the
+    /// order after a relaunch, whichever save lands first; the store reads only saved workouts
+    /// back.
     public func setWeekPlan(_ plan: WeekPlan) {
         var plan = plan
         plan.markStart(at: now())
         guard plan != weekPlan else { return }
         weekPlan = plan
         let previous = weekPlanSave
+        let open = current.id
         weekPlanSave = Task { [store] in
             await previous?.value
             do {
-                try await store?.save(plan)
+                try await store?.save(plan, keeping: open)
             } catch {
                 Logger.session.error("The week plan didn't save: \(error)")
             }
@@ -68,13 +72,42 @@ extension AppSession {
 
     /// Takes a workout no longer saved, deleted or cleared to nothing, out of the order, as the
     /// store has. Called only with `saved` just read, so a list that never loaded empties
-    /// nothing.
+    /// nothing. The workout open from Week stays, empty or not, until it is left
+    /// (`leaveWeekIfEmpty()`): one just made there is empty until built.
     func keepSavedInWeekPlan() {
-        let open = current.isEmpty ? [] : [current.id]
+        let open = current.isEmpty && screen != .weekWorkout ? [] : [current.id]
         let kept = weekPlan.keeping(Set(saved.map(\.id) + open))
         if kept != weekPlan {
             weekPlan = kept
         }
+    }
+
+    /// Makes a new, empty workout from Week's Add workout, puts it at the end of the order, and
+    /// pushes it onto Week, where back returns; an empty one open already is the one added. As
+    /// `startNew()`, nothing is saved for it until it changes, and Add exercise starts with no
+    /// filter. Left empty, it leaves the order as it is left (`popWorkout()`), so the order never
+    /// holds a workout that is not stored.
+    public func startNewInWeek() async {
+        guard !isSwitching else { return }
+        addExerciseFilter = ExerciseFilter()
+        if current.isEmpty {
+            show(current, on: .weekWorkout)
+        } else {
+            await switchTo(pushing: .weekWorkout) { Workout() }
+        }
+        guard screen == .weekWorkout, current.isEmpty else { return }
+        var plan = weekPlan
+        plan.add(current.id)
+        setWeekPlan(plan)
+    }
+
+    /// Takes the open workout out of the order if it is empty, as it is left from Week: never
+    /// stored, it has no row to show there.
+    func leaveWeekIfEmpty() {
+        guard current.isEmpty, weekPlan.order.contains(current.id) else { return }
+        var plan = weekPlan
+        plan.remove(current.id)
+        setWeekPlan(plan)
     }
 
     /// Returns once every week plan change so far has been stored. For tests.

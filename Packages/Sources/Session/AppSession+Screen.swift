@@ -11,6 +11,8 @@ extension AppSession {
         case pushedWorkout
         /// Week: the days you train and the order of the workouts.
         case week
+        /// The open workout, pushed onto Week from its order, or made from its Add workout.
+        case weekWorkout
         /// Log, its tabs showing.
         case log
         /// A finished workout session, pushed onto Log from its History tab.
@@ -20,7 +22,7 @@ extension AppSession {
         /// drawer.
         public var isPushed: Bool {
             switch self {
-            case .pushedWorkout, .workoutSession: true
+            case .pushedWorkout, .weekWorkout, .workoutSession: true
             case .workout, .workouts, .week, .log: false
             }
         }
@@ -181,17 +183,23 @@ extension AppSession {
         }
     }
 
-    /// Pops the workout pushed onto the Workouts screen, showing the list again, as its back
-    /// button and back swipe do. A push goes through `open` or `startNew`. Add exercise goes
-    /// with the workout, and so does New's ask to open it: a sheet set as a back swipe ends,
-    /// with nothing left to show it, would otherwise come up over the next workout shown.
-    /// Refused while a workout is in progress, which nothing leaves until it ends.
+    /// Pops the workout pushed onto the Workouts screen or Week, showing that screen again, as
+    /// its back button and back swipe do. A push goes through `open`, `startNew`, or
+    /// `startNewInWeek`. Add exercise goes with the workout, and so does New's ask to open it: a
+    /// sheet set as a back swipe ends, with nothing left to show it, would otherwise come up over
+    /// the next workout shown. Refused while a workout is in progress, which nothing leaves until
+    /// it ends. A workout left empty on Week leaves its order (`leaveWeekIfEmpty()`).
     public func popWorkout() {
-        if screen == .pushedWorkout, workoutSession == nil {
-            screen = .workouts
-            opensAddExerciseOnShow = false
-            addExercise = nil
+        guard workoutSession == nil else { return }
+        switch screen {
+        case .pushedWorkout: screen = .workouts
+        case .weekWorkout:
+            screen = .week
+            leaveWeekIfEmpty()
+        default: return
         }
+        opensAddExerciseOnShow = false
+        addExercise = nil
     }
 
     /// The place showing: the Workouts screen, Log, or a workout, which the drawer marks as
@@ -201,7 +209,7 @@ extension AppSession {
         case .workouts: .workouts
         case .week: .week
         case .log, .workoutSession: .log
-        case .workout, .pushedWorkout: .workout
+        case .workout, .pushedWorkout, .weekWorkout: .workout
         }
     }
 

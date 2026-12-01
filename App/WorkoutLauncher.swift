@@ -50,8 +50,8 @@ struct WorkoutLauncher: View {
                         .id(session.opened.id)
                 case .workouts, .pushedWorkout:
                     WorkoutsScreen(session: session, namer: namer, finishBeats: $finishBeats)
-                case .week:
-                    WeekScreen(session: session, namer: namer)
+                case .week, .weekWorkout:
+                    WeekScreen(session: session, namer: namer, finishBeats: $finishBeats)
                 case .log, .workoutSession:
                     LogScreen(session: session)
                 }
