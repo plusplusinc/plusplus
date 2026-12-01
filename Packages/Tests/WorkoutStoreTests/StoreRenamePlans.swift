@@ -10,13 +10,18 @@ enum StoreRenamePlans {
 
     struct Stopped: Error { }
 
-    /// The plan's stages up to V15, then the two moves as given.
+    /// How many stages the plan runs before the two moves: one into each version up to V15.
+    private static let stagesBeforeMoves = 14
+
+    /// The plan's stages up to V15, then the two moves as given, then the plan's stages after
+    /// them.
     static func stages(
         sessions: @escaping Step = StoreMigrationPlan.moveSessions(in:),
         workouts: @escaping Step = StoreMigrationPlan.moveWorkouts(in:),
         afterLast: Step? = nil,
     ) -> [MigrationStage] {
-        Array(StoreMigrationPlan.stages.dropLast(2)) + [
+        let all = StoreMigrationPlan.stages
+        return Array(all.prefix(stagesBeforeMoves)) + [
             .custom(
                 fromVersion: StoreSchemaV15.self,
                 toVersion: StoreSchemaV16.self,
@@ -29,7 +34,7 @@ enum StoreRenamePlans {
                 willMigrate: workouts,
                 didMigrate: afterLast,
             ),
-        ]
+        ] + all.dropFirst(stagesBeforeMoves + 2)
     }
 
     /// The store's file, from a stage's context.

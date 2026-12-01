@@ -1,0 +1,141 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import WorkoutStore
+
+/// The week plan as stored, and launch with it: the week of `WeekFixture`, a relaunch a second
+/// store over the same container.
+@Suite("Store week plan")
+struct StoreWeekTests {
+    typealias Week = WeekFixture
+
+    private let container: ModelContainer
+    private let push = Workout(id: Week.push, name: "Push")
+    private let pull = Workout(id: Week.pull, name: "Pull")
+    private let legs = Workout(id: Week.legs, name: "Legs")
+
+    init() throws {
+        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
+    }
+
+    private func relaunch() -> Store {
+        Store(modelContainer: container)
+    }
+
+    /// The three workouts, edited the week before, and the plan.
+    private func seed() async throws -> Store {
+        let store = relaunch()
+        for workout in [push, pull, legs] {
+            try await store.save(workout, at: Week.nov(16))
+        }
+        try await store.save(Week.plan)
+        return store
+    }
+
+    private func finish(_ workout: Workout, on day: Int, in store: Store) async throws {
+        try await store.save(WorkoutSession(
+            workoutID: workout.id,
+            workoutName: workout.name,
+            startedAt: Week.nov(day, 17),
+        ).finishing(at: Week.nov(day, 18)))
+    }
+
+    private func launch(on day: Int, hour: Int = 9) async throws -> Store.Launch {
+        try await relaunch().launch(
+            weightUnit: .pounds,
+            now: Week.nov(day, hour),
+            calendar: Week.calendar,
+        )
+    }
+
+    @Test("A saved week plan reads back after a relaunch, days and order")
+    func roundTrip() async throws {
+        _ = try await seed()
+        #expect(try await relaunch().weekPlan() == Week.plan)
+    }
+
+    @Test("With none saved, the plan is empty")
+    func nonePlanned() async throws {
+        #expect(try await relaunch().weekPlan() == WeekPlan())
+    }
+
+    @Test("A deleted workout leaves the stored order, the rest closing up")
+    func deleteDropsFromOrder() async throws {
+        let store = try await seed()
+        try await store.deleteWorkout(Week.pull)
+        #expect(try await relaunch().weekPlan().order == [Week.push, Week.legs])
+    }
+
+    @Test("Launching on the day after a miss opens the missed workout, marked opened")
+    func launchAfterMiss() async throws {
+        let store = try await seed()
+        try await finish(push, on: 23, in: store)
+        #expect(try await launch(on: 25).workout?.id == Week.pull)
+        let recent = try await relaunch().workoutsByRecency(weightUnit: .pounds)
+        #expect(recent.first?.id == Week.pull)
+    }
+
+    @Test("Launching on a day you train opens the workout up today")
+    func launchOnTime() async throws {
+        let store = try await seed()
+        try await finish(push, on: 23, in: store)
+        try await finish(pull, on: 25, in: store)
+        #expect(try await launch(on: 26).workout?.id == Week.legs)
+    }
+
+    @Test("After the one up is done, the same day's launch follows today's rule")
+    func launchAfterDoingIt() async throws {
+        let store = try await seed()
+        try await finish(push, on: 23, in: store)
+        _ = try await store.openWorkout(Week.pull, weightUnit: .pounds, at: Week.nov(25, 16))
+        try await finish(pull, on: 25, in: store)
+        #expect(try await launch(on: 25, hour: 20) == .workouts)
+    }
+
+    @Test("Another workout opened since the day the one up became up wins the launch")
+    func launchAfterOpeningAnother() async throws {
+        let store = try await seed()
+        try await finish(push, on: 23, in: store)
+        _ = try await store.openWorkout(Week.legs, weightUnit: .pounds, at: Week.nov(24, 7))
+        #expect(try await launch(on: 25).workout?.id == Week.legs)
+    }
+
+    @Test("A plan saved after a delete never stores the deleted workout's id")
+    func saveAfterDelete() async throws {
+        let store = try await seed()
+        try await store.deleteWorkout(Week.pull)
+        try await store.save(Week.plan)
+        let stored = try ModelContext(container).fetch(FetchDescriptor<StoredWeekPlan>())
+        #expect(stored.map(\.workoutOrder) == [
+            [Week.push, Week.legs].map(\.uuidString).joined(separator: ","),
+        ])
+    }
+
+    @Test("A plan started and never done keeps its start, and launch opens the first in it")
+    func neverDone() async throws {
+        let store = try await seed()
+        var plan = Week.plan
+        plan.markStart(at: Week.nov(23, 7))
+        try await store.save(plan)
+        #expect(try await relaunch().weekPlan().startedAt == Week.nov(23, 7))
+        #expect(try await launch(on: 25).workout?.id == Week.push)
+    }
+
+    @Test("A workout done that is not in the order leaves launch to the plan")
+    func doneOutsideOrder() async throws {
+        let store = try await seed()
+        let other = Workout(name: "Unwind")
+        try await store.save(other, at: Week.nov(16))
+        try await finish(push, on: 23, in: store)
+        try await finish(other, on: 24, in: store)
+        #expect(try await launch(on: 25).workout?.id == Week.pull)
+    }
+
+    @Test("With no days chosen, launch keeps today's rule")
+    func launchWithNoDays() async throws {
+        let store = try await seed()
+        try await store.save(WeekPlan(order: Week.plan.order))
+        _ = try await store.openWorkout(Week.legs, weightUnit: .pounds, at: Week.nov(20))
+        #expect(try await launch(on: 25).workout?.id == Week.legs)
+    }
+}

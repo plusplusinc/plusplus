@@ -66,12 +66,20 @@ public final class AppSession {
     /// The workout screen playing the Watch's actions as taps (`playOutside(as:_:)`).
     @ObservationIgnored var outsidePlayer: (owner: UUID, play: (WorkoutAction, Date) -> Void)?
 
+    /// The week planned on Week (`AppSession+Week.swift`), and its saves, each after the last.
+    public internal(set) var weekPlan = WeekPlan()
+    @ObservationIgnored var weekPlanSave: Task<Void, Never>?
+    /// Today, for the week plan; a launch argument sets another day. `newDay()` redraws with it.
+    public var now: () -> Date = { .now }
     /// The saved workouts, latest first, as of the last read, with each workout left since.
-    private var saved: [Workout] = []
-    private var isSwitching = false
+    var saved: [Workout] = []
+    var isSwitching = false
     /// How many times the workout showing or the list has changed, so a read that one overtook
     /// is dropped.
-    @ObservationIgnored private var switches = 0
+    @ObservationIgnored var switches = 0
+    /// The workout launch opened, and the day it did, while it shows untouched: no edit, no
+    /// Start, no other workout shown since. A new day may open another (`newDay(weightUnit:)`).
+    @ObservationIgnored var launchPick: (id: Workout.ID, day: Date)?
 
     /// Saving finished workouts to Apple Health.
     public let health: HealthSaving
@@ -232,6 +240,7 @@ public final class AppSession {
             let read = try await store.workoutsByRecency(weightUnit: weightUnit)
             guard switches == switchesBefore else { return }
             saved = read
+            keepSavedInWeekPlan()
         } catch {
             Logger.session.error("The recent workouts didn't load: \(error)")
         }
@@ -297,12 +306,13 @@ public final class AppSession {
         }
     }
 
-    private func show(_ workout: Workout, on shown: Screen = .pushedWorkout) {
+    func show(_ workout: Workout, on shown: Screen = .pushedWorkout) {
         // The workout left stays in the list at its place, before its last save reads back.
         saved = recent
         // A workout put up mid-way ends the way, or its late close would land over it.
         endThroughDrawer()
         switches += 1
+        launchPick = nil
         if workout.id != current.id {
             addExerciseFilter = ExerciseFilter()
         }
@@ -315,7 +325,7 @@ public final class AppSession {
     /// Lets the last edit land: a finished stream still hands over what it holds. An edit made
     /// while it lands reaches only `current`, so it is saved after. Then saving starts again, so
     /// no edit ever goes to a finished stream.
-    private func finishSaving() async {
+    func finishSaving() async {
         var landed = current
         saves.finish()
         await saving.value
@@ -368,31 +378,5 @@ extension AppSession {
             Logger.session.error("The exercise change didn't save: \(error)")
         }
         await refreshRecent(weightUnit: weightUnit)
-    }
-}
-
-extension AppSession {
-    /// Deletes a saved workout, its workout sessions staying stored. For the open one, its last
-    /// edit lands and the session takes a new, empty workout and shows Workouts, whether the
-    /// deleted one was pushed or at the root, before the store deletes it, so no save can bring
-    /// it back. Refused for a workout in progress, and while a switch is under way. A
-    /// delete that fails leaves the workout listed.
-    public func delete(_ id: Workout.ID) async {
-        guard !isSwitching, workoutSession?.workoutID != id else { return }
-        isSwitching = true
-        defer { isSwitching = false }
-        if id == current.id {
-            await finishSaving()
-            show(Workout(), on: .workouts)
-        }
-        do {
-            try await store?.deleteWorkout(id)
-        } catch {
-            Logger.session.error("The workout didn't delete: \(error)")
-            return
-        }
-        // A read of the list the delete overtook still holds the workout: dropped.
-        switches += 1
-        saved.removeAll { $0.id == id }
     }
 }
