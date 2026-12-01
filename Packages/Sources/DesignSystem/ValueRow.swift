@@ -203,7 +203,6 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
     /// in and out as it opens and closes.
     private var region: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Hidden apart from the accessory, keeping the stateful ruler out of either copy.
             keys
                 .accessibilityShown(isOpen)
                 // The header's padding is the room above the keys.

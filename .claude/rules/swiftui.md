@@ -40,8 +40,8 @@ Leaf views take plain values and closures so they preview and snapshot without a
   `.accessibilityHidden(true)`, but a view already `.hidden()` gets nothing more: the modifier
   gives the empty view an unlabeled element of its own. What must leave automation's tree, the
   finish's "++" or a closed row's keys, goes through `accessibilityShown(_:)`: marked
-  `accessibilityHidden`, it stays in the tree `axe describe-ui` reads. VoiceOver gets a copy
-  with separate `@State`, so a screen stays on `accessibilityHidden`.
+  `accessibilityHidden`, it stays in the tree `axe describe-ui` reads. It keeps the view's
+  state, so screens use it too.
 - Motion is snappy: every animation names its curve, `.snappy` unless the code it joins names
   another, never a bare `withAnimation` or the default spring, and quicker than `.snappy`'s
   default where it answers a tap: rows going onto and off a rail use `.railChange`, and a key

@@ -15,16 +15,15 @@ extension WorkoutScreen {
         tracking: RowTracking,
     ) -> some View {
         rowContent(item, current: currentID, on: shown?.currentSet, parts: parts)
+            // Until an added row has entered it takes no taps, and its frame is where it will be
+            // rather than where it is drawn, so VoiceOver and the UI tests find it once it has.
+            .accessibilityShown(item.id != entering)
             .environment(\.exerciseMoveWay, moveWay)
             .environment(\.restSkips, restSkips)
             .id(item.id)
             .topSpace(item.id == currentID ? Self.currentTopSpace : 0)
             // Only while it is read: as the list scrolls, every change redraws the screen.
             .reportingPlace(item.id == tracking.placing, to: placeCurrent)
-            // Until an added row has entered it takes no taps, and its frame is where it will be
-            // rather than where it is drawn, so VoiceOver and the UI tests find it once it has. On
-            // the label, the row's one element: on the row, `false` would un-hide the rail's node.
-            .accessibilityHidden(item.id == entering)
             .railRow()
             .reportingRailPitch(
                 isOn: notesRestingPitch(of: item.id, current: currentID),

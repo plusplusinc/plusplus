@@ -100,10 +100,7 @@ public struct SideDrawer<Drawer: View, Content: View>: View {
                 content
                     .frame(width: proxy.size.width)
                     .allowsHitTesting(!isOpen && swipeStart == nil)
-                    // Hidden from VoiceOver, though its nodes stay in automation's tree:
-                    // `accessibilityShown` would hand VoiceOver a copy of the screen with its
-                    // own state, apart from the one drawn.
-                    .accessibilityHidden(isOpen)
+                    .accessibilityShown(!isOpen)
                     // The screen's bars, hosted apart from it, take their part from here.
                     .environment(\.isBehindOpenDrawer, isOpen)
                     // UIKit lists scroll bars for VoiceOver apart from the content.
