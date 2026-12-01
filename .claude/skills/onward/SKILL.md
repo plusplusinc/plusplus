@@ -159,8 +159,7 @@ Their time is the scarce thing, and it is for the product.
 
 ## The next card starts at the go-ahead
 
-Their word that a round is right ends their part, but the full pass and CI take time, so their
-next card starts then:
+At their word that a round is right, their next card starts:
 
 1. Record the slice's decisions in the board README (Finish 4) and the card's State.
 2. Start the full-pass builder, and in the same turn propose a fresh session running `/onward`

@@ -1,5 +1,5 @@
 ---
-paths: ["App/**", "Packages/Sources/DesignSystem/**"]
+paths: ["App/**", "Packages/Sources/DesignSystem/**", "WorkoutActivity/**", "PlusPlusWatch Watch App/**"]
 ---
 
 # SwiftUI and design system
@@ -73,6 +73,10 @@ with the feature.
 - Dragging a row, and supersets: `RailDrag`, `RailLiftGesture`, `RailAutoscroll`, `LoopPen`
   (`LoopHeads.swift`), `RailPairing`, `RailWell.swift`, `RailRegroup`, `RailStrokes.swift`.
 - The Watch: `SetPage`, `AroundPages.swift`, `WatchKey`, `WatchMotion`, `WatchFace`.
+- The Lock Screen card, the island, and the Watch's Smart Stack card: `LockScreenCard`,
+  `ActivityParts.swift` (`NextText`, `rolls(on:reduceMotion:)`), `WorkoutActivityWidget`, in
+  `WorkoutActivity/`, which links no package: its colorsets copy `DesignSystem`'s. What they
+  show is `LiveWorkout.activityState(at:locale:)`'s.
 - Drawer, Workouts: `SideDrawer`, `DrawerSwipe`, `DrawerMenu`, `DrawerButtonStyle`,
   `WorkoutsScreen`, `WorkoutRow`, `LengthSheet`, `NeedsHeader`. The drawer's mark and a way through it: `drawerMarks()`, `DrawerWay`,
   `AppSession.show(_:after:throughDrawer:markWait:)`.
