@@ -39,6 +39,12 @@ struct WeekScreen: View {
 
     @State private var isAdding = false
     @State private var scrollPosition = ScrollPosition()
+    /// Whether the title has scrolled out of sight under the bar, for its small copy to show,
+    /// as on Workouts.
+    @State private var isTitleUnderBar = false
+    /// Whether the title has been reported in sight: the first report, as the screen lays out,
+    /// says it is not (`WorkoutsScreen.hasSeenTitle`).
+    @State private var hasSeenTitle = false
     /// End asked on the pushed workout in progress: its dialog shows from here, outside the
     /// stack, as on Workouts.
     @State private var pushedEnd: EndChoices?
@@ -59,6 +65,15 @@ struct WeekScreen: View {
                         .ppFixedTitleFont()
                         .foregroundStyle(.pp(.textPrimary))
                         .accessibilityAddTraits(.isHeader)
+                        .onScrollVisibilityChange(threshold: 0.01) { isVisible in
+                            if isVisible {
+                                hasSeenTitle = true
+                            }
+                            guard hasSeenTitle else { return }
+                            withAnimation(.easeOut(duration: WorkoutScreen.barFade)) {
+                                isTitleUnderBar = !isVisible
+                            }
+                        }
                     Card("Days") {
                         DayToggles(
                             days: DayToggles.week(in: calendar),
@@ -113,6 +128,24 @@ struct WeekScreen: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // As Workouts': always there, faded, and a tap scrolls to the top.
+                ToolbarItem(placement: .title) {
+                    Button {
+                        withAnimation(.snappy) { scrollPosition.scrollTo(edge: .top) }
+                    } label: {
+                        Text("Routine")
+                            .font(.ppBarTitle)
+                            .foregroundStyle(.pp(.textPrimary))
+                            .lineLimit(1)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityHint("Scrolls to the top.")
+                    .hiddenBehindDrawer()
+                    .opacity(isTitleUnderBar ? 1 : 0)
+                    .allowsHitTesting(isTitleUnderBar)
+                    .accessibilityShown(isTitleUnderBar)
+                }
                 ToolbarItem(placement: .topBarLeading) {
                     MenuButton(session: session)
                 }
