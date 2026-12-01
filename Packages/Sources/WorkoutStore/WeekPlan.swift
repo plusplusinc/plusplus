@@ -110,6 +110,46 @@ public struct WeekPlan: Equatable, Sendable {
         )
     }
 
+    /// The workouts the plan puts on each coming day, from today through the 13 days after it,
+    /// as Routine's Coming up lists them; none with no days chosen or no workout in the order.
+    ///
+    /// The first is the one up (`upNext(finishes:now:calendar:)`), on the day it is up from,
+    /// or today once that day has come: a missed one that slid is up today, a day you train or
+    /// not, as its row reads "Up next". Each day you train after it takes the next in the
+    /// order, coming around to the first after the last, as if each were done on its day.
+    public func comingUp(
+        finishes: [WorkoutFinish],
+        now: Date,
+        calendar: Calendar,
+        days: Int = 14,
+    ) -> [Coming] {
+        guard let up = upNext(finishes: finishes, now: now, calendar: calendar),
+              let upFrom = up.upFrom
+        else { return [] }
+        let today = calendar.startOfDay(for: now)
+        guard let end = calendar.date(byAdding: .day, value: days, to: today) else { return [] }
+        var day = max(upFrom, today)
+        var coming: [Coming] = []
+        while day < end {
+            coming.append(Coming(day: day, workoutID: up.queue[coming.count % up.queue.count]))
+            guard let next = firstTrainingDay(after: day, calendar: calendar) else { break }
+            day = next
+        }
+        return coming
+    }
+
+    /// A day and the workout the plan puts on it (`comingUp(finishes:now:calendar:days:)`).
+    public struct Coming: Equatable, Sendable {
+        /// The start of the day.
+        public let day: Date
+        public let workoutID: Workout.ID
+
+        public init(day: Date, workoutID: Workout.ID) {
+            self.day = day
+            self.workoutID = workoutID
+        }
+    }
+
     private func isTrainingDay(_ day: Date, calendar: Calendar) -> Bool {
         trainingDays.contains(calendar.component(.weekday, from: day))
     }

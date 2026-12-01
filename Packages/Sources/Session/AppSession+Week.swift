@@ -63,6 +63,13 @@ extension AppSession {
         return weekPlan.upNext(finishes: log.finishes, now: now(), calendar: .current)
     }
 
+    /// The workout the week plan puts on each day of the next two weeks, the one up first;
+    /// empty until the log is read, and with no day chosen or no workout in the order.
+    public var comingUp: [WeekPlan.Coming] {
+        guard let log else { return [] }
+        return weekPlan.comingUp(finishes: log.finishes, now: now(), calendar: .current)
+    }
+
     /// The line under the open workout's name while it is up and not started: "Up today", or
     /// "Up next, since Tuesday"; nil otherwise.
     public func upLine(of workout: Workout.ID) -> String? {
