@@ -34,11 +34,17 @@ struct HeadedCardSnapshotTests {
                     length: "40 min",
                     exercises: ["Pull-up", "Barbell row"],
                 )
-                // As Routine's "Add workout", last, with no line under it.
-                Text("Add workout")
-                    .font(.ppWorkoutName)
-                    .foregroundStyle(.pp(.textPrimary))
-                    .padding(.vertical, Spacing.md)
+                // As Routine's "Add workout", last, its + in the grips' place, with no line under
+                // it.
+                HStack(spacing: 0) {
+                    GripPlace {
+                        Image(systemName: "plus").foregroundStyle(.pp(.accent))
+                    }
+                    Text("Add workout")
+                        .font(.ppWorkoutName)
+                        .foregroundStyle(.pp(.textPrimary))
+                }
+                .padding(.vertical, Spacing.md)
             }
             HeadedCard("Coming up") {
                 ComingUpList(coming, emptyNote: "Nothing coming up")

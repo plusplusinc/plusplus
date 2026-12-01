@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Rows one under the other that a hold lifts and a drag puts in a new order, as an exercise is
 /// on the workout screen, with no rail, no nodes, and nothing to pair: the same hold
-/// (`RailLiftGesture`, `RailDrag.hold`), the same card (`CardFill` shaped from a plain rail row,
-/// level, its soft shadow all around, rising on `RailDrag.lift`), a light impact as it lifts and
+/// (`RailLiftGesture`, `RailDrag.hold`), a card of the same raised fill (`PlainCardLook`, level,
+/// its soft shadow all around, rising on `RailDrag.lift`), a light impact as it lifts and
 /// `RailDrag.slotChange` as the gap moves to a new slot, the rows moving aside on `RailDrag.gap`,
 /// and the drop settling on `RailDrag.drop` as `onMove` takes the new order in the same
 /// transaction, so no row moves. Inside a scroll view with `railAutoscroll`, a row dragged toward
@@ -29,7 +29,6 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
     @State private var heights = RowHeights<RowID>()
     /// Counts heights measured while a row is held, which move its gap and card.
     @State private var remeasured = 0
-    @State private var cardShape = CardShape()
     @State private var lifts = 0
     @State private var ticks = 0
     @Environment(\.railEdges) private var edges
@@ -86,17 +85,6 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
             }
         }
         .coordinateSpace(.named(RailDrag.space))
-        // Measured here, where nothing moves: measured on the card, a plain row's node read
-        // from where the card was drawn mid-move, and the card's corners grew as it moved.
-        .background(alignment: .topLeading) { PlainRowNode(y: $cardShape.plainNodeY) }
-        .background(alignment: .topLeading) {
-            RailNodeColumn()
-                .fixedSize()
-                .hidden()
-                .onGeometryChange(for: CGFloat.self, of: \.size.width) {
-                    cardShape.columnWidth = $0
-                }
-        }
         // Torn down mid-hold, the list stops scrolling for it.
         .onDisappear {
             if drag != nil {
@@ -217,7 +205,6 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
                     isReleased: drag.isReleased,
                     hasRisen: momentOffset != nil,
                     top: y,
-                    shape: cardShape,
                 ))
                 .offset(y: y)
                 .allowsHitTesting(false)
@@ -232,35 +219,33 @@ extension EnvironmentValues {
     @Entry var isOnCard = false
 }
 
-/// A `ReorderStack`'s held card behind its row: a rail's plain card (`CardFill`), shaped as a
-/// plain rail row's, its node where the rail column's center is. It rises as it appears and,
-/// let go, fades only once nearly over its gap, as a rail's card does.
+/// A `ReorderStack`'s held card behind its row: a rail's raised fill (`surfaceRaised`) with its
+/// soft shadow, reaching `Spacing.sm` past both of the row's ends, so what sits at the row's
+/// edges, a grip and a chevron, has that much room inside it at each end. In a `HeadedCard`,
+/// whose rows are inset `Spacing.md`, it sits `Spacing.sm` inside the card's edges, and its
+/// corners, `Radius.key`, are concentric with the card's (`Radius.card`). It rises as it appears
+/// and, let go, fades only once nearly over its gap, as a rail's card does.
 private struct PlainCardLook: ViewModifier {
     let isReleased: Bool
     let top: CGFloat
-    let shape: CardShape
     @State private var hasRisen: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(isReleased: Bool, hasRisen: Bool, top: CGFloat, shape: CardShape) {
+    init(isReleased: Bool, hasRisen: Bool, top: CGFloat) {
         self.isReleased = isReleased
         self.top = top
-        self.shape = shape
         _hasRisen = State(initialValue: hasRisen)
     }
 
     func body(content: Content) -> some View {
         content
             .background {
-                if let plainNodeY = shape.plainNodeY, let columnWidth = shape.columnWidth {
-                    PlainLiftedCard(
-                        nodeX: railColumnLead + (columnWidth - railColumnLead) / 2,
-                        plainNodeY: plainNodeY,
-                        lifted: hasRisen && !isReleased ? 1 : 0,
-                        top: top,
-                        rest: isReleased ? top : nil,
-                    )
-                }
+                PlainLiftedCard(
+                    lifted: hasRisen && !isReleased ? 1 : 0,
+                    top: top,
+                    rest: isReleased ? top : nil,
+                )
+                .padding(.horizontal, -Spacing.sm)
             }
             .onAppear {
                 withAnimation(reduceMotion ? nil : RailDrag.lift) { hasRisen = true }
@@ -268,18 +253,9 @@ private struct PlainCardLook: ViewModifier {
     }
 }
 
-/// What shapes a `ReorderStack`'s card, at the current text size: how far down a plain rail row
-/// its node is (`PlainRowNode`), and the rail column's width, whose center the node is on.
-private struct CardShape {
-    var plainNodeY: CGFloat?
-    var columnWidth: CGFloat?
-}
-
 /// The plain card's fill and shadow, animating its rise and its top, from which it fades as it
 /// settles (`RailDrag.cardOpacity`).
 private struct PlainLiftedCard: View, Animatable {
-    let nodeX: CGFloat
-    let plainNodeY: CGFloat
     var lifted: Double
     var top: CGFloat
     let rest: CGFloat?
@@ -290,25 +266,9 @@ private struct PlainLiftedCard: View, Animatable {
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            CardFill(nodeX: nodeX, plainNodeY: plainNodeY, size: proxy.size)
-                .shadow(color: .pp(.shadow), radius: RailDrag.liftedShadow)
-                .opacity(RailDrag.cardOpacity(lifted: lifted, top: top, rest: rest))
-        }
-    }
-}
-
-/// The rail column, as a rail row's node holds it, holding `mark` where the node would be: what
-/// a `ReorderStack`'s card is shaped around, and the column a list's place numbers, or its add
-/// button's +, sit in, so names line up with a rail's.
-public struct PlaceColumn<Mark: View>: View {
-    private let mark: Mark
-
-    public init(@ViewBuilder mark: () -> Mark) {
-        self.mark = mark()
-    }
-
-    public var body: some View {
-        RailNodeColumn { mark }
+        RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
+            .fill(.pp(.surfaceRaised))
+            .shadow(color: .pp(.shadow), radius: RailDrag.liftedShadow)
+            .opacity(RailDrag.cardOpacity(lifted: lifted, top: top, rest: rest))
     }
 }

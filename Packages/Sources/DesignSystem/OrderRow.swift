@@ -1,10 +1,11 @@
 import SwiftUI
 
 /// A row of an order a hold rearranges (`ReorderStack`), such as Routine's workouts: a six-dot
-/// grip (`DotGrip`) in the rail column, where a rail row's node is, as the sign that it moves;
+/// grip (`DotGrip`) at its leading edge, as the sign that it moves, then `Spacing.md` before
 /// its name, and under it one gray line of up to two lines, its length, " · ", and its
 /// exercises' names in order, as many as fit with "+N" for the rest, never an ellipsis; and a
-/// chevron trailing, as the sign that it opens. Grip and chevron sit centered on the row. Given
+/// chevron at its trailing edge, as the sign that it opens. Grip and chevron sit centered on the
+/// row. Given
 /// a `lead`, the line starts with it, green while `isUp` ("Up today", "Up next"), gray
 /// otherwise ("Up Thursday"). At the accessibility sizes the line wraps whole, every exercise
 /// named. Inset above and below as a Workouts row is. The line under it, as the app's lists
@@ -43,7 +44,7 @@ public struct OrderRow: View {
 
     public var body: some View {
         HStack(alignment: .center, spacing: 0) {
-            PlaceColumn { DotGrip() }
+            GripPlace { DotGrip() }
             VStack(alignment: .leading, spacing: Spacing.xxs) {
                 Text(title)
                     .font(.ppWorkoutName)
@@ -57,9 +58,6 @@ public struct OrderRow: View {
                 .padding(.leading, Spacing.md)
                 .accessibilityHidden(true)
         }
-        // The held card is inset from the row's ends as far as its node column is from the
-        // leading end, a little under `Spacing.sm`: this keeps the chevron inside it.
-        .padding(.trailing, Spacing.md)
         .padding(.vertical, Spacing.md)
         .overlay(alignment: .bottom) { RowLine().opacity(isOnCard ? 0 : 1) }
         .contentShape(.rect)
@@ -113,6 +111,25 @@ public struct OrderRow: View {
             exercises.prefix(shown).joined(separator: ", ") + " +\(exercises.count - shown)"
         }
         return [exercises.joined(separator: ", ")] + shorter + ["+\(exercises.count)"]
+    }
+}
+
+/// An `OrderRow`'s grip's place, holding `mark` centered where the grip is, and `Spacing.md`
+/// after it: what lines a list's last row, such as Routine's "Add workout" with its +, up with
+/// the names above it. A mark wider than the grip reaches past it on both sides, its center on
+/// the grip's.
+public struct GripPlace<Mark: View>: View {
+    private let mark: Mark
+
+    public init(@ViewBuilder mark: () -> Mark) {
+        self.mark = mark()
+    }
+
+    public var body: some View {
+        DotGrip()
+            .hidden()
+            .overlay { mark }
+            .padding(.trailing, Spacing.md)
     }
 }
 

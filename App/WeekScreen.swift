@@ -7,8 +7,9 @@ import WorkoutStore
 /// in the order they come up (`WeekPlan`). Under the large title, "Days", seven
 /// round toggles in the phone's week, its first day first as Log's calendar, today ringed,
 /// each tap a selection tick; then "Workouts" over a card (`HeadedCard`), one row a workout
-/// (`OrderRow`), and "Add workout" last in it: a grip where a
-/// rail's node would be, the name, under it the length and the exercises, and a chevron. The
+/// (`OrderRow`), and "Add workout" last in it, its + in the grips' place and its words lined up
+/// with the names: a grip at the card's content edge, the name, under it the length and the
+/// exercises, and a chevron at the trailing content edge. The
 /// next one's line leads with green words while it is up ("Up today", "Up next"; VoiceOver
 /// hears "Up next, since Tuesday"), gray before ("Up Thursday"). A row tapped pushes its
 /// workout on the workout screen, back returning here, as a Workouts row does there. A row held
@@ -220,8 +221,8 @@ struct WeekScreen: View {
         Button {
             isAdding = true
         } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                PlaceColumn {
+            HStack(alignment: .center, spacing: 0) {
+                GripPlace {
                     Image(systemName: "plus")
                         .foregroundStyle(.pp(.accent))
                         .accessibilityHidden(true)
