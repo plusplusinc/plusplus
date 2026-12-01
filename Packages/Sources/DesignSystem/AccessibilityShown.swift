@@ -1,10 +1,10 @@
 import SwiftUI
 
 extension View {
-    /// Shown to VoiceOver and automation only while `isShown`: the one way to hide a view, as
-    /// `accessibilityHidden` does not. That only marks the view's node hidden, and on iOS 27 the
-    /// node stays in the tree XCTest and `axe describe-ui` read, at opacity 0 or clipped to no
-    /// height too; a bar item, hosted apart, ignores it altogether.
+    /// Shown to VoiceOver and automation only while `isShown`: the shared way to take a view out
+    /// of both. `accessibilityHidden` only marks the view's node hidden, and on iOS 27 the node
+    /// stays in the tree XCTest and `axe describe-ui` read, at opacity 0 or clipped to no height
+    /// too; a bar item, hosted apart, ignores it altogether.
     ///
     /// The representation is a second copy of the view, which VoiceOver reads and acts on, with
     /// `@State` of its own: use it on a view whose state lives outside it (text, a button, a

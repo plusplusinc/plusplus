@@ -82,7 +82,6 @@ public struct ValueRuler: View {
                 }
             }
             // Its tick labels are decoration; the row steps the same value for VoiceOver.
-            // `accessibilityHidden` left them in the tree that automation reads.
             .accessibilityShown(false)
     }
 

@@ -14,31 +14,27 @@ import UIKit
 @Suite("Drawer's accessibility")
 struct DrawerAccessibilityTests {
     @Test("With the drawer open, the tree holds the drawer and the screen VoiceOver skips")
-    func openDrawerHoldsOnlyTheDrawer() throws {
-        let leaves = try AccessibilityTree.leaves(of: SideDrawer(isOpen: .constant(true)) {
-            Text(verbatim: "Drawer")
-        } content: {
-            Text(verbatim: "Screen")
-        })
+    func openDrawerLeavesOnlyTheHiddenScreen() throws {
+        let leaves = try AccessibilityTree
+            .leaves(of: drawer(isOpen: true) { Text(verbatim: "Screen") })
         let labels = leaves.map { $0.accessibilityLabel ?? "unlabeled at \($0.accessibilityFrame)" }
         #expect(labels == ["Drawer", "Screen"])
-        for leaf in leaves where leaf.accessibilityLabel != "Drawer" {
-            #expect(leaf.accessibilityElementsHidden, "VoiceOver reaches \(labels)")
-        }
+        #expect(leaves.last?.accessibilityElementsHidden == true, "VoiceOver reaches the screen")
     }
 
     @Test("A bar's control behind the open drawer leaves the tree, and shut, it's in it")
     func controlBehindDrawerLeaves() throws {
-        #expect(try !labels(drawerOpen: true).contains("Add"))
-        #expect(try labels(drawerOpen: false).contains("Add"))
+        let add = { (isOpen: Bool) in
+            try AccessibilityTree.leaves(of: drawer(isOpen: isOpen) {
+                Button("Add") { }.hiddenBehindDrawer()
+            }).compactMap(\.accessibilityLabel)
+        }
+        #expect(try !add(true).contains("Add"))
+        #expect(try add(false).contains("Add"))
     }
 
-    private func labels(drawerOpen: Bool) throws -> [String] {
-        try AccessibilityTree.leaves(of: SideDrawer(isOpen: .constant(drawerOpen)) {
-            Text(verbatim: "Drawer")
-        } content: {
-            Button("Add") { }.hiddenBehindDrawer()
-        }).compactMap(\.accessibilityLabel)
+    private func drawer(isOpen: Bool, content: () -> some View) -> some View {
+        SideDrawer(isOpen: .constant(isOpen)) { Text(verbatim: "Drawer") } content: { content() }
     }
 }
 
