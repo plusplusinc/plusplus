@@ -59,8 +59,8 @@ seconds +15 s added (`timeAdded`), and (V13) its rest's skip (`restSkippedAt`); 
 Since V12 it keeps the count under way (`SetCount`).
 Discard and Log's Delete delete it, its sets with it. Launch's order is `Store.launch`'s doc
 comment: a workout session in progress, the week plan's workout up, the workout last opened or
-edited, the Workouts list after a finish. V18's `StoredWeekPlan` holds Week's days, order, and
-start, and since V19 Loop or Shuffle and Shuffle's draw; `WeekPlan` works out what is up.
+edited, the Workouts list after a finish. V19's `StoredWeekPlan` holds Week's days, order, start, ordering;
+`WeekPlan` works out what is up.
 
 A row's `exerciseID` resolves through `ExerciseList`, the customized built-ins (V10) and V8's `StoredExercise`s; a row
 it can't resolve is left out at load and kept by saves. `deleteExercise` removes its rows too.
