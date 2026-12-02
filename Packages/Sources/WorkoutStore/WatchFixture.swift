@@ -23,6 +23,10 @@ public enum WatchFixture: String, CaseIterable, Sendable {
     /// Resting before the next exercise, after another: its short plan under its name.
     case next
     case superset
+    /// Resting between a superset's two rounds, the first done: the push-up comes next.
+    case supersetRest
+    /// The same, paused through that rest.
+    case supersetRestPaused
     case paused
     /// Four sets into a longer workout, for the time and list pages.
     case chestDay
@@ -54,6 +58,8 @@ public enum WatchFixture: String, CaseIterable, Sendable {
         case .longNameNext: Self.run(Self.benchThenSingleArmWorkout, sets: 1, then: 32)
         case .next: Self.run(Self.pushDayWorkout, sets: 3, then: 10)
         case .superset: Self.run(Self.supersetWorkout, sets: 2, then: 40)
+        case .supersetRest: Self.run(Self.twoRoundSupersetWorkout, sets: 2, then: 14)
+        case .supersetRestPaused: Self.pausedBetweenRounds
         case .paused: Self.pausedOnSecondSet
         }
     }
@@ -107,6 +113,11 @@ public enum WatchFixture: String, CaseIterable, Sendable {
     ])
 
     static let supersetWorkout = Workout(name: "Upper body", exercises: supersetRows(sets: 3))
+
+    static let twoRoundSupersetWorkout = Workout(
+        name: "Upper body",
+        exercises: supersetRows(sets: 2),
+    )
 
     /// A created exercise with a long name, done a side at a time.
     private static func singleArmRow(sets: Int, rest: Int) -> WorkoutExercise {
@@ -213,6 +224,13 @@ public enum WatchFixture: String, CaseIterable, Sendable {
         now = afterRest(live, from: now)
         live.workoutSession = live.beginningCount(at: now)
         live.workoutSession = live.workoutSession.pausing(at: now + 8)
+        return (live, now + 20)
+    }
+
+    /// A superset's first round logged, paused fourteen seconds into the rest after it.
+    private static var pausedBetweenRounds: (LiveWorkout, Date) {
+        var (live, now) = run(twoRoundSupersetWorkout, sets: 2, then: 14)
+        live.workoutSession = live.workoutSession.pausing(at: now)
         return (live, now + 20)
     }
 

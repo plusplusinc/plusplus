@@ -95,6 +95,13 @@ extension View {
         .watchAnimation(.linear(duration: WatchMotion.move), value: exercise)
     }
 
+    /// The set page's top out of a rest before another exercise into that exercise's first set,
+    /// or back: its parts moving to their new places on the swap's curve, the count going as the
+    /// name comes up into its place; with Reduce Motion, the two tops crossfading in place.
+    func nextTurn(isNext: Bool) -> some View {
+        modifier(NextTurn(isNext: isNext))
+    }
+
     /// One of the exercise's parts under its name in a move: leaving bottom first, fading as it
     /// drops, and arriving top first, fading as it rises.
     func watchPart(_ part: SetMotion.Part) -> some View {
@@ -175,6 +182,25 @@ private struct SlotSwap: ViewModifier, Animatable {
         content
             .opacity(shown)
             .offset(y: reduceMotion || !rises ? 0 : (1 - shown) * SetMotion.arriveRise)
+    }
+}
+
+private struct NextTurn: ViewModifier {
+    let isNext: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        Group {
+            if reduceMotion {
+                // One stack, so the going top and the coming one overlap rather than stack.
+                ZStack(alignment: .topLeading) {
+                    content.id(isNext).transition(.opacity)
+                }
+            } else {
+                content
+            }
+        }
+        .watchAnimation(WatchMotion.change, value: isNext)
     }
 }
 
