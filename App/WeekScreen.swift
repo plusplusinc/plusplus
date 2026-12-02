@@ -50,7 +50,6 @@ struct WeekScreen: View {
     /// stack, as on Workouts.
     @State private var pushedEnd: EndChoices?
     @Environment(\.locale) private var locale
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The room above the day toggles, from the title, and below them, to the first card.
     static let daysGap = Spacing.lg
@@ -105,12 +104,13 @@ struct WeekScreen: View {
                         ForEach(WeekPlan.Ordering.allCases, id: \.self, content: orderingRow)
                     }
                     .padding(.top, Spacing.md)
-                    let rows = schedule(byID: byID)
-                    if !rows.isEmpty {
+                    let done = scheduleDone()
+                    let coming = schedule(byID: byID)
+                    if !coming.isEmpty {
                         VStack(alignment: .leading, spacing: Spacing.sm) {
                             PageCaption("Preview")
                                 .padding(.horizontal, Spacing.md)
-                            ScheduleWheel(rows).equatable()
+                            ScheduleWheel(done + coming, resting: done.count).equatable()
                         }
                         .padding(.top, Spacing.lg)
                     }
@@ -181,20 +181,43 @@ struct WeekScreen: View {
         }
     }
 
-    /// The year's schedule under the chosen ordering, as the wheel's rows.
+    /// The schedule under the chosen ordering, as the wheel's rows.
     private func schedule(byID: [Workout.ID: Workout]) -> [ScheduleWheel.Row] {
         let now = session.now()
         return session.schedule().compactMap { coming in
             byID[coming.workoutID].map {
-                ScheduleWheel.Row(
-                    date: coming.date(calendar: calendar, locale: locale),
-                    spokenDate: coming.date(calendar: calendar, locale: locale, wide: true),
+                row(
+                    on: coming.day,
                     workout: namer.listedName(of: $0),
-                    isToday: calendar.isDate(coming.day, inSameDayAs: now),
+                    kind: calendar.isDate(coming.day, inSameDayAs: now) ? .today : .coming,
                 )
             }
         }
     }
+
+    /// The last three workouts finished, from the log whichever ordering is chosen, oldest
+    /// first: the wheel's rows above today.
+    private func scheduleDone() -> [ScheduleWheel.Row] {
+        (session.log?.latest(Self.doneShown) ?? []).map {
+            row(on: $0.startedAt, workout: LogScreen.name(of: $0), kind: .done)
+        }
+    }
+
+    private func row(on day: Date, workout: String, kind: ScheduleWheel.Row.Kind)
+        -> ScheduleWheel.Row
+    {
+        let words = ScheduleDay(day, calendar: calendar, locale: locale)
+        return ScheduleWheel.Row(
+            weekday: words.weekday,
+            monthDay: words.monthDay,
+            spokenDate: words.spoken,
+            workout: workout,
+            kind: kind,
+        )
+    }
+
+    /// How many finished workouts the schedule shows above today.
+    private static let doneShown = 3
 
     /// Loop's or Shuffle's row.
     private func orderingRow(_ ordering: WeekPlan.Ordering) -> some View {

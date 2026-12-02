@@ -173,13 +173,12 @@ public struct WeekPlan: Equatable, Sendable {
         return queued
     }
 
-    /// How far Routine's schedule reaches, in days from today: a year, further than anyone
-    /// scrolls.
-    public static let scheduleReach = 365
+    /// How far Routine's schedule reaches, in days from today: four weeks.
+    public static let scheduleReach = 28
 
     /// The first `count` days of Routine's schedule, its wheel's rows:
     /// `queue(finishes:now:calendar:count:)` before `scheduleReach` days from today, so it
-    /// starts today or later, a missed one up being today's, and ends within the year. A longer
+    /// starts today or later, a missed one up being today's, and ends within four weeks. A longer
     /// count starts with the shorter one's days, Shuffle's later rounds drawn from the stored
     /// seed, so a day reads the same however many are asked for.
     public func schedule(

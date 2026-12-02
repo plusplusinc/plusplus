@@ -115,6 +115,14 @@ struct LogPeriodTests {
         #expect(first.leavingOut(today.id).workoutSessions.isEmpty, "the first ever leaves none")
     }
 
+    @Test("The latest finished come oldest first, no more than asked, fewer when fewer exist")
+    func latest() {
+        let sessions = (0 ..< 5).map { Fixture.workoutSession(daysAgo: $0, []) }
+        let log = WorkoutLog(workoutSessions: sessions)
+        #expect(log.latest(3) == [sessions[2], sessions[1], sessions[0]])
+        #expect(WorkoutLog(workoutSessions: [sessions[0]]).latest(3) == [sessions[0]])
+    }
+
     @Test("The bar's range: one month shortened, a year on each side across one, each day numbered")
     func rangeAcrossMonthsAndYears() throws {
         func range(year: Int, month: Int, day: Int) -> LogPeriod {

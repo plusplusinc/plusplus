@@ -18,21 +18,20 @@ struct RoutineCardsSnapshotTests {
 
     private static let rows: [ScheduleWheel.Row] = {
         let days = [
-            ("Tue 1", "Tuesday, December 1"),
-            ("Thu 3", "Thursday, December 3"),
-            ("Fri 4", "Friday, December 4"),
-            ("Sat 5", "Saturday, December 5"),
-            ("Mon 7", "Monday, December 7"),
-            ("Tue 8", "Tuesday, December 8"),
-            ("Thu 10", "Thursday, December 10"),
+            ("Sat", "Nov 28", "Saturday, November 28"),
+            ("Mon", "Nov 30", "Monday, November 30"),
+            ("Tue", "Dec 1", "Tuesday, December 1"),
+            ("Thu", "Dec 3", "Thursday, December 3"),
+            ("Fri", "Dec 4", "Friday, December 4"),
         ]
-        let names = [kids, foundation, old]
+        let names = [foundation, old, kids, foundation, old]
         return days.indices.map { index in
             .init(
-                date: days[index].0,
-                spokenDate: days[index].1,
-                workout: names[index % names.count],
-                isToday: index == 0,
+                weekday: days[index].0,
+                monthDay: days[index].1,
+                spokenDate: days[index].2,
+                workout: names[index],
+                kind: index < 2 ? .done : index == 2 ? .today : .coming,
             )
         }
     }()
@@ -72,14 +71,14 @@ struct RoutineCardsSnapshotTests {
             VStack(alignment: .leading, spacing: Spacing.sm) {
                 PageCaption("Preview")
                     .padding(.horizontal, Spacing.md)
-                ScheduleWheel(Self.rows, isRowsAlone: true)
+                ScheduleWheel(Self.rows, resting: 2, isRowsAlone: true)
             }
         }
         .padding(Spacing.md)
         .background(Color.pp(.background))
     }
 
-    @Test("Under its caption, the schedule's dates keep one column, today's green")
+    @Test("Under its caption, two lines a day: done dates purple, today's green, names whole")
     func schedule() {
         assertThemedSnapshots(of: page(), width: 390)
     }

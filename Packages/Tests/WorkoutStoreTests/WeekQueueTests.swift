@@ -128,9 +128,8 @@ struct WeekQueueTests {
     func scheduleWindows(ordering: WeekPlan.Ordering) {
         let finishes = [Week.done(Week.push, 23)]
         let plan = Week.plan.choosing(ordering, finishes: finishes)
-        let far = schedule(plan, finishes, on: 24, count: 200)
-        #expect(far.count == 200)
-        for count in [1, 7, 30, 31, 90] {
+        let far = schedule(plan, finishes, on: 24, count: 100)
+        for count in [1, 7, 12, 19] {
             #expect(schedule(plan, finishes, on: 24, count: count) == Array(far.prefix(count)))
         }
     }
@@ -144,11 +143,11 @@ struct WeekQueueTests {
         #expect(missed.allSatisfy { $0.day >= 25 } && off.allSatisfy { $0.day >= 25 })
     }
 
-    @Test("Asked for more than a year holds, the schedule ends a year from today")
+    @Test("Asked for more than four weeks hold, the schedule ends four weeks from today")
     func scheduleReach() {
         let all = schedule(Week.plan, [Week.done(Week.push, 23)], on: 24, count: 1000)
-        // Five days a week for a year.
-        #expect((255 ... 265).contains(all.count))
+        // Five days a week for four weeks.
+        #expect(all.count == 20)
         #expect(all.last.map { $0.day < 24 + WeekPlan.scheduleReach } == true)
     }
 
@@ -175,17 +174,12 @@ struct WeekQueueTests {
             == schedule(back, finishes, on: 24, count: 7))
     }
 
-    @Test("A day reads as its weekday and date, short on the wheel and whole for VoiceOver")
-    func dateNames() throws {
-        let first = try #require(Week.plan.schedule(
-            finishes: [Week.done(Week.push, 23)],
-            now: Week.nov(24),
-            calendar: Week.calendar,
-            count: 1,
-        ).first)
-        #expect(first.date(calendar: Week.calendar, locale: Week.locale) == "Tue 24")
-        #expect(first.date(calendar: Week.calendar, locale: Week.locale, wide: true)
-            == "Tuesday, November 24")
+    @Test("A day reads as its weekday over its month and day, and whole for VoiceOver")
+    func dateNames() {
+        let day = ScheduleDay(Week.nov(24), calendar: Week.calendar, locale: Week.locale)
+        #expect(day.weekday == "Tue")
+        #expect(day.monthDay == "Nov 24")
+        #expect(day.spoken == "Tuesday, November 24")
     }
 
     @Test("With no days chosen or no workouts, nothing is listed")

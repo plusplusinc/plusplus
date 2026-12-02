@@ -229,21 +229,3 @@ extension WeekPlan {
         shuffle = draw.pinning(up, in: order, after: counted(finishes))
     }
 }
-
-extension WeekPlan.Queued {
-    /// The day as Routine's schedule names it, "Tue 1", or `wide`, as VoiceOver hears it,
-    /// "Tuesday, December 1", each in the locale's own order.
-    public func date(
-        calendar: Calendar,
-        locale: Locale = .current,
-        wide: Bool = false,
-    ) -> String {
-        var style = wide
-            ? Date.FormatStyle.dateTime.weekday(.wide).month(.wide).day()
-            : Date.FormatStyle.dateTime.weekday(.abbreviated).day()
-        style.locale = locale
-        style.calendar = calendar
-        style.timeZone = calendar.timeZone
-        return day.formatted(style)
-    }
-}
