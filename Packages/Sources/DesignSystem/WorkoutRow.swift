@@ -12,6 +12,9 @@ import SwiftUI
 public struct WorkoutRow: View {
     private let name: String
     private let shape: Shape?
+    private let lead: String?
+    private let isUp: Bool
+    private let isNameOneLine: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// What the row shows of a workout's shape, as plain words and shares.
@@ -69,9 +72,21 @@ public struct WorkoutRow: View {
     /// The share of the row's width the bar's column takes.
     nonisolated static let barShare: CGFloat = 0.58
 
-    public init(_ name: String, shape: Shape? = nil) {
+    /// A row of `name` and its `shape`. Given a `lead` ("Up next"), it takes the kind's place,
+    /// green while `isUp`. `isNameOneLine` keeps the name to a line, cut with an ellipsis, short
+    /// of the accessibility sizes, so a change in the row's width never rewraps it (Routine's).
+    public init(
+        _ name: String,
+        shape: Shape? = nil,
+        lead: String? = nil,
+        isUp: Bool = false,
+        isNameOneLine: Bool = false,
+    ) {
         self.name = name
         self.shape = shape
+        self.lead = lead
+        self.isUp = isUp
+        self.isNameOneLine = isNameOneLine
     }
 
     public var body: some View {
@@ -96,6 +111,7 @@ public struct WorkoutRow: View {
             .font(.ppWorkoutName)
             .foregroundStyle(.pp(.textPrimary))
             .multilineTextAlignment(.leading)
+            .lineLimit(isNameOneLine && !dynamicTypeSize.isAccessibilitySize ? 1 : nil)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -126,7 +142,14 @@ public struct WorkoutRow: View {
     private func lines(_ shape: Shape) -> some View {
         ShapeLines {
             SegmentedBar(shares: shape.shares, fill: shape.fill)
-            detail(shape.kind)
+            if let lead {
+                Text(lead)
+                    .font(.ppRowDetail)
+                    .foregroundStyle(.pp(isUp ? .accent : .textSecondary))
+                    .lineLimit(1)
+            } else {
+                detail(shape.kind)
+            }
             SegmentWords(shares: shape.shares, fill: shape.fill) {
                 words(shape)
             }
@@ -145,7 +168,11 @@ public struct WorkoutRow: View {
             Text(AttributedString.monoNumbers(shape.length, font: .ppWorkoutLengthNumber))
                 .font(.ppWorkoutLength)
                 .foregroundStyle(.pp(.textPrimary))
-            Text(shape.kind)
+            if let lead {
+                Text(lead).foregroundStyle(.pp(isUp ? .accent : .textSecondary))
+            } else {
+                Text(shape.kind)
+            }
             Text(shape.equipment.isEmpty ? "No equipment" : shape.equipment.joined(separator: ", "))
         }
         .font(.ppRowDetail)

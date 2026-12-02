@@ -12,10 +12,9 @@ import WorkoutStore
 /// tick, the first and last circles on the cards' outer edges. Then the workouts, one row a
 /// workout
 /// (`OrderRow`), and "Add workout" last in it, its + in the grips' place and its words lined up
-/// with the names: a grip at the card's content edge, the name, under it the length and the
-/// exercises, stretches left out unless they are most of them (`namedOnLine`), and a chevron at
-/// the trailing content edge. The
-/// next one's line leads with green words while it is up ("Up today", "Up next"; VoiceOver
+/// with the names: a grip at the card's content edge, then the workout as a Workouts row draws
+/// it, its name on one line, its bars scaled to the longest workout in the order. The next
+/// one's words take its kind's place, green while it is up ("Up today", "Up next"; VoiceOver
 /// hears "Up next, since Tuesday"), gray before ("Up Thursday"). A row tapped pushes its
 /// workout on the workout screen, back returning here, as a Workouts row does there. While
 /// Shuffle is on, the order does nothing, so the grips go, their room closing, and a hold moves
@@ -27,13 +26,7 @@ import WorkoutStore
 /// which adds a new workout to the end and pushes it to be built (`startNewInWeek()`), then the
 /// saved workouts not in the order, a tap adding one to the end. Under it, the order: the
 /// system's switch, "Shuffle" (`WeekPlan.Ordering`), off until turned on, and under it what
-/// Shuffle does, the same line either way (`OrderingSwitch`). Under it,
-/// `Spacing.lg` below, on the page's ground, "Preview" (`PageCaption`) on the cards' content
-/// line, and under it the chosen option's schedule on the system's wheel (`ScheduleWheel`): a
-/// row a day you train from today on for a year (`WeekPlan.schedule`), "Tue 1", then the
-/// workout, resting on the first. Choosing the other option, a day, the order, or a finish
-/// changes what the rows say at once, where the wheel rests. With no days chosen or no workouts
-/// there is no schedule, and neither caption nor wheel.
+/// Shuffle does, the same line either way (`OrderingSwitch`).
 struct WeekScreen: View {
     @Bindable var session: AppSession
     let namer: WorkoutNamer
@@ -64,6 +57,8 @@ struct WeekScreen: View {
         let ordered = session.weekPlan.order.compactMap { byID[$0] }
         let upNext = session.upNext
         let addable = session.recent.filter { !session.weekPlan.order.contains($0.id) }
+        // As on Workouts: the longest row shown sets the bars' scale.
+        let fullBar = WorkoutSummary.fullBarMinutes(among: ordered.compactMap(\.summary))
         return NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -102,23 +97,13 @@ struct WeekScreen: View {
                             isMovable: session.weekPlan.ordering == .loop,
                             onMove: reorder,
                             row: { workout in
-                                orderRow(workout, in: ordered, upNext: upNext)
+                                orderRow(workout, in: ordered, upNext: upNext, fullBar: fullBar)
                             },
                         )
                         addRow
                     }
                     orderingSwitch
                         .padding(.top, Spacing.lg)
-                    let done = scheduleDone()
-                    let coming = schedule(byID: byID)
-                    if !coming.isEmpty {
-                        VStack(alignment: .leading, spacing: Spacing.sm) {
-                            PageCaption("Preview")
-                                .padding(.horizontal, Spacing.md)
-                            ScheduleWheel(done + coming, resting: done.count).equatable()
-                        }
-                        .padding(.top, Spacing.lg)
-                    }
                     Color.clear.frame(height: Spacing.xl)
                 }
                 .padding(.horizontal, Spacing.md)
@@ -186,44 +171,6 @@ struct WeekScreen: View {
         }
     }
 
-    /// The schedule under the chosen ordering, as the wheel's rows.
-    private func schedule(byID: [Workout.ID: Workout]) -> [ScheduleWheel.Row] {
-        let now = session.now()
-        return session.schedule().compactMap { coming in
-            byID[coming.workoutID].map {
-                row(
-                    on: coming.day,
-                    workout: namer.listedName(of: $0),
-                    kind: calendar.isDate(coming.day, inSameDayAs: now) ? .today : .coming,
-                )
-            }
-        }
-    }
-
-    /// The last three workouts finished, from the log whichever ordering is chosen, oldest
-    /// first: the wheel's rows above today.
-    private func scheduleDone() -> [ScheduleWheel.Row] {
-        (session.log?.latest(Self.doneShown) ?? []).map {
-            row(on: $0.startedAt, workout: LogScreen.name(of: $0), kind: .done)
-        }
-    }
-
-    private func row(on day: Date, workout: String, kind: ScheduleWheel.Row.Kind)
-        -> ScheduleWheel.Row
-    {
-        let words = ScheduleDay(day, calendar: calendar, locale: locale)
-        return ScheduleWheel.Row(
-            weekday: words.weekday,
-            monthDay: words.monthDay,
-            spokenDate: words.spoken,
-            workout: workout,
-            kind: kind,
-        )
-    }
-
-    /// How many finished workouts the schedule shows above today.
-    private static let doneShown = 3
-
     private var orderingSwitch: some View {
         OrderingSwitch(chosen: Binding(
             get: { session.weekPlan.ordering },
@@ -235,11 +182,17 @@ struct WeekScreen: View {
     /// Remove, outermost, as the workout screen's swipe is, so the stack's hold goes outside it.
     /// The tap sits inside the swipe and the hold, as an exercise row's does: the hold's UIKit
     /// press, once it begins, cancels the tap, and a swipe is a drag, which a tap never takes.
-    private func orderRow(_ workout: Workout, in ordered: [Workout], upNext: UpNext?) -> some View {
+    private func orderRow(
+        _ workout: Workout,
+        in ordered: [Workout],
+        upNext: UpNext?,
+        fullBar: Int,
+    ) -> some View {
         let ids = ordered.map(\.id)
         let place = ids.firstIndex(of: workout.id) ?? 0
         let next = upNext?.workoutID == workout.id ? upNext : nil
         let isMovable = session.weekPlan.ordering == .loop
+        let summary = workout.summary
         return OrderRow(
             place: place + 1,
             title: namer.listedName(of: workout),
@@ -247,9 +200,8 @@ struct WeekScreen: View {
             lead: next?.line(now: session.now(), calendar: calendar, short: true),
             spokenLead: next?.line(now: session.now(), calendar: calendar),
             isUp: next?.isUp == true,
-            length: workout.summary.map { "\($0.minutes) min" },
-            exercises: workout.exercises.map(\.exercise.name),
-            named: workout.exercises.map(\.exercise).namedOnLine.map(\.name),
+            shape: summary.map { WorkoutRow.Shape($0, fill: $0.fill(of: fullBar)) },
+            spokenShape: summary?.spoken ?? "",
         )
         .onTapGesture { open(workout.id) }
         .accessibilityAddTraits(.isButton)

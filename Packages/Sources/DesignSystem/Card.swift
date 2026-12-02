@@ -54,7 +54,7 @@ public struct SpokenHeader: View {
     VStack(spacing: Spacing.md) {
         Card("Workouts") {
             ForEach(["Push", "Pull", "Legs"], id: \.self) { name in
-                OrderRow(place: 1, title: name, length: "45 min", exercises: ["Bench press"])
+                OrderRow(place: 1, title: name)
             }
         }
         Card("Order") {
