@@ -24,9 +24,9 @@ import WorkoutStore
 /// workout stays in Workouts. "Add workout", always there, opens a sheet: "Create workout" first,
 /// which adds a new workout to the end and pushes it to be built (`startNewInWeek()`), then the
 /// saved workouts not in the order, a tap adding one to the end. Under it, the order: the
-/// system's segmented control, "Loop" or "Shuffle" (`WeekPlan.Ordering`), Loop until Shuffle is
-/// chosen, and under it the chosen one's line, "Repeats the workouts in order" or "Picks the
-/// next workout automatically". Under it,
+/// system's switch, "Shuffle" (`WeekPlan.Ordering`), off until turned on, and under it what the
+/// order does, "Repeats the workouts in order" while off, "Picks the next workout
+/// automatically" while on. Under it,
 /// `Spacing.lg` below, on the page's ground, "Preview" (`PageCaption`) on the cards' content
 /// line, and under it the chosen option's schedule on the system's wheel (`ScheduleWheel`): a
 /// row a day you train from today on for a year (`WeekPlan.schedule`), "Tue 1", then the
@@ -372,29 +372,4 @@ private struct AddToWeekSheet: View {
         namer: .muscleGroupsOnly,
         finishBeats: .constant(FinishBeats()),
     )
-}
-
-/// Loop or Shuffle on the system's segmented control, as Log's tabs, so the two read as one
-/// choice and a tap on the chosen one is plainly nothing; under it, the chosen one's line.
-private struct OrderingSwitch: View {
-    @Binding var chosen: WeekPlan.Ordering
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.sm) {
-            Picker("Order", selection: $chosen) {
-                Text("Loop").tag(WeekPlan.Ordering.loop)
-                Text("Shuffle").tag(WeekPlan.Ordering.shuffle)
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("week.order")
-            Text(
-                chosen == .loop
-                    ? "Repeats the workouts in order"
-                    : "Picks the next workout automatically",
-            )
-            .font(.ppRowDetail)
-            .foregroundStyle(.pp(.textSecondary))
-            .padding(.horizontal, Spacing.md)
-        }
-    }
 }
