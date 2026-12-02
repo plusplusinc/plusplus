@@ -309,6 +309,23 @@ public struct UpNext: Equatable, Sendable {
         return "Up next, since \(since)"
     }
 
+    /// What a workout's row says of a day it comes up on, from today: "Up today", "Up
+    /// Thursday" within the week, past it "Up Dec 15".
+    public static func coming(
+        on day: Date,
+        now: Date,
+        calendar: Calendar,
+        locale: Locale = .current,
+    ) -> String {
+        let today = calendar.startOfDay(for: now)
+        let start = calendar.startOfDay(for: day)
+        if start == today {
+            return "Up today"
+        }
+        let days = calendar.dateComponents([.day], from: today, to: start).day ?? 0
+        return "Up \(Self.day(start, calendar: calendar, locale: locale, wide: days < 7))"
+    }
+
     /// "Tuesday", or with `wide` false, "Nov 17".
     static func day(_ day: Date, calendar: Calendar, locale: Locale, wide: Bool) -> String {
         var style = wide

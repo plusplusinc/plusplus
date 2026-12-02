@@ -83,6 +83,15 @@ extension AppSession {
         )
     }
 
+    /// Each workout in the schedule, by the first day it comes up on.
+    public func nextDays() -> [Workout.ID: Date] {
+        var days: [Workout.ID: Date] = [:]
+        for queued in schedule() where days[queued.workoutID] == nil {
+            days[queued.workoutID] = queued.day
+        }
+        return days
+    }
+
     /// The workout next in the week's order, and whether it is up today, from the finished
     /// workouts in the log; nil until the log is read, and with no workout in the order.
     public var upNext: UpNext? {

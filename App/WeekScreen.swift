@@ -55,7 +55,7 @@ struct WeekScreen: View {
             uniquingKeysWith: { first, _ in first },
         )
         let ordered = session.weekPlan.order.compactMap { byID[$0] }
-        let upNext = session.upNext
+        let next = WorkoutNext(session, calendar: calendar)
         let addable = session.recent.filter { !session.weekPlan.order.contains($0.id) }
         // As on Workouts: the longest row shown sets the bars' scale.
         let fullBar = WorkoutSummary.fullBarMinutes(among: ordered.compactMap(\.summary))
@@ -97,7 +97,7 @@ struct WeekScreen: View {
                             isMovable: session.weekPlan.ordering == .loop,
                             onMove: reorder,
                             row: { workout in
-                                orderRow(workout, in: ordered, upNext: upNext, fullBar: fullBar)
+                                orderRow(workout, in: ordered, next: next, fullBar: fullBar)
                             },
                         )
                         addRow
@@ -185,21 +185,20 @@ struct WeekScreen: View {
     private func orderRow(
         _ workout: Workout,
         in ordered: [Workout],
-        upNext: UpNext?,
+        next: WorkoutNext,
         fullBar: Int,
     ) -> some View {
         let ids = ordered.map(\.id)
         let place = ids.firstIndex(of: workout.id) ?? 0
-        let next = upNext?.workoutID == workout.id ? upNext : nil
+        let line = next.line(of: workout.id)
         let isMovable = session.weekPlan.ordering == .loop
         let summary = workout.summary
         return OrderRow(
             place: place + 1,
             title: namer.listedName(of: workout),
             isMovable: isMovable,
-            lead: next?.line(now: session.now(), calendar: calendar, short: true),
-            spokenLead: next?.line(now: session.now(), calendar: calendar),
-            isUp: next?.isUp == true,
+            next: line?.next,
+            spokenNext: line?.spoken,
             shape: summary.map { WorkoutRow.Shape($0, fill: $0.fill(of: fullBar)) },
             spokenShape: summary?.spoken ?? "",
         )

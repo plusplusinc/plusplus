@@ -2,22 +2,21 @@ import SwiftUI
 
 /// A row of an order a hold rearranges (`ReorderStack`), such as Routine's workouts: drawn as a
 /// Workouts row (`WorkoutRow`), its name kept to one line, with a six-dot grip (`DotGrip`) at its
-/// leading edge, as the sign that it moves, then `Spacing.md` before the name. Given a `lead`
-/// ("Up next"), it takes the kind's place, green while `isUp`. Not `isMovable` (Routine's while
+/// leading edge, as the sign that it moves, then `Spacing.md` before the name, and when it is
+/// `next` on the row's last line. Not `isMovable` (Routine's while
 /// Shuffle is on), there is no grip: it fades as its room closes, the row sliding to the leading
 /// edge, and back; with Reduce Motion, at once. Its name is one line, so the slide can cut or
 /// uncut it but never rewraps it. The line under it, as the app's lists draw it, is left off its
 /// held card.
 ///
-/// VoiceOver reads it as one element: its place, while it moves, and name, then `spokenLead` or
-/// the lead, and `spokenShape`.
+/// VoiceOver reads it as one element: its place, while it moves, and name, then `spokenNext` or
+/// `next`'s words, and `spokenShape`.
 public struct OrderRow: View {
     private let place: Int
     private let title: String
     private let isMovable: Bool
-    private let lead: String?
-    private let spokenLead: String?
-    private let isUp: Bool
+    private let next: WorkoutRow.Next?
+    private let spokenNext: String?
     private let shape: WorkoutRow.Shape?
     private let spokenShape: String
     @Environment(\.isOnCard) private var isOnCard
@@ -27,18 +26,16 @@ public struct OrderRow: View {
         place: Int,
         title: String,
         isMovable: Bool = true,
-        lead: String? = nil,
-        spokenLead: String? = nil,
-        isUp: Bool = false,
+        next: WorkoutRow.Next? = nil,
+        spokenNext: String? = nil,
         shape: WorkoutRow.Shape? = nil,
         spokenShape: String = "",
     ) {
         self.place = place
         self.title = title
         self.isMovable = isMovable
-        self.lead = lead
-        self.spokenLead = spokenLead
-        self.isUp = isUp
+        self.next = next
+        self.spokenNext = spokenNext
         self.shape = shape
         self.spokenShape = spokenShape
     }
@@ -49,7 +46,7 @@ public struct OrderRow: View {
                 GripPlace { DotGrip() }
                     .transition(.opacity)
             }
-            WorkoutRow(title, shape: shape, lead: lead, isUp: isUp, isNameOneLine: true)
+            WorkoutRow(title, shape: shape, next: next, isNameOneLine: true)
         }
         .animation(reduceMotion ? nil : .snappy, value: isMovable)
         .overlay(alignment: .bottom) { RowLine().opacity(isOnCard ? 0 : 1) }
@@ -60,7 +57,7 @@ public struct OrderRow: View {
     }
 
     private var spoken: String {
-        [spokenLead ?? lead, spokenShape.isEmpty ? nil : spokenShape].compactMap(\.self)
+        [spokenNext ?? next?.words, spokenShape.isEmpty ? nil : spokenShape].compactMap(\.self)
             .joined(separator: ", ")
     }
 }
@@ -88,19 +85,24 @@ public struct GripPlace<Mark: View>: View {
     struct Item: Identifiable {
         let id: Int
         let title: String
-        var lead: String?
+        let next: WorkoutRow.Next
         let shape: WorkoutRow.Shape
     }
     let items = [
-        Item(id: 1, title: "Don\u{2019}t feel like an old man yet", shape: WorkoutRow.Shape(
-            length: "35 min",
-            kind: "Strength",
-            equipment: ["Kettlebell", "Bench"],
-            segments: [("Legs", 0.5), ("Chest", 0.3)],
-            more: [0.2],
-            fill: 1,
-        )),
-        Item(id: 2, title: "Pull", lead: "Up next", shape: WorkoutRow.Shape(
+        Item(
+            id: 1,
+            title: "Don\u{2019}t feel like an old man yet",
+            next: .coming("Up Thursday"),
+            shape: WorkoutRow.Shape(
+                length: "35 min",
+                kind: "Strength",
+                equipment: ["Kettlebell", "Bench"],
+                segments: [("Legs", 0.5), ("Chest", 0.3)],
+                more: [0.2],
+                fill: 1,
+            ),
+        ),
+        Item(id: 2, title: "Pull", next: .up("Up today"), shape: WorkoutRow.Shape(
             length: "20 min",
             kind: "Strength",
             equipment: ["Pull-up bar"],
@@ -112,8 +114,7 @@ public struct GripPlace<Mark: View>: View {
         OrderRow(
             place: item.id,
             title: item.title,
-            lead: item.lead,
-            isUp: item.lead != nil,
+            next: item.next,
             shape: item.shape,
         )
     })

@@ -6,14 +6,14 @@ import SwiftUI
 /// just after the word before when the segment is short; the kind trails level with the bar
 /// and the equipment level with the words, as many pieces as fit and "+N" for the rest. With no
 /// shape, the name alone. At the accessibility sizes, one column: the name, the bar across the
-/// width, the words wrapping, then the length, kind, and every piece of equipment.
+/// width, the words wrapping, then the length, kind, and every piece of equipment. Last, given
+/// one, a line of its own at the leading edge saying when the workout is next (`Next`).
 ///
 /// VoiceOver reads it as one element, by the name; the caller gives the rest as its value.
 public struct WorkoutRow: View {
     private let name: String
     private let shape: Shape?
-    private let lead: String?
-    private let isUp: Bool
+    private let next: Next?
     private let isNameOneLine: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -72,20 +72,43 @@ public struct WorkoutRow: View {
     /// The share of the row's width the bar's column takes.
     nonisolated static let barShare: CGFloat = 0.58
 
-    /// A row of `name` and its `shape`. Given a `lead` ("Up next"), it takes the kind's place,
-    /// green while `isUp`. `isNameOneLine` keeps the name to a line, cut with an ellipsis, short
-    /// of the accessibility sizes, so a change in the row's width never rewraps it (Routine's).
+    /// When a workout comes up next, on its own line under the rest, at its leading edge.
+    public enum Next: Equatable, Sendable {
+        /// Up now, in green: "Up today", "Up next".
+        case up(String)
+        /// A day to come, in gray: "Up Thursday", "Up Dec 15".
+        case coming(String)
+        /// In no routine's schedule, a step quieter.
+        case notScheduled
+
+        var words: String {
+            switch self {
+            case let .up(words), let .coming(words): words
+            case .notScheduled: "Not scheduled"
+            }
+        }
+
+        var color: ColorToken {
+            switch self {
+            case .up: .accent
+            case .coming: .textSecondary
+            case .notScheduled: .textTertiary
+            }
+        }
+    }
+
+    /// A row of `name` and its `shape`, and under it, given one, when it is `next`.
+    /// `isNameOneLine` keeps the name to a line, cut with an ellipsis, short of the accessibility
+    /// sizes, so a change in the row's width never rewraps it (Routine's).
     public init(
         _ name: String,
         shape: Shape? = nil,
-        lead: String? = nil,
-        isUp: Bool = false,
+        next: Next? = nil,
         isNameOneLine: Bool = false,
     ) {
         self.name = name
         self.shape = shape
-        self.lead = lead
-        self.isUp = isUp
+        self.next = next
         self.isNameOneLine = isNameOneLine
     }
 
@@ -100,6 +123,12 @@ public struct WorkoutRow: View {
                     shape.map { lengthText($0.length) }
                 }
                 shape.map(lines)
+            }
+            next.map { next in
+                Text(next.words)
+                    .font(.ppRowDetail)
+                    .foregroundStyle(.pp(next.color))
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
             }
         }
         .padding(.vertical, Spacing.md)
@@ -142,14 +171,7 @@ public struct WorkoutRow: View {
     private func lines(_ shape: Shape) -> some View {
         ShapeLines {
             SegmentedBar(shares: shape.shares, fill: shape.fill)
-            if let lead {
-                Text(lead)
-                    .font(.ppRowDetail)
-                    .foregroundStyle(.pp(isUp ? .accent : .textSecondary))
-                    .lineLimit(1)
-            } else {
-                detail(shape.kind)
-            }
+            detail(shape.kind)
             SegmentWords(shares: shape.shares, fill: shape.fill) {
                 words(shape)
             }
@@ -168,11 +190,7 @@ public struct WorkoutRow: View {
             Text(AttributedString.monoNumbers(shape.length, font: .ppWorkoutLengthNumber))
                 .font(.ppWorkoutLength)
                 .foregroundStyle(.pp(.textPrimary))
-            if let lead {
-                Text(lead).foregroundStyle(.pp(isUp ? .accent : .textSecondary))
-            } else {
-                Text(shape.kind)
-            }
+            Text(shape.kind)
             Text(shape.equipment.isEmpty ? "No equipment" : shape.equipment.joined(separator: ", "))
         }
         .font(.ppRowDetail)
