@@ -253,9 +253,9 @@ extension LiveWorkout {
         state.bars = bars(of: rest.next.row, upTo: nil)
         state.isResting = true
         state.nextOnceUp = state.next
-        // Between a superset's rounds too, as on the Watch: titled by the exercise, the card read
-        // as if that exercise had just been done.
-        state.isRestBeforeExercise = rest.next.row != rest.after.row
+        // Between a superset's rounds too: titled by the exercise, the card read as if that
+        // exercise had just been done.
+        state.isRestBeforeExercise = rest.leadsToAnotherExercise
         state.next = state.isRestBeforeExercise
             ? .named(state.line, detail: state.figuresText)
             : .named(state.figuresText)

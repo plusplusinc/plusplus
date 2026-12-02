@@ -52,7 +52,7 @@ public struct WatchFace: Equatable, Sendable {
     /// run ("Set ") is heard by VoiceOver and not shown: beside the bars the bare numbers say
     /// enough, without them they say too little. A run that fits or goes (" · 2 × 12") shows
     /// only where the whole caption fits on one line (`fittedRuns`); VoiceOver hears it always.
-    public struct CaptionRun: Equatable, Sendable {
+    public struct CaptionRun: Hashable, Sendable {
         public var text: String
         public var bar: Bar?
         public var isSpokenOnly: Bool
@@ -184,9 +184,9 @@ extension LiveWorkout {
             let middle = WatchFace.Middle.count(label: String(localized: "Rest"), time: time)
             // Between two exercises the page leaves the one finished at the log, as the phone's
             // current exercise does, and rests on the next.
-            let face = rest.next.row == rest.after.row
-                ? doneFace(after: rest.after, locale: locale, middle: middle, key: key)
-                : nextFace(rest.next, locale: locale, middle: middle, key: key)
+            let face = rest.leadsToAnotherExercise
+                ? nextFace(rest.next, locale: locale, middle: middle, key: key)
+                : doneFace(after: rest.after, locale: locale, middle: middle, key: key)
             return face.counting(left)
         case .allLogged:
             return allLoggedFace(at: now, locale: locale)
@@ -256,9 +256,10 @@ extension LiveWorkout {
         face.isNext = true
         face.dot = .quiet
         face.bars = bars(of: next.row, upTo: nil)
-        let plan = row(of: next)?.compactPlan(locale: locale) ?? ""
         face.captionRuns = place(of: next, as: nil, locale: locale)
-            + [.init(" · " + plan, fitsOrGoes: true)]
+        if let plan = row(of: next)?.compactPlan(locale: locale) {
+            face.captionRuns.append(.init(" · " + plan, fitsOrGoes: true))
+        }
         return face
     }
 

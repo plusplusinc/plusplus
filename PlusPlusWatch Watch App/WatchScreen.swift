@@ -39,6 +39,12 @@ enum WatchPage {
     /// row (`clockRoom`), to start under the clock's digits.
     static let underClock: CGFloat = 10
 
+    /// From the screen's top to a page's first line: under the clock where the clock comes down
+    /// to its row (`clockRoom`).
+    static func firstLineTop(clockRoom: CGFloat) -> CGFloat {
+        topInset + (clockRoom > 0 ? underClock : 0)
+    }
+
     /// Between a line beside the clock and the first line under it (`WatchScreen`): 5, which
     /// sets a caption's baseline on the clock's, within a point, on the 40 mm and the 46 mm.
     static let besideClockGap: CGFloat = 5
@@ -156,10 +162,10 @@ private struct ScreenCorners: ViewModifier {
 /// than cross the clock. `besideClock` sits on the clock's row, left of it, just over the top
 /// group's first line: outside the clip, and taking none of the page's room.
 struct WatchScreen<Top: View, Middle: View, Keys: View, BesideClock: View>: View {
-    var clipsUnderClock = false
+    let clipsUnderClock: Bool
     /// The least room between the middle and the keys; with room to spare the middle is
     /// centered all the same.
-    var keyGap = WatchPage.leastGap
+    let keyGap: CGFloat
     @ViewBuilder let top: Top
     @ViewBuilder let middle: Middle
     @ViewBuilder let keys: Keys
@@ -182,27 +188,14 @@ struct WatchScreen<Top: View, Middle: View, Keys: View, BesideClock: View>: View
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .modifier(ClippedUnderClock(isOn: clipsUnderClock))
             .overlay(alignment: .topLeading) {
-                besideClock
-                    .padding(.leading, WatchPage.sideInset)
-                    .frame(
-                        height: firstLineTop - WatchPage.besideClockGap,
-                        alignment: .bottomLeading,
-                    )
+                BesideClockRow { besideClock }
             }
         }
-    }
-
-    @Environment(\.watchCornerRadius) private var radius
-
-    /// Where the top group's first line starts: under the clock where the clock comes down to
-    /// its row (`underClock()`).
-    private var firstLineTop: CGFloat {
-        WatchPage.topInset
-            + (WatchPage.clockRoom(cornerRadius: radius) > 0 ? WatchPage.underClock : 0)
     }
 }
 
 extension WatchScreen where BesideClock == EmptyView {
+    /// A page with nothing beside the clock: every page's defaults are here.
     init(
         clipsUnderClock: Bool = false,
         keyGap: CGFloat = WatchPage.leastGap,
@@ -221,6 +214,22 @@ extension WatchScreen where BesideClock == EmptyView {
     }
 }
 
+/// What sits on the clock's row, left of it: its foot `WatchPage.besideClockGap` over the
+/// page's first line.
+private struct BesideClockRow<Content: View>: View {
+    @ViewBuilder let content: Content
+    @Environment(\.watchClockRoom) private var room
+
+    var body: some View {
+        content
+            .padding(.leading, WatchPage.sideInset)
+            .frame(
+                height: WatchPage.firstLineTop(clockRoom: room) - WatchPage.besideClockGap,
+                alignment: .bottomLeading,
+            )
+    }
+}
+
 /// Where the clock comes down to a page's first row, the page cut off above the line its
 /// first line starts on under the clock (`WatchPage.underClock`).
 private struct ClippedUnderClock: ViewModifier {
@@ -230,7 +239,7 @@ private struct ClippedUnderClock: ViewModifier {
     func body(content: Content) -> some View {
         if isOn, room > 0 {
             content.mask(alignment: .top) {
-                Rectangle().padding(.top, WatchPage.topInset + WatchPage.underClock)
+                Rectangle().padding(.top, WatchPage.firstLineTop(clockRoom: room))
             }
         } else {
             content

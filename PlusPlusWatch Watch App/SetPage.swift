@@ -25,6 +25,8 @@ struct SetPage: View {
     var heartRate = HeartRate.Shown.noReading
     let tap: (SetPageTap) -> Void
     @State private var fit = CaptionFit()
+    /// The caption whose whole width `fit.whole` holds.
+    @State private var wholeMeasured: [WatchFace.CaptionRun] = []
     /// Whether the count shows its word over it (`CountLabeled`), the line the heart rate under
     /// the caption goes on.
     @State private var countLabeled = false
@@ -63,13 +65,17 @@ struct SetPage: View {
 
     /// "next", over the name beside the clock, through the rest before the exercise: there, so
     /// the name and its gray dot sit where they will when its set is up, and as the rest ends
-    /// "next" fades as the dot turns green, nothing moving. It arrives with the bars.
+    /// "next" fades as the dot turns green, nothing moving. It arrives with the bars. Its row
+    /// holds one line, the word shrinking at the largest text sizes rather than rising into the
+    /// screen's corner; VoiceOver hears it with the name (`header`).
     private var next: some View {
         Text("next")
             .ppWatchFont(.caption)
             .foregroundStyle(Color.pp(.textSecondary))
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
             .opacity(face.isNext ? 1 : 0)
-            .accessibilityHidden(!face.isNext)
+            .accessibilityHidden(true)
             .watchAnimation(WatchMotion.change, value: face.isNext)
             .watchPart(.progress)
     }
@@ -98,12 +104,11 @@ struct SetPage: View {
 
     /// The caption and the heart rate measured, hidden, at the caption's width: the room across,
     /// the whole caption's width on one line, the caption as shown's size on one line, the heart
-    /// rate's width, and the caption's height with the
-    /// heart rate's room after its last line, beside the caption's own height (`CaptionFit`):
-    /// as it shows, the number or the outline alone.
-    /// Those at one line apart from those at the caption's width: a `ZStack` gives its flexible
-    /// views the room of its widest, so a caption wider than its line, measured beside them,
-    /// widened the room and the wrapped heights to its own width.
+    /// rate's width, and the caption's height with the heart rate's room after its last line,
+    /// beside the caption's own height (`CaptionFit`): as it shows, the number or the outline
+    /// alone. Those on one line are measured apart from those at the caption's width: a `ZStack`
+    /// gives its flexible views the room of its widest, so a caption wider than its line,
+    /// measured beside them, widened the room and the wrapped heights to its own width.
     private var lastLineMeasure: some View {
         Color.clear
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { fit.room = $0 }
@@ -116,8 +121,16 @@ struct SetPage: View {
 
     private var oneLineMeasure: some View {
         ZStack(alignment: .topLeading) {
-            Self.text(of: face.shownRuns).fixedSize()
-                .onGeometryChange(for: CGFloat.self, of: \.size.width) { fit.whole = $0 }
+            if face.captionRuns.contains(where: \.fitsOrGoes) {
+                let whole = face.shownRuns
+                Self.text(of: whole).fixedSize()
+                    .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
+                        fit.whole = width
+                        wholeMeasured = whole
+                    }
+                    // New for each caption, so its first measure says which caption it is.
+                    .id(whole)
+            }
             captionText.fixedSize()
                 .onGeometryChange(for: CGSize.self, of: \.size) { fit.oneLine = $0 }
             captionText.tracking(CaptionFit.closeTracking).fixedSize()
@@ -159,9 +172,10 @@ struct SetPage: View {
     }
 
     /// The caption as it shows: the place alone where the place and the plan don't fit on one
-    /// line (`CaptionFit.wholeFits`).
+    /// line (`CaptionFit.wholeFits`), and until this caption's whole width is measured, which
+    /// comes a frame after it first lays out: with an earlier caption's width, it wrapped.
     private var shownRuns: [WatchFace.CaptionRun] {
-        face.fittedRuns(wholeFits: fit.wholeFits)
+        face.fittedRuns(wholeFits: wholeMeasured == face.shownRuns && fit.wholeFits)
     }
 
     private var captionText: Text {
@@ -219,6 +233,10 @@ struct SetPage: View {
         #endif
         return ExerciseHeader(name: name, dotColor: dotColor)
             .watchAnimation(WatchMotion.change, value: face.dot)
+            // "next" with the name, as it reads over it beside the clock (`next`).
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(face
+                .isNext ? Text("next") + Text(verbatim: ", " + name) : Text(name))
     }
 
     private var dotColor: Color {
