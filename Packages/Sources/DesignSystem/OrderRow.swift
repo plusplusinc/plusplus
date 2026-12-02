@@ -7,7 +7,9 @@ import SwiftUI
 /// Shuffle is on), there is no grip: it fades as its room closes, the row sliding to the leading
 /// edge, and back; with Reduce Motion, at once. Its name is one line, so the slide can cut or
 /// uncut it but never rewraps it. The line under it, as the app's lists draw it, is left off its
-/// held card.
+/// held card. It sits on a card's own fill (`well`), so a row swiped aside covers what its swipe
+/// action draws behind it, as a Workouts row's platter does; on its held card it has none, and
+/// the card's raised fill shows.
 ///
 /// VoiceOver reads it as one element: its place, while it moves, and name, then `spokenNext` or
 /// `next`'s words, and `spokenShape`.
@@ -50,6 +52,7 @@ public struct OrderRow: View {
         }
         .animation(reduceMotion ? nil : .snappy, value: isMovable)
         .overlay(alignment: .bottom) { RowLine().opacity(isOnCard ? 0 : 1) }
+        .background(isOnCard ? Color.clear : Color.pp(.well))
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isMovable ? "\(place), \(title)" : title)
@@ -110,14 +113,16 @@ public struct GripPlace<Mark: View>: View {
             fill: 0.6,
         )),
     ]
-    return ReorderStack(items, onMove: { _ in }, row: { item in
-        OrderRow(
-            place: item.id,
-            title: item.title,
-            next: item.next,
-            shape: item.shape,
-        )
-    })
+    return Card("Workouts") {
+        ReorderStack(items, onMove: { _ in }, row: { item in
+            OrderRow(
+                place: item.id,
+                title: item.title,
+                next: item.next,
+                shape: item.shape,
+            )
+        })
+    }
     .padding(.horizontal, Spacing.md)
     .frame(maxHeight: .infinity, alignment: .top)
     .background(Color.pp(.background))

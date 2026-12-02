@@ -176,26 +176,7 @@ struct WorkoutsScreen: View {
                 },
             )
             .sheet(item: $choosing) { sheet in
-                switch sheet {
-                case .muscle:
-                    ChipSheet(
-                        title: "Muscle",
-                        items: MuscleGroup.allCases,
-                        chosen: announcedFilter.muscleGroups,
-                        name: \.name,
-                        onDone: { choosing = nil },
-                    )
-                case .equipment:
-                    ChipSheet(
-                        title: "Equipment",
-                        items: EquipmentChoice.allCases,
-                        chosen: announcedFilter.equipment,
-                        name: \.name,
-                        onDone: { choosing = nil },
-                    )
-                case .length:
-                    lengthSheet
-                }
+                WorkoutsFilterSheet(sheet: sheet, filter: announcedFilter) { choosing = nil }
             }
         }
         // Outside the stack, as the picker's: centered, with the system's colors.
@@ -226,29 +207,6 @@ struct WorkoutsScreen: View {
             let count = shown.count { changed.passes($0.summary) }
             AccessibilityNotification.Announcement(WorkoutFilter.countText(count)).post()
         }
-    }
-
-    /// The Length sheet over the filter's range: a preset sets both ends, the lit one turns the
-    /// filter off, and each wheel moves its end, carrying the other past a crossing.
-    private var lengthSheet: some View {
-        let length = announcedFilter.length
-        let presets = LengthRange.Preset.allCases
-        return LengthSheet(
-            presets: presets.map(\.range.label),
-            spokenPresets: presets.map(\.range.spoken),
-            lit: filter.length.preset.flatMap { presets.firstIndex(of: $0) },
-            lower: filter.length.lower,
-            upper: filter.length.upper,
-            lowerValues: LengthRange.lowerValues,
-            upperValues: LengthRange.upperValues,
-            onPreset: { index in
-                let range = presets[index].range
-                length.wrappedValue = filter.length == range ? .full : range
-            },
-            onLower: { length.wrappedValue.setLower($0) },
-            onUpper: { length.wrappedValue.setUpper($0) },
-            onDone: { choosing = nil },
-        )
     }
 
     /// "Also needs" and a button, "+ Bench", that adds the piece to the Equipment filter, through
