@@ -125,7 +125,6 @@ struct WorkoutsScreen: View {
             .scrollPosition($scrollPosition)
             // One row open at a time, closed by a scroll or a tap anywhere else.
             .swipeActionsContainer()
-            .accessibilityHidden(session.isDrawerOpen)
             .background { Color.pp(.background).ignoresSafeArea() }
             .onAppear(perform: takeOrder)
             .onDisappear(perform: takeOrder)

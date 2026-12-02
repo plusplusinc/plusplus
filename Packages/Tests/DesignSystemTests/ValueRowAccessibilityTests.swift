@@ -45,27 +45,56 @@ struct ValueRowAccessibilityTests {
         #expect(steps == [.increase, .decrease])
     }
 
-    /// The value of the element VoiceOver reads for a Rest row, tagged Auto.
+    /// A closed row keeps its stepper, switch, and footer laid out at no height; marked
+    /// `accessibilityHidden`, they stayed in the tree automation reads, keys and all.
+    @Test("A closed row's keys, switch, and footer leave the tree, and open, they're in it")
+    func closedRowLeavesItsStepperOut() throws {
+        let stepper = ["Decrease", "Increase", "Switch", "Footer"]
+        #expect(try labels(isOpen: false, showsTag: true).allSatisfy { !stepper.contains($0) })
+        #expect(try Set(stepper).isSubset(of: labels(isOpen: true, showsTag: true)))
+    }
+
+    /// Hidden, the tag keeps its room, faded; marked `accessibilityHidden`, it stayed a node.
+    @Test("A hidden tag leaves the tree, and shown, it's in it")
+    func hiddenTagLeavesTheTree() throws {
+        #expect(try !labels(isOpen: false, showsTag: false).contains("Auto"))
+        #expect(try labels(isOpen: false, showsTag: true).contains("Auto"))
+    }
+
+    /// Every label in a Rest row's tree.
+    private func labels(isOpen: Bool, showsTag: Bool) throws -> [String] {
+        try AccessibilityTree.nodes(of: restRow(isOpen: isOpen, showsTag: showsTag))
+            .compactMap(\.accessibilityLabel)
+    }
+
+    /// The value of the element VoiceOver reads for a Rest row, closed.
     private func spokenValue(showsTag: Bool) throws -> String? {
-        let row = ValueRow(
+        let nodes = try AccessibilityTree.nodes(of: restRow(isOpen: false, showsTag: showsTag))
+        let element = try #require(
+            nodes.first { $0.accessibilityLabel?.hasPrefix("Rest") == true },
+            "No element labeled Rest in \(nodes.compactMap(\.accessibilityLabel))",
+        )
+        return element.accessibilityValue
+    }
+
+    /// A Rest row tagged Auto, with a switch and a footer, as the exercise sheet's.
+    private func restRow(isOpen: Bool, showsTag: Bool) -> some View {
+        ValueRow(
             label: "Rest",
             note: "After each set",
             value: "1m\u{00A0}30s",
             tag: "Auto",
             showsTag: showsTag,
             spokenValue: "1 minute, 30 seconds",
-            isOpen: false,
+            isOpen: isOpen,
             canDecrease: true,
             canIncrease: true,
             onToggle: { },
             onStep: { _ in },
+            accessory: Text(verbatim: "Switch"),
+            footer: Text(verbatim: "Footer"),
         )
-        let nodes = try AccessibilityTree.nodes(of: row.frame(width: 402))
-        let element = try #require(
-            nodes.first { $0.accessibilityLabel?.hasPrefix("Rest") == true },
-            "No element labeled Rest in \(nodes.compactMap(\.accessibilityLabel))",
-        )
-        return element.accessibilityValue
+        .frame(width: 402)
     }
 }
 

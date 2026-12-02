@@ -104,7 +104,6 @@ struct LogScreen: View {
             }
             // One History row open at a time, closed by a scroll or a tap anywhere else.
             .swipeActionsContainer()
-            .accessibilityHidden(session.isDrawerOpen)
             .background { Color.pp(.background).ignoresSafeArea() }
             .navigationDestination(item: pushedWorkoutSession) { id in
                 if let log = session.log, let workoutSession = log.workoutSession(id: id) {

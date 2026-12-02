@@ -22,9 +22,12 @@ extension WorkoutScreen {
             // Only while it is read: as the list scrolls, every change redraws the screen.
             .reportingPlace(item.id == tracking.placing, to: placeCurrent)
             // Until an added row has entered it takes no taps, and its frame is where it will be
-            // rather than where it is drawn, so VoiceOver and the UI tests find it once it has. On
-            // the label, the row's one element: on the row, `false` would un-hide the rail's node.
+            // rather than where it is drawn, so VoiceOver and the UI tests find it once it has.
+            // The `accessibilityHidden`, false once it has entered, holds the row's element to
+            // its label, the rail's node and the current row's top space left out; without it
+            // the element took the whole row.
             .accessibilityHidden(item.id == entering)
+            .accessibilityShown(item.id != entering)
             .railRow()
             .reportingRailPitch(
                 isOn: notesRestingPitch(of: item.id, current: currentID),

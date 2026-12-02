@@ -11,15 +11,15 @@ public enum StepKey: Sendable, Hashable {
 /// stepper inside it, under the value, and tapping again closes it. A key that can't step is
 /// disabled. An optional tag sits, quiet, before the value ("Auto"), or under it at the
 /// accessibility sizes: always laid out, it only fades with `showsTag`, so nothing in the row
-/// moves or rewraps as it comes and goes. While
-/// it's open, an optional accessory sits under the stepper inside its fill, past a hairline, and
-/// an optional footer sits under the fill, as a grouped list's footer does. VoiceOver reads the
-/// row as one element, its value in words and then its tag while it shows, and steps it with a
-/// swipe up or down. An optional `ValueRuler` sits under the keys, edge to edge of the fill;
-/// with one, the value's digits roll up or down by the way `number` went (`change`), a time's
-/// units each kept in place as its shape changes (`TimePiece`), a weight's number apart from
-/// its unit. With Reduce Motion a new number crossfades, the old value and the new each at its
-/// own place, and nothing beside it moves.
+/// moves or rewraps as it comes and goes. While it's open, an optional accessory sits under the
+/// stepper inside its fill, past a hairline, and an optional footer sits under the fill, as a
+/// grouped list's footer does; both leave the accessibility tree while the row is closed.
+/// VoiceOver reads the row as one element, its value in words and then its tag while
+/// it shows, and steps it with a swipe up or down. An optional `ValueRuler` sits under the keys,
+/// edge to edge of the fill; with one, the value's digits roll up or down by the way `number`
+/// went (`change`), a time's units each kept in place as its shape changes (`TimePiece`), a
+/// weight's number apart from its unit. With Reduce Motion a new number crossfades, the old value
+/// and the new each at its own place, and nothing beside it moves.
 public struct ValueRow<Accessory: View, Footer: View>: View {
     private let label: String
     private let note: String?
@@ -113,7 +113,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
                     .padding(.horizontal, Self.inset)
                     .padding(.vertical, Spacing.sm)
                     .opacity(isOpen ? 1 : 0)
-                    .accessibilityHidden(!isOpen)
+                    .accessibilityShown(isOpen)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: isOpen ? nil : 0, alignment: .top)
                     .clipped()
@@ -204,6 +204,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
     private var region: some View {
         VStack(alignment: .leading, spacing: 0) {
             keys
+                .accessibilityShown(isOpen)
                 // The header's padding is the room above the keys.
                 .padding([.bottom, .horizontal], Self.inset)
             if let ruler {
@@ -218,6 +219,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
                     .frame(height: 2 / displayScale)
                     .padding(.leading, Self.inset)
                 accessory
+                    .accessibilityShown(isOpen)
                     .padding(Self.inset)
             }
         }
@@ -226,7 +228,6 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         .fixedSize(horizontal: false, vertical: true)
         .opacity(isOpen ? 1 : 0)
         .allowsHitTesting(isOpen)
-        .accessibilityHidden(!isOpen)
         // Once for the pair of keys, so a step plays one tick.
         // On the number, not the text, which changes shape as the row opens and shuts.
         .sensoryFeedback(.selection, trigger: changeKey)
@@ -278,7 +279,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
                     label.opacity(showsTag ? 1 : 0)
                 }
             }
-            .accessibilityHidden(!showsTag)
+            .accessibilityShown(showsTag)
         }
     }
 

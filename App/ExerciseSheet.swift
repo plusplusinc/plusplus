@@ -287,14 +287,10 @@ struct ExerciseSheet<Customize: View>: View {
         let spokenTime = WorkoutExercise.restInSentence(seconds, spoken: true, locale: locale)
         let held = "Stays at \(time) when you change \(change)."
         let spokenHeld = "Stays at \(spokenTime) when you change \(change)."
-        return ZStack(alignment: .topLeading) {
+        return SwapKeepingHeight(showsFirst: isAuto) {
             Text(explanation)
-                .opacity(isAuto ? 1 : 0)
-                .accessibilityHidden(!isAuto)
-            Text(held)
-                .opacity(isAuto ? 0 : 1)
-                .accessibilityLabel(spokenHeld)
-                .accessibilityHidden(isAuto)
+        } second: {
+            Text(held).accessibilityLabel(spokenHeld)
         }
     }
 
