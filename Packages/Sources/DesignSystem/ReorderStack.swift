@@ -19,6 +19,8 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
     let data: Data
     let onMove: ([RowID]) -> Void
     let row: (Data.Element) -> Row
+    /// Whether a hold lifts a row: off, the rows stay put, as Routine's while Shuffle is on.
+    let isMovable: Bool
     /// Drawn at a moment of a drag: how far below its gap the card is, already risen.
     let momentOffset: CGFloat?
 
@@ -35,13 +37,14 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Rows a hold lifts and a drag moves: `onMove` is called with the rows' new order, unless a
-    /// row was dropped where it started.
+    /// row was dropped where it started. Unless `isMovable`, a hold lifts nothing.
     public init(
         _ data: Data,
+        isMovable: Bool = true,
         onMove: @escaping ([Data.Element.ID]) -> Void,
         @ViewBuilder row: @escaping (Data.Element) -> Row,
     ) {
-        self.init(data, drag: nil, onMove: onMove, row: row)
+        self.init(data, drag: nil, isMovable: isMovable, onMove: onMove, row: row)
     }
 
     /// Rows at a moment of a drag, so a preview or a snapshot can draw it.
@@ -49,10 +52,12 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
         _ data: Data,
         drag: RailDragState<RowID>?,
         cardOffset: CGFloat = 0,
+        isMovable: Bool = true,
         onMove: @escaping ([RowID]) -> Void = { _ in },
         @ViewBuilder row: @escaping (Data.Element) -> Row,
     ) {
         self.data = data
+        self.isMovable = isMovable
         self.onMove = onMove
         self.row = row
         _drag = State(initialValue: drag)
@@ -74,7 +79,7 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
                             remeasured += 1
                         }
                     }
-                    .liftable(isEnabled: true, columnWidth: 0, allowsColumn: false) {
+                    .liftable(isEnabled: isMovable, columnWidth: 0, allowsColumn: false) {
                         dragged(item.id, $0, at: $1)
                     }
             }

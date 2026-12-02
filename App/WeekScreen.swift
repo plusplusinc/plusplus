@@ -17,8 +17,9 @@ import WorkoutStore
 /// the trailing content edge. The
 /// next one's line leads with green words while it is up ("Up today", "Up next"; VoiceOver
 /// hears "Up next, since Tuesday"), gray before ("Up Thursday"). A row tapped pushes its
-/// workout on the workout screen, back returning here, as a Workouts row does there. A row held
-/// anywhere lifts and drags to a new place as an exercise does on the workout screen
+/// workout on the workout screen, back returning here, as a Workouts row does there. While
+/// Shuffle is on, the order does nothing, so the grips fade and a hold moves nothing; otherwise
+/// a row held anywhere lifts and drags to a new place as an exercise does on the workout screen
 /// (`ReorderStack`), and lets go without opening; VoiceOver reads it as a button that opens the
 /// workout and moves it with Move up and Move down; swiped left it shows a gray Remove, as the
 /// workout stays in Workouts. "Add workout", always there, opens a sheet: "Create workout" first,
@@ -95,9 +96,14 @@ struct WeekScreen: View {
                     }
                     .padding(.bottom, Self.daysGap)
                     Card("Workouts") {
-                        ReorderStack(ordered, onMove: reorder, row: { workout in
-                            orderRow(workout, in: ordered, upNext: upNext)
-                        })
+                        ReorderStack(
+                            ordered,
+                            isMovable: session.weekPlan.ordering == .loop,
+                            onMove: reorder,
+                            row: { workout in
+                                orderRow(workout, in: ordered, upNext: upNext)
+                            },
+                        )
                         addRow
                     }
                     orderingSwitch
@@ -232,9 +238,11 @@ struct WeekScreen: View {
         let ids = ordered.map(\.id)
         let place = ids.firstIndex(of: workout.id) ?? 0
         let next = upNext?.workoutID == workout.id ? upNext : nil
+        let isMovable = session.weekPlan.ordering == .loop
         return OrderRow(
             place: place + 1,
             title: namer.listedName(of: workout),
+            isMovable: isMovable,
             lead: next?.line(now: session.now(), calendar: calendar, short: true),
             spokenLead: next?.line(now: session.now(), calendar: calendar),
             isUp: next?.isUp == true,
@@ -245,12 +253,12 @@ struct WeekScreen: View {
         .onTapGesture { open(workout.id) }
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("week.row")
-        // None where it would do nothing: at an end, or with one row.
+        // None where it would do nothing: at an end, with one row, or while Shuffle is on.
         .accessibilityActions {
-            if place > 0 {
+            if isMovable, place > 0 {
                 Button("Move up") { reorder(ids.moving(place, to: place - 1)) }
             }
-            if place + 1 < ids.count {
+            if isMovable, place + 1 < ids.count {
                 Button("Move down") { reorder(ids.moving(place, to: place + 1)) }
             }
         }

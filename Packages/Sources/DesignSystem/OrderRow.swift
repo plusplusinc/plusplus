@@ -9,13 +9,16 @@ import SwiftUI
 /// the line starts with it, green while `isUp` ("Up today", "Up next"), gray otherwise ("Up
 /// Thursday"). At the accessibility sizes the line wraps whole, every `named` exercise named.
 /// Inset above and below as a Workouts row is. The line under it, as the app's lists draw it,
-/// is left off its held card.
+/// is left off its held card. Not `isMovable` (Routine's while Shuffle is on), the grip fades
+/// and keeps its room, so the name stays where it was.
 ///
-/// VoiceOver reads it as one element: its place and name, then `spokenLead` or the lead, the
+/// VoiceOver reads it as one element: its place, while it moves, and name, then `spokenLead` or the
+/// lead, the
 /// length, and every exercise, named on the line or not, in order.
 public struct OrderRow: View {
     private let place: Int
     private let title: String
+    private let isMovable: Bool
     private let lead: String?
     private let spokenLead: String?
     private let isUp: Bool
@@ -28,6 +31,7 @@ public struct OrderRow: View {
     public init(
         place: Int,
         title: String,
+        isMovable: Bool = true,
         lead: String? = nil,
         spokenLead: String? = nil,
         isUp: Bool = false,
@@ -36,6 +40,7 @@ public struct OrderRow: View {
         named: [String]? = nil,
     ) {
         self.place = place
+        self.isMovable = isMovable
         self.title = title
         self.lead = lead
         self.spokenLead = spokenLead
@@ -47,7 +52,11 @@ public struct OrderRow: View {
 
     public var body: some View {
         HStack(alignment: .center, spacing: 0) {
-            GripPlace { DotGrip() }
+            GripPlace {
+                DotGrip()
+                    .opacity(isMovable ? 1 : 0)
+                    .animation(.snappy, value: isMovable)
+            }
             VStack(alignment: .leading, spacing: Spacing.xxs) {
                 Text(title)
                     .font(.ppWorkoutName)
@@ -65,7 +74,7 @@ public struct OrderRow: View {
         .overlay(alignment: .bottom) { RowLine().opacity(isOnCard ? 0 : 1) }
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(place), \(title)")
+        .accessibilityLabel(isMovable ? "\(place), \(title)" : title)
         .accessibilityValue(spoken)
     }
 
