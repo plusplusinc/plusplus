@@ -64,7 +64,7 @@ struct RulerValue: View {
 
     /// A time's piece arriving waits until the piece beside it has slid most of the way.
     private static var pieceArrival: Animation {
-        .snappy(duration: 0.2).delay(0.14)
+        .quickChange.delay(0.14)
     }
 
     private static var timePieceTransition: AnyTransition {

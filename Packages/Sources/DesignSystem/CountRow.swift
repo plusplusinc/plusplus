@@ -75,7 +75,7 @@ public struct FillBar: View {
                 GeometryReader { proxy in
                     Capsule()
                         .fill(.pp(.done))
-                        .frame(width: proxy.size.width * min(max(fraction, 0), 1))
+                        .frame(width: proxy.size.width * fraction.clamped(to: 0 ... 1))
                         .opacity(fraction > 0 ? 1 : 0)
                 }
             }

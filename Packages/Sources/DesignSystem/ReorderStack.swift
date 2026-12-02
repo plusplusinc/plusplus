@@ -3,11 +3,11 @@ import SwiftUI
 /// Rows one under the other that a hold lifts and a drag puts in a new order, as an exercise is
 /// on the workout screen, with no rail, no nodes, and nothing to pair: the same hold
 /// (`RailLiftGesture`, `RailDrag.hold`), a card of the same raised fill (`PlainCardLook`, level,
-/// its soft shadow all around, rising on `RailDrag.lift`), a light impact as it lifts and
-/// `RailDrag.slotChange` as the gap moves to a new slot, the rows moving aside on `RailDrag.gap`,
-/// and the drop settling on `RailDrag.drop` as `onMove` takes the new order in the same
-/// transaction, so no row moves. Inside a scroll view with `railAutoscroll`, a row dragged toward
-/// its edges scrolls it, and one let go over a bar goes back on `RailDrag.cancel`. With Reduce
+/// its soft shadow all around, rising on `.nudge`), `.rowPlaced` as it lifts and `.slotPassed`
+/// as the gap moves to a new slot, the rows moving aside on `.nudge`, and the drop settling on
+/// `.nudge` as `onMove` takes the new order in the same transaction, so no row moves. Inside a
+/// scroll view with `railAutoscroll`, a row dragged toward its edges scrolls it, and one let go
+/// over a bar goes back on `.railChange`. With Reduce
 /// Motion, the card and the rows move at once; the haptics stay.
 ///
 /// The row named by `arriving` is in the stack but takes no space, draws nothing, takes no hold,
@@ -113,7 +113,7 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
                 .entry(RailEntry.space(reduceMotion: reduceMotion), value: isArriving)
                 .transition(.asymmetric(
                     insertion: .identity,
-                    removal: .opacity.animation(.snappy(duration: 0.15)),
+                    removal: .opacity.animation(.quickChange),
                 ))
                 .accessibilityHidden(isArriving)
                 .liftable(
@@ -137,8 +137,8 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
                 edges?.letGo()
             }
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: lifts)
-        .sensoryFeedback(RailDrag.slotChange, trigger: ticks)
+        .sensoryFeedback(.rowPlaced, trigger: lifts)
+        .sensoryFeedback(.slotPassed, trigger: ticks)
     }
 
     /// The rows in the order they show: with a row held, the order a drop now would make.
@@ -195,7 +195,7 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
             edges?.move(to: finger.inScrollView)
             let overBar = edges?.isOutside(finger.inScrollView) == true
             if overBar != held.isOverBar {
-                withAnimation(reduceMotion ? nil : RailDrag.gap) { drag?.isOverBar = overBar }
+                withAnimation(reduceMotion ? nil : .nudge) { drag?.isOverBar = overBar }
             }
             follow(id)
         case .ended, .cancelled:
@@ -212,7 +212,7 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
         guard let held = drag, held.lifted == id, !held.isReleased else { return }
         let slot = RailDrag.candidate(for: cardTop, in: candidates(lifting: id), current: held.slot)
         guard slot != held.slot else { return }
-        withAnimation(reduceMotion ? nil : RailDrag.gap) { drag?.slot = slot }
+        withAnimation(reduceMotion ? nil : .nudge) { drag?.slot = slot }
         if !held.isOverBar {
             ticks += 1
         }
@@ -227,7 +227,7 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
         settling.slot = slot
         settling.isReleased = true
         settling.isOverBar = false
-        withAnimation(reduceMotion ? nil : goingBack ? RailDrag.cancel : RailDrag.drop) {
+        withAnimation(reduceMotion ? nil : goingBack ? .railChange : .nudge) {
             if slot != released.origin {
                 onMove(RailDrag.order(data.map(\.id), moving: released.lifted, to: slot))
             }
@@ -294,7 +294,7 @@ private struct PlainCardLook: ViewModifier {
                 .padding(.horizontal, -Spacing.sm)
             }
             .onAppear {
-                withAnimation(reduceMotion ? nil : RailDrag.lift) { hasRisen = true }
+                withAnimation(reduceMotion ? nil : .nudge) { hasRisen = true }
             }
     }
 }

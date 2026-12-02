@@ -235,7 +235,7 @@ private struct Committing: ViewModifier {
                         transaction.addAnimationCompletion { commits += 1 }
                     }
             }
-            .sensoryFeedback(.impact(weight: .light), trigger: commits)
+            .sensoryFeedback(.rowPlaced, trigger: commits)
     }
 }
 

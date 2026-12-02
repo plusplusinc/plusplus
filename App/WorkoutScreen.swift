@@ -199,11 +199,11 @@ struct WorkoutScreen: View {
         )
         .onKeyboardDown(for: $titleTap) { openPicker() }
         .finishing(self)
-        .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: landings)
-        .sensoryFeedback(.impact(weight: .medium), trigger: setLogs)
-        .sensoryFeedback(.impact(weight: .heavy), trigger: restEnds)
-        .sensoryFeedback(.impact(weight: .light), trigger: sideLogs)
-        .sensoryFeedback(.impact(weight: .medium), trigger: isStarting) { !$0 && $1 }
+        .sensoryFeedback(.reached, trigger: landings)
+        .sensoryFeedback(.made, trigger: setLogs)
+        .sensoryFeedback(.ended, trigger: restEnds)
+        .sensoryFeedback(.sideLogged, trigger: sideLogs)
+        .sensoryFeedback(.made, trigger: isStarting) { !$0 && $1 }
     }
 
     private var screen: some View {
@@ -238,7 +238,7 @@ struct WorkoutScreen: View {
                         guard listHeight > 0 else { return }
                         // A short fade, so the small title has gone by the time the large one
                         // is out from under the bar.
-                        withAnimation(.easeOut(duration: Self.barFade)) {
+                        withAnimation(.fade) {
                             isTitleUnderBar = !isVisible
                         }
                     }

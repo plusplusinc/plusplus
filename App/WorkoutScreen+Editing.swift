@@ -172,7 +172,7 @@ extension WorkoutScreen {
     /// starts down, but enters only where it can be seen, and `addPause` after the list comes to
     /// rest there, so the scroll and the row read one after the other: when everything still
     /// fits, `addPause` after the wait that follows the append, as the sheet finishes its
-    /// slide; otherwise once the sheet has gone and a scroll to the end (`endScroll`) has
+    /// slide; otherwise once the sheet has gone and a scroll to the end (`.scroll`) has
     /// landed with the row's place and the list's end in view. The scroll waits for the row's
     /// place: asked for while the row went in, it stopped at the end the list had before. Once
     /// Start is pressed, it enters where it is, with no scroll: the end is then Start's room
@@ -244,16 +244,11 @@ extension WorkoutScreen {
         try? await Task.sleep(until: added + Self.pickerGone, tolerance: .zero, clock: .continuous)
         // Start pressed meanwhile: the row enters where it is.
         guard !isMakingRoom else { return }
-        withAnimation(Self.endScroll) {
+        withAnimation(.scroll) {
             scrollPosition.scrollTo(edge: .bottom)
         }
         try? await Task.sleep(for: Self.scrollLanding, tolerance: .zero)
     }
-
-    /// How long the scroll to the list's end takes for an added row: a little longer than
-    /// `.railChange`'s 0.25 s, which felt fast here (decided 2026-11-18).
-    private static let endScrollLength = 0.35
-    static let endScroll = Animation.snappy(duration: endScrollLength)
 
     /// From a pick to the picker sheet's dismissal having slid it away, when the scroll to the
     /// list's end starts, so it runs in view, and when the first exercise's Start rises with the
@@ -265,8 +260,8 @@ extension WorkoutScreen {
     /// showing, so each reads as one thing after the other.
     static let addPause: Duration = .milliseconds(250)
 
-    /// From the scroll's start to its landing, `endScroll`'s length; `addPause` follows it.
-    static let scrollLanding: Duration = .seconds(endScrollLength)
+    /// From the scroll's start to its landing, `.scroll`'s length; `addPause` follows it.
+    static let scrollLanding: Duration = .seconds(Motion.scroll)
 
     /// How long a created row rests after landing before its sheet rises: a little past its
     /// node giving up its blue, so the arrival is over before the next thing moves.

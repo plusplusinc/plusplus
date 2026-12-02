@@ -17,7 +17,7 @@ nonisolated enum DrawerDrag {
     /// from `start` open, over a drawer `width` wide.
     static func progress(translation: CGFloat, width: CGFloat, from start: CGFloat) -> CGFloat {
         guard width > 0 else { return start }
-        return min(max(start + translation / width, 0), 1)
+        return (start + translation / width).clamped(to: 0 ... 1)
     }
 
     /// Whether the drawer settles open when let go at `progress`, the finger moving `velocity`
@@ -51,7 +51,7 @@ nonisolated enum DrawerDrag {
         let remaining = (opens ? 1 - progress : progress) * width
         guard remaining > 1 else { return 0 }
         let toward = opens ? velocity : -velocity
-        return min(max(toward / remaining, 0), maxReleaseSpeed)
+        return (toward / remaining).clamped(to: 0 ... maxReleaseSpeed)
     }
 
     private static let maxReleaseSpeed: CGFloat = 20

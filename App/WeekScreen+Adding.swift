@@ -43,7 +43,7 @@ extension WeekScreen {
             } reachEnd: {
                 guard !isAddRowInView else { return }
                 try? await Task.sleep(until: added + covered, tolerance: .zero, clock: .continuous)
-                withAnimation(WorkoutScreen.endScroll) { scrollPosition.scrollTo(edge: .bottom) }
+                withAnimation(.scroll) { scrollPosition.scrollTo(edge: .bottom) }
                 try? await Task.sleep(for: WorkoutScreen.scrollLanding, tolerance: .zero)
             } enter: {
                 // The entry times the row; the bars around it take their new scale on `.snappy`.

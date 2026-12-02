@@ -20,7 +20,7 @@ public struct HeartRate: Equatable, Sendable {
     /// is older than `shownFor`.
     public func shown(at now: Date, locale: Locale = .current) -> String? {
         guard now.timeIntervalSince(at) <= Self.shownFor else { return nil }
-        return Int(beatsPerMinute.rounded()).formatted(.number.locale(locale))
+        return Int(beatsPerMinute.rounded()).localized(locale)
     }
 
     /// How long the pages wait for a workout's first reading, the Watch's sensor starting, before

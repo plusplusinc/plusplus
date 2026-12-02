@@ -30,7 +30,7 @@ public struct ClearFiltersLabel: View {
             .padding(Spacing.sm)
             .squared()
             .background(Color.pp(.pill), in: .capsule)
-            .frame(minHeight: 44)
+            .frame(minHeight: Touch.minimum)
             .contentShape(.rect)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Clear filters")

@@ -5,6 +5,9 @@ public struct Capsules: View {
     private let labels: [String]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// A new capsule's pop, with a bounce, as the ones after it slide over.
+    private static let popDuration: TimeInterval = 0.4
+
     public init(_ labels: [String]) {
         self.labels = labels
     }
@@ -27,7 +30,7 @@ public struct Capsules: View {
         }
         // A new piece pops in, and the ones after it slide over to make room.
         .animation(
-            reduceMotion ? .easeOut(duration: 0.2) : .snappy(duration: 0.4, extraBounce: 0.15),
+            reduceMotion ? .fade : .snappy(duration: Self.popDuration, extraBounce: 0.15),
             value: labels,
         )
         .accessibilityElement(children: .combine)

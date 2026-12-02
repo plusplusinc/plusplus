@@ -307,12 +307,8 @@ private struct PrimaryKeyBar<
 }
 
 /// Where the primary key is, for the "++" that pops off its top.
-private struct PrimaryKeyBounds: PreferenceKey {
-    static let defaultValue: Anchor<CGRect>? = nil
-
-    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
-        value = value ?? nextValue()
-    }
+private struct PrimaryKeyBounds: FirstValueKey {
+    typealias Wrapped = Anchor<CGRect>
 }
 
 #Preview("Bar") {

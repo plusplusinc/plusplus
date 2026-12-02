@@ -84,7 +84,7 @@ struct WorkoutsScreen: View {
                                 hasSeenTitle = true
                             }
                             guard hasSeenTitle else { return }
-                            withAnimation(.easeOut(duration: WorkoutScreen.barFade)) {
+                            withAnimation(.fade) {
                                 isTitleUnderBar = !isVisible
                             }
                         }

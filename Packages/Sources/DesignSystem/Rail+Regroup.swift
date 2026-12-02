@@ -68,7 +68,7 @@ extension Rail {
         edges?.move(to: finger.inScrollView)
         let overBar = isOverBar(finger)
         if overBar != regrouping?.isOverBar {
-            withAnimation(reduceMotion ? nil : RailDrag.gap) {
+            withAnimation(reduceMotion ? nil : .nudge) {
                 regrouping?.isOverBar = overBar
             }
         }
@@ -86,7 +86,7 @@ extension Rail {
               reach != held.reach
         else { return }
         let grouping = reach == held.held ? nil : regroup.preview(held.held, reach)
-        withAnimation(reduceMotion ? nil : RailDrag.gap) {
+        withAnimation(reduceMotion ? nil : .nudge) {
             regrouping?.reach = reach
             regrouping?.grouping = grouping
         }
@@ -101,10 +101,10 @@ extension Rail {
     /// back, nothing changes, and the field fades.
     func letGoOfNode(_ held: RailRegroupState<RowID>, goingBack: Bool) {
         guard !goingBack, let grouping = held.grouping else {
-            withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { regrouping = nil }
+            withAnimation(reduceMotion ? nil : .nudge) { regrouping = nil }
             return
         }
-        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
+        withAnimation(reduceMotion ? nil : .nudge) {
             regroup?.commit(held.held, held.reach)
             regrouping = nil
         }

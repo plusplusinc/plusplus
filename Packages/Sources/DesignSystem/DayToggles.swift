@@ -104,7 +104,7 @@ public struct DayToggles: View {
                 .accessibilityIdentifier("week.day.\(day.weekday)")
             }
         }
-        .sensoryFeedback(.selection, trigger: chosen)
+        .sensoryFeedback(.picked, trigger: chosen)
     }
 }
 

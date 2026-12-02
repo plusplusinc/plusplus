@@ -84,7 +84,7 @@ public struct BarSearchField<Leading: View>: View {
     /// appears again as the host comes back from a pushed screen, keyboard down.
     @State private var focusesOnAppear = false
 
-    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 44
+    @ScaledMetric(relativeTo: .body) private var height = Touch.minimum
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public var body: some View {
@@ -243,7 +243,7 @@ public struct BarSearchField<Leading: View>: View {
     }
 
     private var motion: Animation {
-        reduceMotion ? .easeInOut(duration: 0.2) : .tapChange
+        reduceMotion ? .fade : .tapChange
     }
 
     /// The field arrives already reaching into the search button, so the morph runs its end into
@@ -272,7 +272,11 @@ public struct BarSearchField<Leading: View>: View {
     /// pulls off the search button's glass rather than snapping off it: on `tapChange`, whose
     /// spring starts fast, the two parted between one frame and the next.
     private static var closing: Animation {
-        .easeInOut(duration: 0.28)
+        .easeInOut(duration: closingDuration)
+    }
+
+    private static var closingDuration: TimeInterval {
+        0.28
     }
 
     /// How long the field's end takes to meet the search button before the field goes. The field
@@ -316,7 +320,7 @@ private nonisolated enum GlassID: Hashable {
 public struct BarGlassButtonStyle: ButtonStyle {
     let width: CGFloat
 
-    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 44
+    @ScaledMetric(relativeTo: .body) private var height = Touch.minimum
 
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -376,7 +380,7 @@ public struct GlassCloseButton: View {
                     ) {
                         Button("Close", systemImage: "xmark") { }
                             .labelStyle(.iconOnly)
-                            .buttonStyle(.barGlass(width: 44))
+                            .buttonStyle(.barGlass(width: Touch.minimum))
                     }
                 }
                 .sharedBackgroundVisibility(.hidden)

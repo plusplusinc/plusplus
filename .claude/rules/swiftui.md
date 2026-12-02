@@ -41,12 +41,12 @@ Leaf views take plain values and closures so they preview and snapshot without a
   gives the empty view an unlabeled element of its own. A decorative text, such as the finish's
   "++", gets an empty `accessibilityRepresentation`: marked `accessibilityHidden`, it stays in
   the tree that automation and `axe describe-ui` read, even at opacity 0.
-- Motion is snappy: every animation names its curve, `.snappy` unless the code it joins names
-  another, never a bare `withAnimation` or the default spring, and quicker than `.snappy`'s
-  default where it answers a tap: rows going onto and off a rail use `.railChange`, and a key
-  comes back from a press with `keyPressAnimation(isPressed:)`. A longer motion that has to stop
-  dead, as End's shrink (`endBeat`) and a move's shift (`SetMotion.moving(_:)`), eases out on a
-  timing curve: there `.snappy`'s settling tail read slow and heavy.
+- Motion and haptics come from `Tokens+Motion.swift` (the Watch's haptics, `WatchHaptic`): the
+  token named for what the motion is for (`.tapChange`, `.nudge`, `.scroll`, `.fade`) or the
+  moment (`.picked`, `.made`), else `.snappy`; never a bare `withAnimation` or the default
+  spring. Choreography (`SetMotion`, `RailEntry`, `WatchMotion`) keeps its type. A longer
+  motion that has to stop dead, as End's shrink (`endBeat`), eases out on a timing curve:
+  `.snappy`'s tail read slow.
 - With Reduce Motion, replace or drop the motion (usually with a crossfade), never the haptics:
   gate animations and transitions on `accessibilityReduceMotion`, not `sensoryFeedback`.
 - Every new component gets a `#Preview` and goes through `assertThemedSnapshots`.
@@ -171,5 +171,4 @@ Each of these cost a round; the code at the named spot works around it.
   inside a SwiftUI tap the UIKit one never begins.
 - An edge swipe is a plain pan that checks where the touch came down (`DrawerSwipe`):
   `UIScreenEdgePanGestureRecognizer` never begins on the simulator's synthesized touches.
-- `SensoryFeedback.alignment` plays nothing on iPhone; a tick is
-  `.impact(flexibility: .rigid, intensity: 0.6)`.
+- `SensoryFeedback.alignment` plays nothing on iPhone; a tick is `.slotPassed`.
