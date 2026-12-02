@@ -16,9 +16,9 @@ enum SetPageTap: Equatable {
 /// The Watch's center page: the exercise up, its set bars and caption, the big middle (its
 /// numbers, or a count), and one key, or Skip and +15 through a rest (`WatchFace`). It moves as
 /// the phone's current exercise does (`WatchMotion`): at the log of an exercise's last set, so a
-/// rest between two exercises is on the next one, "next" before its name, its place and plan
-/// under its bars on one line, or its place alone where both don't fit. As that rest ends,
-/// "next" gives way to the dot in place.
+/// rest between two exercises is on the next one: "next" over its name, its dot gray, its place
+/// and plan under its bars on one line, or its place alone where both don't fit. As that rest
+/// ends, "next" fades and the dot turns green, the name staying where it is.
 struct SetPage: View {
     let face: WatchFace
     /// The heart rate at the trailing inset (`captionLine`, `CaptionHeartRate`).
@@ -55,8 +55,23 @@ struct SetPage: View {
         } keys: {
             SetPageKeys(key: face.key, tap: tap)
                 .watchPart(.equipment)
+        } besideClock: {
+            next
         }
         .watchMove(on: face.exercise, alignment: .topLeading)
+    }
+
+    /// "next", over the name beside the clock, through the rest before the exercise: there, so
+    /// the name and its gray dot sit where they will when its set is up, and as the rest ends
+    /// "next" fades as the dot turns green, nothing moving. It arrives with the bars.
+    private var next: some View {
+        Text("next")
+            .ppWatchFont(.caption)
+            .foregroundStyle(Color.pp(.textSecondary))
+            .opacity(face.isNext ? 1 : 0)
+            .accessibilityHidden(!face.isNext)
+            .watchAnimation(WatchMotion.change, value: face.isNext)
+            .watchPart(.progress)
     }
 
     /// The caption, wrapping whole, never cut short, and the heart rate at the page's trailing
@@ -202,9 +217,7 @@ struct SetPage: View {
         #else
         let name = face.name
         #endif
-        return ExerciseHeader(name: name, dotColor: dotColor, isNext: face.isNext)
-            // "next" giving way to the dot as the rest ends, on the dot's own change.
-            .watchAnimation(WatchMotion.change, value: face.isNext)
+        return ExerciseHeader(name: name, dotColor: dotColor)
             .watchAnimation(WatchMotion.change, value: face.dot)
     }
 
@@ -214,6 +227,58 @@ struct SetPage: View {
         case .done: .pp(.done)
         case .quiet: .pp(.toDo)
         }
+    }
+}
+
+/// The exercise's dot and name. Where the clock comes down to the first line's row (the 42, 46,
+/// and 49 mm), the name starts under the clock, full width. On a screen tall enough for a second
+/// line (`WatchPage.nameLines(height:)`, the 46 and 49 mm), it takes one line where it fits at
+/// full size and two where it does not, cut short only past two; elsewhere it keeps one line,
+/// shrinking and then cut short, as it does where the clock sits above it (the 40 mm SE). Either
+/// way the dot centers on the name's first line, the name takes its height whatever the page
+/// offers, and the header's height holds through an exercise, its name being one.
+private struct ExerciseHeader: View {
+    let name: String
+    let dotColor: Color
+    @Environment(\.watchClockRoom) private var clockRoom
+    @Environment(\.watchNameLines) private var nameLines
+
+    var body: some View {
+        if nameLines > 1 {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                dot
+                title.lineLimit(nameLines).fixedSize(horizontal: false, vertical: true)
+            }
+            .underClock()
+        } else {
+            HStack(spacing: 6) {
+                dot
+                title.lineLimit(1).minimumScaleFactor(0.7)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .underClock()
+        }
+    }
+
+    private var title: some View {
+        Text(name)
+            .ppWatchFont(.title)
+            .foregroundStyle(Color.pp(.textPrimary))
+    }
+
+    /// A line of the title's height, holding the dot at its center, so the dot sits on the
+    /// name's first line at any text size.
+    private var dot: some View {
+        Text(verbatim: " ")
+            .ppWatchFont(.title)
+            .hidden()
+            .frame(width: 7)
+            .overlay {
+                Circle()
+                    .fill(dotColor)
+                    .frame(width: 7, height: 7)
+            }
+            .accessibilityHidden(true)
     }
 }
 

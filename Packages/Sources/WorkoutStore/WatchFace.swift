@@ -6,7 +6,7 @@ import Foundation
 /// counts down with no tick stored.
 public struct WatchFace: Equatable, Sendable {
     /// The dot before the name: green while a set is up, purple once the last is logged, gray
-    /// while paused.
+    /// while paused and through the rest before the exercise.
     public enum Dot: Equatable, Sendable {
         case active
         case done
@@ -98,7 +98,7 @@ public struct WatchFace: Equatable, Sendable {
     /// goes, up on +15.
     public var countLeft: Double?
     /// Through a rest before another exercise, the page is that exercise's, ahead of it: "next"
-    /// before its name where the dot is.
+    /// over its name, its dot gray.
     public var isNext = false
 
     /// The caption's runs that show, without those VoiceOver alone hears ("Set ").
@@ -240,7 +240,8 @@ extension LiveWorkout {
     }
 
     /// The page through a rest before `next`, on another exercise, in or out of a superset:
-    /// "next" and that exercise's name, its bars with none up yet, and its caption all gray, the
+    /// "next" over that exercise's name, its dot gray until its set is up and the dot turns
+    /// green, its bars with none up yet, and its caption all gray, the
     /// coming set's place and, as the phone's next row reads, its plan: "2 of 2 · 2 × 12", or
     /// the place alone where the two don't fit on one line, so the caption never takes a second
     /// line from the count. Nothing on it reads as a set done or up, so it is not taken for the
@@ -253,6 +254,7 @@ extension LiveWorkout {
     ) -> WatchFace {
         var face = setFace(next, locale: locale, middle: middle, key: key)
         face.isNext = true
+        face.dot = .quiet
         face.bars = bars(of: next.row, upTo: nil)
         let plan = row(of: next)?.compactPlan(locale: locale) ?? ""
         face.captionRuns = place(of: next, as: nil, locale: locale)
