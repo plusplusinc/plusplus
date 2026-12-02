@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// Seven round toggles, one a day, in the order given: on, a cream fill and a dark letter; off,
-/// the gray fill and a gray letter. Today's circle is as large as its neighbors', and around it,
-/// outside, a thin strip of whatever is behind (the page's ground), then a green ring; the gaps
+/// the gray fill and a gray letter. Today's circle is as large as its neighbors': just inside its
+/// edge a thin strip of the page's ground, and just outside it a green ring, the two meeting
+/// where every other circle's edge is; the gaps
 /// between circles always leave at least `ringClearance` between that ring and the next circle,
 /// so where the row is tight every circle shrinks alike. VoiceOver hears today's value, "Today".
 /// The first circle's edge is on the row's leading edge and the last one's on its trailing
@@ -35,13 +36,13 @@ public struct DayToggles: View {
     let toggle: (Int) -> Void
 
     @ScaledMetric(relativeTo: .body) private var side = 44.0
-    /// Today's green ring, outside the circle, and the strip of ground between the two.
+    /// Today's green ring, outside the circle's edge, and the strip of ground inside it.
     private static let ring: CGFloat = 2.5
     private static let ringGap: CGFloat = 2
     /// The least room between today's ring and the circle next to it.
     private static let ringClearance: CGFloat = 2
     /// The least gap between two circles: room for a ring and its clearance on either side.
-    static let minGap = max(Spacing.sm, ring + ringGap + ringClearance)
+    static let minGap = max(Spacing.sm, ring + ringClearance)
 
     public init(days: [Day], chosen: Set<Int>, today: Int, toggle: @escaping (Int) -> Void) {
         self.days = days
@@ -81,12 +82,16 @@ public struct DayToggles: View {
                                 .foregroundStyle(.pp(isOn ? .background : .textSecondary))
                                 .padding(Spacing.xxs)
                         }
-                        // Drawn past the circle's frame, taking no room.
+                        // The ground's strip just inside the circle's edge, and the green ring
+                        // just outside it, past the frame, taking no room: where the two meet is
+                        // the edge every other circle has.
                         .overlay {
                             if day.weekday == today {
                                 Circle()
+                                    .strokeBorder(.pp(.background), lineWidth: Self.ringGap)
+                                Circle()
                                     .strokeBorder(.pp(.accent), lineWidth: Self.ring)
-                                    .padding(-(Self.ring + Self.ringGap))
+                                    .padding(-Self.ring)
                             }
                         }
                         .frame(maxWidth: .infinity)
