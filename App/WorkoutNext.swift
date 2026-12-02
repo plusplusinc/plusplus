@@ -4,8 +4,9 @@ import Session
 import WorkoutStore
 
 /// When each workout comes up next in the routine, as Routine's and Workouts' rows say it on
-/// their last line: the workout up, green, "Up today" or "Up next"; one to come, "Up Thursday"
-/// within the week and "Up Dec 15" past it; one the schedule never reaches, "Not scheduled".
+/// their last line: the workout up, green, "Today", even when its day was earlier; one to come,
+/// in gray, "Thursday" within the week and "Dec 15" past it; one the schedule never reaches,
+/// "Not scheduled". VoiceOver reads the fuller words: "Up next, since Monday", "Up Thursday".
 /// None at all until the routine has a day chosen and a workout in its order, since before that
 /// nothing is scheduled and the line would say so on every row, and none until the log is read.
 struct WorkoutNext {
@@ -31,10 +32,17 @@ struct WorkoutNext {
            let short = upNext.line(now: now, calendar: calendar, short: true)
         {
             let spoken = upNext.line(now: now, calendar: calendar) ?? short
-            return (upNext.isUp ? .up(short) : .coming(short), spoken)
+            return (upNext.isUp ? .up("Today") : .coming(Self.shown(short)), spoken)
         }
         guard let day = days[id] else { return (.notScheduled, "Not scheduled") }
         let words = UpNext.coming(on: day, now: now, calendar: calendar)
-        return (.coming(words), words)
+        return (.coming(Self.shown(words)), words)
+    }
+
+    /// The day alone, as the row shows it: "Up Thursday" reads "Thursday".
+    private static func shown(_ words: String) -> String {
+        guard words.hasPrefix("Up ") else { return words }
+        let rest = words.dropFirst(3)
+        return rest.prefix(1).uppercased() + rest.dropFirst()
     }
 }
