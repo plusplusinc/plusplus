@@ -39,7 +39,7 @@ private struct DrawerLabel<Icon: View, Title: View>: View {
     let isSelected: Bool
 
     /// The minimum touch target, for every place alike.
-    private let minHeight: CGFloat = 44
+    private let minHeight = Touch.minimum
 
     /// Wide enough for a place's symbol, and scaled with its text.
     @ScaledMetric(relativeTo: .body) private var iconColumn: CGFloat = 26

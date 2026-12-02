@@ -12,7 +12,7 @@ public struct PromptRow: View {
 
     /// The pill's height at the default text size, a step above a tap target's.
     static let height: CGFloat = 50
-    @ScaledMetric(relativeTo: .body) private var closeWidth = PillButtonStyle.touchHeight
+    @ScaledMetric(relativeTo: .body) private var closeWidth = Touch.minimum
 
     public init(_ title: String, take: @escaping () -> Void, dismiss: @escaping () -> Void) {
         self.title = title

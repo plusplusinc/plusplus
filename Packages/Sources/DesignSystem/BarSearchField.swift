@@ -84,7 +84,7 @@ public struct BarSearchField<Leading: View>: View {
     /// appears again as the host comes back from a pushed screen, keyboard down.
     @State private var focusesOnAppear = false
 
-    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 44
+    @ScaledMetric(relativeTo: .body) private var height = Touch.minimum
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public var body: some View {
@@ -320,7 +320,7 @@ private nonisolated enum GlassID: Hashable {
 public struct BarGlassButtonStyle: ButtonStyle {
     let width: CGFloat
 
-    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 44
+    @ScaledMetric(relativeTo: .body) private var height = Touch.minimum
 
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -380,7 +380,7 @@ public struct GlassCloseButton: View {
                     ) {
                         Button("Close", systemImage: "xmark") { }
                             .labelStyle(.iconOnly)
-                            .buttonStyle(.barGlass(width: 44))
+                            .buttonStyle(.barGlass(width: Touch.minimum))
                     }
                 }
                 .sharedBackgroundVisibility(.hidden)

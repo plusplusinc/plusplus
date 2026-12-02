@@ -56,7 +56,7 @@ public struct FilterLabel: View {
         // The capsule is drawn smaller than a thumb; the touch is not. A thumb's size, not
         // scaled with the text: at the accessibility sizes the capsule is past it, and a
         // scaled minimum stood the row 127 pt tall around a 74 pt capsule.
-        .frame(minHeight: 44)
+        .frame(minHeight: Touch.minimum)
         .contentShape(.rect)
     }
 }
@@ -267,11 +267,9 @@ struct SmallCapsuleButton: View {
     var alignment = HorizontalAlignment.center
     let action: () -> Void
     @Environment(\.touchRoom) private var room
-    /// Read by `OfferButtons`, a `Layout`, whose methods are nonisolated.
-    nonisolated static let touchHeight: CGFloat = 44
 
     var body: some View {
-        let outset = TouchOutset(minHeight: Self.touchHeight, sides: Spacing.sm, room: room)
+        let outset = TouchOutset(minHeight: Touch.minimum, sides: Spacing.sm, room: room)
         outset {
             Button(action: action) {
                 // Fills the room `TouchOutset` places it in, the capsule on its own spot within

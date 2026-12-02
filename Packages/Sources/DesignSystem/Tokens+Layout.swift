@@ -11,6 +11,11 @@ public nonisolated enum Spacing {
     public static let xl: CGFloat = 32
 }
 
+/// The least a control takes touches over at the default text size: Apple's 44 pt.
+public nonisolated enum Touch {
+    public static let minimum: CGFloat = 44
+}
+
 public enum Radius {
     public static let sm: CGFloat = 8
     /// A key-shaped button.
