@@ -39,6 +39,16 @@ enum WatchPage {
     /// row (`clockRoom`), to start under the clock's digits.
     static let underClock: CGFloat = 10
 
+    /// From the screen's top to a page's first line: under the clock where the clock comes down
+    /// to its row (`clockRoom`).
+    static func firstLineTop(clockRoom: CGFloat) -> CGFloat {
+        topInset + (clockRoom > 0 ? underClock : 0)
+    }
+
+    /// Between a line beside the clock and the first line under it (`WatchScreen`): 5, which
+    /// sets a caption's baseline on the clock's, within a point, on the 40 mm and the 46 mm.
+    static let besideClockGap: CGFloat = 5
+
     /// The lines an exercise's name may take on a screen `height` points tall, where the clock
     /// comes down to its row: two where a second line leaves the figures their full size (the
     /// 46 mm's 248 points and the 49 mm's 257), else one (the 42 mm's 223).
@@ -149,15 +159,17 @@ private struct ScreenCorners: ViewModifier {
 /// keys) at the foot (`WatchPage.key(cornerRadius:)`), and its middle centered between them. With
 /// `clipsUnderClock`, for a page whose first line starts under the clock (`underClock()`),
 /// nothing of it draws above that line, so a part moving up out of it ends at its edge rather
-/// than cross the clock.
-struct WatchScreen<Top: View, Middle: View, Keys: View>: View {
-    var clipsUnderClock = false
+/// than cross the clock. `besideClock` sits on the clock's row, left of it, just over the top
+/// group's first line: outside the clip, and taking none of the page's room.
+struct WatchScreen<Top: View, Middle: View, Keys: View, BesideClock: View>: View {
+    let clipsUnderClock: Bool
     /// The least room between the middle and the keys; with room to spare the middle is
     /// centered all the same.
-    var keyGap = WatchPage.leastGap
+    let keyGap: CGFloat
     @ViewBuilder let top: Top
     @ViewBuilder let middle: Middle
     @ViewBuilder let keys: Keys
+    @ViewBuilder let besideClock: BesideClock
 
     var body: some View {
         WholeScreen { size, key in
@@ -175,7 +187,46 @@ struct WatchScreen<Top: View, Middle: View, Keys: View>: View {
             .padding(.top, WatchPage.topInset)
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .modifier(ClippedUnderClock(isOn: clipsUnderClock))
+            .overlay(alignment: .topLeading) {
+                BesideClockRow { besideClock }
+            }
         }
+    }
+}
+
+extension WatchScreen where BesideClock == EmptyView {
+    /// A page with nothing beside the clock: every page's defaults are here.
+    init(
+        clipsUnderClock: Bool = false,
+        keyGap: CGFloat = WatchPage.leastGap,
+        @ViewBuilder top: () -> Top,
+        @ViewBuilder middle: () -> Middle,
+        @ViewBuilder keys: () -> Keys,
+    ) {
+        self.init(
+            clipsUnderClock: clipsUnderClock,
+            keyGap: keyGap,
+            top: top,
+            middle: middle,
+            keys: keys,
+            besideClock: { EmptyView() },
+        )
+    }
+}
+
+/// What sits on the clock's row, left of it: its foot `WatchPage.besideClockGap` over the
+/// page's first line.
+private struct BesideClockRow<Content: View>: View {
+    @ViewBuilder let content: Content
+    @Environment(\.watchClockRoom) private var room
+
+    var body: some View {
+        content
+            .padding(.leading, WatchPage.sideInset)
+            .frame(
+                height: WatchPage.firstLineTop(clockRoom: room) - WatchPage.besideClockGap,
+                alignment: .bottomLeading,
+            )
     }
 }
 
@@ -188,7 +239,7 @@ private struct ClippedUnderClock: ViewModifier {
     func body(content: Content) -> some View {
         if isOn, room > 0 {
             content.mask(alignment: .top) {
-                Rectangle().padding(.top, WatchPage.topInset + WatchPage.underClock)
+                Rectangle().padding(.top, WatchPage.firstLineTop(clockRoom: room))
             }
         } else {
             content
@@ -196,7 +247,7 @@ private struct ClippedUnderClock: ViewModifier {
     }
 }
 
-extension WatchScreen where Middle == EmptyView {
+extension WatchScreen where Middle == EmptyView, BesideClock == EmptyView {
     init(@ViewBuilder top: () -> Top, @ViewBuilder keys: () -> Keys) {
         self.init(top: top, middle: { EmptyView() }, keys: keys)
     }

@@ -118,8 +118,8 @@ public struct WorkoutActivityState: Codable, Hashable, Sendable {
     public var whenCountEnds: [Self]
     public var isPaused: Bool
     public var isResting: Bool
-    /// Resting before another exercise, outside the superset of the set before it: the card is
-    /// titled "Rest", a bar fills over the rest in place of the set bars, and what's next names
+    /// Resting before another exercise, a superset's next round included: the card is titled
+    /// "Rest", a bar fills over the rest in place of the set bars, and what's next names
     /// the exercise with its numbers under it (`Next.detail`). The line, bars, and place are
     /// still the coming set's, which the card shows once the rest moves on.
     public var isRestBeforeExercise: Bool
@@ -253,7 +253,9 @@ extension LiveWorkout {
         state.bars = bars(of: rest.next.row, upTo: nil)
         state.isResting = true
         state.nextOnceUp = state.next
-        state.isRestBeforeExercise = leadsToAnotherExercise(rest)
+        // Between a superset's rounds too: titled by the exercise, the card read as if that
+        // exercise had just been done.
+        state.isRestBeforeExercise = rest.leadsToAnotherExercise
         state.next = state.isRestBeforeExercise
             ? .named(state.line, detail: state.figuresText)
             : .named(state.figuresText)
@@ -266,14 +268,6 @@ extension LiveWorkout {
         )
         state.nextCount = activityFollowing(rest)
         return state
-    }
-
-    /// Whether `rest` leads to another exercise outside the superset of the set before it:
-    /// not between one exercise's sets, nor between a superset's rounds.
-    private func leadsToAnotherExercise(_ rest: WorkoutRest) -> Bool {
-        guard rest.next.row != rest.after.row else { return false }
-        let superset = row(of: rest.next)?.supersetID
-        return superset == nil || superset != row(of: rest.after)?.supersetID
     }
 
     /// The activity once `timed`'s count runs out and the set is logged, as the app would log
