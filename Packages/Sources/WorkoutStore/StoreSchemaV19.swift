@@ -23,8 +23,10 @@ enum StoreSchemaV19: VersionedSchema {
         var editedAt = Date.distantPast
         /// `WeekPlan.Ordering`'s raw value; unknown reads as Loop.
         var ordering = WeekPlan.Ordering.loop.rawValue
-        /// Shuffle's draw (`WeekPlan.Shuffle`): its seed's bits, nil before Shuffle was ever
-        /// chosen; the round under way's number; and when it began, nil from the plan's start.
+        /// Shuffle's seed's bits (`WeekPlan.seed`), nil until the store first reads or saves a
+        /// plan with one, Shuffle chosen or not; then its draw (`WeekPlan.Shuffle`): the round
+        /// under way's number, `noDraw` before Shuffle was ever chosen, and when it began, nil
+        /// from the plan's start. With no seed there is no draw.
         var shuffleSeed: Int?
         var shuffleRound = 0
         var shuffleRoundStart: Date?
@@ -38,16 +40,21 @@ enum StoreSchemaV19: VersionedSchema {
 typealias StoredWeekPlan = StoreSchemaV19.StoredWeekPlan
 
 extension StoredWeekPlan {
+    /// `shuffleRound` with a seed and no draw: Shuffle never chosen.
+    static let noDraw = -1
+
     /// The plan as stored; a day or id this build can't read is left out.
     var weekPlan: WeekPlan {
-        WeekPlan(
+        let seed = shuffleSeed.map { UInt64(bitPattern: Int64($0)) }
+        return WeekPlan(
             trainingDays: Set(trainingDays.split(separator: ",").compactMap { Int($0) }),
             order: workoutOrder.split(separator: ",").compactMap { UUID(uuidString: String($0)) },
             startedAt: startedAt,
             ordering: WeekPlan.Ordering(rawValue: ordering) ?? .loop,
-            shuffle: shuffleSeed.map {
-                WeekPlan.Shuffle(
-                    seed: UInt64(bitPattern: Int64($0)),
+            seed: seed,
+            shuffle: seed.flatMap { seed in
+                shuffleRound < 0 ? nil : WeekPlan.Shuffle(
+                    seed: seed,
                     round: shuffleRound,
                     roundStart: shuffleRoundStart,
                 )
@@ -55,7 +62,7 @@ extension StoredWeekPlan {
         )
     }
 
-    /// Sets only the fields that changed.
+    /// Sets only the fields that changed. A plan with no seed keeps the one stored.
     func write(_ plan: WeekPlan) {
         update(
             \.trainingDays,
@@ -64,8 +71,10 @@ extension StoredWeekPlan {
         update(\.workoutOrder, to: plan.order.map(\.uuidString).joined(separator: ","))
         update(\.startedAt, to: plan.startedAt)
         update(\.ordering, to: plan.ordering.rawValue)
-        update(\.shuffleSeed, to: plan.shuffle.map { Int(Int64(bitPattern: $0.seed)) })
-        update(\.shuffleRound, to: plan.shuffle?.round ?? 0)
+        if let seed = plan.seed {
+            update(\.shuffleSeed, to: Int(Int64(bitPattern: seed)))
+        }
+        update(\.shuffleRound, to: plan.shuffle?.round ?? Self.noDraw)
         update(\.shuffleRoundStart, to: plan.shuffle?.roundStart)
     }
 }

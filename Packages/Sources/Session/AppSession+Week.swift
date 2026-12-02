@@ -39,9 +39,11 @@ extension AppSession {
     /// even before the workout itself is stored, so one made on Week and then built is in the
     /// order after a relaunch, whichever save lands first; the store reads only saved workouts
     /// back. Shuffle's draw is settled at the round under way in the plan before the change, so
-    /// the change keeps what is done this round (`WeekPlan.Shuffle`).
+    /// the change keeps what is done this round (`WeekPlan.Shuffle`). A plan the store never
+    /// gave a seed, as one with no store, gets one here, kept from then on.
     public func setWeekPlan(_ plan: WeekPlan) {
         var plan = plan
+        plan.giveSeed(weekPlan.seed ?? .random(in: .min ... .max))
         plan.markStart(at: now())
         plan.settleShuffle(from: weekPlan, finishes: logFinishes)
         guard plan != weekPlan else { return }
@@ -58,20 +60,22 @@ extension AppSession {
         }
     }
 
-    /// Chooses Loop or Shuffle for the week's order; Shuffle chosen the first time draws from
-    /// `seed` (`WeekPlan.choose(_:finishes:seed:)`).
-    /// `seed`, or the session's own (`shuffleSeed`), the one Routine's Shuffle preview drew
-    /// from before it was chosen.
-    public func chooseOrdering(_ ordering: WeekPlan.Ordering, seed: UInt64? = nil) {
-        setWeekPlan(weekPlan.choosing(ordering, finishes: logFinishes, seed: seed ?? shuffleSeed))
+    /// Chooses Loop or Shuffle for the week's order, the workout up staying up
+    /// (`WeekPlan.choose(_:finishes:)`). A plan with no seed yet is given one first, so the
+    /// draw is the one stored.
+    public func chooseOrdering(_ ordering: WeekPlan.Ordering) {
+        var plan = weekPlan
+        plan.giveSeed(.random(in: .min ... .max))
+        setWeekPlan(plan.choosing(ordering, finishes: logFinishes))
     }
 
     /// What `ordering` puts on today and the six days after (`WeekPlan.week`), chosen or not:
-    /// the one not chosen as it would be if chosen now, the plan unchanged. Empty until the log
-    /// is read, and with no day chosen or no workout in the order.
+    /// the one not chosen as it would be if chosen now, the plan unchanged, drawn from the
+    /// plan's stored seed, so it reads the same launch after launch. Empty until the log is
+    /// read, and with no day chosen or no workout in the order.
     public func week(under ordering: WeekPlan.Ordering) -> [WeekPlan.Queued] {
         guard log != nil else { return [] }
-        return weekPlan.choosing(ordering, finishes: logFinishes, seed: shuffleSeed)
+        return weekPlan.choosing(ordering, finishes: logFinishes)
             .week(finishes: logFinishes, now: now(), calendar: .current)
     }
 

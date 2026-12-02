@@ -29,11 +29,16 @@ public struct WeekPlan: Equatable, Sendable {
     /// plan never trained counts its misses from its start. Nil while it lacks either.
     public private(set) var startedAt: Date?
 
-    /// Loop until Shuffle is chosen (`choose(_:finishes:seed:)`).
+    /// Loop until Shuffle is chosen (`choose(_:finishes:)`).
     public internal(set) var ordering: Ordering
 
-    /// Shuffle's draw, from the first time Shuffle was chosen on; kept while Loop is chosen, so
-    /// Shuffle chosen again carries on the same draw. Nil before.
+    /// What Shuffle draws from, before it is ever chosen too, so its preview is the draw
+    /// choosing it gives, launch after launch. A plan gets one as the store first reads it, or
+    /// as one is made where none was stored (`Store.weekPlan()`), and keeps it.
+    public private(set) var seed: UInt64?
+
+    /// Shuffle's draw, from the first time Shuffle was chosen on: while Shuffle is chosen, its
+    /// rounds; while Loop is, what is up until a workout is finished (`Shuffle`). Nil before.
     public internal(set) var shuffle: Shuffle?
 
     public init(
@@ -41,6 +46,7 @@ public struct WeekPlan: Equatable, Sendable {
         order: [Workout.ID] = [],
         startedAt: Date? = nil,
         ordering: Ordering = .loop,
+        seed: UInt64? = nil,
         shuffle: Shuffle? = nil,
     ) {
         self.trainingDays = trainingDays.filter { (1 ... 7).contains($0) }
@@ -51,7 +57,15 @@ public struct WeekPlan: Equatable, Sendable {
         let isSet = !self.trainingDays.isEmpty && !self.order.isEmpty
         self.startedAt = isSet ? startedAt : nil
         self.ordering = ordering
+        self.seed = seed ?? shuffle?.seed
         self.shuffle = shuffle
+    }
+
+    /// Gives the plan Shuffle's seed, unless it has one.
+    public mutating func giveSeed(_ seed: @autoclosure () -> UInt64) {
+        if self.seed == nil {
+            self.seed = seed()
+        }
     }
 
     /// Starts the plan at `now` if it has a day and a workout and had not started.
@@ -94,6 +108,7 @@ public struct WeekPlan: Equatable, Sendable {
             order: order.filter(kept.contains),
             startedAt: startedAt,
             ordering: ordering,
+            seed: seed,
             shuffle: shuffle,
         )
     }
@@ -103,7 +118,8 @@ public struct WeekPlan: Equatable, Sendable {
     ///
     /// The next is the first of `coming(after:count:)`: in Loop, the one after the latest
     /// finished workout that is in the order now, wrapping from last to first, whichever day it
-    /// was done and whether or not it was the one up, and with none done, the first; in
+    /// was done and whether or not it was the one up, and with none done, the first, except
+    /// that Loop chosen from Shuffle keeps Shuffle's next until a workout is finished; in
     /// Shuffle, the next of its round's draw. It is up from the first day you train after the
     /// day the latest finished, and stays up every day after, a day you train or not, until a
     /// workout in the order is finished. A plan starts at its first workout: finishes from
@@ -168,12 +184,11 @@ public struct WeekPlan: Equatable, Sendable {
             .filter { $0.day < end }
     }
 
-    /// The plan as it would be with `ordering` chosen now (`choose(_:finishes:seed:)`), this
-    /// one unchanged: what Routine previews under the option not chosen. Shuffle never chosen
-    /// draws from `seed`, so the preview is the draw the same seed's choice keeps.
-    public func choosing(_ ordering: Ordering, finishes: [WorkoutFinish], seed: UInt64) -> Self {
+    /// The plan as it would be with `ordering` chosen now (`choose(_:finishes:)`), this one
+    /// unchanged: what Routine previews under the option not chosen, the draw choosing it keeps.
+    public func choosing(_ ordering: Ordering, finishes: [WorkoutFinish]) -> Self {
         var chosen = self
-        chosen.choose(ordering, finishes: finishes, seed: seed)
+        chosen.choose(ordering, finishes: finishes)
         return chosen
     }
 
@@ -206,8 +221,9 @@ public struct WeekPlan: Equatable, Sendable {
             return shuffle.coming(in: order, after: counted, count: count)
         }
         // The one after the last done; to have only the one up move the order on, this is
-        // where it would change.
-        let start = counted.last
+        // where it would change. Just back from Shuffle, the one Shuffle had up.
+        let start = loopsFirst(after: counted).flatMap { order.firstIndex(of: $0) }
+            ?? counted.last
             .flatMap { order.firstIndex(of: $0.workoutID) }
             .map { order.index(after: $0) % order.count } ?? 0
         return (0 ..< count).map { order[(start + $0) % order.count] }

@@ -60,7 +60,7 @@ struct StoreWeekTests {
         try await finish(push, on: 23, in: store)
         var plan = Week.plan
         plan.markStart(at: Week.nov(23, 7))
-        plan.choose(.shuffle, finishes: [Week.done(Week.push, 23)], seed: .max - 3)
+        plan.choose(.shuffle, finishes: [Week.done(Week.push, 23)])
         plan.settle(finishes: [Week.done(Week.push, 23)])
         try await store.save(plan)
         let read = try await relaunch().weekPlan()
@@ -78,7 +78,7 @@ struct StoreWeekTests {
         let store = try await seed()
         var plan = Week.plan
         plan.markStart(at: Week.nov(23, 7))
-        plan.choose(.shuffle, finishes: [], seed: 11)
+        plan.choose(.shuffle, finishes: [])
         try await store.save(plan)
         let first = try #require(plan.upNext(
             finishes: [],
@@ -93,9 +93,31 @@ struct StoreWeekTests {
         #expect(try await launch(on: 24).workout?.id == left[1])
     }
 
-    @Test("With none saved, the plan is empty")
+    @Test("With none saved, the plan is empty, with a seed for its first save")
     func nonePlanned() async throws {
-        #expect(try await relaunch().weekPlan() == WeekPlan())
+        let plan = try await relaunch().weekPlan()
+        #expect(plan.trainingDays.isEmpty && plan.order.isEmpty && plan.shuffle == nil)
+        #expect(plan.seed != nil)
+    }
+
+    @Test("A plan stored with no seed gets one at its first read, and Shuffle's preview holds")
+    func seedHoldsAcrossRelaunch() async throws {
+        _ = try await seed()
+        // As an older build stored it: no seed.
+        let context = ModelContext(container)
+        for stored in try context.fetch(FetchDescriptor<StoredWeekPlan>()) {
+            stored.shuffleSeed = nil
+        }
+        try context.save()
+        let finishes = [Week.done(Week.push, 23)]
+        func shufflePreview(_ store: Store) async throws -> [WeekPlan.Queued] {
+            try await store.weekPlan().choosing(.shuffle, finishes: finishes)
+                .week(finishes: finishes, now: Week.nov(24), calendar: Week.calendar)
+        }
+        let first = try await shufflePreview(relaunch())
+        #expect(try await relaunch().weekPlan().seed != nil)
+        #expect(try await shufflePreview(relaunch()) == first)
+        #expect(try await relaunch().weekPlan().ordering == .loop)
     }
 
     @Test("A deleted workout leaves the stored order, the rest closing up")

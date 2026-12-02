@@ -8,7 +8,8 @@ extension WeekPlan {
     /// two or more. Within a round, the next is the first in the draw not yet finished in it, so
     /// doing one out of turn takes it off the round and leaves the rest as drawn.
     ///
-    /// Only the seed and where the round under way began are stored: the round is worked out
+    /// Only the seed, the round's number, and where the round under way began are stored: the round
+    /// is worked out
     /// again from the finishes after it (`coming(in:after:count:)`). A change to the order
     /// first settles that start at the round under way (`settle(finishes:)`), so the change
     /// reaches no round before it: what is done this round stays done, a workout added is drawn
@@ -47,6 +48,22 @@ extension WeekPlan {
                 coming += draw(order, round: number, after: coming.last)
             }
             return Array(coming.prefix(count))
+        }
+
+        /// This draw with its round under way putting `first` next: the first round's number
+        /// from its own on that draws it first. Only the number changes, so nothing new is
+        /// stored, and each try draws it first about once in as many tries as the round has
+        /// workouts left; the bound only ends a search a workout that can't come first (the one
+        /// that ended the last round) would never end, which leaves the draw as it is.
+        func pinning(
+            _ first: Workout.ID,
+            in order: [Workout.ID],
+            after counted: [WorkoutFinish],
+        ) -> Self {
+            (round ..< round + 4096).lazy
+                .map { Self(seed: seed, round: $0, roundStart: roundStart) }
+                .first { $0.coming(in: order, after: counted, count: 1).first == first }
+                ?? self
         }
 
         /// The draw settled at the round under way.
@@ -122,21 +139,64 @@ extension WeekPlan {
         }
     }
 
-    /// Chooses Loop or Shuffle. Shuffle chosen for the first time draws from `seed`, and takes
-    /// over Loop's round under way: what was finished since the last workout in the order was
-    /// last finished stays done this round. Chosen again after Loop, it carries on the draw it
-    /// had, counting what was finished meanwhile.
-    public mutating func choose(_ ordering: Ordering, finishes: [WorkoutFinish], seed: UInt64) {
-        if ordering == .shuffle, shuffle == nil {
-            let loopStart = counted(finishes).last { $0.workoutID == order.last }?.endedAt
-            shuffle = Shuffle(seed: seed, roundStart: loopStart)
-        }
+    /// Chooses Loop or Shuffle, never changing which workout is up: the one up as it is chosen
+    /// stays first, and only what follows changes.
+    ///
+    /// Shuffle chosen takes over Loop's round under way, what was finished since the last
+    /// workout in the order was last finished staying done in it, and draws the rest of the
+    /// round from the plan's `seed` with the workout up first; when that one was itself done in
+    /// Loop's round, a new round starts at the last finish, every workout in it. Loop chosen
+    /// keeps Shuffle's next up until a workout is finished, then carries on down the listed
+    /// order from the one finished, coming around. Both pin the draw by its round's number
+    /// (`Shuffle.pinning(_:in:after:)`): the draw that puts the workout up first.
+    public mutating func choose(_ ordering: Ordering, finishes: [WorkoutFinish]) {
+        guard ordering != self.ordering else { return }
+        let counted = counted(finishes)
+        let up = coming(after: counted, count: 1).first
         self.ordering = ordering
+        guard let up, let seed else { return }
+        let start: Date? = switch ordering {
+        case .shuffle:
+            Self.roundStart(of: up, afterLoop: order, counted)
+        case .loop:
+            counted.last?.endedAt
+        }
+        shuffle = Shuffle(seed: seed, round: shuffle?.round ?? 0, roundStart: start)
+            .pinning(up, in: order, after: counted)
+    }
+
+    /// Where Shuffle chosen from Loop starts its round, `up` first in it: Loop's round, since
+    /// the order's last workout was last finished, unless `up` was done in it; then a new one
+    /// from the last finish.
+    private static func roundStart(
+        of up: Workout.ID,
+        afterLoop order: [Workout.ID],
+        _ counted: [WorkoutFinish],
+    ) -> Date? {
+        let loopStart = counted.last { $0.workoutID == order.last }?.endedAt
+        let upDone = counted.contains { finish in
+            finish.workoutID == up && loopStart.map { finish.endedAt > $0 } ?? true
+        }
+        return upDone ? counted.last?.endedAt : loopStart
+    }
+
+    /// With Loop chosen from Shuffle and no workout finished since, the one Shuffle had up,
+    /// which Loop keeps first; nil otherwise. Loop pins the draw at the last finish
+    /// (`choose(_:finishes:)`), so a finish after its round's start ends this.
+    func loopsFirst(after counted: [WorkoutFinish]) -> Workout.ID? {
+        guard ordering == .loop, let shuffle,
+              !counted.contains(where: { finish in
+                  shuffle.roundStart.map { finish.endedAt > $0 } ?? true
+              })
+        else { return nil }
+        return shuffle.coming(in: order, after: counted, count: 1).first
     }
 
     /// Settles Shuffle's draw at the round under way, before the order changes, so the change
-    /// reaches no round before it (`Shuffle`). Nothing without a draw.
+    /// reaches no round before it (`Shuffle`). Nothing without a draw, or while Loop is chosen,
+    /// whose draw only holds what is up.
     public mutating func settle(finishes: [WorkoutFinish]) {
+        guard ordering == .shuffle else { return }
         shuffle = shuffle?.settled(in: order, after: counted(finishes))
     }
 
@@ -150,13 +210,23 @@ extension WeekPlan {
     }
 
     /// Takes `previous`'s draw settled at the round under way in `previous`'s order: the draw
-    /// for this plan, changed from it. A draw this plan has that `previous` lacks, Shuffle just
-    /// chosen, stays.
+    /// for this plan, changed from it. With Loop chosen and keeping Shuffle's next up
+    /// (`loopsFirst(after:)`), the draw is pinned again in this plan's order, so a change to
+    /// the order keeps that one up while it is in it. A draw this plan has that `previous`
+    /// lacks, or one from choosing the other ordering, stays.
     public mutating func settleShuffle(from previous: Self, finishes: [WorkoutFinish]) {
-        guard previous.shuffle != nil else { return }
-        var settled = previous
-        settled.settle(finishes: finishes)
-        shuffle = settled.shuffle
+        guard let draw = previous.shuffle, previous.ordering == ordering else { return }
+        guard ordering == .loop else {
+            var settled = previous
+            settled.settle(finishes: finishes)
+            shuffle = settled.shuffle
+            return
+        }
+        shuffle = draw
+        guard let up = previous.loopsFirst(after: previous.counted(finishes)),
+              order.contains(up)
+        else { return }
+        shuffle = draw.pinning(up, in: order, after: counted(finishes))
     }
 }
 

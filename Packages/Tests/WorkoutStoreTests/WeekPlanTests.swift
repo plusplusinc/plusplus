@@ -17,7 +17,7 @@ enum WeekFixture {
 
     static let locale = Locale(identifier: "en_US")
 
-    static let plan = WeekPlan(trainingDays: [2, 3, 5, 6, 7], order: [push, pull, legs])
+    static let plan = WeekPlan(trainingDays: [2, 3, 5, 6, 7], order: [push, pull, legs], seed: 1)
 
     /// Nov `day`, 2026, at `hour`.
     static func nov(_ day: Int, _ hour: Int = 9) -> Date {

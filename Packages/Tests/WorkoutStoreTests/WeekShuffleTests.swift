@@ -17,8 +17,13 @@ struct WeekShuffleTests {
         seed: UInt64 = 7,
         finishes: [WorkoutFinish] = [],
     ) -> WeekPlan {
-        var plan = WeekPlan(trainingDays: Set(1 ... 7), order: order, startedAt: Week.nov(23, 7))
-        plan.choose(.shuffle, finishes: finishes, seed: seed)
+        var plan = WeekPlan(
+            trainingDays: Set(1 ... 7),
+            order: order,
+            startedAt: Week.nov(23, 7),
+            seed: seed,
+        )
+        plan.choose(.shuffle, finishes: finishes)
         return plan
     }
 
@@ -132,9 +137,10 @@ struct WeekShuffleTests {
             trainingDays: Set(1 ... 7),
             order: Self.five,
             startedAt: Week.nov(23, 7),
+            seed: 7,
         )
         let finishes = done(Array(Self.five.prefix(2)), from: 23)
-        plan.choose(.shuffle, finishes: finishes, seed: 7)
+        plan.choose(.shuffle, finishes: finishes)
         #expect(Set(coming(plan, finishes, on: 25, count: 3)) == Set(Self.five.suffix(3)))
     }
 
@@ -142,9 +148,88 @@ struct WeekShuffleTests {
     func offAndOnAgain() {
         var plan = shuffled()
         let drawn = coming(plan, count: 6)
-        plan.choose(.loop, finishes: [], seed: 99)
+        plan.choose(.loop, finishes: [])
         #expect(coming(plan, count: 6) == Self.five + [Self.five[0]])
-        plan.choose(.shuffle, finishes: [], seed: 99)
+        plan.choose(.shuffle, finishes: [])
         #expect(coming(plan, count: 6) == drawn)
+    }
+
+    /// Five workouts, every day trained from Nov 23, and the plan on `first`, with `done`
+    /// finished a day apart from Nov 23 and asked on the day after the last; or with `missed`,
+    /// asked two days later, so the one up has been up since a day already gone.
+    private func upKept(
+        from first: WeekPlan.Ordering,
+        done count: Int,
+        missed: Bool,
+        seed: UInt64,
+    ) {
+        var plan = WeekPlan(
+            trainingDays: Set(1 ... 7),
+            order: Self.five,
+            startedAt: Week.nov(23, 7),
+            seed: seed,
+        )
+        if first == .shuffle {
+            plan.choose(.shuffle, finishes: [])
+        }
+        var finishes: [WorkoutFinish] = []
+        for day in 23 ..< 23 + count {
+            let next = Week.upNext(plan, finishes, on: day)?.workoutID ?? Self.five[0]
+            finishes.append(Week.done(next, day))
+        }
+        let day = 23 + count + (missed ? 2 : 0)
+        let up = Week.upNext(plan, finishes, on: day)
+        let other: WeekPlan.Ordering = first == .loop ? .shuffle : .loop
+        var chosen = plan
+        chosen.choose(other, finishes: finishes)
+        #expect(Week.upNext(chosen, finishes, on: day) == up, "seed \(seed), \(count) done")
+        // And back again, still the same one up.
+        chosen.choose(first, finishes: finishes)
+        #expect(Week.upNext(chosen, finishes, on: day) == up, "seed \(seed), back")
+    }
+
+    @Test(
+        "Choosing either ordering keeps the workout up, a round half done or one missed",
+        arguments: [WeekPlan.Ordering.loop, .shuffle],
+    )
+    func choosingKeepsWhatIsUp(from first: WeekPlan.Ordering) {
+        for seed in UInt64(0) ..< 40 {
+            for count in [0, 2, 3, 7] {
+                upKept(from: first, done: count, missed: false, seed: seed)
+                upKept(from: first, done: count, missed: true, seed: seed)
+            }
+        }
+    }
+
+    @Test("A workout done out of Loop's order, then Shuffle chosen, keeps the one up first")
+    func outOfOrderThenShuffle() {
+        // Loop's next after the latest is one already done in its round: Shuffle starts a new
+        // round with it first.
+        var plan = WeekPlan(
+            trainingDays: Set(1 ... 7),
+            order: Self.five,
+            startedAt: Week.nov(23, 7),
+            seed: 3,
+        )
+        let finishes = [Week.done(Self.five[1], 23), Week.done(Self.five[0], 24)]
+        let up = Week.upNext(plan, finishes, on: 25)
+        #expect(up?.workoutID == Self.five[1])
+        plan.choose(.shuffle, finishes: finishes)
+        #expect(Week.upNext(plan, finishes, on: 25) == up)
+        #expect(Set(coming(plan, finishes, on: 25, count: 5)) == Set(Self.five))
+    }
+
+    @Test("Loop chosen from Shuffle carries on down the list from the one Shuffle had up")
+    func loopCarriesOnFromShufflesNext() throws {
+        let plan = shuffled(seed: 5)
+        let drawn = coming(plan, count: 3)
+        let finishes = [Week.done(drawn[0], 23)]
+        var loop = plan
+        loop.choose(.loop, finishes: finishes)
+        let up = try #require(Week.upNext(loop, finishes, on: 24)?.workoutID)
+        #expect(up == drawn[1])
+        let index = try #require(Self.five.firstIndex(of: up))
+        let listed = (0 ..< 5).map { Self.five[(index + $0) % 5] }
+        #expect(coming(loop, finishes, on: 24, count: 5) == listed)
     }
 }

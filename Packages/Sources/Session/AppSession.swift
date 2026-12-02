@@ -69,9 +69,6 @@ public final class AppSession {
     /// The week planned on Week (`AppSession+Week.swift`), and its saves, each after the last.
     public internal(set) var weekPlan = WeekPlan()
     @ObservationIgnored var weekPlanSave: Task<Void, Never>?
-    /// The seed Shuffle draws from if chosen for the first time this launch, drawn once, so
-    /// Routine's preview of Shuffle before it is chosen is the draw choosing it keeps.
-    @ObservationIgnored var shuffleSeed: UInt64 = .random(in: .min ... .max)
     /// Today, for the week plan; a launch argument sets another day. `newDay()` redraws with it.
     public var now: () -> Date = { .now }
     /// The saved workouts, latest first, as of the last read, with each workout left since.

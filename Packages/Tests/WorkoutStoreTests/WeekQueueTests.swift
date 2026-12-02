@@ -142,20 +142,20 @@ struct WeekQueueTests {
     @Test("The other ordering's week is what choosing it now gives, and the plan is unchanged")
     func otherOrderingsWeek() {
         let finishes = [Week.done(Week.push, 23)]
-        let loop = Week.plan
-        let previewed = week(loop.choosing(.shuffle, finishes: finishes, seed: 7), finishes, on: 24)
-        #expect(loop == Week.plan)
+        var loop = Week.plan
+        loop.giveSeed(7)
+        let unchosen = loop
+        let previewed = week(loop.choosing(.shuffle, finishes: finishes), finishes, on: 24)
+        #expect(loop == unchosen)
         #expect(loop.ordering == .loop && loop.shuffle == nil)
         var shuffled = loop
-        shuffled.choose(.shuffle, finishes: finishes, seed: 7)
+        shuffled.choose(.shuffle, finishes: finishes)
         #expect(week(shuffled, finishes, on: 24) == previewed)
-        // Back on Loop, Shuffle's preview keeps the draw it has, whatever seed is offered.
+        // Back on Loop, its preview is what choosing Loop gave.
         var back = shuffled
-        back.choose(.loop, finishes: finishes, seed: 7)
-        let again = week(back.choosing(.shuffle, finishes: finishes, seed: 99), finishes, on: 24)
-        #expect(again == previewed)
-        #expect(week(shuffled.choosing(.loop, finishes: finishes, seed: 7), finishes, on: 24)
-            == week(Week.plan, finishes, on: 24))
+        back.choose(.loop, finishes: finishes)
+        #expect(week(shuffled.choosing(.loop, finishes: finishes), finishes, on: 24)
+            == week(back, finishes, on: 24))
     }
 
     @Test("A day reads as its weekday, short in the list and whole for VoiceOver")

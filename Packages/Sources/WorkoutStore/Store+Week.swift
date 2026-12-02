@@ -4,9 +4,25 @@ import SwiftData
 
 extension Store {
     /// The week planned on Week, its order holding only saved workouts; an empty plan if none
-    /// was ever saved.
+    /// was ever saved. Either way it has Shuffle's seed (`WeekPlan.seed`): a stored plan
+    /// without one, from before seeds were stored, is given one here and saved with it, so
+    /// Shuffle's preview holds from this read on; an empty one is given one to save with its
+    /// first change. A seed that doesn't save is logged, and given again at the next read.
     public func weekPlan() throws -> WeekPlan {
-        guard let stored = try storedWeekPlan() else { return WeekPlan() }
+        guard let stored = try storedWeekPlan() else {
+            return WeekPlan(seed: .random(in: .min ... .max))
+        }
+        if stored.shuffleSeed == nil {
+            var seeded = stored.weekPlan
+            seeded.giveSeed(.random(in: .min ... .max))
+            stored.write(seeded)
+            do {
+                try modelContext.save()
+            } catch {
+                modelContext.rollback()
+                Logger.storage.error("The week plan's seed didn't save: \(error)")
+            }
+        }
         let saved = try Set(modelContext.fetch(FetchDescriptor<StoredWorkout>()).map(\.id))
         return try stored.weekPlan.keeping(saved, finishes: finishes())
     }

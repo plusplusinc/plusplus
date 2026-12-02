@@ -47,11 +47,18 @@ extension StoreUpgradeTests {
         #expect(workout.name == "Upper")
         #expect(workout.exercises.map(\.exercise.id) == ["push-up"])
         #expect(try await store.finishedWorkoutSessions().map(\.id) == [sessionID])
-        #expect(try await store.weekPlan() == WeekPlan())
-        // And it takes a plan once opened, Loop until Shuffle is chosen.
-        try await store.save(WeekPlan(trainingDays: [2], order: [workoutID]))
-        #expect(try await store.weekPlan().order == [workoutID])
-        #expect(try await store.weekPlan().ordering == .loop)
+        let empty = try await store.weekPlan()
+        #expect(empty.trainingDays.isEmpty && empty.order.isEmpty)
+        let seed = try #require(empty.seed)
+        // And it takes a plan once opened, Loop until Shuffle is chosen, its seed holding.
+        var plan = empty
+        plan.trainingDays = [2]
+        plan.add(workoutID)
+        try await store.save(plan)
+        let read = try await Self.current(at: url).weekPlan()
+        #expect(read.order == [workoutID])
+        #expect(read.ordering == .loop)
+        #expect(read.seed == seed)
     }
 
     @Test("A V18 store opens with its week plan intact, on Loop, and takes Shuffle")
@@ -95,11 +102,19 @@ extension StoreUpgradeTests {
 
         let store = try Self.current(at: url)
         let plan = try await store.weekPlan()
-        #expect(plan == WeekPlan(trainingDays: [2, 5], order: workoutIDs, startedAt: started))
+        let seed = try #require(plan.seed)
+        #expect(plan == WeekPlan(
+            trainingDays: [2, 5],
+            order: workoutIDs,
+            startedAt: started,
+            seed: seed,
+        ))
         #expect(plan.ordering == .loop)
         #expect(plan.shuffle == nil)
+        // The seed given at the first read holds after a relaunch, Shuffle still unchosen.
+        #expect(try await Self.current(at: url).weekPlan() == plan)
         var shuffled = plan
-        shuffled.choose(.shuffle, finishes: [], seed: 5)
+        shuffled.choose(.shuffle, finishes: [])
         try await store.save(shuffled)
         #expect(try await store.weekPlan() == shuffled)
     }
