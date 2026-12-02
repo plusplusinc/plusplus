@@ -75,6 +75,12 @@ public enum WatchFixture: String, CaseIterable, Sendable {
         ] + supersetRows(sets: 2))
     }
 
+    /// A superset of two rounds to run on the Watch alone, from Start: two logs reach the rest
+    /// between its rounds, for a recording of that rest ending.
+    public static var supersetDemo: Workout {
+        Workout(name: "Superset demo", exercises: supersetRows(sets: 2))
+    }
+
     // MARK: The workouts
 
     static let benchWorkout = Workout(name: "Push day", exercises: [

@@ -81,7 +81,12 @@ struct SetPage: View {
                         }
                     }
                     .padding(.bottom, Self.countGap)
-                    .transition(.opacity)
+                    // Going up as it fades, ahead of the name coming up into its place, so the
+                    // two never cross.
+                    .transition(.asymmetric(
+                        insertion: .opacity,
+                        removal: .opacity.combined(with: .move(edge: .top)),
+                    ))
                 }
                 header
             }
