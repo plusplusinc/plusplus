@@ -87,7 +87,8 @@ final nonisolated class WeekUITests: XCTestCase {
     /// `WeekShuffleTests`', and every stored field's round trip `StoreWeekTests`'.
     @MainActor
     private func shuffleSurvivesRelaunch(_ app: XCUIApplication) {
-        let shuffle = app.buttons["week.shuffle"]
+        let order = app.segmentedControls["week.order"]
+        let shuffle = order.buttons["Shuffle"]
         shuffle.tap()
         XCTAssertTrue(
             reading(shuffle.isSelected, becoming: true, within: 3),
@@ -97,7 +98,7 @@ final nonisolated class WeekUITests: XCTestCase {
         app.openDrawer(andTap: "Routine")
         XCTAssertTrue(shuffle.appears(), "No Shuffle on Routine after the relaunch")
         XCTAssertTrue(shuffle.isSelected, "Shuffle wasn't kept")
-        XCTAssertFalse(app.buttons["week.loop"].isSelected, "Loop is chosen too")
+        XCTAssertFalse(order.buttons["Loop"].isSelected, "Loop is chosen too")
     }
 
     /// Thursday, with Pull done on Wednesday's rest day: launch opens Legs, up today; Start

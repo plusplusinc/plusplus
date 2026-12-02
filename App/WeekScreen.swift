@@ -23,9 +23,10 @@ import WorkoutStore
 /// workout and moves it with Move up and Move down; swiped left it shows a gray Remove, as the
 /// workout stays in Workouts. "Add workout", always there, opens a sheet: "Create workout" first,
 /// which adds a new workout to the end and pushes it to be built (`startNewInWeek()`), then the
-/// saved workouts not in the order, a tap adding one to the end. Under it, the order's card,
-/// two options (`OptionRow`), "Loop", "Repeats the workouts in order", and "Shuffle", "Picks the
-/// next workout automatically" (`WeekPlan.Ordering`), Loop until Shuffle is chosen. Under it,
+/// saved workouts not in the order, a tap adding one to the end. Under it, the order: the
+/// system's segmented control, "Loop" or "Shuffle" (`WeekPlan.Ordering`), Loop until Shuffle is
+/// chosen, and under it the chosen one's line, "Repeats the workouts in order" or "Picks the
+/// next workout automatically". Under it,
 /// `Spacing.lg` below, on the page's ground, "Preview" (`PageCaption`) on the cards' content
 /// line, and under it the chosen option's schedule on the system's wheel (`ScheduleWheel`): a
 /// row a day you train from today on for a year (`WeekPlan.schedule`), "Tue 1", then the
@@ -100,10 +101,8 @@ struct WeekScreen: View {
                         })
                         addRow
                     }
-                    Card("Order") {
-                        ForEach(WeekPlan.Ordering.allCases, id: \.self, content: orderingRow)
-                    }
-                    .padding(.top, Spacing.md)
+                    orderingSwitch
+                        .padding(.top, Spacing.lg)
                     let done = scheduleDone()
                     let coming = schedule(byID: byID)
                     if !coming.isEmpty {
@@ -219,21 +218,11 @@ struct WeekScreen: View {
     /// How many finished workouts the schedule shows above today.
     private static let doneShown = 3
 
-    /// Loop's or Shuffle's row.
-    private func orderingRow(_ ordering: WeekPlan.Ordering) -> some View {
-        let detail = switch ordering {
-        case .loop: "Repeats the workouts in order"
-        case .shuffle: "Picks the next workout automatically"
-        }
-        return OptionRow(
-            ordering == .loop ? "Loop" : "Shuffle",
-            detail: detail,
-            isChosen: session.weekPlan.ordering == ordering,
-            isLast: ordering == WeekPlan.Ordering.allCases.last,
-        ) {
-            session.chooseOrdering(ordering)
-        }
-        .accessibilityIdentifier("week.\(ordering.rawValue)")
+    private var orderingSwitch: some View {
+        OrderingSwitch(chosen: Binding(
+            get: { session.weekPlan.ordering },
+            set: { session.chooseOrdering($0) },
+        ))
     }
 
     /// A workout's row: its place, name, and line, its tap, VoiceOver's moves, and its gray
@@ -383,4 +372,29 @@ private struct AddToWeekSheet: View {
         namer: .muscleGroupsOnly,
         finishBeats: .constant(FinishBeats()),
     )
+}
+
+/// Loop or Shuffle on the system's segmented control, as Log's tabs, so the two read as one
+/// choice and a tap on the chosen one is plainly nothing; under it, the chosen one's line.
+private struct OrderingSwitch: View {
+    @Binding var chosen: WeekPlan.Ordering
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            Picker("Order", selection: $chosen) {
+                Text("Loop").tag(WeekPlan.Ordering.loop)
+                Text("Shuffle").tag(WeekPlan.Ordering.shuffle)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("week.order")
+            Text(
+                chosen == .loop
+                    ? "Repeats the workouts in order"
+                    : "Picks the next workout automatically",
+            )
+            .font(.ppRowDetail)
+            .foregroundStyle(.pp(.textSecondary))
+            .padding(.horizontal, Spacing.md)
+        }
+    }
 }
