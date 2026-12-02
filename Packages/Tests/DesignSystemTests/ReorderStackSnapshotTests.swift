@@ -7,7 +7,8 @@ import Testing
 
 /// Routine's rows in a `ReorderStack`, from plain values: at rest, one with more exercises than
 /// two lines hold, which ends "+N", the one up, its line led green, one short, and one waiting,
-/// led gray; and the last held over the second's place, its card raised as a rail's is. The
+/// led gray, on Routine's card; the last held over the second's place, its card raised as a
+/// rail's is; and the second waiting to enter, its place shut. The
 /// hold, the finger, and the haptics are the phone's; where the gap opens is `RailDragTests`'.
 @Suite("Reorder stack, drawn")
 struct ReorderStackSnapshotTests {
@@ -37,20 +38,26 @@ struct ReorderStackSnapshotTests {
         ),
     ]
 
-    private func stack(drag: RailDragState<Int>? = nil, offset: CGFloat = 0) -> some View {
-        ReorderStack(Self.items, drag: drag, cardOffset: offset) { item in
-            OrderRow(
-                place: item.id,
-                title: item.title,
-                next: item.next,
-                shape: WorkoutRow.Shape(
-                    length: item.length,
-                    kind: "Strength",
-                    equipment: Array(item.exercises.prefix(2)),
-                    segments: [("Chest", 0.6), ("Back", 0.4)],
-                    fill: 0.8,
-                ),
-            )
+    private func stack(
+        drag: RailDragState<Int>? = nil,
+        offset: CGFloat = 0,
+        arriving: Int? = nil,
+    ) -> some View {
+        Card("Workouts") {
+            ReorderStack(Self.items, drag: drag, cardOffset: offset, arriving: arriving) { item in
+                OrderRow(
+                    place: item.id,
+                    title: item.title,
+                    next: item.next,
+                    shape: WorkoutRow.Shape(
+                        length: item.length,
+                        kind: "Strength",
+                        equipment: Array(item.exercises.prefix(2)),
+                        segments: [("Chest", 0.6), ("Back", 0.4)],
+                        fill: 0.8,
+                    ),
+                )
+            }
         }
         .padding(Spacing.md)
         .background(Color.pp(.background))
@@ -65,6 +72,11 @@ struct ReorderStackSnapshotTests {
     func held() {
         let drag = RailDragState(lifted: 4, origin: .end, slot: .before(2), grab: 20)
         assertThemedSnapshots(of: stack(drag: drag, offset: 12), width: 390)
+    }
+
+    @Test("A row waiting to enter takes no room and draws nothing")
+    func arriving() {
+        assertThemedSnapshots(of: stack(arriving: 2), width: 390)
     }
 }
 

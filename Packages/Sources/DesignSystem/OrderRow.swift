@@ -4,10 +4,16 @@ import SwiftUI
 /// Workouts row (`WorkoutRow`), its name kept to one line, with a six-dot grip (`DotGrip`) at its
 /// leading edge, as the sign that it moves, then `Spacing.md` before the name, and when it is
 /// `next` on the row's last line. Not `isMovable` (Routine's while
-/// Shuffle is on), there is no grip: it fades as its room closes, the row sliding to the leading
-/// edge, and back; with Reduce Motion, at once. Its name is one line, so the slide can cut or
-/// uncut it but never rewraps it. The line under it, as the app's lists draw it, is left off its
-/// held card.
+/// Shuffle is on), there is no grip: it fades as its room closes, and back, in one `.snappy`
+/// move (`GripRoom`), laid out afresh on every frame. The bar's column keeps the width it has
+/// beside the grip either way (`WorkoutRow`'s `columnInset`), so the name, bar, and muscle words
+/// slide with the leading edge as one, the length, kind, and equipment stay at the trailing
+/// edge, and only the room between them changes; with Reduce Motion, at once. Its name is one
+/// line, so the slide can cut or uncut it but never rewraps it. The line under it, as the app's
+/// lists draw it, is left off its
+/// held card. It sits on a card's own fill (`well`), so a row swiped aside covers what its swipe
+/// action draws behind it, as a Workouts row's platter does; on its held card it has none, and
+/// the card's raised fill shows.
 ///
 /// VoiceOver reads it as one element: its place, while it moves, and name, then `spokenNext` or
 /// `next`'s words, and `spokenShape`.
@@ -19,6 +25,8 @@ public struct OrderRow: View {
     private let spokenNext: String?
     private let shape: WorkoutRow.Shape?
     private let spokenShape: String
+    /// The grip's room, measured: what the row's bar column leaves out while the grip is gone.
+    @State private var gripRoom: CGFloat = 0
     @Environment(\.isOnCard) private var isOnCard
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -41,15 +49,22 @@ public struct OrderRow: View {
     }
 
     public var body: some View {
-        HStack(alignment: .center, spacing: 0) {
-            if isMovable {
-                GripPlace { DotGrip() }
-                    .transition(.opacity)
-            }
-            WorkoutRow(title, shape: shape, next: next, isNameOneLine: true)
+        GripRoom(shown: isMovable ? 1 : 0) {
+            GripPlace { DotGrip() }
+                .opacity(isMovable ? 1 : 0)
+                .onGeometryChange(for: CGFloat.self, of: \.size.width) { gripRoom = $0 }
+            // Its column stays the width it has beside the grip, grip or none.
+            WorkoutRow(
+                title,
+                shape: shape,
+                next: next,
+                isNameOneLine: true,
+                columnInset: isMovable ? 0 : gripRoom,
+            )
         }
         .animation(reduceMotion ? nil : .snappy, value: isMovable)
         .overlay(alignment: .bottom) { RowLine().opacity(isOnCard ? 0 : 1) }
+        .background(isOnCard ? Color.clear : Color.pp(.well))
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isMovable ? "\(place), \(title)" : title)
@@ -78,6 +93,55 @@ public struct GripPlace<Mark: View>: View {
             .hidden()
             .overlay { mark }
             .padding(.trailing, Spacing.md)
+    }
+}
+
+/// An `OrderRow`'s grip and row: the grip at the leading edge, centered on the row's height, and
+/// the row after `shown` of the grip's width, given the rest. `shown` animates, so as the grip's
+/// room opens or closes the row is laid out afresh at its width on every frame, its parts
+/// placed by one layout, not each moved from where it was to where it ends on its own.
+struct GripRoom: Layout {
+    var shown: Double
+
+    var animatableData: Double {
+        get { shown }
+        set { shown = newValue }
+    }
+
+    private func room(_ subviews: Subviews) -> CGFloat {
+        subviews[0].sizeThatFits(.unspecified).width * shown
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        let room = room(subviews)
+        let row = subviews[1].sizeThatFits(ProposedViewSize(
+            width: proposal.width.map { max(0, $0 - room) },
+            height: nil,
+        ))
+        let grip = subviews[0].sizeThatFits(.unspecified)
+        return CGSize(
+            width: proposal.width ?? row.width + room,
+            height: max(row.height, grip.height),
+        )
+    }
+
+    func placeSubviews(
+        in bounds: CGRect,
+        proposal _: ProposedViewSize,
+        subviews: Subviews,
+        cache _: inout (),
+    ) {
+        let room = room(subviews)
+        subviews[0].place(
+            at: CGPoint(x: bounds.minX, y: bounds.midY),
+            anchor: .leading,
+            proposal: .unspecified,
+        )
+        subviews[1].place(
+            at: CGPoint(x: bounds.minX + room, y: bounds.midY),
+            anchor: .leading,
+            proposal: ProposedViewSize(width: max(0, bounds.width - room), height: nil),
+        )
     }
 }
 
@@ -110,14 +174,16 @@ public struct GripPlace<Mark: View>: View {
             fill: 0.6,
         )),
     ]
-    return ReorderStack(items, onMove: { _ in }, row: { item in
-        OrderRow(
-            place: item.id,
-            title: item.title,
-            next: item.next,
-            shape: item.shape,
-        )
-    })
+    return Card("Workouts") {
+        ReorderStack(items, onMove: { _ in }, row: { item in
+            OrderRow(
+                place: item.id,
+                title: item.title,
+                next: item.next,
+                shape: item.shape,
+            )
+        })
+    }
     .padding(.horizontal, Spacing.md)
     .frame(maxHeight: .infinity, alignment: .top)
     .background(Color.pp(.background))
