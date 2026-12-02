@@ -1,26 +1,21 @@
 import SwiftUI
 
-/// Routine's schedule under the order card: a wheel, as the system's picker draws one, showing
-/// a window of `visibleRows` rows of a longer column, a row a day you train from today on. A
-/// row: its date in SF Mono, "Tue 1", in a column as wide as the widest of the rows given, then
-/// the workout's name, one line, cut at its tail only where it can't fit; today's date green.
-/// The middle row is at full strength and the rows away from it shrink and fade (`Falloff`), so the
-/// rows half out of sight at the window's edges say
-/// there is more. It rests with the first row, today's or the next day you train, in the
-/// middle; it does not go before it. A drag that starts on it scrolls it, flicks with the
-/// system's momentum, and always comes to rest with a row in the middle (`RowSnap`), a light
-/// tick (`RailDrag.slotChange`) as each row passes the middle; the page scrolls from everywhere
-/// else. It is read-only, with nothing selected and no tap: no selection bars, and nothing to
-/// press. Rows are made only as they come into the window, and as the middle nears the last
-/// row given, `onNearEnd` asks for more (`WeekPlan.schedule`). Rows are by place, so a change
-/// to what they say (Loop to Shuffle, a day, the order) redraws them in place, the wheel
-/// keeping its position, crossfading under the change's animation.
+/// Routine's schedule under the order card: the system's wheel (`Picker`, `.wheel`), with its
+/// own momentum, snap, ticks, cylinder, and selection band, a row a day you train from today
+/// on, a year of them given at once. A row: its date in SF Mono, "Tue 1", in a column as wide
+/// as the widest date given, then the workout's name, one line, cut at its tail only where it
+/// can't fit; today's date green; the text no larger than `ScheduleRow.largestSize`, since the
+/// wheel's rows keep their height. Each row fills the wheel's width, inset `Spacing.md` at both
+/// sides, so the dates and the names keep their columns as the rows turn. It opens on the first
+/// row, today's or the next day you train. What it rests on changes nothing: the wheel needs a
+/// selection, so it keeps its own. Rows are by place, so a change to what they say (Loop to
+/// Shuffle, a day, the order) redraws them where the wheel rests.
 ///
-/// VoiceOver reads it as one adjustable element, "Schedule", its value the middle row in full,
-/// "Tuesday, December 1, Foundation builder"; swiping up or down moves it a row.
-public struct ScheduleWheel: View {
+/// VoiceOver reads it as the system's adjustable picker, "Preview", each row in full, today's
+/// said to be today: "Today, Tuesday, December 1, Foundation builder".
+public struct ScheduleWheel: View, Equatable {
     /// A day on the schedule.
-    public struct Row: Equatable, Sendable {
+    public nonisolated struct Row: Equatable, Sendable {
         /// "Tue 1".
         public let date: String
         /// "Tuesday, December 1", as VoiceOver hears it.
@@ -34,137 +29,110 @@ public struct ScheduleWheel: View {
             self.workout = workout
             self.isToday = isToday
         }
+
+        /// "Today, Tuesday, December 1, Foundation builder".
+        var spoken: String {
+            let words = "\(spokenDate), \(workout)"
+            return isToday ? "Today, \(words)" : words
+        }
     }
 
     private let rows: [Row]
-    private let isStill: Bool
-    private let onNearEnd: () -> Void
 
-    /// The row in the middle, from the scroll view's offset.
-    @State private var middle: Int
-    @State private var position: ScrollPosition
+    /// The row the wheel rests on, which only the wheel reads.
+    @State private var resting: Int
     /// The widest date given, measured from a hidden copy of each.
     @State private var dateWidth: CGFloat = 0
-    @ScaledMetric(relativeTo: .body) private var rowHeight = Self.rowHeight
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// The rows in the window, the middle one and two either side.
-    public nonisolated static let visibleRows = 5
-    /// A row's height at the default text size, scaled with the body style its words are in.
-    static let rowHeight: CGFloat = 34
-    /// How many rows before the last given the wheel asks for more.
-    static let nearEnd = 15
+    /// Drawn as its rows in a plain stack, the wheel left out, as a snapshot draws them: the
+    /// system's wheel draws flat under a white mask there.
+    private let isRowsAlone: Bool
 
-    public init(_ rows: [Row], onNearEnd: @escaping () -> Void = { }) {
-        self.init(rows, resting: 0, onNearEnd: onNearEnd)
+    public init(_ rows: [Row]) {
+        self.init(rows, isRowsAlone: false)
     }
 
-    /// The wheel at rest with row `resting` in the middle; `isStill`, drawn without its scroll
-    /// view, as a snapshot draws it: a lazy stack in a snapshot builds only the rows it has
-    /// shown, so at an offset only the middle one.
-    init(
-        _ rows: [Row],
-        resting: Int,
-        isStill: Bool = false,
-        onNearEnd: @escaping () -> Void = { },
-    ) {
+    init(_ rows: [Row], isRowsAlone: Bool) {
         self.rows = rows
-        self.isStill = isStill
-        self.onNearEnd = onNearEnd
-        _middle = State(initialValue: resting)
-        _position = State(initialValue: ScrollPosition(id: resting, anchor: .center))
+        self.isRowsAlone = isRowsAlone
+        _resting = State(initialValue: 0)
+    }
+
+    /// Equal with the same rows, so the screen's other changes, a row's drag among them, never
+    /// reload the wheel's year of rows (`.equatable()` where it is drawn).
+    public nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.rows == rhs.rows && lhs.isRowsAlone == rhs.isRowsAlone
     }
 
     public var body: some View {
         Group {
-            if isStill {
-                still
+            if isRowsAlone {
+                VStack(spacing: Spacing.sm) {
+                    ForEach(rows.indices, id: \.self) { index in
+                        ScheduleRow(row: rows[index], dateWidth: dateWidth)
+                    }
+                }
             } else {
                 wheel
             }
         }
-        .frame(height: rowHeight * CGFloat(Self.visibleRows))
-        .sensoryFeedback(RailDrag.slotChange, trigger: middle)
         .background { dateMeasure }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Schedule")
-        .accessibilityValue(rows.indices.contains(middle) ? spoken(rows[middle]) : "")
-        .accessibilityAdjustableAction { direction in
-            let next = switch direction {
-            case .increment: middle + 1
-            case .decrement: middle - 1
-            @unknown default: middle
-            }
-            guard rows.indices.contains(next) else { return }
-            withAnimation(reduceMotion ? nil : .snappy) {
-                position.scrollTo(id: next, anchor: .center)
-            }
-        }
-    }
-
-    /// The window's rows at rest, each falling away as the scroll view draws it.
-    private var still: some View {
-        let half = Self.visibleRows / 2
-        return VStack(spacing: 0) {
-            ForEach(middle - half ... middle + half, id: \.self) { index in
-                let falloff = Falloff(rows: Double(index - middle))
-                Group {
-                    if rows.indices.contains(index) {
-                        row(rows[index])
-                    } else {
-                        Color.clear
-                    }
-                }
-                .frame(height: rowHeight)
-                .scaleEffect(falloff.scale, anchor: .leading)
-                .opacity(falloff.opacity)
-            }
-        }
     }
 
     private var wheel: some View {
-        let height = rowHeight
-        let room = height * CGFloat(Self.visibleRows / 2)
-        return ScrollView(.vertical) {
-            VStack(spacing: 0) {
-                Color.clear.frame(height: room)
-                LazyVStack(spacing: 0) {
-                    ForEach(rows.indices, id: \.self) { index in
-                        row(rows[index])
-                            .frame(height: height)
-                            .visualEffect { content, proxy in
-                                let falloff = Falloff(
-                                    midY: proxy.frame(in: .scrollView).midY,
-                                    rowHeight: height,
-                                )
-                                return content
-                                    .scaleEffect(falloff.scale, anchor: .leading)
-                                    .opacity(falloff.opacity)
-                            }
-                    }
-                }
-                .scrollTargetLayout()
-                // A lazy stack laid out again at a new text size puts back its old offset.
-                .id(rowHeight)
-                Color.clear.frame(height: room)
+        Picker("Preview", selection: $resting) {
+            ForEach(rows.indices, id: \.self) { index in
+                ScheduleRow(row: rows[index], dateWidth: dateWidth)
+                    .tag(index)
             }
         }
-        .scrollIndicators(.hidden)
-        .scrollPosition($position)
-        .scrollTargetBehavior(RowSnap(rowHeight: rowHeight))
-        .onScrollGeometryChange(for: Int.self) { geometry in
-            Int((geometry.contentOffset.y / max(rowHeight, 1)).rounded())
-        } action: { _, row in
-            middle = min(max(row, 0), max(rows.count - 1, 0))
-        }
-        .onChange(of: middle) { _, middle in
-            if middle >= rows.count - Self.nearEnd {
-                onNearEnd()
+        .wheelStyle()
+        .labelsHidden()
+        // New rows load unanimated: reloaded inside a Routine row's animated drop, the wheel
+        // left the workouts' rows drawn mid-move, overlapping, and out of VoiceOver's reach.
+        .transaction { $0.animation = nil }
+        .onChange(of: rows.count) { _, count in
+            if resting >= count {
+                resting = max(count - 1, 0)
             }
         }
     }
 
-    private func row(_ row: Row) -> some View {
+    /// Every date given, hidden, one on another, for the column's width.
+    private var dateMeasure: some View {
+        ZStack {
+            ForEach(Array(Set(rows.map(\.date))).sorted(), id: \.self) { date in
+                Text(date).font(.ppWorkoutLengthNumber)
+            }
+        }
+        .dynamicTypeSize(...ScheduleRow.largestSize)
+        .fixedSize()
+        .hidden()
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { dateWidth = $0 }
+    }
+}
+
+extension View {
+    /// The wheel on iOS; the package also builds for macOS, where `swift test` runs and no
+    /// wheel exists.
+    fileprivate func wheelStyle() -> some View {
+        #if os(iOS)
+        pickerStyle(.wheel)
+        #else
+        self
+        #endif
+    }
+}
+
+/// One of the wheel's rows, across the wheel's width: the date in its column, then the name.
+struct ScheduleRow: View {
+    let row: ScheduleWheel.Row
+    let dateWidth: CGFloat
+
+    /// The largest text size the rows grow to.
+    static let largestSize = DynamicTypeSize.xxxLarge
+
+    var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
             Text(row.date)
                 .font(.ppWorkoutLengthNumber)
@@ -177,58 +145,13 @@ public struct ScheduleWheel: View {
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .contentTransition(.opacity)
-    }
-
-    /// Every date given, hidden, one on another, for the column's width.
-    private var dateMeasure: some View {
-        ZStack {
-            ForEach(Array(Set(rows.map(\.date))).sorted(), id: \.self) { date in
-                Text(date).font(.ppWorkoutLengthNumber)
-            }
-        }
-        .fixedSize()
-        .hidden()
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { dateWidth = $0 }
-    }
-
-    private func spoken(_ row: Row) -> String {
-        "\(row.spokenDate), \(row.workout)"
-    }
-}
-
-/// A wheel row's falling away, from how many rows it is from the middle, up or down: smaller
-/// by 8% a row, from its leading edge so the dates keep their column, and faded 30% a row, so
-/// the rows half out of sight at the window's edges are faint. Size and opacity, not a turn on
-/// a cylinder: `rotation3DEffect`'s perspective slanted the edge rows' words, and a snapshot
-/// draws it in the wrong place.
-nonisolated struct Falloff: Sendable {
-    let scale: CGFloat
-    let opacity: Double
-
-    init(rows: Double) {
-        let away = min(abs(rows), 3)
-        scale = 1 - away * 0.08
-        opacity = max(0, 1 - away * 0.3)
-    }
-
-    /// The falloff of a row whose middle is at `midY` in a window of `ScheduleWheel.visibleRows`.
-    init(midY: CGFloat, rowHeight: CGFloat) {
-        let center = rowHeight * CGFloat(ScheduleWheel.visibleRows) / 2
-        self.init(rows: Double((midY - center) / max(rowHeight, 1)))
-    }
-}
-
-/// Rests the wheel with a row in the middle: the target offset rounded to a whole row, within
-/// the content.
-private struct RowSnap: ScrollTargetBehavior {
-    let rowHeight: CGFloat
-
-    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        guard rowHeight > 0 else { return }
-        let maxY = max(0, context.contentSize.height - context.containerSize.height)
-        let snapped = (target.rect.origin.y / rowHeight).rounded() * rowHeight
-        target.rect.origin.y = min(max(snapped, 0), maxY)
+        .padding(.horizontal, Spacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // The system wheel's rows keep their height at every text size, as its own pickers'
+        // text stops growing: past this the rows overlapped, a name down to a few letters.
+        .dynamicTypeSize(...Self.largestSize)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(row.spoken)
     }
 }
 

@@ -26,12 +26,12 @@ import WorkoutStore
 /// saved workouts not in the order, a tap adding one to the end. Under it, the order's card,
 /// two options (`OptionRow`), "Loop", "Repeats the workouts in order", and "Shuffle", "Picks the
 /// next workout automatically" (`WeekPlan.Ordering`), Loop until Shuffle is chosen. Under it,
-/// `Spacing.md` below, on the page's ground, the chosen option's schedule on a wheel
-/// (`ScheduleWheel`): a row a day you train from today on, "Tue 1", then the workout, resting
-/// on the first, asking for `schedulePage` days more as it nears the end, up to a year
-/// (`WeekPlan.schedule`). Choosing the other option changes what the rows say in place on
-/// `scheduleSwap`, at once under Reduce Motion; a day, the order, or a finish changes them at
-/// once. With no days chosen or no workouts there is no schedule and no wheel.
+/// `Spacing.lg` below, on the page's ground, "Preview" (`PageCaption`) on the cards' content
+/// line, and under it the chosen option's schedule on the system's wheel (`ScheduleWheel`): a
+/// row a day you train from today on for a year (`WeekPlan.schedule`), "Tue 1", then the
+/// workout, resting on the first. Choosing the other option, a day, the order, or a finish
+/// changes what the rows say at once, where the wheel rests. With no days chosen or no workouts
+/// there is no schedule, and neither caption nor wheel.
 struct WeekScreen: View {
     @Bindable var session: AppSession
     let namer: WorkoutNamer
@@ -54,16 +54,6 @@ struct WeekScreen: View {
 
     /// The room above the day toggles, from the title, and below them, to the first card.
     static let daysGap = Spacing.lg
-
-    /// The schedule's rows changing what they say as Loop or Shuffle is chosen.
-    static let scheduleSwap: Animation = .snappy
-
-    /// How many more days the schedule asks for as its wheel nears the last it has.
-    static let schedulePage = 30
-
-    /// How many days the schedule has asked for: a page more each time its wheel nears the end,
-    /// up to a year's (`WeekPlan.scheduleReach`).
-    @State private var scheduleCount = schedulePage
 
     var body: some View {
         let byID = Dictionary(
@@ -117,16 +107,12 @@ struct WeekScreen: View {
                     .padding(.top, Spacing.md)
                     let rows = schedule(byID: byID)
                     if !rows.isEmpty {
-                        ScheduleWheel(rows) {
-                            if rows.count == scheduleCount {
-                                scheduleCount += Self.schedulePage
-                            }
+                        VStack(alignment: .leading, spacing: Spacing.sm) {
+                            PageCaption("Preview")
+                                .padding(.horizontal, Spacing.md)
+                            ScheduleWheel(rows).equatable()
                         }
-                        .animation(
-                            reduceMotion ? nil : Self.scheduleSwap,
-                            value: session.weekPlan.ordering,
-                        )
-                        .padding(.top, Spacing.md)
+                        .padding(.top, Spacing.lg)
                     }
                     Color.clear.frame(height: Spacing.xl)
                 }
@@ -195,10 +181,10 @@ struct WeekScreen: View {
         }
     }
 
-    /// The schedule's first `scheduleCount` days under the chosen ordering, as the wheel's rows.
+    /// The year's schedule under the chosen ordering, as the wheel's rows.
     private func schedule(byID: [Workout.ID: Workout]) -> [ScheduleWheel.Row] {
         let now = session.now()
-        return session.schedule(count: scheduleCount).compactMap { coming in
+        return session.schedule().compactMap { coming in
             byID[coming.workoutID].map {
                 ScheduleWheel.Row(
                     date: coming.date(calendar: calendar, locale: locale),

@@ -7,9 +7,9 @@ import Testing
 
 /// Routine's last two cards and the schedule's wheel under them, from plain values, with names
 /// as long as the maintainer's: the workouts' rows on a card with no caption, Loop and Shuffle,
-/// each saying what it does, and the wheel at rest, its middle row at full strength and the
-/// rows away from it smaller and fainter. On Void's black the cards rise a step instead of
-/// sinking.
+/// each saying what it does, and under "Preview" the schedule's rows alone, since the system's
+/// wheel draws flat under a white mask in a snapshot. On Void's black the cards rise a step instead
+/// of sinking.
 @Suite("Routine's cards, drawn")
 struct RoutineCardsSnapshotTests {
     private static let old = "Don\u{2019}t feel like an old man yet"
@@ -37,7 +37,7 @@ struct RoutineCardsSnapshotTests {
         }
     }()
 
-    private func page(shuffles: Bool = false, resting: Int = 0) -> some View {
+    private func page() -> some View {
         VStack(spacing: Spacing.md) {
             Card("Workouts") {
                 // Its three stretches left off the line and counted in its "+N".
@@ -61,32 +61,27 @@ struct RoutineCardsSnapshotTests {
                 )
             }
             Card("Order") {
-                OptionRow("Loop", detail: "Repeats the workouts in order", isChosen: !shuffles) { }
+                OptionRow("Loop", detail: "Repeats the workouts in order", isChosen: true) { }
                 OptionRow(
                     "Shuffle",
                     detail: "Picks the next workout automatically",
-                    isChosen: shuffles,
+                    isChosen: false,
                     isLast: true,
                 ) { }
             }
-            ScheduleWheel(Self.rows, resting: resting, isStill: true)
+            VStack(alignment: .leading, spacing: Spacing.sm) {
+                PageCaption("Preview")
+                    .padding(.horizontal, Spacing.md)
+                ScheduleWheel(Self.rows, isRowsAlone: true)
+            }
         }
         .padding(Spacing.md)
         .background(Color.pp(.background))
     }
 
-    @Test("The wheel rests on today, green, with nothing before it")
-    func atRest() {
+    @Test("Under its caption, the schedule's dates keep one column, today's green")
+    func schedule() {
         assertThemedSnapshots(of: page(), width: 390)
-    }
-
-    @Test("Further on, the rows either side of the middle shrink and fade")
-    func further() {
-        assertThemedSnapshots(
-            of: page(shuffles: true, resting: 3),
-            width: 390,
-            atLargestSize: false,
-        )
     }
 
     @Test("On Void, the cards rise a step off the black")

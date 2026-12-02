@@ -177,11 +177,11 @@ public struct WeekPlan: Equatable, Sendable {
     /// scrolls.
     public static let scheduleReach = 365
 
-    /// The first `count` days of Routine's schedule, as its wheel asks for them, a window at a
-    /// time: `queue(finishes:now:calendar:count:)` before `scheduleReach` days from today, so
-    /// it starts today or later, a missed one up being today's, and ends within the year. A
-    /// longer window starts with the shorter one's days, Shuffle's later rounds drawn from the
-    /// stored seed, so a day reads the same however far the wheel has asked.
+    /// The first `count` days of Routine's schedule, its wheel's rows:
+    /// `queue(finishes:now:calendar:count:)` before `scheduleReach` days from today, so it
+    /// starts today or later, a missed one up being today's, and ends within the year. A longer
+    /// count starts with the shorter one's days, Shuffle's later rounds drawn from the stored
+    /// seed, so a day reads the same however many are asked for.
     public func schedule(
         finishes: [WorkoutFinish],
         now: Date,

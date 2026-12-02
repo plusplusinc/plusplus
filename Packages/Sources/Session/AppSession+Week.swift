@@ -69,16 +69,17 @@ extension AppSession {
         setWeekPlan(plan.choosing(ordering, finishes: logFinishes))
     }
 
-    /// The first `count` days of the chosen ordering's schedule (`WeekPlan.schedule`), drawn
+    /// The chosen ordering's schedule for the year from today (`WeekPlan.schedule`), drawn
     /// from the plan's stored seed, so it reads the same launch after launch. Empty until the
     /// log is read, and with no day chosen or no workout in the order.
-    public func schedule(count: Int) -> [WeekPlan.Queued] {
+    public func schedule() -> [WeekPlan.Queued] {
         guard log != nil else { return [] }
+        // At most one a day, so the reach's count of days fills the year.
         return weekPlan.schedule(
             finishes: logFinishes,
             now: now(),
             calendar: .current,
-            count: count,
+            count: WeekPlan.scheduleReach,
         )
     }
 
