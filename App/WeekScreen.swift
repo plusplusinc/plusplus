@@ -58,6 +58,7 @@ struct WeekScreen: View {
     /// stack, as on Workouts.
     @State private var pushedEnd: EndChoices?
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     /// The room above the day toggles, from the title, and below them, to the first card.
     static let daysGap = Spacing.lg
@@ -70,7 +71,11 @@ struct WeekScreen: View {
         let ordered = session.weekPlan.order.compactMap { byID[$0] }
         let next = WorkoutNext(session, calendar: calendar)
         // As on Workouts: the longest row shown sets the bars' scale.
-        let fullBar = WorkoutSummary.fullBarMinutes(among: ordered.compactMap(\.summary))
+        // A row waiting to enter sets it only as it enters, so the bars take their new scale in
+        // the entry's transaction, not in a jump as the sheet goes.
+        let fullBar = WorkoutSummary.fullBarMinutes(among: ordered.compactMap {
+            $0.id == arriving ? nil : $0.summary
+        })
         return NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {

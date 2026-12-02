@@ -46,7 +46,8 @@ extension WeekScreen {
                 withAnimation(WorkoutScreen.endScroll) { scrollPosition.scrollTo(edge: .bottom) }
                 try? await Task.sleep(for: WorkoutScreen.scrollLanding, tolerance: .zero)
             } enter: {
-                var transaction = Transaction()
+                // The entry times the row; the bars around it take their new scale on `.snappy`.
+                var transaction = Transaction(animation: reduceMotion ? nil : .snappy)
                 transaction.isRailEntry = true
                 withTransaction(transaction) { arriving = nil }
             } entered: { }
