@@ -5,17 +5,19 @@ import WorkoutStore
 
 /// Routine, the drawer's place between Workouts and Log: the days you train and the workouts
 /// in the order they come up (`WeekPlan`). Under the large title, `daysGap` below it, the days
-/// on the page's ground, then `daysGap` again to two cards `Spacing.md` apart, with no
-/// headings; VoiceOver hears "Days" as a header before the days, and each card's name,
-/// "Workouts", "Order" (`Card`). The days: seven round toggles in the phone's week, its first
-/// day first as Log's calendar, today ringed in green outside its circle, each tap a selection
-/// tick, the first and last circles on the cards' outer edges. Then the workouts, one row a
-/// workout
-/// (`OrderRow`), and "Add workout" last in it, its + in the grips' place and its words lined up
-/// with the names: a grip at the card's content edge, then the workout as a Workouts row draws
-/// it, its name on one line, its bars scaled to the longest workout in the order. The next
-/// one's words take its kind's place, green while it is up ("Up today", "Up next"; VoiceOver
-/// hears "Up next, since Tuesday"), gray before ("Up Thursday"). A row tapped pushes its
+/// on the page's ground, then `daysGap` again to the Workouts card, and under it the order's
+/// card, with no headings; VoiceOver hears "Days" as a header before the days, and each card's
+/// name, "Workouts", "Order" (`Card`). The days: seven round toggles in the phone's week, its
+/// first day first as Log's calendar, today ringed in green outside its circle, each tap a
+/// selection tick, the first and last circles on the cards' outer edges. Then the workouts, one
+/// row a workout (`OrderRow`), and "Add workout" last in it, its + in the grips' place and its
+/// words lined up with the names: a grip at the card's content edge, then the workout as a
+/// Workouts row draws it, its name on one line, its bars scaled to the longest workout in the
+/// order. With a day chosen, each row's last line says when it comes up (`WorkoutNext`): the
+/// one up "Today" in green, missed or not, the rest the day in gray ("Thursday", past a week
+/// "Dec 15"); VoiceOver hears "Up next, since Tuesday" or "Up Thursday". The first day chosen
+/// or the last cleared opens or closes the lines' room as they fade, on `.snappy`. A row tapped
+/// pushes its
 /// workout on the workout screen, back returning here, as a Workouts row does there. While
 /// Shuffle is on, the order does nothing, so the grips go, their room closing, and a hold moves
 /// nothing; otherwise
