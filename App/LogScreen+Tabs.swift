@@ -23,7 +23,7 @@ extension LogScreen {
                     .padding(.bottom, Spacing.lg)
                     .transition(
                         reduceMotion
-                            ? AnyTransition.cardCrossfade
+                            ? AnyTransition.fade
                             : AnyTransition(.cutAway),
                     )
             }
@@ -103,7 +103,7 @@ extension LogScreen {
                     .promptSwap(isNote: true, reduceMotion: reduceMotion)
             }
         }
-        .animation(reduceMotion ? .cardCrossfade : .snappy, value: prompt)
+        .animation(reduceMotion ? .fade : .snappy, value: prompt)
     }
 
     static func healthNoteText(_ note: HealthSaving.Note) -> String {

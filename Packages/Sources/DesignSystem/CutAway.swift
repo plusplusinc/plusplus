@@ -26,23 +26,18 @@ extension Transition where Self == CutAway {
 }
 
 extension Animation {
-    /// A card, or a row on one, coming or going with Reduce Motion, in place of its `.snappy`
-    /// move: a crossfade, as Void's row in Settings and Log's Apple Health card do.
-    public static let cardCrossfade = Animation.easeInOut(duration: cardCrossfadeDuration)
-
     /// A card's room closing with Reduce Motion, for a card that leaves for good: what it moves
-    /// holds still while the card fades on `cardCrossfade` (give the card's transition that
-    /// animation), then is where it goes in one step, so nothing slides and nothing shows
-    /// through the card. Its own end, not a timer, so the step lands with the fade's.
-    public static let afterCardCrossfade = Animation(HoldThenStep(duration: cardCrossfadeDuration))
-
-    private static let cardCrossfadeDuration = 0.2
+    /// holds still while the card fades on `.fade` (give the card's transition that animation,
+    /// `AnyTransition.fade`), then is where it goes in one step, so nothing slides and nothing
+    /// shows through the card. Its own end, not a timer, so the step lands with the fade's.
+    public static let afterCardCrossfade = Animation(HoldThenStep(duration: Motion.fade))
 }
 
 extension AnyTransition {
-    /// A fade on `Animation.cardCrossfade`, a card's or its row's going with Reduce Motion.
-    public static var cardCrossfade: AnyTransition {
-        .opacity.animation(.cardCrossfade)
+    /// A fade on `Animation.fade`: a card, or a row on one, coming or going with Reduce Motion,
+    /// in place of its `.snappy` move, as Void's row in Settings and Log's Apple Health card do.
+    public static var fade: AnyTransition {
+        .opacity.animation(.fade)
     }
 }
 

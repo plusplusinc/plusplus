@@ -243,7 +243,7 @@ public struct BarSearchField<Leading: View>: View {
     }
 
     private var motion: Animation {
-        reduceMotion ? .easeInOut(duration: 0.2) : .tapChange
+        reduceMotion ? .fade : .tapChange
     }
 
     /// The field arrives already reaching into the search button, so the morph runs its end into

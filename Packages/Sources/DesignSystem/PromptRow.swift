@@ -113,7 +113,7 @@ extension View {
     public func promptSwap(isNote: Bool, reduceMotion: Bool) -> some View {
         transition(
             reduceMotion
-                ? AnyTransition.cardCrossfade
+                ? AnyTransition.fade
                 : isNote
                 ? AnyTransition.opacity.combined(with: .scale(scale: PromptSwap.noteScale))
                 .animation(PromptSwap.noteIn)

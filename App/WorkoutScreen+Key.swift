@@ -160,7 +160,7 @@ extension WorkoutScreen {
             finish()
         case .back:
             // With Reduce Motion the list jumps back, as the key's swap only fades.
-            withAnimation(reduceMotion ? nil : .snappy(duration: 0.4), scrollToCurrent)
+            withAnimation(reduceMotion ? nil : .scroll, scrollToCurrent)
         case let .log(set, _, impact, step):
             log(set, impact: impact, leadingTo: step)
         case .skipRest:

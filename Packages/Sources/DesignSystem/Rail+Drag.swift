@@ -91,7 +91,7 @@ extension Rail {
         settling.slot = slot
         settling.isReleased = true
         settling.isOverBar = false
-        let animation = goingBack ? Animation.railChange : RailDrag.drop
+        let animation = goingBack ? Animation.railChange : .nudge
         withAnimation(reduceMotion ? nil : animation) {
             if slot != released.origin {
                 onMove?(released.lifted, slot)

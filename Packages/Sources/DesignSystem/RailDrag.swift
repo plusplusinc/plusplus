@@ -74,17 +74,12 @@ nonisolated enum RailDrag {
     /// How far a press may move before the hold fires. Further, and it is a scroll.
     static let allowableMovement: CGFloat = 10
 
-    /// The card's lift, and its settling back.
-    static let lift = Animation.snappy(duration: 0.18)
     /// The blur of the card's shadow: soft and centered, with no offset, so it reads as lifted
     /// without moving the card off the rail.
     static let liftedShadow: CGFloat = 8
     /// How far from where it settles a card let go starts to fade, so it stays opaque while it
     /// crosses another row's text: within it, the card is nearly over its own gap.
     static let settleReach: CGFloat = 16
-
-    /// The card settling into the gap as it is dropped.
-    static let drop = Animation.snappy(duration: 0.22)
 
     /// The tick as the gap moves to a new slot: a step up from `.selection`, which was too faint
     /// to feel mid-set, and unlike the lift's light impact. Not `.alignment`: on iPhone it plays

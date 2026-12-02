@@ -180,7 +180,7 @@ struct RailDrawing: View {
                         .id(shape)
                         .transition(.opacity)
                 }
-                .animation(.snappy(duration: 0.2), value: shape)
+                .animation(.fade, value: shape)
             } else {
                 strokes
             }
