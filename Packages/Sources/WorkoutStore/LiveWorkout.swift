@@ -96,6 +96,22 @@ extension LiveWorkout {
         /// The last planned set: nothing follows.
         case last
     }
+
+    /// What follows a set, as its caption line's end says it: "last set" on the workout's last,
+    /// "then rest 1:00" where a rest will run after it.
+    public enum Follower: Equatable, Sendable {
+        case lastSet
+        case rest(seconds: Int)
+    }
+
+    /// What follows `set` once logged, with `earlier` logged first: the workout's end, or the
+    /// rest that will run (`restLength(after:leadingTo:)`), never one of 0 s; nil for neither.
+    public func follower(of set: PlannedSet, after earlier: [PlannedSet] = []) -> Follower? {
+        let step = step(logging: set, after: earlier)
+        guard step != .last else { return .lastSet }
+        let length = restLength(after: set, leadingTo: step)
+        return length > 0 ? .rest(seconds: length) : nil
+    }
 }
 
 /// Which way a move from one exercise to another goes. Three cases, not two flags, since a move

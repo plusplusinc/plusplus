@@ -55,14 +55,20 @@ extension WorkoutExercise {
     /// over what it counts: a time under a minute as its seconds over "seconds", "30" "seconds";
     /// a minute or more as a clock over "min", "1:30" "min", which a plural unit misread as
     /// "1:00 minutes"; with "per side" after it where the plan's figure has it, so it reads as
-    /// reps and weight do.
-    public func shownFigures(side: Side?, locale: Locale = .current) -> [PlanFigure] {
+    /// reps and weight do. Without `namesMinutes`, a clock stands with no "min", as the Live
+    /// Activity's does.
+    public func shownFigures(
+        side: Side?,
+        locale: Locale = .current,
+        namesMinutes: Bool = true,
+    ) -> [PlanFigure] {
         figures(side: side, locale: locale).enumerated().map { index, figure in
             guard index == 0, case let .time(seconds) = plan.target else { return figure }
             let number = seconds < 60
                 ? seconds.formatted(.number.locale(locale))
                 : Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond).locale(locale))
-            let unit = seconds < 60 ? String(localized: "seconds") : String(localized: "min")
+            let unit = seconds < 60 ? String(localized: "seconds")
+                : namesMinutes ? String(localized: "min") : ""
             return PlanFigure(
                 number: number,
                 unit: [unit, figure.unit].filter { !$0.isEmpty }.joined(separator: " "),

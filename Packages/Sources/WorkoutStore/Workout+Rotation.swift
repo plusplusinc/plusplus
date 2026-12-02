@@ -21,6 +21,14 @@ public struct PlannedSet: Hashable, Sendable {
         self.round = round
         self.side = side
     }
+
+    /// The same set on its last side, from any earlier side; nil for its last side, or a set
+    /// not done per side. What follows a set's first side is read from here, with this side
+    /// logged first, as its room is kept there.
+    public var lastSide: Self? {
+        guard let side, let last = Side.allCases.last, side != last else { return nil }
+        return Self(row: row, round: round, side: last)
+    }
 }
 
 /// How far a row is through its sets, as its set bars show it (`Workout.progress(of:logged:)`).
