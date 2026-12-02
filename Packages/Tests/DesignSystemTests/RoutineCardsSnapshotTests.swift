@@ -39,24 +39,28 @@ struct RoutineCardsSnapshotTests {
     private func page() -> some View {
         VStack(spacing: Spacing.md) {
             Card("Workouts") {
-                // Its three stretches left off the line and counted in its "+N".
                 OrderRow(
                     place: 1,
                     title: Self.old,
-                    lead: "Up today",
-                    isUp: true,
-                    length: "35 min",
-                    exercises: [
-                        "Forward arm circles", "Backward arm circles", "Inchworm",
-                        "Goblet squat", "Push-up", "Dumbbell row", "Plank",
-                    ],
-                    named: ["Goblet squat", "Push-up", "Dumbbell row", "Plank"],
+                    next: .up("Up today"),
+                    shape: WorkoutRow.Shape(
+                        length: "35 min",
+                        kind: "Strength",
+                        equipment: ["Dumbbells", "Bench"],
+                        segments: [("Legs", 0.4), ("Chest", 0.3), ("Back", 0.3)],
+                        fill: 1,
+                    ),
                 )
                 OrderRow(
                     place: 2,
                     title: Self.kids,
-                    length: "25 min",
-                    exercises: ["Forward arm circles", "Backward arm circles", "Inchworm"],
+                    shape: WorkoutRow.Shape(
+                        length: "25 min",
+                        kind: "Strength",
+                        equipment: ["Dumbbells"],
+                        segments: [("Shoulders", 0.6), ("Legs", 0.4)],
+                        fill: 0.72,
+                    ),
                 )
             }
             Card("Order") {

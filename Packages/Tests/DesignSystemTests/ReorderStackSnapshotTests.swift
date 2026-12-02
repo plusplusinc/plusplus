@@ -14,8 +14,7 @@ struct ReorderStackSnapshotTests {
     private struct Item: Identifiable {
         let id: Int
         let title: String
-        var lead: String?
-        var isUp = false
+        var next: WorkoutRow.Next?
         let length: String
         let exercises: [String]
     }
@@ -25,11 +24,17 @@ struct ReorderStackSnapshotTests {
             "Bench press", "Overhead press", "Incline dumbbell press", "Lateral raise",
             "Triceps pushdown", "Push-up",
         ]),
-        Item(id: 2, title: "Pull", lead: "Up next", isUp: true, length: "40 min", exercises: [
+        Item(id: 2, title: "Pull", next: .up("Up next"), length: "40 min", exercises: [
             "Pull-up", "Barbell row", "Face pull", "Biceps curl",
         ]),
         Item(id: 3, title: "Legs", length: "50 min", exercises: ["Back squat"]),
-        Item(id: 4, title: "Core", lead: "Up Thursday", length: "15 min", exercises: ["Plank"]),
+        Item(
+            id: 4,
+            title: "Core",
+            next: .coming("Up Thursday"),
+            length: "15 min",
+            exercises: ["Plank"],
+        ),
     ]
 
     private func stack(drag: RailDragState<Int>? = nil, offset: CGFloat = 0) -> some View {
@@ -37,10 +42,14 @@ struct ReorderStackSnapshotTests {
             OrderRow(
                 place: item.id,
                 title: item.title,
-                lead: item.lead,
-                isUp: item.isUp,
-                length: item.length,
-                exercises: item.exercises,
+                next: item.next,
+                shape: WorkoutRow.Shape(
+                    length: item.length,
+                    kind: "Strength",
+                    equipment: Array(item.exercises.prefix(2)),
+                    segments: [("Chest", 0.6), ("Back", 0.4)],
+                    fill: 0.8,
+                ),
             )
         }
         .padding(Spacing.md)
