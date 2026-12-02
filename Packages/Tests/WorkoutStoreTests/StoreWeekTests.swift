@@ -90,6 +90,15 @@ struct StoreWeekTests {
         #expect(try await launch(on: 24).workout?.id == left[1])
     }
 
+    @Test("A workout cleared to nothing and built again keeps its place in the order")
+    func clearedAndRebuilt() async throws {
+        let store = try await seed()
+        try await store.save(Workout(id: push.id, name: ""))
+        #expect(try await relaunch().weekPlan().order == Week.plan.order.filter { $0 != push.id })
+        try await store.save(push)
+        #expect(try await relaunch().weekPlan().order == Week.plan.order)
+    }
+
     @Test("With none saved, the plan is empty, with a seed for its first save")
     func nonePlanned() async throws {
         let plan = try await relaunch().weekPlan()

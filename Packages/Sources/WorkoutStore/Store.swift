@@ -221,8 +221,9 @@ public actor Store {
         target.name = workout.name
         target.editedAt = now
         let rowCount = try writeRows(workout.exercises, of: target)
+        // Left in the week plan's order, which reads back only saved workouts: one cleared
+        // while open and built again keeps its place.
         if workout.name.isEmpty, rowCount == 0, !keepsEmpty {
-            try dropFromWeekPlan(workout.id)
             modelContext.delete(target)
         }
         try modelContext.save()

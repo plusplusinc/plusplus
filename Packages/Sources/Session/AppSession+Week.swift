@@ -16,8 +16,10 @@ extension AppSession {
     /// opens what a launch would open now, if that is another workout.
     public func newDay(weightUnit: WeightUnit, calendar: Calendar = .current) async {
         now = now
+        // Checked before the read too, which marks the workout up opened.
         guard let pick = launchPick, let store, pick.id == current.id,
-              !calendar.isDate(pick.day, inSameDayAs: now())
+              !calendar.isDate(pick.day, inSameDayAs: now()),
+              screen == .workout, workoutSession == nil, !isSwitching
         else { return }
         let launch: Store.Launch
         do {

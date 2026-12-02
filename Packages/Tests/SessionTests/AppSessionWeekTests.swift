@@ -205,6 +205,23 @@ struct AppSessionWeekTests {
         #expect(session.current.id == push.id)
     }
 
+    @Test("At a new day away from the workout screen, the workout up is not marked opened")
+    func newDayAwayMarksNothing() async throws {
+        let session = try await newDayAfterLaunch { $0.showWeek() }
+        #expect(session.current.id == push.id)
+        let recent = try await relaunch().workoutsByRecency(weightUnit: .pounds)
+        #expect(recent.first?.id == push.id)
+    }
+
+    @Test("The open workout deleted from Week's Add workout leaves the screen on Week")
+    func deleteOpenOnWeek() async {
+        let session = session()
+        session.showWeek()
+        await session.delete(push.id)
+        #expect(session.screen == .week)
+        #expect(session.current.id != push.id)
+    }
+
     @Test("The workout up shows its line once the log is read, and none after its finish")
     func upLine() async {
         let session = session()

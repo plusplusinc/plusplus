@@ -28,10 +28,9 @@ extension Store {
     }
 
     /// Saves the week plan, edited at `now`, its order holding only saved workouts and `open`,
-    /// the workout open as it changed, which may not be saved yet: a change saved after a
-    /// delete never puts the deleted workout back, and a workout made on Week keeps its place
-    /// once its own first save lands, before or after this one. `weekPlan()` reads back only
-    /// saved workouts, so one never saved shows nowhere.
+    /// the workout open as it changed, which may not be saved yet, so a workout made on Week
+    /// keeps its place once its own first save lands, before or after this one. `weekPlan()`
+    /// reads back only saved workouts, so one never saved, or deleted, shows nowhere.
     public func save(
         _ weekPlan: WeekPlan,
         at now: Date = .now,
