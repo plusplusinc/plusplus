@@ -36,8 +36,11 @@ struct WatchRoot: View {
             } else {
                 running
                     .onAppear {
-                        if options.state == "demo", workout.live == nil {
-                            workout.runAlone(WatchFixture.demo)
+                        guard workout.live == nil else { return }
+                        switch options.state {
+                        case "demo": workout.runAlone(WatchFixture.demo)
+                        case "supersetDemo": workout.runAlone(WatchFixture.supersetDemo)
+                        default: break
                         }
                     }
             }

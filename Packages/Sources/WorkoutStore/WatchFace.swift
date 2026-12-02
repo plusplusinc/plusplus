@@ -6,7 +6,7 @@ import Foundation
 /// counts down with no tick stored.
 public struct WatchFace: Equatable, Sendable {
     /// The dot before the name: green while a set is up, purple once the last is logged, gray
-    /// while paused.
+    /// while paused and through the rest before the exercise.
     public enum Dot: Equatable, Sendable {
         case active
         case done
@@ -50,16 +50,24 @@ public struct WatchFace: Equatable, Sendable {
     /// A stretch of the caption, in the color of the bar it names ("**1** of 3 · **Left**":
     /// green while that set or side is up, purple once done), or gray (`bar` nil). A spoken-only
     /// run ("Set ") is heard by VoiceOver and not shown: beside the bars the bare numbers say
-    /// enough, without them they say too little.
-    public struct CaptionRun: Equatable, Sendable {
+    /// enough, without them they say too little. A run that fits or goes (" · 2 × 12") shows
+    /// only where the whole caption fits on one line (`fittedRuns`); VoiceOver hears it always.
+    public struct CaptionRun: Hashable, Sendable {
         public var text: String
         public var bar: Bar?
         public var isSpokenOnly: Bool
+        public var fitsOrGoes: Bool
 
-        init(_ text: String, _ bar: Bar? = nil, spokenOnly: Bool = false) {
+        init(
+            _ text: String,
+            _ bar: Bar? = nil,
+            spokenOnly: Bool = false,
+            fitsOrGoes: Bool = false,
+        ) {
             self.text = text
             self.bar = bar
             isSpokenOnly = spokenOnly
+            self.fitsOrGoes = fitsOrGoes
         }
     }
 
@@ -89,10 +97,19 @@ public struct WatchFace: Equatable, Sendable {
     /// The whole seconds a count in the middle shows, which its digits roll by: down as each
     /// goes, up on +15.
     public var countLeft: Double?
+    /// Through a rest before another exercise, the page is that exercise's, ahead of it: "next"
+    /// over its name, its dot gray.
+    public var isNext = false
 
     /// The caption's runs that show, without those VoiceOver alone hears ("Set ").
     public var shownRuns: [CaptionRun] {
         captionRuns.filter { !$0.isSpokenOnly }
+    }
+
+    /// The runs that show where the whole caption doesn't fit on one line: without those that
+    /// fit or go, "1 of 3" for "1 of 3 · 3 × 8/side × 30 lb".
+    public func fittedRuns(wholeFits: Bool) -> [CaptionRun] {
+        wholeFits ? shownRuns : shownRuns.filter { !$0.fitsOrGoes }
     }
 
     /// The caption as it reads: "2 of 3 · Left".
@@ -167,9 +184,9 @@ extension LiveWorkout {
             let middle = WatchFace.Middle.count(label: String(localized: "Rest"), time: time)
             // Between two exercises the page leaves the one finished at the log, as the phone's
             // current exercise does, and rests on the next.
-            let face = rest.next.row == rest.after.row
-                ? doneFace(after: rest.after, locale: locale, middle: middle, key: key)
-                : nextFace(rest.next, locale: locale, middle: middle, key: key)
+            let face = rest.leadsToAnotherExercise
+                ? nextFace(rest.next, locale: locale, middle: middle, key: key)
+                : doneFace(after: rest.after, locale: locale, middle: middle, key: key)
             return face.counting(left)
         case .allLogged:
             return allLoggedFace(at: now, locale: locale)
@@ -222,8 +239,13 @@ extension LiveWorkout {
         )
     }
 
-    /// The page through a rest before `next`, on another exercise: that exercise's name, its
-    /// bars with none up yet, and, as the phone's next row reads, its plan, "3 × 12".
+    /// The page through a rest before `next`, on another exercise, in or out of a superset:
+    /// "next" over that exercise's name, its dot gray until its set is up and the dot turns
+    /// green, its bars with none up yet, and its caption all gray, the
+    /// coming set's place and, as the phone's next row reads, its plan: "2 of 2 · 2 × 12", or
+    /// the place alone where the two don't fit on one line, so the caption never takes a second
+    /// line from the count. Nothing on it reads as a set done or up, so it is not taken for the
+    /// rest after one.
     private func nextFace(
         _ next: PlannedSet,
         locale: Locale,
@@ -231,8 +253,13 @@ extension LiveWorkout {
         key: WatchFace.Key?,
     ) -> WatchFace {
         var face = setFace(next, locale: locale, middle: middle, key: key)
+        face.isNext = true
+        face.dot = .quiet
         face.bars = bars(of: next.row, upTo: nil)
-        face.captionRuns = [.init(row(of: next)?.compactPlan(locale: locale) ?? "")]
+        face.captionRuns = place(of: next, as: nil, locale: locale)
+        if let plan = row(of: next)?.compactPlan(locale: locale) {
+            face.captionRuns.append(.init(" · " + plan, fitsOrGoes: true))
+        }
         return face
     }
 
@@ -260,11 +287,11 @@ extension LiveWorkout {
         )
     }
 
-    /// "2 of 3", its number in `bar`'s color, heard as "Set 2 of 3", or "Round 2 of 3" in a
-    /// superset.
+    /// "2 of 3", its number in `bar`'s color (gray with none), heard as "Set 2 of 3", or "Round
+    /// 2 of 3" in a superset.
     private func place(
         of set: PlannedSet,
-        as bar: WatchFace.Bar,
+        as bar: WatchFace.Bar?,
         locale: Locale,
     ) -> [WatchFace.CaptionRun] {
         let word = WorkoutExercise.progressWord(inSuperset: workout.isInSuperset(set.row))
