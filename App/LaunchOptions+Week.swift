@@ -37,8 +37,8 @@ extension LaunchOptions {
         var ids: [String: Workout.ID] = [:]
         for (name, rows) in weekWorkouts {
             let shown = seedsLongNames ? longNames[name] ?? name : name
-            let ids = seedsLongNames ? warmUp + rows : rows
-            let workout = Workout(name: shown, exercises: ids.compactMap { id in
+            let exerciseIDs = seedsLongNames ? warmUp + rows : rows
+            let workout = Workout(name: shown, exercises: exerciseIDs.compactMap { id in
                 Exercise.builtIn(id: id)
                     .map { WorkoutExercise(exercise: $0, weightUnit: weightUnit) }
             })

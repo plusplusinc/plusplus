@@ -33,7 +33,7 @@ struct DayTogglesSnapshotTests {
     }
 
     @Test(
-        "Days on are cream, days off gray, today ringed green outside, seven to a row at every size",
+        "Days on are cream, days off gray, today ringed green outside, seven a row at every size",
     )
     func week() {
         assertThemedSnapshots(of: page(), width: 390, includingLight: true)
