@@ -49,7 +49,6 @@ extension LaunchOptions {
             WeekPlan(
                 trainingDays: [2, 3, 5, 6, 7],
                 order: weekWorkouts.compactMap { ids[$0.0] },
-                startedAt: edited,
             ),
             at: edited,
         )

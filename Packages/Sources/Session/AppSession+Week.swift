@@ -44,11 +44,6 @@ extension AppSession {
     public func setWeekPlan(_ plan: WeekPlan) {
         var plan = plan
         plan.giveSeed(weekPlan.seed ?? .random(in: .min ... .max))
-        // Only a plan setting up starts: one already set but stored without a start, from
-        // before starts were stored, keeps counting every finish rather than forgetting them.
-        if weekPlan.trainingDays.isEmpty || weekPlan.order.isEmpty {
-            plan.markStart(at: now(), calendar: .current)
-        }
         plan.settleShuffle(from: weekPlan, finishes: logFinishes)
         guard plan != weekPlan else { return }
         weekPlan = plan

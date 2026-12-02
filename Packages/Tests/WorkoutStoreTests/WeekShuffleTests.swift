@@ -14,7 +14,7 @@ struct WeekShuffleTests {
 
     /// The plan with `order`, every day chosen, started Nov 23 at 7, on Loop with `seed`.
     private func planned(_ order: [UUID] = five, seed: UInt64) -> WeekPlan {
-        WeekPlan(trainingDays: Set(1 ... 7), order: order, startedAt: Week.nov(23, 7), seed: seed)
+        WeekPlan(trainingDays: Set(1 ... 7), order: order, seed: seed)
     }
 
     /// `planned(_:seed:)` with Shuffle chosen and `finishes` done.

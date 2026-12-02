@@ -106,7 +106,6 @@ extension StoreUpgradeTests {
         #expect(plan == WeekPlan(
             trainingDays: [2, 5],
             order: workoutIDs,
-            startedAt: started,
             seed: seed,
         ))
         #expect(plan.ordering == .loop)

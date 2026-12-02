@@ -38,15 +38,11 @@ struct AppSessionWeekTests {
         AppSession(workout: push, store: relaunch(), namer: .muscleGroupsOnly)
     }
 
-    @Test("Each change to the week plan is stored, the last landing last, started at the first")
+    @Test("Each change to the week plan is stored, the last landing last")
     func changesStored() async throws {
         let session = session()
-        let first = Date(timeIntervalSinceReferenceDate: 100)
-        session.now = { first }
         session.setWeekPlan(WeekPlan(trainingDays: [2]))
-        #expect(session.weekPlan.startedAt == nil)
         session.setWeekPlan(WeekPlan(trainingDays: [2], order: [push.id]))
-        session.now = { first.addingTimeInterval(86400) }
         var changed = session.weekPlan
         changed.trainingDays.insert(4)
         changed.add(pull.id)
@@ -56,7 +52,6 @@ struct AppSessionWeekTests {
         let stored = try await relaunch().weekPlan()
         #expect(stored.trainingDays == [2, 4])
         #expect(stored.order == [pull.id, push.id])
-        #expect(stored.startedAt == Calendar.current.startOfDay(for: first))
     }
 
     @Test("A deleted workout leaves the order on screen and in the store")
@@ -150,8 +145,7 @@ struct AppSessionWeekTests {
             year: 2026, month: 11, day: 25, hour: 9,
         )))
         try await relaunch().save(push, at: Date(timeIntervalSinceReferenceDate: 2))
-        var plan = WeekPlan(trainingDays: [5], order: [pull.id])
-        plan.markStart(at: wednesday, calendar: calendar)
+        let plan = WeekPlan(trainingDays: [5], order: [pull.id])
         try await relaunch().save(plan)
         let launch = try await relaunch().launch(
             weightUnit: .pounds, now: wednesday, calendar: calendar,

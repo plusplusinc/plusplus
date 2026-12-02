@@ -2,8 +2,8 @@ import Foundation
 
 /// The week planned on Routine: the days you train, the workouts, and how their order comes
 /// around, Loop or Shuffle (`Ordering`). On each day you train, the next workout is up, and a
-/// missed one stays up until it is done (`upNext(finishes:now:calendar:)`). Only these, the day
-/// it started, and Shuffle's draw are stored; what comes next is worked out each time from them
+/// missed one stays up until it is done (`upNext(finishes:now:calendar:)`). Only these and
+/// Shuffle's draw are stored; what comes next is worked out each time from them
 /// and the finished workouts, through one function (`coming(after:count:)`).
 public struct WeekPlan: Equatable, Sendable {
     /// How the workouts' order comes around.
@@ -15,19 +15,10 @@ public struct WeekPlan: Equatable, Sendable {
     }
 
     /// Calendar weekday numbers, 1 (Sunday) to 7 (Saturday), whatever the week's first day.
-    public var trainingDays: Set<Int> {
-        didSet { endIfEmpty() }
-    }
+    public var trainingDays: Set<Int>
 
     /// Saved workouts' ids, each at most once, in the order listed.
-    public private(set) var order: [Workout.ID] {
-        didSet { endIfEmpty() }
-    }
-
-    /// When the plan started: first had a day to train and a workout in its order
-    /// (`markStart(at:)`). Nothing is up before the first day you train from that day on, so a
-    /// plan never trained counts its misses from its start. Nil while it lacks either.
-    public private(set) var startedAt: Date?
+    public private(set) var order: [Workout.ID]
 
     /// Loop until Shuffle is chosen (`choose(_:finishes:)`).
     public internal(set) var ordering: Ordering
@@ -44,7 +35,6 @@ public struct WeekPlan: Equatable, Sendable {
     public init(
         trainingDays: Set<Int> = [],
         order: [Workout.ID] = [],
-        startedAt: Date? = nil,
         ordering: Ordering = .loop,
         seed: UInt64? = nil,
         shuffle: Shuffle? = nil,
@@ -54,8 +44,6 @@ public struct WeekPlan: Equatable, Sendable {
         for id in order where !self.order.contains(id) {
             self.order.append(id)
         }
-        let isSet = !self.trainingDays.isEmpty && !self.order.isEmpty
-        self.startedAt = isSet ? startedAt : nil
         self.ordering = ordering
         self.seed = seed ?? shuffle?.seed
         self.shuffle = shuffle
@@ -65,22 +53,6 @@ public struct WeekPlan: Equatable, Sendable {
     public mutating func giveSeed(_ seed: @autoclosure () -> UInt64) {
         if self.seed == nil {
             self.seed = seed()
-        }
-    }
-
-    /// Starts the plan at the start of `now`'s day if it has a day and a workout and had not
-    /// started: a workout done earlier that day counts, so one done today is never up again
-    /// today because the plan started after it.
-    public mutating func markStart(at now: Date, calendar: Calendar) {
-        if startedAt == nil, !trainingDays.isEmpty, !order.isEmpty {
-            startedAt = calendar.startOfDay(for: now)
-        }
-    }
-
-    /// A plan emptied of its days or its workouts starts again when it is set up again.
-    private mutating func endIfEmpty() {
-        if trainingDays.isEmpty || order.isEmpty {
-            startedAt = nil
         }
     }
 
@@ -108,7 +80,6 @@ public struct WeekPlan: Equatable, Sendable {
         Self(
             trainingDays: trainingDays,
             order: order.filter(kept.contains),
-            startedAt: startedAt,
             ordering: ordering,
             seed: seed,
             shuffle: shuffle,
@@ -122,29 +93,20 @@ public struct WeekPlan: Equatable, Sendable {
     /// finished workout that is in the order now, wrapping from last to first, whichever day it
     /// was done and whether or not it was the one up, and with none done, the first, except
     /// that Loop chosen from Shuffle keeps Shuffle's next until a workout is finished; in
-    /// Shuffle, its next pick. It is up from the first day you train after the
-    /// day the latest finished, and stays up every day after, a day you train or not, until a
-    /// workout in the order is finished. A plan starts at its first workout: finishes from
-    /// before it started count for nothing, and with none since, the first is up from the
-    /// first day you train on or after the day it started, so a plan made on a Monday you train
-    /// and never done reads "Up next, since Monday" on Wednesday. With no days chosen nothing is
-    /// ever up.
+    /// Shuffle, its next pick. Every finish of a workout in the order counts, whenever it was.
+    /// It is up from the first day you train after the day the latest finished, and stays up
+    /// every day after, a day you train or not, until a workout in the order is finished. With
+    /// none finished, it is up today if you train today, else from the next day you train, so
+    /// a plan never done is never behind. With no days chosen nothing is ever up.
     public func upNext(finishes: [WorkoutFinish], now: Date, calendar: Calendar) -> UpNext? {
         let counted = counted(finishes)
         guard let next = coming(after: counted, count: 1).first else { return nil }
-        let last = counted.last
         let today = calendar.startOfDay(for: now)
-        // With no start stored, nothing done starts it today.
-        let fromStart = (startedAt ?? (last == nil ? now : nil)).flatMap { started in
-            let start = calendar.startOfDay(for: started)
-            return isTrainingDay(start, calendar: calendar)
-                ? start
-                : firstTrainingDay(after: start, calendar: calendar)
-        }
-        let afterLast = last.flatMap {
+        let upFrom = counted.last.map {
             firstTrainingDay(after: calendar.startOfDay(for: $0.endedAt), calendar: calendar)
-        }
-        let upFrom = [fromStart, afterLast].compactMap(\.self).max()
+        } ?? (isTrainingDay(today, calendar: calendar)
+            ? today
+            : firstTrainingDay(after: today, calendar: calendar))
         return UpNext(workoutID: next, upFrom: upFrom, isUp: upFrom.map { $0 <= today } ?? false)
     }
 
@@ -216,11 +178,10 @@ public struct WeekPlan: Equatable, Sendable {
         }
     }
 
-    /// The finishes the plan counts, oldest first: of workouts in the order now, since it
-    /// started.
+    /// The finishes the plan counts, oldest first: of workouts in the order now.
     func counted(_ finishes: [WorkoutFinish]) -> [WorkoutFinish] {
         finishes
-            .filter { order.contains($0.workoutID) && $0.endedAt >= startedAt ?? .distantPast }
+            .filter { order.contains($0.workoutID) }
             .sorted { $0.endedAt < $1.endedAt }
     }
 

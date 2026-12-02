@@ -175,57 +175,21 @@ struct WeekPlanTests {
         #expect(plan.order == [Week.pull, Week.legs, Week.push])
     }
 
-    @Test("Made on a day you train and never done, the first stays up from the day it was made")
+    @Test("Never done, the first is up today on a day you train, else the next, never behind")
     func neverDone() {
-        var plan = Week.plan
-        plan.markStart(at: Week.nov(23, 7), calendar: Week.calendar)
-        #expect(Week.line(plan, [], on: 23) == "Up today")
-        #expect(Week.line(plan, [], on: 25) == "Up next, since Monday")
-        #expect(Week.upNext(plan, [], on: 25)?.workoutID == Week.push)
+        #expect(Week.line([], on: 23) == "Up today")
+        #expect(Week.line([], on: 25) == "Up Thursday")
+        #expect(Week.upNext([], on: 25)?.workoutID == Week.push)
+        #expect(Week.line([], on: 27) == "Up today")
     }
 
-    @Test("Made on a rest day, the first is up from the next day you train")
-    func madeOnRestDay() {
-        var plan = Week.plan
-        plan.markStart(at: Week.nov(25), calendar: Week.calendar)
-        #expect(Week.line(plan, [], on: 25) == "Up Thursday")
-        #expect(Week.line(plan, [], on: 27) == "Up next, since Thursday")
-    }
-
-    @Test("A plan starts at its first workout, whatever was done before its start day")
-    func doneBeforeStart() {
-        var plan = Week.plan
-        plan.markStart(at: Week.nov(25, 20), calendar: Week.calendar)
-        let finishes = [Week.done(Week.push, 16)]
-        #expect(Week.upNext(plan, finishes, on: 26)?.workoutID == Week.push)
-        #expect(Week.line(plan, finishes, on: 26) == "Up today")
-        // Done once it started, it counts.
-        let since = finishes + [Week.done(Week.push, 26)]
-        #expect(Week.upNext(plan, since, on: 27)?.workoutID == Week.pull)
-    }
-
-    @Test("A plan started in the evening counts what was done that morning, never up again today")
-    func doneEarlierOnStartDay() {
-        var plan = Week.plan
-        plan.markStart(at: Week.nov(25, 23), calendar: Week.calendar)
-        let finishes = [Week.done(Week.push, 25, 8)]
-        let up = Week.upNext(plan, finishes, on: 25)
-        #expect(up?.workoutID == Week.pull)
-        #expect(up?.isUp == false)
-    }
-
-    @Test("A plan starts once it has a day and a workout, and again after it is emptied")
-    func start() {
-        var plan = WeekPlan(trainingDays: [2])
-        plan.markStart(at: Week.nov(23), calendar: Week.calendar)
-        #expect(plan.startedAt == nil)
-        plan.add(Week.push)
-        plan.markStart(at: Week.nov(23), calendar: Week.calendar)
-        #expect(plan.startedAt == Week.nov(23, 0))
-        plan.markStart(at: Week.nov(24), calendar: Week.calendar)
-        #expect(plan.startedAt == Week.nov(23, 0))
-        plan.remove(Week.push)
-        #expect(plan.startedAt == nil)
-        #expect(plan.keeping([]).startedAt == nil)
+    @Test("Every finish of a workout in the order counts, however long before")
+    func everyFinishCounts() {
+        let finishes = [Week.done(Week.push, 2)]
+        #expect(Week.upNext(finishes, on: 26)?.workoutID == Week.pull)
+        // Done this morning, it is not up again today.
+        let morning = [Week.done(Week.push, 26, 8)]
+        #expect(Week.upNext(morning, on: 26)?.workoutID == Week.pull)
+        #expect(Week.upNext(morning, on: 26)?.isUp == false)
     }
 }

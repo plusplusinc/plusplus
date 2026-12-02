@@ -59,7 +59,6 @@ struct StoreWeekTests {
         let store = try await seed()
         try await finish(push, on: 23, in: store)
         var plan = Week.plan
-        plan.markStart(at: Week.nov(23, 7), calendar: Week.calendar)
         plan.choose(.shuffle, finishes: [Week.done(Week.push, 23)])
         try await store.save(plan)
         let read = try await relaunch().weekPlan()
@@ -76,7 +75,6 @@ struct StoreWeekTests {
     func deleteLeavesShuffle() async throws {
         let store = try await seed()
         var plan = Week.plan
-        plan.markStart(at: Week.nov(23, 7), calendar: Week.calendar)
         plan.choose(.shuffle, finishes: [])
         try await store.save(plan)
         let first = try #require(plan.upNext(
@@ -171,14 +169,10 @@ struct StoreWeekTests {
         ])
     }
 
-    @Test("A plan started and never done keeps its start, and launch opens the first in it")
+    @Test("A plan never done launches the first in it on a day you train")
     func neverDone() async throws {
-        let store = try await seed()
-        var plan = Week.plan
-        plan.markStart(at: Week.nov(23, 7), calendar: Week.calendar)
-        try await store.save(plan)
-        #expect(try await relaunch().weekPlan().startedAt == Week.nov(23, 0))
-        #expect(try await launch(on: 25).workout?.id == Week.push)
+        _ = try await seed()
+        #expect(try await launch(on: 23).workout?.id == Week.push)
     }
 
     @Test("A workout done that is not in the order leaves launch to the plan")
