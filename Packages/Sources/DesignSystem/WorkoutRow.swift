@@ -135,6 +135,9 @@ public struct WorkoutRow: View {
                     .font(.ppRowDetail)
                     .foregroundStyle(.pp(next.color))
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                    // Comes and goes with the routine's first day or its last, fading as the
+                    // row's room opens or closes, on the change's own animation.
+                    .transition(.opacity)
             }
         }
         .padding(.vertical, Spacing.md)

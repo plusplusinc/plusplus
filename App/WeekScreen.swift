@@ -105,7 +105,14 @@ struct WeekScreen: View {
                         } else {
                             plan.trainingDays.insert(day)
                         }
-                        session.setWeekPlan(plan)
+                        // The first day chosen or the last cleared brings each row's day line or
+                        // takes it away: its room opens or closes as it fades.
+                        let wasEmpty = session.weekPlan.trainingDays.isEmpty
+                        if wasEmpty != plan.trainingDays.isEmpty, !reduceMotion {
+                            withAnimation(.snappy) { session.setWeekPlan(plan) }
+                        } else {
+                            session.setWeekPlan(plan)
+                        }
                     }
                     .padding(.bottom, Self.daysGap)
                     Card("Workouts") {
