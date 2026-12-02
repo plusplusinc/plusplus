@@ -56,7 +56,7 @@ struct AppSessionWeekTests {
         let stored = try await relaunch().weekPlan()
         #expect(stored.trainingDays == [2, 4])
         #expect(stored.order == [pull.id, push.id])
-        #expect(stored.startedAt == first)
+        #expect(stored.startedAt == Calendar.current.startOfDay(for: first))
     }
 
     @Test("A deleted workout leaves the order on screen and in the store")
@@ -151,7 +151,7 @@ struct AppSessionWeekTests {
         )))
         try await relaunch().save(push, at: Date(timeIntervalSinceReferenceDate: 2))
         var plan = WeekPlan(trainingDays: [5], order: [pull.id])
-        plan.markStart(at: wednesday)
+        plan.markStart(at: wednesday, calendar: calendar)
         try await relaunch().save(plan)
         let launch = try await relaunch().launch(
             weightUnit: .pounds, now: wednesday, calendar: calendar,

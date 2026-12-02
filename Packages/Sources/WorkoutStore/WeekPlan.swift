@@ -68,10 +68,12 @@ public struct WeekPlan: Equatable, Sendable {
         }
     }
 
-    /// Starts the plan at `now` if it has a day and a workout and had not started.
-    public mutating func markStart(at now: Date) {
+    /// Starts the plan at the start of `now`'s day if it has a day and a workout and had not
+    /// started: a workout done earlier that day counts, so one done today is never up again
+    /// today because the plan started after it.
+    public mutating func markStart(at now: Date, calendar: Calendar) {
         if startedAt == nil, !trainingDays.isEmpty, !order.isEmpty {
-            startedAt = now
+            startedAt = calendar.startOfDay(for: now)
         }
     }
 
