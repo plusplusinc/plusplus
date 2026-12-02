@@ -101,7 +101,7 @@ private struct WordsFade: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
-        let opacity = min(max((progress - Self.hiddenFor) / (1 - Self.hiddenFor), 0), 1)
+        let opacity = ((progress - Self.hiddenFor) / (1 - Self.hiddenFor)).clamped(to: 0 ... 1)
         // Set as worked out, frame by frame: animated too, the change's own transaction eased
         // it from the old words' 1, and the new words showed whole for two frames.
         return content.animation(nil) { $0.opacity(opacity) }

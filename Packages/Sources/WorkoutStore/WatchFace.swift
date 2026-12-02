@@ -298,8 +298,8 @@ extension LiveWorkout {
         let total = row(of: set)?.plan.sets ?? 0
         return [
             .init("\(word) ", spokenOnly: true),
-            .init(set.round.formatted(.number.locale(locale)), bar),
-            .init(" of " + total.formatted(.number.locale(locale))),
+            .init(set.round.localized(locale), bar),
+            .init(" of " + total.localized(locale)),
         ]
     }
 

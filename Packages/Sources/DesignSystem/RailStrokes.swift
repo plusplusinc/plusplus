@@ -259,7 +259,7 @@ nonisolated struct RailLoops: Shape {
         var heads: [LoopHead] = []
         for index in ys.indices.dropLast() {
             let join = CGFloat(joins.value(at: index))
-            let size = min(max(2 * join - 1, 0), 1)
+            let size = (2 * join - 1).clamped(to: 0 ... 1)
             guard size > 0.01 else { continue }
             let level = CGFloat(levels.value(at: index))
             for middle in pen.headMiddles(from: ys[index], to: ys[index + 1], level: level) {
@@ -276,7 +276,7 @@ nonisolated struct RailLoops: Shape {
     private func loops(_ ys: [CGFloat]) -> [LoopRun] {
         var stretches: [(top: CGFloat, bottom: CGFloat)] = []
         for index in ys.indices.dropLast() {
-            let join = CGFloat(min(max(joins.value(at: index), 0), 1))
+            let join = CGFloat(joins.value(at: index).clamped(to: 0 ... 1))
             guard join > 0.001 else { continue }
             let (top, bottom) = (ys[index], ys[index + 1])
             let reach = join * (bottom - top)
