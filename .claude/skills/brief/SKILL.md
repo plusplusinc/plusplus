@@ -67,9 +67,6 @@ every heading present even when its answer is one line:
     anything: nothing is saved."
   - Decisions say they were decided: "Decided: time will be a measure alongside reps."
 
-  "A workout autosaves to Workouts only once something changed" reads as a fact about the app
-  today. On a card that hasn't been built, it is false.
-
 Pass the body on stdin, as a quoted heredoc: `scripts/board.sh add "<title>" <<'CARD'`. The card
 is the only copy; there is no draft file. If it belongs to a feature in the board README,
 `scripts/board.sh feature <id> "<name>"`; anything else (tooling, a bug, process) stays a
