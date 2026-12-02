@@ -4,15 +4,17 @@ import SwiftUI
 import WorkoutStore
 
 /// Routine, the drawer's place between Workouts and Log: the days you train and the workouts
-/// in the order they come up (`WeekPlan`). Under the large title, `Spacing.lg` below it, three
-/// cards `Spacing.md` apart, with no headings; VoiceOver hears each card's name, "Days",
-/// "Workouts", "Order" (`Card`). The days: seven round toggles in the
-/// phone's week, its first day first as Log's calendar, today ringed in green, each tap a selection
-/// tick, the first and last circles on the content line the other cards' rows keep. Then
-/// the workouts, one row a workout
+/// in the order they come up (`WeekPlan`). Under the large title, `daysGap` below it, the days
+/// on the page's ground, then `daysGap` again to two cards `Spacing.md` apart, with no
+/// headings; VoiceOver hears "Days" as a header before the days, and each card's name,
+/// "Workouts", "Order" (`Card`). The days: seven round toggles in the phone's week, its first
+/// day first as Log's calendar, today ringed in green outside its circle, each tap a selection
+/// tick, the first and last circles on the cards' outer edges. Then the workouts, one row a
+/// workout
 /// (`OrderRow`), and "Add workout" last in it, its + in the grips' place and its words lined up
 /// with the names: a grip at the card's content edge, the name, under it the length and the
-/// exercises, and a chevron at the trailing content edge. The
+/// exercises, stretches left out unless they are most of them (`namedOnLine`), and a chevron at
+/// the trailing content edge. The
 /// next one's line leads with green words while it is up ("Up today", "Up next"; VoiceOver
 /// hears "Up next, since Tuesday"), gray before ("Up Thursday"). A row tapped pushes its
 /// workout on the workout screen, back returning here, as a Workouts row does there. A row held
@@ -53,6 +55,9 @@ struct WeekScreen: View {
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// The room above the day toggles, from the title, and below them, to the first card.
+    static let daysGap = Spacing.lg
+
     /// The order card's change of height as a preview gains or loses a line.
     static let previewResize: Animation = .snappy
 
@@ -80,31 +85,28 @@ struct WeekScreen: View {
                                 isTitleUnderBar = !isVisible
                             }
                         }
-                    Card("Days") {
-                        DayToggles(
-                            days: DayToggles.week(in: calendar),
-                            chosen: session.weekPlan.trainingDays,
-                            today: calendar.component(.weekday, from: session.now()),
-                        ) { day in
-                            var plan = session.weekPlan
-                            if plan.trainingDays.contains(day) {
-                                plan.trainingDays.remove(day)
-                            } else {
-                                plan.trainingDays.insert(day)
-                            }
-                            session.setWeekPlan(plan)
+                    SpokenHeader("Days")
+                        .padding(.top, Self.daysGap)
+                    DayToggles(
+                        days: DayToggles.week(in: calendar),
+                        chosen: session.weekPlan.trainingDays,
+                        today: calendar.component(.weekday, from: session.now()),
+                    ) { day in
+                        var plan = session.weekPlan
+                        if plan.trainingDays.contains(day) {
+                            plan.trainingDays.remove(day)
+                        } else {
+                            plan.trainingDays.insert(day)
                         }
-                        // As much room above and below the circles as the card gives their ends.
-                        .padding(.vertical, Spacing.md)
+                        session.setWeekPlan(plan)
                     }
-                    .padding(.top, Spacing.lg)
+                    .padding(.bottom, Self.daysGap)
                     Card("Workouts") {
                         ReorderStack(ordered, onMove: reorder, row: { workout in
                             orderRow(workout, in: ordered, upNext: upNext)
                         })
                         addRow
                     }
-                    .padding(.top, Spacing.md)
                     let previews = WeekPlan.Ordering.allCases.map { preview($0, byID: byID) }
                     Card("Order") {
                         ForEach(WeekPlan.Ordering.allCases.indices, id: \.self) { index in
@@ -238,6 +240,7 @@ struct WeekScreen: View {
             isUp: next?.isUp == true,
             length: workout.summary.map { "\($0.minutes) min" },
             exercises: workout.exercises.map(\.exercise.name),
+            named: workout.exercises.map(\.exercise).namedOnLine.map(\.name),
         )
         .onTapGesture { open(workout.id) }
         .accessibilityAddTraits(.isButton)

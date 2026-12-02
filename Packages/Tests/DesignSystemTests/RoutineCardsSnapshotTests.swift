@@ -7,7 +7,7 @@ import Testing
 
 /// Routine's last two cards, from plain values, with names as long as the maintainer's: the
 /// workouts' rows on a card with no caption, and Loop and Shuffle, each saying what it does and
-/// showing its week, a line a day, today's weekday green, the last lines fading. On Void's black
+/// showing its week, a line a day, today's weekday green. On Void's black
 /// the cards rise a step instead of sinking.
 @Suite("Routine's cards, drawn")
 struct RoutineCardsSnapshotTests {
@@ -39,13 +39,18 @@ struct RoutineCardsSnapshotTests {
     private func page(previews: Bool = true, shuffles: Bool = false) -> some View {
         VStack(spacing: Spacing.md) {
             Card("Workouts") {
+                // Its three stretches left off the line and counted in its "+N".
                 OrderRow(
                     place: 1,
                     title: Self.old,
                     lead: "Up today",
                     isUp: true,
                     length: "35 min",
-                    exercises: ["Forward arm circles", "Backward arm circles", "Inchworm"],
+                    exercises: [
+                        "Forward arm circles", "Backward arm circles", "Inchworm",
+                        "Goblet squat", "Push-up", "Dumbbell row", "Plank",
+                    ],
+                    named: ["Goblet squat", "Push-up", "Dumbbell row", "Plank"],
                 )
                 OrderRow(
                     place: 2,
@@ -93,7 +98,7 @@ struct RoutineCardsSnapshotTests {
         assertThemedSnapshots(of: page(previews: false), width: 390, atLargestSize: false)
     }
 
-    @Test("On Void, the cards rise a step off the black, and the fade still reaches the card")
+    @Test("On Void, the cards rise a step off the black")
     func void() {
         assertThemedSnapshots(
             of: page().environment(\.isVoid, true),

@@ -18,14 +18,7 @@ public struct Card<Content: View>: View {
     public var body: some View {
         // One stack, so the card is one ground under every row, not one each.
         VStack(alignment: .leading, spacing: 0) {
-            // A point tall along the card's top, taking no room: a group's label would do, but
-            // a `.contain` group puts `ReorderStack`'s hidden held card in the tree too.
-            Color.clear
-                .frame(maxWidth: .infinity, maxHeight: 1)
-                .padding(.bottom, -1)
-                .accessibilityElement()
-                .accessibilityLabel(name)
-                .accessibilityAddTraits(.isHeader)
+            SpokenHeader(name)
             content
         }
         .padding(.horizontal, Spacing.md)
@@ -34,6 +27,26 @@ public struct Card<Content: View>: View {
             Color.pp(.well),
             in: .rect(cornerRadius: Radius.card, style: .continuous),
         )
+    }
+}
+
+/// A heading only VoiceOver hears, before what follows it in a stack: a point tall along the
+/// top, taking no room. A group's label would do, but a `.contain` group puts `ReorderStack`'s
+/// hidden held card in the tree too.
+public struct SpokenHeader: View {
+    private let name: String
+
+    public init(_ name: String) {
+        self.name = name
+    }
+
+    public var body: some View {
+        Color.clear
+            .frame(maxWidth: .infinity, maxHeight: 1)
+            .padding(.bottom, -1)
+            .accessibilityElement()
+            .accessibilityLabel(name)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 

@@ -111,8 +111,7 @@ public struct WeekPreview: Equatable, Sendable {
 
 /// `WeekPreview` drawn: the weekdays in SF Mono, in a column as wide as the widest shown, and
 /// each workout's name on its line after it, cut at its tail only where it can't fit; at the
-/// accessibility sizes each name wraps under its day. The last lines fade toward the card
-/// (`ContinuingFade`), so the list reads as going on past the week.
+/// accessibility sizes each name wraps under its day. The last line ends plainly.
 struct WeekPreviewList: View {
     let preview: WeekPreview
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -148,7 +147,6 @@ struct WeekPreviewList: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(ContinuingFade())
     }
 
     private func weekday(_ day: WeekPreview.Day) -> some View {
@@ -161,32 +159,6 @@ struct WeekPreviewList: View {
         Text(day.workout)
             .font(.ppRowDetail)
             .foregroundStyle(.pp(day.isToday ? .textPrimary : .textSecondary))
-    }
-}
-
-/// The days go on past a preview's last line: its last line or two fade toward whatever is
-/// behind, by a mask, so it holds in dark, light, and Void. One piece, to swap for a closing
-/// line of dots or a phrase. A short list fades over at most its lower part, never all of it.
-struct ContinuingFade: ViewModifier {
-    /// About two lines of the preview's text.
-    @ScaledMetric(relativeTo: .subheadline) private var reach = 40.0
-    /// How much of the last line still shows at the bottom.
-    private static let endOpacity = 0.15
-
-    func body(content: Content) -> some View {
-        content.mask {
-            GeometryReader { geometry in
-                VStack(spacing: 0) {
-                    Color.black
-                    LinearGradient(
-                        colors: [.black, .black.opacity(Self.endOpacity)],
-                        startPoint: .top,
-                        endPoint: .bottom,
-                    )
-                    .frame(height: min(reach, geometry.size.height * 0.5))
-                }
-            }
-        }
     }
 }
 

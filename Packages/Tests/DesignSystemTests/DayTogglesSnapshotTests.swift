@@ -6,33 +6,46 @@ import SwiftUI
 import Testing
 @testable import DesignSystem
 
-/// Week's day toggles on their card: Monday first, five days on; above, Tuesday today and on,
-/// below, Wednesday today and off, each ringed green inside its circle. At AX5 the seven still
+/// Week's day toggles on the page's ground, over a card to show they span its outer edges:
+/// Monday first, five days on; on top, Tuesday today and on, then Wednesday today and off, then
+/// Monday today at the leading end, each ringed green outside its circle. At AX5 the seven still
 /// fit one row.
 @Suite("Day toggles snapshots")
 struct DayTogglesSnapshotTests {
-    @Test(
-        "Days on are cream, days off gray, today ringed green inside, seven to a row at every size",
-    )
-    func week() {
+    private func page() -> some View {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "en_US")
         calendar.firstWeekday = 2
-        let view = VStack(spacing: Spacing.md) {
-            ForEach([3, 4], id: \.self) { today in
-                Card("Days") {
-                    DayToggles(
-                        days: DayToggles.week(in: calendar),
-                        chosen: [2, 3, 5, 6, 7],
-                        today: today,
-                    ) { _ in }
-                        .padding(.vertical, Spacing.md)
-                }
+        return VStack(spacing: Spacing.lg) {
+            ForEach([3, 4, 2], id: \.self) { today in
+                DayToggles(
+                    days: DayToggles.week(in: calendar),
+                    chosen: [2, 3, 5, 6, 7],
+                    today: today,
+                ) { _ in }
+            }
+            Card("Workouts") {
+                Text("Workouts").padding(.vertical, Spacing.md)
             }
         }
         .padding(Spacing.md)
         .background(Color.pp(.background))
-        assertThemedSnapshots(of: view, width: 390)
+    }
+
+    @Test(
+        "Days on are cream, days off gray, today ringed green outside, seven to a row at every size",
+    )
+    func week() {
+        assertThemedSnapshots(of: page(), width: 390, includingLight: true)
+    }
+
+    @Test("On Void's black, the strip inside today's ring is black too")
+    func void() {
+        assertThemedSnapshots(
+            of: page().environment(\.isVoid, true),
+            width: 390,
+            atLargestSize: false,
+        )
     }
 }
 
