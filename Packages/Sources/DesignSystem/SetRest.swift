@@ -367,6 +367,6 @@ extension View {
 /// change's end however late `start` is.
 public enum RestRoomFade {
     public static func fade(_ share: CGFloat, from start: CGFloat, width: CGFloat) -> CGFloat {
-        min(max((share - min(start, 1 - width)) / width, 0), 1)
+        ((share - min(start, 1 - width)) / width).clamped(to: 0 ... 1)
     }
 }

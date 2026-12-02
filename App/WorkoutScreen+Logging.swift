@@ -277,14 +277,14 @@ extension WorkoutScreen {
                 phase.shift()
             }
             try await beat(until: start + .seconds(SetMotion.roundRoll(way)))
-            withAnimation(.snappy(duration: SetMotion.roll)) {
+            withAnimation(SetMotion.rolling) {
                 phase.roll()
             }
             try await beat(until: start + .seconds(SetMotion.move(way)))
             phase.settle(on: arrivingCount())
             letRoomGo()
             if target == nil {
-                withAnimation(.snappy(duration: SetMotion.roll), scrollToCurrent)
+                withAnimation(SetMotion.rolling, scrollToCurrent)
             }
             settleWayBack()
         }

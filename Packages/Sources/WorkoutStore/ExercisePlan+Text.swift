@@ -10,7 +10,7 @@ extension WorkoutExercise {
     /// The row's detail line in parts: the plan, then the weight if it holds one.
     /// "3 × 10 reps per side", "50 lb".
     public func detailParts(locale: Locale = .current) -> [String] {
-        let sets = plan.sets.formatted(.number.locale(locale))
+        let sets = plan.sets.localized(locale)
         return line(
             amount: plan.target.text(locale: locale),
             sets: "\(sets)\(noBreakSpace)×\(noBreakSpace)",
@@ -21,7 +21,7 @@ extension WorkoutExercise {
 
     /// The detail line in words, for VoiceOver: "3 sets of 10 reps per side, 50 pounds".
     public func spokenDetail(locale: Locale = .current) -> String {
-        let sets = plan.sets.formatted(.number.locale(locale))
+        let sets = plan.sets.localized(locale)
         return line(
             amount: plan.target.spokenText(locale: locale),
             sets: "\(sets) sets of ",
@@ -161,5 +161,5 @@ enum TimeText {
 }
 
 func counted(_ count: Int, _ one: String, _ many: String, locale: Locale) -> String {
-    "\(count.formatted(.number.locale(locale))) \(count == 1 ? one : many)"
+    "\(count.localized(locale)) \(count == 1 ? one : many)"
 }

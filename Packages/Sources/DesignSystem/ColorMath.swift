@@ -40,7 +40,11 @@ nonisolated struct RGB: Hashable, Sendable {
     }
 
     var clamped: Self {
-        Self(red: min(max(red, 0), 1), green: min(max(green, 0), 1), blue: min(max(blue, 0), 1))
+        Self(
+            red: red.clamped(to: 0 ... 1),
+            green: green.clamped(to: 0 ... 1),
+            blue: blue.clamped(to: 0 ... 1),
+        )
     }
 }
 
@@ -100,7 +104,7 @@ nonisolated func mix(_ from: RGB, _ to: RGB, _ fraction: Double) -> RGB {
 /// be to stay in sRGB.
 nonisolated func withLightness(_ color: RGB, _ lightness: Double) -> RGB {
     var lab = OKLab(color)
-    lab.lightness = min(max(lightness, 0), 1)
+    lab.lightness = lightness.clamped(to: 0 ... 1)
     return inGamut(lab)
 }
 

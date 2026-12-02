@@ -70,8 +70,8 @@ private struct FinishHaptics: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sensoryFeedback(.impact(weight: .medium), trigger: beats.first)
-            .sensoryFeedback(.impact(weight: .heavy), trigger: second)
+            .sensoryFeedback(.made, trigger: beats.first)
+            .sensoryFeedback(.ended, trigger: second)
             .task(id: beats.first) {
                 guard let struck = beats.struck else { return }
                 let due = struck + .seconds(PrimaryKeyButtonStyle.finishBeat)
@@ -87,7 +87,7 @@ extension WorkoutScreen {
     func playEnding(tookOver: Bool, _ change: () -> Void) {
         // The workout's key slides down as it fades, and Start stays away until the list has
         // landed: taken out with no animation, the key went on the frame.
-        withAnimation(.easeOut(duration: Self.barFade)) {
+        withAnimation(.fade) {
             phase.keyLeaves()
         }
         guard !reduceMotion else {
@@ -102,7 +102,7 @@ extension WorkoutScreen {
                     isMakingRoom = false
                     closingRoomTop = nil
                 } meanwhile: {
-                    try await beat(until: start + .seconds(Self.barFade))
+                    try await beat(until: start + .seconds(Motion.fade))
                     fadeTime()
                 }
                 keyReturns { phase.rest() }
@@ -121,7 +121,7 @@ extension WorkoutScreen {
             }
             // Once the time has faded out of its key, the key's glass goes, the bar fading it:
             // taken out with no animation, it went on the frame. A beat in the sequence by design.
-            try await beat(until: start + .seconds(Self.barFade))
+            try await beat(until: start + .seconds(Motion.fade))
             fadeTime()
             // Start comes back as the list lands, a beat in the sequence by design: the
             // animation's completion came a few frames after the rows had stopped.
@@ -156,6 +156,6 @@ extension WorkoutScreen {
 
     /// The time fades out of its key as the workout ends, and then the key's glass goes.
     private func fadeTime() {
-        withAnimation(.easeOut(duration: Self.barFade)) { _ = phase.timeFades() }
+        withAnimation(.fade) { _ = phase.timeFades() }
     }
 }

@@ -114,7 +114,7 @@ struct CardLook: ViewModifier {
             }
             .background(alignment: .topLeading) { PlainRowNode(y: $plainNodeY) }
             .onAppear {
-                withAnimation(reduceMotion ? nil : RailDrag.lift) { hasRisen = true }
+                withAnimation(reduceMotion ? nil : .nudge) { hasRisen = true }
             }
     }
 }

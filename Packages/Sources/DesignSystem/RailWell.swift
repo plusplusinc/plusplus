@@ -166,7 +166,7 @@ struct HeldWellFill: View {
             .frame(width: width, height: max(outline.bottom, 0), alignment: .topLeading)
             .opacity(isShown && !isReleased ? 1 : 0)
             .onAppear {
-                withAnimation(reduceMotion ? nil : RailDrag.lift) { isShown = true }
+                withAnimation(reduceMotion ? nil : .nudge) { isShown = true }
             }
     }
 }
