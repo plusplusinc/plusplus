@@ -24,8 +24,8 @@ enum StoreSchemaV19: VersionedSchema {
         /// `WeekPlan.Ordering`'s raw value; unknown reads as Loop.
         var ordering = WeekPlan.Ordering.loop.rawValue
         /// Shuffle's seed's bits (`WeekPlan.seed`), nil until the store first reads or saves a
-        /// plan with one, Shuffle chosen or not; then its draw (`WeekPlan.Shuffle`): the round
-        /// under way's number, `noDraw` before Shuffle was ever chosen, and when it began, nil
+        /// plan with one, Shuffle chosen or not; then its draw (`WeekPlan.Shuffle`): its salt,
+        /// `noDraw` before Shuffle was ever chosen, and where its picks are counted from, nil
         /// from the plan's start. With no seed there is no draw.
         var shuffleSeed: Int?
         var shuffleRound = 0

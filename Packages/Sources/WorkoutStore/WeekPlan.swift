@@ -10,7 +10,7 @@ public struct WeekPlan: Equatable, Sendable {
     public enum Ordering: String, Sendable, CaseIterable {
         /// In the order listed, around again.
         case loop
-        /// Every workout once a round, in an order drawn for that round (`Shuffle`).
+        /// Each next drawn at random, weighted toward the one waited on longest (`Shuffle`).
         case shuffle
     }
 
@@ -37,8 +37,8 @@ public struct WeekPlan: Equatable, Sendable {
     /// as one is made where none was stored (`Store.weekPlan()`), and keeps it.
     public private(set) var seed: UInt64?
 
-    /// Shuffle's draw, from the first time Shuffle was chosen on: while Shuffle is chosen, its
-    /// rounds; while Loop is, what is up until a workout is finished (`Shuffle`). Nil before.
+    /// Shuffle's draw, from the first time Shuffle was chosen on: while Shuffle is chosen, what
+    /// comes next; while Loop is, what is up until a workout is finished (`Shuffle`). Nil before.
     public internal(set) var shuffle: Shuffle?
 
     public init(
@@ -120,7 +120,7 @@ public struct WeekPlan: Equatable, Sendable {
     /// finished workout that is in the order now, wrapping from last to first, whichever day it
     /// was done and whether or not it was the one up, and with none done, the first, except
     /// that Loop chosen from Shuffle keeps Shuffle's next until a workout is finished; in
-    /// Shuffle, the next of its round's draw. It is up from the first day you train after the
+    /// Shuffle, its next pick. It is up from the first day you train after the
     /// day the latest finished, and stays up every day after, a day you train or not, until a
     /// workout in the order is finished. A plan starts at its first workout: finishes from
     /// before it started count for nothing, and with none since, the first is up from the
@@ -179,7 +179,7 @@ public struct WeekPlan: Equatable, Sendable {
     /// The first `count` days of Routine's schedule, its wheel's rows:
     /// `queue(finishes:now:calendar:count:)` before `scheduleReach` days from today, so it
     /// starts today or later, a missed one up being today's, and ends within four weeks. A longer
-    /// count starts with the shorter one's days, Shuffle's later rounds drawn from the stored
+    /// count starts with the shorter one's days, Shuffle's later picks drawn from the stored
     /// seed, so a day reads the same however many are asked for.
     public func schedule(
         finishes: [WorkoutFinish],

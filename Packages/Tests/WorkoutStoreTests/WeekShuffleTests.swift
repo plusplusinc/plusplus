@@ -3,28 +3,27 @@ import Testing
 import WorkoutStore
 
 /// Shuffle's rule, in a week you train every day from Monday Nov 23, 2026 (`WeekFixture`'s
-/// calendar): each round every workout once, in a drawn order the seed fixes.
+/// calendar): a weighted random pick the seed fixes, never the one just done, and none waiting
+/// longer than `n + max(1, n / 2)` picks with `n` workouts.
 @Suite("What Shuffle puts next")
 struct WeekShuffleTests {
     typealias Week = WeekFixture
 
-    private static let five = (0 ..< 5).map { _ in UUID() }
+    private static let seven = (0 ..< 7).map { _ in UUID() }
+    private static let five = Array(seven.prefix(5))
 
-    /// The plan with `order`, every day chosen, started Nov 23 at 7, and Shuffle chosen with
-    /// `seed` and `finishes` done.
+    /// The plan with `order`, every day chosen, started Nov 23 at 7, on Loop with `seed`.
+    private func planned(_ order: [UUID] = five, seed: UInt64) -> WeekPlan {
+        WeekPlan(trainingDays: Set(1 ... 7), order: order, startedAt: Week.nov(23, 7), seed: seed)
+    }
+
+    /// `planned(_:seed:)` with Shuffle chosen and `finishes` done.
     private func shuffled(
         _ order: [UUID] = five,
         seed: UInt64 = 7,
         finishes: [WorkoutFinish] = [],
     ) -> WeekPlan {
-        var plan = WeekPlan(
-            trainingDays: Set(1 ... 7),
-            order: order,
-            startedAt: Week.nov(23, 7),
-            seed: seed,
-        )
-        plan.choose(.shuffle, finishes: finishes)
-        return plan
+        planned(order, seed: seed).choosing(.shuffle, finishes: finishes)
     }
 
     private func coming(
@@ -42,106 +41,149 @@ struct WeekShuffleTests {
         ids.enumerated().map { Week.done($1, day + $0) }
     }
 
-    @Test("Each round holds every workout once")
-    func everyWorkoutOnceARound() {
-        let listed = coming(shuffled(), count: 15)
-        for round in stride(from: 0, to: 15, by: 5) {
-            #expect(Set(listed[round ..< round + 5]) == Set(Self.five))
+    /// The longest a workout waits in `listed`: the most picks from one time to its next.
+    private func longestWait(in listed: [UUID]) -> Int {
+        var last: [UUID: Int] = [:]
+        var longest = 0
+        for (index, id) in listed.enumerated() {
+            if let previous = last[id] {
+                longest = max(longest, index - previous)
+            }
+            last[id] = index
+        }
+        return longest
+    }
+
+    @Test("With two or more, the same workout never comes twice in a row")
+    func neverBackToBack() {
+        for size in 2 ... 7 {
+            for seed in UInt64(0) ..< 30 {
+                let listed = coming(
+                    shuffled(Array(Self.seven.prefix(size)), seed: seed),
+                    count: 120,
+                )
+                #expect(
+                    zip(listed, listed.dropFirst()).allSatisfy { $0 != $1 },
+                    "\(size) workouts, seed \(seed)",
+                )
+            }
         }
     }
 
-    @Test("A round never starts with the workout the last one ended with")
-    func noRepeatAcrossTheJoin() {
+    @Test("No workout waits more than n + max(1, n / 2) picks, and every one comes")
+    func longestWaitBound() {
+        for size in 2 ... 7 {
+            let order = Array(Self.seven.prefix(size))
+            for seed in UInt64(0) ..< 30 {
+                let listed = coming(shuffled(order, seed: seed), count: 300)
+                #expect(Set(listed) == Set(order))
+                #expect(
+                    longestWait(in: listed) <= size + max(1, size / 2),
+                    "\(size) workouts, seed \(seed)",
+                )
+            }
+        }
+    }
+
+    @Test("With three, one done today comes back within the next four")
+    func threeComesBack() {
+        let three = Array(Self.five.prefix(3))
         for seed in UInt64(0) ..< 200 {
-            let order = Array(Self.five.prefix(seed.isMultiple(of: 2) ? 2 : 3))
-            let listed = coming(shuffled(order, seed: seed), count: 30)
-            #expect(zip(listed, listed.dropFirst()).allSatisfy { $0 != $1 }, "seed \(seed)")
+            for first in three {
+                let finishes = [Week.done(first, 23)]
+                let next = coming(
+                    shuffled(three, seed: seed, finishes: finishes),
+                    finishes,
+                    on: 24,
+                    count: 4,
+                )
+                #expect(next.contains(first), "seed \(seed)")
+            }
         }
     }
 
-    @Test("The same seed draws the same order, and other seeds draw others")
-    func seedFixesTheOrder() {
-        let drawn = coming(shuffled(seed: 7), count: 10)
-        #expect(coming(shuffled(seed: 7), count: 10) == drawn)
-        #expect((8 ..< 12).contains { coming(shuffled(seed: $0), count: 10) != drawn })
+    @Test("It is not a fixed cycle: with five, the picks differ from one time around to the next")
+    func notACycle() {
+        let listed = coming(shuffled(), count: 100)
+        #expect(stride(from: 0, to: 90, by: 5).contains { start in
+            listed[start ..< start + 5].elementsEqual(listed[start + 5 ..< start + 10]) == false
+        })
     }
 
-    @Test("What the preview shows is what comes up, done in turn")
+    @Test("The same seed draws the same schedule, and other seeds draw others")
+    func seedFixesTheSchedule() {
+        let drawn = coming(shuffled(seed: 7), count: 20)
+        #expect(coming(shuffled(seed: 7), count: 20) == drawn)
+        #expect((8 ..< 12).contains { coming(shuffled(seed: $0), count: 20) != drawn })
+    }
+
+    @Test("What the schedule shows is what comes up, done in turn")
     func previewComesTrue() {
-        let plan = shuffled()
-        let preview = coming(plan, count: 12)
-        var finishes: [WorkoutFinish] = []
-        for (day, id) in zip(23..., preview) {
-            #expect(Week.upNext(plan, finishes, on: day)?.workoutID == id)
-            finishes.append(Week.done(id, day))
+        // Many seeds, so some first pick isn't the first listed, which once moved the waits of
+        // the workouts never done.
+        for seed in UInt64(0) ..< 40 {
+            let plan = shuffled(seed: seed)
+            let preview = coming(plan, count: 20)
+            var finishes: [WorkoutFinish] = []
+            for (day, id) in zip(23..., preview) {
+                #expect(Week.upNext(plan, finishes, on: day)?.workoutID == id, "seed \(seed)")
+                finishes.append(Week.done(id, day))
+            }
         }
     }
 
-    @Test("A workout done out of turn leaves the round, the rest in the order drawn")
+    @Test("A workout done out of turn is the one just done: never next, and the rest redraw")
     func outOfTurn() {
-        let plan = shuffled()
-        let preview = coming(plan, count: 5)
-        let finishes = [Week.done(preview[3], 23)]
-        #expect(coming(plan, finishes, on: 24, count: 4) == [0, 1, 2, 4].map { preview[$0] })
+        for seed in UInt64(0) ..< 30 {
+            let plan = shuffled(seed: seed)
+            let preview = coming(plan, count: 5)
+            let finishes = [Week.done(preview[3], 23)]
+            let next = coming(plan, finishes, on: 24, count: 60)
+            #expect(next.first != preview[3], "seed \(seed)")
+            #expect(next == coming(plan, finishes, on: 24, count: 60))
+            #expect(longestWait(in: [preview[3]] + next) <= 5 + 2, "seed \(seed)")
+        }
     }
 
-    @Test("With one workout, every day takes it")
-    func oneWorkout() {
+    @Test("With one workout, every day takes it; with two, they take turns")
+    func oneAndTwo() {
         #expect(coming(shuffled([Week.push]), count: 3) == [Week.push, Week.push, Week.push])
+        let finishes = [Week.done(Week.push, 23)]
+        let two = coming(
+            shuffled([Week.push, Week.pull], finishes: finishes),
+            finishes,
+            on: 24,
+            count: 4,
+        )
+        #expect(two == [Week.pull, Week.push, Week.pull, Week.push])
     }
 
-    @Test("A workout added mid-round comes in what is left of it, the done ones staying done")
-    func addedMidRound() {
-        // In the second round, so a first round that was whole stays whole.
+    @Test("A workout removed never comes again, and the one just done still doesn't come next")
+    func removed() {
         let before = shuffled()
-        let finishes = done(Array(coming(before, count: 7)), from: 23)
-        let left = Set(Self.five).subtracting(finishes.suffix(2).map(\.workoutID))
-        let added = UUID()
-        var after = before
-        after.add(added)
-        after.settleShuffle(from: before, finishes: finishes)
-        let next = coming(after, finishes, on: 30, count: 10)
-        #expect(Set(next.prefix(4)) == left.union([added]))
-        #expect(Set(next[4...].prefix(6)) == Set(Self.five + [added]))
-    }
-
-    @Test("A workout removed mid-round leaves it, the rest of the round as drawn")
-    func removedMidRound() {
-        let before = shuffled()
-        let drawn = coming(before, count: 5)
+        let drawn = coming(before, count: 3)
         let finishes = done(Array(drawn.prefix(2)), from: 23)
         var after = before
-        after.remove(drawn[3])
+        after.remove(drawn[2])
         after.settleShuffle(from: before, finishes: finishes)
-        #expect(Array(coming(after, finishes, on: 25, count: 2)) == [drawn[2], drawn[4]])
+        let next = coming(after, finishes, on: 25, count: 30)
+        #expect(!next.contains(drawn[2]))
+        #expect(next.first != drawn[1])
     }
 
-    @Test("Reordering the listed workouts mid-round changes nothing Shuffle puts next")
-    func reorderedMidRound() {
+    @Test("Reordering the listed workouts, each done once, changes nothing Shuffle puts next")
+    func reordered() {
         let before = shuffled()
-        let finishes = done(Array(coming(before, count: 2)), from: 23)
+        let finishes = done(Array(coming(before, count: 6)), from: 23)
         var after = before
         after.reorder(Self.five.reversed())
         after.settleShuffle(from: before, finishes: finishes)
-        #expect(coming(after, finishes, on: 25, count: 8) == coming(
+        #expect(coming(after, finishes, on: 29, count: 12) == coming(
             before,
             finishes,
-            on: 25,
-            count: 8,
+            on: 29,
+            count: 12,
         ))
-    }
-
-    @Test("Shuffle chosen during Loop's round keeps what is done in it")
-    func takesOverLoopsRound() {
-        var plan = WeekPlan(
-            trainingDays: Set(1 ... 7),
-            order: Self.five,
-            startedAt: Week.nov(23, 7),
-            seed: 7,
-        )
-        let finishes = done(Array(Self.five.prefix(2)), from: 23)
-        plan.choose(.shuffle, finishes: finishes)
-        #expect(Set(coming(plan, finishes, on: 25, count: 3)) == Set(Self.five.suffix(3)))
     }
 
     @Test("Loop chosen again goes in the listed order; Shuffle again carries on its draw")
@@ -163,12 +205,7 @@ struct WeekShuffleTests {
         missed: Bool,
         seed: UInt64,
     ) {
-        var plan = WeekPlan(
-            trainingDays: Set(1 ... 7),
-            order: Self.five,
-            startedAt: Week.nov(23, 7),
-            seed: seed,
-        )
+        var plan = planned(seed: seed)
         if first == .shuffle {
             plan.choose(.shuffle, finishes: [])
         }
@@ -189,7 +226,7 @@ struct WeekShuffleTests {
     }
 
     @Test(
-        "Choosing either ordering keeps the workout up, a round half done or one missed",
+        "Choosing either ordering keeps the workout up, some done or one missed",
         arguments: [WeekPlan.Ordering.loop, .shuffle],
     )
     func choosingKeepsWhatIsUp(from first: WeekPlan.Ordering) {
@@ -203,20 +240,27 @@ struct WeekShuffleTests {
 
     @Test("A workout done out of Loop's order, then Shuffle chosen, keeps the one up first")
     func outOfOrderThenShuffle() {
-        // Loop's next after the latest is one already done in its round: Shuffle starts a new
-        // round with it first.
-        var plan = WeekPlan(
-            trainingDays: Set(1 ... 7),
-            order: Self.five,
-            startedAt: Week.nov(23, 7),
-            seed: 3,
-        )
+        var plan = planned(seed: 3)
         let finishes = [Week.done(Self.five[1], 23), Week.done(Self.five[0], 24)]
         let up = Week.upNext(plan, finishes, on: 25)
         #expect(up?.workoutID == Self.five[1])
         plan.choose(.shuffle, finishes: finishes)
         #expect(Week.upNext(plan, finishes, on: 25) == up)
-        #expect(Set(coming(plan, finishes, on: 25, count: 5)) == Set(Self.five))
+    }
+
+    @Test("With three, the second done first in Loop, Shuffle chosen keeps the third up")
+    func neverDoneDoesNotJumpTheOneUp() {
+        // The first listed, never done, counts as waited on just longer than the second, not
+        // since before every finish, so it doesn't take the place of Loop's next.
+        let three = Array(Self.five.prefix(3))
+        for seed in UInt64(0) ..< 40 {
+            for doneCount in 1 ... 3 {
+                let finishes = done(Array(repeating: three[1], count: doneCount), from: 23)
+                let plan = shuffled(three, seed: seed, finishes: finishes)
+                let day = 23 + doneCount
+                #expect(Week.upNext(plan, finishes, on: day)?.workoutID == three[2], "seed \(seed)")
+            }
+        }
     }
 
     @Test("Loop chosen from Shuffle carries on down the list from the one Shuffle had up")

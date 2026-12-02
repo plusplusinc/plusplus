@@ -38,8 +38,8 @@ extension AppSession {
     /// once and saved after any save before it. Stored with the open workout kept in its order
     /// even before the workout itself is stored, so one made on Week and then built is in the
     /// order after a relaunch, whichever save lands first; the store reads only saved workouts
-    /// back. Shuffle's draw is settled at the round under way in the plan before the change, so
-    /// the change keeps what is done this round (`WeekPlan.Shuffle`). A plan the store never
+    /// back. Shuffle's draw carries over from the plan before the change, and Loop keeps the one
+    /// Shuffle had up (`WeekPlan.settleShuffle(from:finishes:)`). A plan the store never
     /// gave a seed, as one with no store, gets one here, kept from then on.
     public func setWeekPlan(_ plan: WeekPlan) {
         var plan = plan
@@ -117,7 +117,7 @@ extension AppSession {
     /// (`leaveWeekIfEmpty()`): one just made there is empty until built.
     func keepSavedInWeekPlan() {
         let open = current.isEmpty && screen != .weekWorkout ? [] : [current.id]
-        let kept = weekPlan.keeping(Set(saved.map(\.id) + open), finishes: logFinishes)
+        let kept = weekPlan.keeping(Set(saved.map(\.id) + open))
         if kept != weekPlan {
             weekPlan = kept
         }

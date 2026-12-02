@@ -61,7 +61,6 @@ struct StoreWeekTests {
         var plan = Week.plan
         plan.markStart(at: Week.nov(23, 7))
         plan.choose(.shuffle, finishes: [Week.done(Week.push, 23)])
-        plan.settle(finishes: [Week.done(Week.push, 23)])
         try await store.save(plan)
         let read = try await relaunch().weekPlan()
         #expect(read == plan)
@@ -73,8 +72,8 @@ struct StoreWeekTests {
         #expect(try await launch(on: 24).workout?.id == next?.workoutID)
     }
 
-    @Test("A workout deleted mid-round leaves Shuffle's round with what is done in it kept")
-    func deleteKeepsShuffleRound() async throws {
+    @Test("A workout deleted leaves Shuffle's order, and the one just done doesn't come next")
+    func deleteLeavesShuffle() async throws {
         let store = try await seed()
         var plan = Week.plan
         plan.markStart(at: Week.nov(23, 7))
@@ -89,7 +88,7 @@ struct StoreWeekTests {
         try await finish(workout, on: 23, in: store)
         let left = plan.order.filter { $0 != first.workoutID }
         try await store.deleteWorkout(left[0])
-        // The round's last one left is next: the one done stays done this round.
+        // Two are left, so the one not just done is next.
         #expect(try await launch(on: 24).workout?.id == left[1])
     }
 
