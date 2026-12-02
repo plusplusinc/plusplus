@@ -17,7 +17,8 @@ enum SetPageTap: Equatable {
 /// numbers, or a count), and one key, or Skip and +15 through a rest (`WatchFace`). It moves as
 /// the phone's current exercise does (`WatchMotion`): at the log of an exercise's last set, so a
 /// rest between two exercises is on the next one, "next" before its name, its place and plan
-/// under its bars. As that rest ends, "next" gives way to the dot in place.
+/// under its bars on one line, or its place alone where both don't fit. As that rest ends,
+/// "next" gives way to the dot in place.
 struct SetPage: View {
     let face: WatchFace
     /// The heart rate at the trailing inset (`captionLine`, `CaptionHeartRate`).
@@ -40,7 +41,7 @@ struct SetPage: View {
                     captionLine
                         .contentTransition(.opacity)
                         // On the runs, so Pause's gray fades in as the figures' does.
-                        .watchAnimation(WatchMotion.change, value: face.shownRuns)
+                        .watchAnimation(WatchMotion.change, value: shownRuns)
                         .padding(.top, 4)
                 }
                 .watchPart(.progress)
@@ -81,13 +82,27 @@ struct SetPage: View {
     )
 
     /// The caption and the heart rate measured, hidden, at the caption's width: the room across,
-    /// the caption's size on one line, the heart rate's width, and the caption's height with the
+    /// the whole caption's width on one line, the caption as shown's size on one line, the heart
+    /// rate's width, and the caption's height with the
     /// heart rate's room after its last line, beside the caption's own height (`CaptionFit`):
     /// as it shows, the number or the outline alone.
+    /// Those at one line apart from those at the caption's width: a `ZStack` gives its flexible
+    /// views the room of its widest, so a caption wider than its line, measured beside them,
+    /// widened the room and the wrapped heights to its own width.
     private var lastLineMeasure: some View {
+        Color.clear
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { fit.room = $0 }
+            .background(alignment: .topLeading) { oneLineMeasure }
+            .background(alignment: .topLeading) { wrappedMeasure }
+            .ppWatchFont(.caption)
+            .hidden()
+            .accessibilityHidden(true)
+    }
+
+    private var oneLineMeasure: some View {
         ZStack(alignment: .topLeading) {
-            Color.clear
-                .onGeometryChange(for: CGFloat.self, of: \.size.width) { fit.room = $0 }
+            Self.text(of: face.shownRuns).fixedSize()
+                .onGeometryChange(for: CGFloat.self, of: \.size.width) { fit.whole = $0 }
             captionText.fixedSize()
                 .onGeometryChange(for: CGSize.self, of: \.size) { fit.oneLine = $0 }
             captionText.tracking(CaptionFit.closeTracking).fixedSize()
@@ -97,6 +112,11 @@ struct SetPage: View {
                 // unseen, and dimming doesn't change its width.
                 .environment(\.forcesDim, true)
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { fit.heartRate = $0 }
+        }
+    }
+
+    private var wrappedMeasure: some View {
+        ZStack(alignment: .topLeading) {
             // Measured here, not as drawn, so letters set closer for a caption before it do not
             // hold this one to its height.
             captionText.fixedSize(horizontal: false, vertical: true)
@@ -108,9 +128,6 @@ struct SetPage: View {
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { fit.roomy = $0 }
         }
-        .ppWatchFont(.caption)
-        .hidden()
-        .accessibilityHidden(true)
     }
 
     private var heartRateBelow: Bool {
@@ -126,8 +143,18 @@ struct SetPage: View {
                 ? face.spokenCaption + ", " + String(localized: "Paused") : face.spokenCaption)
     }
 
+    /// The caption as it shows: the place alone where the place and the plan don't fit on one
+    /// line (`CaptionFit.wholeFits`).
+    private var shownRuns: [WatchFace.CaptionRun] {
+        face.fittedRuns(wholeFits: fit.wholeFits)
+    }
+
     private var captionText: Text {
-        face.shownRuns.reduce(Text(verbatim: "")) { caption, run in
+        Self.text(of: shownRuns)
+    }
+
+    private static func text(of runs: [WatchFace.CaptionRun]) -> Text {
+        runs.reduce(Text(verbatim: "")) { caption, run in
             let color = run.bar.map(WatchBars.color(of:)) ?? .pp(.textSecondary)
             return caption + Text(verbatim: run.text).foregroundStyle(color)
         }

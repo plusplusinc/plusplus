@@ -50,16 +50,24 @@ public struct WatchFace: Equatable, Sendable {
     /// A stretch of the caption, in the color of the bar it names ("**1** of 3 · **Left**":
     /// green while that set or side is up, purple once done), or gray (`bar` nil). A spoken-only
     /// run ("Set ") is heard by VoiceOver and not shown: beside the bars the bare numbers say
-    /// enough, without them they say too little.
+    /// enough, without them they say too little. A run that fits or goes (" · 2 × 12") shows
+    /// only where the whole caption fits on one line (`fittedRuns`); VoiceOver hears it always.
     public struct CaptionRun: Equatable, Sendable {
         public var text: String
         public var bar: Bar?
         public var isSpokenOnly: Bool
+        public var fitsOrGoes: Bool
 
-        init(_ text: String, _ bar: Bar? = nil, spokenOnly: Bool = false) {
+        init(
+            _ text: String,
+            _ bar: Bar? = nil,
+            spokenOnly: Bool = false,
+            fitsOrGoes: Bool = false,
+        ) {
             self.text = text
             self.bar = bar
             isSpokenOnly = spokenOnly
+            self.fitsOrGoes = fitsOrGoes
         }
     }
 
@@ -96,6 +104,12 @@ public struct WatchFace: Equatable, Sendable {
     /// The caption's runs that show, without those VoiceOver alone hears ("Set ").
     public var shownRuns: [CaptionRun] {
         captionRuns.filter { !$0.isSpokenOnly }
+    }
+
+    /// The runs that show where the whole caption doesn't fit on one line: without those that
+    /// fit or go, "1 of 3" for "1 of 3 · 3 × 8/side × 30 lb".
+    public func fittedRuns(wholeFits: Bool) -> [CaptionRun] {
+        wholeFits ? shownRuns : shownRuns.filter { !$0.fitsOrGoes }
     }
 
     /// The caption as it reads: "2 of 3 · Left".
@@ -227,8 +241,10 @@ extension LiveWorkout {
 
     /// The page through a rest before `next`, on another exercise, in or out of a superset:
     /// "next" and that exercise's name, its bars with none up yet, and its caption all gray, the
-    /// coming set's place and, as the phone's next row reads, its plan: "2 of 2 · 2 × 12".
-    /// Nothing on it reads as a set done or up, so it is not taken for the rest after one.
+    /// coming set's place and, as the phone's next row reads, its plan: "2 of 2 · 2 × 12", or
+    /// the place alone where the two don't fit on one line, so the caption never takes a second
+    /// line from the count. Nothing on it reads as a set done or up, so it is not taken for the
+    /// rest after one.
     private func nextFace(
         _ next: PlannedSet,
         locale: Locale,
@@ -238,14 +254,9 @@ extension LiveWorkout {
         var face = setFace(next, locale: locale, middle: middle, key: key)
         face.isNext = true
         face.bars = bars(of: next.row, upTo: nil)
-        var caption = place(of: next, as: nil, locale: locale)
-        // "2 of 2 ·" held together, as a side's caption holds it, so one that wraps breaks
-        // before the plan.
-        for index in caption.indices where !caption[index].isSpokenOnly {
-            caption[index].text.replace(" ", with: noBreakSpace)
-        }
         let plan = row(of: next)?.compactPlan(locale: locale) ?? ""
-        face.captionRuns = caption + [.init(noBreakSpace + "· "), .init(plan)]
+        face.captionRuns = place(of: next, as: nil, locale: locale)
+            + [.init(" · " + plan, fitsOrGoes: true)]
         return face
     }
 
