@@ -5,38 +5,39 @@ import SwiftUI
 import Testing
 @testable import DesignSystem
 
-/// Routine's last two cards, from plain values, with names as long as the maintainer's: the
-/// workouts' rows on a card with no caption, and Loop and Shuffle, each saying what it does and
-/// showing its week, a line a day, today's weekday green. On Void's black
-/// the cards rise a step instead of sinking.
+/// Routine's last two cards and the schedule's wheel under them, from plain values, with names
+/// as long as the maintainer's: the workouts' rows on a card with no caption, Loop and Shuffle,
+/// each saying what it does, and the wheel at rest, its middle row at full strength and the
+/// rows away from it smaller and fainter. On Void's black the cards rise a step instead of
+/// sinking.
 @Suite("Routine's cards, drawn")
 struct RoutineCardsSnapshotTests {
     private static let old = "Don\u{2019}t feel like an old man yet"
     private static let kids = "Throwing my kids up in the air"
     private static let foundation = "Foundation builder"
 
-    private static func week(_ names: [String]) -> WeekPreview {
+    private static let rows: [ScheduleWheel.Row] = {
         let days = [
-            ("Tue", "Tuesday"),
-            ("Wed", "Wednesday"),
-            ("Thu", "Thursday"),
-            ("Fri", "Friday"),
-            ("Mon", "Monday"),
+            ("Tue 1", "Tuesday, December 1"),
+            ("Thu 3", "Thursday, December 3"),
+            ("Fri 4", "Friday, December 4"),
+            ("Sat 5", "Saturday, December 5"),
+            ("Mon 7", "Monday, December 7"),
+            ("Tue 8", "Tuesday, December 8"),
+            ("Thu 10", "Thursday, December 10"),
         ]
-        return WeekPreview(zip(days, names).enumerated().map { index, pair in
+        let names = [kids, foundation, old]
+        return days.indices.map { index in
             .init(
-                weekday: pair.0.0,
-                spokenWeekday: pair.0.1,
-                workout: pair.1,
+                date: days[index].0,
+                spokenDate: days[index].1,
+                workout: names[index % names.count],
                 isToday: index == 0,
             )
-        })
-    }
+        }
+    }()
 
-    private static let loop = week([old, kids, foundation, old, kids])
-    private static let shuffle = week([old, foundation, kids, foundation, old])
-
-    private func page(previews: Bool = true, shuffles: Bool = false) -> some View {
+    private func page(shuffles: Bool = false, resting: Int = 0) -> some View {
         VStack(spacing: Spacing.md) {
             Card("Workouts") {
                 // Its three stretches left off the line and counted in its "+N".
@@ -59,43 +60,33 @@ struct RoutineCardsSnapshotTests {
                     exercises: ["Forward arm circles", "Backward arm circles", "Inchworm"],
                 )
             }
-            order(previews: previews, shuffles: shuffles)
+            Card("Order") {
+                OptionRow("Loop", detail: "Repeats the workouts in order", isChosen: !shuffles) { }
+                OptionRow(
+                    "Shuffle",
+                    detail: "Picks the next workout automatically",
+                    isChosen: shuffles,
+                    isLast: true,
+                ) { }
+            }
+            ScheduleWheel(Self.rows, resting: resting, isStill: true)
         }
         .padding(Spacing.md)
         .background(Color.pp(.background))
     }
 
-    private func order(previews: Bool, shuffles: Bool) -> some View {
-        Card("Order") {
-            OptionRow(
-                "Loop",
-                detail: "Repeats the workouts in order",
-                preview: previews ? Self.loop : nil,
-                isChosen: !shuffles,
-            ) { }
-            OptionRow(
-                "Shuffle",
-                detail: "Picks the next workout automatically",
-                preview: previews ? Self.shuffle : nil,
-                isChosen: shuffles,
-                isLast: true,
-            ) { }
-        }
-    }
-
-    @Test("Both options show their week at full strength, only the mark saying which is chosen")
-    func loopChosen() {
+    @Test("The wheel rests on today, green, with nothing before it")
+    func atRest() {
         assertThemedSnapshots(of: page(), width: 390)
     }
 
-    @Test("Shuffle chosen moves only the mark")
-    func shuffleChosen() {
-        assertThemedSnapshots(of: page(shuffles: true), width: 390, atLargestSize: false)
-    }
-
-    @Test("With nothing to preview, each option shows its name and line alone")
-    func nothingToPreview() {
-        assertThemedSnapshots(of: page(previews: false), width: 390, atLargestSize: false)
+    @Test("Further on, the rows either side of the middle shrink and fade")
+    func further() {
+        assertThemedSnapshots(
+            of: page(shuffles: true, resting: 3),
+            width: 390,
+            atLargestSize: false,
+        )
     }
 
     @Test("On Void, the cards rise a step off the black")
@@ -103,17 +94,6 @@ struct RoutineCardsSnapshotTests {
         assertThemedSnapshots(
             of: page().environment(\.isVoid, true),
             width: 390,
-            atLargestSize: false,
-        )
-    }
-
-    @Test("Where a name can't fit, it is cut at its tail, and the weekdays keep their column")
-    func narrow() {
-        assertThemedSnapshots(
-            of: order(previews: true, shuffles: false)
-                .padding(Spacing.md)
-                .background(Color.pp(.background)),
-            width: 300,
             atLargestSize: false,
         )
     }

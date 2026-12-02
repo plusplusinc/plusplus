@@ -6,7 +6,7 @@ extension Store {
     /// The week planned on Week, its order holding only saved workouts; an empty plan if none
     /// was ever saved. Either way it has Shuffle's seed (`WeekPlan.seed`): a stored plan
     /// without one, from before seeds were stored, is given one here and saved with it, so
-    /// Shuffle's preview holds from this read on; an empty one is given one to save with its
+    /// Shuffle's schedule holds from this read on; an empty one is given one to save with its
     /// first change. A seed that doesn't save is logged, and given again at the next read.
     public func weekPlan() throws -> WeekPlan {
         guard let stored = try storedWeekPlan() else {

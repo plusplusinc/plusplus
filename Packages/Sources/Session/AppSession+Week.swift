@@ -69,14 +69,17 @@ extension AppSession {
         setWeekPlan(plan.choosing(ordering, finishes: logFinishes))
     }
 
-    /// What `ordering` puts on today and the six days after (`WeekPlan.week`), chosen or not:
-    /// the one not chosen as it would be if chosen now, the plan unchanged, drawn from the
-    /// plan's stored seed, so it reads the same launch after launch. Empty until the log is
-    /// read, and with no day chosen or no workout in the order.
-    public func week(under ordering: WeekPlan.Ordering) -> [WeekPlan.Queued] {
+    /// The first `count` days of the chosen ordering's schedule (`WeekPlan.schedule`), drawn
+    /// from the plan's stored seed, so it reads the same launch after launch. Empty until the
+    /// log is read, and with no day chosen or no workout in the order.
+    public func schedule(count: Int) -> [WeekPlan.Queued] {
         guard log != nil else { return [] }
-        return weekPlan.choosing(ordering, finishes: logFinishes)
-            .week(finishes: logFinishes, now: now(), calendar: .current)
+        return weekPlan.schedule(
+            finishes: logFinishes,
+            now: now(),
+            calendar: .current,
+            count: count,
+        )
     }
 
     /// The workout next in the week's order, and whether it is up today, from the finished

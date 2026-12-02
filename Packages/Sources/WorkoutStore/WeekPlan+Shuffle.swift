@@ -231,14 +231,16 @@ extension WeekPlan {
 }
 
 extension WeekPlan.Queued {
-    /// The day's weekday as Routine's preview names it, "Tue", or `wide`, as VoiceOver hears
-    /// it, "Tuesday".
-    public func weekday(
+    /// The day as Routine's schedule names it, "Tue 1", or `wide`, as VoiceOver hears it,
+    /// "Tuesday, December 1", each in the locale's own order.
+    public func date(
         calendar: Calendar,
         locale: Locale = .current,
         wide: Bool = false,
     ) -> String {
-        var style = Date.FormatStyle.dateTime.weekday(wide ? .wide : .abbreviated)
+        var style = wide
+            ? Date.FormatStyle.dateTime.weekday(.wide).month(.wide).day()
+            : Date.FormatStyle.dateTime.weekday(.abbreviated).day()
         style.locale = locale
         style.calendar = calendar
         style.timeZone = calendar.timeZone

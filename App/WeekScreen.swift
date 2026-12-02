@@ -25,16 +25,13 @@ import WorkoutStore
 /// which adds a new workout to the end and pushes it to be built (`startNewInWeek()`), then the
 /// saved workouts not in the order, a tap adding one to the end. Under it, the order's card,
 /// two options (`OptionRow`), "Loop", "Repeats the workouts in order", and "Shuffle", "Picks the
-/// next workout automatically" (`WeekPlan.Ordering`), Loop until Shuffle is chosen. Each shows,
-/// chosen or not, what it puts on today and the six days after (`WeekPlan.week`,
-/// `WeekPreview`): a line a day you train, "Tue  Pull", today's weekday green when it is one,
-/// the other option's as choosing it now would give (`AppSession.week(under:)`). A preview
-/// changes at once as a day, the order, a finish, or the option does; when that changes its
-/// line count, the card, last on the page, grows or shrinks on `previewResize`, at once under
-/// Reduce Motion.
-///
-/// With no days chosen or no workouts there is nothing to preview: each option shows its name
-/// and line alone.
+/// next workout automatically" (`WeekPlan.Ordering`), Loop until Shuffle is chosen. Under it,
+/// `Spacing.md` below, on the page's ground, the chosen option's schedule on a wheel
+/// (`ScheduleWheel`): a row a day you train from today on, "Tue 1", then the workout, resting
+/// on the first, asking for `schedulePage` days more as it nears the end, up to a year
+/// (`WeekPlan.schedule`). Choosing the other option changes what the rows say in place on
+/// `scheduleSwap`, at once under Reduce Motion; a day, the order, or a finish changes them at
+/// once. With no days chosen or no workouts there is no schedule and no wheel.
 struct WeekScreen: View {
     @Bindable var session: AppSession
     let namer: WorkoutNamer
@@ -58,8 +55,15 @@ struct WeekScreen: View {
     /// The room above the day toggles, from the title, and below them, to the first card.
     static let daysGap = Spacing.lg
 
-    /// The order card's change of height as a preview gains or loses a line.
-    static let previewResize: Animation = .snappy
+    /// The schedule's rows changing what they say as Loop or Shuffle is chosen.
+    static let scheduleSwap: Animation = .snappy
+
+    /// How many more days the schedule asks for as its wheel nears the last it has.
+    static let schedulePage = 30
+
+    /// How many days the schedule has asked for: a page more each time its wheel nears the end,
+    /// up to a year's (`WeekPlan.scheduleReach`).
+    @State private var scheduleCount = schedulePage
 
     var body: some View {
         let byID = Dictionary(
@@ -107,19 +111,24 @@ struct WeekScreen: View {
                         })
                         addRow
                     }
-                    let previews = WeekPlan.Ordering.allCases.map { preview($0, byID: byID) }
                     Card("Order") {
-                        ForEach(WeekPlan.Ordering.allCases.indices, id: \.self) { index in
-                            orderingRow(WeekPlan.Ordering.allCases[index], preview: previews[index])
-                        }
+                        ForEach(WeekPlan.Ordering.allCases, id: \.self, content: orderingRow)
                     }
-                    // Last on the page, it grows and shrinks below everything else.
-                    .animation(
-                        reduceMotion ? nil : Self.previewResize,
-                        value: previews.map { $0?.days.count ?? 0 },
-                    )
                     .padding(.top, Spacing.md)
-                    .padding(.bottom, Spacing.xl)
+                    let rows = schedule(byID: byID)
+                    if !rows.isEmpty {
+                        ScheduleWheel(rows) {
+                            if rows.count == scheduleCount {
+                                scheduleCount += Self.schedulePage
+                            }
+                        }
+                        .animation(
+                            reduceMotion ? nil : Self.scheduleSwap,
+                            value: session.weekPlan.ordering,
+                        )
+                        .padding(.top, Spacing.md)
+                    }
+                    Color.clear.frame(height: Spacing.xl)
                 }
                 .padding(.horizontal, Spacing.md)
             }
@@ -186,28 +195,23 @@ struct WeekScreen: View {
         }
     }
 
-    /// What `ordering` puts on today and the six days after, chosen or not; nil with nothing to
-    /// preview.
-    private func preview(
-        _ ordering: WeekPlan.Ordering,
-        byID: [Workout.ID: Workout],
-    ) -> WeekPreview? {
+    /// The schedule's first `scheduleCount` days under the chosen ordering, as the wheel's rows.
+    private func schedule(byID: [Workout.ID: Workout]) -> [ScheduleWheel.Row] {
         let now = session.now()
-        let days = session.week(under: ordering).compactMap { coming in
+        return session.schedule(count: scheduleCount).compactMap { coming in
             byID[coming.workoutID].map {
-                WeekPreview.Day(
-                    weekday: coming.weekday(calendar: calendar, locale: locale),
-                    spokenWeekday: coming.weekday(calendar: calendar, locale: locale, wide: true),
+                ScheduleWheel.Row(
+                    date: coming.date(calendar: calendar, locale: locale),
+                    spokenDate: coming.date(calendar: calendar, locale: locale, wide: true),
                     workout: namer.listedName(of: $0),
                     isToday: calendar.isDate(coming.day, inSameDayAs: now),
                 )
             }
         }
-        return days.isEmpty ? nil : WeekPreview(days)
     }
 
-    /// Loop's or Shuffle's row: its line, then its week.
-    private func orderingRow(_ ordering: WeekPlan.Ordering, preview: WeekPreview?) -> some View {
+    /// Loop's or Shuffle's row.
+    private func orderingRow(_ ordering: WeekPlan.Ordering) -> some View {
         let detail = switch ordering {
         case .loop: "Repeats the workouts in order"
         case .shuffle: "Picks the next workout automatically"
@@ -215,7 +219,6 @@ struct WeekScreen: View {
         return OptionRow(
             ordering == .loop ? "Loop" : "Shuffle",
             detail: detail,
-            preview: preview,
             isChosen: session.weekPlan.ordering == ordering,
             isLast: ordering == WeekPlan.Ordering.allCases.last,
         ) {

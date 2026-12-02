@@ -112,7 +112,7 @@ struct StoreWeekTests {
         let finishes = [Week.done(Week.push, 23)]
         func shufflePreview(_ store: Store) async throws -> [WeekPlan.Queued] {
             try await store.weekPlan().choosing(.shuffle, finishes: finishes)
-                .week(finishes: finishes, now: Week.nov(24), calendar: Week.calendar)
+                .schedule(finishes: finishes, now: Week.nov(24), calendar: Week.calendar, count: 7)
         }
         let first = try await shufflePreview(relaunch())
         #expect(try await relaunch().weekPlan().seed != nil)

@@ -32,8 +32,8 @@ public struct WeekPlan: Equatable, Sendable {
     /// Loop until Shuffle is chosen (`choose(_:finishes:)`).
     public internal(set) var ordering: Ordering
 
-    /// What Shuffle draws from, before it is ever chosen too, so its preview is the draw
-    /// choosing it gives, launch after launch. A plan gets one as the store first reads it, or
+    /// What Shuffle draws from, before it is ever chosen too, so the schedule choosing it
+    /// gives is the same launch after launch. A plan gets one as the store first reads it, or
     /// as one is made where none was stored (`Store.weekPlan()`), and keeps it.
     public private(set) var seed: UInt64?
 
@@ -146,8 +146,9 @@ public struct WeekPlan: Equatable, Sendable {
         return UpNext(workoutID: next, upFrom: upFrom, isUp: upFrom.map { $0 <= today } ?? false)
     }
 
-    /// The next `count` workouts and the day the plan puts each on, as Routine's order card
-    /// previews them; none with no days chosen or no workout in the order.
+    /// The next `count` workouts and the day the plan puts each on, as Routine's schedule
+    /// shows them (`schedule(finishes:now:calendar:count:)`); none with no days chosen or no
+    /// workout in the order.
     ///
     /// The first is the one up (`upNext(finishes:now:calendar:)`), on the day it is up from,
     /// or today once that day has come: a missed one that slid is up today, a day you train or
@@ -172,20 +173,30 @@ public struct WeekPlan: Equatable, Sendable {
         return queued
     }
 
-    /// What the plan puts on today and each of the six days after, one a day you train, in date
-    /// order, as Routine's order card previews it: `queue(finishes:now:calendar:count:)` within
-    /// the week from today, so a missed one up is today's, a day you train or not, and with
-    /// nothing up today the list starts on the next day you train.
-    public func week(finishes: [WorkoutFinish], now: Date, calendar: Calendar) -> [Queued] {
+    /// How far Routine's schedule reaches, in days from today: a year, further than anyone
+    /// scrolls.
+    public static let scheduleReach = 365
+
+    /// The first `count` days of Routine's schedule, as its wheel asks for them, a window at a
+    /// time: `queue(finishes:now:calendar:count:)` before `scheduleReach` days from today, so
+    /// it starts today or later, a missed one up being today's, and ends within the year. A
+    /// longer window starts with the shorter one's days, Shuffle's later rounds drawn from the
+    /// stored seed, so a day reads the same however far the wheel has asked.
+    public func schedule(
+        finishes: [WorkoutFinish],
+        now: Date,
+        calendar: Calendar,
+        count: Int,
+    ) -> [Queued] {
         let today = calendar.startOfDay(for: now)
-        guard let end = calendar.date(byAdding: .day, value: 7, to: today) else { return [] }
-        // At most one a day, so seven reach the week's end.
-        return queue(finishes: finishes, now: now, calendar: calendar, count: 7)
+        guard let end = calendar.date(byAdding: .day, value: Self.scheduleReach, to: today)
+        else { return [] }
+        return queue(finishes: finishes, now: now, calendar: calendar, count: count)
             .filter { $0.day < end }
     }
 
     /// The plan as it would be with `ordering` chosen now (`choose(_:finishes:)`), this one
-    /// unchanged: what Routine previews under the option not chosen, the draw choosing it keeps.
+    /// unchanged, the draw choosing it keeps.
     public func choosing(_ ordering: Ordering, finishes: [WorkoutFinish]) -> Self {
         var chosen = self
         chosen.choose(ordering, finishes: finishes)
@@ -213,7 +224,7 @@ public struct WeekPlan: Equatable, Sendable {
     }
 
     /// The next `count` workouts, in the order they come after the `counted` finishes, as Loop
-    /// or Shuffle orders them: what is up, what launch opens, and what Routine previews all
+    /// or Shuffle orders them: what is up, what launch opens, and Routine's schedule all
     /// read this. Empty with no workout in the order.
     func coming(after counted: [WorkoutFinish], count: Int) -> [Workout.ID] {
         guard !order.isEmpty else { return [] }
