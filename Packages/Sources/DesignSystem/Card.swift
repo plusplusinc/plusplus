@@ -1,11 +1,10 @@
 import SwiftUI
 
-/// A card of rows, as Routine's days, workouts, and Loop or Shuffle: a rounded `well`, sunk a
-/// step below the screen, or on Void's black a step above it, with no border or shadow, and
-/// not clipping, so a held row's shadow spills past it. Its content is inset `Spacing.md` at
-/// the sides and not at all above and below: the rows give their own room. No caption shows;
-/// VoiceOver hears the card's `name` as a header before its rows, as it heard the captions
-/// these cards had.
+/// A card of rows, as Routine's Workouts and Order: a rounded `well`, sunk a step below the
+/// screen, or on Void's black a step above it, with no border or shadow, and not clipping, so a
+/// held row's shadow spills past it. Its content is inset `Spacing.md` at the sides and not at
+/// all above and below: the rows give their own room. No caption shows; VoiceOver hears the
+/// card's `name` as a header before its rows.
 public struct Card<Content: View>: View {
     private let name: String
     private let content: Content

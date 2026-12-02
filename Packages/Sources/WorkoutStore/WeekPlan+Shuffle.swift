@@ -128,7 +128,7 @@ extension WeekPlan {
                     return overdue
                 }
                 let pickKey = Shuffle.mix(salt ^ Shuffle.mix(UInt64(bitPattern: Int64(index))))
-                return waits
+                let drawn: [(id: Workout.ID, key: Double)] = waits
                     .filter { size < 2 || $0.id != justDone }
                     .map { entry in
                         let weight = pow(Double(entry.wait), Double(max(0, size - 2)))
@@ -136,8 +136,14 @@ extension WeekPlan {
                         let uniform = Double((bits >> 11) + 1) / 0x1p53
                         return (id: entry.id, key: log(uniform) / weight)
                     }
-                    .max { ($0.key, $0.id.uuidString) < ($1.key, $1.id.uuidString) }?.id
-                    ?? order[0]
+                // A tie, all but impossible, goes by id, so it too is the same each launch.
+                let winner = drawn.max { first, second in
+                    if first.key != second.key {
+                        return first.key < second.key
+                    }
+                    return Shuffle.key(first.id) < Shuffle.key(second.id)
+                }
+                return winner?.id ?? order[0]
             }
         }
 

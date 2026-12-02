@@ -25,24 +25,18 @@ struct WorkoutNext {
         self.calendar = calendar
     }
 
-    /// The line for `id`, and what VoiceOver reads for it; nil with no routine set.
+    /// The line for `id`, and what VoiceOver reads for it; nil with no routine set. The one up
+    /// is today's, missed or not; any other, the one up included before its day, reads the
+    /// first day the schedule gives it.
     func line(of id: Workout.ID) -> (next: WorkoutRow.Next, spoken: String)? {
         guard let upNext else { return nil }
-        if upNext.workoutID == id,
-           let short = upNext.line(now: now, calendar: calendar, short: true)
-        {
-            let spoken = upNext.line(now: now, calendar: calendar) ?? short
-            return (upNext.isUp ? .up("Today") : .coming(Self.shown(short)), spoken)
+        if upNext.workoutID == id, upNext.isUp {
+            return (.up("Today"), upNext.line(now: now, calendar: calendar) ?? "Up today")
         }
         guard let day = days[id] else { return (.notScheduled, "Not scheduled") }
-        let words = UpNext.coming(on: day, now: now, calendar: calendar)
-        return (.coming(Self.shown(words)), words)
-    }
-
-    /// The day alone, as the row shows it: "Up Thursday" reads "Thursday".
-    private static func shown(_ words: String) -> String {
-        guard words.hasPrefix("Up ") else { return words }
-        let rest = words.dropFirst(3)
-        return rest.prefix(1).uppercased() + rest.dropFirst()
+        return (
+            .coming(UpNext.dayWords(on: day, now: now, calendar: calendar)),
+            UpNext.coming(on: day, now: now, calendar: calendar),
+        )
     }
 }

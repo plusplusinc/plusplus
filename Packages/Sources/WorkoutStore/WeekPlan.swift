@@ -110,13 +110,13 @@ public struct WeekPlan: Equatable, Sendable {
         return UpNext(workoutID: next, upFrom: upFrom, isUp: upFrom.map { $0 <= today } ?? false)
     }
 
-    /// The next `count` workouts and the day the plan puts each on, as Routine's schedule
-    /// shows them (`schedule(finishes:now:calendar:count:)`); none with no days chosen or no
-    /// workout in the order.
+    /// The next `count` workouts and the day the plan puts each on, as the rows' day lines read
+    /// them (`schedule(finishes:now:calendar:count:)`); none with no days chosen or no workout
+    /// in the order.
     ///
     /// The first is the one up (`upNext(finishes:now:calendar:)`), on the day it is up from,
     /// or today once that day has come: a missed one that slid is up today, a day you train or
-    /// not, as its row reads "Up next". Each day you train after it takes the next
+    /// not, as its row reads "Today". Each day you train after it takes the next
     /// (`coming(after:count:)`), as if each were done on its day.
     public func queue(
         finishes: [WorkoutFinish],
@@ -137,10 +137,10 @@ public struct WeekPlan: Equatable, Sendable {
         return queued
     }
 
-    /// How far Routine's schedule reaches, in days from today: four weeks.
+    /// How far the schedule reaches, in days from today: four weeks.
     public static let scheduleReach = 28
 
-    /// The first `count` days of Routine's schedule, which its rows' day lines read:
+    /// The first `count` days of the schedule, which the rows' day lines read:
     /// `queue(finishes:now:calendar:count:)` before `scheduleReach` days from today, so it
     /// starts today or later, a missed one up being today's, and ends within four weeks. A longer
     /// count starts with the shorter one's days, Shuffle's later picks drawn from the stored
@@ -180,13 +180,14 @@ public struct WeekPlan: Equatable, Sendable {
 
     /// The finishes the plan counts, oldest first: of workouts in the order now.
     func counted(_ finishes: [WorkoutFinish]) -> [WorkoutFinish] {
-        finishes
-            .filter { order.contains($0.workoutID) }
+        let inOrder = Set(order)
+        return finishes
+            .filter { inOrder.contains($0.workoutID) }
             .sorted { $0.endedAt < $1.endedAt }
     }
 
     /// The next `count` workouts, in the order they come after the `counted` finishes, as Loop
-    /// or Shuffle orders them: what is up, what launch opens, and Routine's schedule all
+    /// or Shuffle orders them: what is up, what launch opens, and the schedule all
     /// read this. Empty with no workout in the order.
     func coming(after counted: [WorkoutFinish], count: Int) -> [Workout.ID] {
         guard !order.isEmpty else { return [] }
@@ -246,16 +247,9 @@ public struct UpNext: Equatable, Sendable {
     /// Whether it is up today: its first day has come.
     public let isUp: Bool
 
-    /// What it says under the workout's name: "Up today", "Up next, since Tuesday", or, from a
-    /// week back, "Up next, since Nov 17"; not up, "Up Thursday". Nil with no days chosen.
-    /// `short`, as a Routine row leads its line with it, an up one since an earlier day reads
-    /// "Up next" alone.
-    public func line(
-        now: Date,
-        calendar: Calendar,
-        locale: Locale = .current,
-        short: Bool = false,
-    ) -> String? {
+    /// What VoiceOver hears of it: "Up today", "Up next, since Tuesday", or, from a week back,
+    /// "Up next, since Nov 17"; not up, "Up Thursday". Nil with no days chosen.
+    public func line(now: Date, calendar: Calendar, locale: Locale = .current) -> String? {
         guard let upFrom else { return nil }
         guard isUp else {
             return "Up \(Self.day(upFrom, calendar: calendar, locale: locale, wide: true))"
@@ -264,17 +258,27 @@ public struct UpNext: Equatable, Sendable {
         if upFrom == today {
             return "Up today"
         }
-        if short {
-            return "Up next"
-        }
         let days = calendar.dateComponents([.day], from: upFrom, to: today).day ?? 0
         let since = Self.day(upFrom, calendar: calendar, locale: locale, wide: days < 7)
         return "Up next, since \(since)"
     }
 
-    /// What a workout's row says of a day it comes up on, from today: "Up today", "Up
+    /// What VoiceOver hears of a day a workout comes up on, from today: "Up today", "Up
     /// Thursday" within the week, past it "Up Dec 15".
     public static func coming(
+        on day: Date,
+        now: Date,
+        calendar: Calendar,
+        locale: Locale = .current,
+    ) -> String {
+        calendar.isDate(day, inSameDayAs: now)
+            ? "Up today"
+            : "Up \(dayWords(on: day, now: now, calendar: calendar, locale: locale))"
+    }
+
+    /// The day alone, as a row's last line shows it: "Today", "Thursday" within the week, past
+    /// it "Dec 15".
+    public static func dayWords(
         on day: Date,
         now: Date,
         calendar: Calendar,
@@ -283,10 +287,10 @@ public struct UpNext: Equatable, Sendable {
         let today = calendar.startOfDay(for: now)
         let start = calendar.startOfDay(for: day)
         if start == today {
-            return "Up today"
+            return "Today"
         }
         let days = calendar.dateComponents([.day], from: today, to: start).day ?? 0
-        return "Up \(Self.day(start, calendar: calendar, locale: locale, wide: days < 7))"
+        return Self.day(start, calendar: calendar, locale: locale, wide: days < 7)
     }
 
     /// "Tuesday", or with `wide` false, "Nov 17".

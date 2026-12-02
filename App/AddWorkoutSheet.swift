@@ -94,8 +94,6 @@ struct AddWorkoutSheet: View {
         }
     }
 
-    private static let platter = RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
-
     private var list: some View {
         let summaries = Dictionary(
             workouts.compactMap { workout in workout.summary.map { (workout.id, $0) } },
@@ -196,20 +194,9 @@ struct AddWorkoutSheet: View {
         .accessibilityValue(summary?.spoken ?? "")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("week.addable")
-        // The platter the held row lifts on, in the sheet's own color, as the Workouts list's.
-        .background(Color.pp(.background), in: Self.platter)
-        .contentShape(.contextMenuPreview, Self.platter)
-        .contextMenu {
-            Button("Delete", systemImage: "trash", role: .destructive) {
-                deleting = workout
-                isAskingToDelete = true
-            }
-            // The system's colors, not the list's green, as Add exercise's menu.
-            .tint(nil)
-        }
-        // Outside the platter, so a held row lifts without it.
-        .overlay(alignment: .bottom) {
-            RowLine().padding(.horizontal, Spacing.md)
+        .workoutRowHold {
+            deleting = workout
+            isAskingToDelete = true
         }
     }
 }

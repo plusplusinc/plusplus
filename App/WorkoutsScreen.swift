@@ -330,23 +330,9 @@ extension WorkoutsScreen {
         // under the row and with the bar's +.
         .rowSwipe("Delete", value: workout, action: askToDelete)
         .padding(.trailing, Self.swipeInset)
-        // The platter the held row lifts on, as a list row's in Add exercise: in the screen's
-        // own color, so it shows only once the screen behind it dims. Like a picker row's cell,
-        // it spans the screen with the name a margin inside, and the system shrinks the lifted
-        // row into the screen's margins, which leaves the name the picker's room inside the
-        // lifted platter. Behind the swiped row, so it never covers Delete.
-        .background(Color.pp(.background), in: Self.platter)
-        .contentShape(.contextMenuPreview, Self.platter)
-        .contextMenu {
-            Button("Delete", systemImage: "trash", role: .destructive) { askToDelete(workout) }
-        }
-        // Across the name's width, outside the platter, so a held row lifts without it.
-        .overlay(alignment: .bottom) {
-            RowLine().padding(.horizontal, Spacing.md)
-        }
+        // Its platter behind the swiped row, so it never covers Delete.
+        .workoutRowHold { askToDelete(workout) }
     }
-
-    private static let platter = RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
 }
 
 extension WorkoutNamer {

@@ -25,14 +25,14 @@ struct ReorderStackSnapshotTests {
             "Bench press", "Overhead press", "Incline dumbbell press", "Lateral raise",
             "Triceps pushdown", "Push-up",
         ]),
-        Item(id: 2, title: "Pull", next: .up("Up next"), length: "40 min", exercises: [
+        Item(id: 2, title: "Pull", next: .up("Today"), length: "40 min", exercises: [
             "Pull-up", "Barbell row", "Face pull", "Biceps curl",
         ]),
         Item(id: 3, title: "Legs", length: "50 min", exercises: ["Back squat"]),
         Item(
             id: 4,
             title: "Core",
-            next: .coming("Up Thursday"),
+            next: .coming("Thursday"),
             length: "15 min",
             exercises: ["Plank"],
         ),

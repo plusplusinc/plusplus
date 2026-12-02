@@ -17,12 +17,11 @@ import WorkoutStore
 /// one up "Today" in green, missed or not, the rest the day in gray ("Thursday", past a week
 /// "Dec 15"); VoiceOver hears "Up next, since Tuesday" or "Up Thursday". The first day chosen
 /// or the last cleared opens or closes the lines' room as they fade, on `.snappy`. A row tapped
-/// pushes its
-/// workout on the workout screen, back returning here, as a Workouts row does there. While
-/// Shuffle is on, the order does nothing, so the grips go, their room closing, and a hold moves
-/// nothing; otherwise
-/// a row held anywhere lifts and drags to a new place as an exercise does on the workout screen
-/// (`ReorderStack`), and lets go without opening; VoiceOver reads it as a button that opens the
+/// pushes its workout on the workout screen, back returning here, as a Workouts row does there.
+/// While Shuffle is on, the order does nothing, so the grips go, their room closing, and a hold
+/// moves nothing; otherwise a row held anywhere lifts and drags to a new place as an exercise
+/// does on the workout screen (`ReorderStack`), and lets go without opening; VoiceOver reads it as
+/// a button that opens the
 /// workout and moves it with Move up and Move down; swiped left it shows a gray Remove, as the
 /// workout stays in Workouts: tapped, the row fades out quickly and the rows below close the gap
 /// on `.snappy`, as a Workouts row's delete does. "Add workout", always there, opens its sheet
@@ -33,9 +32,9 @@ import WorkoutStore
 /// pushing the rows below down, and it lands with a light impact (`ReorderStack`'s `arriving`).
 /// Its "Create workout" adds a new workout to the end and pushes it to be built
 /// (`startNewInWeek()`); built and brought back, its row enters the same way once the pop has
-/// slid Routine in. Under it, the order: the
-/// system's switch, "Shuffle" (`WeekPlan.Ordering`), off until turned on, and under it what
-/// Shuffle does, the same line either way (`OrderingSwitch`).
+/// slid Routine in. Under it, the order: the system's switch, "Shuffle" (`WeekPlan.Ordering`),
+/// off until turned on, and under it what Shuffle does, the same line either way
+/// (`OrderingSwitch`).
 struct WeekScreen: View {
     @Bindable var session: AppSession
     let namer: WorkoutNamer
@@ -71,12 +70,19 @@ struct WeekScreen: View {
             uniquingKeysWith: { first, _ in first },
         )
         let ordered = session.weekPlan.order.compactMap { byID[$0] }
+        let ids = ordered.map(\.id)
+        let places = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { $1 })
+        let isMovable = session.weekPlan.ordering == .loop
         let next = WorkoutNext(session, calendar: calendar)
+        let summaries = Dictionary(
+            ordered.compactMap { workout in workout.summary.map { (workout.id, $0) } },
+            uniquingKeysWith: { first, _ in first },
+        )
         // As on Workouts: the longest row shown sets the bars' scale.
         // A row waiting to enter sets it only as it enters, so the bars take their new scale in
         // the entry's transaction, not in a jump as the sheet goes.
-        let fullBar = WorkoutSummary.fullBarMinutes(among: ordered.compactMap {
-            $0.id == arriving ? nil : $0.summary
+        let fullBar = WorkoutSummary.fullBarMinutes(among: ids.compactMap {
+            $0 == arriving ? nil : summaries[$0]
         })
         return NavigationStack {
             ScrollView {
@@ -107,24 +113,35 @@ struct WeekScreen: View {
                         } else {
                             plan.trainingDays.insert(day)
                         }
-                        // The first day chosen or the last cleared brings each row's day line or
-                        // takes it away: its room opens or closes as it fades.
-                        let wasEmpty = session.weekPlan.trainingDays.isEmpty
-                        if wasEmpty != plan.trainingDays.isEmpty, !reduceMotion {
-                            withAnimation(.snappy) { session.setWeekPlan(plan) }
-                        } else {
-                            session.setWeekPlan(plan)
-                        }
+                        session.setWeekPlan(plan)
                     }
                     .padding(.bottom, Self.daysGap)
                     Card("Workouts") {
                         ReorderStack(
                             ordered,
-                            isMovable: session.weekPlan.ordering == .loop,
+                            isMovable: isMovable,
                             arriving: arriving,
                             onMove: reorder,
                             row: { workout in
-                                orderRow(workout, in: ordered, next: next, fullBar: fullBar)
+                                let place = places[workout.id] ?? 0
+                                let line = next.line(of: workout.id)
+                                let summary = summaries[workout.id]
+                                actions(
+                                    on: OrderRow(
+                                        place: place + 1,
+                                        title: namer.listedName(of: workout),
+                                        isMovable: isMovable,
+                                        next: line?.next,
+                                        spokenNext: line?.spoken,
+                                        shape: summary.map {
+                                            WorkoutRow.Shape($0, fill: $0.fill(of: fullBar))
+                                        },
+                                        spokenShape: summary?.spoken ?? "",
+                                    ),
+                                    of: workout.id,
+                                    at: place,
+                                    in: isMovable ? ids : [],
+                                )
                             },
                         )
                         addRow
@@ -134,6 +151,12 @@ struct WeekScreen: View {
                     Color.clear.frame(height: Spacing.xl)
                 }
                 .padding(.horizontal, Spacing.md)
+                // The first day chosen or the last cleared, however it comes, brings each row's
+                // day line or takes it away: its room opens or closes as it fades.
+                .animation(
+                    reduceMotion ? nil : .snappy,
+                    value: session.weekPlan.trainingDays.isEmpty,
+                )
             }
             .scrollPosition($scrollPosition)
             .railAutoscroll($scrollPosition)
@@ -205,47 +228,35 @@ struct WeekScreen: View {
         ))
     }
 
-    /// A workout's row: its place, name, and line, its tap, VoiceOver's moves, and its gray
-    /// Remove, outermost, as the workout screen's swipe is, so the stack's hold goes outside it.
-    /// The tap sits inside the swipe and the hold, as an exercise row's does: the hold's UIKit
-    /// press, once it begins, cancels the tap, and a swipe is a drag, which a tap never takes.
-    private func orderRow(
-        _ workout: Workout,
-        in ordered: [Workout],
-        next: WorkoutNext,
-        fullBar: Int,
+    /// A workout's `row` with its tap, VoiceOver's moves through `movable`, the order's ids
+    /// (none while Shuffle is on), and its gray Remove, outermost, as the workout screen's swipe
+    /// is, so the stack's hold goes outside it. The tap sits inside the swipe and the hold, as an
+    /// exercise row's does: the hold's UIKit press, once it begins, cancels the tap, and a swipe
+    /// is a drag, which a tap never takes.
+    private func actions(
+        on row: OrderRow,
+        of id: Workout.ID,
+        at place: Int,
+        in movable: [Workout.ID],
     ) -> some View {
-        let ids = ordered.map(\.id)
-        let place = ids.firstIndex(of: workout.id) ?? 0
-        let line = next.line(of: workout.id)
-        let isMovable = session.weekPlan.ordering == .loop
-        let summary = workout.summary
-        return OrderRow(
-            place: place + 1,
-            title: namer.listedName(of: workout),
-            isMovable: isMovable,
-            next: line?.next,
-            spokenNext: line?.spoken,
-            shape: summary.map { WorkoutRow.Shape($0, fill: $0.fill(of: fullBar)) },
-            spokenShape: summary?.spoken ?? "",
-        )
-        .onTapGesture { open(workout.id) }
-        .accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier("week.row")
-        // None where it would do nothing: at an end, with one row, or while Shuffle is on.
-        .accessibilityActions {
-            if isMovable, place > 0 {
-                Button("Move up") { reorder(ids.moving(place, to: place - 1)) }
+        row
+            .onTapGesture { open(id) }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("week.row")
+            // None where it would do nothing: at an end, with one row, or while Shuffle is on.
+            .accessibilityActions {
+                if !movable.isEmpty, place > 0 {
+                    Button("Move up") { reorder(movable.moving(place, to: place - 1)) }
+                }
+                if place + 1 < movable.count {
+                    Button("Move down") { reorder(movable.moving(place, to: place + 1)) }
+                }
             }
-            if isMovable, place + 1 < ids.count {
-                Button("Move down") { reorder(ids.moving(place, to: place + 1)) }
+            .rowSwipe("Remove", value: id, tint: .pp(.rail)) { id in
+                var plan = session.weekPlan
+                plan.remove(id)
+                withAnimation(.snappy) { session.setWeekPlan(plan) }
             }
-        }
-        .rowSwipe("Remove", value: workout.id, tint: .pp(.rail)) { id in
-            var plan = session.weekPlan
-            plan.remove(id)
-            withAnimation(.snappy) { session.setWeekPlan(plan) }
-        }
     }
 
     private func open(_ id: Workout.ID) {

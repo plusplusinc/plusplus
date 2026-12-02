@@ -156,7 +156,7 @@ struct GripRoom: Layout {
         Item(
             id: 1,
             title: "Don\u{2019}t feel like an old man yet",
-            next: .coming("Up Thursday"),
+            next: .coming("Thursday"),
             shape: WorkoutRow.Shape(
                 length: "35 min",
                 kind: "Strength",
@@ -166,7 +166,7 @@ struct GripRoom: Layout {
                 fill: 1,
             ),
         ),
-        Item(id: 2, title: "Pull", next: .up("Up today"), shape: WorkoutRow.Shape(
+        Item(id: 2, title: "Pull", next: .up("Today"), shape: WorkoutRow.Shape(
             length: "20 min",
             kind: "Strength",
             equipment: ["Pull-up bar"],

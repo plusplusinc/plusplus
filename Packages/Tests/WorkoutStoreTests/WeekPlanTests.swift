@@ -75,21 +75,26 @@ struct WeekPlanTests {
         #expect(Week.line(finishes, on: 31) == "Up next, since Nov 24")
     }
 
-    @Test("Short, as a Routine row leads with it, a missed workout's line drops its since")
-    func shortLine() {
-        let short = { (finishes: [WorkoutFinish], day: Int) in
-            Week.upNext(finishes, on: day)?.line(
-                now: Week.nov(day),
+    @Test("A row's day reads Today, the weekday within the week, then month and day")
+    func dayWords() {
+        let words = { (day: Int) in
+            UpNext.dayWords(
+                on: Week.nov(day, 6),
+                now: Week.nov(24),
                 calendar: Week.calendar,
-                locale: Locale(identifier: "en_US"),
-                short: true,
+                locale: Week.locale,
             )
         }
-        let pushDone = [Week.done(Week.push, 23)]
-        #expect(short(pushDone, 24) == "Up today")
-        #expect(short(pushDone, 25) == "Up next")
-        // Done on Wednesday's rest day, Legs waits for Thursday.
-        #expect(short(pushDone + [Week.done(Week.pull, 25)], 25) == "Up Thursday")
+        #expect(words(24) == "Today")
+        #expect(words(26) == "Thursday")
+        #expect(words(30) == "Monday")
+        #expect(words(31) == "Dec 1")
+        #expect(UpNext.coming(
+            on: Week.nov(26),
+            now: Week.nov(24),
+            calendar: Week.calendar,
+            locale: Week.locale,
+        ) == "Up Thursday")
     }
 
     @Test("Done on a rest day, the order moves on, and the next is up from the next day you train")
