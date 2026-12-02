@@ -117,4 +117,42 @@ extension StoreUpgradeTests {
         try await store.save(shuffled)
         #expect(try await store.weekPlan() == shuffled)
     }
+
+    @Test("A V19 store opens with its week plan, Shuffle, and draw intact, its start dropped")
+    func upgradeDropsStart() async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "PlusPlus.store")
+        let workoutIDs = [UUID(), UUID()]
+        let roundStart = Date(timeIntervalSinceReferenceDate: 200)
+
+        do {
+            let schema = Schema(versionedSchema: StoreSchemaV19.self)
+            let old = try ModelContainer(
+                for: schema,
+                configurations: ModelConfiguration(schema: schema, url: url),
+            )
+            let context = ModelContext(old)
+            let plan = StoreSchemaV19.StoredWeekPlan(id: UUID())
+            plan.trainingDays = "2,5"
+            plan.workoutOrder = workoutIDs.map(\.uuidString).joined(separator: ",")
+            plan.startedAt = Date(timeIntervalSinceReferenceDate: 100)
+            plan.editedAt = roundStart
+            plan.ordering = "shuffle"
+            plan.shuffleSeed = 7
+            plan.shuffleRound = 3
+            plan.shuffleRoundStart = roundStart
+            context.insert(plan)
+            try context.save()
+        }
+
+        let plan = try await Self.current(at: url).weekPlan()
+        #expect(plan.trainingDays == [2, 5])
+        #expect(plan.ordering == .shuffle)
+        #expect(plan.seed == 7)
+        #expect(plan.shuffle?.round == 3)
+        #expect(plan.shuffle?.roundStart == roundStart)
+    }
 }

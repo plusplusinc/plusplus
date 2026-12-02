@@ -31,6 +31,7 @@ struct StoredNamesTests {
         17: StoreSchemaV17.self,
         18: StoreSchemaV18.self,
         19: StoreSchemaV19.self,
+        20: StoreSchemaV20.self,
     ]
 
     /// Every stored entity's properties and the version each first shipped in, written down from
@@ -225,6 +226,7 @@ extension StoredNamesTests {
     /// Every property a version stopped storing, and the last version that stored it.
     private static let lastShipped: [String: [String: Int]] = [
         "StoredExercise": ["muscleGroup": 14],
+        "StoredWeekPlan": ["startedAt": 19],
         "StoredRoutine": [
             "editedAt": 16,
             "exercises": 16,
