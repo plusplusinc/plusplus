@@ -49,10 +49,11 @@ extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace {
 }
 
 extension View {
-    /// Row `id`'s Remove, revealed by a swipe, while `isOn`. Off, on the current exercise, which
-    /// fills the screen and whose sheet deletes it, there is no swipe at all: with no actions the
-    /// row still slid aside. `delete` is kept from the last build for the same `id`
-    /// (`rowSwipe(_:value:action:)`).
+    /// Row `id`'s Remove, revealed by a swipe and offered to VoiceOver, while `isOn`. Off, on the
+    /// current exercise, which fills the screen and whose sheet deletes it, there is no swipe at
+    /// all, and no Remove among its actions: with no actions the row still slid aside, so it is
+    /// also disabled. `delete` is kept from the last build for the same `id`
+    /// (`rowSwipe(_:value:isOn:action:)`).
     func swipeToDelete(
         _ id: WorkoutExercise.ID,
         isOn: Bool,
@@ -60,7 +61,7 @@ extension View {
     ) -> some View {
         // The row itself stays on, or VoiceOver would read it dimmed.
         environment(\.isEnabled, true)
-            .rowSwipe("Remove", value: id, action: delete)
+            .rowSwipe("Remove", value: id, isOn: isOn, action: delete)
             .disabled(!isOn)
     }
 
