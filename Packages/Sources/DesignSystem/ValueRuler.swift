@@ -259,8 +259,8 @@ struct RulerScale: Equatable {
 
     /// The value of the tick nearest the line at offset `x`, held to the range.
     func value(at x: CGFloat) -> Double {
-        // `count` is at least 1: the range's upper bound is never below its lower.
-        let index = Int((x / spacing).rounded()).clamped(to: 0 ... count - 1)
+        // Held to 0 even when a bad tick leaves no ticks, where a range ending below 0 would trap.
+        let index = Int((x / spacing).rounded()).clamped(to: 0 ... max(count - 1, 0))
         return range.lowerBound + Double(index) * tick
     }
 

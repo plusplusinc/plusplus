@@ -41,11 +41,12 @@ Leaf views take plain values and closures so they preview and snapshot without a
   gives the empty view an unlabeled element of its own. A decorative text, such as the finish's
   "++", gets an empty `accessibilityRepresentation`: marked `accessibilityHidden`, it stays in
   the tree that automation and `axe describe-ui` read, even at opacity 0.
-- Motion and haptics come from `Tokens+Motion.swift`: the token named for what the motion is
-  for (`.tapChange`, `.nudge`, `.scroll`, `.fade`) or the moment (`.picked`, `.made`), else
-  `.snappy`; never a bare `withAnimation` or the default spring. A feature's own choreography
-  (`SetMotion`, `RailEntry`, `KeyTravel`) keeps its named type. A longer motion that has to stop
-  dead, as End's shrink (`endBeat`), eases out on a timing curve: `.snappy`'s tail read slow.
+- Motion and haptics come from `Tokens+Motion.swift` (the Watch's haptics, `WatchHaptic`): the
+  token named for what the motion is for (`.tapChange`, `.nudge`, `.scroll`, `.fade`) or the
+  moment (`.picked`, `.made`), else `.snappy`; never a bare `withAnimation` or the default
+  spring. Choreography (`SetMotion`, `RailEntry`, `WatchMotion`) keeps its type. A longer
+  motion that has to stop dead, as End's shrink (`endBeat`), eases out on a timing curve:
+  `.snappy`'s tail read slow.
 - With Reduce Motion, replace or drop the motion (usually with a crossfade), never the haptics:
   gate animations and transitions on `accessibilityReduceMotion`, not `sensoryFeedback`.
 - Every new component gets a `#Preview` and goes through `assertThemedSnapshots`.

@@ -26,8 +26,8 @@ nonisolated extension Animation {
     public static let quickChange = Animation.snappy(duration: Motion.quickChange)
 
     /// A move that keeps up with a finger on the rail: rows stepping aside, a held card lifting
-    /// and settling, the room above the rail, a node let go, the loop's heads. With Reduce
-    /// Motion, rows go at once and strokes use `.fade`.
+    /// and settling, the room above the rail, a node let go, a held row's loop heads hiding.
+    /// With Reduce Motion, rows go at once and strokes use `.fade`.
     public static let nudge = Animation.snappy(duration: Motion.nudge)
 
     /// A row going onto or off a rail, and what it moves; a cancelled drag's card going back:
@@ -37,7 +37,8 @@ nonisolated extension Animation {
 
     /// A control opening, closing, or sliding in answer to a tap, as a search field out of its
     /// button, a value row, or the ruler: as quick as a row onto a rail, since `.snappy`'s
-    /// default read sluggish there too. With Reduce Motion, `.fade`.
+    /// default read sluggish there too. With Reduce Motion, the search field and filters use
+    /// `.fade` and the ruler jumps; check `accessibilityReduceMotion` at a new site.
     public static let tapChange = railChange
 
     /// The list scrolling itself somewhere: to the top at Start, to the end for an added row,

@@ -16,7 +16,7 @@ public enum StepKey: Sendable, Hashable {
 /// an optional footer sits under the fill, as a grouped list's footer does. VoiceOver reads the
 /// row as one element, its value in words and then its tag while it shows, and steps it with a
 /// swipe up or down. An optional `ValueRuler` sits under the keys, edge to edge of the fill;
-/// with one, the value's digits roll up or down by the way `number` went (`change`), a time's
+/// with one, the value's digits roll up or down by the way `number` went (`.quickChange`), a time's
 /// units each kept in place as its shape changes (`TimePiece`), a weight's number apart from
 /// its unit. With Reduce Motion a new number crossfades, the old value and the new each at its
 /// own place, and nothing beside it moves.
