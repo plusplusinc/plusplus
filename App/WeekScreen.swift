@@ -18,7 +18,8 @@ import WorkoutStore
 /// next one's line leads with green words while it is up ("Up today", "Up next"; VoiceOver
 /// hears "Up next, since Tuesday"), gray before ("Up Thursday"). A row tapped pushes its
 /// workout on the workout screen, back returning here, as a Workouts row does there. While
-/// Shuffle is on, the order does nothing, so the grips fade and a hold moves nothing; otherwise
+/// Shuffle is on, the order does nothing, so the grips go, their room closing, and a hold moves
+/// nothing; otherwise
 /// a row held anywhere lifts and drags to a new place as an exercise does on the workout screen
 /// (`ReorderStack`), and lets go without opening; VoiceOver reads it as a button that opens the
 /// workout and moves it with Move up and Move down; swiped left it shows a gray Remove, as the

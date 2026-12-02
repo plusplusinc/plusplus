@@ -9,8 +9,8 @@ import SwiftUI
 /// the line starts with it, green while `isUp` ("Up today", "Up next"), gray otherwise ("Up
 /// Thursday"). At the accessibility sizes the line wraps whole, every `named` exercise named.
 /// Inset above and below as a Workouts row is. The line under it, as the app's lists draw it,
-/// is left off its held card. Not `isMovable` (Routine's while Shuffle is on), the grip fades
-/// and keeps its room, so the name stays where it was.
+/// is left off its held card. Not `isMovable` (Routine's while Shuffle is on), there is no
+/// grip: it fades as its room closes, the name sliding to the leading edge, and back.
 ///
 /// VoiceOver reads it as one element: its place, while it moves, and name, then `spokenLead` or the
 /// lead, the
@@ -27,6 +27,7 @@ public struct OrderRow: View {
     private let named: [String]
     @Environment(\.isOnCard) private var isOnCard
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
         place: Int,
@@ -52,10 +53,9 @@ public struct OrderRow: View {
 
     public var body: some View {
         HStack(alignment: .center, spacing: 0) {
-            GripPlace {
-                DotGrip()
-                    .opacity(isMovable ? 1 : 0)
-                    .animation(.snappy, value: isMovable)
+            if isMovable {
+                GripPlace { DotGrip() }
+                    .transition(.opacity)
             }
             VStack(alignment: .leading, spacing: Spacing.xxs) {
                 Text(title)
@@ -70,6 +70,9 @@ public struct OrderRow: View {
                 .padding(.leading, Spacing.md)
                 .accessibilityHidden(true)
         }
+        // The grip's room closes, or opens, as it fades, the name sliding with it; with Reduce
+        // Motion, the row changes at once.
+        .animation(reduceMotion ? nil : .snappy, value: isMovable)
         .padding(.vertical, Spacing.md)
         .overlay(alignment: .bottom) { RowLine().opacity(isOnCard ? 0 : 1) }
         .contentShape(.rect)
