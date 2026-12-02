@@ -90,6 +90,6 @@ struct AddExerciseButton: View {
             .opacity(isEditingTitle ? 0 : 1)
             .allowsHitTesting(!isEditingTitle)
             .accessibilityShown(!isEditingTitle)
-            .animation(.easeOut(duration: WorkoutScreen.barFade), value: isEditingTitle)
+            .animation(.fade, value: isEditingTitle)
     }
 }

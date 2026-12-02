@@ -238,7 +238,7 @@ struct WorkoutScreen: View {
                         guard listHeight > 0 else { return }
                         // A short fade, so the small title has gone by the time the large one
                         // is out from under the bar.
-                        withAnimation(.easeOut(duration: Self.barFade)) {
+                        withAnimation(.fade) {
                             isTitleUnderBar = !isVisible
                         }
                     }

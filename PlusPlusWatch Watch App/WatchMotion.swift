@@ -25,6 +25,9 @@ enum WatchMotion {
     /// The wrist-down look coming and going.
     static let dimFade = Animation.easeInOut(duration: 0.25)
 
+    /// A count's fill on the key moving on between one second's redraw and the next.
+    static let fillTick = Animation.linear(duration: 1)
+
     /// A key's shape, a bar's color, a caption's words changing within one exercise: on the
     /// phone's swap.
     static var change: Animation {

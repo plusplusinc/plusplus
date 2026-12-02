@@ -160,7 +160,7 @@ struct KeyFace: View {
         GeometryReader { proxy in
             Rectangle()
                 .frame(width: proxy.size.width * fill)
-                .animation(.linear(duration: 1), value: fill)
+                .animation(WatchMotion.fillTick, value: fill)
         }
     }
 

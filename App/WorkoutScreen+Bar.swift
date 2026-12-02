@@ -35,7 +35,7 @@ extension WorkoutScreen {
                             .transition(.opacity)
                     }
                 }
-                .animation(.easeOut(duration: Self.barFade), value: barIsLive)
+                .animation(.fade, value: barIsLive)
             }
         }
         // One item, as leading's: ••• outside a workout and its time during one, crossfading
@@ -63,8 +63,8 @@ extension WorkoutScreen {
                         .transition(.opacity)
                 }
             }
-            .animation(.easeOut(duration: Self.barFade), value: barIsLive)
-            .animation(.easeOut(duration: Self.barFade), value: timed == nil)
+            .animation(.fade, value: barIsLive)
+            .animation(.fade, value: timed == nil)
         }
     }
 
