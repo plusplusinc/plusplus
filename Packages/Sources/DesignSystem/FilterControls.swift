@@ -165,7 +165,7 @@ public struct ChipSheet<Item: Hashable>: View {
             }
             .padding(-Spacing.xs)
         }
-        .sensoryFeedback(.selection, trigger: chosen)
+        .sensoryFeedback(.picked, trigger: chosen)
     }
 
     private func chip(_ item: Item) -> some View {

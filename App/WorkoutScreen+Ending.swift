@@ -70,8 +70,8 @@ private struct FinishHaptics: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sensoryFeedback(.impact(weight: .medium), trigger: beats.first)
-            .sensoryFeedback(.impact(weight: .heavy), trigger: second)
+            .sensoryFeedback(.made, trigger: beats.first)
+            .sensoryFeedback(.ended, trigger: second)
             .task(id: beats.first) {
                 guard let struck = beats.struck else { return }
                 let due = struck + .seconds(PrimaryKeyButtonStyle.finishBeat)

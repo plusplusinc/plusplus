@@ -229,7 +229,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         .accessibilityHidden(!isOpen)
         // Once for the pair of keys, so a step plays one tick.
         // On the number, not the text, which changes shape as the row opens and shuts.
-        .sensoryFeedback(.selection, trigger: changeKey)
+        .sensoryFeedback(.picked, trigger: changeKey)
         .frame(maxWidth: .infinity)
         .frame(height: isOpen ? nil : 0, alignment: .top)
         .clipped()

@@ -339,9 +339,9 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
         .onChange(of: room) { _, new in edges?.aim(room: new, animated: !reduceMotion) }
         // A row deleted while swiped open, or after its loop flashed, reports nothing more.
         .onChange(of: data.map(\.id)) { _, ids in forget(rowsNotIn: Set(ids)) }
-        .sensoryFeedback(.impact(weight: .light), trigger: lifts)
-        .sensoryFeedback(RailDrag.slotChange, trigger: ticks)
-        .sensoryFeedback(RailDrag.pairFormed, trigger: pairs)
+        .sensoryFeedback(.rowPlaced, trigger: lifts)
+        .sensoryFeedback(.slotPassed, trigger: ticks)
+        .sensoryFeedback(.made, trigger: pairs)
     }
 
     /// Where the card's top is: under the finger, or, for a moment drawn, placed from its gap.

@@ -135,7 +135,7 @@ public struct SideDrawer<Drawer: View, Content: View>: View {
             // Played as the drawer starts toward a new side: `target` changes only then, so a
             // swipe that springs back, or a finger still dragging, plays nothing.
             .sensoryFeedback(trigger: target) { _, open in
-                open ? DrawerMetrics.opened : DrawerMetrics.closed
+                open ? .drawerOpened : .drawerClosed
             }
             #if os(iOS)
             .gesture(DrawerSwipe(opens: true, isEnabled: swipeOpens && !isOpen) { phase in
@@ -348,10 +348,6 @@ enum DrawerMetrics {
     static let shadowOffset: CGFloat = -6
     /// Opening and closing: quick and without bounce, as a key answers a tap.
     static let slide = Spring(duration: Motion.tapChange, bounce: 0)
-    /// Starting to open: solid, between soft (muddy) and rigid, and lighter than shutting.
-    static let opened = SensoryFeedback.impact(flexibility: .solid, intensity: 0.5)
-    /// Starting to shut: solid, as opening is, and firmer, so it's felt as the drawer closes.
-    static let closed = SensoryFeedback.impact(flexibility: .solid, intensity: 0.7)
 }
 
 #Preview {

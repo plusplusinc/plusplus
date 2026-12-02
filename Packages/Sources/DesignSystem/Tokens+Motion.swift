@@ -57,7 +57,9 @@ nonisolated extension SensoryFeedback {
     /// value's step or ruler tick.
     public static let picked = SensoryFeedback.selection
 
-    /// A held row's gap reaching a new slot: a rigid tick, sharper than the lift's light impact.
+    /// A held row's gap reaching a new slot: a step up from `.selection`, which was too faint to
+    /// feel mid-set, and unlike the lift's light impact. Not `.alignment`: on iPhone it plays
+    /// nothing, as it is canvas feedback, for Apple Pencil Pro on iPad.
     public static let slotPassed = SensoryFeedback.impact(flexibility: .rigid, intensity: 0.6)
 
     /// A row lifted, dropped, or landing in the list.
@@ -70,17 +72,19 @@ nonisolated extension SensoryFeedback {
     /// in" running into the set. A tick lighter than a log's.
     public static let reached = SensoryFeedback.impact(weight: .light, intensity: 0.6)
 
-    /// Something made: a set logged, the workout started, a superset paired, a finish's first
-    /// beat.
+    /// Something made: a set logged, the workout started, a superset paired (firmer than a
+    /// slot's tick), a finish's first beat.
     public static let made = SensoryFeedback.impact(weight: .medium)
 
     /// An end felt with the phone set down: a rest or a timed set run out; a finish's second
     /// beat.
     public static let ended = SensoryFeedback.impact(weight: .heavy)
 
-    /// The drawer starting to open.
+    /// The drawer starting to open: solid, between soft (muddy) and rigid, and lighter than
+    /// shutting.
     public static let drawerOpened = SensoryFeedback.impact(flexibility: .solid, intensity: 0.5)
 
-    /// The drawer starting to shut: firmer than its opening.
+    /// The drawer starting to shut: solid, as opening is, and firmer, so it's felt as the drawer
+    /// closes.
     public static let drawerClosed = SensoryFeedback.impact(flexibility: .solid, intensity: 0.7)
 }

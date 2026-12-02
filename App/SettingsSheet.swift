@@ -111,7 +111,7 @@ struct AppearanceChoice: View {
                 }
             }
             .padding(.vertical, Spacing.md)
-            .sensoryFeedback(.selection, trigger: shown)
+            .sensoryFeedback(.picked, trigger: shown)
             separator
             SwitchRow(
                 "Automatic",
