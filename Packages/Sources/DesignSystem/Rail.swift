@@ -246,7 +246,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
                 // An arriving row draws nothing until its entry, so its fade shows nothing.
                 .transition(.asymmetric(
                     insertion: .opacity,
-                    removal: .opacity.animation(.snappy(duration: 0.15)),
+                    removal: .opacity.animation(.quickChange),
                 ))
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
                     heights.byID[item.id] = height

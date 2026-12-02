@@ -83,12 +83,8 @@ nonisolated enum RailDrag {
     /// crosses another row's text: within it, the card is nearly over its own gap.
     static let settleReach: CGFloat = 16
 
-    /// The rows moving aside as the gap goes to a new slot: quicker than `.railChange`.
-    static let gap = Animation.snappy(duration: 0.2)
     /// The card settling into the gap as it is dropped.
     static let drop = Animation.snappy(duration: 0.22)
-    /// The card going back to its row when the drag is cancelled.
-    static let cancel = Animation.snappy(duration: 0.25)
 
     /// The tick as the gap moves to a new slot: a step up from `.selection`, which was too faint
     /// to feel mid-set, and unlike the lift's light impact. Not `.alignment`: on iPhone it plays

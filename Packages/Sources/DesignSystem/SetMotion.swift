@@ -251,8 +251,12 @@ public enum SetMotion {
     /// segment turning purple, and the caption line rolling. The key at the bottom swaps for
     /// Skip rest and +15 s on the bar's own swap (`CountKeys`).
     public static var restSwap: Animation {
-        .snappy(duration: roll)
+        rolling
     }
+
+    /// The curve a roll moves on: a held set's progress line, the round's line on a move, and
+    /// the list following the current exercise.
+    public static let rolling = Animation.snappy(duration: roll)
 
     /// Where in that swap the part going has gone and the one coming starts to come in.
     public static let restHandOff: CGFloat = 0.4

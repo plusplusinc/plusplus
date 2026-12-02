@@ -126,10 +126,12 @@ extension View {
 /// The swap's timings (`promptSwap(isNote:reduceMotion:)`).
 private enum PromptSwap {
     /// The row going: a quick fade as it shrinks to `rowScale`, easing in.
-    static let rowOut = Animation.easeIn(duration: 0.22)
+    static let rowOut = Animation.easeIn(duration: rowOutDuration)
+    static let rowOutDuration: TimeInterval = 0.22
     static let rowScale = 0.96
     /// The note coming, from `noteScale`, once the row is most of the way gone, easing out.
-    static let noteIn = Animation.easeOut(duration: 0.3).delay(0.16)
+    static let noteIn = Animation.easeOut(duration: noteInDuration).delay(0.16)
+    static let noteInDuration: TimeInterval = 0.3
     static let noteScale = 0.97
 }
 

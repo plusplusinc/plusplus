@@ -159,6 +159,6 @@ extension View {
     /// A key's press: down at once, as a finger lands, and back up quickly on release. Left to
     /// the system, the release eased back over half a second.
     func keyPressAnimation(isPressed: Bool) -> some View {
-        animation(isPressed ? nil : .snappy(duration: 0.15), value: isPressed)
+        animation(isPressed ? nil : .quickChange, value: isPressed)
     }
 }

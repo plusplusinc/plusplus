@@ -29,7 +29,7 @@ extension Rail {
             return
         }
         if slot != held.slot {
-            withAnimation(reduceMotion ? nil : RailDrag.gap) {
+            withAnimation(reduceMotion ? nil : .nudge) {
                 drag?.slot = slot
                 drag?.isPaired = false
             }
@@ -62,7 +62,7 @@ extension Rail {
               held.slot == RailSlot(target.place)
         else { return }
         let gap = gapTop(lifting: held.lifted, at: target) ?? cardTop
-        withAnimation(reduceMotion ? nil : RailDrag.gap) {
+        withAnimation(reduceMotion ? nil : .nudge) {
             drag?.slot = target
             drag?.isPaired = true
             drag?.shift = abs(cardTop - gap)

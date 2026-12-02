@@ -45,7 +45,7 @@ extension Rail {
             // Over a bar, where a drop sends the row back, the rows show it back where it was.
             let overBar = isOverBar(finger)
             if overBar != held.isOverBar {
-                withAnimation(reduceMotion ? nil : RailDrag.gap) { drag?.isOverBar = overBar }
+                withAnimation(reduceMotion ? nil : .nudge) { drag?.isOverBar = overBar }
             }
             follow(id)
         case .ended, .cancelled:
@@ -91,7 +91,7 @@ extension Rail {
         settling.slot = slot
         settling.isReleased = true
         settling.isOverBar = false
-        let animation = goingBack ? RailDrag.cancel : RailDrag.drop
+        let animation = goingBack ? Animation.railChange : RailDrag.drop
         withAnimation(reduceMotion ? nil : animation) {
             if slot != released.origin {
                 onMove?(released.lifted, slot)

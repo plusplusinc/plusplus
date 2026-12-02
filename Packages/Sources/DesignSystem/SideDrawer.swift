@@ -347,7 +347,7 @@ enum DrawerMetrics {
     static let shadowRadius: CGFloat = 10
     static let shadowOffset: CGFloat = -6
     /// Opening and closing: quick and without bounce, as a key answers a tap.
-    static let slide = Spring(duration: 0.25, bounce: 0)
+    static let slide = Spring(duration: Motion.tapChange, bounce: 0)
     /// The drawer fading in or out, with Reduce Motion.
     static let fade = Animation.easeInOut(duration: fadeDuration)
     static let fadeDuration = 0.2

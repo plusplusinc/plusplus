@@ -272,7 +272,11 @@ public struct BarSearchField<Leading: View>: View {
     /// pulls off the search button's glass rather than snapping off it: on `tapChange`, whose
     /// spring starts fast, the two parted between one frame and the next.
     private static var closing: Animation {
-        .easeInOut(duration: 0.28)
+        .easeInOut(duration: closingDuration)
+    }
+
+    private static var closingDuration: TimeInterval {
+        0.28
     }
 
     /// How long the field's end takes to meet the search button before the field goes. The field

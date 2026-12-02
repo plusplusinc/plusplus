@@ -145,7 +145,7 @@ public struct ValueRuler: View {
                 let new = scale.value(at: x)
                 if new != ruler.value {
                     // The step keys' own animation, so the row's digits roll here as they do there.
-                    withAnimation(ValueRow.change) {
+                    withAnimation(.quickChange) {
                         ruler.onChange(new)
                     }
                 }
@@ -202,7 +202,7 @@ public struct ValueRuler: View {
     /// A value changed from outside slides the ruler there; with Reduce Motion it moves there
     /// at once.
     static func slide(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .snappy(duration: 0.25)
+        reduceMotion ? nil : .tapChange
     }
 
     private func tickCell(_ mark: Double, width: CGFloat) -> some View {

@@ -231,7 +231,7 @@ extension WorkoutScreen {
         sequence.run {
             let start = ContinuousClock.now
             try await beat(until: start + .seconds(SetMotion.heldRoll))
-            withAnimation(.snappy(duration: SetMotion.roll)) {
+            withAnimation(SetMotion.rolling) {
                 phase.rollOn(on: arrivingCount(lead: SetMotion.roll))
             }
         }
