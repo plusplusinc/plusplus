@@ -147,6 +147,39 @@ struct WorkoutSummaryTests {
         #expect(Workout().summary == nil)
     }
 
+    @Test(
+        "A workout's line names its work in order, stretches left out unless they are the most",
+        arguments: [
+            // No stretches: every one.
+            (["Goblet squat", "Push-up"], ["Goblet squat", "Push-up"]),
+            // Some, ahead of the work: the work alone, in order.
+            (
+                ["Forward arm circles", "Goblet squat", "Pigeon stretch", "Push-up"],
+                ["Goblet squat", "Push-up"],
+            ),
+            // Exactly half: still the work alone.
+            (["Forward arm circles", "Goblet squat"], ["Goblet squat"]),
+            // Most: every one, stretches included, in order.
+            (
+                ["Forward arm circles", "Backward arm circles", "Goblet squat"],
+                ["Forward arm circles", "Backward arm circles", "Goblet squat"],
+            ),
+            // All: every one.
+            (["Pigeon stretch", "Hamstring stretch"], ["Pigeon stretch", "Hamstring stretch"]),
+        ],
+    )
+    func namedOnLine(names: [String], named: [String]) throws {
+        let exercises = try names.map { try WorkoutExercise.builtIn($0).exercise }
+        #expect(exercises.namedOnLine.map(\.name) == named)
+    }
+
+    @Test("A created exercise, with no kind, counts as work on a workout's line")
+    func createdIsWork() throws {
+        let created = Exercise(created: CreatedExercise(name: "Ring row", muscleGroups: [.back]))
+        let stretch = try WorkoutExercise.builtIn("Pigeon stretch").exercise
+        #expect([stretch, created].namedOnLine.map(\.name) == ["Ring row"])
+    }
+
     @Test("Past the floor, the longest workout shown fills the bar, by the minutes rows read")
     func scaleOverFloor() {
         let longest = Self.summary(seconds: (WorkoutSummary.shortestFullBar + 17) * 60)

@@ -2,17 +2,17 @@ import SwiftUI
 
 /// A row of an order a hold rearranges (`ReorderStack`), such as Routine's workouts: a six-dot
 /// grip (`DotGrip`) at its leading edge, as the sign that it moves, then `Spacing.md` before
-/// its name, and under it one gray line of up to two lines, its length, " · ", and its
-/// exercises' names in order, as many as fit with "+N" for the rest, never an ellipsis; and a
-/// chevron at its trailing edge, as the sign that it opens. Grip and chevron sit centered on the
-/// row. Given
-/// a `lead`, the line starts with it, green while `isUp` ("Up today", "Up next"), gray
-/// otherwise ("Up Thursday"). At the accessibility sizes the line wraps whole, every exercise
-/// named. Inset above and below as a Workouts row is. The line under it, as the app's lists
-/// draw it, is left off its held card.
+/// its name, and under it one gray line of up to two lines, its length, " · ", and the names of
+/// the exercises it is given as `named` (all of them unless given), in order, as many as fit,
+/// with "+N" counting every exercise not named, never an ellipsis; and a chevron at its trailing
+/// edge, as the sign that it opens. Grip and chevron sit centered on the row. Given a `lead`,
+/// the line starts with it, green while `isUp` ("Up today", "Up next"), gray otherwise ("Up
+/// Thursday"). At the accessibility sizes the line wraps whole, every `named` exercise named.
+/// Inset above and below as a Workouts row is. The line under it, as the app's lists draw it,
+/// is left off its held card.
 ///
 /// VoiceOver reads it as one element: its place and name, then `spokenLead` or the lead, the
-/// length, and every exercise.
+/// length, and every exercise, named on the line or not, in order.
 public struct OrderRow: View {
     private let place: Int
     private let title: String
@@ -21,6 +21,7 @@ public struct OrderRow: View {
     private let isUp: Bool
     private let length: String?
     private let exercises: [String]
+    private let named: [String]
     @Environment(\.isOnCard) private var isOnCard
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -32,6 +33,7 @@ public struct OrderRow: View {
         isUp: Bool = false,
         length: String? = nil,
         exercises: [String] = [],
+        named: [String]? = nil,
     ) {
         self.place = place
         self.title = title
@@ -40,6 +42,7 @@ public struct OrderRow: View {
         self.isUp = isUp
         self.length = length
         self.exercises = exercises
+        self.named = named ?? exercises
     }
 
     public var body: some View {
@@ -70,7 +73,7 @@ public struct OrderRow: View {
     /// lines, as the system lays it out, in two lines' room, so every row is as tall.
     @ViewBuilder
     private var detail: some View {
-        let candidates = Self.exerciseCandidates(exercises)
+        let candidates = Self.exerciseCandidates(named, of: exercises.count)
         if dynamicTypeSize.isAccessibilitySize {
             line(candidates.first ?? "")
         } else {
@@ -103,14 +106,17 @@ public struct OrderRow: View {
         ([spokenLead ?? lead, length] + exercises).compactMap(\.self).joined(separator: ", ")
     }
 
-    /// The exercises as the line may read them, longest first: every name, then each fewer
-    /// with "+N" for the rest, down to "+N" alone, so the line never truncates a name.
-    static func exerciseCandidates(_ exercises: [String]) -> [String] {
-        guard !exercises.isEmpty else { return [""] }
-        let shorter = (1 ..< exercises.count).reversed().map { shown in
-            exercises.prefix(shown).joined(separator: ", ") + " +\(exercises.count - shown)"
+    /// The exercises as the line may read them, longest first: every name in `named`, then each
+    /// fewer, each with "+N" for the `total` not named, down to "+N" alone, so the line never
+    /// truncates a name.
+    static func exerciseCandidates(_ named: [String], of total: Int) -> [String] {
+        guard total > 0 else { return [""] }
+        let named = named.prefix(total)
+        let names = stride(from: named.count, through: 1, by: -1).map { shown in
+            let rest = total - shown
+            return named.prefix(shown).joined(separator: ", ") + (rest > 0 ? " +\(rest)" : "")
         }
-        return [exercises.joined(separator: ", ")] + shorter + ["+\(exercises.count)"]
+        return names + ["+\(total)"]
     }
 }
 

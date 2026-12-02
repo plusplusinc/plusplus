@@ -20,7 +20,8 @@ extension LaunchOptions {
     }
 
     /// `-seedWeekLong YES`, with `-seedWeek`: the three named as the maintainer's are, as long as
-    /// names get, in place of Push, Pull, and Legs, which `-seedWeekDone` still names them by.
+    /// names get, in place of Push, Pull, and Legs, which `-seedWeekDone` still names them by,
+    /// and each opening with his stretches (`warmUp`).
     private static var seedsLongNames: Bool {
         UserDefaults.standard.bool(forKey: "seedWeekLong")
     }
@@ -36,7 +37,8 @@ extension LaunchOptions {
         var ids: [String: Workout.ID] = [:]
         for (name, rows) in weekWorkouts {
             let shown = seedsLongNames ? longNames[name] ?? name : name
-            let workout = Workout(name: shown, exercises: rows.compactMap { id in
+            let ids = seedsLongNames ? warmUp + rows : rows
+            let workout = Workout(name: shown, exercises: ids.compactMap { id in
                 Exercise.builtIn(id: id)
                     .map { WorkoutExercise(exercise: $0, weightUnit: weightUnit) }
             })
@@ -66,6 +68,8 @@ extension LaunchOptions {
             try await store.save(finished)
         }
     }
+
+    private static let warmUp = ["forward-arm-circles", "backward-arm-circles", "inchworm"]
 
     private static let weekWorkouts: [(String, [String])] = [
         ("Push", ["barbell-bench-press", "overhead-press", "triceps-extension"]),
