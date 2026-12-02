@@ -4,7 +4,8 @@ import WorkoutStore
 
 /// Routine's order: Shuffle, on or off, on the system's switch in a card of its own, as
 /// Settings' switches; off loops (`WeekPlan.Ordering`). One switch, so there is no second option
-/// to read as also on, or to tap off. Under it, what the order does now.
+/// to read as also on, or to tap off. Under it, what Shuffle does, the same whether it's on or
+/// off: a line that changed with the switch read as the switch's state.
 struct OrderingSwitch: View {
     @Binding var chosen: WeekPlan.Ordering
 
@@ -22,14 +23,10 @@ struct OrderingSwitch: View {
                 .accessibilityIdentifier("week.shuffle")
                 .padding(.vertical, Spacing.sm + Spacing.xs)
             }
-            Text(
-                chosen == .loop
-                    ? "Repeats the workouts in order"
-                    : "Picks the next workout automatically",
-            )
-            .font(.ppRowDetail)
-            .foregroundStyle(.pp(.textSecondary))
-            .padding(.horizontal, Spacing.md)
+            Text("Picks the next workout automatically, rather than in order")
+                .font(.ppRowDetail)
+                .foregroundStyle(.pp(.textSecondary))
+                .padding(.horizontal, Spacing.md)
         }
     }
 }

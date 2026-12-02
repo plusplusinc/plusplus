@@ -24,9 +24,8 @@ import WorkoutStore
 /// workout stays in Workouts. "Add workout", always there, opens a sheet: "Create workout" first,
 /// which adds a new workout to the end and pushes it to be built (`startNewInWeek()`), then the
 /// saved workouts not in the order, a tap adding one to the end. Under it, the order: the
-/// system's switch, "Shuffle" (`WeekPlan.Ordering`), off until turned on, and under it what the
-/// order does, "Repeats the workouts in order" while off, "Picks the next workout
-/// automatically" while on. Under it,
+/// system's switch, "Shuffle" (`WeekPlan.Ordering`), off until turned on, and under it what
+/// Shuffle does, the same line either way (`OrderingSwitch`). Under it,
 /// `Spacing.lg` below, on the page's ground, "Preview" (`PageCaption`) on the cards' content
 /// line, and under it the chosen option's schedule on the system's wheel (`ScheduleWheel`): a
 /// row a day you train from today on for a year (`WeekPlan.schedule`), "Tue 1", then the
