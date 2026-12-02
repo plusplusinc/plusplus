@@ -22,15 +22,9 @@ extension WeekPlan {
         /// A salt on the randomness, changed only to keep the workout up when Loop or Shuffle is
         /// chosen (`pinning(_:in:after:)`).
         public let round: Int
-        /// Picks are numbered from here: a finish after it is a pick already made. Nil: from the
-        /// plan's start.
+        /// Picks are numbered from here: a finish after it is a pick already made. Nil: every
+        /// finish is one.
         public let roundStart: Date?
-
-        public init(seed: UInt64, round: Int = 0, roundStart: Date? = nil) {
-            self.seed = seed
-            self.round = round
-            self.roundStart = roundStart
-        }
 
         /// The next `count` workouts in `order`, after the `counted` finishes, oldest first.
         func coming(

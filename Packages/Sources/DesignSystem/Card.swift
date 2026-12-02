@@ -57,14 +57,6 @@ public struct SpokenHeader: View {
                 OrderRow(place: 1, title: name)
             }
         }
-        Card("Order") {
-            OptionRow("Loop", detail: "Repeats the workouts in order", isChosen: true) { }
-            OptionRow(
-                "Shuffle",
-                detail: "Picks the next workout automatically",
-                isChosen: false,
-            ) { }
-        }
     }
     .padding(.horizontal, Spacing.md)
     .frame(maxHeight: .infinity, alignment: .top)

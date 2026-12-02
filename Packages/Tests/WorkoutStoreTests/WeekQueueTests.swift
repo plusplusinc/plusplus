@@ -174,14 +174,6 @@ struct WeekQueueTests {
             == schedule(back, finishes, on: 24, count: 7))
     }
 
-    @Test("A day reads as its weekday over its month and day, and whole for VoiceOver")
-    func dateNames() {
-        let day = ScheduleDay(Week.nov(24), calendar: Week.calendar, locale: Week.locale)
-        #expect(day.weekday == "Tue")
-        #expect(day.monthDay == "Nov 24")
-        #expect(day.spoken == "Tuesday, November 24")
-    }
-
     @Test("With no days chosen or no workouts, nothing is listed")
     func nothing() {
         let noDays = WeekPlan(trainingDays: [], order: [Week.push])

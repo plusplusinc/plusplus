@@ -7,7 +7,7 @@ import Foundation
 /// and the finished workouts, through one function (`coming(after:count:)`).
 public struct WeekPlan: Equatable, Sendable {
     /// How the workouts' order comes around.
-    public enum Ordering: String, Sendable, CaseIterable {
+    public enum Ordering: String, Sendable {
         /// In the order listed, around again.
         case loop
         /// Each next drawn at random, weighted toward the one waited on longest (`Shuffle`).
@@ -140,7 +140,7 @@ public struct WeekPlan: Equatable, Sendable {
     /// How far Routine's schedule reaches, in days from today: four weeks.
     public static let scheduleReach = 28
 
-    /// The first `count` days of Routine's schedule, its wheel's rows:
+    /// The first `count` days of Routine's schedule, which its rows' day lines read:
     /// `queue(finishes:now:calendar:count:)` before `scheduleReach` days from today, so it
     /// starts today or later, a missed one up being today's, and ends within four weeks. A longer
     /// count starts with the shorter one's days, Shuffle's later picks drawn from the stored

@@ -52,14 +52,6 @@ extension [Exercise] {
             .max { (kinds[$0.element] ?? 0, -$0.offset) < (kinds[$1.element] ?? 0, -$1.offset) }?
             .element ?? .strength
     }
-
-    /// The ones a workout's line on Routine names, in order, so it shows the work first: all
-    /// but the stretches (`isStretch`), unless stretches are more than half of them, when it
-    /// names every one. A created exercise is never a stretch.
-    public var namedOnLine: [Exercise] {
-        let stretches = count { $0.isStretch }
-        return stretches * 2 > count ? self : filter { !$0.isStretch }
-    }
 }
 
 /// One of the Equipment filter's choices: no equipment at all, or a piece. Declared in the

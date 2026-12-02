@@ -34,7 +34,7 @@ struct AddWorkoutSheet: View {
     /// Deletes the workout; it is gone from `workouts` once stored.
     let onDelete: (Workout.ID) async -> Void
     /// Runs as search opens or a filter's button is tapped, in the tap's own transaction.
-    var onExpand: () -> Void = { }
+    let onExpand: () -> Void
 
     @State private var filter = WorkoutFilter()
     @State private var choosing: WorkoutsSheet?
@@ -221,5 +221,6 @@ struct AddWorkoutSheet: View {
         onAdd: { _ in },
         onCreate: { },
         onDelete: { _ in },
+        onExpand: { },
     )
 }
