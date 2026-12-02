@@ -4,8 +4,6 @@ import SwiftUI
 /// What every page of the Watch app shares: how far its words and its key stand from the
 /// screen's edges, as the boards draw them, fitted to the screen's corners.
 enum WatchPage {
-    /// The whole screen as a page lays out on it (`WatchScreen`), for a part's place on it.
-    static let space = "watchPage"
     /// From the screen's sides to a page's words.
     static let sideInset: CGFloat = 20
     /// From the screen's top to a page's first line.
@@ -176,7 +174,6 @@ struct WatchScreen<Top: View, Middle: View, Keys: View>: View {
             }
             .padding(.top, WatchPage.topInset)
             .frame(width: size.width, height: size.height, alignment: .topLeading)
-            .coordinateSpace(.named(WatchPage.space))
             .modifier(ClippedUnderClock(isOn: clipsUnderClock))
         }
     }

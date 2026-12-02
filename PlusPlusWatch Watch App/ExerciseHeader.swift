@@ -1,14 +1,14 @@
 import DesignSystem
 import SwiftUI
 
-/// The exercise's dot and name, or, through the rest before it, "next" in the dot's place. On a
-/// screen tall enough for a second line (`WatchPage.nameLines(height:)`, the 46 and 49 mm), the
-/// name takes one line where it fits at full size and two where it does not, cut short only past
-/// two; elsewhere it keeps one line, shrinking and then cut short (the 40 mm SE). Beside the dot
-/// it wraps there; a name too long for the line after "next" starts under it instead. The dot
-/// centers on the name's first line, "next" sits on its baseline, the name takes its height
-/// whatever the page offers, and the header's height holds through an exercise, its name being
-/// one. Where the page's first line starts under the clock is the page's (`underClock()`).
+/// The exercise's dot and name, or, through the rest before it, "next" in the dot's place. Where
+/// the clock comes down to the first line's row (the 42, 46, and 49 mm), it starts under the
+/// clock, full width. On a screen tall enough for a second line (`WatchPage.nameLines(height:)`,
+/// the 46 and 49 mm), the name takes one line where it fits at full size and two where it does
+/// not, cut short only past two; elsewhere it keeps one line, shrinking and then cut short (the
+/// 40 mm SE). Beside the dot it wraps there; a name too long for the line after "next" starts
+/// under it instead. The dot centers on the name's first line, "next" sits on its baseline, and
+/// the name takes its height whatever the page offers.
 struct ExerciseHeader: View {
     let name: String
     let dotColor: Color
@@ -34,6 +34,7 @@ struct ExerciseHeader: View {
             }
         }
         .accessibilityElement(children: .combine)
+        .underClock()
     }
 
     private var title: some View {

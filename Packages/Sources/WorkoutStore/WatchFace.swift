@@ -89,15 +89,9 @@ public struct WatchFace: Equatable, Sendable {
     /// The whole seconds a count in the middle shows, which its digits roll by: down as each
     /// goes, up on +15.
     public var countLeft: Double?
-    /// Through a rest before another exercise, that exercise's plan, "2 × 12", and the page is
-    /// that exercise's ahead of it: the count at the top, "next" before the name where the dot
-    /// is, the place gray under the bars, and the plan under that. Nil on every other page.
-    public var nextPlan: String?
-
-    /// Whether the page is the exercise coming next, through the rest before it (`nextPlan`).
-    public var isNext: Bool {
-        nextPlan != nil
-    }
+    /// Through a rest before another exercise, the page is that exercise's, ahead of it: "next"
+    /// before its name where the dot is.
+    public var isNext = false
 
     /// The caption's runs that show, without those VoiceOver alone hears ("Set ").
     public var shownRuns: [CaptionRun] {
@@ -232,9 +226,9 @@ extension LiveWorkout {
     }
 
     /// The page through a rest before `next`, on another exercise, in or out of a superset:
-    /// that exercise's name, its bars with none up yet, the coming set's place all gray, "2 of
-    /// 2", and, as the phone's next row reads, its plan, "2 × 12". Nothing on it reads as a set
-    /// done or up, so it is not taken for the rest after one.
+    /// "next" and that exercise's name, its bars with none up yet, and its caption all gray, the
+    /// coming set's place and, as the phone's next row reads, its plan: "2 of 2 · 2 × 12".
+    /// Nothing on it reads as a set done or up, so it is not taken for the rest after one.
     private func nextFace(
         _ next: PlannedSet,
         locale: Locale,
@@ -242,9 +236,16 @@ extension LiveWorkout {
         key: WatchFace.Key?,
     ) -> WatchFace {
         var face = setFace(next, locale: locale, middle: middle, key: key)
+        face.isNext = true
         face.bars = bars(of: next.row, upTo: nil)
-        face.captionRuns = place(of: next, as: nil, locale: locale)
-        face.nextPlan = row(of: next)?.compactPlan(locale: locale) ?? ""
+        var caption = place(of: next, as: nil, locale: locale)
+        // "2 of 2 ·" held together, as a side's caption holds it, so one that wraps breaks
+        // before the plan.
+        for index in caption.indices where !caption[index].isSpokenOnly {
+            caption[index].text.replace(" ", with: noBreakSpace)
+        }
+        let plan = row(of: next)?.compactPlan(locale: locale) ?? ""
+        face.captionRuns = caption + [.init(noBreakSpace + "· "), .init(plan)]
         return face
     }
 
