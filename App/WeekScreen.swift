@@ -181,6 +181,7 @@ struct WeekScreen: View {
                     namer: namer,
                     onAdd: add,
                     onCreate: create,
+                    onDelete: { await session.delete($0) },
                     onExpand: { addDetent = .large },
                 )
                 // A fixed set, as Add exercise's.

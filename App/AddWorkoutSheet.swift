@@ -20,18 +20,30 @@ import WorkoutStore
 /// last row, where Add exercise puts its Create row, before any "Also needs" section, and is
 /// there with no filter on too, so the sheet always offers it, alone when nothing else is left
 /// to add: it closes the sheet and pushes a new workout to be built (`onCreate`).
+///
+/// A row held opens the system's context menu with Delete, red with a trash, the row lifted on
+/// a rounded platter, as Add exercise's hold menu and the Workouts list's are. It asks first in
+/// a centered alert, the Workouts list's "Delete <name>?"; confirmed, the row leaves and the
+/// rows below close the gap, and the workout is deleted (`onDelete`).
 struct AddWorkoutSheet: View {
     /// The saved workouts not in the order, in the Workouts list's order.
     let workouts: [Workout]
     let namer: WorkoutNamer
     let onAdd: (Workout.ID) -> Void
     let onCreate: () -> Void
+    /// Deletes the workout; it is gone from `workouts` once stored.
+    let onDelete: (Workout.ID) async -> Void
     /// Runs as search opens or a filter's button is tapped, in the tap's own transaction.
     var onExpand: () -> Void = { }
 
     @State private var filter = WorkoutFilter()
     @State private var choosing: WorkoutsSheet?
     @State private var query = ""
+    /// The workout Delete last asked about, kept as the alert goes, so its title keeps the name.
+    @State private var deleting: Workout?
+    @State private var isAskingToDelete = false
+    /// Workouts whose delete is confirmed, out of the list from the confirming tap.
+    @State private var leaving: Set<Workout.ID> = []
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -57,7 +69,32 @@ struct AddWorkoutSheet: View {
                 .navigationTitle("Add workout")
                 .navigationBarTitleDisplayMode(.inline)
         }
+        // Outside the stack, as the picker's: centered, with the system's colors.
+        .alert(
+            "Delete \(deleting.map(namer.listedName(of:)) ?? "")?",
+            isPresented: $isAskingToDelete,
+            presenting: deleting,
+        ) { workout in
+            Button("Cancel", role: .cancel) { }
+            Button("Delete", role: .destructive) { delete(workout.id) }
+        }
     }
+
+    /// Takes the row out at once, the rows below closing the gap, then deletes the workout.
+    private func delete(_ id: Workout.ID) {
+        withAnimation(.snappy) {
+            _ = leaving.insert(id)
+        }
+        Task {
+            await onDelete(id)
+            // Gone from `workouts` once stored; back in the list if the delete failed.
+            withAnimation(.snappy) {
+                _ = leaving.remove(id)
+            }
+        }
+    }
+
+    private static let platter = RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
 
     private var list: some View {
         let summaries = Dictionary(
@@ -108,9 +145,10 @@ struct AddWorkoutSheet: View {
 
     /// The workouts whose shown names hold the typed words, or all of them with none typed.
     private var searched: [Workout] {
+        let kept = workouts.filter { !leaving.contains($0.id) }
         let typed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !typed.isEmpty else { return workouts }
-        return workouts.filter { namer.listedName(of: $0).localizedStandardContains(typed) }
+        guard !typed.isEmpty else { return kept }
+        return kept.filter { namer.listedName(of: $0).localizedStandardContains(typed) }
     }
 
     /// A filter's sheet, over the sheet taken to full height, as Add exercise's.
@@ -158,6 +196,18 @@ struct AddWorkoutSheet: View {
         .accessibilityValue(summary?.spoken ?? "")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("week.addable")
+        // The platter the held row lifts on, in the sheet's own color, as the Workouts list's.
+        .background(Color.pp(.background), in: Self.platter)
+        .contentShape(.contextMenuPreview, Self.platter)
+        .contextMenu {
+            Button("Delete", systemImage: "trash", role: .destructive) {
+                deleting = workout
+                isAskingToDelete = true
+            }
+            // The system's colors, not the list's green, as Add exercise's menu.
+            .tint(nil)
+        }
+        // Outside the platter, so a held row lifts without it.
         .overlay(alignment: .bottom) {
             RowLine().padding(.horizontal, Spacing.md)
         }
@@ -170,5 +220,6 @@ struct AddWorkoutSheet: View {
         namer: .muscleGroupsOnly,
         onAdd: { _ in },
         onCreate: { },
+        onDelete: { _ in },
     )
 }
