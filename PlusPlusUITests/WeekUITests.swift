@@ -78,9 +78,11 @@ final nonisolated class WeekUITests: XCTestCase {
             let rows = app.buttons.matching(identifier: "week.row")
             XCTAssertEqual(rows.count, 3, "The empty workout stayed in the order")
         }
+        removeAddAndDelete(in: app)
         XCTContext.runActivity(named: "Shuffle, tapped, stays chosen after a relaunch") { _ in
             shuffleSurvivesRelaunch(app)
         }
+        shuffleHoldMovesNothing(in: app)
     }
 
     /// Shuffle's tap reaches the plan, and the plan's Shuffle the store. What it draws is
