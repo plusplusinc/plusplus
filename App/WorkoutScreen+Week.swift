@@ -14,7 +14,9 @@ extension WorkoutScreen {
                 .foregroundStyle(.pp(.textSecondary))
                 .contentTransition(.opacity)
                 .animation(.fade, value: names)
-                .padding(.top, -Spacing.sm)
+                // A step closer to the name than the day is below it: closer still read tight, the
+                // capsule 12 pt under it too (2026-12-03).
+                .padding(.top, -Spacing.xs)
                 .accessibilityIdentifier("workout.equipment")
                 .transition(.opacity)
         }
@@ -41,13 +43,6 @@ extension WorkoutScreen {
                 spoken: line?.spoken ?? "",
                 item: isInRoutine ? .viewRoutine : .addToRoutine,
             ) { goToRoutine(adding: !isInRoutine) }
-                // Under the equipment, a step closer to it than the rows are below, so the name,
-                // the equipment, and the day read as one heading; right under the name, the
-                // whole gap, clear of the name's `_`.
-                .padding(
-                    .top,
-                    workout.exercises.map(\.exercise).equipment.isEmpty ? 0 : -Spacing.xs,
-                )
                 .opacity(isShown ? 1 : 0)
                 .animation(.fade, value: isShown)
                 .allowsHitTesting(isShown)
