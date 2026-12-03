@@ -47,32 +47,22 @@ extension LaunchOptions {
     static func seedWeek(_ store: Store, weightUnit: WeightUnit) async throws {
         let edited = (today ?? .now).addingTimeInterval(-7 * 86400)
         var ids: [String: Workout.ID] = [:]
-        for (name, rows) in weekWorkouts {
-            let shown = seedsLongNames ? longNames[name] ?? name : name
-            let exerciseIDs = seedsLongNames ? warmUp + rows : rows
-            let workout = Workout(name: shown, exercises: exerciseIDs.compactMap { id in
+        var order: [Workout.ID] = []
+        let long = seedsLongNames
+        // The three, long-named and warmed up when asked, then the extras as they are.
+        let seeded = weekWorkouts.map { name, rows in
+            (name, long ? longNames[name] ?? name : name, long ? warmUp + rows : rows)
+        } + extraWorkouts.prefix(extraCount).map { name, rows in (name, name, rows) }
+        for (name, shown, rows) in seeded {
+            let workout = Workout(name: shown, exercises: rows.compactMap { id in
                 Exercise.builtIn(id: id)
                     .map { WorkoutExercise(exercise: $0, weightUnit: weightUnit) }
             })
             try await store.save(workout, at: edited)
             ids[name] = workout.id
+            order.append(workout.id)
         }
-        let extras = extraWorkouts.prefix(extraCount)
-        for (name, rows) in extras {
-            let workout = Workout(name: name, exercises: rows.compactMap { id in
-                Exercise.builtIn(id: id)
-                    .map { WorkoutExercise(exercise: $0, weightUnit: weightUnit) }
-            })
-            try await store.save(workout, at: edited)
-            ids[name] = workout.id
-        }
-        try await store.save(
-            WeekPlan(
-                trainingDays: [2, 3, 5, 6, 7],
-                order: (weekWorkouts + extras).compactMap { ids[$0.0] },
-            ),
-            at: edited,
-        )
+        try await store.save(WeekPlan(trainingDays: [2, 3, 5, 6, 7], order: order), at: edited)
         let done = UserDefaults.standard.string(forKey: "seedWeekDone") ?? ""
         for entry in done.split(separator: ",") {
             let parts = entry.split(separator: "@").map(String.init)
