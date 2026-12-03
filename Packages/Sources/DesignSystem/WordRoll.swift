@@ -1,38 +1,44 @@
 import SwiftUI
 
 extension View {
-    /// Words giving way to other words in their place, as a row's day line going from
-    /// "Thursday" to "Today": the old leave upward as the new come up under them, together, on
-    /// `.quickChange`, as a counter turns and as the Lock Screen card's words roll
-    /// (`rolls(on:reduceMotion:)` there), whatever the change around them animates on; their
-    /// color goes with them. Put it on the words inside a container that holds both while they
-    /// pass, such as a `ZStack`. With `reduceMotion`, the two crossfade on `.fade`.
-    ///
-    /// A method on the words themselves, not a `ViewModifier`: a modifier's `content` is the
-    /// current content, so the going copy drew the new words.
-    public func rollsWords(on key: some Hashable, reduceMotion: Bool) -> some View {
-        id(key)
-            .transition(
-                reduceMotion
-                    ? .opacity.animation(.fade)
-                    : .push(from: .bottom).animation(.quickChange),
-            )
+    /// A text turning to a new reading in its place, as a counter does: the characters the two
+    /// readings share stay where they are, and only the ones that change roll, on `.roll`,
+    /// whatever curve the change around them animates on; the text's color goes with them. The
+    /// set's number on the workout screen ("Set 1 of 3" to "Set 2 of 3") and a Routine row's day
+    /// line ("Thursday" to "Today") both turn through here, so they turn alike. With `number`,
+    /// the changing characters roll the way it went, up or down. Put it on one `Text` whose
+    /// string changes. It rolls only inside an animated change: one made at once lands at once.
+    /// With `reduceMotion`, the readings crossfade on `.fade`.
+    public func rollsCharacters(
+        on reading: some Equatable,
+        number: Double? = nil,
+        reduceMotion: Bool,
+    ) -> some View {
+        contentTransition(
+            reduceMotion ? .opacity : number.map { .numericText(value: $0) } ?? .numericText(),
+        )
+        .transaction(value: reading) {
+            if $0.animation != nil {
+                $0.animation = reduceMotion ? .fade : .roll
+            }
+        }
     }
 }
 
 #Preview {
     struct Rolling: View {
-        @State private var isToday = false
+        @State private var step = 0
+        private let days = ["Thursday", "Today", "Tomorrow", "Next Tuesday", "Tuesday, Dec 15"]
 
         var body: some View {
-            ZStack(alignment: .leading) {
-                Text(isToday ? "Today" : "Thursday")
-                    .font(.ppRowDetail)
-                    .foregroundStyle(.pp(isToday ? .accent : .textSecondary))
-                    .rollsWords(on: isToday, reduceMotion: false)
-            }
-            .padding()
-            .onTapGesture { withAnimation(.quickChange) { isToday.toggle() } }
+            Text(days[step % days.count])
+                .font(.ppRowDetail)
+                .foregroundStyle(.pp(step % days.count == 1 ? .accent : .textSecondary))
+                .rollsCharacters(on: step, reduceMotion: false)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+                .contentShape(.rect)
+                .onTapGesture { withAnimation(.quickChange) { step += 1 } }
         }
     }
     return Rolling()

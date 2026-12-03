@@ -12,6 +12,7 @@ public nonisolated enum Motion {
     public static let railChange: TimeInterval = 0.25
     public static let tapChange: TimeInterval = railChange
     public static let scroll: TimeInterval = 0.35
+    public static let roll: TimeInterval = 0.45
     public static let rearrange: TimeInterval = 0.5
     public static let fade: TimeInterval = 0.2
 }
@@ -21,9 +22,8 @@ nonisolated extension Animation {
     /// it: a 4 pt press, not a move.
     public static let keyStrike = Animation.easeOut(duration: Motion.keyStrike)
 
-    /// Something small changing where it is: a key back up from a press, a value's digits or a
-    /// day line's words rolling, a time's piece arriving, the pause icon turning, a deleted row
-    /// fading as the
+    /// Something small changing where it is: a key back up from a press, a value's digits
+    /// rolling, a time's piece arriving, the pause icon turning, a deleted row fading as the
     /// rows below close its gap. Reduce Motion keeps it, as a fade where the site crossfades.
     public static let quickChange = Animation.snappy(duration: Motion.quickChange)
 
@@ -44,8 +44,14 @@ nonisolated extension Animation {
     public static let tapChange = railChange
 
     /// The list scrolling itself somewhere: to the top at Start, to the end for an added row,
-    /// back to the current exercise. With Reduce Motion, the list jumps.
+    /// back to the current exercise; and Routine's list opening an added row's place. With
+    /// Reduce Motion, the list jumps.
     public static let scroll = Animation.snappy(duration: Motion.scroll)
+
+    /// A text's changing characters turning, as a counter does (`rollsCharacters(on:)`): the
+    /// set's number, a rest's seconds, a Routine row's day. Under a second, so one second's
+    /// roll ends before the next starts. With Reduce Motion, a crossfade on `.fade`.
+    public static let roll = Animation.snappy(duration: Motion.roll)
 
     /// A whole list taking a new order at once, each row going straight to its place: Routine's
     /// rows as Shuffle turns on or off. Eased in and out, so rows passing each other read as one

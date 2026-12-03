@@ -10,18 +10,14 @@ extension WeekScreen {
         arriving = id
         session.addToWeek(id)
         isAdding = false
-        enterArriving(added: added, waitingFor: Self.sheetClears(from: addDetent))
+        enterArriving(added: added, waitingFor: Self.sheetGone)
     }
 
-    /// From a tap in Add workout to its sheet, going down, having uncovered the list's end, where
-    /// an added row enters: about half its slide. Measured on the simulator, from the medium
-    /// height the sheet's top passes the card's foot 0.10 to 0.13 s in and leaves the screen by
-    /// 0.22 s; from the full height, it passes the foot of a row's place above Add workout about
-    /// 0.18 s in and leaves the screen by 0.25 s, and a row let in at 0.15 s faded in half under
-    /// it.
-    static func sheetClears(from detent: PresentationDetent) -> Duration {
-        detent == .large ? .milliseconds(200) : .milliseconds(150)
-    }
+    /// From a tap in Add workout to its sheet having left the screen, when an added row enters:
+    /// measured on the simulator, 0.22 s from the medium height and 0.25 s from the full one.
+    /// Let in sooner, as the sheet uncovered its place (0.15 s), the row read as coming too
+    /// soon (2026-12-03).
+    static let sheetGone: Duration = .milliseconds(250)
 
     /// Closes the sheet and pushes a new workout to be built; its row waits to enter until the
     /// pop brings Routine back (`onScreenArrival`).
@@ -40,7 +36,8 @@ extension WeekScreen {
     /// the list reaches yet, and the page where it scrolls, which shows above a medium sheet as
     /// it goes; at the order's end, as with Loop, that is the list's end. Then, once the scroll
     /// has landed and what covered the place (`covered` after `added`) has gone, the place opens
-    /// and the row fades in, in one move on `.railChange`, the place held in sight as the list
+    /// and the row fades in, in one move on `.scroll`, as slow as the list's own scroll
+    /// (`.railChange` read too fast, 2026-12-03), the place held in sight as the list
     /// grows (`keepArrivalInView(on:in:with:)`), so the whole row ends in sight, and a light
     /// impact as it lands. Each beat waits on a deadline, never an animation's completion, so no
     /// path leaves a row waiting. One no longer in the order, a created workout left empty, has
@@ -69,8 +66,8 @@ extension WeekScreen {
             }
             // With Reduce Motion the room is there at once, the card and what is below it with
             // it; only the row fades in (`ReorderStack`).
-            withAnimation(reduceMotion ? nil : .railChange) { arriving = nil }
-            try? await Task.sleep(for: .seconds(Motion.railChange), tolerance: .zero)
+            withAnimation(reduceMotion ? nil : .scroll) { arriving = nil }
+            try? await Task.sleep(for: .seconds(Motion.scroll), tolerance: .zero)
             landings += 1
         }
     }

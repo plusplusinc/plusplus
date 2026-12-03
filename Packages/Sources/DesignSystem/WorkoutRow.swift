@@ -8,7 +8,7 @@ import SwiftUI
 /// shape, the name alone. At the accessibility sizes, one column: the name, the bar across the
 /// width, the words wrapping, then the length, kind, and every piece of equipment. Last, given
 /// one, a line of its own at the leading edge saying when the workout is next (`Next`), whose
-/// words roll to new ones as they change (`rollsWords(on:)`).
+/// changing characters roll as they change (`rollsCharacters(on:)`).
 ///
 /// VoiceOver reads it as one element, by the name; the caller gives the rest as its value.
 public struct WorkoutRow: View {
@@ -137,22 +137,19 @@ public struct WorkoutRow: View {
                 shape.map(lines)
             }
             next.map { next in
-                // The words roll to new ones, their color with them, at a day's tap, a finish,
-                // or as a new order moves the row.
-                ZStack(alignment: .leading) {
-                    Text(next.words)
-                        .font(.ppRowDetail)
-                        .foregroundStyle(.pp(next.color))
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                        .rollsWords(on: next, reduceMotion: reduceMotion)
-                }
-                // In its own line, as a counter turns: never over the words above. The row's
-                // width, so a longer going word isn't cut at the shorter one's end.
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .clipped()
-                // Comes and goes with the routine's first day or its last, fading as the
-                // row's room opens or closes, on the change's own animation.
-                .transition(.opacity)
+                // The words turn to new ones as the set's number does, the characters they share
+                // staying, their color with them, at a day's tap, a finish, or as a new order
+                // moves the row.
+                Text(next.words)
+                    .font(.ppRowDetail)
+                    .foregroundStyle(.pp(next.color))
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                    .rollsCharacters(on: next, reduceMotion: reduceMotion)
+                    // The row's width, so a longer reading isn't cut at a shorter one's end.
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // Comes and goes with the routine's first day or its last, fading as the
+                    // row's room opens or closes, on the change's own animation.
+                    .transition(.opacity)
             }
         }
         .padding(.vertical, Spacing.md)
