@@ -7,7 +7,7 @@ import SwiftUI
 /// with one item, `item`: Add to routine for a workout not in the routine's order, View routine
 /// for one in it. The line takes touches `touchOutset` beyond its words, down toward what is
 /// under it and up into the gap above, without taking that room from the layout, so nothing
-/// near it moves. VoiceOver reads `spoken`, as a button, and hears that it opens a menu.
+/// near it moves. VoiceOver reads `spoken`, as a pop-up button, so it hears that it opens a menu.
 public struct NextMenu: View {
     /// The menu's one item.
     public enum Item: Equatable, Sendable {
@@ -70,8 +70,8 @@ public struct NextMenu: View {
         .buttonStyle(.plain)
         // The touch room, given back to the layout.
         .padding(Self.touchOutset.negated)
+        // A menu reads as a pop-up button, which says it opens one.
         .accessibilityLabel(spoken)
-        .accessibilityHint("Opens a menu.")
     }
 }
 

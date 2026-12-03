@@ -10,13 +10,17 @@ import XCTest
 /// `nonisolated` because XCTestCase's initializers are; the test drives the UI on the main actor.
 final nonisolated class WeekUITests: XCTestCase {
     @MainActor
-    private func launch(on day: String, done: String) -> XCUIApplication {
+    private func launch(
+        on day: String,
+        done: String,
+        adding extra: [String] = [],
+    ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
             "-resetStore", "YES", "-noUIKitAnimations", "YES",
             "-seedWeek", "YES", "-today", day, "-seedWeekDone", done,
-        ]
+        ] + extra
         app.launch()
         XCTAssertTrue(app.workoutTitle.appears(within: 10), "No title after launch")
         return app
@@ -28,7 +32,7 @@ final nonisolated class WeekUITests: XCTestCase {
     func testLaunchAfterAMiss() {
         let app = launch(on: "2026-11-25", done: "Push@2026-11-23")
         XCTAssertEqual(app.workoutTitle.value(becoming: "Pull"), "Pull")
-        let line = app.staticTexts["workout.up"]
+        let line = app.buttons["workout.next"]
         XCTAssertTrue(line.appears(), "No line under the workout up")
         XCTAssertEqual(line.label, "Up next, since Tuesday")
         attach(named: "launch-missed")
@@ -106,10 +110,46 @@ final nonisolated class WeekUITests: XCTestCase {
     func testLaunchOnTime() {
         let app = launch(on: "2026-11-26", done: "Push@2026-11-23,Pull@2026-11-25")
         XCTAssertEqual(app.workoutTitle.value(becoming: "Legs"), "Legs")
-        let line = app.staticTexts["workout.up"]
+        let line = app.buttons["workout.next"]
         XCTAssertTrue(line.appears(), "No line under the workout up")
         XCTAssertEqual(line.label, "Up today")
         app.buttons["Start"].tap()
         XCTAssertTrue(line.disappears(within: 3), "The line stayed through Start")
+    }
+
+    /// The line's menu, the system's, reached only in the running app: on Core, saved last and
+    /// in no routine, "Not scheduled" offers Add to routine, which lands on Routine with Core
+    /// last; on Legs, opened from Workouts and up today, it offers View routine, which lands on
+    /// Routine by way of the drawer. Where the add goes and what Routine takes is
+    /// `AppSessionWeekTests`'.
+    @MainActor
+    func testLineMenus() {
+        let app = launch(
+            on: "2026-11-26",
+            done: "Push@2026-11-23,Pull@2026-11-25",
+            adding: ["-seedExercises", "push-up", "-seedName", "Core"],
+        )
+        XCTAssertEqual(app.workoutTitle.value(becoming: "Core"), "Core")
+        let line = app.buttons["workout.next"]
+        XCTAssertTrue(line.appears(), "No line under Core")
+        XCTAssertEqual(line.label, "Not scheduled")
+        XCTContext.runActivity(named: "Add to routine puts Core last and shows Routine") { _ in
+            line.tap()
+            let add = app.buttons["Add to routine"]
+            XCTAssertTrue(add.appears(), "The line opened no Add to routine")
+            add.tap()
+            XCTAssertTrue(app.buttons["4, Core"].appears(within: 5), "Core isn't last on Routine")
+        }
+        XCTContext.runActivity(named: "View routine on Legs shows Routine") { _ in
+            app.openDrawer(andTap: "Workouts")
+            app.listedWorkout(named: "Legs").tap()
+            XCTAssertEqual(app.workoutTitle.value(becoming: "Legs"), "Legs")
+            XCTAssertEqual(line.label(becoming: "Up today"), "Up today")
+            line.tap()
+            let view = app.buttons["View routine"]
+            XCTAssertTrue(view.appears(), "The line opened no View routine")
+            view.tap()
+            XCTAssertTrue(app.buttons["1, Legs"].appears(within: 5), "View routine left Legs")
+        }
     }
 }
