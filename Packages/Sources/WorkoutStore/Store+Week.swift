@@ -69,7 +69,7 @@ extension Store {
     }
 
     /// The workout up now that launch opens, marked opened at `now`: the week plan's, while
-    /// no other workout has been opened or edited since it became up: the start of its first
+    /// no other workout has been opened or edited after it became up: the start of its first
     /// day, or a later change on Routine or turn of Shuffle that put it first
     /// (`WeekPlan.upSince(_:)`). Nil otherwise, for launch's own rule. A mark that doesn't save
     /// is logged, not thrown: the workout up still opens.
@@ -84,7 +84,9 @@ extension Store {
         guard let upNext = plan.upNext(finishes: finishes, now: now, calendar: calendar),
               upNext.isUp, let upSince = plan.upSince(upNext),
               let up = workouts.first(where: { $0.id == upNext.workoutID }),
-              !workouts.contains(where: { $0.id != up.id && $0.recency >= upSince })
+              // After, not at: a debug build's `-today` clock stands still, so a launch's open
+              // and a drag after it share one time, and the drag came later.
+              !workouts.contains(where: { $0.id != up.id && $0.recency > upSince })
         else { return nil }
         up.openedAt = now
         do {

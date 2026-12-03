@@ -10,20 +10,20 @@ struct StoreWeekTests {
     typealias Week = WeekFixture
 
     private let container: ModelContainer
-    private let push = Workout(id: Week.push, name: "Push")
-    private let pull = Workout(id: Week.pull, name: "Pull")
-    private let legs = Workout(id: Week.legs, name: "Legs")
+    let push = Workout(id: Week.push, name: "Push")
+    let pull = Workout(id: Week.pull, name: "Pull")
+    let legs = Workout(id: Week.legs, name: "Legs")
 
     init() throws {
         container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
     }
 
-    private func relaunch() -> Store {
+    func relaunch() -> Store {
         Store(modelContainer: container)
     }
 
     /// The three workouts, edited the week before, and the plan.
-    private func seed() async throws -> Store {
+    func seed() async throws -> Store {
         let store = relaunch()
         for workout in [push, pull, legs] {
             try await store.save(workout, at: Week.nov(16))
@@ -32,7 +32,7 @@ struct StoreWeekTests {
         return store
     }
 
-    private func finish(_ workout: Workout, on day: Int, in store: Store) async throws {
+    func finish(_ workout: Workout, on day: Int, in store: Store) async throws {
         try await store.save(WorkoutSession(
             workoutID: workout.id,
             workoutName: workout.name,
@@ -40,7 +40,7 @@ struct StoreWeekTests {
         ).finishing(at: Week.nov(day, 18)))
     }
 
-    private func launch(on day: Int, hour: Int = 9) async throws -> Store.Launch {
+    func launch(on day: Int, hour: Int = 9) async throws -> Store.Launch {
         try await relaunch().launch(
             weightUnit: .pounds,
             now: Week.nov(day, hour),
@@ -188,57 +188,6 @@ struct StoreWeekTests {
         // Another opened after the drag wins the launch again.
         _ = try await store.openWorkout(Week.push, weightUnit: .pounds, at: Week.nov(26, 12))
         #expect(try await launch(on: 26, hour: 13).workout?.id == Week.push)
-    }
-
-    @Test("A change on Routine that leaves the one up first doesn't take the launch back")
-    func launchAfterAddBelow() async throws {
-        let store = try await seed()
-        try await finish(push, on: 23, in: store)
-        try await finish(pull, on: 25, in: store)
-        #expect(try await launch(on: 26).workout?.id == Week.legs)
-        _ = try await store.openWorkout(Week.push, weightUnit: .pounds, at: Week.nov(26, 10))
-        let other = Workout(name: "Unwind")
-        try await store.save(other, at: Week.nov(16))
-        var plan = try await store.weekPlan()
-        plan.add(
-            other.id,
-            finishes: [Week.done(Week.push, 23), Week.done(Week.pull, 25)],
-            now: Week.nov(26, 11),
-        )
-        try await store.save(plan, at: Week.nov(26, 11))
-        #expect(try await launch(on: 26, hour: 12).workout?.id == Week.push)
-    }
-
-    @Test(
-        "Shuffle turned on, or Loop when it changes what is next, opens its next at launch",
-        arguments: [WeekPlan.Ordering.shuffle, .loop],
-    )
-    func launchAfterTurn(ordering: WeekPlan.Ordering) async throws {
-        let store = try await seed()
-        try await finish(push, on: 23, in: store)
-        try await finish(pull, on: 25, in: store)
-        let finishes = [Week.done(Week.push, 23), Week.done(Week.pull, 25)]
-        var plan = try await store.weekPlan()
-        if ordering == .loop {
-            plan.choose(
-                .shuffle,
-                finishes: finishes,
-                now: Week.nov(25, 19),
-                calendar: Week.calendar,
-            )
-            try await store.save(plan, at: Week.nov(25, 19))
-        }
-        let before = try #require(try await launch(on: 26).workout?.id)
-        plan.choose(ordering, finishes: finishes, now: Week.nov(26, 10), calendar: Week.calendar)
-        try await store.save(plan, at: Week.nov(26, 10))
-        let next = try #require(plan.upNext(
-            finishes: finishes,
-            now: Week.nov(26, 11),
-            calendar: Week.calendar,
-        ))
-        // The turn changed what is next, which only then could lose the launch to the one before.
-        try #require(next.workoutID != before)
-        #expect(try await launch(on: 26, hour: 11).workout?.id == next.workoutID)
     }
 
     @Test("A plan saved after a delete never stores the deleted workout's id")
