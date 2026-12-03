@@ -10,10 +10,11 @@ set -euo pipefail
 
 out=${1:-"$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/Config/TagVersion.xcconfig"}
 tag=${CI_TAG:-}
+number='(0|[1-9][0-9]*)'
 
 [ -n "$tag" ] || exit 0
 
-if [[ ! "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+if [[ ! "$tag" =~ ^v($number\.$number\.$number)$ ]]; then
     echo "tag $tag is not vX.Y.Z, the form a release's version is read from: tag again as, say, v0.3.0." >&2
     exit 1
 fi

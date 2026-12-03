@@ -46,14 +46,12 @@ is pushed, one build per tag.
 
 ## Sending a build to TestFlight
 
-Tag `main` and push the tag: `git tag v0.3.0 origin/main && git push origin v0.3.0`.
+Tag `main` with the next version after `git tag -l 'v*' --sort=v:refname | tail -1`, and push
+the tag: `git tag vX.Y.Z origin/main && git push origin vX.Y.Z`.
 
-The tag is the version: for a tag `vX.Y.Z`, `ci_scripts/tag-version.sh` (run by
-`ci_post_clone.sh`) writes `MARKETING_VERSION = X.Y.Z` to the gitignored
-`Config/TagVersion.xcconfig`, which `Config/Base.xcconfig` includes, so the build shows in
-TestFlight as X.Y.Z with no edit before the tag. A tag of any other form fails the build. A PR
-build has no tag and keeps `MARKETING_VERSION` from `Config/Base.xcconfig`. There is no App
-Store workflow yet. `CURRENT_PROJECT_VERSION` is overridden by Xcode Cloud's build number.
+The tag is the version: `vX.Y.Z` shows in TestFlight as X.Y.Z, with no edit before the tag
+(`ci_scripts/tag-version.sh`); a tag of any other form fails the build. There is no App Store
+workflow yet. `CURRENT_PROJECT_VERSION` is overridden by Xcode Cloud's build number.
 
 ## From the command line
 

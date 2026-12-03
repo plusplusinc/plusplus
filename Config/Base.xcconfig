@@ -11,6 +11,7 @@
 
 PRODUCT_NAME = $(TARGET_NAME)
 PRODUCT_BUNDLE_IDENTIFIER = com.plusplusinc.plusplus$(BUNDLE_ID_SUFFIX_$(TARGET_NAME))
+// An untagged build's version, never bumped: a release tag's build takes the tag's (below).
 MARKETING_VERSION = 0.1.0
 CURRENT_PROJECT_VERSION = 1
 
