@@ -44,8 +44,8 @@ extension WeekScreen {
     /// grows (`keepArrivalInView(on:in:with:)`), so the whole row ends in sight, and a light
     /// impact as it lands. Each beat waits on a deadline, never an animation's completion, so no
     /// path leaves a row waiting. One no longer in the order, a created workout left empty, has
-    /// nothing to enter. With Reduce Motion the list jumps, the place is there at once, and the
-    /// row fades in (`ReorderStack`).
+    /// nothing to enter. With Reduce Motion the list jumps, the place is there at once, nothing
+    /// below it sliding, the card growing at once too, and the row fades in (`ReorderStack`).
     func enterArriving(added: ContinuousClock.Instant, waitingFor covered: Duration) {
         guard let id = arriving else { return }
         guard session.weekPlan.order.contains(id) else {
@@ -67,7 +67,9 @@ extension WeekScreen {
                 isEntering = false
                 arrivalPlace = nil
             }
-            withAnimation(.railChange) { arriving = nil }
+            // With Reduce Motion the room is there at once, the card and what is below it with
+            // it; only the row fades in (`ReorderStack`).
+            withAnimation(reduceMotion ? nil : .railChange) { arriving = nil }
             try? await Task.sleep(for: .seconds(Motion.railChange), tolerance: .zero)
             landings += 1
         }
