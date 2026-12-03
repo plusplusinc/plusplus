@@ -107,14 +107,11 @@ extension WorkoutScreen {
 
     /// Routine, by the drawer's way, as a finish goes to Log (`showThroughDrawer`): once the menu
     /// has folded away (`menuGone`), the drawer opens, its mark slides to Routine, and it closes
-    /// over Routine. `adding` first puts the
-    /// workout last in the order (`AppSession.addToWeek(_:)`), and its row enters once Routine
-    /// shows. With VoiceOver it goes straight there, as the drawer's other ways do. On a workout
-    /// pushed onto Routine, Routine is under it: back returns there, an added row entering once
-    /// the pop has slid Routine in (`AppSession.popToWeek(adding:)`).
+    /// over Routine. With VoiceOver it goes straight there, as the drawer's other ways do. On a
+    /// workout pushed onto Routine, Routine is under it: back returns there.
     private func goToRoutine() {
         guard session.screen != .weekWorkout else {
-            session.popToWeek(adding: false)
+            session.popWorkout()
             return
         }
         if voiceOver {

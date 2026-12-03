@@ -6,8 +6,8 @@ import Testing
 @testable import WorkoutStore
 
 /// The week plan through the session: a change is stored, a deleted workout leaves the order,
-/// what is up follows the log, and the workout screen's Add to routine puts a workout last and
-/// hands Routine its arrival. A relaunch is a second store over the same container.
+/// what is up follows the log, and the workout screen's Add to routine puts a workout last. A
+/// relaunch is a second store over the same container.
 @Suite("Session week plan")
 struct AppSessionWeekTests {
     private let container: ModelContainer
@@ -236,43 +236,23 @@ struct AppSessionWeekTests {
         #expect(session.upNext?.workoutID == pull.id)
     }
 
-    @Test("Add to routine on the workout screen puts it last, stored, and Routine lands with it")
+    @Test("Add to routine on the workout screen puts it last, stored, and stays on the workout")
     func addFromWorkoutScreen() async throws {
-        let clock = StepClock()
         let session = session()
-        session.beatClock = clock
         session.setWeekPlan(WeekPlan(trainingDays: [2], order: [pull.id]))
-        session.addToWeek(push.id, arrivesOnShow: true)
+        let screen = session.screen
+        session.addToWeek(push.id)
         #expect(session.weekPlan.order == [pull.id, push.id])
-        session.show(
-            .week,
-            throughDrawer: AppSession.DrawerOpening(
-                arrival: .seconds(1),
-                holdBefore: .seconds(1),
-                holdAfter: .seconds(1),
-            ),
-            markWait: .seconds(1),
-        )
-        let way = try #require(session.throughDrawer)
-        await clock.sleeper()
-        clock.advance(by: .seconds(2))
-        await clock.sleeper()
-        clock.advance(by: .seconds(2))
-        await way.value
-        #expect(session.screen == .week)
-        #expect(!session.isDrawerOpen)
-        #expect(session.takeWeekArrival() == push.id)
-        #expect(session.takeWeekArrival() == nil, "a later showing of Routine plays no entry")
+        #expect(session.screen == screen)
         await session.weekPlanLanded()
         #expect(try await relaunch().weekPlan().order == [pull.id, push.id])
     }
 
-    @Test("Add to routine on a workout already in the order moves nothing and nothing arrives")
+    @Test("Add to routine on a workout already in the order moves nothing")
     func addFromWorkoutScreenInOrder() {
         let session = session()
         session.setWeekPlan(WeekPlan(trainingDays: [2], order: [push.id, pull.id]))
-        session.addToWeek(push.id, arrivesOnShow: true)
+        session.addToWeek(push.id)
         #expect(session.weekPlan.order == [push.id, pull.id])
-        #expect(session.takeWeekArrival() == nil)
     }
 }

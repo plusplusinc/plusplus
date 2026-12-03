@@ -125,34 +125,12 @@ extension AppSession {
         log?.finishes ?? []
     }
 
-    /// Puts `workout` at the end of the order, as Routine's Add workout does: with Loop, the rest
-    /// stay as they showed (`WeekPlan.add(_:finishes:)`). `arrivesOnShow`, as the workout
-    /// screen's Add to routine does, it also holds it for Routine to take as it next shows
-    /// (`takeWeekArrival()`), so its row enters there as one added on Routine itself does. One
-    /// in the order already stays where it is, and nothing arrives.
-    public func addToWeek(_ workout: Workout.ID, arrivesOnShow: Bool = false) {
+    /// Puts `workout` at the end of the order, as Routine's Add workout and the workout screen's
+    /// Add to routine do: with Loop, the rest stay as they showed
+    /// (`WeekPlan.add(_:finishes:)`). One in the order already stays where it is.
+    public func addToWeek(_ workout: Workout.ID) {
         guard !weekPlan.order.contains(workout) else { return }
         editWeekPlan { $0.add(workout, finishes: logFinishes, now: now()) }
-        if arrivesOnShow {
-            weekArrival = workout
-        }
-    }
-
-    /// The workout screen's View routine or Add to routine on a workout pushed onto Week: back
-    /// to Week under it, `adding` first putting the workout last in the order, its row to
-    /// enter as Week shows (`addToWeek(_:arrivesOnShow:)`).
-    public func popToWeek(adding: Bool) {
-        if adding {
-            addToWeek(current.id, arrivesOnShow: true)
-        }
-        popWorkout()
-    }
-
-    /// The workout `addToWeek(_:)` added, once: Routine takes it as it shows, and a later
-    /// showing finds none.
-    public func takeWeekArrival() -> Workout.ID? {
-        defer { weekArrival = nil }
-        return weekArrival
     }
 
     /// Takes a workout no longer saved, deleted or cleared to nothing, out of the order, as the

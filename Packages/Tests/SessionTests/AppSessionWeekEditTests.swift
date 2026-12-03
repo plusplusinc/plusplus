@@ -44,17 +44,4 @@ struct AppSessionWeekEditTests {
         // Read, Push's finish came before the drop, so Legs is still held next.
         #expect(session.weekOutlook().rows == [legs.id, push.id, pull.id])
     }
-
-    @Test("Add to routine on a workout pushed onto Week puts it last and Week lands with it")
-    func addOnPushedWorkout() async {
-        let session = session()
-        session.setWeekPlan(WeekPlan(trainingDays: [2], order: [pull.id, legs.id]))
-        session.showWeek()
-        await session.open(push.id, weightUnit: .pounds, from: .week)
-        #expect(session.screen == .weekWorkout)
-        session.popToWeek(adding: true)
-        #expect(session.screen == .week)
-        #expect(session.weekPlan.order == [pull.id, legs.id, push.id])
-        #expect(session.takeWeekArrival() == push.id)
-    }
 }

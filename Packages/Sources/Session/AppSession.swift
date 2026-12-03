@@ -69,9 +69,6 @@ public final class AppSession {
     /// The week planned on Week (`AppSession+Week.swift`), and its saves, each after the last.
     public internal(set) var weekPlan = WeekPlan()
     @ObservationIgnored var weekPlanSave: Task<Void, Never>?
-    /// The workout the workout screen's Add to routine put last in the order, whose row enters
-    /// as Routine next shows (`addToWeek(_:arrivesOnShow:)`, `takeWeekArrival()`).
-    @ObservationIgnored var weekArrival: Workout.ID?
     /// Today, for the week plan; a launch argument sets another day. `newDay()` redraws with it.
     public var now: () -> Date = { .now }
     /// The saved workouts, latest first, as of the last read, with each workout left since.
