@@ -17,11 +17,12 @@ extension WeekScreen {
             }
             .padding(.horizontal, -Spacing.md)
             .scrollBounceBehavior(.basedOnSize)
-            // An added row's place opening at the end grows the rows up, so it opens in sight.
-            .defaultScrollAnchor(isEntering ? .bottom : nil, for: .sizeChanges)
             .scrollClipDisabled()
             .mask { Rectangle().padding(.horizontal, -Spacing.xl) }
             .scrollPosition($scrollPosition)
+            .onScrollGeometryChange(for: ScrollExtent.self, of: ScrollExtent.init) {
+                keepEndInView($1)
+            }
             // A held row scrolls the list while it overflows, else the page (`body`).
             .railAutoscroll($scrollPosition, isEnabled: listOverflows)
             .onScrollGeometryChange(for: Bool.self, of: \.isAtEnd) { isListEndInView = $1 }
@@ -30,6 +31,18 @@ extension WeekScreen {
             addRow(hasRows: hasRows)
         }
         .sensoryFeedback(.rowPlaced, trigger: landings)
+    }
+
+    /// While an added row's place opens, scrolls with it, a frame at a time, so the list's end,
+    /// in sight as the entry starts, stays in sight as the rows grow, and as the card grows to
+    /// its cap and the rows begin to overflow it: the whole row ends in sight. It follows every
+    /// change short of the end, not only growths, since a growth is reported before the scroll
+    /// view has taken it (as the workout screen's `keepEndInView`).
+    private func keepEndInView(_ extent: ScrollExtent) {
+        guard isEntering, extent.scrolledY < extent.endY else { return }
+        withTransaction(\.disablesAnimations, true) {
+            scrollPosition.scrollTo(y: extent.endY)
+        }
     }
 
     /// The least the Workouts card is capped to: one and a half rows of the list, and "Add

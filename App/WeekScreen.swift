@@ -43,9 +43,10 @@ import WorkoutStore
 /// on `.snappy`, as a Workouts row's delete does. "Add workout", always there, opens its sheet
 /// (`AddWorkoutSheet`), the saved workouts not in the order: a tap adds one to the end and closes
 /// the sheet, and its row enters plainly (`enterArriving(added:waitingFor:)`): it takes its place
-/// unseen as the sheet starts down, the list scrolls to its end if that is out of sight once the
-/// sheet has gone, then its place opens as it fades in, in one move on `.railChange`, and it
-/// lands with a light impact (`ReorderStack`'s `arriving`).
+/// unseen as the sheet starts down, the list scrolls to its end at once if that is out of
+/// sight, above the going sheet, then, once the scroll has landed or, with none, once the sheet
+/// has uncovered its place, its place opens as it fades in, in one move on `.railChange`, the
+/// whole row ending in sight, and it lands with a light impact (`ReorderStack`'s `arriving`).
 /// Its "Create workout" adds a new workout to the end and pushes it to be built
 /// (`startNewInWeek()`); built and brought back, its row enters the same way once the pop has
 /// slid Routine in. Under it, the order: the system's switch, "Shuffle" (`WeekPlan.Ordering`),
