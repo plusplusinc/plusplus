@@ -7,7 +7,8 @@ import SwiftUI
 /// and the equipment level with the words, as many pieces as fit and "+N" for the rest. With no
 /// shape, the name alone. At the accessibility sizes, one column: the name, the bar across the
 /// width, the words wrapping, then the length, kind, and every piece of equipment. Last, given
-/// one, a line of its own at the leading edge saying when the workout is next (`Next`).
+/// one, a line of its own at the leading edge saying when the workout is next (`Next`), whose
+/// words roll to new ones as they change (`rollsWords(on:)`).
 ///
 /// VoiceOver reads it as one element, by the name; the caller gives the rest as its value.
 public struct WorkoutRow: View {
@@ -17,14 +18,7 @@ public struct WorkoutRow: View {
     private let isNameOneLine: Bool
     private let columnInset: CGFloat
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.isRearranging) private var isRearranging
-
-    /// A next line's words changing as a new order moves its row: out on `.fade` as the move
-    /// starts, in on `.fade` ending as it lands.
-    private static let wordsTaking = AnyTransition.asymmetric(
-        insertion: .opacity.animation(.fade.delay(Motion.rearrange - Motion.fade)),
-        removal: .opacity.animation(.fade),
-    )
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// What the row shows of a workout's shape, as plain words and shares.
     public struct Shape {
@@ -82,7 +76,7 @@ public struct WorkoutRow: View {
     nonisolated static let barShare: CGFloat = 0.58
 
     /// When a workout comes up next, on its own line under the rest, at its leading edge.
-    public enum Next: Equatable, Sendable {
+    public enum Next: Hashable, Sendable {
         /// Up now, in green: "Today".
         case up(String)
         /// A day to come, in gray: "Thursday", "Next Wednesday", "Wednesday, Dec 16".
@@ -143,17 +137,19 @@ public struct WorkoutRow: View {
                 shape.map(lines)
             }
             next.map { next in
-                // One word over the other: as a new order moves the row, the old fades out over
-                // the move's first part and the new in over its last, never both at once;
-                // otherwise they crossfade on the change's own animation.
+                // The words roll to new ones, their color with them, at a day's tap, a finish,
+                // or as a new order moves the row.
                 ZStack(alignment: .leading) {
                     Text(next.words)
                         .font(.ppRowDetail)
                         .foregroundStyle(.pp(next.color))
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                        .id(next.words)
-                        .transition(isRearranging ? Self.wordsTaking : .opacity)
+                        .rollsWords(on: next, reduceMotion: reduceMotion)
                 }
+                // In its own line, as a counter turns: never over the words above. The row's
+                // width, so a longer going word isn't cut at the shorter one's end.
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .clipped()
                 // Comes and goes with the routine's first day or its last, fading as the
                 // row's room opens or closes, on the change's own animation.
                 .transition(.opacity)

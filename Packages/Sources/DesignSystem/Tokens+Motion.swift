@@ -21,8 +21,9 @@ nonisolated extension Animation {
     /// it: a 4 pt press, not a move.
     public static let keyStrike = Animation.easeOut(duration: Motion.keyStrike)
 
-    /// Something small changing where it is: a key back up from a press, a value's digits
-    /// rolling, a time's piece arriving, the pause icon turning, a deleted row fading as the
+    /// Something small changing where it is: a key back up from a press, a value's digits or a
+    /// day line's words rolling, a time's piece arriving, the pause icon turning, a deleted row
+    /// fading as the
     /// rows below close its gap. Reduce Motion keeps it, as a fade where the site crossfades.
     public static let quickChange = Animation.snappy(duration: Motion.quickChange)
 
