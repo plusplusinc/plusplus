@@ -18,36 +18,41 @@ struct PastEndNoteTests {
         }
     }
 
+    private static let seven = (1 ... 7).map { "phrase \($0)" }
+
     @Test("Pull after pull, the words never repeat the last, and every one of them comes up")
     func neverTwiceInARow() {
         var generator = Seeded(state: 7)
-        var last: Int?
-        var seen: Set<Int> = []
+        var last: String?
+        var seen: Set<String> = []
         for _ in 0 ..< 200 {
-            let picked = PastEndNote.pick(among: 7, after: last, using: &generator)
-            #expect((0 ..< 7).contains(picked))
+            let picked = PastEndNote.pick(among: Self.seven, after: last, using: &generator)
+            #expect(picked.map(Self.seven.contains) == true)
             #expect(picked != last)
-            seen.insert(picked)
+            picked.map { seen.insert($0) }
             last = picked
         }
-        #expect(seen == Set(0 ..< 7))
+        #expect(seen == Set(Self.seven))
     }
 
     @Test("The first pull may show any of the words")
     func firstPull() {
         var generator = Seeded(state: 1)
-        let firsts = Set((0 ..< 100).map { _ in
-            PastEndNote.pick(among: 6, after: nil, using: &generator)
+        let six = Array(Self.seven.prefix(6))
+        let firsts = Set((0 ..< 100).compactMap { _ in
+            PastEndNote.pick(among: six, after: nil, using: &generator)
         })
-        #expect(firsts == Set(0 ..< 6))
+        #expect(firsts == Set(six))
     }
 
-    @Test("With one phrase, it shows every pull; a last pick past a shorter list is no bar")
+    @Test("With one phrase, it shows every pull; a last pick no longer listed is no bar")
     func fewWords() {
         var generator = Seeded(state: 3)
-        #expect(PastEndNote.pick(among: 1, after: 0, using: &generator) == 0)
+        #expect(PastEndNote.pick(among: ["++"], after: "++", using: &generator) == "++")
+        #expect(PastEndNote.pick(among: [], after: nil, using: &generator) == nil)
         // Shuffle turned off between pulls: its phrase, the seventh, is gone.
-        let picked = PastEndNote.pick(among: 6, after: 6, using: &generator)
-        #expect((0 ..< 6).contains(picked))
+        let six = Array(Self.seven.prefix(6))
+        let picked = PastEndNote.pick(among: six, after: Self.seven[6], using: &generator)
+        #expect(picked.map(six.contains) == true)
     }
 }

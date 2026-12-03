@@ -29,16 +29,14 @@ public struct PastEndNote: View {
             .accessibilityRepresentation { }
     }
 
-    /// The index of the words to show for a new pull, among `count`, at random, never `last`'s
-    /// again where there is another to show.
+    /// The words to show for a new pull, among `words`, at random, never `last` again where there
+    /// are others to show; nil only with none.
     public static func pick(
-        among count: Int,
-        after last: Int?,
+        among words: [String],
+        after last: String?,
         using generator: inout some RandomNumberGenerator,
-    ) -> Int {
-        guard count > 1 else { return 0 }
-        let others = (0 ..< count).filter { $0 != last }
-        return others.randomElement(using: &generator) ?? 0
+    ) -> String? {
+        words.filter { $0 != last }.randomElement(using: &generator) ?? words.first
     }
 }
 

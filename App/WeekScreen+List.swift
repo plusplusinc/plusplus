@@ -14,16 +14,8 @@ extension WeekScreen {
         Card("Workouts") {
             ScrollView {
                 rows()
-                    .pastEnd(
-                        .top,
-                        words: pullWords.above.map { Self.wordsAbove[$0] },
-                        height: rowHeight,
-                    )
-                    .pastEnd(
-                        .bottom,
-                        words: pullWords.below.map { wordsBelow[$0 % wordsBelow.count] },
-                        height: lastRowHeight,
-                    )
+                    .pastEnd(.top, words: pullWords.above, height: rowHeight)
+                    .pastEnd(.bottom, words: pullWords.below, height: lastRowHeight)
                     .padding(.horizontal, Spacing.md)
             }
             .padding(.horizontal, -Spacing.md)
@@ -35,11 +27,12 @@ extension WeekScreen {
                 keepEndInView($1)
             }
             // A held row scrolls the list while it overflows, else the page (`body`).
-            .railAutoscroll($scrollPosition, isEnabled: listOverflows)
-            .onScrollGeometryChange(for: Bool.self, of: \.isAtEnd) { isListEndInView = $1 }
-            .onScrollGeometryChange(for: Bool.self, of: \.overflows) { listOverflows = $1 }
+            .railAutoscroll($scrollPosition)
+            .onScrollGeometryChange(for: Bool.self) { ScrollExtent($0).isAtEnd } action: {
+                isListEndInView = $1
+            }
             .onScrollGeometryChange(for: PullWords.Pulled.self, of: PullWords.Pulled.init) {
-                pullWords.pull($0, to: $1, belowCount: wordsBelow.count)
+                pullWords.pull($0, to: $1, below: wordsBelow)
             }
             .scrollEdgeShades(topRadius: Radius.card)
             addRow(hasRows: hasRows)
@@ -122,12 +115,11 @@ extension WeekScreen {
     }
 }
 
-/// The words past each end of Routine's list, as indices into its phrases: a new pick, at
-/// random and never the last one again, each time a pull past that end starts, kept while it
-/// shows.
+/// The words past each end of Routine's list: a new pick, at random and never the last one
+/// again, each time a pull past that end starts, kept while it shows.
 struct PullWords {
-    private(set) var above: Int?
-    private(set) var below: Int?
+    private(set) var above: String?
+    private(set) var below: String?
 
     /// Whether the list is pulled past its top, and past its end; only a list that overflows,
     /// and so bounces, is.
@@ -136,35 +128,20 @@ struct PullWords {
         let bottom: Bool
 
         init(_ geometry: ScrollGeometry) {
-            let isBouncing = geometry.overflows
-            top = isBouncing && geometry.visibleRect.minY < -0.5
-            bottom = isBouncing && geometry.visibleRect.maxY > geometry.contentSize.height + 0.5
+            let extent = ScrollExtent(geometry)
+            top = extent.isPulledPastTop
+            bottom = extent.isPulledPastEnd
         }
     }
 
-    mutating func pull(_ old: Pulled, to new: Pulled, belowCount: Int) {
+    /// A pull past an end that starts picks its words, the end's, `below` for the list's end.
+    mutating func pull(_ old: Pulled, to new: Pulled, below words: [String]) {
         var generator = SystemRandomNumberGenerator()
         if new.top, !old.top {
-            above = PastEndNote.pick(
-                among: WeekScreen.wordsAbove.count,
-                after: above,
-                using: &generator,
-            )
+            above = PastEndNote.pick(among: WeekScreen.wordsAbove, after: above, using: &generator)
         }
         if new.bottom, !old.bottom {
-            below = PastEndNote.pick(among: belowCount, after: below, using: &generator)
+            below = PastEndNote.pick(among: words, after: below, using: &generator)
         }
-    }
-}
-
-extension ScrollGeometry {
-    /// Whether the content's end is in sight.
-    fileprivate var isAtEnd: Bool {
-        contentSize.height - visibleRect.maxY <= 1
-    }
-
-    /// Whether the content is taller than the scroll view, so it scrolls.
-    fileprivate var overflows: Bool {
-        contentSize.height > containerSize.height + 1
     }
 }

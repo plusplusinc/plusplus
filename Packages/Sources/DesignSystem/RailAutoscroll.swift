@@ -4,13 +4,11 @@ extension View {
     /// Lets a row held on a rail inside this scroll view scroll it: dragged toward the top or
     /// bottom of the area the list shows in, into the band at that edge, the list scrolls, faster
     /// the nearer the edge, and the card stays under the finger as the rows pass under it. Let go
-    /// outside that area, over a bar, the row goes back where it was. Not `isEnabled`, it leaves
-    /// a held row to a scroll view around this one, as Routine's list does while it fits whole.
-    public func railAutoscroll(
-        _ position: Binding<ScrollPosition>,
-        isEnabled: Bool = true,
-    ) -> some View {
-        modifier(RailAutoscroll(position: position, isEnabled: isEnabled))
+    /// outside that area, over a bar, the row goes back where it was. While its content fits
+    /// whole, it leaves a held row to a scroll view around it that has one too, as Routine's
+    /// list does for the page at the largest text sizes.
+    public func railAutoscroll(_ position: Binding<ScrollPosition>) -> some View {
+        modifier(RailAutoscroll(position: position))
     }
 }
 
@@ -57,6 +55,12 @@ final class RailEdges {
     /// which takes as much out of the height a `containerRelativeFrame` in the content reads, a
     /// pass late, so anything sized from it would shrink and grow back out of step.
     private(set) var roomBelow: CGFloat = 0
+
+    /// The scroll view's coordinate space, its frame, in which the held finger is measured
+    /// (`RailLiftGesture`).
+    var space: ObjectIdentifier {
+        ObjectIdentifier(self)
+    }
 
     /// The part of the scroll view the list shows in, between the bars.
     private var visible: ClosedRange<CGFloat>? {
@@ -219,21 +223,22 @@ extension EnvironmentValues {
 
 private struct RailAutoscroll: ViewModifier {
     @Binding var position: ScrollPosition
-    let isEnabled: Bool
     @State private var edges = RailEdges()
+    /// Whether the content runs past the scroll view, so a held row has somewhere to scroll it.
+    @State private var overflows = false
+    /// A scroll view's around this one, if any.
+    @Environment(\.railEdges) private var around
 
     func body(content: Content) -> some View {
         content
-            .transformEnvironment(\.railEdges) { [isEnabled, edges] in
-                if isEnabled {
-                    $0 = edges
-                }
-            }
+            .environment(\.railEdges, overflows ? edges : around ?? edges)
             // The scroll view's frame, which `visible` and the finger are measured in.
-            // Off, under another name, so the finger is measured in the enabled one around it.
-            .coordinateSpace(.named(isEnabled ? RailDrag.scrollSpace : "railScrollView.off"))
+            .coordinateSpace(.named(edges.space))
             .onScrollGeometryChange(for: ScrollExtent.self, of: ScrollExtent.init) {
                 edges.scroll = $1
+            }
+            .onScrollGeometryChange(for: Bool.self) { ScrollExtent($0).overflows } action: {
+                overflows = $1
             }
             .onAppear {
                 let position = $position

@@ -39,15 +39,34 @@ extension View {
         allowsColumn: Bool,
         onPhase: @escaping (RailDrag.Phase, RailDrag.Finger) -> Void,
     ) -> some View {
-        #if os(iOS)
-        gesture(RailLiftGesture(
+        modifier(Liftable(
             isEnabled: isEnabled,
             columnWidth: columnWidth,
             allowsColumn: allowsColumn,
             onPhase: onPhase,
         ))
+    }
+}
+
+/// `liftable`'s hold, which measures the finger in the scroll view whose `railEdges` it is given.
+private struct Liftable: ViewModifier {
+    let isEnabled: Bool
+    let columnWidth: CGFloat
+    let allowsColumn: Bool
+    let onPhase: (RailDrag.Phase, RailDrag.Finger) -> Void
+    @Environment(\.railEdges) private var edges
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content.gesture(RailLiftGesture(
+            isEnabled: isEnabled,
+            columnWidth: columnWidth,
+            allowsColumn: allowsColumn,
+            scrollSpace: edges?.space,
+            onPhase: onPhase,
+        ))
         #else
-        self
+        content
         #endif
     }
 }

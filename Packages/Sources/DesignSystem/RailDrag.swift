@@ -64,9 +64,6 @@ nonisolated enum RailDrag {
 
     /// The rail's coordinate space, in which the gesture reports where the finger is.
     static let space = "rail"
-    /// The space of the scroll view the rail scrolls in, whose frame is the area the list shows
-    /// in, between the bars.
-    static let scrollSpace = "railScrollView"
 
     /// How long a press holds still before the row lifts: quicker than a context menu, so the
     /// thumb doesn't tire, and long enough that a slow scroll has moved off first.

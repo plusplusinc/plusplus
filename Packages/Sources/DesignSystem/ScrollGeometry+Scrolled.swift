@@ -37,4 +37,38 @@ public struct ScrollExtent: Equatable, Sendable {
     public var endY: CGFloat {
         max(contentHeight - containerHeight, 0)
     }
+
+    /// How far apart two lengths can be and count as the same: a scroll view lays out and rests
+    /// on fractions of a point.
+    static let slack: CGFloat = 1
+
+    /// Whether the content is taller than the container, so it scrolls.
+    public var overflows: Bool {
+        contentHeight > containerHeight + Self.slack
+    }
+
+    /// How much of the content is above what shows, never less than none.
+    public var contentAbove: CGFloat {
+        max(0, scrolledY)
+    }
+
+    /// How much of the content is below what shows, never less than none.
+    public var contentBelow: CGFloat {
+        max(0, contentHeight - containerHeight - scrolledY)
+    }
+
+    /// Whether the content's end is in sight.
+    public var isAtEnd: Bool {
+        contentHeight - containerHeight - scrolledY <= Self.slack
+    }
+
+    /// Whether content that overflows, and so bounces, is pulled down past its top.
+    public var isPulledPastTop: Bool {
+        overflows && scrolledY < -Self.slack
+    }
+
+    /// Whether content that overflows, and so bounces, is pulled up past its end.
+    public var isPulledPastEnd: Bool {
+        overflows && scrolledY - endY > Self.slack
+    }
 }

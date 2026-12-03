@@ -21,7 +21,12 @@ struct ScrollEdgeShades: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onScrollGeometryChange(for: ScrollMore.self, of: ScrollMore.init) { more = $1 }
+            // Held to the ramp, so the shades' state changes only near an end.
+            .onScrollGeometryChange(for: ScrollMore.self) {
+                ScrollMore(ScrollExtent($0), upTo: Self.ramp)
+            } action: {
+                more = $1
+            }
             .overlay(alignment: .top) {
                 shade(from: .top, to: .bottom, showing: more.above)
                     .clipShape(UnevenRoundedRectangle(
@@ -52,23 +57,17 @@ struct ScrollEdgeShades: ViewModifier {
     }
 }
 
-/// How much of a scroll view's content is past each edge of what it shows, never less than none.
-nonisolated struct ScrollMore: Equatable {
+/// How much of a scroll view's content is past each edge of what it shows, never less than none
+/// nor more than `ramp`, past which a shade shows no more.
+struct ScrollMore: Equatable {
     var above: CGFloat = 0
     var below: CGFloat = 0
 
     init() { }
 
-    init(_ geometry: ScrollGeometry) {
-        self.init(
-            visible: geometry.visibleRect.minY ... geometry.visibleRect.maxY,
-            content: geometry.contentSize.height,
-        )
-    }
-
-    init(visible: ClosedRange<CGFloat>, content: CGFloat) {
-        above = max(0, visible.lowerBound)
-        below = max(0, content - visible.upperBound)
+    init(_ extent: ScrollExtent, upTo ramp: CGFloat) {
+        above = min(extent.contentAbove, ramp)
+        below = min(extent.contentBelow, ramp)
     }
 }
 
