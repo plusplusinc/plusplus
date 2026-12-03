@@ -26,6 +26,18 @@ extension LaunchOptions {
         UserDefaults.standard.bool(forKey: "seedWeekLong")
     }
 
+    /// `-seedWeekExtra 2`, with `-seedWeek`: as many more workouts after the three, up to three,
+    /// so the order runs past what Routine's card shows at once.
+    private static var extraCount: Int {
+        min(UserDefaults.standard.integer(forKey: "seedWeekExtra"), extraWorkouts.count)
+    }
+
+    private static let extraWorkouts: [(String, [String])] = [
+        ("Core and carries before work", ["plank", "farmers-carry", "dead-bug"]),
+        ("Hotel room circuit", ["push-up", "bodyweight-squat", "glute-bridge"]),
+        ("Sunday long walk and stretch", ["walking-lunge", "inchworm"]),
+    ]
+
     private static let longNames = [
         "Push": "Don\u{2019}t feel like an old man yet",
         "Pull": "Throwing my kids up in the air",
@@ -45,10 +57,19 @@ extension LaunchOptions {
             try await store.save(workout, at: edited)
             ids[name] = workout.id
         }
+        let extras = extraWorkouts.prefix(extraCount)
+        for (name, rows) in extras {
+            let workout = Workout(name: name, exercises: rows.compactMap { id in
+                Exercise.builtIn(id: id)
+                    .map { WorkoutExercise(exercise: $0, weightUnit: weightUnit) }
+            })
+            try await store.save(workout, at: edited)
+            ids[name] = workout.id
+        }
         try await store.save(
             WeekPlan(
                 trainingDays: [2, 3, 5, 6, 7],
-                order: weekWorkouts.compactMap { ids[$0.0] },
+                order: (weekWorkouts + extras).compactMap { ids[$0.0] },
             ),
             at: edited,
         )

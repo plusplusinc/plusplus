@@ -4,9 +4,13 @@ extension View {
     /// Lets a row held on a rail inside this scroll view scroll it: dragged toward the top or
     /// bottom of the area the list shows in, into the band at that edge, the list scrolls, faster
     /// the nearer the edge, and the card stays under the finger as the rows pass under it. Let go
-    /// outside that area, over a bar, the row goes back where it was.
-    public func railAutoscroll(_ position: Binding<ScrollPosition>) -> some View {
-        modifier(RailAutoscroll(position: position))
+    /// outside that area, over a bar, the row goes back where it was. Not `isEnabled`, it leaves
+    /// a held row to a scroll view around this one, as Routine's list does while it fits whole.
+    public func railAutoscroll(
+        _ position: Binding<ScrollPosition>,
+        isEnabled: Bool = true,
+    ) -> some View {
+        modifier(RailAutoscroll(position: position, isEnabled: isEnabled))
     }
 }
 
@@ -215,13 +219,19 @@ extension EnvironmentValues {
 
 private struct RailAutoscroll: ViewModifier {
     @Binding var position: ScrollPosition
+    let isEnabled: Bool
     @State private var edges = RailEdges()
 
     func body(content: Content) -> some View {
         content
-            .environment(\.railEdges, edges)
+            .transformEnvironment(\.railEdges) { [isEnabled, edges] in
+                if isEnabled {
+                    $0 = edges
+                }
+            }
             // The scroll view's frame, which `visible` and the finger are measured in.
-            .coordinateSpace(.named(RailDrag.scrollSpace))
+            // Off, under another name, so the finger is measured in the enabled one around it.
+            .coordinateSpace(.named(isEnabled ? RailDrag.scrollSpace : "railScrollView.off"))
             .onScrollGeometryChange(for: ScrollExtent.self, of: ScrollExtent.init) {
                 edges.scroll = $1
             }

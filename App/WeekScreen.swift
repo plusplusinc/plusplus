@@ -17,8 +17,14 @@ import WorkoutStore
 /// keeps it next, so no row moves once dropped; with Shuffle on, each by when it next comes up,
 /// one done today at the bottom reading "Done today" (`WorkoutNext`). Turning Shuffle on
 /// shuffles the rows onto a fresh draw, and off moves them back to the loop's order (`choose(_:)`).
-/// "Add workout" is last in the card, its + in the grips' place and its
-/// words lined up with the names: a grip at the card's content edge, then the workout as a
+/// The page doesn't scroll: the Workouts card is as tall as its rows need, up to what leaves the
+/// order's card at the screen's foot (`CappedStack`), and its rows scroll inside it, a soft
+/// shadow at an edge they run on past, bouncing only while they overflow (`listCard`). At the
+/// largest text sizes, where that would leave under one and a half rows, the card takes all its
+/// rows and the page scrolls instead, its title then going small into the bar, as on Workouts.
+/// "Add workout" is last in the card, fixed under a row line outside the rows' scroll, its + in
+/// the grips' place and its
+/// words lined up with the names. A row: a grip at the card's content edge, then the workout as a
 /// Workouts row draws it, its name on one line, its bars scaled to the longest workout in the
 /// order. With a day chosen, each row's last line says when it comes up (`WorkoutNext`): the
 /// one up "Today" in green, missed or not, the rest the day in gray ("Thursday", past a week
@@ -35,8 +41,8 @@ import WorkoutStore
 /// on `.snappy`, as a Workouts row's delete does. "Add workout", always there, opens its sheet
 /// (`AddWorkoutSheet`), the saved workouts not in the order: a tap adds one to the end and closes
 /// the sheet, and its row enters as an added exercise's does on the workout screen
-/// (`RailArrival`): it takes its place unseen as the sheet starts down, the list scrolls to it if
-/// "Add workout" is out of sight once the sheet has gone, and after a breath its place opens,
+/// (`RailArrival`): it takes its place unseen as the sheet starts down, the list scrolls to its
+/// end if that is out of sight once the sheet has gone, and after a breath its place opens,
 /// pushing the rows below down, and it lands with a light impact (`ReorderStack`'s `arriving`).
 /// Its "Create workout" adds a new workout to the end and pushes it to be built
 /// (`startNewInWeek()`); built and brought back, its row enters the same way once the pop has
@@ -50,12 +56,25 @@ struct WeekScreen: View {
 
     @State var isAdding = false
     /// Add workout's height: medium as it opens, full once search or a filter is tapped.
-    @State private var addDetent: PresentationDetent = .medium
+    @State var addDetent: PresentationDetent = .medium
     /// The workout added whose row waits to enter.
     @State var arriving: Workout.ID?
-    /// Whether "Add workout", under the last row, is in sight: an added row enters there.
-    @State var isAddRowInView = true
+    /// Whether the list is scrolled to its end, where an added row enters.
+    @State var isListEndInView = true
+    /// The list's scroll, inside the Workouts card.
     @State var scrollPosition = ScrollPosition()
+    /// The page's scroll, which moves only where its parts can't fit.
+    @State var pagePosition = ScrollPosition()
+    /// Whether "Add workout" is in sight on the page, which only the largest text sizes scroll.
+    @State var isAddRowInView = true
+    /// The height the page shows, between the bars: what the list's card is capped to fit in.
+    @State private var pageRoom: CGFloat = 0
+    /// A row's height, measured: the list is never capped shorter than one and a half of it.
+    @State var rowHeight: CGFloat = 0
+    @State var addRowHeight: CGFloat = 0
+    /// Whether the rows run past the list's scroll view, which a held row then scrolls; else
+    /// the page does, at the largest text sizes, where the list isn't capped.
+    @State var listOverflows = false
     /// Whether the title has scrolled out of sight under the bar, for its small copy to show,
     /// as on Workouts.
     @State private var isTitleUnderBar = false
@@ -101,9 +120,10 @@ struct WeekScreen: View {
         let fullBar = WorkoutSummary.fullBarMinutes(among: ids.compactMap {
             $0 == arriving ? nil : summaries[$0]
         })
+        let lastShown = ids.last { $0 != arriving }
         return NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
+                CappedStack(height: pageRoom, minimum: listMinimum) {
                     Text("Routine")
                         .ppFixedTitleFont()
                         .foregroundStyle(.pp(.textPrimary))
@@ -137,7 +157,7 @@ struct WeekScreen: View {
                         }
                     }
                     .padding(.bottom, Self.daysGap)
-                    Card("Workouts") {
+                    listCard {
                         // With Reduce Motion, a new order from the switch crossfades in its
                         // place: the stacks overlap as one goes and the other comes.
                         ZStack {
@@ -162,18 +182,25 @@ struct WeekScreen: View {
                                                 WorkoutRow.Shape($0, fill: $0.fill(of: fullBar))
                                             },
                                             spokenShape: summary?.spoken ?? "",
+                                            // The last row's line is Add workout's, fixed.
+                                            hasLine: workout.id != lastShown,
                                         ),
                                         of: workout.id,
                                         at: place,
                                         in: isMovable ? ids : [],
                                     )
+                                    .onGeometryChange(for: CGFloat.self, of: \.size.height) {
+                                        if place == 0 {
+                                            rowHeight = $0
+                                        }
+                                    }
                                 },
                             )
                             .id(reduceMotion ? orderFades : 0)
                             .transition(.opacity)
                         }
-                        addRow
                     }
+                    .capped()
                     orderingSwitch
                         .padding(.top, Spacing.lg)
                     Color.clear.frame(height: Spacing.xl)
@@ -186,8 +213,13 @@ struct WeekScreen: View {
                     value: session.weekPlan.trainingDays.isEmpty,
                 )
             }
-            .scrollPosition($scrollPosition)
-            .railAutoscroll($scrollPosition)
+            // The page scrolls only where its parts can't fit, at the largest text sizes.
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollPosition($pagePosition)
+            .railAutoscroll($pagePosition, isEnabled: !listOverflows)
+            .onScrollGeometryChange(for: CGFloat.self, of: \.containerSize.height) {
+                pageRoom = $1
+            }
             // One row open at a time, closed by a scroll or a tap anywhere else.
             .swipeActionsContainer()
             .background { Color.pp(.background).ignoresSafeArea() }
@@ -209,7 +241,7 @@ struct WeekScreen: View {
                 // As Workouts': always there, faded, and a tap scrolls to the top.
                 ToolbarItem(placement: .title) {
                     Button {
-                        withAnimation(.snappy) { scrollPosition.scrollTo(edge: .top) }
+                        withAnimation(.snappy) { pagePosition.scrollTo(edge: .top) }
                     } label: {
                         Text("Routine")
                             .font(.ppBarTitle)
@@ -307,30 +339,6 @@ struct WeekScreen: View {
         var plan = session.weekPlan
         plan.reorder(ids)
         session.setWeekPlan(plan)
-    }
-
-    private var addRow: some View {
-        Button {
-            addDetent = .medium
-            isAdding = true
-        } label: {
-            HStack(alignment: .center, spacing: 0) {
-                GripPlace {
-                    Image(systemName: "plus")
-                        .foregroundStyle(.pp(.accent))
-                        .accessibilityHidden(true)
-                }
-                Text("Add workout")
-                    .font(.ppWorkoutName)
-                    .foregroundStyle(.pp(.textPrimary))
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, Spacing.md)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("week.add")
-        .onScrollVisibilityChange(threshold: 0.9) { isAddRowInView = $0 }
     }
 
     private var calendar: Calendar {
