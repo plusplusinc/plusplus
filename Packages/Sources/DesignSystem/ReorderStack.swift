@@ -112,7 +112,8 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
             momentOffset.map { gapTop(lifting: drag.lifted, at: drag.slot) + $0 } ?? cardTop
         }
         let rows = shownRows
-        let tops = tops(of: rows)
+        // Only a rearrangement reads them, and none starts while a row is held.
+        let tops = drag == nil ? tops(of: rows) : [:]
         RailStack {
             ForEach(rows) { item in
                 let isArriving = item.id == arriving
@@ -134,12 +135,21 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
                         removal: .opacity.animation(.quickChange),
                     ))
                     .accessibilityHidden(isArriving)
-                    .modifier(RearrangeLift(
-                        isOn: isRearranging,
-                        top: tops[item.id] ?? 0,
-                        start: settledTops.byID[item.id] ?? tops[item.id] ?? 0,
-                        rest: tops[item.id] ?? 0,
-                    ))
+                    // The lift's top animates only on a rearrangement's move: at rest it keeps
+                    // up with the rows at once, so a drag's, a remove's, or an arrival's motion
+                    // doesn't draw it a frame at a time for no lift.
+                    .transaction { [isRearranging] transaction in
+                        if !isRearranging {
+                            transaction.animation = nil
+                        }
+                    } body: {
+                        $0.modifier(RearrangeLift(
+                            isOn: isRearranging,
+                            top: tops[item.id] ?? 0,
+                            start: settledTops.byID[item.id] ?? tops[item.id] ?? 0,
+                            rest: tops[item.id] ?? 0,
+                        ))
+                    }
                     .liftable(
                         isEnabled: isMovable && arriving == nil,
                         columnWidth: 0,
@@ -182,7 +192,8 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
 
     /// Each row's top in the stack, as laid out: the rows above it at their measured heights, a
     /// row waiting to enter taking none. At rest, recorded as where a rearrangement starts from;
-    /// kept while rearranging, so a move's start stays where it was before the new order.
+    /// kept while rearranging, so a move's start stays where it was before the new order. Not
+    /// worked out while a row is held, the drop's rows recorded once it has settled.
     private func tops(of rows: [Data.Element]) -> [RowID: CGFloat] {
         _ = resized
         var tops: [RowID: CGFloat] = [:]
@@ -303,7 +314,7 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
     private func card(_ drag: RailDragState<RowID>, at y: CGFloat) -> some View {
         if let item = data.first(where: { $0.id == drag.lifted }) {
             row(item)
-                .environment(\.onCard, 1)
+                .environment(\.onCard, true)
                 // As tall as in the rows, not as tall as the stack it is over.
                 .fixedSize(horizontal: false, vertical: true)
                 .modifier(PlainCardLook(
@@ -352,8 +363,8 @@ private struct PlainCardLook: ViewModifier {
     }
 }
 
-/// The plain card's fill and shadow, animating its rise and its top, from which it fades as it
-/// settles (`RailDrag.cardOpacity`).
+/// The plain card's raised fill (`surfaceRaised`) and soft shadow, animating its rise and its
+/// top, from which it fades as it settles (`RailDrag.cardOpacity`).
 private struct PlainLiftedCard: View, Animatable {
     var lifted: Double
     var top: CGFloat
@@ -365,7 +376,9 @@ private struct PlainLiftedCard: View, Animatable {
     }
 
     var body: some View {
-        PlainCardFill()
+        RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
+            .fill(.pp(.surfaceRaised))
+            .shadow(color: .pp(.shadow), radius: RailDrag.liftedShadow)
             .opacity(RailDrag.cardOpacity(lifted: lifted, top: top, rest: rest))
     }
 }

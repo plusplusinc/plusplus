@@ -27,7 +27,6 @@ struct RearrangeLift: ViewModifier, Animatable {
             1,
         ) : 0
         content
-            .environment(\.onCard, lift)
             .background {
                 // Over the well the row sits on, so it is opaque however far it has risen.
                 RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
@@ -99,22 +98,13 @@ extension EnvironmentValues {
     /// overlap.
     @Entry public var isRearranging = false
 
-    /// How far a row is onto a held card, from 0 at rest to 1 on it: on it, it leaves out what
-    /// only rows at rest show, such as the line under it, fading them as a rearranging row rises.
-    @Entry var onCard: Double = 0
+    /// Whether a row is drawn on a held card: there, it leaves out what only rows at rest show,
+    /// such as the line under it and its own fill.
+    @Entry var onCard = false
 }
 
 /// Row tops a `ReorderStack` records as it draws at rest, read, not observed, so recording them
 /// redraws nothing.
 final nonisolated class SettledTops<ID: Hashable> {
     var byID: [ID: CGFloat] = [:]
-}
-
-/// A plain held card's raised fill and soft shadow.
-struct PlainCardFill: View {
-    var body: some View {
-        RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
-            .fill(.pp(.surfaceRaised))
-            .shadow(color: .pp(.shadow), radius: RailDrag.liftedShadow)
-    }
 }

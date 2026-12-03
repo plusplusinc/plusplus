@@ -14,8 +14,8 @@ import SwiftUI
 /// list draws, and off every row while a new order moves them (`isRearranging`). It sits on a
 /// card's own fill (`well`), so a row swiped aside covers what its swipe
 /// action draws behind it, as a Workouts row's platter does; on its held card it has none, and
-/// the card's raised fill shows. A row rising onto a card as a new order moves it fades its fill
-/// out as the card fades in (`onCard`).
+/// the card's raised fill shows (`onCard`). A row rising onto a card as a new order moves it
+/// keeps its fill, the same well that card is filled with (`RearrangeLift`).
 ///
 /// VoiceOver reads it as one element: its place, while it moves, and name, then `spokenNext` or
 /// `next`'s words, and `spokenShape`.
@@ -72,12 +72,12 @@ public struct OrderRow: View {
         .animation(reduceMotion ? nil : .railChange, value: isMovable)
         .overlay(alignment: .bottom) {
             RowLine()
-                .opacity(hasLine && !isRearranging ? 1 - onCard : 0)
+                .opacity(hasLine && !isRearranging && !onCard ? 1 : 0)
                 // Away at once as a new order starts to move, the stack fading the lines where
                 // they were, and back on `.fade` once the rows have landed.
                 .animation(isRearranging ? nil : .fade, value: isRearranging)
         }
-        .background(Color.pp(.well).opacity(1 - onCard))
+        .background(Color.pp(.well).opacity(onCard ? 0 : 1))
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isMovable ? "\(place), \(title)" : title)
