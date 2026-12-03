@@ -33,6 +33,13 @@ public struct ScrollExtent: Equatable, Sendable {
         scrolledY = geometry.scrolledY
     }
 
+    /// An extent from its lengths, as a test draws one.
+    init(contentHeight: CGFloat, containerHeight: CGFloat, scrolledY: CGFloat) {
+        self.contentHeight = contentHeight
+        self.containerHeight = containerHeight
+        self.scrolledY = scrolledY
+    }
+
     /// The furthest `scrollTo(y:)` goes, as `ScrollGeometry.endY` says.
     public var endY: CGFloat {
         max(contentHeight - containerHeight, 0)
@@ -60,6 +67,13 @@ public struct ScrollExtent: Equatable, Sendable {
     /// Whether the content's end is in sight.
     public var isAtEnd: Bool {
         contentHeight - containerHeight - scrolledY <= Self.slack
+    }
+
+    /// The scroll nearest this one that shows the content from `top` to `bottom` whole, as far as
+    /// the content reaches now: its top where it is taller than the container.
+    public func scrolledY(showing top: CGFloat, to bottom: CGFloat) -> CGFloat {
+        let nearest = min(max(scrolledY, bottom - containerHeight), top)
+        return min(max(nearest, 0), endY)
     }
 
     /// Whether content that overflows, and so bounces, is pulled down past its top.

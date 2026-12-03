@@ -35,39 +35,107 @@ extension WeekScreen {
         }
     }
 
-    /// Lets the arriving row enter, plainly: at once, the list scrolls to its end if that is out
-    /// of sight, which shows above a medium sheet as it goes; then, once the scroll has landed
-    /// and what covered the list's end (`covered` after `added`) has gone, the row's place opens
-    /// and it fades in, in one move on `.railChange`, the list's end held in sight as it grows,
-    /// so the whole row ends in sight, and a light impact as it lands. Each beat waits on a
-    /// deadline, never an animation's completion, so no path leaves a row waiting. One no longer
-    /// in the order, a created workout left empty, has nothing to enter. With Reduce Motion the
-    /// list jumps, the place is there at once, and the row fades in (`ReorderStack`).
+    /// Lets the arriving row enter, plainly: as soon as its place, waiting unseen, is laid out,
+    /// the list scrolls the least that brings the whole row's room there into sight, as far as
+    /// the list reaches yet, and the page where it scrolls, which shows above a medium sheet as
+    /// it goes; at the order's end, as with Loop, that is the list's end. Then, once the scroll
+    /// has landed and what covered the place (`covered` after `added`) has gone, the place opens
+    /// and the row fades in, in one move on `.railChange`, the place held in sight as the list
+    /// grows (`keepArrivalInView(on:in:with:)`), so the whole row ends in sight, and a light
+    /// impact as it lands. Each beat waits on a deadline, never an animation's completion, so no
+    /// path leaves a row waiting. One no longer in the order, a created workout left empty, has
+    /// nothing to enter. With Reduce Motion the list jumps, the place is there at once, and the
+    /// row fades in (`ReorderStack`).
     func enterArriving(added: ContinuousClock.Instant, waitingFor covered: Duration) {
         guard let id = arriving else { return }
         guard session.weekPlan.order.contains(id) else {
             arriving = nil
             return
         }
+        arrivalScrollLands = nil
+        isArrivalScrollDue = true
+        scrollToArrivalIfDue()
         Task {
-            var landed = added + covered
-            if !isListEndInView || !isAddRowInView {
-                withAnimation(reduceMotion ? nil : .scroll) {
-                    // The list's end, inside its card, and the page's, where it scrolls.
-                    scrollPosition.scrollTo(edge: .bottom)
-                    pagePosition.scrollTo(edge: .bottom)
-                }
-                if !reduceMotion {
-                    landed = max(landed, .now + .seconds(Motion.scroll))
-                }
+            try? await Task.sleep(until: added + covered, tolerance: .zero, clock: .continuous)
+            if let lands = arrivalScrollLands {
+                try? await Task.sleep(until: lands, tolerance: .zero, clock: .continuous)
             }
-            try? await Task.sleep(until: landed, tolerance: .zero, clock: .continuous)
+            isArrivalScrollDue = false
             guard arriving == id else { return }
             isEntering = true
-            defer { isEntering = false }
+            defer {
+                isEntering = false
+                arrivalPlace = nil
+            }
             withAnimation(.railChange) { arriving = nil }
             try? await Task.sleep(for: .seconds(Motion.railChange), tolerance: .zero)
             landings += 1
         }
+    }
+
+    /// The scroll before an entry, once the arriving row's place is laid out
+    /// (`enterArriving(added:waitingFor:)`): the list and the page each the least that shows the
+    /// row's room whole, as far as each reaches now.
+    func scrollToArrivalIfDue() {
+        guard isArrivalScrollDue, let place = arrivalPlace, place.id == arriving else { return }
+        isArrivalScrollDue = false
+        let list = listExtent.map { ($0, $0.scrolledY(showing: place.inList)) }
+        let page = pageExtent.map { ($0, $0.scrolledY(showing: place.onPage)) }
+        let moves = [list, page].contains { $0.map { abs($1 - $0.scrolledY) > 1 } ?? false }
+        guard moves else { return }
+        withAnimation(reduceMotion ? nil : .scroll) {
+            list.map { scrollPosition.scrollTo(y: $1) }
+            page.map { pagePosition.scrollTo(y: $1) }
+        }
+        if !reduceMotion {
+            arrivalScrollLands = .now + .seconds(Motion.scroll)
+        }
+    }
+
+    /// While an added row's place opens, scrolls `position` with it, a frame at a time, the
+    /// least that keeps the row's room whole in sight as the content grows, and as the card
+    /// grows to its cap and the rows begin to overflow it. It follows every change, not only
+    /// growths, since a growth is reported before the scroll view has taken it (as the workout
+    /// screen's `keepEndInView`). At the order's end this holds the list's end in sight.
+    func keepArrivalInView(
+        on extent: ScrollExtent,
+        in space: KeyPath<ArrivalPlace, ClosedRange<CGFloat>>,
+        with position: Binding<ScrollPosition>,
+    ) {
+        guard isEntering, let place = arrivalPlace else { return }
+        let wanted = extent.scrolledY(showing: place[keyPath: space])
+        guard abs(wanted - extent.scrolledY) > 0.5 else { return }
+        withTransaction(\.disablesAnimations, true) {
+            position.wrappedValue.scrollTo(y: wanted)
+        }
+    }
+
+    /// The list's content, where a row's place is measured for the list's scroll.
+    static let listSpace = "week.list"
+    /// The page's content, where it is measured for the page's scroll.
+    static let pageSpace = "week.page"
+}
+
+/// Where the arriving row's place is: the room the whole row takes once it has entered, from its
+/// top, in the list's content and in the page's.
+nonisolated struct ArrivalPlace: Equatable, Sendable {
+    let id: Workout.ID
+    let inList: ClosedRange<CGFloat>
+    let onPage: ClosedRange<CGFloat>
+
+    /// The place of row `id`, as `proxy` lays it out.
+    init(of id: Workout.ID, _ proxy: GeometryProxy) {
+        self.id = id
+        let list = proxy.frame(in: .named(WeekScreen.listSpace))
+        let page = proxy.frame(in: .named(WeekScreen.pageSpace))
+        inList = list.minY ... list.maxY
+        onPage = page.minY ... page.maxY
+    }
+}
+
+extension ScrollExtent {
+    /// `scrolledY(showing:to:)` for a stretch.
+    func scrolledY(showing stretch: ClosedRange<CGFloat>) -> CGFloat {
+        scrolledY(showing: stretch.lowerBound, to: stretch.upperBound)
     }
 }

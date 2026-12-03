@@ -1,5 +1,6 @@
 import DesignSystem
 import SwiftUI
+import WorkoutStore
 
 extension WeekScreen {
     /// The Workouts card: `rows` in a scroll view of their own, which the page caps
@@ -14,6 +15,7 @@ extension WeekScreen {
         Card("Workouts") {
             ScrollView {
                 rows()
+                    .coordinateSpace(.named(Self.listSpace))
                     .pastEnd(.top, words: pullWords.above, height: rowHeight)
                     .pastEnd(.bottom, words: pullWords.below, height: lastRowHeight)
                     .padding(.horizontal, Spacing.md)
@@ -24,13 +26,11 @@ extension WeekScreen {
             .mask { Rectangle().padding(.horizontal, -Spacing.xl) }
             .scrollPosition($scrollPosition)
             .onScrollGeometryChange(for: ScrollExtent.self, of: ScrollExtent.init) {
-                keepEndInView($1)
+                listExtent = $1
+                keepArrivalInView(on: $1, in: \.inList, with: $scrollPosition)
             }
             // A held row scrolls the list while it overflows, else the page (`body`).
             .railAutoscroll($scrollPosition)
-            .onScrollGeometryChange(for: Bool.self) { ScrollExtent($0).isAtEnd } action: {
-                isListEndInView = $1
-            }
             .onScrollGeometryChange(for: PullWords.Pulled.self, of: PullWords.Pulled.init) {
                 pullWords.pull($0, to: $1, below: wordsBelow)
             }
@@ -38,18 +38,6 @@ extension WeekScreen {
             addRow(hasRows: hasRows)
         }
         .sensoryFeedback(.rowPlaced, trigger: landings)
-    }
-
-    /// While an added row's place opens, scrolls with it, a frame at a time, so the list's end,
-    /// in sight as the entry starts, stays in sight as the rows grow, and as the card grows to
-    /// its cap and the rows begin to overflow it: the whole row ends in sight. It follows every
-    /// change short of the end, not only growths, since a growth is reported before the scroll
-    /// view has taken it (as the workout screen's `keepEndInView`).
-    private func keepEndInView(_ extent: ScrollExtent) {
-        guard isEntering, extent.scrolledY < extent.endY else { return }
-        withTransaction(\.disablesAnimations, true) {
-            scrollPosition.scrollTo(y: extent.endY)
-        }
     }
 
     /// What shows past the list's top as it is pulled down.
@@ -73,6 +61,26 @@ extension WeekScreen {
             "once more into the fray",
             "\u{1F4C8}",
         ] + (session.weekPlan.ordering == .shuffle ? ["I don't know. Let's find out."] : [])
+    }
+
+    /// The stack's push: the session's workout pushed onto Week, which the back button and the
+    /// back swipe pop.
+    var isWorkoutPushed: Binding<Bool> {
+        Binding {
+            session.screen == .weekWorkout
+        } set: { isPushed in
+            if !isPushed {
+                session.popWorkout()
+            }
+        }
+    }
+
+    func reorder(_ ids: [Workout.ID]) {
+        session.reorderWeek(ids)
+    }
+
+    var calendar: Calendar {
+        .current
     }
 
     /// The least the Workouts card is capped to: one and a half rows of the list, and "Add
@@ -110,7 +118,6 @@ extension WeekScreen {
                 .animation(reduceMotion ? .fade : .railChange, value: hasRows)
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { addRowHeight = $0 }
-        .onScrollVisibilityChange(threshold: 0.9) { isAddRowInView = $0 }
         .accessibilityIdentifier("week.add")
     }
 }

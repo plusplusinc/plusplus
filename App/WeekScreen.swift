@@ -62,18 +62,22 @@ struct WeekScreen: View {
     @State var addDetent: PresentationDetent = .medium
     /// The workout added whose row waits to enter.
     @State var arriving: Workout.ID?
-    /// Whether an added row is entering, which holds the list's end in sight as it grows.
+    /// Whether an added row is entering, which holds its place in sight as it opens.
     @State var isEntering = false
+    /// Where the arriving row's place is, laid out unseen, in the list and on the page.
+    @State var arrivalPlace: ArrivalPlace?
+    /// Whether the list waits to scroll to the arriving row's place, once it is laid out.
+    @State var isArrivalScrollDue = false
+    /// When that scroll lands, the entry waiting for it.
+    @State var arrivalScrollLands: ContinuousClock.Instant?
     /// Counts added rows landed, each with a light impact.
     @State var landings = 0
-    /// Whether the list is scrolled to its end, where an added row enters.
-    @State var isListEndInView = true
-    /// The list's scroll, inside the Workouts card.
+    /// The list's scroll, inside the Workouts card, and how far it reaches.
     @State var scrollPosition = ScrollPosition()
-    /// The page's scroll, which moves only where its parts can't fit.
+    @State var listExtent: ScrollExtent?
+    /// The page's scroll, which moves only where its parts can't fit, and how far it reaches.
     @State var pagePosition = ScrollPosition()
-    /// Whether "Add workout" is in sight on the page, which only the largest text sizes scroll.
-    @State var isAddRowInView = true
+    @State var pageExtent: ScrollExtent?
     /// The height the page shows, between the bars: what the list's card is capped to fit in.
     @State private var pageRoom: CGFloat = 0
     /// A row's height, measured: the list is never capped shorter than one and a half of it.
@@ -194,6 +198,17 @@ struct WeekScreen: View {
                                             lastRowHeight = $0
                                         }
                                     }
+                                    .onGeometryChange(for: ArrivalPlace?.self) { proxy in
+                                        workout.id == arriving ? ArrivalPlace(
+                                            of: workout.id,
+                                            proxy,
+                                        ) : nil
+                                    } action: { place in
+                                        if let place {
+                                            arrivalPlace = place
+                                            scrollToArrivalIfDue()
+                                        }
+                                    }
                                 },
                             )
                             .id(reduceMotion ? session.weekPlan.ordering : .loop)
@@ -212,6 +227,7 @@ struct WeekScreen: View {
                     reduceMotion ? nil : .quickChange,
                     value: session.weekPlan.trainingDays.isEmpty,
                 )
+                .coordinateSpace(.named(Self.pageSpace))
             }
             // The page scrolls only where its parts can't fit, at the largest text sizes.
             .scrollBounceBehavior(.basedOnSize)
@@ -219,6 +235,10 @@ struct WeekScreen: View {
             .railAutoscroll($pagePosition)
             .onScrollGeometryChange(for: CGFloat.self, of: \.containerSize.height) {
                 pageRoom = $1
+            }
+            .onScrollGeometryChange(for: ScrollExtent.self, of: ScrollExtent.init) {
+                pageExtent = $1
+                keepArrivalInView(on: $1, in: \.onPage, with: $pagePosition)
             }
             // One row open at a time, closed by a scroll or a tap anywhere else.
             .swipeActionsContainer()
@@ -332,29 +352,11 @@ struct WeekScreen: View {
 
     /// How far a row's swipe reaches past its content into the card's inset.
     private static let swipeRoom = Spacing.md - WorkoutsScreen.swipeInset
+}
 
+extension WeekScreen {
     private func open(_ id: Workout.ID) {
         Task { await session.open(id, weightUnit: WeightUnit(region: locale), from: .week) }
-    }
-
-    /// The stack's push: the session's workout pushed onto Week, which the back button and the
-    /// back swipe pop.
-    private var isWorkoutPushed: Binding<Bool> {
-        Binding {
-            session.screen == .weekWorkout
-        } set: { isPushed in
-            if !isPushed {
-                session.popWorkout()
-            }
-        }
-    }
-
-    private func reorder(_ ids: [Workout.ID]) {
-        session.reorderWeek(ids)
-    }
-
-    private var calendar: Calendar {
-        .current
     }
 }
 
