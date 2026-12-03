@@ -46,8 +46,8 @@ extension View {
     /// Nothing with no words or no height.
     public func pastEnd(_ edge: VerticalEdge, words: String?, height: CGFloat) -> some View {
         overlay(alignment: edge == .top ? .top : .bottom) {
-            if let words, height > 0 {
-                PastEndNote(words, past: edge)
+            words.flatMap { height > 0 ? $0 : nil }.map {
+                PastEndNote($0, past: edge)
                     .frame(height: height)
                     .offset(y: edge == .top ? -height : height)
             }
