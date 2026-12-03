@@ -65,6 +65,10 @@ struct WeekScreen: View {
     @State private var pushedEnd: EndChoices?
     /// Counts the new orders crossfaded in with Reduce Motion, the rows' identity.
     @State var orderFades = 0
+    /// Whether the rows moving to Shuffle's new order ride on held cards, for the move's length.
+    @State var isRearranging = false
+    /// Counts Shuffle's turns, so each one's end puts the cards down only if no turn came after.
+    @State var rearranges = 0
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
@@ -130,6 +134,7 @@ struct WeekScreen: View {
                             ReorderStack(
                                 ordered,
                                 isMovable: isMovable,
+                                isRearranging: isRearranging,
                                 arriving: arriving,
                                 onMove: reorder,
                                 row: { workout in
