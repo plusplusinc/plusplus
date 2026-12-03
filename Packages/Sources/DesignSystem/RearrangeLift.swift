@@ -40,6 +40,32 @@ struct RearrangeLift: ViewModifier, Animatable {
     }
 }
 
+/// A `ReorderStack` row waiting to enter, and entering: waiting, it takes no room and draws
+/// nothing; let go, its place opens, pushing the rows below down as far on every frame, as it
+/// fades in, both in one move on the change's own animation. With Reduce Motion its place is
+/// there at once and it fades in on `.fade`.
+struct PlainArrival: ViewModifier {
+    let isArriving: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        OpeningSpace(progress: isArriving ? 0 : 1) {
+            content
+                .opacity(isArriving ? 0 : 1)
+                .transaction(value: isArriving) { transaction in
+                    if reduceMotion {
+                        transaction.animation = .fade
+                    }
+                }
+        }
+        .transaction(value: isArriving) { transaction in
+            if reduceMotion {
+                transaction.animation = nil
+            }
+        }
+    }
+}
+
 /// The lines between a stack's places as a rearrangement starts, where the rows' own lines were
 /// (`RowLine`, at each row's foot): they stay put and fade quickly, on `.quickChange`, as the
 /// rows, their own lines away, start to move.

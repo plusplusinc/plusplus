@@ -40,10 +40,10 @@ import WorkoutStore
 /// workout stays in Workouts: tapped, the row fades out quickly and the rows below close the gap
 /// on `.snappy`, as a Workouts row's delete does. "Add workout", always there, opens its sheet
 /// (`AddWorkoutSheet`), the saved workouts not in the order: a tap adds one to the end and closes
-/// the sheet, and its row enters as an added exercise's does on the workout screen
-/// (`RailArrival`): it takes its place unseen as the sheet starts down, the list scrolls to its
-/// end if that is out of sight once the sheet has gone, and after a breath its place opens,
-/// pushing the rows below down, and it lands with a light impact (`ReorderStack`'s `arriving`).
+/// the sheet, and its row enters plainly (`enterArriving(added:waitingFor:)`): it takes its place
+/// unseen as the sheet starts down, the list scrolls to its end if that is out of sight once the
+/// sheet has gone, then its place opens as it fades in, in one move on `.railChange`, and it
+/// lands with a light impact (`ReorderStack`'s `arriving`).
 /// Its "Create workout" adds a new workout to the end and pushes it to be built
 /// (`startNewInWeek()`); built and brought back, its row enters the same way once the pop has
 /// slid Routine in. Under it, the order: the system's switch, "Shuffle" (`WeekPlan.Ordering`),
@@ -59,6 +59,10 @@ struct WeekScreen: View {
     @State var addDetent: PresentationDetent = .medium
     /// The workout added whose row waits to enter.
     @State var arriving: Workout.ID?
+    /// Whether an added row is entering, which holds the list's end in sight as it grows.
+    @State var isEntering = false
+    /// Counts added rows landed, each with a light impact.
+    @State var landings = 0
     /// Whether the list is scrolled to its end, where an added row enters.
     @State var isListEndInView = true
     /// The list's scroll, inside the Workouts card.

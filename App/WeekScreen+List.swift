@@ -16,6 +16,8 @@ extension WeekScreen {
             }
             .padding(.horizontal, -Spacing.md)
             .scrollBounceBehavior(.basedOnSize)
+            // An added row's place opening at the end grows the rows up, so it opens in sight.
+            .defaultScrollAnchor(isEntering ? .bottom : nil, for: .sizeChanges)
             .scrollClipDisabled()
             .mask { Rectangle().padding(.horizontal, -Spacing.xl) }
             .scrollPosition($scrollPosition)
@@ -26,6 +28,7 @@ extension WeekScreen {
             .scrollEdgeShades(topRadius: Radius.card)
             addRow
         }
+        .sensoryFeedback(.rowPlaced, trigger: landings)
     }
 
     /// The least the Workouts card is capped to: one and a half rows of the list, and "Add

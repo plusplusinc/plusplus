@@ -11,11 +11,10 @@ import SwiftUI
 /// Motion, the card and the rows move at once; the haptics stay.
 ///
 /// The row named by `arriving` is in the stack but takes no space, draws nothing, takes no hold,
-/// and VoiceOver does not reach it. Let go in a transaction marked `isRailEntry`, it enters as a
-/// row joins a rail (`RailEntry`), with no line, node, or blue: its place opens on the shot's
-/// curve, so the rows below move down in step, then its content lands with a short drop and a
-/// light impact. With Reduce Motion the place opens at once and the content fades in; the haptic
-/// stays. A row taken out fades quickly, as a rail's does, so a swipe's row closing back as its
+/// and VoiceOver does not reach it. Let go, it enters in one plain move on the change's own
+/// animation: its place opens, the rows below moving down in step, as it fades in
+/// (`PlainArrival`). With Reduce Motion the place is there at once and it fades in. A row taken
+/// out fades quickly, as a rail's does, so a swipe's row closing back as its
 /// action runs is not seen sliding, while the rows below close the gap on the change's own
 /// animation.
 ///
@@ -117,45 +116,37 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
         RailStack {
             ForEach(rows) { item in
                 let isArriving = item.id == arriving
-                // Its place opens with the entry's shot, pushing the rows below down as far on
-                // every frame; the content lands as the shot ends.
-                OpeningSpace(progress: isArriving ? 0 : 1) {
-                    row(item)
-                        .opacity(isArriving ? 0 : 1)
-                        .offset(y: isArriving && !reduceMotion ? -Spacing.xs : 0)
-                        .entry(RailEntry.content(reduceMotion: reduceMotion), value: isArriving)
-                        .committing(when: isArriving)
-                        // In the gap, the row is on the card.
-                        .opacity(item.id == drag?.lifted ? 0 : 1)
-                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
-                            let isNew = heights.byID[item.id] != height
-                            heights.byID[item.id] = height
-                            if drag != nil {
-                                remeasured += 1
-                            } else if isNew {
-                                resized += 1
-                            }
+                row(item)
+                    // In the gap, the row is on the card.
+                    .opacity(item.id == drag?.lifted ? 0 : 1)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
+                        let isNew = heights.byID[item.id] != height
+                        heights.byID[item.id] = height
+                        if drag != nil {
+                            remeasured += 1
+                        } else if isNew {
+                            resized += 1
                         }
-                }
-                .entry(RailEntry.space(reduceMotion: reduceMotion), value: isArriving)
-                .transition(.asymmetric(
-                    insertion: .identity,
-                    removal: .opacity.animation(.quickChange),
-                ))
-                .accessibilityHidden(isArriving)
-                .modifier(RearrangeLift(
-                    isOn: isRearranging,
-                    top: tops[item.id] ?? 0,
-                    start: settledTops.byID[item.id] ?? tops[item.id] ?? 0,
-                    rest: tops[item.id] ?? 0,
-                ))
-                .liftable(
-                    isEnabled: isMovable && arriving == nil,
-                    columnWidth: 0,
-                    allowsColumn: false,
-                ) {
-                    dragged(item.id, $0, at: $1)
-                }
+                    }
+                    .modifier(PlainArrival(isArriving: isArriving))
+                    .transition(.asymmetric(
+                        insertion: .identity,
+                        removal: .opacity.animation(.quickChange),
+                    ))
+                    .accessibilityHidden(isArriving)
+                    .modifier(RearrangeLift(
+                        isOn: isRearranging,
+                        top: tops[item.id] ?? 0,
+                        start: settledTops.byID[item.id] ?? tops[item.id] ?? 0,
+                        rest: tops[item.id] ?? 0,
+                    ))
+                    .liftable(
+                        isEnabled: isMovable && arriving == nil,
+                        columnWidth: 0,
+                        allowsColumn: false,
+                    ) {
+                        dragged(item.id, $0, at: $1)
+                    }
             }
         }
         .environment(\.isRearranging, isRearranging)
