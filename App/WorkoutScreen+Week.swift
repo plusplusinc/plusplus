@@ -17,23 +17,17 @@ extension WorkoutScreen {
                     .layoutPriority(1)
                 Spacer(minLength: 0)
                 equipmentLine
-                    .multilineTextAlignment(.trailing)
             }
         }
     }
 
-    /// What the workout needs, as a Workouts row writes it, every piece named: "Dumbbells,
-    /// Barbell, Pull-up bar" in gray, wrapping where it must. Plain words, not capsules, so the
-    /// day beside it is the one thing there shaped like a button (decided 2026-12-03). None on a
-    /// workout that needs nothing.
+    /// What the workout needs, every piece named, each in a tight gray rectangle (`Tags`),
+    /// wrapping where they must: not capsules, so the day beside them is the one thing there
+    /// shaped like a button (decided 2026-12-03). None on a workout that needs nothing.
     @ViewBuilder var equipmentLine: some View {
         let names = workout.exercises.map(\.exercise).equipment.map(\.name)
         if !names.isEmpty {
-            Text(names.joined(separator: ", "))
-                .font(.ppRowDetail)
-                .foregroundStyle(.pp(.textSecondary))
-                .contentTransition(.opacity)
-                .animation(.fade, value: names)
+            Tags(names, endsTrailing: !dynamicTypeSize.isAccessibilitySize)
                 .accessibilityIdentifier("workout.equipment")
                 .transition(.opacity)
         }
