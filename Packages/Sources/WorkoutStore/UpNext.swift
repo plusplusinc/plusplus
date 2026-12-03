@@ -21,14 +21,10 @@ public struct UpNext: Equatable, Sendable {
             return "Up today"
         }
         let days = calendar.dateComponents([.day], from: upFrom, to: today).day ?? 0
-        let since = days < 7
-            ? Self.day(upFrom, .dateTime.weekday(.wide), calendar: calendar, locale: locale)
-            : Self.day(
-                upFrom,
-                .dateTime.month(.abbreviated).day(),
-                calendar: calendar,
-                locale: locale,
-            )
+        let style = dateStyle(locale: locale, calendar: calendar)
+        let since = upFrom.formatted(
+            days < 7 ? style.weekday(.wide) : style.month(.abbreviated).day(),
+        )
         return "Up next, since \(since)"
     }
 
@@ -63,11 +59,9 @@ public struct UpNext: Equatable, Sendable {
         case .today: "Today"
         case .thisWeek: weekday(day, calendar: calendar, locale: locale)
         case .nextWeek: "Next \(weekday(day, calendar: calendar, locale: locale))"
-        case .later: Self.day(
-                day,
-                .dateTime.weekday(.wide).month(.abbreviated).day(),
-                calendar: calendar,
-                locale: locale,
+        case .later: day.formatted(
+                dateStyle(locale: locale, calendar: calendar)
+                    .weekday(.wide).month(.abbreviated).day(),
             )
         }
     }
@@ -103,20 +97,6 @@ public struct UpNext: Equatable, Sendable {
     }
 
     private static func weekday(_ day: Date, calendar: Calendar, locale: Locale) -> String {
-        Self.day(day, .dateTime.weekday(.wide), calendar: calendar, locale: locale)
-    }
-
-    /// `day` in `style`, in `calendar` and its time zone.
-    private static func day(
-        _ day: Date,
-        _ style: Date.FormatStyle,
-        calendar: Calendar,
-        locale: Locale,
-    ) -> String {
-        var style = style
-        style.locale = locale
-        style.calendar = calendar
-        style.timeZone = calendar.timeZone
-        return day.formatted(style)
+        day.formatted(dateStyle(locale: locale, calendar: calendar).weekday(.wide))
     }
 }

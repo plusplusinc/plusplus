@@ -24,13 +24,19 @@ struct WorkoutNext {
     private let now: Date
     private let calendar: Calendar
 
+    /// The lines as the session's plan reads now (`AppSession.weekOutlook()`).
     init(_ session: AppSession, calendar: Calendar) {
+        self.init(session.weekOutlook(), of: session, calendar: calendar)
+    }
+
+    /// The lines from `outlook`, the session's plan as read now.
+    init(_ outlook: WeekPlan.Outlook, of session: AppSession, calendar: Calendar) {
         let plan = session.weekPlan
         let isSet = !plan.trainingDays.isEmpty && !plan.order.isEmpty
-        upNext = isSet ? session.upNext : nil
+        upNext = isSet ? outlook.upNext : nil
         isWaiting = isSet && upNext == nil
-        days = upNext == nil ? [:] : session.nextDays()
-        doneToday = upNext == nil ? [] : Set(session.finishedToday())
+        days = upNext == nil ? [:] : outlook.days
+        doneToday = upNext == nil ? [] : Set(outlook.doneToday)
         now = session.now()
         self.calendar = calendar
     }

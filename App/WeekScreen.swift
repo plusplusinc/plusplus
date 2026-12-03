@@ -116,11 +116,12 @@ struct WeekScreen: View {
             session.recent.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first },
         )
-        let ordered = session.weekRows().compactMap { byID[$0] }
+        let outlook = session.weekOutlook()
+        let ordered = outlook.rows.compactMap { byID[$0] }
         let ids = ordered.map(\.id)
         let places = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { $1 })
         let isMovable = !gripsAway && session.weekPlan.ordering == .loop
-        let next = WorkoutNext(session, calendar: calendar)
+        let next = WorkoutNext(outlook, of: session, calendar: calendar)
         let summaries = Dictionary(
             ordered.compactMap { workout in workout.summary.map { (workout.id, $0) } },
             uniquingKeysWith: { first, _ in first },
@@ -155,16 +156,10 @@ struct WeekScreen: View {
                         chosen: session.weekPlan.trainingDays,
                         today: calendar.component(.weekday, from: session.now()),
                     ) { day in
-                        var plan = session.weekPlan
-                        if plan.trainingDays.contains(day) {
-                            plan.trainingDays.remove(day)
-                        } else {
-                            plan.trainingDays.insert(day)
-                        }
                         // The rows' day lines change, and their room opens or closes, as quickly
                         // as the circle fills.
                         withAnimation(reduceMotion ? nil : .quickChange) {
-                            session.setWeekPlan(plan)
+                            session.toggleTrainingDay(day)
                         }
                     }
                     .padding(.bottom, Self.daysGap)
@@ -336,9 +331,7 @@ struct WeekScreen: View {
             // is laid out, and held, at its content's width.
             .padding(.trailing, Self.swipeRoom)
             .rowSwipe("Remove", value: id, tint: .pp(.rail)) { id in
-                var plan = session.weekPlan
-                plan.remove(id)
-                withAnimation(.snappy) { session.setWeekPlan(plan) }
+                withAnimation(.snappy) { session.removeFromWeek(id) }
             }
             .padding(.trailing, -Self.swipeRoom)
     }

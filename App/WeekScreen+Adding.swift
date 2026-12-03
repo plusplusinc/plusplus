@@ -8,9 +8,7 @@ extension WeekScreen {
     func add(_ id: Workout.ID) {
         let added = ContinuousClock.now
         arriving = id
-        var plan = session.weekPlan
-        plan.add(id)
-        session.setWeekPlan(plan)
+        session.addToWeek(id)
         isAdding = false
         enterArriving(added: added, waitingFor: Self.sheetClears)
     }

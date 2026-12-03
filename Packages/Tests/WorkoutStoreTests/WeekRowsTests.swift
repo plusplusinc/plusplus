@@ -17,13 +17,11 @@ struct WeekRowsTests {
         plan.rows(finishes: finishes, now: Week.nov(day, 20), calendar: Week.calendar)
     }
 
-    /// `plan` changed to `changed` on Routine, as the session settles it.
-    private func settled(_ changed: WeekPlan, from plan: WeekPlan, _ finishes: [WorkoutFinish])
-        -> WeekPlan
-    {
-        var settled = changed
-        settled.settle(from: plan, finishes: finishes)
-        return settled
+    /// `plan` as Routine's `edit` leaves it.
+    private func edited(_ plan: WeekPlan, _ edit: (inout WeekPlan) -> Void) -> WeekPlan {
+        var edited = plan
+        edit(&edited)
+        return edited
     }
 
     @Test("The list starts at the one next and runs on around, the one done last at the bottom")
@@ -51,9 +49,7 @@ struct WeekRowsTests {
         let finishes = [Week.done(Week.pull, 23)]
         // Shown: Legs, Arms, Push, Pull. Push dragged to the top.
         let dropped = [Week.push, Week.legs, Self.arms, Week.pull]
-        var changed = Self.plan
-        changed.reorder(dropped)
-        let plan = settled(changed, from: Self.plan, finishes)
+        let plan = edited(Self.plan) { $0.reorder(dropped, finishes: finishes) }
         #expect(rows(plan, finishes, on: 24) == dropped)
         #expect(Week.upNext(plan, finishes, on: 24)?.workoutID == Week.push)
         // Push done: the order goes on from it.
@@ -68,9 +64,7 @@ struct WeekRowsTests {
     func doneLastToTop() {
         let finishes = [Week.done(Week.pull, 23)]
         let dropped = [Week.pull, Week.legs, Self.arms, Week.push]
-        var changed = Self.plan
-        changed.reorder(dropped)
-        let plan = settled(changed, from: Self.plan, finishes)
+        let plan = edited(Self.plan) { $0.reorder(dropped, finishes: finishes) }
         #expect(rows(plan, finishes, on: 23) == dropped)
     }
 
@@ -82,10 +76,7 @@ struct WeekRowsTests {
         // leaves the rows as the order is stored.
         let finishes = [Week.done(Week.push, 23)]
         #expect(rows(Self.plan, finishes, on: 24) == [Week.pull, Week.legs, Self.arms, Week.push])
-        var changed = Self.plan
-        changed.reorder(Self.four)
-        var plan = changed
-        plan.settle(from: Self.plan, finishes: finishes, reordered: true)
+        let plan = edited(Self.plan) { $0.reorder(Self.four, finishes: finishes) }
         #expect(rows(plan, finishes, on: 24) == Self.four)
         #expect(Week.upNext(plan, finishes, on: 24)?.workoutID == Week.push)
     }
@@ -95,9 +86,7 @@ struct WeekRowsTests {
         let finishes = [Week.done(Week.pull, 23)]
         // Shown: Legs, Arms, Push, Pull. Pull dragged above Push.
         let dropped = [Week.legs, Self.arms, Week.pull, Week.push]
-        var changed = Self.plan
-        changed.reorder(dropped)
-        let plan = settled(changed, from: Self.plan, finishes)
+        let plan = edited(Self.plan) { $0.reorder(dropped, finishes: finishes) }
         #expect(rows(plan, finishes, on: 24) == dropped)
     }
 
@@ -105,23 +94,17 @@ struct WeekRowsTests {
     func addAndRemove() {
         let finishes = [Week.done(Week.pull, 23)]
         let added = UUID()
-        var adding = Self.plan
-        adding.add(added)
-        let plan = settled(adding, from: Self.plan, finishes)
+        let plan = edited(Self.plan) { $0.add(added, finishes: finishes) }
         #expect(rows(plan, finishes, on: 24)
             == [Week.legs, Self.arms, Week.push, Week.pull, added])
-        var removing = plan
-        removing.remove(Week.legs)
-        let removed = settled(removing, from: plan, finishes)
+        let removed = edited(plan) { $0.remove(Week.legs, finishes: finishes) }
         #expect(rows(removed, finishes, on: 24) == [Self.arms, Week.push, Week.pull, added])
     }
 
     @Test("Days changed leave the order and what is next alone")
     func daysChanged() {
         let finishes = [Week.done(Week.pull, 23)]
-        var changed = Self.plan
-        changed.trainingDays = [2, 4]
-        let plan = settled(changed, from: Self.plan, finishes)
+        let plan = edited(Self.plan) { $0.trainingDays = [2, 4] }
         #expect(plan.shuffle == nil)
         #expect(rows(plan, finishes, on: 24) == rows(Self.plan, finishes, on: 24))
     }

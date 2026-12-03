@@ -129,6 +129,7 @@ struct WorkoutScreen: View {
     /// the screen going away stop.
     @State var sequence = SequenceTask()
     @State var rowFrames = RowFrames()
+    @State var keptNextLine = KeptNextLine()
     @Environment(\.locale) var locale
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) var voiceOver

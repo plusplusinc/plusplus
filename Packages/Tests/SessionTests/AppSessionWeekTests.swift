@@ -242,7 +242,7 @@ struct AppSessionWeekTests {
         let session = session()
         session.beatClock = clock
         session.setWeekPlan(WeekPlan(trainingDays: [2], order: [pull.id]))
-        session.addToWeek(push.id)
+        session.addToWeek(push.id, arrivesOnShow: true)
         #expect(session.weekPlan.order == [pull.id, push.id])
         session.show(
             .week,
@@ -271,7 +271,7 @@ struct AppSessionWeekTests {
     func addFromWorkoutScreenInOrder() {
         let session = session()
         session.setWeekPlan(WeekPlan(trainingDays: [2], order: [push.id, pull.id]))
-        session.addToWeek(push.id)
+        session.addToWeek(push.id, arrivesOnShow: true)
         #expect(session.weekPlan.order == [push.id, pull.id])
         #expect(session.takeWeekArrival() == nil)
     }

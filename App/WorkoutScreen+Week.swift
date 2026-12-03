@@ -11,9 +11,11 @@ extension WorkoutScreen {
     /// routine waits for the log. A tap opens a menu (`NextMenu`): "View routine" for a workout in
     /// the routine's order, "Add to routine" for one not in it (`goToRoutine(adding:)`). It fades
     /// at Start, keeping its room so nothing below moves, and comes back once the workout ends.
+    /// Between Start's beats and End's it is out of sight, so it isn't worked out: its room holds
+    /// with the words it last had (`keptNextLine`).
     @ViewBuilder var nextLine: some View {
         if !workout.exercises.isEmpty {
-            let line = WorkoutNext(session, calendar: .current).screenLine(of: workout.id)
+            let line = isNextLineAway ? keptNextLine.line : workedOutNextLine
             let isInRoutine = session.weekPlan.order.contains(workout.id)
             let isShown = phase == .idle && line != nil
             NextMenu(
@@ -31,6 +33,22 @@ extension WorkoutScreen {
         }
     }
 
+    /// Whether a workout runs, past Start's beats and short of End's: the line faded out as Start
+    /// began and fades in only once End's have played, so in between nothing draws it.
+    private var isNextLineAway: Bool {
+        switch phase {
+        case .idle, .starting, .ending: false
+        case .running, .timing, .held, .movingOn, .closing, .fadingOn, .resting: true
+        }
+    }
+
+    /// The line as the routine reads now, kept for while it is away.
+    private var workedOutNextLine: (next: WorkoutRow.Next, spoken: String)? {
+        let line = WorkoutNext(session, calendar: .current).screenLine(of: workout.id)
+        keptNextLine.line = line
+        return line
+    }
+
     /// Routine, by the drawer's way, as a finish goes to Log (`showThroughDrawer`): once the menu
     /// has folded away (`menuGone`), the drawer opens, its mark slides to Routine, and it closes
     /// over Routine. `adding` first puts the
@@ -43,7 +61,7 @@ extension WorkoutScreen {
             return
         }
         if adding {
-            session.addToWeek(workout.id)
+            session.addToWeek(workout.id, arrivesOnShow: true)
         }
         if voiceOver {
             session.showWeek()
@@ -56,4 +74,10 @@ extension WorkoutScreen {
     /// opens: opened at once, the drawer slid the screen out while the menu's glass still
     /// faded over the equipment.
     static let menuGone: Duration = .seconds(Motion.tapChange)
+}
+
+/// The workout screen's line under the name as last worked out, read, not observed, so keeping
+/// it redraws nothing: while a workout runs, its room holds with these words.
+final class KeptNextLine {
+    var line: (next: WorkoutRow.Next, spoken: String)?
 }

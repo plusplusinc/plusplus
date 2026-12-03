@@ -150,7 +150,7 @@ struct WeekShuffleTests {
             let preview = coming(plan, count: 4)
             let finishes = [Week.done(preview[0], 23)]
             var added = plan
-            added.add(Self.five[4])
+            added.add(Self.five[4], finishes: finishes)
             let next = coming(added, finishes, on: 24, count: 4)
             #expect(Set(next) == Set(preview.dropFirst()).union([Self.five[4]]), "seed \(seed)")
         }
@@ -175,8 +175,7 @@ struct WeekShuffleTests {
         let drawn = coming(before, count: 3)
         let finishes = done(Array(drawn.prefix(2)), from: 23)
         var after = before
-        after.remove(drawn[2])
-        after.settle(from: before, finishes: finishes)
+        after.remove(drawn[2], finishes: finishes)
         let next = coming(after, finishes, on: 25, count: 30)
         #expect(!next.contains(drawn[2]))
         #expect(next.first != drawn[1])
@@ -187,8 +186,7 @@ struct WeekShuffleTests {
         let before = shuffled()
         let finishes = done(Array(coming(before, count: 6)), from: 23)
         var after = before
-        after.reorder(Self.five.reversed())
-        after.settle(from: before, finishes: finishes)
+        after.reorder(Self.five.reversed(), finishes: finishes)
         #expect(coming(after, finishes, on: 29, count: 12) == coming(
             before,
             finishes,
@@ -262,5 +260,31 @@ struct WeekShuffleTests {
         let plan = shuffled(finishes: finishes)
         #expect(rows(plan, finishes, on: 23).last == Self.five[2])
         #expect(rows(plan, finishes, on: 23).first != Self.five[2])
+    }
+
+    @Test("The outlook reads as the rows, what is up, the schedule, and today's finishes do")
+    func outlookReadsAsEach() {
+        // One not in the order done today still reads as done today.
+        let outside = UUID()
+        let finishes = done(Array(Self.five.prefix(3)), from: 20) + [Week.done(outside, 23, 8)]
+        let looped = planned(seed: 3)
+        for plan in [looped, looped.choosing(.shuffle, finishes: finishes, now: Week.nov(23))] {
+            let (now, calendar) = (Week.nov(23), Week.calendar)
+            let outlook = plan.outlook(finishes: finishes, now: now, calendar: calendar)
+            #expect(outlook.rows == plan.rows(finishes: finishes, now: now, calendar: calendar))
+            #expect(outlook.upNext == plan.upNext(finishes: finishes, now: now, calendar: calendar))
+            var days: [UUID: Date] = [:]
+            let schedule = plan.schedule(
+                finishes: finishes,
+                now: now,
+                calendar: calendar,
+                count: WeekPlan.scheduleReach,
+            )
+            for queued in schedule where days[queued.workoutID] == nil {
+                days[queued.workoutID] = queued.day
+            }
+            #expect(outlook.days == days)
+            #expect(outlook.doneToday == [outside])
+        }
     }
 }
