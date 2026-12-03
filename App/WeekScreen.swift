@@ -227,8 +227,11 @@ struct WeekScreen: View {
             // One the workout screen's Add to routine added waits unseen from the first frame.
             .onAppear { arriving = session.takeWeekArrival() ?? arriving }
             // Once a pop has slid Routine back in, or the drawer's way closes over it, a created
-            // or added workout's row enters.
-            .onScreenArrival { enterArriving(added: .now, waitingFor: .zero) }
+            // or added workout's row enters, one added on the workout popped included.
+            .onScreenArrival {
+                arriving = session.takeWeekArrival() ?? arriving
+                enterArriving(added: .now, waitingFor: .zero)
+            }
             .navigationDestination(isPresented: isWorkoutPushed) {
                 // Each workout opened gives a fresh screen: scroll, sheets, and title.
                 WorkoutScreen(

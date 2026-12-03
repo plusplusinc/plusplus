@@ -138,6 +138,16 @@ extension AppSession {
         }
     }
 
+    /// The workout screen's View routine or Add to routine on a workout pushed onto Week: back
+    /// to Week under it, `adding` first putting the workout last in the order, its row to
+    /// enter as Week shows (`addToWeek(_:arrivesOnShow:)`).
+    public func popToWeek(adding: Bool) {
+        if adding {
+            addToWeek(current.id, arrivesOnShow: true)
+        }
+        popWorkout()
+    }
+
     /// The workout `addToWeek(_:)` added, once: Routine takes it as it shows, and a later
     /// showing finds none.
     public func takeWeekArrival() -> Workout.ID? {
