@@ -1,52 +1,5 @@
 import SwiftUI
 
-/// Short labels on capsules, left to right, wrapping onto as many lines as they need.
-public struct Capsules: View {
-    private let labels: [String]
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// A new capsule's pop, with a bounce, as the ones after it slide over.
-    private static let popDuration: TimeInterval = 0.4
-
-    public init(_ labels: [String]) {
-        self.labels = labels
-    }
-
-    private var entrance: AnyTransition {
-        reduceMotion ? .opacity : .scale(scale: 0.4).combined(with: .opacity)
-    }
-
-    public var body: some View {
-        FlowLayout(spacing: Spacing.sm) {
-            ForEach(labels, id: \.self) { label in
-                Text(label)
-                    .font(.ppRowDetail)
-                    .foregroundStyle(Color.pp(.textPrimary))
-                    .padding(.horizontal, Spacing.md - Spacing.xs)
-                    .padding(.vertical, Spacing.xs + Spacing.xxs)
-                    .background(Color.pp(.surface), in: .capsule)
-                    .transition(entrance)
-            }
-        }
-        // A new piece pops in, and the ones after it slide over to make room.
-        .animation(
-            reduceMotion ? .fade : .snappy(duration: Self.popDuration, extraBounce: 0.15),
-            value: labels,
-        )
-        .accessibilityElement(children: .combine)
-    }
-}
-
-#Preview {
-    VStack(alignment: .leading, spacing: Spacing.md) {
-        Capsules(["Dumbbells", "Bench"])
-        Capsules(["Dumbbells", "Kettlebell", "Barbell", "Bench", "Band", "Pull-up bar", "Rings"])
-    }
-    .padding()
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Color.pp(.background))
-}
-
 /// Lays its subviews out in rows, starting a new row when the next one won't fit. With
 /// `endsTrailing`, each row ends at the trailing edge. Its first text baseline is its first
 /// subview's, so a line beside it sits level with its first row.

@@ -5,12 +5,16 @@ import SwiftUI
 /// step quieter than a button's, not capsules, so beside a capsule that is a button they read
 /// as labels; their words white, as the button's (decided 2026-12-03).
 /// With `endsTrailing`, each line ends at the trailing edge. Its first text baseline is its
-/// first label's, so words beside it sit level with its first line. A label comes and goes by a
-/// fade as the others make room. VoiceOver reads them as one element, the labels in a list.
+/// first label's, so words beside it sit level with its first line. A new label pops in as the
+/// others make room; with Reduce Motion, it fades. VoiceOver reads them as one element, the labels
+/// in a list.
 public struct Tags: View {
     private let labels: [String]
     private let endsTrailing: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// A new tag's pop, with a bounce, as the ones after it slide over.
+    private static let popDuration: TimeInterval = 0.4
 
     public init(_ labels: [String], endsTrailing: Bool = false) {
         self.labels = labels
@@ -20,18 +24,38 @@ public struct Tags: View {
     public var body: some View {
         FlowLayout(spacing: Spacing.xs, endsTrailing: endsTrailing) {
             ForEach(labels, id: \.self) { label in
-                Text(label)
-                    .font(.ppRowDetail)
-                    .foregroundStyle(Color.pp(.textPrimary))
-                    .padding(.horizontal, Spacing.xs + Spacing.xxs)
-                    .padding(.vertical, Spacing.xxs)
-                    .background(Color.pp(.surface), in: .rect(cornerRadius: Radius.tag))
-                    .transition(.opacity)
+                TagLabel(label)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.4)
+                        .combined(with: .opacity))
             }
         }
-        .animation(reduceMotion ? .fade : .tapChange, value: labels)
+        // A new piece pops in, and the ones after it slide over to make room.
+        .animation(
+            reduceMotion ? .fade : .snappy(duration: Self.popDuration, extraBounce: 0.15),
+            value: labels,
+        )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(labels.formatted(.list(type: .and, width: .narrow)))
+    }
+}
+
+/// One tag: a short label in white on a tight rounded rectangle, its numbers in SF Mono, as a
+/// row's "+2" for the pieces it has no room to name. On a line, never wrapped.
+struct TagLabel: View {
+    let label: String
+
+    init(_ label: String) {
+        self.label = label
+    }
+
+    var body: some View {
+        Text(AttributedString.monoNumbers(label, font: .ppRowDetailNumber))
+            .font(.ppRowDetail)
+            .foregroundStyle(Color.pp(.textPrimary))
+            .lineLimit(1)
+            .padding(.horizontal, Spacing.xs + Spacing.xxs)
+            .padding(.vertical, Spacing.xxs)
+            .background(Color.pp(.surface), in: .rect(cornerRadius: Radius.tag))
     }
 }
 

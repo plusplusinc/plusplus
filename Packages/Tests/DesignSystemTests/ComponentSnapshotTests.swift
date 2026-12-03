@@ -38,7 +38,7 @@ struct ComponentSnapshotTests {
                 accessibilityHint: "Renames the workout.",
             )
             if !equipment.isEmpty {
-                Capsules(equipment)
+                Tags(equipment)
             }
             Rail(rows) { row in
                 RowLabel(title: row.title, detail: row.detail)
@@ -199,7 +199,7 @@ struct ComponentSnapshotTests {
             ? "Auto rest follows your reps and the exercise. Heavier sets rest longer."
             : "Stays at 1\u{00A0}min\u{00A0}15\u{00A0}sec when you change reps."
         return VStack(alignment: .leading, spacing: Spacing.sm) {
-            Capsules(["Dumbbells", "Bench"])
+            Tags(["Dumbbells", "Bench"])
                 .padding(.bottom, Spacing.sm)
             ForEach(values.indices, id: \.self) { index in
                 ValueRow(

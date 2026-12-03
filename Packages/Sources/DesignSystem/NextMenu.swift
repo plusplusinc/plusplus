@@ -81,8 +81,8 @@ public struct NextMenu: View {
         .font(.ppRowDetail)
         .foregroundStyle(.pp(color(of: next)))
         .padding(.horizontal, Spacing.md - Spacing.xs)
-        // As tall as a small capsule elsewhere (`Capsules`): a step slimmer than a filter's,
-        // which read heavy beside the equipment's small labels.
+        // A step slimmer than a filter's capsule, which read heavy beside the equipment's small
+        // labels.
         .padding(.vertical, Spacing.xs + Spacing.xxs)
         .background(Color.pp(.pill), in: .capsule)
     }

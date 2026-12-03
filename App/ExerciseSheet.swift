@@ -61,7 +61,7 @@ struct ExerciseSheet<Customize: View>: View {
                     VStack(alignment: .leading, spacing: Spacing.sm) {
                         let equipment = [item.exercise].equipment
                         if !equipment.isEmpty {
-                            Capsules(equipment.map(\.name))
+                            Tags(equipment.map(\.name))
                                 .padding(.bottom, Spacing.sm)
                         }
                         ForEach(parts, id: \.self) { part in
