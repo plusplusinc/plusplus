@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// Short labels, each in a tight rounded rectangle, wrapping onto as many lines as they need:
-/// what a workout needs, under its name on the workout screen. Square-cornered, on a fill a
-/// step quieter than a button's, not capsules, so beside a capsule that is a button they read
-/// as labels; their words white, as the button's (decided 2026-12-03).
+/// what a workout needs, under its name on the workout screen. Square-cornered, not
+/// capsules, so beside a capsule that is a button they read as labels; their fill and their
+/// white words are the button's (`pill`; `surface` read too dark, decided 2026-12-03).
 /// With `endsTrailing`, each line ends at the trailing edge. Its first text baseline is its
 /// first label's, so words beside it sit level with its first line. A new label pops in as the
 /// others make room; with Reduce Motion, it fades. VoiceOver reads them as one element, the labels
@@ -55,7 +55,7 @@ struct TagLabel: View {
             .lineLimit(1)
             .padding(.horizontal, Spacing.xs + Spacing.xxs)
             .padding(.vertical, Spacing.xxs)
-            .background(Color.pp(.surface), in: .rect(cornerRadius: Radius.tag))
+            .background(Color.pp(.pill), in: .rect(cornerRadius: Radius.tag))
     }
 }
 
