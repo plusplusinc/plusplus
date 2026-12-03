@@ -51,21 +51,42 @@ extension WorkoutScreen {
             let line = isNextLineAway ? keptNextLine.line : workedOutNextLine
             let isInRoutine = session.weekPlan.order.contains(workout.id)
             let isShown = phase == .idle && line != nil
-            // Through Start's press it stays, and fades as the first exercise grows: fading at
-            // the press, the grow read as waiting for it (Dave, 2026-12-03).
-            let isDrawn = isShown || (phase == .starting(.pressed) && line != nil)
-            NextMenu(
-                line?.next ?? .notScheduled,
-                spoken: line?.spoken ?? "",
-                item: isInRoutine ? .viewRoutine : .addToRoutine,
-            ) { goToRoutine(adding: !isInRoutine) }
+            // Drawn through Start's beats and End's, when the list has it out of sight or is
+            // bringing it back; only at rest does it take a tap.
+            let isDrawn = !isNextLineAway && line != nil
+            ZStack(alignment: .leading) {
+                NextMenu(
+                    line?.next ?? .notScheduled,
+                    spoken: line?.spoken ?? "",
+                    item: isInRoutine ? .viewRoutine : .addToRoutine,
+                ) {
+                    if isInRoutine {
+                        goToRoutine()
+                    } else {
+                        addToRoutine()
+                    }
+                }
                 .opacity(isDrawn ? 1 : 0)
-                .animation(.fade, value: isDrawn)
                 .allowsHitTesting(isShown)
                 .accessibilityHidden(!isShown)
                 .accessibilityIdentifier("workout.next")
-                .transition(.opacity)
+                (isNextLineAway ? live?.sets : nil).map(setsDone)
+            }
+            .animation(.fade, value: isDrawn)
+            .transition(.opacity)
         }
+    }
+
+    /// While a workout runs, in the day's place: how far along it is, "2 of 9 sets", in plain
+    /// words, since the menu has nowhere to go mid-workout and its place left empty read as
+    /// something missing (Dave, 2026-12-03).
+    private func setsDone(_ sets: (done: Int, total: Int)) -> some View {
+        let words = "\(sets.done) of \(sets.total) \(sets.total == 1 ? "set" : "sets")"
+        return Text(AttributedString.monoNumbers(words, font: .ppRowDetailNumber))
+            .font(.ppRowDetail)
+            .foregroundStyle(.pp(.textSecondary))
+            .lineLimit(1)
+            .accessibilityIdentifier("workout.setsDone")
     }
 
     /// Whether a workout runs, past Start's beats and short of End's: the line faded out as Start
@@ -91,18 +112,31 @@ extension WorkoutScreen {
     /// shows. With VoiceOver it goes straight there, as the drawer's other ways do. On a workout
     /// pushed onto Routine, Routine is under it: back returns there, an added row entering once
     /// the pop has slid Routine in (`AppSession.popToWeek(adding:)`).
-    private func goToRoutine(adding: Bool) {
+    private func goToRoutine() {
         guard session.screen != .weekWorkout else {
-            session.popToWeek(adding: adding)
+            session.popToWeek(adding: false)
             return
-        }
-        if adding {
-            session.addToWeek(workout.id, arrivesOnShow: true)
         }
         if voiceOver {
             session.showWeek()
         } else {
             session.showThroughDrawer(.week, after: Self.menuGone, reduceMotion: reduceMotion)
+        }
+    }
+
+    /// Add to routine, staying on the workout (Dave, 2026-12-03): a light impact at the tap,
+    /// and once the menu has folded away (`menuGone`) the workout goes last in the order
+    /// (`AppSession.addToWeek(_:)`) and the button's words roll from "Not scheduled" to the day
+    /// it now comes up, its capsule resizing with them, which says it took. Its menu then
+    /// offers View routine.
+    private func addToRoutine() {
+        routineAdds += 1
+        let id = workout.id
+        Task {
+            try? await Task.sleep(for: Self.menuGone, tolerance: .zero)
+            withAnimation(reduceMotion ? .fade : .roll) {
+                session.addToWeek(id)
+            }
         }
     }
 

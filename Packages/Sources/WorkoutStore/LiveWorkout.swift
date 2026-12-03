@@ -30,6 +30,16 @@ public struct LiveWorkout: Equatable, Sendable {
         !workout.exercises.isEmpty && currentSet == nil
     }
 
+    /// How many of the workout's sets are done, out of all it plans, a set counting once every
+    /// side of it is: the workout screen's "2 of 9 sets".
+    public var sets: (done: Int, total: Int) {
+        workout.exercises.reduce(into: (done: 0, total: 0)) { sum, row in
+            let progress = workout.progress(of: row.id, logged: workoutSession.sets)
+            sum.done += progress.done
+            sum.total += progress.total
+        }
+    }
+
     /// The rows with every set logged, whose nodes show them done. Never a row with none
     /// planned.
     public var finishedRows: Set<WorkoutExercise.ID> {

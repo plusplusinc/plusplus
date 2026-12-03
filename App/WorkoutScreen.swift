@@ -130,6 +130,7 @@ struct WorkoutScreen: View {
     @State var sequence = SequenceTask()
     @State var rowFrames = RowFrames()
     @State var keptNextLine = KeptNextLine()
+    @State var routineAdds = 0
     @Environment(\.locale) var locale
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) var reduceMotion
@@ -203,6 +204,7 @@ struct WorkoutScreen: View {
         .finishing(self)
         .sensoryFeedback(.reached, trigger: landings)
         .sensoryFeedback(.made, trigger: setLogs)
+        .sensoryFeedback(.rowPlaced, trigger: routineAdds)
         .sensoryFeedback(.ended, trigger: restEnds)
         .sensoryFeedback(.sideLogged, trigger: sideLogs)
         .sensoryFeedback(.made, trigger: isStarting) { !$0 && $1 }

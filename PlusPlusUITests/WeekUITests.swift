@@ -100,8 +100,8 @@ final nonisolated class WeekUITests: XCTestCase {
         XCTAssertEqual(shuffle.value as? String, "1", "Shuffle wasn't kept")
     }
 
-    /// Thursday, with Pull done on Wednesday's rest day: launch opens Legs, up today; Start
-    /// fades its line.
+    /// Thursday, with Pull done on Wednesday's rest day: launch opens Legs, up today; once
+    /// started, its line gives way to the sets done.
     @MainActor
     func testLaunchOnTime() {
         let app = launch(on: "2026-11-26", done: "Push@2026-11-23,Pull@2026-11-25")
@@ -111,11 +111,15 @@ final nonisolated class WeekUITests: XCTestCase {
         XCTAssertEqual(line.label, "Up today")
         app.buttons["Start"].tap()
         XCTAssertTrue(line.disappears(within: 3), "The line stayed through Start")
+        let sets = app.staticTexts["workout.setsDone"]
+        XCTAssertTrue(sets.exists, "No sets done in the line's place")
+        XCTAssertTrue(sets.label.hasPrefix("0 of "), "The sets done read \(sets.label)")
     }
 
     /// The line's menu, the system's, reached only in the running app: on Core, saved last and
-    /// in no routine, "Not scheduled" offers Add to routine, which lands on Routine with Core
-    /// last; on Legs, opened from Workouts and up today, it offers View routine, which lands on
+    /// in no routine, "Not scheduled" offers Add to routine, which stays on Core, its line
+    /// turning to the day it now comes up, with Core last on Routine; on Legs, opened from Workouts
+    /// and up today, it offers View routine, which lands on
     /// Routine by way of the drawer. Where the add goes and what Routine takes is
     /// `AppSessionWeekTests`'.
     @MainActor
@@ -129,11 +133,15 @@ final nonisolated class WeekUITests: XCTestCase {
         let line = app.buttons["workout.next"]
         XCTAssertTrue(line.appears(), "No line under Core")
         XCTAssertEqual(line.label, "Not scheduled")
-        XCTContext.runActivity(named: "Add to routine puts Core last and shows Routine") { _ in
+        XCTContext.runActivity(named: "Add to routine puts Core last and stays on Core") { _ in
             line.tap()
             let add = app.buttons["Add to routine"]
             XCTAssertTrue(add.appears(), "The line opened no Add to routine")
             add.tap()
+            // Legs is up today, Thursday; Push, Pull, then Core follow on the training days.
+            XCTAssertNotEqual(line.label(becoming: "Up Monday"), "Not scheduled")
+            XCTAssertEqual(app.workoutTitle.value as? String, "Core", "The add left Core")
+            app.openDrawer(andTap: "Routine")
             XCTAssertTrue(app.buttons["4, Core"].appears(within: 5), "Core isn't last on Routine")
         }
         XCTContext.runActivity(named: "View routine on Legs shows Routine") { _ in

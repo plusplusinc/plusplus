@@ -10,7 +10,9 @@ extension WeekScreen {
         arriving = id
         session.addToWeek(id)
         isAdding = false
-        enterArriving(added: added, waitingFor: Self.sheetGone)
+        // The light impact at the tap, not as the row lands (Dave, 2026-12-03).
+        landings += 1
+        enterArriving(added: added, waitingFor: Self.sheetGone, landsWithImpact: false)
     }
 
     /// From a tap in Add workout to its sheet having left the screen, when an added row enters:
@@ -43,7 +45,11 @@ extension WeekScreen {
     /// path leaves a row waiting. One no longer in the order, a created workout left empty, has
     /// nothing to enter. With Reduce Motion the list jumps, the place is there at once, nothing
     /// below it sliding, the card growing at once too, and the row fades in (`ReorderStack`).
-    func enterArriving(added: ContinuousClock.Instant, waitingFor covered: Duration) {
+    func enterArriving(
+        added: ContinuousClock.Instant,
+        waitingFor covered: Duration,
+        landsWithImpact: Bool = true,
+    ) {
         guard let id = arriving else { return }
         guard session.weekPlan.order.contains(id) else {
             arriving = nil
@@ -67,6 +73,7 @@ extension WeekScreen {
             // With Reduce Motion the room is there at once, the card and what is below it with
             // it; only the row fades in (`ReorderStack`).
             withAnimation(reduceMotion ? nil : .scroll) { arriving = nil }
+            guard landsWithImpact else { return }
             try? await Task.sleep(for: .seconds(Motion.scroll), tolerance: .zero)
             landings += 1
         }

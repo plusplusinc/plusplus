@@ -70,21 +70,7 @@ public struct NextMenu: View {
 
     /// The capsule drawn, without its touch room.
     static func capsule(_ next: WorkoutRow.Next) -> some View {
-        HStack(spacing: Spacing.xs) {
-            // One `Text` whose words change, so a new line replaces the old in place.
-            Text(next.words)
-            Image(systemName: "chevron.down")
-                .imageScale(.small)
-                .fontWeight(.semibold)
-                .accessibilityHidden(true)
-        }
-        .font(.ppRowDetail)
-        .foregroundStyle(.pp(color(of: next)))
-        .padding(.horizontal, Spacing.md - Spacing.xs)
-        // A step slimmer than a filter's capsule, which read heavy beside the equipment's small
-        // labels.
-        .padding(.vertical, Spacing.xs + Spacing.xxs)
-        .background(Color.pp(.pill), in: .capsule)
+        NextCapsule(next: next)
     }
 
     public var body: some View {
@@ -101,6 +87,39 @@ public struct NextMenu: View {
         .padding(Self.touchOutset.negated)
         // A menu reads as a pop-up button, which says it opens one.
         .accessibilityLabel(spoken)
+    }
+}
+
+/// The menu's capsule: its words and a chevron. New words roll in whole as a row's day line
+/// does (`rollsWords(on:)`), inside the capsule, which resizes to them on the same beat: what
+/// shows that Add to routine took. With Reduce Motion they crossfade.
+private struct NextCapsule: View {
+    let next: WorkoutRow.Next
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: Spacing.xs) {
+            ZStack {
+                Text(next.words)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .rollsWords(on: next, reduceMotion: reduceMotion)
+            }
+            Image(systemName: "chevron.down")
+                .imageScale(.small)
+                .fontWeight(.semibold)
+                .accessibilityHidden(true)
+        }
+        .font(.ppRowDetail)
+        .foregroundStyle(.pp(NextMenu.color(of: next)))
+        .padding(.horizontal, Spacing.md - Spacing.xs)
+        // A step slimmer than a filter's capsule, which read heavy beside the equipment's small
+        // labels.
+        .padding(.vertical, Spacing.xs + Spacing.xxs)
+        .background(Color.pp(.pill))
+        // The going words leave inside the capsule, never over what is around it.
+        .clipShape(.capsule)
+        .animation(reduceMotion ? .fade : .roll, value: next)
     }
 }
 
