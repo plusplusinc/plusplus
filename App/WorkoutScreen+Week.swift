@@ -72,8 +72,10 @@ extension WorkoutScreen {
 
     /// From a menu item's tap to the menu having folded back into the line, before the drawer
     /// opens: opened at once, the drawer slid the screen out while the menu's glass still
-    /// faded over the equipment.
-    static let menuGone: Duration = .seconds(Motion.tapChange)
+    /// faded over the equipment. Measured on the simulator, the fold has made 95% of its change
+    /// 0.11 s after the tap; a faint trace of its glass lingers to about 0.5 s, under the
+    /// drawer's slide.
+    static let menuGone: Duration = .milliseconds(250)
 }
 
 /// The workout screen's line under the name as last worked out, read, not observed, so keeping
