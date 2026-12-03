@@ -48,8 +48,9 @@ nonisolated extension Animation {
     /// Reduce Motion, the list jumps.
     public static let scroll = Animation.snappy(duration: Motion.scroll)
 
-    /// A text's changing characters turning, as a counter does (`rollsCharacters(on:)`): the
-    /// set's number, a rest's seconds, a Routine row's day. Under a second, so one second's
+    /// A text turning to a new reading, as a counter does: a number's changing characters
+    /// (`rollsCharacters(on:)`), as the set's number and a rest's seconds, and words whole
+    /// (`rollsWords(on:)`), as a Routine row's day. Under a second, so one second's
     /// roll ends before the next starts. With Reduce Motion, a crossfade on `.fade`.
     public static let roll = Animation.snappy(duration: Motion.roll)
 
