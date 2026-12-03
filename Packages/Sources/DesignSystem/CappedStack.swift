@@ -85,8 +85,10 @@ extension View {
     }
 }
 
-#Preview {
-    CappedStack(height: 400, minimum: 90) {
+/// A column 400 tall whose middle, 20 rows in a scroll view, is capped unless what the rest
+/// leaves it is under `minimum`.
+private func previewColumn(minimum: CGFloat) -> some View {
+    CappedStack(height: 400, minimum: minimum) {
         Text("Above").padding()
         ScrollView {
             VStack(spacing: Spacing.md) {
@@ -99,4 +101,12 @@ extension View {
         Text("Below").padding()
     }
     .background(Color.pp(.background))
+}
+
+#Preview("Capped") {
+    previewColumn(minimum: 90)
+}
+
+#Preview("Too little left, not capped") {
+    ScrollView { previewColumn(minimum: 350) }
 }

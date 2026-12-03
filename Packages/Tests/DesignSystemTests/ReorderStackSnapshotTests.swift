@@ -8,7 +8,9 @@ import Testing
 /// Routine's rows in a `ReorderStack`, from plain values: at rest, one with more exercises than
 /// two lines hold, which ends "+N", the one up, its line led green, one short, and one waiting,
 /// led gray, on Routine's card; the last held over the second's place, its card raised as a
-/// rail's is; and the second waiting to enter, its place shut. The
+/// rail's is; the second waiting to enter, its place shut, and, by itself (`PlainArrival`),
+/// waiting and entered; and a rearrangement as it starts and halfway (`RearrangeLift`,
+/// `LeavingLines`). The
 /// hold, the finger, and the haptics are the phone's; where the gap opens is `RailDragTests`'.
 @Suite("Reorder stack, drawn")
 struct ReorderStackSnapshotTests {
@@ -38,29 +40,35 @@ struct ReorderStackSnapshotTests {
         ),
     ]
 
+    private func row(_ item: Item) -> OrderRow {
+        OrderRow(
+            place: item.id,
+            title: item.title,
+            next: item.next,
+            shape: WorkoutRow.Shape(
+                length: item.length,
+                kind: "Strength",
+                equipment: Array(item.exercises.prefix(2)),
+                segments: [("Chest", 0.6), ("Back", 0.4)],
+                fill: 0.8,
+            ),
+        )
+    }
+
+    private func card(_ rows: some View, title: String = "Workouts") -> some View {
+        Card(title) { rows }
+            .padding(Spacing.md)
+            .background(Color.pp(.background))
+    }
+
     private func stack(
         drag: RailDragState<Int>? = nil,
         offset: CGFloat = 0,
         arriving: Int? = nil,
     ) -> some View {
-        Card("Workouts") {
-            ReorderStack(Self.items, drag: drag, cardOffset: offset, arriving: arriving) { item in
-                OrderRow(
-                    place: item.id,
-                    title: item.title,
-                    next: item.next,
-                    shape: WorkoutRow.Shape(
-                        length: item.length,
-                        kind: "Strength",
-                        equipment: Array(item.exercises.prefix(2)),
-                        segments: [("Chest", 0.6), ("Back", 0.4)],
-                        fill: 0.8,
-                    ),
-                )
-            }
-        }
-        .padding(Spacing.md)
-        .background(Color.pp(.background))
+        card(ReorderStack(Self.items, drag: drag, cardOffset: offset, arriving: arriving) {
+            row($0)
+        })
     }
 
     @Test("Rows long, up, short, and waiting, at rest")
@@ -77,6 +85,48 @@ struct ReorderStackSnapshotTests {
     @Test("A row waiting to enter takes no room and draws nothing")
     func arriving() {
         assertThemedSnapshots(of: stack(arriving: 2), width: 390)
+    }
+
+    /// The rows on their way from the order 1, 2, 3, 4 to 2, 4, 1, 3, `progress` of the way.
+    private func rearranging(at progress: CGFloat) -> some View {
+        let byID = Dictionary(uniqueKeysWithValues: Self.items.map { ($0.id, $0) })
+        return card(ReorderStack(
+            [2, 4, 1, 3].compactMap { byID[$0] },
+            rearrangingFrom: [1, 2, 3, 4],
+            progress: progress,
+        ) { row($0) })
+    }
+
+    // The rearrangement's places follow the rows' heights; the largest size adds only taller
+    // rows.
+
+    @Test("As a rearrangement starts, the rows flat and their lines off, the lines where they were")
+    func rearrangeStarts() {
+        assertThemedSnapshots(of: rearranging(at: 0), width: 390, atLargestSize: false)
+    }
+
+    @Test("Halfway through a rearrangement, the moving rows on their cards, one over another")
+    func rearrangeHalfway() {
+        assertThemedSnapshots(of: rearranging(at: 0.5), width: 390, atLargestSize: false)
+    }
+
+    @Test("A row waiting to enter (`PlainArrival`), and the same row entered")
+    func plainArrival() {
+        let rows = { (isArriving: Bool) in
+            VStack(spacing: 0) {
+                ForEach(Self.items.prefix(3)) { item in
+                    row(item).modifier(PlainArrival(isArriving: isArriving && item.id == 2))
+                }
+            }
+        }
+        assertThemedSnapshots(
+            of: VStack(spacing: 0) {
+                card(rows(true), title: "Waiting")
+                card(rows(false), title: "Entered")
+            },
+            width: 390,
+            atLargestSize: false,
+        )
     }
 }
 

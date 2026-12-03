@@ -14,6 +14,9 @@ struct RearrangeLift: ViewModifier, Animatable {
     var top: CGFloat
     let start: CGFloat
     let rest: CGFloat
+    /// Drawn at a moment of the move (`ReorderStack`'s), where the row is laid out at `rest`:
+    /// shifted to `top`, where the move has it.
+    var isMoment = false
 
     nonisolated var animatableData: CGFloat {
         get { top }
@@ -35,6 +38,7 @@ struct RearrangeLift: ViewModifier, Animatable {
                     .padding(.horizontal, -Spacing.sm)
                     .opacity(lift > 0 ? 1 : 0)
             }
+            .offset(y: isMoment ? top - rest : 0)
             .zIndex(lift > 0 ? 1 : 0)
     }
 }
@@ -70,10 +74,15 @@ struct PlainArrival: ViewModifier {
 /// rows, their own lines away, start to move.
 struct LeavingLines: View {
     let bottoms: [CGFloat]
-    @State private var shown = 1.0
+    let isStill: Bool
+    @State private var shown: Double
 
-    init(at bottoms: [CGFloat]) {
+    /// The lines, fading as they appear; `shown`, drawn still at that strength, as a moment of
+    /// the move is.
+    init(at bottoms: [CGFloat], shown: Double? = nil) {
         self.bottoms = bottoms
+        isStill = shown != nil
+        _shown = State(initialValue: shown ?? 1)
     }
 
     var body: some View {
@@ -86,7 +95,9 @@ struct LeavingLines: View {
         .opacity(shown)
         .allowsHitTesting(false)
         .onAppear {
-            withAnimation(.quickChange) { shown = 0 }
+            if !isStill {
+                withAnimation(.quickChange) { shown = 0 }
+            }
         }
     }
 }
@@ -107,4 +118,47 @@ extension EnvironmentValues {
 /// redraws nothing.
 final nonisolated class SettledTops<ID: Hashable> {
     var byID: [ID: CGFloat] = [:]
+}
+
+private struct PreviewItem: Identifiable {
+    let id: Int
+    let title: String
+
+    static let all = ["Push", "Pull", "Legs", "Core"].enumerated().map {
+        Self(id: $0.offset + 1, title: $0.element)
+    }
+}
+
+#Preview("Halfway through a rearrangement") {
+    let byID = Dictionary(uniqueKeysWithValues: PreviewItem.all.map { ($0.id, $0) })
+    Card("Workouts") {
+        ReorderStack(
+            [2, 4, 1, 3].compactMap { byID[$0] },
+            rearrangingFrom: [1, 2, 3, 4],
+            progress: 0.5,
+        ) {
+            OrderRow(place: $0.id, title: $0.title)
+        }
+    }
+    .padding(Spacing.md)
+    .frame(maxHeight: .infinity, alignment: .top)
+    .background(Color.pp(.background))
+}
+
+#Preview("A row waiting to enter, and entered") {
+    VStack(spacing: Spacing.md) {
+        ForEach([true, false], id: \.self) { isArriving in
+            Card(isArriving ? "Waiting" : "Entered") {
+                VStack(spacing: 0) {
+                    ForEach(PreviewItem.all.prefix(3)) { item in
+                        OrderRow(place: item.id, title: item.title)
+                            .modifier(PlainArrival(isArriving: isArriving && item.id == 2))
+                    }
+                }
+            }
+        }
+    }
+    .padding(Spacing.md)
+    .frame(maxHeight: .infinity, alignment: .top)
+    .background(Color.pp(.background))
 }

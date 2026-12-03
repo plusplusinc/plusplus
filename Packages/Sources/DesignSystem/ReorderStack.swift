@@ -45,6 +45,9 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
     let arriving: RowID?
     /// Drawn at a moment of a drag: how far below its gap the card is, already risen.
     let momentOffset: CGFloat?
+    /// Drawn at a moment of a rearrangement: the order the rows leave, and how far along their
+    /// ways to `data`'s order they are, from 0 to 1.
+    let rearrangedFrom: (order: [RowID], progress: CGFloat)?
 
     @State private var drag: RailDragState<RowID>?
     /// The card's top, in the stack's space: its own state, so the finger moves it with no
@@ -86,27 +89,6 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
         )
     }
 
-    /// Rows at a moment of a drag, so a preview or a snapshot can draw it.
-    init(
-        _ data: Data,
-        drag: RailDragState<RowID>?,
-        cardOffset: CGFloat = 0,
-        isMovable: Bool = true,
-        isRearranging: Bool = false,
-        arriving: RowID? = nil,
-        onMove: @escaping ([RowID]) -> Void = { _ in },
-        @ViewBuilder row: @escaping (Data.Element) -> Row,
-    ) {
-        self.data = data
-        self.isMovable = isMovable
-        self.isRearranging = isRearranging
-        self.arriving = arriving
-        self.onMove = onMove
-        self.row = row
-        _drag = State(initialValue: drag)
-        momentOffset = drag == nil ? nil : cardOffset
-    }
-
     public var body: some View {
         let cardY = drag.map { drag in
             momentOffset.map { gapTop(lifting: drag.lifted, at: drag.slot) + $0 } ?? cardTop
@@ -114,6 +96,7 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
         let rows = shownRows
         // Only a rearrangement reads them, and none starts while a row is held.
         let tops = drag == nil ? tops(of: rows) : [:]
+        let starts = startTops
         RailStack {
             ForEach(rows) { item in
                 let isArriving = item.id == arriving
@@ -143,11 +126,14 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
                             transaction.animation = nil
                         }
                     } body: {
+                        let rest = tops[item.id] ?? 0
+                        let start = starts[item.id] ?? rest
                         $0.modifier(RearrangeLift(
                             isOn: isRearranging,
-                            top: tops[item.id] ?? 0,
-                            start: settledTops.byID[item.id] ?? tops[item.id] ?? 0,
-                            rest: tops[item.id] ?? 0,
+                            top: start + (rest - start) * (rearrangedFrom?.progress ?? 1),
+                            start: start,
+                            rest: rest,
+                            isMoment: rearrangedFrom != nil,
                         ))
                     }
                     .liftable(
@@ -162,8 +148,13 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
         .environment(\.isRearranging, isRearranging)
         .overlay(alignment: .top) {
             if isRearranging {
-                LeavingLines(at: settledLines(of: rows))
-                    .transition(.identity)
+                // Drawn at a moment, there only at the start: they fade on `.quickChange`, under
+                // a third of the move's `.rearrange`.
+                LeavingLines(
+                    at: settledLines(of: rows, from: starts),
+                    shown: rearrangedFrom.map { $0.progress > 0 ? 0 : 1 },
+                )
+                .transition(.identity)
             }
         }
         .overlay(alignment: .top) {
@@ -196,25 +187,37 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
     /// worked out while a row is held, the drop's rows recorded once it has settled.
     private func tops(of rows: [Data.Element]) -> [RowID: CGFloat] {
         _ = resized
-        var tops: [RowID: CGFloat] = [:]
-        var top: CGFloat = 0
-        for item in rows {
-            tops[item.id] = top
-            if item.id != arriving {
-                top += heights.byID[item.id] ?? 0
-            }
-        }
+        let tops = tops(inOrder: rows.map(\.id))
         if !isRearranging {
             settledTops.byID = tops
         }
         return tops
     }
 
-    /// Where the lines between the rows were before a rearrangement: under each row's place as
-    /// last laid out at rest, but the last.
-    private func settledLines(of rows: [Data.Element]) -> [CGFloat] {
+    /// Each row's top with the rows in the order `ids`, at their measured heights.
+    private func tops(inOrder ids: [RowID]) -> [RowID: CGFloat] {
+        var tops: [RowID: CGFloat] = [:]
+        var top: CGFloat = 0
+        for id in ids {
+            tops[id] = top
+            if id != arriving {
+                top += heights.byID[id] ?? 0
+            }
+        }
+        return tops
+    }
+
+    /// Where a rearrangement's rows start from: their tops as last laid out at rest, or, drawn at
+    /// a moment of one, in the order they leave.
+    private var startTops: [RowID: CGFloat] {
+        rearrangedFrom.map { tops(inOrder: $0.order) } ?? settledTops.byID
+    }
+
+    /// Where the lines between the rows were before a rearrangement: under each row's place
+    /// where it started (`starts`), but the last.
+    private func settledLines(of rows: [Data.Element], from starts: [RowID: CGFloat]) -> [CGFloat] {
         let bottoms = rows.compactMap { item in
-            settledTops.byID[item.id].map { $0 + (heights.byID[item.id] ?? 0) }
+            starts[item.id].map { $0 + (heights.byID[item.id] ?? 0) }
         }
         return Array(bottoms.sorted().dropLast())
     }
@@ -329,56 +332,45 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
     }
 }
 
-/// A `ReorderStack`'s held card behind its row: a rail's raised fill (`surfaceRaised`) with its
-/// soft shadow, reaching `Spacing.sm` past both of the row's ends, so what sits at the row's
-/// edges, a grip and a chevron, has that much room inside it at each end. In a `Card`,
-/// whose rows are inset `Spacing.md`, it sits `Spacing.sm` inside the card's edges, and its
-/// corners, `Radius.key`, are concentric with the card's (`Radius.card`). It rises as it appears
-/// and, let go, fades only once nearly over its gap, as a rail's card does.
-private struct PlainCardLook: ViewModifier {
-    let isReleased: Bool
-    let top: CGFloat
-    @State private var hasRisen: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    init(isReleased: Bool, hasRisen: Bool, top: CGFloat) {
-        self.isReleased = isReleased
-        self.top = top
-        _hasRisen = State(initialValue: hasRisen)
+extension ReorderStack {
+    /// Rows at a moment of a drag, so a preview or a snapshot can draw it.
+    init(
+        _ data: Data,
+        drag: RailDragState<RowID>?,
+        cardOffset: CGFloat = 0,
+        isMovable: Bool = true,
+        isRearranging: Bool = false,
+        arriving: RowID? = nil,
+        onMove: @escaping ([RowID]) -> Void = { _ in },
+        @ViewBuilder row: @escaping (Data.Element) -> Row,
+    ) {
+        self.data = data
+        self.isMovable = isMovable
+        self.isRearranging = isRearranging
+        self.arriving = arriving
+        self.onMove = onMove
+        self.row = row
+        _drag = State(initialValue: drag)
+        momentOffset = drag == nil ? nil : cardOffset
+        rearrangedFrom = nil
     }
 
-    func body(content: Content) -> some View {
-        content
-            .background {
-                PlainLiftedCard(
-                    lifted: hasRisen && !isReleased ? 1 : 0,
-                    top: top,
-                    rest: isReleased ? top : nil,
-                )
-                .padding(.horizontal, -Spacing.sm)
-            }
-            .onAppear {
-                withAnimation(reduceMotion ? nil : .nudge) { hasRisen = true }
-            }
-    }
-}
-
-/// The plain card's raised fill (`surfaceRaised`) and soft shadow, animating its rise and its
-/// top, from which it fades as it settles (`RailDrag.cardOpacity`).
-private struct PlainLiftedCard: View, Animatable {
-    var lifted: Double
-    var top: CGFloat
-    let rest: CGFloat?
-
-    var animatableData: AnimatablePair<Double, CGFloat> {
-        get { AnimatablePair(lifted, top) }
-        set { (lifted, top) = (newValue.first, newValue.second) }
-    }
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
-            .fill(.pp(.surfaceRaised))
-            .shadow(color: .pp(.shadow), radius: RailDrag.liftedShadow)
-            .opacity(RailDrag.cardOpacity(lifted: lifted, top: top, rest: rest))
+    /// Rows at a moment of a rearrangement from the order `earlier`, `progress` of the way to
+    /// `data`'s, so a preview or a snapshot can draw it.
+    init(
+        _ data: Data,
+        rearrangingFrom earlier: [RowID],
+        progress: CGFloat,
+        @ViewBuilder row: @escaping (Data.Element) -> Row,
+    ) {
+        self.data = data
+        isMovable = false
+        isRearranging = true
+        arriving = nil
+        onMove = { _ in }
+        self.row = row
+        _drag = State(initialValue: nil)
+        momentOffset = nil
+        rearrangedFrom = (earlier, progress)
     }
 }
