@@ -34,14 +34,12 @@ extension View {
         number: Double? = nil,
         reduceMotion: Bool,
     ) -> some View {
-        contentTransition(
-            reduceMotion ? .opacity : number.map { .numericText(value: $0) } ?? .numericText(),
-        )
-        .transaction(value: reading) {
-            if $0.animation != nil {
-                $0.animation = reduceMotion ? .fade : .roll
+        contentTransition(ValueText.transition(rolling: number, reduceMotion: reduceMotion))
+            .transaction(value: reading) {
+                if $0.animation != nil {
+                    $0.animation = reduceMotion ? .fade : .roll
+                }
             }
-        }
     }
 }
 

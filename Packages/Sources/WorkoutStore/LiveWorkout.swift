@@ -30,14 +30,11 @@ public struct LiveWorkout: Equatable, Sendable {
         !workout.exercises.isEmpty && currentSet == nil
     }
 
-    /// How many of the workout's sets are done, out of all it plans, a set counting once every
-    /// side of it is: the workout screen's "2 of 9 sets".
-    public var sets: (done: Int, total: Int) {
-        workout.exercises.reduce(into: (done: 0, total: 0)) { sum, row in
-            let progress = workout.progress(of: row.id, logged: workoutSession.sets)
-            sum.done += progress.done
-            sum.total += progress.total
-        }
+    /// How many sets are logged, out of all the workout plans, a side counting as one, in the
+    /// one wording the Watch's time page and the workout screen share: "2 of 9 sets".
+    public func setsText(locale: Locale = .current) -> String {
+        let total = counted(workout.setOrder.count, "set", "sets", locale: locale)
+        return "\(workoutSession.sets.count.localized(locale)) of \(total)"
     }
 
     /// The rows with every set logged, whose nodes show them done. Never a row with none

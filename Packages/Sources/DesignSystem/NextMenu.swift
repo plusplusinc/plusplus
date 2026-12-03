@@ -1,7 +1,8 @@
 #if os(iOS)
 import SwiftUI
 
-/// The workout screen's button under the workout's name and equipment: when it comes up next,
+/// The workout screen's button under the workout's name, its equipment beside it: when it comes up
+/// next,
 /// in the words Routine's and Workouts' rows give it (`WorkoutRow.Next`): "Today" in
 /// green and "Done today" in purple, as theirs, a day and "Not scheduled" in white
 /// (`color(of:)`), on a capsule

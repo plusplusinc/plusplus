@@ -42,14 +42,15 @@ import WorkoutStore
 /// workout stays in Workouts: tapped, the row fades out quickly and the rows below close the gap
 /// on `.snappy`, as a Workouts row's delete does. "Add workout", always there, opens its sheet
 /// (`AddWorkoutSheet`), the saved workouts not in the order: a tap adds one to the end and closes
-/// the sheet, and its row enters plainly (`enterArriving(added:waitingFor:)`): it takes its place
-/// unseen as the sheet starts down, the list scrolls to its end at once if that is out of
-/// sight, above the going sheet, then, once the scroll has landed or, with none, once the sheet
-/// has uncovered its place, its place opens as it fades in, in one move on `.railChange`, the
-/// whole row ending in sight, and it lands with a light impact (`ReorderStack`'s `arriving`).
-/// Its "Create workout" adds a new workout to the end and pushes it to be built
-/// (`startNewInWeek()`); built and brought back, its row enters the same way once the pop has
-/// slid Routine in. Under it, the order: the system's switch, "Shuffle" (`WeekPlan.Ordering`),
+/// the sheet, with a light impact at the tap, and its row enters plainly
+/// (`enterArriving(added:waitingFor:landsWithImpact:)`): it takes its place unseen as the sheet
+/// starts down, the list scrolls the least that shows that place if it is out of sight, above
+/// the going sheet, then, once the scroll has landed and the sheet has uncovered its place, its
+/// place opens as it fades in, in one move on `.scroll`, the whole row ending in sight
+/// (`ReorderStack`'s `arriving`). Its "Create workout" adds a new workout to the end and pushes
+/// it to be built (`startNewInWeek()`); built and brought back, its row enters the same way
+/// once the pop has slid Routine in, the light impact as it lands. Under it, the order: the
+/// system's switch, "Shuffle" (`WeekPlan.Ordering`),
 /// off until turned on (`OrderingSwitch`).
 struct WeekScreen: View {
     @Bindable var session: AppSession
@@ -70,7 +71,8 @@ struct WeekScreen: View {
     @State var isArrivalScrollDue = false
     /// When that scroll lands, the entry waiting for it.
     @State var arrivalScrollLands: ContinuousClock.Instant?
-    /// Counts added rows landed, each with a light impact.
+    /// Counts an added row's light impacts: at the tap in Add workout, and as a created
+    /// workout's row lands.
     @State var landings = 0
     /// The list's scroll, inside the Workouts card, and how far it reaches.
     @State var scrollPosition = ScrollPosition()

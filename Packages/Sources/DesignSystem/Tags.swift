@@ -15,6 +15,9 @@ public struct Tags: View {
 
     /// A new tag's pop, with a bounce, as the ones after it slide over.
     private static let popDuration: TimeInterval = 0.4
+    private static let popBounce = 0.15
+    /// How small a new tag starts.
+    private static let popScale = 0.4
 
     public init(_ labels: [String], endsTrailing: Bool = false) {
         self.labels = labels
@@ -25,13 +28,13 @@ public struct Tags: View {
         FlowLayout(spacing: Spacing.xs, endsTrailing: endsTrailing) {
             ForEach(labels, id: \.self) { label in
                 TagLabel(label)
-                    .transition(reduceMotion ? .opacity : .scale(scale: 0.4)
+                    .transition(reduceMotion ? .opacity : .scale(scale: Self.popScale)
                         .combined(with: .opacity))
             }
         }
         // A new piece pops in, and the ones after it slide over to make room.
         .animation(
-            reduceMotion ? .fade : .snappy(duration: Self.popDuration, extraBounce: 0.15),
+            reduceMotion ? .fade : .snappy(duration: Self.popDuration, extraBounce: Self.popBounce),
             value: labels,
         )
         .accessibilityElement(children: .ignore)
@@ -39,9 +42,9 @@ public struct Tags: View {
     }
 }
 
-/// One tag: a short label in white on a tight rounded rectangle, its numbers in SF Mono, as a
-/// row's "+2" for the pieces it has no room to name. On a line, never wrapped.
-struct TagLabel: View {
+/// One tag: a short label in white on a tight rounded rectangle, any number in it in SF Mono.
+/// On a line, never wrapped.
+private struct TagLabel: View {
     let label: String
 
     init(_ label: String) {

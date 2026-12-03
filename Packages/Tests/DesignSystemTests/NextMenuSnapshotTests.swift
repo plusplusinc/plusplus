@@ -22,7 +22,7 @@ struct NextMenuSnapshotTests {
             Text(verbatim: "Don\u{2019}t feel like an old man yet")
                 .font(.ppWorkoutName)
                 .foregroundStyle(.pp(.textPrimary))
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.md) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
                 NextMenu(next, spoken: "", item: item) { }
                     .fixedSize()
                     .layoutPriority(1)

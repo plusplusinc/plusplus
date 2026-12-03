@@ -40,8 +40,9 @@ extension WeekScreen {
     /// has landed and what covered the place (`covered` after `added`) has gone, the place opens
     /// and the row fades in, in one move on `.scroll`, as slow as the list's own scroll
     /// (`.railChange` read too fast, 2026-12-03), the place held in sight as the list
-    /// grows (`keepArrivalInView(on:in:with:)`), so the whole row ends in sight, and a light
-    /// impact as it lands. Each beat waits on a deadline, never an animation's completion, so no
+    /// grows (`keepArrivalInView(on:in:with:)`), so the whole row ends in sight, and, with
+    /// `landsWithImpact`, a light impact as it lands. Each beat waits on a deadline, never an
+    /// animation's completion, so no
     /// path leaves a row waiting. One no longer in the order, a created workout left empty, has
     /// nothing to enter. With Reduce Motion the list jumps, the place is there at once, nothing
     /// below it sliding, the card growing at once too, and the row fades in (`ReorderStack`).

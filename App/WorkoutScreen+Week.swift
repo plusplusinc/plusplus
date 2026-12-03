@@ -41,11 +41,11 @@ extension WorkoutScreen {
     /// today" in purple, "Not scheduled" in white, before any day is chosen too. None on a workout
     /// with no exercise yet, which comes in with its first, as the equipment does, nor while a
     /// routine waits for the log. A tap opens a menu (`NextMenu`): "View routine" for a workout in
-    /// the routine's order, "Add to routine" for one not in it (`goToRoutine(adding:)`). It fades
-    /// as Start's first exercise grows, not at the press, keeping its room so nothing below
-    /// moves, and comes back once the workout ends.
-    /// Between Start's beats and End's it is out of sight, so it isn't worked out: its room holds
-    /// with the words it last had (`keptNextLine`).
+    /// the routine's order (`goToRoutine()`), "Add to routine" for one not in it
+    /// (`addToRoutine()`). It stays through Start's beats, and once the workout runs, with the
+    /// list scrolled past it, the sets done take its place (`setsDone(_:)`) until End's beats
+    /// bring it back, a fade if either is in sight. While it is away it isn't worked out: its
+    /// room holds with the words it last had (`keptNextLine`).
     @ViewBuilder var nextLine: some View {
         if !workout.exercises.isEmpty {
             let line = isNextLineAway ? keptNextLine.line : workedOutNextLine
@@ -70,19 +70,18 @@ extension WorkoutScreen {
                 .allowsHitTesting(isShown)
                 .accessibilityHidden(!isShown)
                 .accessibilityIdentifier("workout.next")
-                (isNextLineAway ? live?.sets : nil).map(setsDone)
+                (isNextLineAway ? live?.setsText(locale: locale) : nil).map(setsDone)
             }
             .animation(.fade, value: isDrawn)
             .transition(.opacity)
         }
     }
 
-    /// While a workout runs, in the day's place: how far along it is, "2 of 9 sets", in plain
-    /// words, since the menu has nowhere to go mid-workout and its place left empty read as
-    /// something missing (Dave, 2026-12-03).
-    private func setsDone(_ sets: (done: Int, total: Int)) -> some View {
-        let words = "\(sets.done) of \(sets.total) \(sets.total == 1 ? "set" : "sets")"
-        return Text(AttributedString.monoNumbers(words, font: .ppRowDetailNumber))
+    /// While a workout runs, in the day's place: how far along it is, "2 of 9 sets"
+    /// (`LiveWorkout.setsText(locale:)`), in plain words, since the menu has nowhere to go
+    /// mid-workout and its place left empty read as something missing (Dave, 2026-12-03).
+    private func setsDone(_ words: String) -> some View {
+        Text(AttributedString.monoNumbers(words, font: .ppRowDetailNumber))
             .font(.ppRowDetail)
             .foregroundStyle(.pp(.textSecondary))
             .lineLimit(1)
