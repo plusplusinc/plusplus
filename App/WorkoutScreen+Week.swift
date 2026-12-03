@@ -2,10 +2,30 @@ import DesignSystem
 import SwiftUI
 
 extension WorkoutScreen {
-    /// Close under the workout's name, what it needs, as a Workouts row writes it, every piece
-    /// named: "Dumbbells, Barbell, Pull-up bar" in gray, wrapping where it must. Plain words,
-    /// not capsules, so the day under it is the one thing there shaped like a button
-    /// (decided 2026-12-03). None on a workout that needs nothing.
+    /// Under the workout's name, one line: when it is next, at the leading edge (`nextLine`),
+    /// and what it needs, at the trailing edge (`equipmentLine`), the equipment's first line
+    /// level with the day's words, as a Workouts row sets its equipment to the right. At the
+    /// accessibility sizes, where the two can't share a line, the equipment goes under the day.
+    @ViewBuilder var nextAndEquipment: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            nextLine
+            equipmentLine
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.md) {
+                nextLine
+                    .fixedSize()
+                    .layoutPriority(1)
+                Spacer(minLength: 0)
+                equipmentLine
+                    .multilineTextAlignment(.trailing)
+            }
+        }
+    }
+
+    /// What the workout needs, as a Workouts row writes it, every piece named: "Dumbbells,
+    /// Barbell, Pull-up bar" in gray, wrapping where it must. Plain words, not capsules, so the
+    /// day beside it is the one thing there shaped like a button (decided 2026-12-03). None on a
+    /// workout that needs nothing.
     @ViewBuilder var equipmentLine: some View {
         let names = workout.exercises.map(\.exercise).equipment.map(\.name)
         if !names.isEmpty {
@@ -14,16 +34,13 @@ extension WorkoutScreen {
                 .foregroundStyle(.pp(.textSecondary))
                 .contentTransition(.opacity)
                 .animation(.fade, value: names)
-                // A step closer to the name than the day is below it: closer still read tight, the
-                // capsule 12 pt under it too (2026-12-03).
-                .padding(.top, -Spacing.xs)
                 .accessibilityIdentifier("workout.equipment")
                 .transition(.opacity)
         }
     }
 
-    /// Under the workout's name and its equipment, in the order a Workouts row gives them: when
-    /// the workout comes up next in the routine, as Routine's and Workouts' rows say it
+    /// Under the workout's name, the equipment beside it (`nextAndEquipment`): when the workout
+    /// comes up next in the routine, as Routine's and Workouts' rows say it
     /// (`WorkoutNext.screenLine(of:)`): "Today" in green, "Thursday", "Next Wednesday", or
     /// "Wednesday, Dec 16" in white, "Done
     /// today" in purple, "Not scheduled" in white, before any day is chosen too. None on a workout

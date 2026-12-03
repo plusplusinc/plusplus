@@ -131,6 +131,7 @@ struct WorkoutScreen: View {
     @State var rowFrames = RowFrames()
     @State var keptNextLine = KeptNextLine()
     @Environment(\.locale) var locale
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) var voiceOver
     static let defaultName = String(localized: "New workout")
@@ -243,8 +244,7 @@ struct WorkoutScreen: View {
                             isTitleUnderBar = !isVisible
                         }
                     }
-                    equipmentLine
-                    nextLine
+                    nextAndEquipment
                     Rail(
                         workout.exercises,
                         links: workout.joinedToNext,
