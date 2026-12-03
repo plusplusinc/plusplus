@@ -11,7 +11,8 @@ extension WorkoutScreen {
             nextLine
             equipmentLine
         } else {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.md) {
+            // The labels come within a small gap of the day before they wrap.
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
                 nextLine
                     .fixedSize()
                     .layoutPriority(1)
@@ -21,7 +22,7 @@ extension WorkoutScreen {
         }
     }
 
-    /// What the workout needs, every piece named, each in a tight gray rectangle (`Tags`),
+    /// What the workout needs, every piece named, each in a tight rectangle (`Tags`),
     /// wrapping where they must: not capsules, so the day beside them is the one thing there
     /// shaped like a button (decided 2026-12-03). None on a workout that needs nothing.
     @ViewBuilder var equipmentLine: some View {
