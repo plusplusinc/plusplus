@@ -16,7 +16,8 @@ extension WeekPlan {
     public struct Shuffle: Equatable, Sendable {
         public let seed: UInt64
         /// A salt on the randomness, a new one each time Shuffle is turned on
-        /// (`choose(_:finishes:now:calendar:)`), so each turn-on draws afresh.
+        /// (`choose(_:finishes:now:calendar:)`), so each turn-on draws afresh: 1 at the first,
+        /// 0 for a Loop hold made before it.
         public let round: Int
         /// While Shuffle is chosen, its first pass is dealt here: a finish after it is done in
         /// the deck, and the last before it is the one just done. While Loop is, the first
@@ -122,8 +123,12 @@ extension WeekPlan {
     /// salt after its last whose rows (`rows(finishes:now:calendar:)`) differ from the last
     /// draw's and from the rows shown as it is turned on, else from the last draw's alone, so
     /// turning it off and on never lands on the same order twice in a row where another is
-    /// possible. Its first pick is up, whichever was before. Loop turned on goes on as if
-    /// Shuffle had never been on: the one after the last finished is next, nothing held.
+    /// possible. The last draw's rows are its salt dealt from `now`: what it showed as it was
+    /// turned off wherever nothing was finished since it was turned on, as in a quick off and
+    /// on. Where something was, what it showed isn't stored (Loop drops its start), and the
+    /// rows are as near as the plan can tell. Its first pick is up, whichever was before. Loop
+    /// turned on goes on as if Shuffle had never been on: the one after the last finished is
+    /// next, nothing held.
     public mutating func choose(
         _ ordering: Ordering,
         finishes: [WorkoutFinish],
@@ -142,7 +147,7 @@ extension WeekPlan {
             shuffle = Shuffle(seed: seed, round: shuffle?.round ?? 0, roundStart: nil)
             return
         }
-        let first = shuffle.map { $0.round + 1 } ?? 0
+        let first = (shuffle?.round ?? 0) + 1
         // One workout, or two with one just done, which the next pass never deals first: every
         // salt deals the same rows.
         guard order.count > 2 || (order.count == 2 && counted.isEmpty) else {
@@ -155,7 +160,8 @@ extension WeekPlan {
             drawn.shuffle = Shuffle(seed: seed, round: round, roundStart: start)
             return drawn.rows(counted: counted, now: now, calendar: calendar)
         }
-        let last = shuffle.map { drawnRows($0.round) }
+        // Round 0 is never a draw shown: only a hold made before Shuffle was first turned on.
+        let last = shuffle.flatMap { $0.round > 0 ? drawnRows($0.round) : nil }
         // Each salt's rows drawn once: the first unlike both, else the first unlike the last.
         var unlikeLast: Int?
         var round: Int?

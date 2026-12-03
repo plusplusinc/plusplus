@@ -114,6 +114,21 @@ struct WeekRowsTests {
         #expect(rows(removed, finishes, on: 24) == [Self.arms, Week.push, Week.pull, added])
     }
 
+    @Test("A change on Routine before Shuffle was ever on leaves its first draw as without it")
+    func changeLeavesFirstDraw() {
+        for seed in UInt64(0) ..< 30 {
+            let plan = WeekPlan(trainingDays: Set(1 ... 7), order: Self.four, seed: seed)
+            let held = edited(plan) { $0.reorder(Self.four, finishes: [], now: Week.nov(22)) }
+            #expect(held.shuffle != nil, "the reorder held nothing")
+            let now = Week.nov(23, 7)
+            #expect(
+                rows(held.choosing(.shuffle, finishes: [], now: now), [], on: 23)
+                    == rows(plan.choosing(.shuffle, finishes: [], now: now), [], on: 23),
+                "seed \(seed)",
+            )
+        }
+    }
+
     @Test("Days changed leave the order and what is next alone")
     func daysChanged() {
         let finishes = [Week.done(Week.pull, 23)]
