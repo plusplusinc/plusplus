@@ -1,0 +1,57 @@
+import SwiftUI
+
+/// A row's card as a new order moves it (`ReorderStack`'s `isRearranging`): `top` follows the
+/// row's place on the move's own transaction, frame by frame, and the card is as far up as the
+/// row is from both `start`, where it was, and `rest`, its place in the new order, full once it is
+/// `RailDrag.settleReach` from either. So it rises as the row leaves and settles as it arrives; a
+/// row that stays never lifts. Risen at all, the row draws above the rows at rest, on the well
+/// it sits on at rest, so the card is opaque from the first frame and two rows that cross show
+/// one over the other, never text through text, however little either has risen.
+struct RearrangeLift: ViewModifier, Animatable {
+    let isOn: Bool
+    var top: CGFloat
+    let start: CGFloat
+    let rest: CGFloat
+
+    nonisolated var animatableData: CGFloat {
+        get { top }
+        set { top = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let lift = isOn ? min(
+            abs(top - start) / RailDrag.settleReach,
+            abs(top - rest) / RailDrag.settleReach,
+            1,
+        ) : 0
+        content
+            .environment(\.onCard, lift)
+            .background {
+                // Over the well the row sits on, so it is opaque however far it has risen.
+                ZStack {
+                    RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
+                        .fill(.pp(.well))
+                    PlainCardFill()
+                        .opacity(lift)
+                }
+                .padding(.horizontal, -Spacing.sm)
+                .opacity(lift > 0 ? 1 : 0)
+            }
+            .zIndex(lift > 0 ? 1 : 0)
+    }
+}
+
+/// Row tops a `ReorderStack` records as it draws at rest, read, not observed, so recording them
+/// redraws nothing.
+final nonisolated class SettledTops<ID: Hashable> {
+    var byID: [ID: CGFloat] = [:]
+}
+
+/// A plain held card's raised fill and soft shadow.
+struct PlainCardFill: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
+            .fill(.pp(.surfaceRaised))
+            .shadow(color: .pp(.shadow), radius: RailDrag.liftedShadow)
+    }
+}

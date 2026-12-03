@@ -13,7 +13,8 @@ import SwiftUI
 /// lists draw it, is left off its
 /// held card. It sits on a card's own fill (`well`), so a row swiped aside covers what its swipe
 /// action draws behind it, as a Workouts row's platter does; on its held card it has none, and
-/// the card's raised fill shows.
+/// the card's raised fill shows. A row rising onto a card as a new order moves it fades its line
+/// and fill out as the card fades in (`onCard`).
 ///
 /// VoiceOver reads it as one element: its place, while it moves, and name, then `spokenNext` or
 /// `next`'s words, and `spokenShape`.
@@ -27,7 +28,7 @@ public struct OrderRow: View {
     private let spokenShape: String
     /// The grip's room, measured: what the row's bar column leaves out while the grip is gone.
     @State private var gripRoom: CGFloat = 0
-    @Environment(\.isOnCard) private var isOnCard
+    @Environment(\.onCard) private var onCard
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
@@ -63,8 +64,8 @@ public struct OrderRow: View {
             )
         }
         .animation(reduceMotion ? nil : .snappy, value: isMovable)
-        .overlay(alignment: .bottom) { RowLine().opacity(isOnCard ? 0 : 1) }
-        .background(isOnCard ? Color.clear : Color.pp(.well))
+        .overlay(alignment: .bottom) { RowLine().opacity(1 - onCard) }
+        .background(Color.pp(.well).opacity(1 - onCard))
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isMovable ? "\(place), \(title)" : title)

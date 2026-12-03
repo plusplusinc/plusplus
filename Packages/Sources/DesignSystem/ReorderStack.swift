@@ -19,6 +19,13 @@ import SwiftUI
 /// action runs is not seen sliding, while the rows below close the gap on the change's own
 /// animation.
 ///
+/// While `isRearranging`, a new order's rows go to their places each on its own held card: a row
+/// that moves rises into the card's look over the first `RailDrag.settleReach` of its way, draws
+/// above the rows that stay, and settles over the last, so the whole takes as long as the move
+/// (`RearrangeLift`). Two moving cards
+/// that pass draw one over the other in the rows' order; a row that doesn't move stays flat.
+/// With Reduce Motion it is never on.
+///
 /// Where the gap opens is `RailDrag`'s arithmetic, with no groups.
 public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
     where Data.Element: Identifiable
@@ -30,6 +37,8 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
     let row: (Data.Element) -> Row
     /// Whether a hold lifts a row: off, the rows stay put, as Routine's while Shuffle is on.
     let isMovable: Bool
+    /// Whether a new order's moving rows ride on held cards, as Routine's do as Shuffle turns.
+    let isRearranging: Bool
     /// The row waiting to enter, if any.
     let arriving: RowID?
     /// Drawn at a moment of a drag: how far below its gap the card is, already risen.
@@ -40,8 +49,13 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
     /// animation as the same move sends the gap on an animated one.
     @State private var cardTop: CGFloat = 0
     @State private var heights = RowHeights<RowID>()
+    /// Each row's top as last laid out at rest: where a rearrangement's moves start from.
+    @State private var settledTops = SettledTops<RowID>()
     /// Counts heights measured while a row is held, which move its gap and card.
     @State private var remeasured = 0
+    /// Counts heights that changed at rest, which move the rows' tops a rearrangement starts
+    /// from: unread, the first one started every row at the top.
+    @State private var resized = 0
     @State private var lifts = 0
     @State private var ticks = 0
     @Environment(\.railEdges) private var edges
@@ -49,10 +63,12 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
 
     /// Rows a hold lifts and a drag moves: `onMove` is called with the rows' new order, unless a
     /// row was dropped where it started. Unless `isMovable`, a hold lifts nothing. The row
-    /// `arriving` names waits, drawing nothing, until it is let go.
+    /// `arriving` names waits, drawing nothing, until it is let go. While `isRearranging`, rows
+    /// a new order moves ride on held cards.
     public init(
         _ data: Data,
         isMovable: Bool = true,
+        isRearranging: Bool = false,
         arriving: Data.Element.ID? = nil,
         onMove: @escaping ([Data.Element.ID]) -> Void,
         @ViewBuilder row: @escaping (Data.Element) -> Row,
@@ -61,6 +77,7 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
             data,
             drag: nil,
             isMovable: isMovable,
+            isRearranging: isRearranging,
             arriving: arriving,
             onMove: onMove,
             row: row,
@@ -73,12 +90,14 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
         drag: RailDragState<RowID>?,
         cardOffset: CGFloat = 0,
         isMovable: Bool = true,
+        isRearranging: Bool = false,
         arriving: RowID? = nil,
         onMove: @escaping ([RowID]) -> Void = { _ in },
         @ViewBuilder row: @escaping (Data.Element) -> Row,
     ) {
         self.data = data
         self.isMovable = isMovable
+        self.isRearranging = isRearranging
         self.arriving = arriving
         self.onMove = onMove
         self.row = row
@@ -90,8 +109,10 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
         let cardY = drag.map { drag in
             momentOffset.map { gapTop(lifting: drag.lifted, at: drag.slot) + $0 } ?? cardTop
         }
+        let rows = shownRows
+        let tops = tops(of: rows)
         RailStack {
-            ForEach(shownRows) { item in
+            ForEach(rows) { item in
                 let isArriving = item.id == arriving
                 // Its place opens with the entry's shot, pushing the rows below down as far on
                 // every frame; the content lands as the shot ends.
@@ -104,9 +125,12 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
                         // In the gap, the row is on the card.
                         .opacity(item.id == drag?.lifted ? 0 : 1)
                         .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
+                            let isNew = heights.byID[item.id] != height
                             heights.byID[item.id] = height
                             if drag != nil {
                                 remeasured += 1
+                            } else if isNew {
+                                resized += 1
                             }
                         }
                 }
@@ -116,6 +140,12 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
                     removal: .opacity.animation(.quickChange),
                 ))
                 .accessibilityHidden(isArriving)
+                .modifier(RearrangeLift(
+                    isOn: isRearranging,
+                    top: tops[item.id] ?? 0,
+                    start: settledTops.byID[item.id] ?? tops[item.id] ?? 0,
+                    rest: tops[item.id] ?? 0,
+                ))
                 .liftable(
                     isEnabled: isMovable && arriving == nil,
                     columnWidth: 0,
@@ -147,6 +177,25 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
         let byID = Dictionary(data.map { ($0.id, $0) }) { first, _ in first }
         return RailDrag.order(data.map(\.id), moving: drag.lifted, to: drag.shownSlot)
             .compactMap { byID[$0] }
+    }
+
+    /// Each row's top in the stack, as laid out: the rows above it at their measured heights, a
+    /// row waiting to enter taking none. At rest, recorded as where a rearrangement starts from;
+    /// kept while rearranging, so a move's start stays where it was before the new order.
+    private func tops(of rows: [Data.Element]) -> [RowID: CGFloat] {
+        _ = resized
+        var tops: [RowID: CGFloat] = [:]
+        var top: CGFloat = 0
+        for item in rows {
+            tops[item.id] = top
+            if item.id != arriving {
+                top += heights.byID[item.id] ?? 0
+            }
+        }
+        if !isRearranging {
+            settledTops.byID = tops
+        }
+        return tops
     }
 
     private func candidates(lifting lifted: RowID) -> [RailDrag.Candidate<RowID>] {
@@ -244,7 +293,7 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
     private func card(_ drag: RailDragState<RowID>, at y: CGFloat) -> some View {
         if let item = data.first(where: { $0.id == drag.lifted }) {
             row(item)
-                .environment(\.isOnCard, true)
+                .environment(\.onCard, 1)
                 // As tall as in the rows, not as tall as the stack it is over.
                 .fixedSize(horizontal: false, vertical: true)
                 .modifier(PlainCardLook(
@@ -260,9 +309,9 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
 }
 
 extension EnvironmentValues {
-    /// Whether a row is drawn on a held card, where it leaves out what only rows at rest show,
-    /// such as the line under it.
-    @Entry var isOnCard = false
+    /// How far a row is onto a held card, from 0 at rest to 1 on it: on it, it leaves out what
+    /// only rows at rest show, such as the line under it, fading them as a rearranging row rises.
+    @Entry var onCard: Double = 0
 }
 
 /// A `ReorderStack`'s held card behind its row: a rail's raised fill (`surfaceRaised`) with its
@@ -312,9 +361,7 @@ private struct PlainLiftedCard: View, Animatable {
     }
 
     var body: some View {
-        RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
-            .fill(.pp(.surfaceRaised))
-            .shadow(color: .pp(.shadow), radius: RailDrag.liftedShadow)
+        PlainCardFill()
             .opacity(RailDrag.cardOpacity(lifted: lifted, top: top, rest: rest))
     }
 }
