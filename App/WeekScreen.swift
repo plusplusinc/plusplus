@@ -78,8 +78,6 @@ struct WeekScreen: View {
     /// The page's scroll, which moves only where its parts can't fit, and how far it reaches.
     @State var pagePosition = ScrollPosition()
     @State var pageExtent: ScrollExtent?
-    /// The height the page shows, between the bars: what the list's card is capped to fit in.
-    @State private var pageRoom: CGFloat = 0
     /// A row's height, measured: the list is never capped shorter than one and a half of it.
     @State var rowHeight: CGFloat = 0
     @State var addRowHeight: CGFloat = 0
@@ -129,116 +127,117 @@ struct WeekScreen: View {
         })
         let lastShown = ids.last { $0 != arriving }
         return NavigationStack {
-            ScrollView {
-                CappedStack(height: pageRoom, minimum: listMinimum) {
-                    Text("Routine")
-                        .ppFixedTitleFont()
-                        .foregroundStyle(.pp(.textPrimary))
-                        .accessibilityAddTraits(.isHeader)
-                        .onScrollVisibilityChange(threshold: 0.01) { isVisible in
-                            if isVisible {
-                                hasSeenTitle = true
+            // The room the page shows, read in the same layout pass that caps the list to it:
+            // read back from the scroll view's geometry, it laid the list out twice a frame.
+            GeometryReader { page in
+                ScrollView {
+                    CappedStack(height: page.size.height, minimum: listMinimum) {
+                        Text("Routine")
+                            .ppFixedTitleFont()
+                            .foregroundStyle(.pp(.textPrimary))
+                            .accessibilityAddTraits(.isHeader)
+                            .onScrollVisibilityChange(threshold: 0.01) { isVisible in
+                                if isVisible {
+                                    hasSeenTitle = true
+                                }
+                                guard hasSeenTitle else { return }
+                                withAnimation(.fade) {
+                                    isTitleUnderBar = !isVisible
+                                }
                             }
-                            guard hasSeenTitle else { return }
-                            withAnimation(.fade) {
-                                isTitleUnderBar = !isVisible
+                        SpokenHeader("Days")
+                            .padding(.top, Self.daysGap)
+                        DayToggles(
+                            days: DayToggles.week(in: calendar),
+                            chosen: session.weekPlan.trainingDays,
+                            today: calendar.component(.weekday, from: session.now()),
+                        ) { day in
+                            // The rows' day lines change, and their room opens or closes, as
+                            // quickly as the circle fills.
+                            withAnimation(reduceMotion ? nil : .quickChange) {
+                                session.toggleTrainingDay(day)
                             }
                         }
-                    SpokenHeader("Days")
-                        .padding(.top, Self.daysGap)
-                    DayToggles(
-                        days: DayToggles.week(in: calendar),
-                        chosen: session.weekPlan.trainingDays,
-                        today: calendar.component(.weekday, from: session.now()),
-                    ) { day in
-                        // The rows' day lines change, and their room opens or closes, as quickly
-                        // as the circle fills.
-                        withAnimation(reduceMotion ? nil : .quickChange) {
-                            session.toggleTrainingDay(day)
-                        }
-                    }
-                    .padding(.bottom, Self.daysGap)
-                    listCard(hasRows: lastShown != nil) {
-                        // With Reduce Motion, a new order from the switch crossfades in its
-                        // place: the stacks overlap as one goes and the other comes.
-                        ZStack {
-                            ReorderStack(
-                                ordered,
-                                isMovable: isMovable,
-                                isRearranging: isRearranging,
-                                arriving: arriving,
-                                onMove: reorder,
-                                row: { workout in
-                                    let place = places[workout.id] ?? 0
-                                    let line = next.line(of: workout.id)
-                                    let summary = summaries[workout.id]
-                                    actions(
-                                        on: OrderRow(
-                                            place: place + 1,
-                                            title: namer.listedName(of: workout),
-                                            isMovable: isMovable,
-                                            next: line?.next,
-                                            spokenNext: line?.spoken,
-                                            shape: summary.map {
-                                                WorkoutRow.Shape($0, fill: $0.fill(of: fullBar))
-                                            },
-                                            spokenShape: summary?.spoken ?? "",
-                                            // The last row's line is Add workout's, fixed.
-                                            hasLine: workout.id != lastShown,
-                                        ),
-                                        of: workout.id,
-                                        at: place,
-                                        in: isMovable ? ids : [],
-                                    )
-                                    .onGeometryChange(for: CGFloat.self, of: \.size.height) {
-                                        if place == 0 {
-                                            rowHeight = $0
-                                        }
-                                        if workout.id == lastShown {
-                                            lastRowHeight = $0
-                                        }
-                                    }
-                                    .onGeometryChange(for: ArrivalPlace?.self) { proxy in
-                                        workout.id == arriving ? ArrivalPlace(
+                        .padding(.bottom, Self.daysGap)
+                        listCard(hasRows: lastShown != nil) {
+                            // With Reduce Motion, a new order from the switch crossfades in its
+                            // place: the stacks overlap as one goes and the other comes.
+                            ZStack {
+                                ReorderStack(
+                                    ordered,
+                                    isMovable: isMovable,
+                                    isRearranging: isRearranging,
+                                    arriving: arriving,
+                                    onMove: reorder,
+                                    row: { workout in
+                                        let place = places[workout.id] ?? 0
+                                        let line = next.line(of: workout.id)
+                                        let summary = summaries[workout.id]
+                                        actions(
+                                            on: OrderRow(
+                                                place: place + 1,
+                                                title: namer.listedName(of: workout),
+                                                isMovable: isMovable,
+                                                next: line?.next,
+                                                spokenNext: line?.spoken,
+                                                shape: summary.map {
+                                                    WorkoutRow.Shape($0, fill: $0.fill(of: fullBar))
+                                                },
+                                                spokenShape: summary?.spoken ?? "",
+                                                // The last row's line is Add workout's, fixed.
+                                                hasLine: workout.id != lastShown,
+                                            ),
                                             of: workout.id,
-                                            proxy,
-                                        ) : nil
-                                    } action: { place in
-                                        if let place {
-                                            arrivalPlace = place
-                                            scrollToArrivalIfDue()
+                                            at: place,
+                                            in: isMovable ? ids : [],
+                                        )
+                                        .onGeometryChange(for: CGFloat.self, of: \.size.height) {
+                                            if place == 0 {
+                                                rowHeight = $0
+                                            }
+                                            if workout.id == lastShown {
+                                                lastRowHeight = $0
+                                            }
                                         }
-                                    }
-                                },
-                            )
-                            .id(reduceMotion ? session.weekPlan.ordering : .loop)
-                            .transition(.opacity)
+                                        .onGeometryChange(for: ArrivalPlace?.self) { proxy in
+                                            workout.id == arriving ? ArrivalPlace(
+                                                of: workout.id,
+                                                proxy,
+                                            ) : nil
+                                        } action: { place in
+                                            if let place {
+                                                arrivalPlace = place
+                                                scrollToArrivalIfDue()
+                                            }
+                                        }
+                                    },
+                                )
+                                .id(reduceMotion ? session.weekPlan.ordering : .loop)
+                                .transition(.opacity)
+                            }
                         }
+                        .capped()
+                        orderingSwitch
+                            .padding(.top, Spacing.lg)
+                        Color.clear.frame(height: Spacing.xl)
                     }
-                    .capped()
-                    orderingSwitch
-                        .padding(.top, Spacing.lg)
-                    Color.clear.frame(height: Spacing.xl)
+                    .padding(.horizontal, Spacing.md)
+                    // The first day chosen or the last cleared, however it comes, brings each row's
+                    // day line or takes it away: its room opens or closes as it fades.
+                    .animation(
+                        reduceMotion ? nil : .quickChange,
+                        value: session.weekPlan.trainingDays.isEmpty,
+                    )
+                    .coordinateSpace(.named(Self.pageSpace))
                 }
-                .padding(.horizontal, Spacing.md)
-                // The first day chosen or the last cleared, however it comes, brings each row's
-                // day line or takes it away: its room opens or closes as it fades.
-                .animation(
-                    reduceMotion ? nil : .quickChange,
-                    value: session.weekPlan.trainingDays.isEmpty,
-                )
-                .coordinateSpace(.named(Self.pageSpace))
-            }
-            // The page scrolls only where its parts can't fit, at the largest text sizes.
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollPosition($pagePosition)
-            .railAutoscroll($pagePosition)
-            .onScrollGeometryChange(for: CGFloat.self, of: \.containerSize.height) {
-                pageRoom = $1
-            }
-            .onScrollGeometryChange(for: ScrollExtent.self, of: ScrollExtent.init) {
-                pageExtent = $1
-                keepArrivalInView(on: $1, in: \.onPage, with: $pagePosition)
+                // The page scrolls only where its parts can't fit, at the largest text sizes.
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollPosition($pagePosition)
+                .railAutoscroll($pagePosition)
+                .onScrollGeometryChange(for: ScrollExtent.self, of: ScrollExtent.init) {
+                    pageExtent = $1
+                    keepArrivalInView(on: $1, in: \.onPage, with: $pagePosition)
+                }
             }
             // One row open at a time, closed by a scroll or a tap anywhere else.
             .swipeActionsContainer()
