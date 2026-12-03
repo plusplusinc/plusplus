@@ -6,13 +6,19 @@ import SwiftUI
 /// just after the word before when the segment is short; the kind trails level with the bar
 /// and the equipment level with the words, as many pieces as fit and "+N" for the rest. With no
 /// shape, the name alone. At the accessibility sizes, one column: the name, the bar across the
-/// width, the words wrapping, then the length, kind, and every piece of equipment.
+/// width, the words wrapping, then the length, kind, and every piece of equipment. Last, given
+/// one, a line of its own at the leading edge saying when the workout is next (`Next`), whose
+/// words roll to new ones as they change (`rollsWords(on:)`).
 ///
 /// VoiceOver reads it as one element, by the name; the caller gives the rest as its value.
 public struct WorkoutRow: View {
     private let name: String
     private let shape: Shape?
+    private let next: Next?
+    private let isNameOneLine: Bool
+    private let columnInset: CGFloat
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// What the row shows of a workout's shape, as plain words and shares.
     public struct Shape {
@@ -69,9 +75,53 @@ public struct WorkoutRow: View {
     /// The share of the row's width the bar's column takes.
     nonisolated static let barShare: CGFloat = 0.58
 
-    public init(_ name: String, shape: Shape? = nil) {
+    /// When a workout comes up next, on its own line under the rest, at its leading edge.
+    public enum Next: Hashable, Sendable {
+        /// Up now, in green: "Today".
+        case up(String)
+        /// A day to come, in gray: "Thursday", "Next Wednesday", "Wednesday, Dec 16".
+        case coming(String)
+        /// In no routine's schedule, a step quieter.
+        case notScheduled
+        /// Finished today, in purple, as what's done is: "Done today".
+        case doneToday
+
+        var words: String {
+            switch self {
+            case let .up(words), let .coming(words): words
+            case .notScheduled: "Not scheduled"
+            case .doneToday: "Done today"
+            }
+        }
+
+        var color: ColorToken {
+            switch self {
+            case .up: .accent
+            case .coming: .textSecondary
+            case .notScheduled: .textTertiary
+            case .doneToday: .done
+            }
+        }
+    }
+
+    /// A row of `name` and its `shape`, and under it, given one, when it is `next`.
+    /// `isNameOneLine` keeps the name to a line, cut with an ellipsis, short of the accessibility
+    /// sizes, so a change in the row's width never rewraps it (Routine's). `columnInset` is how
+    /// much wider the row is than the width its bar's column is a share of: a row that grows by
+    /// as much as its inset keeps its column, so its bar and words move with its leading edge
+    /// as one, and changed in an animation, it moves on every frame with the row's width.
+    public init(
+        _ name: String,
+        shape: Shape? = nil,
+        next: Next? = nil,
+        isNameOneLine: Bool = false,
+        columnInset: CGFloat = 0,
+    ) {
         self.name = name
         self.shape = shape
+        self.next = next
+        self.isNameOneLine = isNameOneLine
+        self.columnInset = columnInset
     }
 
     public var body: some View {
@@ -86,6 +136,24 @@ public struct WorkoutRow: View {
                 }
                 shape.map(lines)
             }
+            next.map { next in
+                // The words roll to new ones, whole, their color with them, at a day's tap, a
+                // finish, or as a new order moves the row.
+                ZStack(alignment: .leading) {
+                    Text(next.words)
+                        .font(.ppRowDetail)
+                        .foregroundStyle(.pp(next.color))
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                        .rollsWords(on: next, reduceMotion: reduceMotion)
+                }
+                // In its own line, as a counter turns: never over the words above. The row's
+                // width, so a longer going word isn't cut at the shorter one's end.
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .clipped()
+                // Comes and goes with the routine's first day or its last, fading as the
+                // row's room opens or closes, on the change's own animation.
+                .transition(.opacity)
+            }
         }
         .padding(.vertical, Spacing.md)
         .contentShape(.rect)
@@ -96,6 +164,7 @@ public struct WorkoutRow: View {
             .font(.ppWorkoutName)
             .foregroundStyle(.pp(.textPrimary))
             .multilineTextAlignment(.leading)
+            .lineLimit(isNameOneLine && !dynamicTypeSize.isAccessibilitySize ? 1 : nil)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -124,7 +193,7 @@ public struct WorkoutRow: View {
     }
 
     private func lines(_ shape: Shape) -> some View {
-        ShapeLines {
+        ShapeLines(columnInset: columnInset) {
             SegmentedBar(shares: shape.shares, fill: shape.fill)
             detail(shape.kind)
             SegmentWords(shares: shape.shares, fill: shape.fill) {
@@ -155,8 +224,17 @@ public struct WorkoutRow: View {
 
 /// The row's two shape lines: the bar in the column and the kind trailing level with it; the
 /// muscle words in the column and the equipment trailing level with them, in the width the
-/// words leave.
+/// words leave. The column is `WorkoutRow.barShare` of the width less `columnInset`, which
+/// animates, so a row whose width and inset change together in one animation keeps its column
+/// on every frame.
 private struct ShapeLines: Layout {
+    var columnInset: CGFloat
+
+    var animatableData: CGFloat {
+        get { columnInset }
+        set { columnInset = newValue }
+    }
+
     /// Between the column's content and what trails it.
     private let gap = Spacing.md
     /// Between the bar and the words under it.
@@ -171,7 +249,7 @@ private struct ShapeLines: Layout {
     }
 
     private func measure(_ width: CGFloat, _ subviews: Subviews) -> Measured {
-        let column = (width * WorkoutRow.barShare).rounded()
+        let column = (max(0, width - columnInset) * WorkoutRow.barShare).rounded()
         let bar = subviews[0].sizeThatFits(ProposedViewSize(width: column, height: nil))
         let kind = subviews[1].sizeThatFits(ProposedViewSize(
             width: width - column - gap,

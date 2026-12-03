@@ -17,7 +17,12 @@ public nonisolated enum Touch {
 }
 
 public enum Radius {
+    /// A tight label's rectangle (`Tags`): square enough not to read as a capsule.
+    public static let tag: CGFloat = 5
     public static let sm: CGFloat = 8
     /// A key-shaped button.
     public static let key: CGFloat = 11
+    /// A card of rows: a Settings group, a Routine card. Concentric with a key inset
+    /// `Spacing.sm` inside it.
+    public static let card: CGFloat = Spacing.sm + key
 }

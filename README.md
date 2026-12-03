@@ -50,13 +50,13 @@ The dependency rules between the packages are the architecture; they are spelled
 
 ## Status and contributing
 
-Early: the app launches into the workout you last opened or edited (your Workouts list if you
+Early: the app launches into the workout your routine has up, else the workout you last opened or edited (your Workouts list if you
 finished one since), or an empty one, which you can name and add built-in exercises to, each with its own sets, reps or time, weight, and rest,
 set in a sheet, and put in order by holding and dragging them. Every change saves on the phone, an
 unnamed workout is named for its exercises, and nothing syncs yet. The ++ drawer switches
 between your latest workouts, starts a new one, and opens the Workouts screen, which lists them
 all with each one's length and the muscles it works, filters them by muscle, equipment, and
-length, and opens one with a tap. Start runs a workout, logged set by set
+length, and opens one with a tap. Routine picks the days you train and puts workouts in an order, in turn or shuffled, the next one up on your next training day until you do it. Start runs a workout, logged set by set
 with a tap, moving on through its exercises in order, from the phone or the Apple Watch. Status, architecture, and the branching rules are in
 [CLAUDE.md](CLAUDE.md); the PR check in
 [docs/pr-check.md](docs/pr-check.md); Xcode Cloud and TestFlight builds in

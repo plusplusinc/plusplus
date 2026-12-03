@@ -2,7 +2,8 @@ import SwiftUI
 
 extension View {
     /// A row's one swipe action, in the system's look: swiped left, the row shows `title` in red,
-    /// and a tap on it runs `action` with `value`. Inside a `swipeActionsContainer()`.
+    /// or in `tint` where the row goes from a list but nothing is deleted, and a tap on it runs
+    /// `action` with `value`. Inside a `swipeActionsContainer()`.
     ///
     /// `swipeActions` written in place builds its actions on every run of the body holding them,
     /// and each build reaches the container as a preference: rows built three times in one frame
@@ -18,25 +19,28 @@ extension View {
     public func rowSwipe<Value: Equatable>(
         _ title: LocalizedStringKey,
         value: Value,
+        tint: Color? = nil,
         action: @escaping (Value) -> Void,
     ) -> some View {
-        modifier(RowSwipe(title: title, value: value, action: action))
+        modifier(RowSwipe(title: title, value: value, tint: tint, action: action))
     }
 }
 
-/// `rowSwipe(_:value:action:)`'s actions, equal while what they show and act on is.
+/// `rowSwipe(_:value:tint:action:)`'s actions, equal while what they show and act on is.
 struct RowSwipe<Value: Equatable>: ViewModifier, Equatable {
     let title: LocalizedStringKey
     let value: Value
+    var tint: Color?
     let action: (Value) -> Void
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.title == rhs.title && lhs.value == rhs.value
+        lhs.title == rhs.title && lhs.value == rhs.value && lhs.tint == rhs.tint
     }
 
     func body(content: Content) -> some View {
         content.swipeActions(edge: .trailing) {
-            Button(title, role: .destructive) { action(value) }
+            Button(title, role: tint == nil ? .destructive : nil) { action(value) }
+                .tint(tint)
         }
     }
 }

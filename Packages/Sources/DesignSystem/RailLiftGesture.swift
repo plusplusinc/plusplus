@@ -18,6 +18,8 @@ struct RailLiftGesture: UIGestureRecognizerRepresentable {
     /// How wide the rail column is, where a press holds the node rather than lifting the row.
     var columnWidth: CGFloat
     var allowsColumn: Bool
+    /// The space of the scroll view a held row scrolls (`RailEdges.space`); none, none scrolls.
+    var scrollSpace: ObjectIdentifier?
     /// Each step of the drag, with where the finger is.
     var onPhase: (RailDrag.Phase, RailDrag.Finger) -> Void
 
@@ -49,7 +51,7 @@ struct RailLiftGesture: UIGestureRecognizerRepresentable {
         let inRail = context.converter.location(in: .named(RailDrag.space))
         let finger = RailDrag.Finger(
             inRail: inRail.y,
-            inScrollView: context.converter.location(in: .named(RailDrag.scrollSpace)).y,
+            inScrollView: scrollSpace.map { context.converter.location(in: .named($0)).y } ?? 0,
             inColumn: inRail.x <= context.coordinator.columnWidth,
         )
         switch recognizer.state {

@@ -12,6 +12,8 @@ public nonisolated enum Motion {
     public static let railChange: TimeInterval = 0.25
     public static let tapChange: TimeInterval = railChange
     public static let scroll: TimeInterval = 0.35
+    public static let roll: TimeInterval = 0.45
+    public static let rearrange: TimeInterval = 0.5
     public static let fade: TimeInterval = 0.2
 }
 
@@ -42,8 +44,20 @@ nonisolated extension Animation {
     public static let tapChange = railChange
 
     /// The list scrolling itself somewhere: to the top at Start, to the end for an added row,
-    /// back to the current exercise. With Reduce Motion, the list jumps.
+    /// back to the current exercise; and Routine's list opening an added row's place. With
+    /// Reduce Motion, the list jumps.
     public static let scroll = Animation.snappy(duration: Motion.scroll)
+
+    /// A text turning to a new reading, as a counter does: a number's changing characters
+    /// (`rollsCharacters(on:)`), as the set's number and a rest's seconds, and words whole
+    /// (`rollsWords(on:)`), as a Routine row's day. Under a second, so one second's
+    /// roll ends before the next starts. With Reduce Motion, a crossfade on `.fade`.
+    public static let roll = Animation.snappy(duration: Motion.roll)
+
+    /// A whole list taking a new order at once, each row going straight to its place: Routine's
+    /// rows as Shuffle turns on or off. Eased in and out, so rows passing each other read as one
+    /// unhurried move. With Reduce Motion, the new order crossfades in on `.fade`.
+    public static let rearrange = Animation.timingCurve(0.45, 0, 0.2, 1, duration: Motion.rearrange)
 
     /// Something fading in or out while nothing near it moves (a bar item, a button, a line),
     /// and Reduce Motion's stand-in for a move: a card, a row, the drawer, or a control fading
@@ -57,6 +71,10 @@ nonisolated extension SensoryFeedback {
     /// A choice made or a value stepped: an appearance, a length, a checklist item, a chip, a
     /// value's step or ruler tick.
     public static let picked = SensoryFeedback.selection
+
+    /// Something switched on or off, as Routine's days: what the system's switch (`UISwitch`,
+    /// SwiftUI's `Toggle`) plays on iPhone, whose feedback generator is a light impact.
+    public static let switched = SensoryFeedback.impact(weight: .light)
 
     /// A held row's gap reaching a new slot: a step up from `.selection`, which was too faint to
     /// feel mid-set, and unlike the lift's light impact. Not `.alignment`: on iPhone it plays

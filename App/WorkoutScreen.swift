@@ -129,7 +129,10 @@ struct WorkoutScreen: View {
     /// the screen going away stop.
     @State var sequence = SequenceTask()
     @State var rowFrames = RowFrames()
+    @State var keptNextLine = KeptNextLine()
+    @State var routineAdds = 0
     @Environment(\.locale) var locale
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) var voiceOver
     static let defaultName = String(localized: "New workout")
@@ -201,6 +204,7 @@ struct WorkoutScreen: View {
         .finishing(self)
         .sensoryFeedback(.reached, trigger: landings)
         .sensoryFeedback(.made, trigger: setLogs)
+        .sensoryFeedback(.rowPlaced, trigger: routineAdds)
         .sensoryFeedback(.ended, trigger: restEnds)
         .sensoryFeedback(.sideLogged, trigger: sideLogs)
         .sensoryFeedback(.made, trigger: isStarting) { !$0 && $1 }
@@ -242,12 +246,7 @@ struct WorkoutScreen: View {
                             isTitleUnderBar = !isVisible
                         }
                     }
-                    let equipment = workout.exercises.map(\.exercise).equipment
-                    if !equipment.isEmpty {
-                        Capsules(equipment.map(\.name))
-                            .accessibilityIdentifier("workout.equipment")
-                            .transition(.opacity)
-                    }
+                    nextAndEquipment
                     Rail(
                         workout.exercises,
                         links: workout.joinedToNext,

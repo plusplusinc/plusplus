@@ -45,6 +45,56 @@ struct WorkoutsFilterBar: View {
     }
 }
 
+/// The sheet a workouts filter button opens, on the Workouts list and in Routine's Add workout:
+/// Muscle and Equipment a sheet of chips (`ChipSheet`), Length its presets and two wheels
+/// (`LengthSheet`), where a preset sets both ends, the lit one turns the filter off, and each
+/// wheel moves its end, carrying the other past a crossing. Each change is written through
+/// `filter`, so the host animates and announces it.
+struct WorkoutsFilterSheet: View {
+    let sheet: WorkoutsSheet
+    @Binding var filter: WorkoutFilter
+    let onDone: () -> Void
+
+    var body: some View {
+        switch sheet {
+        case .muscle:
+            ChipSheet(
+                title: "Muscle",
+                items: MuscleGroup.allCases,
+                chosen: $filter.muscleGroups,
+                name: \.name,
+                onDone: onDone,
+            )
+        case .equipment:
+            ChipSheet(
+                title: "Equipment",
+                items: EquipmentChoice.allCases,
+                chosen: $filter.equipment,
+                name: \.name,
+                onDone: onDone,
+            )
+        case .length:
+            let presets = LengthRange.Preset.allCases
+            LengthSheet(
+                presets: presets.map(\.range.label),
+                spokenPresets: presets.map(\.range.spoken),
+                lit: filter.length.preset.flatMap { presets.firstIndex(of: $0) },
+                lower: filter.length.lower,
+                upper: filter.length.upper,
+                lowerValues: LengthRange.lowerValues,
+                upperValues: LengthRange.upperValues,
+                onPreset: { index in
+                    let range = presets[index].range
+                    filter.length = filter.length == range ? .full : range
+                },
+                onLower: { filter.length.setLower($0) },
+                onUpper: { filter.length.setUpper($0) },
+                onDone: onDone,
+            )
+        }
+    }
+}
+
 /// The sheet a Workouts filter button opens.
 enum WorkoutsSheet: Identifiable {
     case muscle
