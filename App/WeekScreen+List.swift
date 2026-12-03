@@ -8,7 +8,8 @@ extension WeekScreen {
     /// card's foot under a line across the card's whole width, there only while a row `hasRows`
     /// above it, outside the scroll. The scroll view spans the card's width,
     /// so a held row's card, wider than its row, is never cut at the sides; it clips only above
-    /// and below. It bounces only while the rows overflow it, and shades the edge a row runs on
+    /// and below. It bounces whether or not the rows overflow it, so a short routine shows
+    /// its words past an end too, and shades the edge a row runs on
     /// past (`scrollEdgeShades`). Pulled past an end, it shows a few words there, as tall as the
     /// row beside them (`PastEndNote`), a fresh pick each pull (`pullWords`).
     func listCard(hasRows: Bool, @ViewBuilder rows: () -> some View) -> some View {
@@ -21,7 +22,7 @@ extension WeekScreen {
                     .padding(.horizontal, Spacing.md)
             }
             .padding(.horizontal, -Spacing.md)
-            .scrollBounceBehavior(.basedOnSize)
+            .scrollBounceBehavior(.always)
             .scrollClipDisabled()
             .mask { Rectangle().padding(.horizontal, -Spacing.xl) }
             .scrollPosition($scrollPosition)
@@ -134,8 +135,7 @@ struct PullWords {
     /// Whether a finger is on the list (`ScrollPhase.interacting`).
     var isTouched = false
 
-    /// Whether the list is pulled past its top, and past its end; only a list that overflows,
-    /// and so bounces, is.
+    /// Whether the list is pulled past its top, and past its end.
     struct Pulled: Equatable {
         let top: Bool
         let bottom: Bool
