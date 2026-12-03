@@ -18,31 +18,52 @@ extension WeekScreen {
         rearranges += 1
         let turn = rearranges
         guard !reduceMotion else {
-            switchShows = nil
-            gripsAway = false
-            isRearranging = false
-            withAnimation(.fade) {
-                orderFades += 1
-                session.chooseOrdering(ordering)
-            }
+            shuffleTurn = nil
+            withAnimation(.fade) { session.chooseOrdering(ordering) }
             return
         }
-        switchShows = ordering
-        gripsAway = true
+        // A turn before this one still moving the rows keeps them on their cards.
+        shuffleTurn = .gripsGoing(to: ordering, isMoving: isRearranging)
         Task {
             if ordering == .shuffle {
                 try? await Task.sleep(for: .seconds(Motion.railChange), tolerance: .zero)
             }
             guard rearranges == turn else { return }
             withAnimation(.rearrange) {
-                isRearranging = true
-                switchShows = nil
+                shuffleTurn = .moving
                 session.chooseOrdering(ordering)
             }
             try? await Task.sleep(for: .seconds(Motion.rearrange), tolerance: .zero)
             guard rearranges == turn else { return }
-            isRearranging = false
-            gripsAway = false
+            shuffleTurn = nil
         }
     }
+
+    /// Whether the rows moving to Shuffle's new order ride on held cards, for the move's length.
+    var isRearranging: Bool {
+        switch shuffleTurn {
+        case .moving: true
+        case let .gripsGoing(_, isMoving): isMoving
+        case nil: false
+        }
+    }
+
+    /// What the switch shows ahead of the plan while a turn's grips go; nil, the plan's.
+    var switchShows: WeekPlan.Ordering? {
+        if case let .gripsGoing(ordering, _) = shuffleTurn {
+            return ordering
+        }
+        return nil
+    }
+}
+
+/// Where Shuffle's turn is (`WeekScreen.choose(_:)`): the grips are kept away, whatever the
+/// plan, throughout.
+enum ShuffleTurn: Equatable {
+    /// The switch shows `to` ahead of the plan as the grips go, before the rows move;
+    /// `isMoving` while a turn before this one still moves them.
+    case gripsGoing(to: WeekPlan.Ordering, isMoving: Bool)
+    /// The rows moving to the new order on held cards. Set in the move's own transaction, so
+    /// the cards rise with it.
+    case moving
 }

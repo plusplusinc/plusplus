@@ -83,9 +83,6 @@ struct WeekScreen: View {
     @State var lastRowHeight: CGFloat = 0
     /// Which words show past each end of the list, picked as a pull past it starts.
     @State var pullWords = PullWords()
-    /// Whether the rows run past the list's scroll view, which a held row then scrolls; else
-    /// the page does, at the largest text sizes, where the list isn't capped.
-    @State var listOverflows = false
     /// Whether the title has scrolled out of sight under the bar, for its small copy to show,
     /// as on Workouts.
     @State private var isTitleUnderBar = false
@@ -95,16 +92,10 @@ struct WeekScreen: View {
     /// End asked on the pushed workout in progress: its dialog shows from here, outside the
     /// stack, as on Workouts.
     @State private var pushedEnd: EndChoices?
-    /// Counts the new orders crossfaded in with Reduce Motion, the rows' identity.
-    @State var orderFades = 0
-    /// Whether the rows moving to Shuffle's new order ride on held cards, for the move's length.
-    @State var isRearranging = false
     /// Counts Shuffle's turns, so each one's end puts the cards down only if no turn came after.
     @State var rearranges = 0
-    /// While Shuffle's turn plays: what the switch shows ahead of the plan (nil, the plan's), and
-    /// whether the grips are kept away whatever the plan (`choose(_:)`).
-    @State var switchShows: WeekPlan.Ordering?
-    @State var gripsAway = false
+    /// Where Shuffle's turn is, while one plays (`choose(_:)`).
+    @State var shuffleTurn: ShuffleTurn?
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
@@ -120,7 +111,7 @@ struct WeekScreen: View {
         let ordered = outlook.rows.compactMap { byID[$0] }
         let ids = ordered.map(\.id)
         let places = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { $1 })
-        let isMovable = !gripsAway && session.weekPlan.ordering == .loop
+        let isMovable = shuffleTurn == nil && session.weekPlan.ordering == .loop
         let next = WorkoutNext(outlook, of: session, calendar: calendar)
         let summaries = Dictionary(
             ordered.compactMap { workout in workout.summary.map { (workout.id, $0) } },
@@ -205,7 +196,7 @@ struct WeekScreen: View {
                                     }
                                 },
                             )
-                            .id(reduceMotion ? orderFades : 0)
+                            .id(reduceMotion ? session.weekPlan.ordering : .loop)
                             .transition(.opacity)
                         }
                     }
@@ -225,7 +216,7 @@ struct WeekScreen: View {
             // The page scrolls only where its parts can't fit, at the largest text sizes.
             .scrollBounceBehavior(.basedOnSize)
             .scrollPosition($pagePosition)
-            .railAutoscroll($pagePosition, isEnabled: !listOverflows)
+            .railAutoscroll($pagePosition)
             .onScrollGeometryChange(for: CGFloat.self, of: \.containerSize.height) {
                 pageRoom = $1
             }
