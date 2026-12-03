@@ -54,6 +54,28 @@ struct RoutineCardsSnapshotTests {
         assertThemedSnapshots(of: card(isMovable: false), width: 390, atLargestSize: false)
     }
 
+    /// Rows scrolled to the middle of a list taller than its room: content goes on both ways.
+    @Test("Rows past both edges of their scroll view, a soft shadow at each, light and dark")
+    func edgeShades() {
+        let list = ScrollView {
+            VStack(spacing: 0) {
+                ForEach(1 ..< 9) { place in
+                    OrderRow(place: place, title: "Workout \(place)", next: .coming("Thursday"))
+                        .padding(.horizontal, Spacing.md)
+                }
+            }
+        }
+        .defaultScrollAnchor(.center)
+        .frame(height: 220)
+        // A snapshot draws a scroll view's content unclipped; on screen it clips.
+        .clipped()
+        .scrollEdgeShades(topRadius: Radius.card)
+        .background(Color.pp(.well), in: .rect(cornerRadius: Radius.card, style: .continuous))
+        .padding(Spacing.md)
+        .background(Color.pp(.background))
+        assertThemedSnapshots(of: list, width: 390, includingLight: true, atLargestSize: false)
+    }
+
     @Test("On Void, the card rises a step off the black")
     func void() {
         assertThemedSnapshots(

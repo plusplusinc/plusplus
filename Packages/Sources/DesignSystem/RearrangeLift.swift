@@ -40,6 +40,70 @@ struct RearrangeLift: ViewModifier, Animatable {
     }
 }
 
+/// A `ReorderStack` row waiting to enter, and entering: waiting, it takes no room and draws
+/// nothing; let go, its place opens, pushing the rows below down as far on every frame, as it
+/// fades in, both in one move on the change's own animation. With Reduce Motion its place is
+/// there at once and it fades in on `.fade`.
+struct PlainArrival: ViewModifier {
+    let isArriving: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        OpeningSpace(progress: isArriving ? 0 : 1) {
+            content
+                .opacity(isArriving ? 0 : 1)
+                .transaction(value: isArriving) { transaction in
+                    if reduceMotion {
+                        transaction.animation = .fade
+                    }
+                }
+        }
+        .transaction(value: isArriving) { transaction in
+            if reduceMotion {
+                transaction.animation = nil
+            }
+        }
+    }
+}
+
+/// The lines between a stack's places as a rearrangement starts, where the rows' own lines were
+/// (`RowLine`, at each row's foot): they stay put and fade quickly, on `.quickChange`, as the
+/// rows, their own lines away, start to move.
+struct LeavingLines: View {
+    let bottoms: [CGFloat]
+    @State private var shown = 1.0
+
+    init(at bottoms: [CGFloat]) {
+        self.bottoms = bottoms
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            ForEach(Array(bottoms.enumerated()), id: \.offset) { _, bottom in
+                RowLine().offset(y: bottom - 1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
+        .opacity(shown)
+        .allowsHitTesting(false)
+        .onAppear {
+            withAnimation(.quickChange) { shown = 0 }
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// Whether a new order's rows are moving to their places (`ReorderStack`'s `isRearranging`):
+    /// meanwhile a row leaves off its line, which the stack fades where it was, and its words
+    /// that change fade out before the new ones fade in, so no line travels and no two words
+    /// overlap.
+    @Entry public var isRearranging = false
+
+    /// How far a row is onto a held card, from 0 at rest to 1 on it: on it, it leaves out what
+    /// only rows at rest show, such as the line under it, fading them as a rearranging row rises.
+    @Entry var onCard: Double = 0
+}
+
 /// Row tops a `ReorderStack` records as it draws at rest, read, not observed, so recording them
 /// redraws nothing.
 final nonisolated class SettledTops<ID: Hashable> {

@@ -11,11 +11,10 @@ import SwiftUI
 /// Motion, the card and the rows move at once; the haptics stay.
 ///
 /// The row named by `arriving` is in the stack but takes no space, draws nothing, takes no hold,
-/// and VoiceOver does not reach it. Let go in a transaction marked `isRailEntry`, it enters as a
-/// row joins a rail (`RailEntry`), with no line, node, or blue: its place opens on the shot's
-/// curve, so the rows below move down in step, then its content lands with a short drop and a
-/// light impact. With Reduce Motion the place opens at once and the content fades in; the haptic
-/// stays. A row taken out fades quickly, as a rail's does, so a swipe's row closing back as its
+/// and VoiceOver does not reach it. Let go, it enters in one plain move on the change's own
+/// animation: its place opens, the rows below moving down in step, as it fades in
+/// (`PlainArrival`). With Reduce Motion the place is there at once and it fades in. A row taken
+/// out fades quickly, as a rail's does, so a swipe's row closing back as its
 /// action runs is not seen sliding, while the rows below close the gap on the change's own
 /// animation.
 ///
@@ -24,7 +23,10 @@ import SwiftUI
 /// above the rows that stay, and settles over the last, so the whole takes as long as the move
 /// (`RearrangeLift`). Two moving cards
 /// that pass draw one over the other in the rows' order; a row that doesn't move stays flat.
-/// With Reduce Motion it is never on.
+/// The lines between the rows belong to the places, not the rows: as the move starts the rows
+/// leave theirs off and the stack fades them where they were (`LeavingLines`), and once the rows
+/// have landed their lines fade back in, so no line travels or is half covered
+/// (`isRearranging`). With Reduce Motion it is never on.
 ///
 /// Where the gap opens is `RailDrag`'s arithmetic, with no groups.
 public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
@@ -114,45 +116,44 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
         RailStack {
             ForEach(rows) { item in
                 let isArriving = item.id == arriving
-                // Its place opens with the entry's shot, pushing the rows below down as far on
-                // every frame; the content lands as the shot ends.
-                OpeningSpace(progress: isArriving ? 0 : 1) {
-                    row(item)
-                        .opacity(isArriving ? 0 : 1)
-                        .offset(y: isArriving && !reduceMotion ? -Spacing.xs : 0)
-                        .entry(RailEntry.content(reduceMotion: reduceMotion), value: isArriving)
-                        .committing(when: isArriving)
-                        // In the gap, the row is on the card.
-                        .opacity(item.id == drag?.lifted ? 0 : 1)
-                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
-                            let isNew = heights.byID[item.id] != height
-                            heights.byID[item.id] = height
-                            if drag != nil {
-                                remeasured += 1
-                            } else if isNew {
-                                resized += 1
-                            }
+                row(item)
+                    // In the gap, the row is on the card.
+                    .opacity(item.id == drag?.lifted ? 0 : 1)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
+                        let isNew = heights.byID[item.id] != height
+                        heights.byID[item.id] = height
+                        if drag != nil {
+                            remeasured += 1
+                        } else if isNew {
+                            resized += 1
                         }
-                }
-                .entry(RailEntry.space(reduceMotion: reduceMotion), value: isArriving)
-                .transition(.asymmetric(
-                    insertion: .identity,
-                    removal: .opacity.animation(.quickChange),
-                ))
-                .accessibilityHidden(isArriving)
-                .modifier(RearrangeLift(
-                    isOn: isRearranging,
-                    top: tops[item.id] ?? 0,
-                    start: settledTops.byID[item.id] ?? tops[item.id] ?? 0,
-                    rest: tops[item.id] ?? 0,
-                ))
-                .liftable(
-                    isEnabled: isMovable && arriving == nil,
-                    columnWidth: 0,
-                    allowsColumn: false,
-                ) {
-                    dragged(item.id, $0, at: $1)
-                }
+                    }
+                    .modifier(PlainArrival(isArriving: isArriving))
+                    .transition(.asymmetric(
+                        insertion: .identity,
+                        removal: .opacity.animation(.quickChange),
+                    ))
+                    .accessibilityHidden(isArriving)
+                    .modifier(RearrangeLift(
+                        isOn: isRearranging,
+                        top: tops[item.id] ?? 0,
+                        start: settledTops.byID[item.id] ?? tops[item.id] ?? 0,
+                        rest: tops[item.id] ?? 0,
+                    ))
+                    .liftable(
+                        isEnabled: isMovable && arriving == nil,
+                        columnWidth: 0,
+                        allowsColumn: false,
+                    ) {
+                        dragged(item.id, $0, at: $1)
+                    }
+            }
+        }
+        .environment(\.isRearranging, isRearranging)
+        .overlay(alignment: .top) {
+            if isRearranging {
+                LeavingLines(at: settledLines(of: rows))
+                    .transition(.identity)
             }
         }
         .overlay(alignment: .top) {
@@ -196,6 +197,15 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
             settledTops.byID = tops
         }
         return tops
+    }
+
+    /// Where the lines between the rows were before a rearrangement: under each row's place as
+    /// last laid out at rest, but the last.
+    private func settledLines(of rows: [Data.Element]) -> [CGFloat] {
+        let bottoms = rows.compactMap { item in
+            settledTops.byID[item.id].map { $0 + (heights.byID[item.id] ?? 0) }
+        }
+        return Array(bottoms.sorted().dropLast())
     }
 
     private func candidates(lifting lifted: RowID) -> [RailDrag.Candidate<RowID>] {
@@ -306,12 +316,6 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
                 .accessibilityHidden(true)
         }
     }
-}
-
-extension EnvironmentValues {
-    /// How far a row is onto a held card, from 0 at rest to 1 on it: on it, it leaves out what
-    /// only rows at rest show, such as the line under it, fading them as a rearranging row rises.
-    @Entry var onCard: Double = 0
 }
 
 /// A `ReorderStack`'s held card behind its row: a rail's raised fill (`surfaceRaised`) with its

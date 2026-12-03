@@ -11,8 +11,8 @@ import SwiftUI
 /// today's ring at an end reaches past it, into the page's margin, as it does above and below
 /// the row. Each is up to 44 pt, scaling with the text, and smaller where seven with their gaps
 /// don't fit, so the week stays on one line at every text size; a tap anywhere in a day's share
-/// of the row toggles it. VoiceOver reads each day's full name, selected while on; a tap is a
-/// selection tick.
+/// of the row toggles it, its fill and letter changing on `.quickChange`, with the system
+/// switch's light impact (`.switched`). VoiceOver reads each day's full name, selected while on.
 public struct DayToggles: View {
     public struct Day: Identifiable, Sendable {
         /// The Calendar weekday number, 1 (Sunday) to 7.
@@ -94,17 +94,28 @@ public struct DayToggles: View {
                                     .padding(-Self.ring)
                             }
                         }
+                        // The fill and the letter change quickly, as a switch's thumb.
+                        .animation(.quickChange, value: isOn)
                         .frame(maxWidth: .infinity)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(DayPress())
                 .accessibilityLabel(day.name)
                 .accessibilityValue(day.weekday == today ? "Today" : "")
                 .accessibilityAddTraits(isOn ? .isSelected : [])
                 .accessibilityIdentifier("week.day.\(day.weekday)")
             }
         }
-        .sensoryFeedback(.picked, trigger: chosen)
+        .sensoryFeedback(.switched, trigger: chosen)
+    }
+}
+
+/// A day's press: dimmed at once and back on `.quickChange` (`keyPress`). The plain style's
+/// release eased back over half a second, and carried the fill's change with it, so a tap read
+/// slow.
+private struct DayPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.keyPress(isPressed: configuration.isPressed)
     }
 }
 

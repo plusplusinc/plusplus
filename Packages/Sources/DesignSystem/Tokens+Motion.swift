@@ -64,6 +64,10 @@ nonisolated extension SensoryFeedback {
     /// value's step or ruler tick.
     public static let picked = SensoryFeedback.selection
 
+    /// Something switched on or off, as Routine's days: what the system's switch (`UISwitch`,
+    /// SwiftUI's `Toggle`) plays on iPhone, whose feedback generator is a light impact.
+    public static let switched = SensoryFeedback.impact(weight: .light)
+
     /// A held row's gap reaching a new slot: a step up from `.selection`, which was too faint to
     /// feel mid-set, and unlike the lift's light impact. Not `.alignment`: on iPhone it plays
     /// nothing, as it is canvas feedback, for Apple Pencil Pro on iPad.

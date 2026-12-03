@@ -27,10 +27,13 @@ extension WeekScreen {
         }
     }
 
-    /// Plays the arriving row's beats (`RailArrival`), as an added exercise's on the workout
-    /// screen: a breath after the add, or after a scroll to "Add workout" if it is out of sight
-    /// once what covered the list (`covered` after `added`) has gone, its row enters. One no
-    /// longer in the order, a created workout left empty, has nothing to enter.
+    /// Lets the arriving row enter, plainly: once what covered the list (`covered` after
+    /// `added`) has gone, the list scrolls to its end if that is out of sight, then the row's
+    /// place opens and it fades in, in one move on `.railChange`, the list's end held in sight
+    /// as it grows, and a light impact as it lands. Each beat waits on a deadline, never an
+    /// animation's completion, so no path leaves a row waiting. One no longer in the order, a
+    /// created workout left empty, has nothing to enter. With Reduce Motion the list jumps, the
+    /// place is there at once, and the row fades in (`ReorderStack`).
     func enterArriving(added: ContinuousClock.Instant, waitingFor covered: Duration) {
         guard let id = arriving else { return }
         guard session.weekPlan.order.contains(id) else {
@@ -38,19 +41,24 @@ extension WeekScreen {
             return
         }
         Task {
-            await RailArrival.play(pausing: WorkoutScreen.addPause) {
-                arriving == id
-            } reachEnd: {
-                guard !isAddRowInView else { return }
-                try? await Task.sleep(until: added + covered, tolerance: .zero, clock: .continuous)
-                withAnimation(.scroll) { scrollPosition.scrollTo(edge: .bottom) }
-                try? await Task.sleep(for: WorkoutScreen.scrollLanding, tolerance: .zero)
-            } enter: {
-                // The entry times the row; the bars around it take their new scale on `.snappy`.
-                var transaction = Transaction(animation: reduceMotion ? nil : .snappy)
-                transaction.isRailEntry = true
-                withTransaction(transaction) { arriving = nil }
-            } entered: { }
+            try? await Task.sleep(until: added + covered, tolerance: .zero, clock: .continuous)
+            guard arriving == id else { return }
+            isEntering = true
+            defer { isEntering = false }
+            if !isListEndInView || !isAddRowInView {
+                withAnimation(reduceMotion ? nil : .scroll) {
+                    // The list's end, inside its card, and the page's, where it scrolls.
+                    scrollPosition.scrollTo(edge: .bottom)
+                    pagePosition.scrollTo(edge: .bottom)
+                }
+                if !reduceMotion {
+                    try? await Task.sleep(for: .seconds(Motion.scroll), tolerance: .zero)
+                }
+            }
+            guard arriving == id else { return }
+            withAnimation(.railChange) { arriving = nil }
+            try? await Task.sleep(for: .seconds(Motion.railChange), tolerance: .zero)
+            landings += 1
         }
     }
 }

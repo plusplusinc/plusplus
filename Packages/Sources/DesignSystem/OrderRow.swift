@@ -10,11 +10,12 @@ import SwiftUI
 /// slide with the leading edge as one, the length, kind, and equipment stay at the trailing
 /// edge, and only the room between them changes; with Reduce Motion, at once. Its name is one
 /// line, so the slide can cut or uncut it but never rewraps it. The line under it, as the app's
-/// lists draw it, is left off its
-/// held card. It sits on a card's own fill (`well`), so a row swiped aside covers what its swipe
+/// lists draw it, is left off its held card, off the last row (`hasLine`), whose line its
+/// list draws, and off every row while a new order moves them (`isRearranging`). It sits on a
+/// card's own fill (`well`), so a row swiped aside covers what its swipe
 /// action draws behind it, as a Workouts row's platter does; on its held card it has none, and
-/// the card's raised fill shows. A row rising onto a card as a new order moves it fades its line
-/// and fill out as the card fades in (`onCard`).
+/// the card's raised fill shows. A row rising onto a card as a new order moves it fades its fill
+/// out as the card fades in (`onCard`).
 ///
 /// VoiceOver reads it as one element: its place, while it moves, and name, then `spokenNext` or
 /// `next`'s words, and `spokenShape`.
@@ -26,9 +27,12 @@ public struct OrderRow: View {
     private let spokenNext: String?
     private let shape: WorkoutRow.Shape?
     private let spokenShape: String
+    /// Whether the line under it shows: not under the last, whose line its list draws.
+    private let hasLine: Bool
     /// The grip's room, measured: what the row's bar column leaves out while the grip is gone.
     @State private var gripRoom: CGFloat = 0
     @Environment(\.onCard) private var onCard
+    @Environment(\.isRearranging) private var isRearranging
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
@@ -39,7 +43,9 @@ public struct OrderRow: View {
         spokenNext: String? = nil,
         shape: WorkoutRow.Shape? = nil,
         spokenShape: String = "",
+        hasLine: Bool = true,
     ) {
+        self.hasLine = hasLine
         self.place = place
         self.title = title
         self.isMovable = isMovable
@@ -64,7 +70,13 @@ public struct OrderRow: View {
             )
         }
         .animation(reduceMotion ? nil : .railChange, value: isMovable)
-        .overlay(alignment: .bottom) { RowLine().opacity(1 - onCard) }
+        .overlay(alignment: .bottom) {
+            RowLine()
+                .opacity(hasLine && !isRearranging ? 1 - onCard : 0)
+                // Away at once as a new order starts to move, the stack fading the lines where
+                // they were, and back on `.fade` once the rows have landed.
+                .animation(isRearranging ? nil : .fade, value: isRearranging)
+        }
         .background(Color.pp(.well).opacity(1 - onCard))
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)

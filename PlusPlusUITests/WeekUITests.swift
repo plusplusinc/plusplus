@@ -10,17 +10,13 @@ import XCTest
 /// `nonisolated` because XCTestCase's initializers are; the test drives the UI on the main actor.
 final nonisolated class WeekUITests: XCTestCase {
     @MainActor
-    private func launch(
-        on day: String,
-        done: String,
-        adding extra: [String] = [],
-    ) -> XCUIApplication {
+    func launch(on day: String, done: String, more: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
             "-resetStore", "YES", "-noUIKitAnimations", "YES",
             "-seedWeek", "YES", "-today", day, "-seedWeekDone", done,
-        ] + extra
+        ] + more
         app.launch()
         XCTAssertTrue(app.workoutTitle.appears(within: 10), "No title after launch")
         return app
@@ -127,7 +123,7 @@ final nonisolated class WeekUITests: XCTestCase {
         let app = launch(
             on: "2026-11-26",
             done: "Push@2026-11-23,Pull@2026-11-25",
-            adding: ["-seedExercises", "push-up", "-seedName", "Core"],
+            more: ["-seedExercises", "push-up", "-seedName", "Core"],
         )
         XCTAssertEqual(app.workoutTitle.value(becoming: "Core"), "Core")
         let line = app.buttons["workout.next"]
