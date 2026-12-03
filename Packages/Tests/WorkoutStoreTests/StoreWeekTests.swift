@@ -167,6 +167,26 @@ struct StoreWeekTests {
         #expect(try await launch(on: 25).workout?.id == Week.legs)
     }
 
+    @Test(
+        "A row dragged to the top opens at the next launch, the day's launch having opened another",
+    )
+    func launchAfterDragToTop() async throws {
+        let store = try await seed()
+        try await finish(push, on: 23, in: store)
+        try await finish(pull, on: 25, in: store)
+        // The morning's launch opens Legs, up today, and marks it opened.
+        #expect(try await launch(on: 26).workout?.id == Week.legs)
+        // On Routine, Pull, done last, is dragged to the top.
+        var plan = try await store.weekPlan()
+        plan.reorder(
+            [Week.pull, Week.legs, Week.push],
+            finishes: [Week.done(Week.push, 23), Week.done(Week.pull, 25)],
+            now: Week.nov(26, 10),
+        )
+        try await store.save(plan, at: Week.nov(26, 10))
+        #expect(try await launch(on: 26, hour: 11).workout?.id == Week.pull)
+    }
+
     @Test("A plan saved after a delete never stores the deleted workout's id")
     func saveAfterDelete() async throws {
         let store = try await seed()
