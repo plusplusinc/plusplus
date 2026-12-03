@@ -145,7 +145,7 @@ public struct ValueRuler: View {
                 let new = scale.value(at: x)
                 if new != ruler.value {
                     // The step keys' own animation, so the row's digits roll here as they do there.
-                    withAnimation(ValueRow.change) {
+                    withAnimation(.quickChange) {
                         ruler.onChange(new)
                     }
                 }
@@ -202,7 +202,7 @@ public struct ValueRuler: View {
     /// A value changed from outside slides the ruler there; with Reduce Motion it moves there
     /// at once.
     static func slide(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .snappy(duration: 0.25)
+        reduceMotion ? nil : .tapChange
     }
 
     private func tickCell(_ mark: Double, width: CGFloat) -> some View {
@@ -253,13 +253,14 @@ struct RulerScale: Equatable {
     /// The offset that puts `value`, held to the range, under the line. A value off the ticks
     /// (a stored 27.3 lb) sits between its two, where it falls.
     func offset(of value: Double) -> CGFloat {
-        let ticks = (min(max(value, range.lowerBound), range.upperBound) - range.lowerBound) / tick
+        let ticks = (value.clamped(to: range) - range.lowerBound) / tick
         return CGFloat(ticks) * spacing
     }
 
     /// The value of the tick nearest the line at offset `x`, held to the range.
     func value(at x: CGFloat) -> Double {
-        let index = min(max(Int((x / spacing).rounded()), 0), count - 1)
+        // Held to 0 even when a bad tick leaves no ticks, where a range ending below 0 would trap.
+        let index = Int((x / spacing).rounded()).clamped(to: 0 ... max(count - 1, 0))
         return range.lowerBound + Double(index) * tick
     }
 
@@ -285,7 +286,7 @@ private struct TickSnap: ScrollTargetBehavior {
 
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
         let maxX = max(0, context.contentSize.width - context.containerSize.width)
-        target.rect.origin.x = min(max(scale.snapped(target.rect.origin.x), 0), maxX)
+        target.rect.origin.x = scale.snapped(target.rect.origin.x).clamped(to: 0 ... maxX)
     }
 }
 

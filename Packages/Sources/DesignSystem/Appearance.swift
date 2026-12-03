@@ -60,7 +60,7 @@ extension View {
     /// A Settings card's ground: inset from the card's edges, on the surface, its corners
     /// rounded and clipping what it holds.
     public func settingsCard() -> some View {
-        let shape = RoundedRectangle(cornerRadius: Spacing.sm + Radius.key, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
         return padding(.horizontal, Spacing.md)
             .background(shape.fill(.pp(.surface)))
             .clipShape(shape)

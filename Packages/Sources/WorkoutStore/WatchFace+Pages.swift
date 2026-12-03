@@ -35,13 +35,11 @@ extension LiveWorkout {
     public func watchTimePage(at now: Date, locale: Locale = .current) -> WatchTimePage {
         let doneCount = workoutSession.sets.count
         let totalCount = workout.setOrder.count
-        let done = doneCount.formatted(.number.locale(locale))
-        let total = counted(totalCount, "set", "sets", locale: locale)
         return WatchTimePage(
             name: workoutName,
             time: WorkoutSession.elapsedText(workoutSession.elapsed(at: now), locale: locale),
             doneShare: totalCount > 0 ? min(1, Double(doneCount) / Double(totalCount)) : 0,
-            count: "\(done) of \(total)",
+            count: setsText(locale: locale),
             progress: spokenProgress(done: doneCount, total: totalCount, locale: locale),
             isPaused: workoutSession.isPaused,
             offersFinish: workoutSession.offersFinish,
@@ -64,8 +62,8 @@ extension LiveWorkout {
             }
             if let current, current.row == row.id {
                 let word = WorkoutExercise.progressWord(inSuperset: workout.isInSuperset(row.id))
-                let round = current.round.formatted(.number.locale(locale))
-                let sets = row.plan.sets.formatted(.number.locale(locale))
+                let round = current.round.localized(locale)
+                let sets = row.plan.sets.localized(locale)
                 return WatchListRow(
                     id: row.id,
                     name: row.exercise.name,
@@ -107,7 +105,7 @@ extension LinkEnd {
     /// The finished page's line: "9 sets in 24:10".
     public func summary(locale: Locale = .current) -> String {
         let time = WorkoutSession.elapsedText(.seconds(elapsed), locale: locale)
-        let count = sets.formatted(.number.locale(locale))
+        let count = sets.localized(locale)
         return sets == 1 ? String(localized: "1 set in \(time)")
             : String(localized: "\(count) sets in \(time)")
     }

@@ -20,8 +20,8 @@ struct StoreRenameTests {
         let container = try StoreRenameBackup.open(at: url)
         #expect(try StoreRenameFixture.lines(current: ModelContext(container)) == before)
         #expect(try StoreRenameBackup.storedEntities(at: url) == [
-            "StoredCustomization", "StoredExercise", "StoredLoggedSet", "StoredWorkout",
-            "StoredWorkoutExercise", "StoredWorkoutSession",
+            "StoredCustomization", "StoredExercise", "StoredLoggedSet", "StoredWeekPlan",
+            "StoredWorkout", "StoredWorkoutExercise", "StoredWorkoutSession",
         ])
 
         // And the store reads it: the session in progress on its workout, with its count,

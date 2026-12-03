@@ -140,6 +140,22 @@ custom_rules:
     regex: 'Color\((red|hue|white|uiColor|\.sRGB|#)'
     message: "Use Color.pp(.token) from DesignSystem"
     severity: error
+  literal_motion:
+    name: "Literal motion"
+    # The tokens, the choreography types whose values are tuned against each other, and tests,
+    # which drive a view on curves of their own.
+    excluded: ".*/((Tokens\\+Motion|SetMotion|RailEntry|WatchMotion)\\.swift|Packages/Tests/.*|PlusPlusUITests/.*)"
+    regex: '\b(snappy|smooth|bouncy|easeInOut|easeIn|easeOut|linear|spring|interpolatingSpring|interactiveSpring|timingCurve|Spring)\([^)\n]*\bduration: *[^,)\n]*\b\d'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use a motion token from Tokens+Motion.swift, or name the duration beside its feature"
+    severity: error
+  literal_haptic:
+    name: "Literal haptic"
+    excluded: ".*/(Tokens\\+Motion\\.swift|Packages/Tests/.*|PlusPlusUITests/.*)"
+    regex: '\.impact\(|\bSensoryFeedback\.\w|sensoryFeedback\(\s*\.(selection|success|warning|error|increase|decrease|start|stop|alignment|levelChange|pathComplete)\b'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use a haptic token from Tokens+Motion.swift"
+    severity: error
   escaped_file_path:
     name: "Escaped file path"
     regex: '\.path\(\)'

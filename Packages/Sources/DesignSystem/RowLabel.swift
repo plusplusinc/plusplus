@@ -137,7 +137,8 @@ public struct RowLabel: View {
                     // exercise shows through the rest stays as it becomes the current one's.
                     let equipment = focus?.equipment ?? nextUp ?? []
                     if !equipment.isEmpty {
-                        Capsules(equipment)
+                        // Labels, not capsules: nothing here is tapped (decided 2026-12-03).
+                        Tags(equipment)
                             .part(.equipment)
                     }
                 }
@@ -267,7 +268,7 @@ public struct RowFocus: Equatable {
     public var place: SetPlace
     /// The side the set works, "Left", for an exercise done one side at a time.
     public var side: String?
-    /// The exercise's own equipment, as capsules; none for an exercise that needs none.
+    /// The exercise's own equipment, as labels (`Tags`); none for an exercise that needs none.
     public var equipment: [String]
     public var figures: [Figure]
     /// The figures in words, for VoiceOver.

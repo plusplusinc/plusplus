@@ -12,6 +12,7 @@ extension AppSession {
         switch event {
         case let .start(id):
             guard canStart(on: id) else { return }
+            launchPick = nil
             change(.save(WorkoutSession(workoutID: id, workoutName: shownName, startedAt: now)))
             closeDrawer()
         case let .edited(workout):
@@ -19,6 +20,7 @@ extension AppSession {
             // so what follows the change (the Watch, the Live Activity) reads the two together.
             let edited = live?.handling(event, at: now)?.workoutSession
             current = workout
+            launchPick = nil
             if let edited, edited != workoutSession {
                 change(.save(edited))
             }

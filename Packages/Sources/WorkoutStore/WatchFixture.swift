@@ -18,11 +18,17 @@ public enum WatchFixture: String, CaseIterable, Sendable {
     case longNameResting
     /// The same, paused through that rest.
     case longNamePausedRest
-    /// Resting before it, after another exercise: its plan, per side, under its name.
+    /// Resting before it, after another exercise: its place, and its plan per side where both
+    /// fit one line.
     case longNameNext
-    /// Resting before the next exercise, after another: its short plan under its name.
+    /// Resting before the next exercise, after another: "next" over its name, its place and
+    /// short plan under its bars.
     case next
     case superset
+    /// Resting between a superset's two rounds, the first done: the push-up comes next.
+    case supersetRest
+    /// The same, paused through that rest.
+    case supersetRestPaused
     case paused
     /// Four sets into a longer workout, for the time and list pages.
     case chestDay
@@ -50,10 +56,12 @@ public enum WatchFixture: String, CaseIterable, Sendable {
         case .perSide: Self.run(Self.rowWorkout, sets: 2, then: 70)
         case .longName: Self.run(Self.singleArmWorkout, sets: 2, then: 70)
         case .longNameResting: Self.run(Self.singleArmWorkout, sets: 2, then: 32)
-        case .longNamePausedRest: Self.pausedInRest
+        case .longNamePausedRest: Self.pausedInRest(Self.singleArmWorkout, sets: 2, then: 10)
         case .longNameNext: Self.run(Self.benchThenSingleArmWorkout, sets: 1, then: 32)
         case .next: Self.run(Self.pushDayWorkout, sets: 3, then: 10)
         case .superset: Self.run(Self.supersetWorkout, sets: 2, then: 40)
+        case .supersetRest: Self.run(Self.supersetDemo, sets: 2, then: 14)
+        case .supersetRestPaused: Self.pausedInRest(Self.supersetDemo, sets: 2, then: 14)
         case .paused: Self.pausedOnSecondSet
         }
     }
@@ -67,6 +75,12 @@ public enum WatchFixture: String, CaseIterable, Sendable {
             row("dumbbell-row", sets: 2, .reps(10), Weight(25, .pounds), rest: 15),
             row("plank", sets: 1, .time(seconds: 20), nil, rest: 15),
         ] + supersetRows(sets: 2))
+    }
+
+    /// A superset of two rounds to run on the Watch alone, from Start: two logs reach the rest
+    /// between its rounds, for a recording of that rest ending.
+    public static var supersetDemo: Workout {
+        Workout(name: "Superset demo", exercises: supersetRows(sets: 2))
     }
 
     // MARK: The workouts
@@ -216,9 +230,14 @@ public enum WatchFixture: String, CaseIterable, Sendable {
         return (live, now + 20)
     }
 
-    /// The single-arm press's first set logged, paused ten seconds into the rest after it.
-    private static var pausedInRest: (LiveWorkout, Date) {
-        var (live, now) = run(singleArmWorkout, sets: 2, then: 10)
+    /// `workout` with its first `sets` sets logged, paused `then` seconds into the rest after
+    /// them, and read twenty seconds later.
+    private static func pausedInRest(
+        _ workout: Workout,
+        sets: Int,
+        then: Double,
+    ) -> (LiveWorkout, Date) {
+        var (live, now) = run(workout, sets: sets, then: then)
         live.workoutSession = live.workoutSession.pausing(at: now)
         return (live, now + 20)
     }

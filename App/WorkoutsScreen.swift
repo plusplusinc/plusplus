@@ -69,6 +69,7 @@ struct WorkoutsScreen: View {
         let fullBar = WorkoutSummary.fullBarMinutes(among: items.compactMap {
             $0.workout.flatMap { summaries[$0.id] }
         })
+        let next = WorkoutNext(session, calendar: .current)
         return NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
@@ -83,7 +84,7 @@ struct WorkoutsScreen: View {
                                 hasSeenTitle = true
                             }
                             guard hasSeenTitle else { return }
-                            withAnimation(.easeOut(duration: WorkoutScreen.barFade)) {
+                            withAnimation(.fade) {
                                 isTitleUnderBar = !isVisible
                             }
                         }
@@ -96,7 +97,12 @@ struct WorkoutsScreen: View {
                             ForEach(items) { item in
                                 switch item {
                                 case let .workout(workout):
-                                    row(workout, summary: summaries[workout.id], fullBar: fullBar)
+                                    row(
+                                        workout,
+                                        summary: summaries[workout.id],
+                                        next: next,
+                                        fullBar: fullBar,
+                                    )
                                 case .create:
                                     createRow
                                 case let .needs(piece):
@@ -170,26 +176,7 @@ struct WorkoutsScreen: View {
                 },
             )
             .sheet(item: $choosing) { sheet in
-                switch sheet {
-                case .muscle:
-                    ChipSheet(
-                        title: "Muscle",
-                        items: MuscleGroup.allCases,
-                        chosen: announcedFilter.muscleGroups,
-                        name: \.name,
-                        onDone: { choosing = nil },
-                    )
-                case .equipment:
-                    ChipSheet(
-                        title: "Equipment",
-                        items: EquipmentChoice.allCases,
-                        chosen: announcedFilter.equipment,
-                        name: \.name,
-                        onDone: { choosing = nil },
-                    )
-                case .length:
-                    lengthSheet
-                }
+                WorkoutsFilterSheet(sheet: sheet, filter: announcedFilter) { choosing = nil }
             }
         }
         // Outside the stack, as the picker's: centered, with the system's colors.
@@ -205,6 +192,7 @@ struct WorkoutsScreen: View {
         .task {
             await session.refreshRecent(weightUnit: weightUnit)
             takeOrder()
+            await session.refreshLog()
         }
     }
 
@@ -221,29 +209,6 @@ struct WorkoutsScreen: View {
         }
     }
 
-    /// The Length sheet over the filter's range: a preset sets both ends, the lit one turns the
-    /// filter off, and each wheel moves its end, carrying the other past a crossing.
-    private var lengthSheet: some View {
-        let length = announcedFilter.length
-        let presets = LengthRange.Preset.allCases
-        return LengthSheet(
-            presets: presets.map(\.range.label),
-            spokenPresets: presets.map(\.range.spoken),
-            lit: filter.length.preset.flatMap { presets.firstIndex(of: $0) },
-            lower: filter.length.lower,
-            upper: filter.length.upper,
-            lowerValues: LengthRange.lowerValues,
-            upperValues: LengthRange.upperValues,
-            onPreset: { index in
-                let range = presets[index].range
-                length.wrappedValue = filter.length == range ? .full : range
-            },
-            onLower: { length.wrappedValue.setLower($0) },
-            onUpper: { length.wrappedValue.setUpper($0) },
-            onDone: { choosing = nil },
-        )
-    }
-
     /// "Also needs" and a button, "+ Bench", that adds the piece to the Equipment filter, through
     /// the one animated, announced write the sheet's chips use.
     private func needsHeader(_ piece: Equipment) -> some View {
@@ -255,45 +220,6 @@ struct WorkoutsScreen: View {
         .padding(.bottom, Spacing.xs)
     }
 
-    private func row(_ workout: Workout, summary: WorkoutSummary?, fullBar: Int) -> some View {
-        Button {
-            Task { await session.open(workout.id, weightUnit: weightUnit) }
-        } label: {
-            WorkoutRow(
-                namer.listedName(of: workout),
-                shape: summary.map { WorkoutRow.Shape($0, fill: $0.fill(of: fullBar)) },
-            )
-            .padding(.leading, Spacing.md)
-            .padding(.trailing, Spacing.md - Self.swipeInset)
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(namer.listedName(of: workout))
-        .accessibilityValue(summary?.spoken ?? "")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier("workouts.row")
-        // The system draws a swiped action inset from its row's end, so the row it swipes
-        // ends that far short of the screen's edge, and Delete ends in line with the line
-        // under the row and with the bar's +.
-        .rowSwipe("Delete", value: workout, action: askToDelete)
-        .padding(.trailing, Self.swipeInset)
-        // The platter the held row lifts on, as a list row's in Add exercise: in the screen's
-        // own color, so it shows only once the screen behind it dims. Like a picker row's cell,
-        // it spans the screen with the name a margin inside, and the system shrinks the lifted
-        // row into the screen's margins, which leaves the name the picker's room inside the
-        // lifted platter. Behind the swiped row, so it never covers Delete.
-        .background(Color.pp(.background), in: Self.platter)
-        .contentShape(.contextMenuPreview, Self.platter)
-        .contextMenu {
-            Button("Delete", systemImage: "trash", role: .destructive) { askToDelete(workout) }
-        }
-        // Across the name's width, outside the platter, so a held row lifts without it.
-        .overlay(alignment: .bottom) {
-            RowLine().padding(.horizontal, Spacing.md)
-        }
-    }
-
-    private static let platter = RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
     /// How far inside its row's end the system draws a swiped action. Log's History rows take it
     /// too, so their Delete lines up as these do.
     static let swipeInset = Spacing.sm
@@ -371,6 +297,41 @@ extension WorkoutsScreen {
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("workouts.create")
+    }
+
+    /// A workout's row: its name and shape, and once a routine is set, when it is next.
+    private func row(
+        _ workout: Workout,
+        summary: WorkoutSummary?,
+        next: WorkoutNext,
+        fullBar: Int,
+    ) -> some View {
+        let line = next.line(of: workout.id)
+        return Button {
+            Task { await session.open(workout.id, weightUnit: weightUnit) }
+        } label: {
+            WorkoutRow(
+                namer.listedName(of: workout),
+                shape: summary.map { WorkoutRow.Shape($0, fill: $0.fill(of: fullBar)) },
+                next: line?.next,
+            )
+            .padding(.leading, Spacing.md)
+            .padding(.trailing, Spacing.md - Self.swipeInset)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(namer.listedName(of: workout))
+        .accessibilityValue([line?.spoken, summary?.spoken].compactMap(\.self)
+            .joined(separator: ", "))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("workouts.row")
+        // The system draws a swiped action inset from its row's end, so the row it swipes
+        // ends that far short of the screen's edge, and Delete ends in line with the line
+        // under the row and with the bar's +.
+        .rowSwipe("Delete", value: workout, action: askToDelete)
+        .padding(.trailing, Self.swipeInset)
+        // Its platter behind the swiped row, so it never covers Delete.
+        .workoutRowHold { askToDelete(workout) }
     }
 }
 

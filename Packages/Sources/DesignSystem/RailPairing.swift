@@ -17,8 +17,6 @@ nonisolated extension RailDrag {
     /// How far past its gap a paired card must stay for the pair to hold: less than the lean, so
     /// a pair holds while the thumb settles.
     static let pairRelease: CGFloat = 8
-    /// The tap as a pair forms: firmer than a slot's tick, so it is felt as something made.
-    static let pairFormed = SensoryFeedback.impact(weight: .medium)
 
     /// The group a row takes on pairing with a plain one, while it is held. Real groups are
     /// numbered from 0 by where they start, so this one never names a group at rest.

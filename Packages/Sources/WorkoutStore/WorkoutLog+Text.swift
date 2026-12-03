@@ -63,7 +63,7 @@ extension SetTarget {
     /// "10" for reps, "0:45" for a time.
     func figureText(locale: Locale) -> String {
         switch self {
-        case let .reps(reps): reps.formatted(.number.locale(locale))
+        case let .reps(reps): reps.localized(locale)
         case let .time(seconds): Self.clock(seconds, locale: locale)
         }
     }
@@ -102,7 +102,7 @@ extension Gain {
     func text(locale: Locale) -> String {
         switch self {
         case let .weight(weight): weight.text(locale: locale)
-        case let .reps(reps, false): reps.formatted(.number.locale(locale))
+        case let .reps(reps, false): reps.localized(locale)
         case let .reps(reps, true):
             counted(reps, "rep", "reps", locale: locale).replacing(" ", with: noBreakSpace)
         case let .seconds(seconds): SetTarget.clock(seconds, locale: locale)
@@ -134,10 +134,10 @@ extension LoggedExercise {
             let target = round.counted.plannedTarget
             let length = target.isTime
                 ? SetTarget.clock(planned, locale: locale)
-                : planned.formatted(.number.locale(locale))
+                : planned.localized(locale)
             let which = index == rounds.count - 1
                 ? "Last set"
-                : "Set \((index + 1).formatted(.number.locale(locale)))"
+                : "Set \((index + 1).localized(locale))"
             parts.append("\(which) planned at \(length).")
         }
         return parts.isEmpty ? nil : parts.joined(separator: " ")
@@ -263,6 +263,6 @@ extension LogPeriod {
 }
 
 /// Dates in `calendar`'s own time zone, so a day reads as the calendar marks it.
-private func dateStyle(locale: Locale, calendar: Calendar) -> Date.FormatStyle {
+func dateStyle(locale: Locale, calendar: Calendar) -> Date.FormatStyle {
     Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
 }

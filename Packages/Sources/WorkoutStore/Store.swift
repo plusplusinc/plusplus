@@ -28,12 +28,18 @@ public actor Store {
 
     /// What the app opens with (`Launch`). A workout session in progress opens with its workout,
     /// or, if that is gone, an empty one under its id and name; with more than one, as sync could
-    /// leave, the latest started. Otherwise the workout last opened or edited, unless a workout
-    /// session finished after that, which opens the Workouts list; with no saved workout, a new
-    /// one. Every stored workout has been edited, since an untouched one is never saved and a
-    /// cleared one is deleted. A weight never saved reads as its exercise's default in
+    /// leave, the latest started. Otherwise the workout the week plan has up now, marked opened,
+    /// unless another workout was opened or edited since it became up
+    /// (`workoutUp(among:now:calendar:)`). Otherwise the workout last opened or edited, unless a
+    /// workout session finished after that, which opens the Workouts list; with no saved workout,
+    /// a new one. Every stored workout has been edited, since an untouched one is never saved and
+    /// a cleared one is deleted. A weight never saved reads as its exercise's default in
     /// `weightUnit`.
-    public func launch(weightUnit: WeightUnit) throws -> Launch {
+    public func launch(
+        weightUnit: WeightUnit,
+        now: Date = .now,
+        calendar: Calendar = .current,
+    ) throws -> Launch {
         var inProgress = FetchDescriptor<StoredWorkoutSession>(
             predicate: #Predicate { $0.endedAt == nil },
             sortBy: [SortDescriptor(\.startedAt, order: .reverse), SortDescriptor(\.id)],
@@ -48,9 +54,15 @@ public actor Store {
             return .inProgress(workout, workoutSession)
         }
         // Picked here, as the list sorts, so launch opens the workout the list puts first.
-        guard let latest = try modelContext.fetch(FetchDescriptor<StoredWorkout>())
-            .min(by: Self.isMoreRecent(_:than:))
-        else { return .newWorkout }
+        let workouts = try modelContext.fetch(FetchDescriptor<StoredWorkout>())
+        guard let latest = workouts.min(by: Self.isMoreRecent(_:than:)) else { return .newWorkout }
+        if let up = try workoutUp(among: workouts, now: now, calendar: calendar) {
+            return try .workout(Self.workout(
+                from: up,
+                exercises: exercises(),
+                weightUnit: weightUnit,
+            ))
+        }
         var finished = FetchDescriptor<StoredWorkoutSession>(
             predicate: #Predicate { $0.endedAt != nil },
             sortBy: [SortDescriptor(\.endedAt, order: .reverse)],
@@ -155,14 +167,16 @@ public actor Store {
         guard let workout = try stored(id: workoutID),
               workout.name.isEmpty, workout.exercises?.isEmpty ?? true
         else { return }
+        try dropFromWeekPlan(workoutID)
         modelContext.delete(workout)
     }
 
-    /// Deletes the workout and its rows; nothing if there is none. Its workout sessions hold its id
-    /// and name, not a relationship, so they stay stored. A delete that doesn't save is undone
-    /// (`saveOrRollback()`).
+    /// Deletes the workout and its rows, and takes it out of the week plan's order; nothing if
+    /// there is none. Its workout sessions hold its id and name, not a relationship, so they stay
+    /// stored. A delete that doesn't save is undone (`saveOrRollback()`).
     public func deleteWorkout(_ id: Workout.ID) throws {
         guard let workout = try stored(id: id) else { return }
+        try dropFromWeekPlan(id)
         modelContext.delete(workout)
         try saveOrRollback()
     }
@@ -207,6 +221,8 @@ public actor Store {
         target.name = workout.name
         target.editedAt = now
         let rowCount = try writeRows(workout.exercises, of: target)
+        // Left in the week plan's order, which reads back only saved workouts: one cleared
+        // while open and built again keeps its place.
         if workout.name.isEmpty, rowCount == 0, !keepsEmpty {
             modelContext.delete(target)
         }
@@ -257,6 +273,9 @@ public actor Store {
         }
         for workoutSession in try modelContext.fetch(FetchDescriptor<StoredWorkoutSession>()) {
             modelContext.delete(workoutSession)
+        }
+        for weekPlan in try modelContext.fetch(FetchDescriptor<StoredWeekPlan>()) {
+            modelContext.delete(weekPlan)
         }
         try modelContext.save()
     }

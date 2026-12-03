@@ -64,9 +64,6 @@ nonisolated enum RailDrag {
 
     /// The rail's coordinate space, in which the gesture reports where the finger is.
     static let space = "rail"
-    /// The space of the scroll view the rail scrolls in, whose frame is the area the list shows
-    /// in, between the bars.
-    static let scrollSpace = "railScrollView"
 
     /// How long a press holds still before the row lifts: quicker than a context menu, so the
     /// thumb doesn't tire, and long enough that a slow scroll has moved off first.
@@ -74,8 +71,6 @@ nonisolated enum RailDrag {
     /// How far a press may move before the hold fires. Further, and it is a scroll.
     static let allowableMovement: CGFloat = 10
 
-    /// The card's lift, and its settling back.
-    static let lift = Animation.snappy(duration: 0.18)
     /// The blur of the card's shadow: soft and centered, with no offset, so it reads as lifted
     /// without moving the card off the rail.
     static let liftedShadow: CGFloat = 8
@@ -83,17 +78,12 @@ nonisolated enum RailDrag {
     /// crosses another row's text: within it, the card is nearly over its own gap.
     static let settleReach: CGFloat = 16
 
-    /// The rows moving aside as the gap goes to a new slot: quicker than `.railChange`.
-    static let gap = Animation.snappy(duration: 0.2)
-    /// The card settling into the gap as it is dropped.
-    static let drop = Animation.snappy(duration: 0.22)
-    /// The card going back to its row when the drag is cancelled.
-    static let cancel = Animation.snappy(duration: 0.25)
-
-    /// The tick as the gap moves to a new slot: a step up from `.selection`, which was too faint
-    /// to feel mid-set, and unlike the lift's light impact. Not `.alignment`: on iPhone it plays
-    /// nothing, as it is canvas feedback, for Apple Pencil Pro on iPad.
-    static let slotChange = SensoryFeedback.impact(flexibility: .rigid, intensity: 0.6)
+    /// How opaque a card's fill and shadow are, `lifted` risen (0 to 1) with its top at `top`:
+    /// let go, settling to `rest`, it stays opaque until within `settleReach` of it.
+    static func cardOpacity(lifted: Double, top: CGFloat, rest: CGFloat?) -> Double {
+        let away = rest.map { min(abs(top - $0) / settleReach, 1) } ?? 0
+        return max(lifted, away)
+    }
 
     /// How far past a switch point the card must go to leave the slot it is in, so the gap
     /// doesn't flap, and tick, at the boundary.

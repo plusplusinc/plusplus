@@ -43,6 +43,8 @@ struct WatchFaceTests {
         let face = try Self.face(.resting)
         #expect(face.bars == [[.done], [.toDo], [.toDo]])
         #expect(face.caption == "1 of 3 done")
+        #expect(!face.isNext)
+        #expect(face.dot == .active)
         #expect(face.middle == .count(label: "Rest", time: "0:28"))
         guard case let .rest(fill) = face.key else {
             Issue.record("Expected Skip and +15, got \(String(describing: face.key))")
@@ -77,14 +79,18 @@ struct WatchFaceTests {
         return try (#require(live.watchFace(at: now, locale: locale)), live)
     }
 
-    @Test("After an exercise's last set, the rest is on the next exercise: its name and plan")
+    @Test(
+        "After an exercise's last set, the rest is on the next one: next, its dot gray, its place",
+    )
     func restBeforeNextExercise() throws {
         let (face, live) = try Self.face(WatchFixture.pushDayWorkout, sets: 3, then: 10)
         #expect(face.exercise == live.workout.exercises[1].id)
         #expect(face.name == "Push-up")
-        #expect(face.dot == .active)
+        #expect(face.isNext)
+        #expect(face.dot == .quiet)
         #expect(face.bars == [[.toDo], [.toDo], [.toDo]])
-        #expect(face.caption == "3\u{00A0}× 12")
+        #expect(Self.plain(face.caption) == "1 of 3 · 3 × 12")
+        #expect(Self.colored(face).isEmpty)
         #expect(face.middle == .count(label: "Rest", time: "0:50"))
         #expect(face.cameBy == .down)
         guard case .rest = face.key else {
@@ -98,6 +104,8 @@ struct WatchFaceTests {
         let (resting, _) = try Self.face(WatchFixture.pushDayWorkout, sets: 3, then: 10)
         let (set, _) = try Self.face(WatchFixture.pushDayWorkout, sets: 3, then: 70)
         #expect(set.exercise == resting.exercise)
+        #expect(!set.isNext)
+        #expect(set.dot == .active)
         #expect(set.bars == [[.current], [.toDo], [.toDo]])
         #expect(set.caption == "1 of 3")
     }
@@ -109,19 +117,39 @@ struct WatchFaceTests {
         let (face, _) = try Self.face(WatchFixture.demo, sets: 4, then: 5)
         #expect(face.name == "Dumbbell row")
         #expect(face.bars == [[.toDo, .toDo], [.toDo, .toDo]])
-        #expect(Self.plain(face.caption) == "2 × 10/side × 25 lb")
+        #expect(Self.plain(face.caption) == "1 of 2 · 2 × 10/side × 25 lb")
         #expect(face.middle == .count(label: "Rest", time: "0:10"))
     }
 
-    @Test("After a superset's round, the rest is back on its first member, the round done")
+    @Test("After a superset's round, the rest is on its first member as next, its round to do")
     func restAfterRound() throws {
         let (face, live) = try Self.face(WatchFixture.supersetWorkout, sets: 2, then: 10)
         #expect(face.exercise == live.workout.exercises[0].id)
         #expect(face.name == "Push-up")
+        #expect(face.isNext)
+        #expect(face.dot == .quiet)
         #expect(face.bars == [[.done], [.toDo], [.toDo]])
-        #expect(face.caption == "3\u{00A0}× 12")
+        #expect(Self.plain(face.caption) == "2 of 3 · 3 × 12")
+        #expect(Self.plain(face.spokenCaption) == "Round 2 of 3 · 3 × 12")
         #expect(face.cameBy == .loop)
         #expect(face.middle == .count(label: "Rest", time: "0:20"))
+    }
+
+    @Test("Between a two-round superset's rounds, and paused there: next, the round to do")
+    func restBetweenRounds() throws {
+        let face = try Self.face(.supersetRest)
+        #expect(face.name == "Push-up")
+        #expect(face.isNext)
+        #expect(face.dot == .quiet)
+        #expect(face.bars == [[.done], [.toDo]])
+        #expect(Self.plain(face.caption) == "2 of 2 · 2 × 12")
+        #expect(face.middle == .count(label: "Rest", time: "0:16"))
+        let paused = try Self.face(.supersetRestPaused)
+        #expect(paused.isNext)
+        #expect(paused.dot == .quiet)
+        #expect(paused.caption == face.caption)
+        #expect(paused.key == .resume)
+        #expect(paused.isQuiet)
     }
 
     @Test("After the workout's last set there is no rest: all logged, at once")
@@ -185,8 +213,13 @@ struct WatchFaceTests {
         #expect(paused.middle == .count(label: "Rest", time: "0:50"))
         let next = try Self.face(.longNameNext)
         #expect(next.name == "Single-arm dumbbell bench press")
-        #expect(Self.plain(next.caption) == "3 × 8/side × 30 lb")
+        #expect(Self.plain(next.caption) == "1 of 3 · 3 × 8/side × 30 lb")
         #expect(next.caption.contains("8\u{2060}/\u{2060}side"))
+        // Where that doesn't fit one line, the place alone; VoiceOver still hears the plan.
+        let fitted = next.fittedRuns(wholeFits: false)
+        #expect(fitted.map(\.text).joined() == "1 of 3")
+        #expect(next.fittedRuns(wholeFits: true) == next.shownRuns)
+        #expect(Self.plain(next.spokenCaption) == "Set 1 of 3 · 3 × 8/side × 30 lb")
     }
 
     @Test("In a superset: heard as rounds, not sets")
