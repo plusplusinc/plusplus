@@ -79,6 +79,10 @@ struct WeekScreen: View {
     /// A row's height, measured: the list is never capped shorter than one and a half of it.
     @State var rowHeight: CGFloat = 0
     @State var addRowHeight: CGFloat = 0
+    /// The last row's height, for the words past the list's end to take.
+    @State var lastRowHeight: CGFloat = 0
+    /// Which words show past each end of the list, picked as a pull past it starts.
+    @State var pullWords = PullWords()
     /// Whether the rows run past the list's scroll view, which a held row then scrolls; else
     /// the page does, at the largest text sizes, where the list isn't capped.
     @State var listOverflows = false
@@ -199,6 +203,9 @@ struct WeekScreen: View {
                                     .onGeometryChange(for: CGFloat.self, of: \.size.height) {
                                         if place == 0 {
                                             rowHeight = $0
+                                        }
+                                        if workout.id == lastShown {
+                                            lastRowHeight = $0
                                         }
                                     }
                                 },
