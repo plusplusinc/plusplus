@@ -64,12 +64,6 @@ struct WeekScreen: View {
     /// End asked on the pushed workout in progress: its dialog shows from here, outside the
     /// stack, as on Workouts.
     @State private var pushedEnd: EndChoices?
-    /// The rows as Shuffle's turn-on shows them on the way to its order; nil, the plan's rows.
-    @State var shuffling: [Workout.ID]?
-    @State var shuffleTask: Task<Void, Never>?
-    /// Counts the rows' swaps and landings as Shuffle turns on, for their haptics.
-    @State var shuffleSwaps = 0
-    @State var shuffleLandings = 0
     /// Counts the new orders crossfaded in with Reduce Motion, the rows' identity.
     @State var orderFades = 0
     @Environment(\.locale) private var locale
@@ -83,7 +77,7 @@ struct WeekScreen: View {
             session.recent.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first },
         )
-        let ordered = (shuffling ?? session.weekRows()).compactMap { byID[$0] }
+        let ordered = session.weekRows().compactMap { byID[$0] }
         let ids = ordered.map(\.id)
         let places = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { $1 })
         let isMovable = session.weekPlan.ordering == .loop
@@ -235,11 +229,6 @@ struct WeekScreen: View {
             }
         }
         .endWorkoutDialog(choosing: $pushedEnd, session: session)
-        // Left mid-shuffle, the rows are the plan's when back.
-        .onDisappear {
-            shuffleTask?.cancel()
-            shuffling = nil
-        }
         .task {
             await session.refreshRecent(weightUnit: WeightUnit(region: locale))
             await session.refreshLog()
@@ -251,8 +240,6 @@ struct WeekScreen: View {
             get: { session.weekPlan.ordering },
             set: { choose($0) },
         ))
-        .sensoryFeedback(.slotPassed, trigger: shuffleSwaps)
-        .sensoryFeedback(.rowPlaced, trigger: shuffleLandings)
     }
 
     /// A workout's `row` with its tap, VoiceOver's moves through `movable`, the order's ids

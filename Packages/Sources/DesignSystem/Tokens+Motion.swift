@@ -12,6 +12,7 @@ public nonisolated enum Motion {
     public static let railChange: TimeInterval = 0.25
     public static let tapChange: TimeInterval = railChange
     public static let scroll: TimeInterval = 0.35
+    public static let rearrange: TimeInterval = 0.5
     public static let fade: TimeInterval = 0.2
 }
 
@@ -44,6 +45,11 @@ nonisolated extension Animation {
     /// The list scrolling itself somewhere: to the top at Start, to the end for an added row,
     /// back to the current exercise. With Reduce Motion, the list jumps.
     public static let scroll = Animation.snappy(duration: Motion.scroll)
+
+    /// A whole list taking a new order at once, each row going straight to its place: Routine's
+    /// rows as Shuffle turns on or off. Eased in and out, so rows passing each other read as one
+    /// unhurried move. With Reduce Motion, the new order crossfades in on `.fade`.
+    public static let rearrange = Animation.timingCurve(0.45, 0, 0.2, 1, duration: Motion.rearrange)
 
     /// Something fading in or out while nothing near it moves (a bar item, a button, a line),
     /// and Reduce Motion's stand-in for a move: a card, a row, the drawer, or a control fading
