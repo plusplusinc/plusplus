@@ -4,11 +4,12 @@ import SwiftUI
 extension WeekScreen {
     /// The Workouts card: `rows` in a scroll view of their own, which the page caps
     /// (`CappedStack`) so Shuffle's card stays on the screen, then "Add workout", fixed at the
-    /// card's foot under a row line, outside the scroll. The scroll view spans the card's width,
+    /// card's foot under a line across the card's whole width, there only while a row `hasRows`
+    /// above it, outside the scroll. The scroll view spans the card's width,
     /// so a held row's card, wider than its row, is never cut at the sides; it clips only above
     /// and below. It bounces only while the rows overflow it, showing nothing but the card's own
     /// well past an end, and shades the edge a row runs on past (`scrollEdgeShades`).
-    func listCard(@ViewBuilder rows: () -> some View) -> some View {
+    func listCard(hasRows: Bool, @ViewBuilder rows: () -> some View) -> some View {
         Card("Workouts") {
             ScrollView {
                 rows()
@@ -26,7 +27,7 @@ extension WeekScreen {
             .onScrollGeometryChange(for: Bool.self, of: \.isAtEnd) { isListEndInView = $1 }
             .onScrollGeometryChange(for: Bool.self, of: \.overflows) { listOverflows = $1 }
             .scrollEdgeShades(topRadius: Radius.card)
-            addRow
+            addRow(hasRows: hasRows)
         }
         .sensoryFeedback(.rowPlaced, trigger: landings)
     }
@@ -37,7 +38,7 @@ extension WeekScreen {
         rowHeight * 1.5 + addRowHeight
     }
 
-    private var addRow: some View {
+    private func addRow(hasRows: Bool) -> some View {
         Button {
             addDetent = .medium
             isAdding = true
@@ -57,7 +58,14 @@ extension WeekScreen {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .overlay(alignment: .top) { RowLine() }
+        // Edge to edge across the card, under the rows, whose own lines stay inset; none with
+        // no row above it, fading as the first row enters or the last leaves.
+        .overlay(alignment: .top) {
+            RowLine()
+                .padding(.horizontal, -Spacing.md)
+                .opacity(hasRows ? 1 : 0)
+                .animation(reduceMotion ? .fade : .railChange, value: hasRows)
+        }
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { addRowHeight = $0 }
         .onScrollVisibilityChange(threshold: 0.9) { isAddRowInView = $0 }
         .accessibilityIdentifier("week.add")

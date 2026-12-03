@@ -22,7 +22,8 @@ import WorkoutStore
 /// shadow at an edge they run on past, bouncing only while they overflow (`listCard`). At the
 /// largest text sizes, where that would leave under one and a half rows, the card takes all its
 /// rows and the page scrolls instead, its title then going small into the bar, as on Workouts.
-/// "Add workout" is last in the card, fixed under a row line outside the rows' scroll, its + in
+/// "Add workout" is last in the card, fixed outside the rows' scroll under a line edge to edge
+/// across the card, which the rows' own inset lines are not, and none with no workout, its + in
 /// the grips' place and its
 /// words lined up with the names. A row: a grip at the card's content edge, then the workout as a
 /// Workouts row draws it, its name on one line, its bars scaled to the longest workout in the
@@ -162,7 +163,7 @@ struct WeekScreen: View {
                         }
                     }
                     .padding(.bottom, Self.daysGap)
-                    listCard {
+                    listCard(hasRows: lastShown != nil) {
                         // With Reduce Motion, a new order from the switch crossfades in its
                         // place: the stacks overlap as one goes and the other comes.
                         ZStack {
