@@ -40,13 +40,14 @@ extension AppSession {
     /// once and saved after any save before it. Stored with the open workout kept in its order
     /// even before the workout itself is stored, so one made on Week and then built is in the
     /// order after a relaunch, whichever save lands first; the store reads only saved workouts
-    /// back. Shuffle's draw carries over from the plan before the change, and Loop keeps the one
-    /// Shuffle had up (`WeekPlan.settleShuffle(from:finishes:)`). A plan the store never
-    /// gave a seed, as one with no store, gets one here, kept from then on.
+    /// back. Shuffle's draw carries over from the plan before the change, and with Loop a change
+    /// to the order keeps the rows as they showed, the top one next
+    /// (`WeekPlan.settle(from:finishes:)`). A plan the store never gave a seed, as one with no
+    /// store, gets one here, kept from then on.
     public func setWeekPlan(_ plan: WeekPlan) {
         var plan = plan
         plan.giveSeed(weekPlan.seed ?? .random(in: .min ... .max))
-        plan.settleShuffle(from: weekPlan, finishes: logFinishes)
+        plan.settle(from: weekPlan, finishes: logFinishes)
         guard plan != weekPlan else { return }
         weekPlan = plan
         let previous = weekPlanSave
@@ -61,13 +62,24 @@ extension AppSession {
         }
     }
 
-    /// Chooses Loop or Shuffle for the week's order, the workout up staying up
-    /// (`WeekPlan.choose(_:finishes:)`). A plan with no seed yet is given one first, so the
-    /// draw is the one stored.
+    /// Chooses Loop or Shuffle for the week's order: Shuffle draws afresh each time it is turned
+    /// on, and Loop goes on from the last finish (`WeekPlan.choose(_:finishes:now:calendar:)`).
+    /// A plan with no seed yet is given one first, so the draw is the one stored.
     public func chooseOrdering(_ ordering: WeekPlan.Ordering) {
         var plan = weekPlan
         plan.giveSeed(.random(in: .min ... .max))
-        setWeekPlan(plan.choosing(ordering, finishes: logFinishes))
+        setWeekPlan(plan.choosing(ordering, finishes: logFinishes, now: now()))
+    }
+
+    /// The workouts in the order Routine lists them (`WeekPlan.rows(finishes:now:calendar:)`):
+    /// the stored order until the log is read.
+    public func weekRows() -> [Workout.ID] {
+        weekPlan.rows(finishes: logFinishes, now: now(), calendar: .current)
+    }
+
+    /// The workouts finished today, in the order they finished; none until the log is read.
+    public func finishedToday() -> [Workout.ID] {
+        WeekPlan.finished(on: now(), finishes: logFinishes, calendar: .current)
     }
 
     /// The chosen ordering's schedule for the four weeks from today (`WeekPlan.schedule`),

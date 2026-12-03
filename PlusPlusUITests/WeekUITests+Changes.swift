@@ -7,15 +7,15 @@ import XCTest
 /// which day each row reads, `WeekQueueTests`'.
 @MainActor
 extension WeekUITests {
-    /// From Wednesday's Routine with Push, Legs, and Pull in that order and Legs up since
-    /// Tuesday. Leaves Legs and Pull, Push deleted.
+    /// From Wednesday's Routine with Legs, Pull, and Push in that order and Legs up since
+    /// Tuesday. Leaves Legs and Pull, Push deleted; the rows stay where they showed throughout.
     func removeAddAndDelete(in app: XCUIApplication) {
         XCTContext.runActivity(named: "Swiped, Remove takes Pull out of the order") { _ in
-            app.buttons["3, Pull"].swipeOpen()
+            app.buttons["2, Pull"].swipeOpen()
             let remove = app.buttons["Remove"]
             XCTAssertTrue(remove.appears(), "The swipe showed no Remove")
             remove.tap()
-            let left = ["1, Push", "2, Legs"]
+            let left = ["1, Legs", "2, Push"]
             XCTAssertEqual(reading(weekRowLabels(app), becoming: left, within: 2), left)
         }
         XCTContext.runActivity(named: "On Workouts, each row says when it comes up") { _ in
@@ -41,12 +41,12 @@ extension WeekUITests {
             XCTAssertTrue(pull.settles(), "Pull kept moving as the sheet rose")
             pull.tap()
             XCTAssertTrue(pull.disappears(), "The sheet stayed up after the add")
-            let order = ["1, Push", "2, Legs", "3, Pull"]
+            let order = ["1, Legs", "2, Push", "3, Pull"]
             XCTAssertEqual(reading(weekRowLabels(app), becoming: order, within: 2), order)
         }
         XCTContext
             .runActivity(named: "In Add workout, a hold's Delete asks first, then deletes") { _ in
-                app.buttons["1, Push"].swipeOpen()
+                app.buttons["2, Push"].swipeOpen()
                 app.buttons["Remove"].tap()
                 XCTAssertTrue(app.buttons["Remove"].disappears(), "Remove stayed out")
                 app.buttons["week.add"].tap()

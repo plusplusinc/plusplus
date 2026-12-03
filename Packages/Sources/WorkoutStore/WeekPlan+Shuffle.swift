@@ -1,29 +1,27 @@
 import Foundation
 
 extension WeekPlan {
-    /// Shuffle's draw: each next workout picked at random, weighted toward the one waited on
-    /// longest, so it feels random yet rarely repeats one soon or passes one over long.
+    /// Shuffle's deck: the workouts dealt in a random order, done first to last, each once a
+    /// pass, then dealt again, the one just done never first in the new pass.
     ///
-    /// Each pick reads, for every workout in the order, how many picks ago it was last done (the
-    /// one just done, 1). A workout never done counts as done just before the one done longest
-    /// ago, the first listed longest ago. One waited on `n + max(1, n / 2)` picks or more, with
-    /// `n` workouts, comes next, the longest first. Otherwise each is weighted by its wait to the
-    /// power
-    /// `n - 2`, the one just done never next with two or more: with three a wait counts as itself,
-    /// with more it counts for more, so the fewer the workouts the more random the pick, and two
-    /// take turns. The schedule runs the same pick forward, each picked as if done.
+    /// A workout done, in turn or out of it, leaves the pass, the rest keeping their order; one
+    /// done again in the same pass changes nothing. One taken out of the order drops out; one
+    /// added takes its dealt place among those still to come in the pass. The schedule runs the
+    /// pass forward, each as if done.
     ///
-    /// The randomness comes from `seed`, `round`, and the pick's number counted from
-    /// `roundStart`, so the same finishes and order draw the same schedule, launch after launch.
-    /// A workout done out of turn is simply the one just done, and the picks after it are drawn
-    /// again from there.
+    /// Each pass's deal comes from `seed`, `round`, and the pass's number counted from
+    /// `roundStart`, each workout sorted by a key drawn from them and its id, so the same
+    /// finishes and order deal the same schedule, launch after launch, and the order the
+    /// workouts are listed in deals nothing.
     public struct Shuffle: Equatable, Sendable {
         public let seed: UInt64
-        /// A salt on the randomness, changed only to keep the workout up when Loop or Shuffle is
-        /// chosen (`pinning(_:in:after:)`).
+        /// A salt on the randomness, a new one each time Shuffle is turned on
+        /// (`choose(_:finishes:now:calendar:)`), so each turn-on draws afresh.
         public let round: Int
-        /// Picks are numbered from here: a finish after it is a pick already made. Nil: every
-        /// finish is one.
+        /// While Shuffle is chosen, its first pass is dealt here: a finish after it is done in
+        /// the deck, and the last before it is the one just done. While Loop is, the first
+        /// listed is held next until a finish after it (`heldFirst(after:)`). Nil: every finish
+        /// is done in the deck.
         public let roundStart: Date?
 
         /// The next `count` workouts in `order`, after the `counted` finishes, oldest first.
@@ -33,118 +31,64 @@ extension WeekPlan {
             count: Int,
         ) -> [Workout.ID] {
             guard !order.isEmpty else { return [] }
-            var waits = Waits(order: order, counted: counted, start: roundStart)
+            var deck = Deck(order: order, counted: counted, shuffle: self)
             return (0 ..< count).map { _ in
-                let next = waits.pick(salt: salt(round))
-                waits.done(next)
+                let next = deck.left[0]
+                deck.done(next)
                 return next
             }
         }
 
-        /// This draw with its next pick `first`: the first salt from its own on that picks it.
-        /// Only the salt changes, so nothing new is stored. One no salt can pick (the one just
-        /// done, or one passed over for a workout waited on too long) leaves the draw as it is;
-        /// the bound is many times the tries the least likely pick takes.
-        func pinning(
-            _ first: Workout.ID,
-            in order: [Workout.ID],
-            after counted: [WorkoutFinish],
-        ) -> Self {
-            guard !order.isEmpty else { return self }
-            let waits = Waits(order: order, counted: counted, start: roundStart)
-            guard waits.canPick(first) else { return self }
-            let pinned = (round ..< round + 1 << 16).first { waits.pick(salt: salt($0)) == first }
-            return Self(seed: seed, round: pinned ?? round, roundStart: roundStart)
-        }
-
-        private func salt(_ round: Int) -> UInt64 {
-            Self.mix(seed ^ Self.mix(UInt64(bitPattern: Int64(round))))
-        }
-
-        /// Where each workout was last done, as the draw stands before a pick: the finishes,
-        /// then the picks made after them. A pick and a finish count alike, so the schedule
-        /// comes true as each is done.
-        private struct Waits {
+        /// The workouts still to come in the pass, as the deck stands after the finishes.
+        private struct Deck {
             let order: [Workout.ID]
-            /// Each done workout's last place among the finishes and picks.
-            var last: [Workout.ID: Int] = [:]
-            /// The place the next pick takes.
-            var now: Int
-            var justDone: Workout.ID?
-            /// The next pick's number, counted from the draw's start.
-            var index: Int
+            let shuffle: Shuffle
+            var pass = 0
+            /// Never empty: the pass's last done deals the next.
+            var left: [Workout.ID]
 
-            init(order: [Workout.ID], counted: [WorkoutFinish], start: Date?) {
+            init(order: [Workout.ID], counted: [WorkoutFinish], shuffle: Shuffle) {
                 self.order = order
-                for (place, finish) in counted.enumerated() {
-                    last[finish.workoutID] = place
+                self.shuffle = shuffle
+                let start = shuffle.roundStart
+                let played = counted.filter { finish in start.map { finish.endedAt > $0 } ?? true }
+                let before = counted.last { finish in start.map { finish.endedAt <= $0 } ?? false }
+                left = []
+                left = deal(0, after: before?.workoutID)
+                for finish in played {
+                    done(finish.workoutID)
                 }
-                now = counted.count
-                justDone = counted.last?.workoutID
-                index = start.map { start in counted.count { $0.endedAt > start } } ?? now
             }
 
             mutating func done(_ id: Workout.ID) {
-                last[id] = now
-                now += 1
-                justDone = id
-                index += 1
-            }
-
-            /// How many picks ago each was last done, the one just done 1. One never done
-            /// counts as done just before the one waited on longest, the first listed longest
-            /// ago, so a workout new to the order comes soon without waiting on everything ever
-            /// finished.
-            private var waits: [(id: Workout.ID, wait: Int)] {
-                let never = order.filter { last[$0] == nil }
-                let earliest = last.values.min() ?? now
-                let placed = Dictionary(
-                    uniqueKeysWithValues: never.enumerated()
-                        .map { ($1, earliest - never.count + $0) },
-                )
-                return order.map { id in (id, now - (last[id] ?? placed[id] ?? 0)) }
-            }
-
-            /// The one waited on too long, which comes next whatever the salt; nil with none.
-            private func overdue(_ waits: [(id: Workout.ID, wait: Int)]) -> Workout.ID? {
-                let size = order.count
-                return waits.max { $0.wait < $1.wait }
-                    .flatMap { $0.wait >= size + max(1, size / 2) ? $0.id : nil }
-            }
-
-            /// Whether some salt picks `id` next.
-            func canPick(_ id: Workout.ID) -> Bool {
-                overdue(waits).map { $0 == id }
-                    ?? (order.contains(id) && (order.count < 2 || id != justDone))
-            }
-
-            /// The next workout: the one waited on too long, or a weighted draw
-            /// (Efraimidis–Spirakis: each takes a uniform `u` to the power `1 / weight`, and
-            /// the largest wins).
-            func pick(salt: UInt64) -> Workout.ID {
-                let size = order.count
-                let waits = waits
-                if let overdue = overdue(waits) {
-                    return overdue
+                guard let place = left.firstIndex(of: id) else { return }
+                left.remove(at: place)
+                if left.isEmpty {
+                    pass += 1
+                    left = deal(pass, after: id)
                 }
-                let pickKey = Shuffle.mix(salt ^ Shuffle.mix(UInt64(bitPattern: Int64(index))))
-                let drawn: [(id: Workout.ID, key: Double)] = waits
-                    .filter { size < 2 || $0.id != justDone }
-                    .map { entry in
-                        let weight = pow(Double(entry.wait), Double(max(0, size - 2)))
-                        let bits = Shuffle.mix(pickKey ^ Shuffle.key(entry.id))
-                        let uniform = Double((bits >> 11) + 1) / 0x1p53
-                        return (id: entry.id, key: log(uniform) / weight)
-                    }
+            }
+
+            /// The order dealt for `pass`, `justDone` not first unless it is the only one.
+            func deal(_ pass: Int, after justDone: Workout.ID?) -> [Workout.ID] {
+                let salt = Shuffle.mix(shuffle.salt ^ Shuffle.mix(UInt64(bitPattern: Int64(pass))))
                 // A tie, all but impossible, goes by id, so it too is the same each launch.
-                let winner = drawn.max { first, second in
-                    if first.key != second.key {
-                        return first.key < second.key
-                    }
-                    return Shuffle.key(first.id) < Shuffle.key(second.id)
+                var dealt = order.sorted { first, second in
+                    let (one, two) = (
+                        Shuffle.mix(salt ^ Shuffle.key(first)),
+                        Shuffle.mix(salt ^ Shuffle.key(second)),
+                    )
+                    return one != two ? one < two : Shuffle.key(first) < Shuffle.key(second)
                 }
-                return winner?.id ?? order[0]
+                if dealt.count > 1, dealt.first == justDone {
+                    dealt.swapAt(0, 1)
+                }
+                return dealt
             }
+        }
+
+        private var salt: UInt64 {
+            Self.mix(seed ^ Self.mix(UInt64(bitPattern: Int64(round))))
         }
 
         /// A workout's id as a number, the same on every launch, unlike `Hasher`'s.
@@ -164,46 +108,87 @@ extension WeekPlan {
         }
     }
 
-    /// Chooses Loop or Shuffle, never changing which workout is up: the one up as it is chosen
-    /// stays first, and only what follows changes.
+    /// How many salts on from the last a turn-on tries for an order unlike the last draw's.
+    static let drawTries = 64
+
+    /// Chooses Loop or Shuffle.
     ///
-    /// Both start the draw's picks at the last finish and pin its salt
-    /// (`Shuffle.pinning(_:in:after:)`) so its next pick is the workout up. Shuffle chosen then
-    /// draws from there; Loop chosen keeps Shuffle's next up until a workout is finished, then
-    /// carries on down the listed order from the one finished, coming around.
-    public mutating func choose(_ ordering: Ordering, finishes: [WorkoutFinish]) {
+    /// Shuffle turned on draws afresh: its picks counted from the last finish, with the first
+    /// salt after its last whose rows (`rows(finishes:now:calendar:)`) differ from the last
+    /// draw's and from the rows shown as it is turned on, else from the last draw's alone, so
+    /// turning it off and on never lands on the same order twice in a row where another is
+    /// possible. Its first pick is up, whichever was before. Loop turned on goes on as if
+    /// Shuffle had never been on: the one after the last finished is next, nothing held.
+    public mutating func choose(
+        _ ordering: Ordering,
+        finishes: [WorkoutFinish],
+        now: Date = .now,
+        calendar: Calendar = .current,
+    ) {
         guard ordering != self.ordering else { return }
-        let counted = counted(finishes)
-        let up = coming(after: counted, count: 1).first
+        let start = counted(finishes).last?.endedAt
+        let shown = rows(finishes: finishes, now: now, calendar: calendar)
         self.ordering = ordering
-        guard let up, let seed else { return }
-        shuffle = Shuffle(seed: seed, round: shuffle?.round ?? 0, roundStart: counted.last?.endedAt)
-            .pinning(up, in: order, after: counted)
+        guard let seed else { return }
+        guard ordering == .shuffle else {
+            // A start before every finish holds nothing (`heldFirst(after:)`).
+            shuffle = Shuffle(seed: seed, round: shuffle?.round ?? 0, roundStart: .distantPast)
+            return
+        }
+        let chosen = self
+        let drawnRows = { (round: Int) in
+            var drawn = chosen
+            drawn.shuffle = Shuffle(seed: seed, round: round, roundStart: start)
+            return drawn.rows(finishes: finishes, now: now, calendar: calendar)
+        }
+        let last = shuffle.map { drawnRows($0.round) }
+        let first = shuffle.map { $0.round + 1 } ?? 0
+        let rounds = first ..< first + Self.drawTries
+        let round = rounds.first { drawnRows($0) != last && drawnRows($0) != shown }
+            ?? rounds.first { drawnRows($0) != last }
+            ?? first
+        shuffle = Shuffle(seed: seed, round: round, roundStart: start)
     }
 
-    /// With Loop chosen from Shuffle and no workout finished since, the one Shuffle had up,
-    /// which Loop keeps first; nil otherwise. Loop starts the draw at the last finish
-    /// (`choose(_:finishes:)`), so a finish after it ends this.
-    func loopsFirst(after counted: [WorkoutFinish]) -> Workout.ID? {
+    /// With Loop chosen, the first listed while it is held next: from a change to the order on
+    /// Routine (`settle(from:finishes:)`) until a workout is finished. Nil otherwise.
+    func heldFirst(after counted: [WorkoutFinish]) -> Workout.ID? {
         guard ordering == .loop, let shuffle,
               !counted.contains(where: { finish in
                   shuffle.roundStart.map { finish.endedAt > $0 } ?? true
               })
         else { return nil }
-        return shuffle.coming(in: order, after: counted, count: 1).first
+        return order.first
     }
 
-    /// Takes `previous`'s draw, for this plan changed from it. With Loop chosen and keeping
-    /// Shuffle's next up (`loopsFirst(after:)`), the draw is pinned again in this plan's order,
-    /// so a change to the order keeps that one up while it is in it. A draw this plan has that
-    /// `previous` lacks, or one from choosing the other ordering, stays.
-    public mutating func settleShuffle(from previous: Self, finishes: [WorkoutFinish]) {
-        guard let draw = previous.shuffle, previous.ordering == ordering else { return }
-        shuffle = draw
-        guard ordering == .loop,
-              let up = previous.loopsFirst(after: previous.counted(finishes)),
-              order.contains(up)
+    /// Settles this plan, changed on Routine from `previous`. It takes `previous`'s draw, unless
+    /// it chose the other ordering; a draw `previous` lacks stays.
+    ///
+    /// With Loop, a change to the order keeps the rows where they showed: a reorder's order is
+    /// the rows as dropped, and a workout added or taken out leaves the rest as they showed,
+    /// one added at the end. Its first, the top row, is held next until a workout is finished
+    /// (`heldFirst(after:)`), so the rows read back as the change left them. The hold is the
+    /// draw's start, so nothing new is stored.
+    public mutating func settle(from previous: Self, finishes: [WorkoutFinish]) {
+        if let draw = previous.shuffle, previous.ordering == ordering {
+            shuffle = draw
+        }
+        guard ordering == .loop, previous.ordering == .loop, order != previous.order,
+              let seed
         else { return }
-        shuffle = draw.pinning(up, in: order, after: counted(finishes))
+        // Only added at the end or taken out, the rest as stored: placed as they showed.
+        let stayed = previous.order.filter(order.contains)
+        if Set(order) != Set(previous.order),
+           order == stayed + order.filter { !previous.order.contains($0) }
+        {
+            let shown = previous.loopRows(after: previous.counted(finishes))
+            let kept = shown.filter(order.contains)
+            reorder(kept + order.filter { !kept.contains($0) })
+        }
+        shuffle = Shuffle(
+            seed: seed,
+            round: shuffle?.round ?? 0,
+            roundStart: counted(finishes).last?.endedAt,
+        )
     }
 }

@@ -6,13 +6,16 @@ import WorkoutStore
 /// When each workout comes up next in the routine, as Routine's and Workouts' rows say it on
 /// their last line: the workout up, green, "Today", even when its day was earlier; one to come,
 /// in gray, "Thursday" within the week and "Dec 15" past it; one the schedule never reaches,
-/// "Not scheduled". VoiceOver reads the fuller words: "Up next, since Monday", "Up Thursday".
-/// None at all until the routine has a day chosen and a workout in its order, since before that
-/// nothing is scheduled and the line would say so on every row, and none until the log is read.
+/// "Not scheduled"; one finished today, other than the next, "Done today" in purple, until the
+/// day ends. VoiceOver reads the fuller words: "Up next, since Monday", "Up Thursday", "Done
+/// today". None at all until the routine has a day chosen and a workout in its order, since
+/// before that nothing is scheduled and the line would say so on every row, and none until the
+/// log is read.
 struct WorkoutNext {
     /// Nil until a routine is set and the log read.
     private let upNext: UpNext?
     private let days: [Workout.ID: Date]
+    private let doneToday: Set<Workout.ID>
     private let now: Date
     private let calendar: Calendar
 
@@ -21,17 +24,21 @@ struct WorkoutNext {
         let isSet = !plan.trainingDays.isEmpty && !plan.order.isEmpty
         upNext = isSet ? session.upNext : nil
         days = upNext == nil ? [:] : session.nextDays()
+        doneToday = upNext == nil ? [] : Set(session.finishedToday())
         now = session.now()
         self.calendar = calendar
     }
 
     /// The line for `id`, and what VoiceOver reads for it; nil with no routine set. The one up
-    /// is today's, missed or not; any other, the one up included before its day, reads the
-    /// first day the schedule gives it.
+    /// is today's, missed or not; one finished today, other than the next, is done; any other,
+    /// the one up included before its day, reads the first day the schedule gives it.
     func line(of id: Workout.ID) -> (next: WorkoutRow.Next, spoken: String)? {
         guard let upNext else { return nil }
         if upNext.workoutID == id, upNext.isUp {
             return (.up("Today"), upNext.line(now: now, calendar: calendar) ?? "Up today")
+        }
+        if upNext.workoutID != id, doneToday.contains(id) {
+            return (.doneToday, "Done today")
         }
         guard let day = days[id] else { return (.notScheduled, "Not scheduled") }
         return (

@@ -81,11 +81,14 @@ public struct WorkoutRow: View {
         case coming(String)
         /// In no routine's schedule, a step quieter.
         case notScheduled
+        /// Finished today, in purple, as what's done is: "Done today".
+        case doneToday
 
         var words: String {
             switch self {
             case let .up(words), let .coming(words): words
             case .notScheduled: "Not scheduled"
+            case .doneToday: "Done today"
             }
         }
 
@@ -94,6 +97,7 @@ public struct WorkoutRow: View {
             case .up: .accent
             case .coming: .textSecondary
             case .notScheduled: .textTertiary
+            case .doneToday: .done
             }
         }
     }

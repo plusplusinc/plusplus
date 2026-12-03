@@ -23,7 +23,7 @@ final nonisolated class WeekUITests: XCTestCase {
     }
 
     /// Wednesday, with Monday's Push done and Tuesday's Pull missed: launch opens Pull with its
-    /// line, and Week says the same, Pull first and green.
+    /// line, and Routine says the same, Pull on top and green, Push, done last, at the bottom.
     @MainActor
     func testLaunchAfterAMiss() {
         let app = launch(on: "2026-11-25", done: "Push@2026-11-23")
@@ -33,40 +33,41 @@ final nonisolated class WeekUITests: XCTestCase {
         XCTAssertEqual(line.label, "Up next, since Tuesday")
         attach(named: "launch-missed")
         app.openDrawer(andTap: "Routine")
-        let pull = app.buttons["2, Pull"]
-        XCTAssertTrue(pull.appears(), "Pull isn't second")
+        let pull = app.buttons["1, Pull"]
+        XCTAssertTrue(pull.appears(), "Pull isn't on top")
         XCTAssertTrue(
             (pull.value as? String)?.hasPrefix("Up next, since Tuesday, ") == true,
             "Pull isn't up",
         )
+        XCTAssertTrue(app.buttons["3, Push"].exists, "Push, done last, isn't at the bottom")
         XCTAssertTrue(app.buttons["Thursday"].exists, "No day toggles")
         XCTAssertTrue(app.buttons["Thursday"].isSelected, "Thursday isn't on")
         XCTAssertFalse(app.buttons["Wednesday"].isSelected, "Wednesday is on")
         attach(named: "week")
-        XCTContext.runActivity(named: "Held and dragged onto Pull, Legs comes up after Push") { _ in
-            app.buttons["3, Legs"].press(forDuration: 0.8, thenDragTo: pull)
-            // Push, Legs, Pull: the order goes on from Push, the last done, so Legs is up now,
-            // since the same Tuesday.
-            let legs = app.buttons["2, Legs"]
-            XCTAssertTrue(legs.appears(within: 3), "Legs isn't second")
+        XCTContext.runActivity(named: "Held and dragged onto Pull, Legs is on top and up") { _ in
+            app.buttons["2, Legs"].press(forDuration: 0.8, thenDragTo: pull)
+            // Legs, Pull, Push, as dropped: the top row is next, up since the same Tuesday.
+            let legs = app.buttons["1, Legs"]
+            XCTAssertTrue(legs.appears(within: 3), "Legs isn't on top")
             XCTAssertTrue(
                 (legs.value as? String)?.hasPrefix("Up next, since Tuesday, ") == true,
                 "Legs isn't up",
             )
+            XCTAssertTrue(app.buttons["2, Pull"].exists, "Pull isn't second as dropped")
             XCTAssertFalse(app.buttons["BackButton"].exists, "The hold opened Legs as it let go")
         }
         XCTContext.runActivity(named: "Swiped, Push shows Remove and opens nothing") { _ in
-            app.buttons["1, Push"].swipeOpen()
+            app.buttons["3, Push"].swipeOpen()
             XCTAssertTrue(app.buttons["Remove"].appears(), "The swipe showed no Remove")
             XCTAssertFalse(app.buttons["BackButton"].exists, "The swipe opened Push")
             app.staticTexts["Routine"].firstMatch.tap()
             XCTAssertTrue(app.buttons["Remove"].disappears(), "Remove stayed out")
         }
         XCTContext.runActivity(named: "Tapped, Pull opens, and back returns to Routine") { _ in
-            app.buttons["3, Pull"].tap()
+            app.buttons["2, Pull"].tap()
             XCTAssertEqual(app.workoutTitle.value(becoming: "Pull"), "Pull")
             app.tapBack()
-            XCTAssertTrue(app.buttons["3, Pull"].appears(), "Back didn't return to Routine")
+            XCTAssertTrue(app.buttons["2, Pull"].appears(), "Back didn't return to Routine")
         }
         XCTContext.runActivity(named: "Create workout opens one; left empty, it isn't kept") { _ in
             app.buttons["week.add"].tap()
@@ -74,7 +75,7 @@ final nonisolated class WeekUITests: XCTestCase {
             XCTAssertTrue(app.buttons["BackButton"].appears(), "Create workout opened nothing")
             XCTAssertEqual(app.workoutTitle.value(becoming: "New workout"), "New workout")
             app.tapBack()
-            XCTAssertTrue(app.buttons["3, Pull"].appears(), "Back didn't return to Routine")
+            XCTAssertTrue(app.buttons["2, Pull"].appears(), "Back didn't return to Routine")
             let rows = app.buttons.matching(identifier: "week.row")
             XCTAssertEqual(rows.count, 3, "The empty workout stayed in the order")
         }

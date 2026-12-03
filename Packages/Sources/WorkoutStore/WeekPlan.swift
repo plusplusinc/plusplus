@@ -10,7 +10,7 @@ public struct WeekPlan: Equatable, Sendable {
     public enum Ordering: String, Sendable {
         /// In the order listed, around again.
         case loop
-        /// Each next drawn at random, weighted toward the one waited on longest (`Shuffle`).
+        /// Dealt in a random order, each once a pass, then dealt again (`Shuffle`).
         case shuffle
     }
 
@@ -28,8 +28,9 @@ public struct WeekPlan: Equatable, Sendable {
     /// as one is made where none was stored (`Store.weekPlan()`), and keeps it.
     public private(set) var seed: UInt64?
 
-    /// Shuffle's draw, from the first time Shuffle was chosen on: while Shuffle is chosen, what
-    /// comes next; while Loop is, what is up until a workout is finished (`Shuffle`). Nil before.
+    /// Shuffle's draw, from the first time Shuffle was chosen or the order changed on Routine:
+    /// while Shuffle is chosen, what comes next; while Loop is, its start holds the first listed
+    /// next until a workout is finished (`heldFirst(after:)`). Nil before.
     public internal(set) var shuffle: Shuffle?
 
     public init(
@@ -92,7 +93,8 @@ public struct WeekPlan: Equatable, Sendable {
     /// The next is the first of `coming(after:count:)`: in Loop, the one after the latest
     /// finished workout that is in the order now, wrapping from last to first, whichever day it
     /// was done and whether or not it was the one up, and with none done, the first, except
-    /// that Loop chosen from Shuffle keeps Shuffle's next until a workout is finished; in
+    /// that after a change to the order on Routine the first listed is next until a workout is
+    /// finished (`settle(from:finishes:)`); in
     /// Shuffle, its next pick. Every finish of a workout in the order counts, whenever it was.
     /// It is up from the first day you train after the day the latest finished, and stays up
     /// every day after, a day you train or not, until a workout in the order is finished. With
@@ -158,11 +160,16 @@ public struct WeekPlan: Equatable, Sendable {
             .filter { $0.day < end }
     }
 
-    /// The plan as it would be with `ordering` chosen now (`choose(_:finishes:)`), this one
-    /// unchanged, the draw choosing it keeps.
-    public func choosing(_ ordering: Ordering, finishes: [WorkoutFinish]) -> Self {
+    /// The plan as it would be with `ordering` chosen at `now`
+    /// (`choose(_:finishes:now:calendar:)`), this one unchanged, the draw choosing it keeps.
+    public func choosing(
+        _ ordering: Ordering,
+        finishes: [WorkoutFinish],
+        now: Date = .now,
+        calendar: Calendar = .current,
+    ) -> Self {
         var chosen = self
-        chosen.choose(ordering, finishes: finishes)
+        chosen.choose(ordering, finishes: finishes, now: now, calendar: calendar)
         return chosen
     }
 
@@ -176,6 +183,49 @@ public struct WeekPlan: Equatable, Sendable {
             self.day = day
             self.workoutID = workoutID
         }
+    }
+
+    /// The workouts as Routine lists them, top to bottom.
+    ///
+    /// With Loop, the order from the workout next, around: the one done last is at the bottom,
+    /// unless the order was changed since (`settle(from:finishes:)`). With Shuffle, each by when
+    /// it next comes up, as its first `scheduleReach` picks draw them, then any they don't reach
+    /// in the order listed, and last, any finished on `now`'s day other than the first, in the
+    /// order they finished.
+    public func rows(finishes: [WorkoutFinish], now: Date, calendar: Calendar) -> [Workout.ID] {
+        let counted = counted(finishes)
+        guard ordering == .shuffle, shuffle != nil else { return loopRows(after: counted) }
+        var rows: [Workout.ID] = []
+        for id in coming(after: counted, count: Self.scheduleReach) where !rows.contains(id) {
+            rows.append(id)
+        }
+        rows += order.filter { !rows.contains($0) }
+        let sunk = Self.finished(on: now, finishes: counted, calendar: calendar)
+            .filter { $0 != rows.first }
+        return rows.filter { !sunk.contains($0) } + sunk
+    }
+
+    /// The workouts finished on `day`'s day, each once, in the order they last finished.
+    public static func finished(
+        on day: Date,
+        finishes: [WorkoutFinish],
+        calendar: Calendar,
+    ) -> [Workout.ID] {
+        let today = finishes
+            .filter { calendar.isDate($0.endedAt, inSameDayAs: day) }
+            .sorted { $0.endedAt < $1.endedAt }
+            .map(\.workoutID)
+        return today.enumerated()
+            .filter { !today[($0.offset + 1)...].contains($0.element) }
+            .map(\.element)
+    }
+
+    /// Loop's rows: the order from the workout next, around.
+    func loopRows(after counted: [WorkoutFinish]) -> [Workout.ID] {
+        guard let next = coming(after: counted, count: 1).first,
+              let start = order.firstIndex(of: next)
+        else { return order }
+        return Array(order[start...] + order[..<start])
     }
 
     /// The finishes the plan counts, oldest first: of workouts in the order now.
@@ -195,8 +245,8 @@ public struct WeekPlan: Equatable, Sendable {
             return shuffle.coming(in: order, after: counted, count: count)
         }
         // The one after the last done; to have only the one up move the order on, this is
-        // where it would change. Just back from Shuffle, the one Shuffle had up.
-        let start = loopsFirst(after: counted).flatMap { order.firstIndex(of: $0) }
+        // where it would change. Just after a change on Routine, the top row.
+        let start = heldFirst(after: counted).flatMap { order.firstIndex(of: $0) }
             ?? counted.last
             .flatMap { order.firstIndex(of: $0.workoutID) }
             .map { order.index(after: $0) % order.count } ?? 0

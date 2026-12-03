@@ -10,7 +10,13 @@ import WorkoutStore
 /// name, "Workouts", "Order" (`Card`). The days: seven round toggles in the phone's week, its
 /// first day first as Log's calendar, today ringed in green outside its circle, each tap a
 /// selection tick, the first and last circles on the cards' outer edges. Then the workouts, one
-/// row a workout (`OrderRow`), and "Add workout" last in it, its + in the grips' place and its
+/// row a workout (`OrderRow`), the one next on top (`WeekPlan.rows(finishes:now:calendar:)`):
+/// with Shuffle off, the loop's order from it, around, the one done last at the bottom; a row
+/// dragged to the top is next until a workout is finished, and a drop that leaves the top alone
+/// keeps it next, so no row moves once dropped; with Shuffle on, each by when it next comes up,
+/// one done today at the bottom reading "Done today" (`WorkoutNext`). Turning Shuffle on
+/// shuffles the rows onto a fresh draw, and off moves them back to the loop's order (`choose(_:)`).
+/// "Add workout" is last in the card, its + in the grips' place and its
 /// words lined up with the names: a grip at the card's content edge, then the workout as a
 /// Workouts row draws it, its name on one line, its bars scaled to the longest workout in the
 /// order. With a day chosen, each row's last line says when it comes up (`WorkoutNext`): the
@@ -58,6 +64,14 @@ struct WeekScreen: View {
     /// End asked on the pushed workout in progress: its dialog shows from here, outside the
     /// stack, as on Workouts.
     @State private var pushedEnd: EndChoices?
+    /// The rows as Shuffle's turn-on shows them on the way to its order; nil, the plan's rows.
+    @State var shuffling: [Workout.ID]?
+    @State var shuffleTask: Task<Void, Never>?
+    /// Counts the rows' swaps and landings as Shuffle turns on, for their haptics.
+    @State var shuffleSwaps = 0
+    @State var shuffleLandings = 0
+    /// Counts the new orders crossfaded in with Reduce Motion, the rows' identity.
+    @State var orderFades = 0
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
@@ -69,7 +83,7 @@ struct WeekScreen: View {
             session.recent.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first },
         )
-        let ordered = session.weekPlan.order.compactMap { byID[$0] }
+        let ordered = (shuffling ?? session.weekRows()).compactMap { byID[$0] }
         let ids = ordered.map(\.id)
         let places = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { $1 })
         let isMovable = session.weekPlan.ordering == .loop
@@ -117,33 +131,39 @@ struct WeekScreen: View {
                     }
                     .padding(.bottom, Self.daysGap)
                     Card("Workouts") {
-                        ReorderStack(
-                            ordered,
-                            isMovable: isMovable,
-                            arriving: arriving,
-                            onMove: reorder,
-                            row: { workout in
-                                let place = places[workout.id] ?? 0
-                                let line = next.line(of: workout.id)
-                                let summary = summaries[workout.id]
-                                actions(
-                                    on: OrderRow(
-                                        place: place + 1,
-                                        title: namer.listedName(of: workout),
-                                        isMovable: isMovable,
-                                        next: line?.next,
-                                        spokenNext: line?.spoken,
-                                        shape: summary.map {
-                                            WorkoutRow.Shape($0, fill: $0.fill(of: fullBar))
-                                        },
-                                        spokenShape: summary?.spoken ?? "",
-                                    ),
-                                    of: workout.id,
-                                    at: place,
-                                    in: isMovable ? ids : [],
-                                )
-                            },
-                        )
+                        // With Reduce Motion, a new order from the switch crossfades in its
+                        // place: the stacks overlap as one goes and the other comes.
+                        ZStack {
+                            ReorderStack(
+                                ordered,
+                                isMovable: isMovable,
+                                arriving: arriving,
+                                onMove: reorder,
+                                row: { workout in
+                                    let place = places[workout.id] ?? 0
+                                    let line = next.line(of: workout.id)
+                                    let summary = summaries[workout.id]
+                                    actions(
+                                        on: OrderRow(
+                                            place: place + 1,
+                                            title: namer.listedName(of: workout),
+                                            isMovable: isMovable,
+                                            next: line?.next,
+                                            spokenNext: line?.spoken,
+                                            shape: summary.map {
+                                                WorkoutRow.Shape($0, fill: $0.fill(of: fullBar))
+                                            },
+                                            spokenShape: summary?.spoken ?? "",
+                                        ),
+                                        of: workout.id,
+                                        at: place,
+                                        in: isMovable ? ids : [],
+                                    )
+                                },
+                            )
+                            .id(reduceMotion ? orderFades : 0)
+                            .transition(.opacity)
+                        }
                         addRow
                     }
                     orderingSwitch
@@ -215,6 +235,11 @@ struct WeekScreen: View {
             }
         }
         .endWorkoutDialog(choosing: $pushedEnd, session: session)
+        // Left mid-shuffle, the rows are the plan's when back.
+        .onDisappear {
+            shuffleTask?.cancel()
+            shuffling = nil
+        }
         .task {
             await session.refreshRecent(weightUnit: WeightUnit(region: locale))
             await session.refreshLog()
@@ -224,8 +249,10 @@ struct WeekScreen: View {
     private var orderingSwitch: some View {
         OrderingSwitch(chosen: Binding(
             get: { session.weekPlan.ordering },
-            set: { session.chooseOrdering($0) },
+            set: { choose($0) },
         ))
+        .sensoryFeedback(.slotPassed, trigger: shuffleSwaps)
+        .sensoryFeedback(.rowPlaced, trigger: shuffleLandings)
     }
 
     /// A workout's `row` with its tap, VoiceOver's moves through `movable`, the order's ids
