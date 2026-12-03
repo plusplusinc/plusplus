@@ -10,13 +10,18 @@ extension WeekScreen {
         arriving = id
         session.addToWeek(id)
         isAdding = false
-        enterArriving(added: added, waitingFor: Self.sheetClears)
+        enterArriving(added: added, waitingFor: Self.sheetClears(from: addDetent))
     }
 
     /// From a tap in Add workout to its sheet, going down, having uncovered the list's end, where
-    /// an added row enters: about half its slide, measured from the medium height, whose top
-    /// passes the card's foot 0.10 to 0.13 s in and leaves the screen by 0.22 s.
-    static let sheetClears: Duration = .milliseconds(150)
+    /// an added row enters: about half its slide. Measured on the simulator, from the medium
+    /// height the sheet's top passes the card's foot 0.10 to 0.13 s in and leaves the screen by
+    /// 0.22 s; from the full height, it passes the foot of a row's place above Add workout about
+    /// 0.18 s in and leaves the screen by 0.25 s, and a row let in at 0.15 s faded in half under
+    /// it.
+    static func sheetClears(from detent: PresentationDetent) -> Duration {
+        detent == .large ? .milliseconds(200) : .milliseconds(150)
+    }
 
     /// Closes the sheet and pushes a new workout to be built; its row waits to enter until the
     /// pop brings Routine back (`onScreenArrival`).
