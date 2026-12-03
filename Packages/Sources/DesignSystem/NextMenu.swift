@@ -2,8 +2,9 @@
 import SwiftUI
 
 /// The workout screen's button under the workout's name and equipment: when it comes up next,
-/// in the words and colors Routine's and Workouts' rows give it (`WorkoutRow.Next`): "Today" in
-/// green, a day in gray, "Done today" in purple, "Not scheduled" a step quieter, on a capsule
+/// in the words Routine's and Workouts' rows give it (`WorkoutRow.Next`): "Today" in
+/// green and "Done today" in purple, as theirs, a day and "Not scheduled" in white
+/// (`color(of:)`), on a capsule
 /// with a small chevron, as a filter's button is drawn (`FilterLabel`), so it reads as opening
 /// something. A tap opens the system's menu
 /// with one item, `item`: Add to routine for a workout not in the routine's order, View routine
@@ -57,6 +58,16 @@ public struct NextMenu: View {
         self.action = action
     }
 
+    /// The words' and the chevron's color: "Today" green and "Done today" purple, as a row's
+    /// line is; a day and "Not scheduled" white, as a filter's button reads, since a row's
+    /// grays on a capsule read as a button switched off (2026-12-03).
+    static func color(of next: WorkoutRow.Next) -> ColorToken {
+        switch next {
+        case .up, .doneToday: next.color
+        case .coming, .notScheduled: .textPrimary
+        }
+    }
+
     public var body: some View {
         Menu {
             Button(item.title, systemImage: item.systemImage, action: action)
@@ -71,7 +82,7 @@ public struct NextMenu: View {
                     .accessibilityHidden(true)
             }
             .font(.ppRowDetail)
-            .foregroundStyle(.pp(next.color))
+            .foregroundStyle(.pp(Self.color(of: next)))
             .padding(.horizontal, Spacing.md - Spacing.xs)
             // As tall as a small capsule elsewhere (`Capsules`): a step slimmer than a filter's,
             // which read heavy under the name's small gray line.

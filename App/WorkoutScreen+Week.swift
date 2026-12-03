@@ -25,8 +25,8 @@ extension WorkoutScreen {
     /// Under the workout's name and its equipment, in the order a Workouts row gives them: when
     /// the workout comes up next in the routine, as Routine's and Workouts' rows say it
     /// (`WorkoutNext.screenLine(of:)`): "Today" in green, "Thursday", "Next Wednesday", or
-    /// "Wednesday, Dec 16" in gray, "Done
-    /// today" in purple, "Not scheduled" quieter, before any day is chosen too. None on a workout
+    /// "Wednesday, Dec 16" in white, "Done
+    /// today" in purple, "Not scheduled" in white, before any day is chosen too. None on a workout
     /// with no exercise yet, which comes in with its first, as the equipment does, nor while a
     /// routine waits for the log. A tap opens a menu (`NextMenu`): "View routine" for a workout in
     /// the routine's order, "Add to routine" for one not in it (`goToRoutine(adding:)`). It fades
