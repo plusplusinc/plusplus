@@ -29,7 +29,7 @@ extension LaunchOptions {
     /// `-seedWeekExtra 2`, with `-seedWeek`: as many more workouts after the three, up to three,
     /// so the order runs past what Routine's card shows at once.
     private static var extraCount: Int {
-        min(UserDefaults.standard.integer(forKey: "seedWeekExtra"), extraWorkouts.count)
+        min(max(UserDefaults.standard.integer(forKey: "seedWeekExtra"), 0), extraWorkouts.count)
     }
 
     private static let extraWorkouts: [(String, [String])] = [
