@@ -3,26 +3,43 @@ import SwiftUI
 import WorkoutStore
 
 extension WeekScreen {
-    /// Turns Shuffle on or off. The rows go straight to their new places in one move on
-    /// `.rearrange`: on, Shuffle's fresh deal; off, the loop's order. Each row that moves rises
-    /// onto a held card as it leaves, passes over the rows that stay, and settles as it arrives
-    /// (`ReorderStack`'s `isRearranging`), all within the move. No haptic: the switch
-    /// is the tap. With Reduce Motion nothing rises, and the new order crossfades in on `.fade`.
+    /// Turns Shuffle on or off in two moves, one after the other. On, the grips go first, their
+    /// room closing (`OrderRow`, `.railChange`), then the rows move to Shuffle's fresh deal. Off,
+    /// the rows move back to the loop's order first, then the grips come back. The rows go
+    /// straight to their new places in one move on `.rearrange`, each that moves rising onto a
+    /// held card's shadow as it leaves and settling as it arrives (`ReorderStack`'s
+    /// `isRearranging`). The switch flips at the tap; the plan changes as the rows move. No
+    /// haptic: the switch is the tap. With Reduce Motion, all at once: nothing rises, and the new
+    /// order crossfades in on `.fade`.
     func choose(_ ordering: WeekPlan.Ordering) {
-        withAnimation(reduceMotion ? .fade : .rearrange) {
-            isRearranging = !reduceMotion
-            orderFades += 1
-            session.chooseOrdering(ordering)
-        }
-        guard !reduceMotion else { return }
         rearranges += 1
         let turn = rearranges
-        Task {
-            // The cards are down by the move's end; this only stops a later hold's rows rising.
-            try? await Task.sleep(for: .seconds(Motion.rearrange), tolerance: .zero)
-            if rearranges == turn {
-                isRearranging = false
+        guard !reduceMotion else {
+            switchShows = nil
+            gripsAway = false
+            isRearranging = false
+            withAnimation(.fade) {
+                orderFades += 1
+                session.chooseOrdering(ordering)
             }
+            return
+        }
+        switchShows = ordering
+        gripsAway = true
+        Task {
+            if ordering == .shuffle {
+                try? await Task.sleep(for: .seconds(Motion.railChange), tolerance: .zero)
+            }
+            guard rearranges == turn else { return }
+            withAnimation(.rearrange) {
+                isRearranging = true
+                switchShows = nil
+                session.chooseOrdering(ordering)
+            }
+            try? await Task.sleep(for: .seconds(Motion.rearrange), tolerance: .zero)
+            guard rearranges == turn else { return }
+            isRearranging = false
+            gripsAway = false
         }
     }
 }

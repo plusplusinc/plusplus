@@ -4,7 +4,7 @@ import SwiftUI
 /// Workouts row (`WorkoutRow`), its name kept to one line, with a six-dot grip (`DotGrip`) at its
 /// leading edge, as the sign that it moves, then `Spacing.md` before the name, and when it is
 /// `next` on the row's last line. Not `isMovable` (Routine's while
-/// Shuffle is on), there is no grip: it fades as its room closes, and back, in one `.snappy`
+/// Shuffle is on), there is no grip: it fades as its room closes, and back, in one `.railChange`
 /// move (`GripRoom`), laid out afresh on every frame. The bar's column keeps the width it has
 /// beside the grip either way (`WorkoutRow`'s `columnInset`), so the name, bar, and muscle words
 /// slide with the leading edge as one, the length, kind, and equipment stay at the trailing
@@ -63,7 +63,7 @@ public struct OrderRow: View {
                 columnInset: isMovable ? 0 : gripRoom,
             )
         }
-        .animation(reduceMotion ? nil : .snappy, value: isMovable)
+        .animation(reduceMotion ? nil : .railChange, value: isMovable)
         .overlay(alignment: .bottom) { RowLine().opacity(1 - onCard) }
         .background(Color.pp(.well).opacity(1 - onCard))
         .contentShape(.rect)

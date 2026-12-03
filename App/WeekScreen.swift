@@ -69,6 +69,10 @@ struct WeekScreen: View {
     @State var isRearranging = false
     /// Counts Shuffle's turns, so each one's end puts the cards down only if no turn came after.
     @State var rearranges = 0
+    /// While Shuffle's turn plays: what the switch shows ahead of the plan (nil, the plan's), and
+    /// whether the grips are kept away whatever the plan (`choose(_:)`).
+    @State var switchShows: WeekPlan.Ordering?
+    @State var gripsAway = false
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
@@ -83,7 +87,7 @@ struct WeekScreen: View {
         let ordered = session.weekRows().compactMap { byID[$0] }
         let ids = ordered.map(\.id)
         let places = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { $1 })
-        let isMovable = session.weekPlan.ordering == .loop
+        let isMovable = !gripsAway && session.weekPlan.ordering == .loop
         let next = WorkoutNext(session, calendar: calendar)
         let summaries = Dictionary(
             ordered.compactMap { workout in workout.summary.map { (workout.id, $0) } },
@@ -241,7 +245,7 @@ struct WeekScreen: View {
 
     private var orderingSwitch: some View {
         OrderingSwitch(chosen: Binding(
-            get: { session.weekPlan.ordering },
+            get: { switchShows ?? session.weekPlan.ordering },
             set: { choose($0) },
         ))
     }
