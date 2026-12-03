@@ -2,8 +2,26 @@ import DesignSystem
 import SwiftUI
 
 extension WorkoutScreen {
-    /// Under the workout's name, drawn close under it, the equipment below: when the workout
-    /// comes up next in the routine, as Routine's and Workouts' rows say it
+    /// Close under the workout's name, what it needs, as a Workouts row writes it, every piece
+    /// named: "Dumbbells, Barbell, Pull-up bar" in gray, wrapping where it must. Plain words,
+    /// not capsules, so the day under it is the one thing there shaped like a button
+    /// (decided 2026-12-03). None on a workout that needs nothing.
+    @ViewBuilder var equipmentLine: some View {
+        let names = workout.exercises.map(\.exercise).equipment.map(\.name)
+        if !names.isEmpty {
+            Text(names.joined(separator: ", "))
+                .font(.ppRowDetail)
+                .foregroundStyle(.pp(.textSecondary))
+                .contentTransition(.opacity)
+                .animation(.fade, value: names)
+                .padding(.top, -Spacing.sm)
+                .accessibilityIdentifier("workout.equipment")
+                .transition(.opacity)
+        }
+    }
+
+    /// Under the workout's name and its equipment, in the order a Workouts row gives them: when
+    /// the workout comes up next in the routine, as Routine's and Workouts' rows say it
     /// (`WorkoutNext.screenLine(of:)`): "Today" in green, "Thursday", "Next Wednesday", or
     /// "Wednesday, Dec 16" in gray, "Done
     /// today" in purple, "Not scheduled" quieter, before any day is chosen too. None on a workout
@@ -23,7 +41,6 @@ extension WorkoutScreen {
                 spoken: line?.spoken ?? "",
                 item: isInRoutine ? .viewRoutine : .addToRoutine,
             ) { goToRoutine(adding: !isInRoutine) }
-                .padding(.top, -Spacing.sm)
                 .opacity(isShown ? 1 : 0)
                 .animation(.fade, value: isShown)
                 .allowsHitTesting(isShown)

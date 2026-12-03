@@ -1,11 +1,13 @@
 #if os(iOS)
 import SwiftUI
 
-/// The workout screen's line under the workout's name: when it comes up next, in the words and
-/// colors Routine's and Workouts' rows give it (`WorkoutRow.Next`): "Today" in green, a day in
-/// gray, "Done today" in purple, "Not scheduled" a step quieter. A tap opens the system's menu
+/// The workout screen's button under the workout's name and equipment: when it comes up next,
+/// in the words and colors Routine's and Workouts' rows give it (`WorkoutRow.Next`): "Today" in
+/// green, a day in gray, "Done today" in purple, "Not scheduled" a step quieter, on a capsule
+/// with a small chevron, as a filter's button is drawn (`FilterLabel`), so it reads as opening
+/// something. A tap opens the system's menu
 /// with one item, `item`: Add to routine for a workout not in the routine's order, View routine
-/// for one in it. The line takes touches `touchOutset` beyond its words, down toward what is
+/// for one in it. It takes touches `touchOutset` beyond its capsule, down toward what is
 /// under it and up into the gap above, without taking that room from the layout, so nothing
 /// near it moves. VoiceOver reads `spoken`, as a pop-up button, so it hears that it opens a menu.
 public struct NextMenu: View {
@@ -60,12 +62,21 @@ public struct NextMenu: View {
             Button(item.title, systemImage: item.systemImage, action: action)
                 .accessibilityIdentifier("next.menu.item")
         } label: {
-            // One `Text` whose words change, so a new line replaces the old in place.
-            Text(next.words)
-                .font(.ppRowDetail)
-                .foregroundStyle(.pp(next.color))
-                .padding(Self.touchOutset)
-                .contentShape(.rect)
+            HStack(spacing: Spacing.xs) {
+                // One `Text` whose words change, so a new line replaces the old in place.
+                Text(next.words)
+                Image(systemName: "chevron.down")
+                    .imageScale(.small)
+                    .fontWeight(.semibold)
+                    .accessibilityHidden(true)
+            }
+            .font(.ppRowDetail)
+            .foregroundStyle(.pp(next.color))
+            .padding(.horizontal, Spacing.md - Spacing.xs)
+            .padding(.vertical, Spacing.sm)
+            .background(Color.pp(.pill), in: .capsule)
+            .padding(Self.touchOutset)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         // The touch room, given back to the layout.

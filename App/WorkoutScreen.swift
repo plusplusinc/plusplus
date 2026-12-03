@@ -243,13 +243,8 @@ struct WorkoutScreen: View {
                             isTitleUnderBar = !isVisible
                         }
                     }
+                    equipmentLine
                     nextLine
-                    let equipment = workout.exercises.map(\.exercise).equipment
-                    if !equipment.isEmpty {
-                        Capsules(equipment.map(\.name))
-                            .accessibilityIdentifier("workout.equipment")
-                            .transition(.opacity)
-                    }
                     Rail(
                         workout.exercises,
                         links: workout.joinedToNext,
