@@ -115,5 +115,9 @@ ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES
 #include "LiveActivity.xcconfig"
 #include "Watch.xcconfig"
 
+// A release tag's version, written by ci_scripts/tag-version.sh on Xcode Cloud only. Gitignored;
+// absent everywhere else, where MARKETING_VERSION above stands.
+#include? "TagVersion.xcconfig"
+
 // Optional developer-local overrides (team ID, custom bundle id). Gitignored; absent by default.
 #include? "Local.xcconfig"

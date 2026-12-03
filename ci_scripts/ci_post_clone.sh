@@ -15,3 +15,6 @@ export HOMEBREW_NO_INSTALL_CLEANUP=1
 brew bundle
 
 scripts/lint.sh
+
+# A tag's build takes its version from the tag (v0.3.0 is 0.3.0); a PR build keeps Base.xcconfig's.
+ci_scripts/tag-version.sh
