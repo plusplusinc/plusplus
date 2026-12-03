@@ -8,8 +8,9 @@ import WorkoutStore
 /// on the page's ground, then `daysGap` again to the Workouts card, and under it the order's
 /// card, with no headings; VoiceOver hears "Days" as a header before the days, and each card's
 /// name, "Workouts", "Order" (`Card`). The days: seven round toggles in the phone's week, its
-/// first day first as Log's calendar, today ringed in green outside its circle, each tap a
-/// selection tick, the first and last circles on the cards' outer edges. Then the workouts, one
+/// first day first as Log's calendar, today ringed in green outside its circle, each tap the
+/// system switch's light impact, the first and last circles on the cards' outer edges. Then the
+/// workouts, one
 /// row a workout (`OrderRow`), the one next on top (`WeekPlan.rows(finishes:now:calendar:)`):
 /// with Shuffle off, the loop's order from it, around, the one done last at the bottom; a row
 /// dragged to the top is next until a workout is finished, and a drop that leaves the top alone
@@ -21,8 +22,9 @@ import WorkoutStore
 /// Workouts row draws it, its name on one line, its bars scaled to the longest workout in the
 /// order. With a day chosen, each row's last line says when it comes up (`WorkoutNext`): the
 /// one up "Today" in green, missed or not, the rest the day in gray ("Thursday", past a week
-/// "Dec 15"); VoiceOver hears "Up next, since Tuesday" or "Up Thursday". The first day chosen
-/// or the last cleared opens or closes the lines' room as they fade, on `.snappy`. A row tapped
+/// "Dec 15"); VoiceOver hears "Up next, since Tuesday" or "Up Thursday". A day's tap changes the
+/// lines on `.quickChange`, the circle's own pace; the first day chosen or the last cleared
+/// opens or closes the lines' room as they fade, on the same. A row tapped
 /// pushes its workout on the workout screen, back returning here, as a Workouts row does there.
 /// While Shuffle is on, the order does nothing, so the grips go, their room closing, and a hold
 /// moves nothing; otherwise a row held anywhere lifts and drags to a new place as an exercise
@@ -128,7 +130,11 @@ struct WeekScreen: View {
                         } else {
                             plan.trainingDays.insert(day)
                         }
-                        session.setWeekPlan(plan)
+                        // The rows' day lines change, and their room opens or closes, as quickly
+                        // as the circle fills.
+                        withAnimation(reduceMotion ? nil : .quickChange) {
+                            session.setWeekPlan(plan)
+                        }
                     }
                     .padding(.bottom, Self.daysGap)
                     Card("Workouts") {
@@ -176,7 +182,7 @@ struct WeekScreen: View {
                 // The first day chosen or the last cleared, however it comes, brings each row's
                 // day line or takes it away: its room opens or closes as it fades.
                 .animation(
-                    reduceMotion ? nil : .snappy,
+                    reduceMotion ? nil : .quickChange,
                     value: session.weekPlan.trainingDays.isEmpty,
                 )
             }
