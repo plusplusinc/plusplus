@@ -41,6 +41,13 @@ extension WorkoutScreen {
                 spoken: line?.spoken ?? "",
                 item: isInRoutine ? .viewRoutine : .addToRoutine,
             ) { goToRoutine(adding: !isInRoutine) }
+                // Under the equipment, a step closer to it than the rows are below, so the name,
+                // the equipment, and the day read as one heading; right under the name, the
+                // whole gap, clear of the name's `_`.
+                .padding(
+                    .top,
+                    workout.exercises.map(\.exercise).equipment.isEmpty ? 0 : -Spacing.xs,
+                )
                 .opacity(isShown ? 1 : 0)
                 .animation(.fade, value: isShown)
                 .allowsHitTesting(isShown)
