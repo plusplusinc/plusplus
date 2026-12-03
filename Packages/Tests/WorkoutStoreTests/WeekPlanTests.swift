@@ -75,26 +75,70 @@ struct WeekPlanTests {
         #expect(Week.line(finishes, on: 31) == "Up next, since Nov 24")
     }
 
-    @Test("A row's day reads Today, the weekday within the week, then month and day")
-    func dayWords() {
-        let words = { (day: Int) in
-            UpNext.dayWords(
-                on: Week.nov(day, 6),
-                now: Week.nov(24),
-                calendar: Week.calendar,
-                locale: Week.locale,
-            )
-        }
-        #expect(words(24) == "Today")
-        #expect(words(26) == "Thursday")
-        #expect(words(30) == "Monday")
-        #expect(words(31) == "Dec 1")
+    /// A day's words from `today`, both in November 2026 ("Nov 31" is Dec 1), in a week
+    /// starting on `firstWeekday`.
+    private func words(_ day: Int, from today: Int, firstWeekday: Int = 1) -> String {
+        var calendar = Week.calendar
+        calendar.firstWeekday = firstWeekday
+        return UpNext.dayWords(
+            on: Week.nov(day, 6),
+            now: Week.nov(today),
+            calendar: calendar,
+            locale: Week.locale,
+        )
+    }
+
+    @Test("A row's day reads Today, then the weekday up to six days ahead")
+    func dayWordsThisWeek() {
+        // Tuesday Nov 24, in a week from Sunday Nov 22.
+        #expect(words(24, from: 24) == "Today")
+        #expect(words(26, from: 24) == "Thursday")
+        // Next week's Monday, six days ahead, is still just Monday.
+        #expect(words(30, from: 24) == "Monday")
         #expect(UpNext.coming(
             on: Week.nov(26),
             now: Week.nov(24),
             calendar: Week.calendar,
             locale: Week.locale,
         ) == "Up Thursday")
+    }
+
+    @Test("A day a week or more ahead reads Next and its weekday while in the next week")
+    func dayWordsNextWeek() {
+        // From Tuesday Nov 24: next week runs Sunday Nov 29 to Saturday Dec 5.
+        #expect(words(31, from: 24) == "Next Tuesday")
+        #expect(words(35, from: 24) == "Next Saturday")
+        // From Saturday Nov 28, a week on is Saturday Dec 5, the next week's last day.
+        #expect(words(35, from: 28) == "Next Saturday")
+        #expect(UpNext.coming(
+            on: Week.nov(31),
+            now: Week.nov(24),
+            calendar: Week.calendar,
+            locale: Week.locale,
+        ) == "Up next Tuesday")
+    }
+
+    @Test("A day past the next week reads its weekday, month, and day")
+    func dayWordsLater() {
+        #expect(words(36, from: 24) == "Sunday, Dec 6")
+        #expect(words(36, from: 28) == "Sunday, Dec 6")
+        #expect(UpNext.coming(
+            on: Week.nov(36),
+            now: Week.nov(24),
+            calendar: Week.calendar,
+            locale: Week.locale,
+        ) == "Up Sunday, Dec 6")
+    }
+
+    @Test("In a week starting Monday, next week ends a day later, on Sunday")
+    func dayWordsMondayWeek() {
+        // From Tuesday Nov 24, next week runs Monday Nov 30 to Sunday Dec 6.
+        #expect(words(30, from: 24, firstWeekday: 2) == "Monday")
+        #expect(words(36, from: 24, firstWeekday: 2) == "Next Sunday")
+        #expect(words(37, from: 24, firstWeekday: 2) == "Monday, Dec 7")
+        // From Sunday Nov 29, the week's last day: a week on, Sunday Dec 6, is next week's.
+        #expect(words(36, from: 29, firstWeekday: 2) == "Next Sunday")
+        #expect(words(37, from: 29, firstWeekday: 2) == "Monday, Dec 7")
     }
 
     @Test("Done on a rest day, the order moves on, and the next is up from the next day you train")

@@ -27,8 +27,9 @@ import WorkoutStore
 /// words lined up with the names. A row: a grip at the card's content edge, then the workout as a
 /// Workouts row draws it, its name on one line, its bars scaled to the longest workout in the
 /// order. With a day chosen, each row's last line says when it comes up (`WorkoutNext`): the
-/// one up "Today" in green, missed or not, the rest the day in gray ("Thursday", past a week
-/// "Dec 15"); VoiceOver hears "Up next, since Tuesday" or "Up Thursday". A day's tap changes the
+/// one up "Today" in green, missed or not, the rest the day in gray ("Thursday", "Next
+/// Wednesday", "Wednesday, Dec 16", as `UpNext.dayWords` words it); VoiceOver hears "Up next,
+/// since Tuesday" or "Up Thursday". A day's tap changes the
 /// lines on `.quickChange`, the circle's own pace; the first day chosen or the last cleared
 /// opens or closes the lines' room as they fade, on the same. A row tapped
 /// pushes its workout on the workout screen, back returning here, as a Workouts row does there.

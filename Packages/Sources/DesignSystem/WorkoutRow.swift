@@ -85,7 +85,7 @@ public struct WorkoutRow: View {
     public enum Next: Equatable, Sendable {
         /// Up now, in green: "Today".
         case up(String)
-        /// A day to come, in gray: "Thursday", "Dec 15".
+        /// A day to come, in gray: "Thursday", "Next Wednesday", "Wednesday, Dec 16".
         case coming(String)
         /// In no routine's schedule, a step quieter.
         case notScheduled

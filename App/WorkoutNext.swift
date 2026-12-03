@@ -5,7 +5,9 @@ import WorkoutStore
 
 /// When each workout comes up next in the routine, as Routine's and Workouts' rows say it on
 /// their last line: the workout up, green, "Today", even when its day was earlier; one to come,
-/// in gray, "Thursday" within the week and "Dec 15" past it; one the schedule never reaches,
+/// in gray, "Thursday" up to six days ahead, "Next Wednesday" a week or more ahead in the
+/// calendar's next week, and "Wednesday, Dec 16" past it (`UpNext.dayWords`); VoiceOver, "Up
+/// Thursday", "Up next Wednesday", "Up Wednesday, Dec 16"; one the schedule never reaches,
 /// "Not scheduled"; one finished today, other than the next, "Done today" in purple, until the
 /// day ends. VoiceOver reads the fuller words: "Up next, since Monday", "Up Thursday", "Done
 /// today". None at all until the routine has a day chosen and a workout in its order, since
