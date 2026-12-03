@@ -74,9 +74,11 @@ extension WeekScreen {
             // With Reduce Motion the room is there at once, the card and what is below it with
             // it; only the row fades in (`ReorderStack`).
             withAnimation(reduceMotion ? nil : .scroll) { arriving = nil }
-            guard landsWithImpact else { return }
+            // Through the open, so the list follows the place as it grows.
             try? await Task.sleep(for: .seconds(Motion.scroll), tolerance: .zero)
-            landings += 1
+            if landsWithImpact {
+                landings += 1
+            }
         }
     }
 

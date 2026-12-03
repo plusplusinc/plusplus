@@ -76,13 +76,14 @@ public struct ScrollExtent: Equatable, Sendable {
         return min(max(nearest, 0), endY)
     }
 
-    /// Whether content that overflows, and so bounces, is pulled down past its top.
+    /// Whether the content is pulled down past its top, overflowing or not: Routine's list
+    /// bounces either way.
     public var isPulledPastTop: Bool {
-        overflows && scrolledY < -Self.slack
+        scrolledY < -Self.slack
     }
 
-    /// Whether content that overflows, and so bounces, is pulled up past its end.
+    /// Whether the content is pulled up past its end, overflowing or not.
     public var isPulledPastEnd: Bool {
-        overflows && scrolledY - endY > Self.slack
+        scrolledY - endY > Self.slack
     }
 }
