@@ -17,6 +17,14 @@ public struct WorkoutRow: View {
     private let isNameOneLine: Bool
     private let columnInset: CGFloat
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.isRearranging) private var isRearranging
+
+    /// A next line's words changing as a new order moves its row: out on `.fade` as the move
+    /// starts, in on `.fade` ending as it lands.
+    private static let wordsTaking = AnyTransition.asymmetric(
+        insertion: .opacity.animation(.fade.delay(Motion.rearrange - Motion.fade)),
+        removal: .opacity.animation(.fade),
+    )
 
     /// What the row shows of a workout's shape, as plain words and shares.
     public struct Shape {
@@ -135,13 +143,20 @@ public struct WorkoutRow: View {
                 shape.map(lines)
             }
             next.map { next in
-                Text(next.words)
-                    .font(.ppRowDetail)
-                    .foregroundStyle(.pp(next.color))
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                    // Comes and goes with the routine's first day or its last, fading as the
-                    // row's room opens or closes, on the change's own animation.
-                    .transition(.opacity)
+                // One word over the other: as a new order moves the row, the old fades out over
+                // the move's first part and the new in over its last, never both at once;
+                // otherwise they crossfade on the change's own animation.
+                ZStack(alignment: .leading) {
+                    Text(next.words)
+                        .font(.ppRowDetail)
+                        .foregroundStyle(.pp(next.color))
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                        .id(next.words)
+                        .transition(isRearranging ? Self.wordsTaking : .opacity)
+                }
+                // Comes and goes with the routine's first day or its last, fading as the
+                // row's room opens or closes, on the change's own animation.
+                .transition(.opacity)
             }
         }
         .padding(.vertical, Spacing.md)

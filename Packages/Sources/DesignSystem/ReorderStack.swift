@@ -24,7 +24,10 @@ import SwiftUI
 /// above the rows that stay, and settles over the last, so the whole takes as long as the move
 /// (`RearrangeLift`). Two moving cards
 /// that pass draw one over the other in the rows' order; a row that doesn't move stays flat.
-/// With Reduce Motion it is never on.
+/// The lines between the rows belong to the places, not the rows: as the move starts the rows
+/// leave theirs off and the stack fades them where they were (`LeavingLines`), and once the rows
+/// have landed their lines fade back in, so no line travels or is half covered
+/// (`isRearranging`). With Reduce Motion it is never on.
 ///
 /// Where the gap opens is `RailDrag`'s arithmetic, with no groups.
 public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
@@ -155,6 +158,13 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
                 }
             }
         }
+        .environment(\.isRearranging, isRearranging)
+        .overlay(alignment: .top) {
+            if isRearranging {
+                LeavingLines(at: settledLines(of: rows))
+                    .transition(.identity)
+            }
+        }
         .overlay(alignment: .top) {
             if let drag, let cardY {
                 card(drag, at: cardY)
@@ -196,6 +206,15 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
             settledTops.byID = tops
         }
         return tops
+    }
+
+    /// Where the lines between the rows were before a rearrangement: under each row's place as
+    /// last laid out at rest, but the last.
+    private func settledLines(of rows: [Data.Element]) -> [CGFloat] {
+        let bottoms = rows.compactMap { item in
+            settledTops.byID[item.id].map { $0 + (heights.byID[item.id] ?? 0) }
+        }
+        return Array(bottoms.sorted().dropLast())
     }
 
     private func candidates(lifting lifted: RowID) -> [RailDrag.Candidate<RowID>] {
@@ -306,12 +325,6 @@ public struct ReorderStack<Data: RandomAccessCollection, Row: View>: View
                 .accessibilityHidden(true)
         }
     }
-}
-
-extension EnvironmentValues {
-    /// How far a row is onto a held card, from 0 at rest to 1 on it: on it, it leaves out what
-    /// only rows at rest show, such as the line under it, fading them as a rearranging row rises.
-    @Entry var onCard: Double = 0
 }
 
 /// A `ReorderStack`'s held card behind its row: a rail's raised fill (`surfaceRaised`) with its
