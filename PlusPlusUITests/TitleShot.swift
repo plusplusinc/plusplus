@@ -159,9 +159,7 @@ struct Ink {
             )
             if run.points.upperBound - run.points.lowerBound > 8 {
                 lines.append(run)
-            } else if cursor == nil {
-                // The first: the strip's foot can cut the top off the next view's ink, such as
-                // the line under the name, and that comes after the `_`.
+            } else {
                 cursor = run
             }
         }
@@ -170,14 +168,18 @@ struct Ink {
     }
 
     /// The ink in the title's field and a strip below it for the `_`, short of the next view,
-    /// against the field's far right, which is past any short name.
+    /// the line under the name where it shows (`workout.next`), against the field's far right,
+    /// which is past any short name.
     @MainActor
     static func ofTitle(in field: CGRect) throws -> Self {
+        let next = XCUIApplication().buttons.matching(identifier: "workout.next")
+            .allElementsBoundByIndex.first?.frame.minY
+        let foot = min(field.maxY + 12, next.map { max($0, field.maxY) } ?? .infinity)
         let strip = CGRect(
             x: field.minX,
             y: field.minY,
             width: field.width,
-            height: field.height + 12,
+            height: foot - field.minY,
         )
         return try TitleShot().ink(in: strip, background: CGPoint(x: field.maxX - 1, y: field.minY))
     }
