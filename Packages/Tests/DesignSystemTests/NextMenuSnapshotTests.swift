@@ -6,46 +6,63 @@ import Testing
 import UIKit
 @testable import DesignSystem
 
-/// The workout screen's line under the name (`NextMenu`), in each of its states under a long
-/// name: "Today" green, a weekday gray, "Done today" purple, "Not scheduled" quieter; and its
-/// touch room, which the layout never sees.
+/// The workout screen's line under the name: the day's capsule (`NextMenu`) in each of its
+/// states, "Today" green, a weekday white, "Done today" purple, "Not scheduled" white, with
+/// the equipment's labels (`Tags`) at the trailing edge, level with it, on one line and
+/// wrapped; and the capsule's touch room, which the layout never sees.
 @Suite("The workout screen's next line, drawn")
 @MainActor
 struct NextMenuSnapshotTests {
-    private func line(_ next: WorkoutRow.Next, _ item: NextMenu.Item) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
+    private func line(
+        _ next: WorkoutRow.Next,
+        _ item: NextMenu.Item,
+        needs: [String],
+    ) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.md) {
             Text(verbatim: "Don\u{2019}t feel like an old man yet")
                 .font(.ppWorkoutName)
                 .foregroundStyle(.pp(.textPrimary))
-            NextMenu(next, spoken: "", item: item) { }
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.md) {
+                NextMenu(next, spoken: "", item: item) { }
+                    .fixedSize()
+                    .layoutPriority(1)
+                Spacer(minLength: 0)
+                Tags(needs, endsTrailing: true)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    @Test("Today green, Thursday gray, Done today purple, Not scheduled quieter")
+    @Test(
+        "Today green, Thursday white, Done today purple, Not scheduled white, beside the equipment",
+    )
     func states() {
         let lines = VStack(alignment: .leading, spacing: Spacing.lg) {
-            line(.up("Today"), .viewRoutine)
-            line(.coming("Thursday"), .viewRoutine)
-            line(.doneToday, .viewRoutine)
-            line(.notScheduled, .addToRoutine)
+            line(.up("Today"), .viewRoutine, needs: ["Dumbbells", "Barbell"])
+            line(.coming("Thursday"), .viewRoutine, needs: [])
+            line(.doneToday, .viewRoutine, needs: ["Bench"])
+            line(
+                .notScheduled,
+                .addToRoutine,
+                needs: ["Dumbbells", "Kettlebell", "Barbell", "Band", "Pull-up bar"],
+            )
         }
         .padding(Spacing.md)
         .background(Color.pp(.background))
         assertThemedSnapshots(of: lines, width: 390, includingLight: true)
     }
 
-    @Test("The touch room around the words takes no room in the layout")
+    @Test("The touch room around the capsule takes no room in the layout")
     func touchRoomOutOfLayout() {
         let menu = UIHostingController(
             rootView: NextMenu(.coming("Thursday"), spoken: "", item: .viewRoutine) { },
         )
-        let words = UIHostingController(rootView: Text(verbatim: "Thursday").font(.ppRowDetail))
+        let capsule = UIHostingController(rootView: NextMenu.capsule(.coming("Thursday")))
         let proposed = CGSize(width: 390, height: 1000)
         let menuSize = menu.sizeThatFits(in: proposed)
-        let wordsSize = words.sizeThatFits(in: proposed)
-        #expect(abs(menuSize.height - wordsSize.height) < 0.5)
-        #expect(abs(menuSize.width - wordsSize.width) < 0.5)
+        let capsuleSize = capsule.sizeThatFits(in: proposed)
+        #expect(abs(menuSize.height - capsuleSize.height) < 0.5)
+        #expect(abs(menuSize.width - capsuleSize.width) < 0.5)
     }
 }
 

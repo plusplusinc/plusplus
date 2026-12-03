@@ -68,28 +68,33 @@ public struct NextMenu: View {
         }
     }
 
+    /// The capsule drawn, without its touch room.
+    static func capsule(_ next: WorkoutRow.Next) -> some View {
+        HStack(spacing: Spacing.xs) {
+            // One `Text` whose words change, so a new line replaces the old in place.
+            Text(next.words)
+            Image(systemName: "chevron.down")
+                .imageScale(.small)
+                .fontWeight(.semibold)
+                .accessibilityHidden(true)
+        }
+        .font(.ppRowDetail)
+        .foregroundStyle(.pp(color(of: next)))
+        .padding(.horizontal, Spacing.md - Spacing.xs)
+        // As tall as a small capsule elsewhere (`Capsules`): a step slimmer than a filter's,
+        // which read heavy beside the equipment's small labels.
+        .padding(.vertical, Spacing.xs + Spacing.xxs)
+        .background(Color.pp(.pill), in: .capsule)
+    }
+
     public var body: some View {
         Menu {
             Button(item.title, systemImage: item.systemImage, action: action)
                 .accessibilityIdentifier("next.menu.item")
         } label: {
-            HStack(spacing: Spacing.xs) {
-                // One `Text` whose words change, so a new line replaces the old in place.
-                Text(next.words)
-                Image(systemName: "chevron.down")
-                    .imageScale(.small)
-                    .fontWeight(.semibold)
-                    .accessibilityHidden(true)
-            }
-            .font(.ppRowDetail)
-            .foregroundStyle(.pp(Self.color(of: next)))
-            .padding(.horizontal, Spacing.md - Spacing.xs)
-            // As tall as a small capsule elsewhere (`Capsules`): a step slimmer than a filter's,
-            // which read heavy under the name's small gray line.
-            .padding(.vertical, Spacing.xs + Spacing.xxs)
-            .background(Color.pp(.pill), in: .capsule)
-            .padding(Self.touchOutset)
-            .contentShape(.rect)
+            Self.capsule(next)
+                .padding(Self.touchOutset)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         // The touch room, given back to the layout.
