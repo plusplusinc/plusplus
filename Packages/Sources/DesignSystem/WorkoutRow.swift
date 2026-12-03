@@ -59,15 +59,16 @@ public struct WorkoutRow: View {
             segments.map(\.word) + (more.isEmpty ? [] : ["+\(more.count)"])
         }
 
-        /// The equipment's tags as they may read on one line, longest first: every piece, then
-        /// each fewer with "+N" for the rest, down to "+N" alone, so the line never cuts a
-        /// piece's name; none for a workout that needs none, which reads "No equipment".
-        var equipmentCandidates: [[String]] {
-            guard !equipment.isEmpty else { return [] }
+        /// The equipment as it may read, longest first: every piece, then each fewer with "+N"
+        /// for the rest, down to "+N" alone, so the line never truncates a piece's name; "No
+        /// equipment" for none.
+        var equipmentCandidates: [String] {
+            guard !equipment.isEmpty else { return ["No equipment"] }
+            let all = [equipment.joined(separator: ", ")]
             let shorter = (1 ..< equipment.count).reversed().map { shown in
-                Array(equipment.prefix(shown)) + ["+\(equipment.count - shown)"]
+                equipment.prefix(shown).joined(separator: ", ") + " +\(equipment.count - shown)"
             }
-            return [equipment] + shorter + [["+\(equipment.count)"]]
+            return all + shorter + ["+\(equipment.count)"]
         }
     }
 
@@ -198,22 +199,10 @@ public struct WorkoutRow: View {
             SegmentWords(shares: shape.shares, fill: shape.fill) {
                 words(shape)
             }
-            if shape.equipment.isEmpty {
-                detail("No equipment")
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    ForEach(shape.equipmentCandidates, id: \.self, content: tagLine)
-                }
+            ViewThatFits(in: .horizontal) {
+                ForEach(shape.equipmentCandidates, id: \.self, content: detail)
             }
         }
-    }
-
-    /// Tags on one line, as the workout screen draws a workout's equipment (`Tags`).
-    private func tagLine(_ labels: [String]) -> some View {
-        HStack(spacing: Spacing.xs) {
-            ForEach(labels, id: \.self, content: TagLabel.init)
-        }
-        .fixedSize()
     }
 
     private func stacked(_ shape: Shape) -> some View {
@@ -226,11 +215,7 @@ public struct WorkoutRow: View {
                 .font(.ppWorkoutLength)
                 .foregroundStyle(.pp(.textPrimary))
             Text(shape.kind)
-            if shape.equipment.isEmpty {
-                Text("No equipment")
-            } else {
-                Tags(shape.equipment)
-            }
+            Text(shape.equipment.isEmpty ? "No equipment" : shape.equipment.joined(separator: ", "))
         }
         .font(.ppRowDetail)
         .foregroundStyle(.pp(.textSecondary))
