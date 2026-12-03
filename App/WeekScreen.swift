@@ -39,8 +39,7 @@ import WorkoutStore
 /// Its "Create workout" adds a new workout to the end and pushes it to be built
 /// (`startNewInWeek()`); built and brought back, its row enters the same way once the pop has
 /// slid Routine in. Under it, the order: the system's switch, "Shuffle" (`WeekPlan.Ordering`),
-/// off until turned on, and under it what Shuffle does, the same line either way
-/// (`OrderingSwitch`).
+/// off until turned on (`OrderingSwitch`).
 struct WeekScreen: View {
     @Bindable var session: AppSession
     let namer: WorkoutNamer
