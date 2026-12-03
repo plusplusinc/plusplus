@@ -113,7 +113,7 @@ extension StoreUpgradeTests {
         // The seed given at the first read holds after a relaunch, Shuffle still unchosen.
         #expect(try await Self.current(at: url).weekPlan() == plan)
         var shuffled = plan
-        shuffled.choose(.shuffle, finishes: [])
+        shuffled.choose(.shuffle, finishes: [], now: .now)
         try await store.save(shuffled)
         #expect(try await store.weekPlan() == shuffled)
     }

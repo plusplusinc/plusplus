@@ -17,13 +17,13 @@ struct WeekShuffleTests {
         WeekPlan(trainingDays: Set(1 ... 7), order: order, seed: seed)
     }
 
-    /// `planned(_:seed:)` with Shuffle chosen and `finishes` done.
+    /// `planned(_:seed:)` with Shuffle chosen on Nov 23 at 7, `finishes` done.
     private func shuffled(
         _ order: [UUID] = five,
         seed: UInt64 = 7,
         finishes: [WorkoutFinish] = [],
     ) -> WeekPlan {
-        planned(order, seed: seed).choosing(.shuffle, finishes: finishes)
+        planned(order, seed: seed).choosing(.shuffle, finishes: finishes, now: Week.nov(23, 7))
     }
 
     private func coming(
@@ -150,7 +150,7 @@ struct WeekShuffleTests {
             let preview = coming(plan, count: 4)
             let finishes = [Week.done(preview[0], 23)]
             var added = plan
-            added.add(Self.five[4], finishes: finishes)
+            added.add(Self.five[4], finishes: finishes, now: Week.nov(24, 7))
             let next = coming(added, finishes, on: 24, count: 4)
             #expect(Set(next) == Set(preview.dropFirst()).union([Self.five[4]]), "seed \(seed)")
         }
@@ -175,7 +175,7 @@ struct WeekShuffleTests {
         let drawn = coming(before, count: 3)
         let finishes = done(Array(drawn.prefix(2)), from: 23)
         var after = before
-        after.remove(drawn[2], finishes: finishes)
+        after.remove(drawn[2], finishes: finishes, now: Week.nov(25, 7))
         let next = coming(after, finishes, on: 25, count: 30)
         #expect(!next.contains(drawn[2]))
         #expect(next.first != drawn[1])
@@ -186,7 +186,7 @@ struct WeekShuffleTests {
         let before = shuffled()
         let finishes = done(Array(coming(before, count: 6)), from: 23)
         var after = before
-        after.reorder(Self.five.reversed(), finishes: finishes)
+        after.reorder(Self.five.reversed(), finishes: finishes, now: Week.nov(29, 7))
         #expect(coming(after, finishes, on: 29, count: 12) == coming(
             before,
             finishes,
@@ -205,11 +205,11 @@ struct WeekShuffleTests {
     @Test("Loop chosen again goes in the listed order, from the one after the last done")
     func offAgain() {
         var plan = shuffled()
-        plan.choose(.loop, finishes: [])
+        plan.choose(.loop, finishes: [], now: Week.nov(23, 7))
         #expect(coming(plan, count: 6) == Self.five + [Self.five[0]])
         let finishes = [Week.done(Self.five[2], 23)]
         var after = shuffled(finishes: finishes)
-        after.choose(.loop, finishes: finishes)
+        after.choose(.loop, finishes: finishes, now: Week.nov(24, 7))
         #expect(coming(after, finishes, on: 24, count: 2) == [Self.five[3], Self.five[4]])
     }
 

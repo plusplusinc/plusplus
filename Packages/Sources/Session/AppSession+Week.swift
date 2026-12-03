@@ -50,13 +50,13 @@ extension AppSession {
     /// Puts the order in the order of `ids`, the rows as dropped on Routine, the top one next
     /// even where they are the order as stored (`WeekPlan.reorder(_:finishes:)`).
     public func reorderWeek(_ ids: [Workout.ID]) {
-        editWeekPlan { $0.reorder(ids, finishes: logFinishes) }
+        editWeekPlan { $0.reorder(ids, finishes: logFinishes, now: now()) }
     }
 
     /// Takes `workout` out of the order, as Routine's Remove does: with Loop, the rest stay as
     /// they showed (`WeekPlan.remove(_:finishes:)`).
     public func removeFromWeek(_ workout: Workout.ID) {
-        editWeekPlan { $0.remove(workout, finishes: logFinishes) }
+        editWeekPlan { $0.remove(workout, finishes: logFinishes, now: now()) }
     }
 
     /// Makes `edit` to the week plan, first giving a plan the store never gave a seed, as one
@@ -119,7 +119,8 @@ extension AppSession {
         return weekPlan.upNext(finishes: logFinishes, now: now(), calendar: .current)
     }
 
-    /// The log's finishes, none until it is read.
+    /// The log's finishes, none until it is read. An edit made before then still holds or draws
+    /// from its own time, so the finishes read after it come before it, as they did.
     var logFinishes: [WorkoutFinish] {
         log?.finishes ?? []
     }
@@ -131,7 +132,7 @@ extension AppSession {
     /// in the order already stays where it is, and nothing arrives.
     public func addToWeek(_ workout: Workout.ID, arrivesOnShow: Bool = false) {
         guard !weekPlan.order.contains(workout) else { return }
-        editWeekPlan { $0.add(workout, finishes: logFinishes) }
+        editWeekPlan { $0.add(workout, finishes: logFinishes, now: now()) }
         if arrivesOnShow {
             weekArrival = workout
         }

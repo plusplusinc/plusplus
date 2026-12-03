@@ -58,14 +58,14 @@ public struct WeekPlan: Equatable, Sendable {
     }
 
     /// Puts the order in the order of `ids`, the ones in it; any of it left out keeps its turn
-    /// after them. Nothing else changes: Routine's reorder is `reorder(_:finishes:)`.
+    /// after them. Nothing else changes: Routine's reorder is `reorder(_:finishes:now:)`.
     public mutating func reorder(_ ids: [Workout.ID]) {
         let kept = ids.filter(order.contains)
         order = kept + order.filter { !kept.contains($0) }
     }
 
     /// Adds `id` at the end of the order, unless it is in it already. Nothing else changes:
-    /// Routine's add is `add(_:finishes:)`.
+    /// Routine's add is `add(_:finishes:now:)`.
     public mutating func add(_ id: Workout.ID) {
         if !order.contains(id) {
             order.append(id)
@@ -73,7 +73,7 @@ public struct WeekPlan: Equatable, Sendable {
     }
 
     /// Takes `id` out of the order, the rest closing up, as a workout deleted leaves it. Nothing
-    /// else changes: Routine's remove is `remove(_:finishes:)`.
+    /// else changes: Routine's remove is `remove(_:finishes:now:)`.
     public mutating func remove(_ id: Workout.ID) {
         order.removeAll { $0 == id }
     }
@@ -96,7 +96,7 @@ public struct WeekPlan: Equatable, Sendable {
     /// finished workout that is in the order now, wrapping from last to first, whichever day it
     /// was done and whether or not it was the one up, and with none done, the first, except
     /// that after a change to the order on Routine the first listed is next until a workout is
-    /// finished (`reorder(_:finishes:)`); in
+    /// finished (`reorder(_:finishes:now:)`); in
     /// Shuffle, its next pick. Every finish of a workout in the order counts, whenever it was.
     /// It is up from the first day you train after the day the latest finished, and stays up
     /// every day after, a day you train or not, until a workout in the order is finished. With
@@ -206,7 +206,7 @@ public struct WeekPlan: Equatable, Sendable {
     public func choosing(
         _ ordering: Ordering,
         finishes: [WorkoutFinish],
-        now: Date = .now,
+        now: Date,
         calendar: Calendar = .current,
     ) -> Self {
         var chosen = self
@@ -229,7 +229,7 @@ public struct WeekPlan: Equatable, Sendable {
     /// The workouts as Routine lists them, top to bottom.
     ///
     /// With Loop, the order from the workout next, around: the one done last is at the bottom,
-    /// unless the order was changed since (`reorder(_:finishes:)`). With Shuffle, each by when
+    /// unless the order was changed since (`reorder(_:finishes:now:)`). With Shuffle, each by when
     /// it next comes up, as its first `scheduleReach` picks draw them, then any they don't reach
     /// in the order listed, and last, any finished on `now`'s day other than the first, in the
     /// order they finished.

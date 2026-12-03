@@ -59,7 +59,7 @@ struct StoreWeekTests {
         let store = try await seed()
         try await finish(push, on: 23, in: store)
         var plan = Week.plan
-        plan.choose(.shuffle, finishes: [Week.done(Week.push, 23)])
+        plan.choose(.shuffle, finishes: [Week.done(Week.push, 23)], now: Week.nov(24, 7))
         try await store.save(plan)
         let read = try await relaunch().weekPlan()
         #expect(read == plan)
@@ -75,7 +75,7 @@ struct StoreWeekTests {
     func deleteLeavesShuffle() async throws {
         let store = try await seed()
         var plan = Week.plan
-        plan.choose(.shuffle, finishes: [])
+        plan.choose(.shuffle, finishes: [], now: Week.nov(23, 7))
         try await store.save(plan)
         let first = try #require(plan.upNext(
             finishes: [],
@@ -117,7 +117,7 @@ struct StoreWeekTests {
         try context.save()
         let finishes = [Week.done(Week.push, 23)]
         func shufflePreview(_ store: Store) async throws -> [WeekPlan.Queued] {
-            try await store.weekPlan().choosing(.shuffle, finishes: finishes)
+            try await store.weekPlan().choosing(.shuffle, finishes: finishes, now: Week.nov(24, 7))
                 .schedule(finishes: finishes, now: Week.nov(24), calendar: Week.calendar, count: 7)
         }
         let first = try await shufflePreview(relaunch())

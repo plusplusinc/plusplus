@@ -118,7 +118,7 @@ extension WeekPlan {
 
     /// Chooses Loop or Shuffle.
     ///
-    /// Shuffle turned on draws afresh: its picks counted from the last finish, with the first
+    /// Shuffle turned on draws afresh: its picks counted from `now`, with the first
     /// salt after its last whose rows (`rows(finishes:now:calendar:)`) differ from the last
     /// draw's and from the rows shown as it is turned on, else from the last draw's alone, so
     /// turning it off and on never lands on the same order twice in a row where another is
@@ -127,12 +127,12 @@ extension WeekPlan {
     public mutating func choose(
         _ ordering: Ordering,
         finishes: [WorkoutFinish],
-        now: Date = .now,
+        now: Date,
         calendar: Calendar = .current,
     ) {
         guard ordering != self.ordering else { return }
         let counted = counted(finishes)
-        let start = counted.last?.endedAt
+        let start = Self.start(after: counted, now: now)
         let shown = rows(counted: counted, now: now, calendar: calendar)
         self.ordering = ordering
         guard let seed else { return }
@@ -172,7 +172,7 @@ extension WeekPlan {
     }
 
     /// With Loop chosen, the first listed while it is held next: from a change to the order on
-    /// Routine (`reorder(_:finishes:)`) until a workout is finished. Nil otherwise.
+    /// Routine (`reorder(_:finishes:now:)`) until a workout is finished. Nil otherwise.
     func heldFirst(after counted: [WorkoutFinish]) -> Workout.ID? {
         guard ordering == .loop, let shuffle, !counted.contains(where: shuffle.isPlayed)
         else { return nil }
@@ -184,29 +184,30 @@ extension WeekPlan {
     /// dropped, even where they are the order as stored, as when the one done last, after the
     /// first stored, goes to the top: Loop listed the rows from the one after it, so the drop
     /// changed what shows. The hold is the draw's start, so nothing new is stored.
-    public mutating func reorder(_ ids: [Workout.ID], finishes: [WorkoutFinish]) {
+    public mutating func reorder(_ ids: [Workout.ID], finishes: [WorkoutFinish], now: Date) {
         reorder(ids)
-        holdFirst(finishes)
+        holdFirst(finishes, now: now)
     }
 
     /// Routine's add: `id` at the end of the order, unless it is in it already. With Loop, the
-    /// rest stay as they showed, the top one held next (`reorder(_:finishes:)`).
-    public mutating func add(_ id: Workout.ID, finishes: [WorkoutFinish]) {
+    /// rest stay as they showed, the top one held next (`reorder(_:finishes:now:)`).
+    public mutating func add(_ id: Workout.ID, finishes: [WorkoutFinish], now: Date) {
         guard !order.contains(id) else { return }
-        keepingRowsShown(finishes) { $0.add(id) }
+        keepingRowsShown(finishes, now: now) { $0.add(id) }
     }
 
     /// Routine's remove: `id` out of the order. With Loop, the rest stay as they showed, the top
-    /// one held next (`reorder(_:finishes:)`).
-    public mutating func remove(_ id: Workout.ID, finishes: [WorkoutFinish]) {
+    /// one held next (`reorder(_:finishes:now:)`).
+    public mutating func remove(_ id: Workout.ID, finishes: [WorkoutFinish], now: Date) {
         guard order.contains(id) else { return }
-        keepingRowsShown(finishes) { $0.remove(id) }
+        keepingRowsShown(finishes, now: now) { $0.remove(id) }
     }
 
     /// Makes `change` to the order; with Loop, then puts the order as the rows showed before it,
     /// one added at the end, and holds the top one next.
     private mutating func keepingRowsShown(
         _ finishes: [WorkoutFinish],
+        now: Date,
         _ change: (inout Self) -> Void,
     ) {
         guard ordering == .loop, seed != nil else { return change(&self) }
@@ -214,17 +215,25 @@ extension WeekPlan {
         change(&self)
         let kept = shown.filter(order.contains)
         reorder(kept + order.filter { !kept.contains($0) })
-        holdFirst(finishes)
+        holdFirst(finishes, now: now)
     }
 
-    /// With Loop, holds the first listed next until a workout is finished after the last now
+    /// With Loop, holds the first listed next until a workout is finished after this change
     /// (`heldFirst(after:)`).
-    private mutating func holdFirst(_ finishes: [WorkoutFinish]) {
+    private mutating func holdFirst(_ finishes: [WorkoutFinish], now: Date) {
         guard ordering == .loop, let seed else { return }
         shuffle = Shuffle(
             seed: seed,
             round: shuffle?.round ?? 0,
-            roundStart: counted(finishes).last?.endedAt,
+            roundStart: Self.start(after: counted(finishes), now: now),
         )
+    }
+
+    /// Where a change at `now` starts a hold or a draw: at `now`, so every finish before it,
+    /// whether or not it was read when the change was made, is before it; or at the last of
+    /// the `counted` finishes where that is later, as with a clock set back (a launch's
+    /// `-today`), so the finishes it was made after are still before it.
+    static func start(after counted: [WorkoutFinish], now: Date) -> Date {
+        max(now, counted.last?.endedAt ?? now)
     }
 }

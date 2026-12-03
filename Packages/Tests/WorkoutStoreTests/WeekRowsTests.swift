@@ -17,6 +17,9 @@ struct WeekRowsTests {
         plan.rows(finishes: finishes, now: Week.nov(day, 20), calendar: Week.calendar)
     }
 
+    /// When the edits are made: after the finishes on Nov 23, before any on Nov 24.
+    private static let editedAt = Week.nov(23, 19)
+
     /// `plan` as Routine's `edit` leaves it.
     private func edited(_ plan: WeekPlan, _ edit: (inout WeekPlan) -> Void) -> WeekPlan {
         var edited = plan
@@ -49,7 +52,9 @@ struct WeekRowsTests {
         let finishes = [Week.done(Week.pull, 23)]
         // Shown: Legs, Arms, Push, Pull. Push dragged to the top.
         let dropped = [Week.push, Week.legs, Self.arms, Week.pull]
-        let plan = edited(Self.plan) { $0.reorder(dropped, finishes: finishes) }
+        let plan = edited(Self.plan) {
+            $0.reorder(dropped, finishes: finishes, now: Self.editedAt)
+        }
         #expect(rows(plan, finishes, on: 24) == dropped)
         #expect(Week.upNext(plan, finishes, on: 24)?.workoutID == Week.push)
         // Push done: the order goes on from it.
@@ -64,7 +69,9 @@ struct WeekRowsTests {
     func doneLastToTop() {
         let finishes = [Week.done(Week.pull, 23)]
         let dropped = [Week.pull, Week.legs, Self.arms, Week.push]
-        let plan = edited(Self.plan) { $0.reorder(dropped, finishes: finishes) }
+        let plan = edited(Self.plan) {
+            $0.reorder(dropped, finishes: finishes, now: Self.editedAt)
+        }
         #expect(rows(plan, finishes, on: 23) == dropped)
     }
 
@@ -76,7 +83,9 @@ struct WeekRowsTests {
         // leaves the rows as the order is stored.
         let finishes = [Week.done(Week.push, 23)]
         #expect(rows(Self.plan, finishes, on: 24) == [Week.pull, Week.legs, Self.arms, Week.push])
-        let plan = edited(Self.plan) { $0.reorder(Self.four, finishes: finishes) }
+        let plan = edited(Self.plan) {
+            $0.reorder(Self.four, finishes: finishes, now: Self.editedAt)
+        }
         #expect(rows(plan, finishes, on: 24) == Self.four)
         #expect(Week.upNext(plan, finishes, on: 24)?.workoutID == Week.push)
     }
@@ -86,7 +95,9 @@ struct WeekRowsTests {
         let finishes = [Week.done(Week.pull, 23)]
         // Shown: Legs, Arms, Push, Pull. Pull dragged above Push.
         let dropped = [Week.legs, Self.arms, Week.pull, Week.push]
-        let plan = edited(Self.plan) { $0.reorder(dropped, finishes: finishes) }
+        let plan = edited(Self.plan) {
+            $0.reorder(dropped, finishes: finishes, now: Self.editedAt)
+        }
         #expect(rows(plan, finishes, on: 24) == dropped)
     }
 
@@ -94,10 +105,12 @@ struct WeekRowsTests {
     func addAndRemove() {
         let finishes = [Week.done(Week.pull, 23)]
         let added = UUID()
-        let plan = edited(Self.plan) { $0.add(added, finishes: finishes) }
+        let plan = edited(Self.plan) { $0.add(added, finishes: finishes, now: Self.editedAt) }
         #expect(rows(plan, finishes, on: 24)
             == [Week.legs, Self.arms, Week.push, Week.pull, added])
-        let removed = edited(plan) { $0.remove(Week.legs, finishes: finishes) }
+        let removed = edited(plan) {
+            $0.remove(Week.legs, finishes: finishes, now: Self.editedAt)
+        }
         #expect(rows(removed, finishes, on: 24) == [Self.arms, Week.push, Week.pull, added])
     }
 

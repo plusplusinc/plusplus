@@ -127,7 +127,7 @@ struct WeekQueueTests {
     )
     func scheduleWindows(ordering: WeekPlan.Ordering) {
         let finishes = [Week.done(Week.push, 23)]
-        let plan = Week.plan.choosing(ordering, finishes: finishes)
+        let plan = Week.plan.choosing(ordering, finishes: finishes, now: Week.nov(24, 7))
         let far = schedule(plan, finishes, on: 24, count: 100)
         for count in [1, 7, 12, 19] {
             #expect(schedule(plan, finishes, on: 24, count: count) == Array(far.prefix(count)))
@@ -154,11 +154,12 @@ struct WeekQueueTests {
     @Test("The other ordering is what choosing it now gives, and the plan is unchanged")
     func otherOrdering() {
         let finishes = [Week.done(Week.push, 23)]
+        let now = Week.nov(24, 7)
         var loop = Week.plan
         loop.giveSeed(7)
         let unchosen = loop
         let previewed = schedule(
-            loop.choosing(.shuffle, finishes: finishes),
+            loop.choosing(.shuffle, finishes: finishes, now: now),
             finishes,
             on: 24,
             count: 7,
@@ -166,11 +167,12 @@ struct WeekQueueTests {
         #expect(loop == unchosen)
         #expect(loop.ordering == .loop && loop.shuffle == nil)
         var shuffled = loop
-        shuffled.choose(.shuffle, finishes: finishes)
+        shuffled.choose(.shuffle, finishes: finishes, now: now)
         #expect(schedule(shuffled, finishes, on: 24, count: 7) == previewed)
         var back = shuffled
-        back.choose(.loop, finishes: finishes)
-        #expect(schedule(shuffled.choosing(.loop, finishes: finishes), finishes, on: 24, count: 7)
+        back.choose(.loop, finishes: finishes, now: now)
+        let previewedBack = shuffled.choosing(.loop, finishes: finishes, now: now)
+        #expect(schedule(previewedBack, finishes, on: 24, count: 7)
             == schedule(back, finishes, on: 24, count: 7))
     }
 
