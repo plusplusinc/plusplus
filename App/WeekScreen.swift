@@ -320,12 +320,22 @@ struct WeekScreen: View {
                     Button("Move down") { reorder(movable.moving(place, to: place + 1)) }
                 }
             }
+            // The system draws a swiped action `WorkoutsScreen.swipeInset` from the end of the
+            // view it swipes: that view reaches past the row's content into the card's inset,
+            // so Remove sits as far from the content as the content sits from the card's edge
+            // at rest, and ends in line with the row's line, as Workouts' Delete does. The row
+            // is laid out, and held, at its content's width.
+            .padding(.trailing, Self.swipeRoom)
             .rowSwipe("Remove", value: id, tint: .pp(.rail)) { id in
                 var plan = session.weekPlan
                 plan.remove(id)
                 withAnimation(.snappy) { session.setWeekPlan(plan) }
             }
+            .padding(.trailing, -Self.swipeRoom)
     }
+
+    /// How far a row's swipe reaches past its content into the card's inset.
+    private static let swipeRoom = Spacing.md - WorkoutsScreen.swipeInset
 
     private func open(_ id: Workout.ID) {
         Task { await session.open(id, weightUnit: WeightUnit(region: locale), from: .week) }
