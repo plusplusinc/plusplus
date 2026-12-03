@@ -117,11 +117,23 @@ extension AppSession {
         log?.finishes ?? []
     }
 
-    /// The line under the open workout's name while it is up and not started: "Up today", or
-    /// "Up next, since Tuesday"; nil otherwise.
-    public func upLine(of workout: Workout.ID) -> String? {
-        guard let upNext, upNext.isUp, upNext.workoutID == workout else { return nil }
-        return upNext.line(now: now(), calendar: .current)
+    /// Puts `workout` at the end of the order, as the workout screen's Add to routine does, and
+    /// holds it for Routine to take as it next shows (`takeWeekArrival()`), so its row enters
+    /// there as one added on Routine itself does. One in the order already stays where it is,
+    /// and nothing arrives.
+    public func addToWeek(_ workout: Workout.ID) {
+        guard !weekPlan.order.contains(workout) else { return }
+        var plan = weekPlan
+        plan.add(workout)
+        setWeekPlan(plan)
+        weekArrival = workout
+    }
+
+    /// The workout `addToWeek(_:)` added, once: Routine takes it as it shows, and a later
+    /// showing finds none.
+    public func takeWeekArrival() -> Workout.ID? {
+        defer { weekArrival = nil }
+        return weekArrival
     }
 
     /// Takes a workout no longer saved, deleted or cleared to nothing, out of the order, as the
