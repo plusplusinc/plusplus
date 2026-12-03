@@ -113,7 +113,7 @@ struct WeekQueueTests {
         on day: Int,
         count: Int,
     ) -> [Entry] {
-        plan.schedule(finishes: finishes, now: Week.nov(day), calendar: Week.calendar, count: count)
+        plan.queue(finishes: finishes, now: Week.nov(day), calendar: Week.calendar, count: count)
             .map { coming in
                 let first = Week.calendar.startOfDay(for: Week.nov(1))
                 let offset = Week.calendar.dateComponents([.day], from: first, to: coming.day).day
@@ -143,12 +143,19 @@ struct WeekQueueTests {
         #expect(missed.allSatisfy { $0.day >= 25 } && off.allSatisfy { $0.day >= 25 })
     }
 
-    @Test("Asked for more than four weeks hold, the schedule ends four weeks from today")
-    func scheduleReach() {
-        let all = schedule(Week.plan, [Week.done(Week.push, 23)], on: 24, count: 1000)
-        // Five days a week for four weeks.
-        #expect(all.count == 20)
-        #expect(all.last.map { $0.day < 24 + WeekPlan.scheduleReach } == true)
+    @Test(
+        "Every workout in the order has a day, however far out, Loop or Shuffle",
+        arguments: [WeekPlan.Ordering.loop, .shuffle],
+    )
+    func everyOneHasADay(ordering: WeekPlan.Ordering) {
+        // Thursdays only, five workouts: the fifth is five Thursdays out, past four weeks.
+        let five = (0 ..< 5).map { _ in UUID() }
+        let finishes = [Week.done(five[1], 23)]
+        let plan = WeekPlan(trainingDays: [5], order: five, seed: 3)
+            .choosing(ordering, finishes: finishes, now: Week.nov(24, 7))
+        let days = plan.outlook(finishes: finishes, now: Week.nov(24), calendar: Week.calendar).days
+        #expect(Set(days.keys) == Set(five))
+        #expect(days.values.max() == Week.calendar.startOfDay(for: Week.nov(26 + 28)))
     }
 
     @Test("The other ordering is what choosing it now gives, and the plan is unchanged")

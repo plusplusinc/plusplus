@@ -29,21 +29,17 @@ extension WeekPlan {
     /// What Routine and the rows' day lines read of the plan at `now`, worked out together from
     /// one count of the finishes and one run of the schedule: the rows
     /// (`rows(finishes:now:calendar:)`), the one up (`upNext(finishes:now:calendar:)`), the
-    /// first day each comes up in the schedule (`schedule(finishes:now:calendar:count:)`, the
-    /// reach's count of days), and the workouts finished on `now`'s day, in the order or not
-    /// (`finished(on:finishes:calendar:)`).
+    /// first day each comes up in the schedule (`queue(finishes:now:calendar:count:)`, far
+    /// enough that each in the order has one, `scheduleReach`), and the workouts finished on
+    /// `now`'s day, in the order or not (`finished(on:finishes:calendar:)`).
     public func outlook(finishes: [WorkoutFinish], now: Date, calendar: Calendar) -> Outlook {
         let counted = counted(finishes)
-        // At most one a day, so the reach's count of days fills the schedule.
-        let coming = coming(after: counted, count: Self.scheduleReach)
+        let coming = coming(after: counted, count: scheduleReach)
         let up = upNext(counted: counted, next: coming.first, now: now, calendar: calendar)
-        let queued = withinReach(
-            queue(up: up, coming: coming, now: now, calendar: calendar),
-            now: now,
-            calendar: calendar,
-        )
         var days: [Workout.ID: Date] = [:]
-        for day in queued where days[day.workoutID] == nil {
+        for day in queue(up: up, coming: coming, now: now, calendar: calendar)
+            where days[day.workoutID] == nil
+        {
             days[day.workoutID] = day.day
         }
         return Outlook(

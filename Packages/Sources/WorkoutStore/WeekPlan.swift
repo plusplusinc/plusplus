@@ -131,8 +131,10 @@ public struct WeekPlan: Equatable, Sendable {
     }
 
     /// The next `count` workouts and the day the plan puts each on, as the rows' day lines read
-    /// them (`schedule(finishes:now:calendar:count:)`); none with no days chosen or no workout
-    /// in the order.
+    /// them (`outlook(finishes:now:calendar:)`); none with no days chosen or no workout in the
+    /// order. It starts today or later, a missed one up being today's, and a longer count
+    /// starts with the shorter one's days, Shuffle's later picks drawn from the stored seed, so
+    /// a day reads the same however many are asked for.
     ///
     /// The first is the one up (`upNext(finishes:now:calendar:)`), on the day it is up from,
     /// or today once that day has come: a missed one that slid is up today, a day you train or
@@ -172,33 +174,11 @@ public struct WeekPlan: Equatable, Sendable {
         return queued
     }
 
-    /// How far the schedule reaches, in days from today: four weeks.
-    public static let scheduleReach = 28
-
-    /// The first `count` days of the schedule, which the rows' day lines read:
-    /// `queue(finishes:now:calendar:count:)` before `scheduleReach` days from today, so it
-    /// starts today or later, a missed one up being today's, and ends within four weeks. A longer
-    /// count starts with the shorter one's days, Shuffle's later picks drawn from the stored
-    /// seed, so a day reads the same however many are asked for.
-    public func schedule(
-        finishes: [WorkoutFinish],
-        now: Date,
-        calendar: Calendar,
-        count: Int,
-    ) -> [Queued] {
-        withinReach(
-            queue(finishes: finishes, now: now, calendar: calendar, count: count),
-            now: now,
-            calendar: calendar,
-        )
-    }
-
-    /// The days of `queued` before `scheduleReach` days from today.
-    func withinReach(_ queued: [Queued], now: Date, calendar: Calendar) -> [Queued] {
-        let today = calendar.startOfDay(for: now)
-        guard let end = calendar.date(byAdding: .day, value: Self.scheduleReach, to: today)
-        else { return [] }
-        return queued.filter { $0.day < end }
+    /// How many of the workouts coming the schedule reads, so each in the order comes up in it
+    /// at least once, however few days you train: with Loop, the order's count does; with
+    /// Shuffle, the rest of the pass and the next pass, which deals every one, at most twice it.
+    var scheduleReach: Int {
+        order.count * 2
     }
 
     /// The plan as it would be with `ordering` chosen at `now`
@@ -230,8 +210,8 @@ public struct WeekPlan: Equatable, Sendable {
     ///
     /// With Loop, the order from the workout next, around: the one done last is at the bottom,
     /// unless the order was changed since (`reorder(_:finishes:now:)`). With Shuffle, each by when
-    /// it next comes up, as its first `scheduleReach` picks draw them, then any they don't reach
-    /// in the order listed, and last, any finished on `now`'s day other than the first, in the
+    /// it next comes up, as its first `scheduleReach` picks draw them, and last, any finished on
+    /// `now`'s day other than the first, in the
     /// order they finished.
     public func rows(finishes: [WorkoutFinish], now: Date, calendar: Calendar) -> [Workout.ID] {
         rows(counted: counted(finishes), now: now, calendar: calendar)
@@ -242,14 +222,14 @@ public struct WeekPlan: Equatable, Sendable {
         let isShuffled = ordering == .shuffle && shuffle != nil
         return rows(
             counted: counted,
-            coming: coming(after: counted, count: isShuffled ? Self.scheduleReach : 1),
+            coming: coming(after: counted, count: isShuffled ? scheduleReach : 1),
             now: now,
             calendar: calendar,
         )
     }
 
     /// `rows(finishes:now:calendar:)` from the `counted` finishes and the workouts `coming`
-    /// after them, at least `scheduleReach` of them with Shuffle.
+    /// after them, `scheduleReach` of them with Shuffle.
     func rows(
         counted: [WorkoutFinish],
         coming: [Workout.ID],
@@ -258,10 +238,9 @@ public struct WeekPlan: Equatable, Sendable {
     ) -> [Workout.ID] {
         guard ordering == .shuffle, shuffle != nil else { return loopRows(next: coming.first) }
         var rows: [Workout.ID] = []
-        for id in coming.prefix(Self.scheduleReach) where !rows.contains(id) {
+        for id in coming where !rows.contains(id) {
             rows.append(id)
         }
-        rows += order.filter { !rows.contains($0) }
         let sunk = Self.finished(on: now, finishes: counted, calendar: calendar)
             .filter { $0 != rows.first }
         return rows.filter { !sunk.contains($0) } + sunk

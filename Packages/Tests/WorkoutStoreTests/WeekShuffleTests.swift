@@ -274,11 +274,11 @@ struct WeekShuffleTests {
             #expect(outlook.rows == plan.rows(finishes: finishes, now: now, calendar: calendar))
             #expect(outlook.upNext == plan.upNext(finishes: finishes, now: now, calendar: calendar))
             var days: [UUID: Date] = [:]
-            let schedule = plan.schedule(
+            let schedule = plan.queue(
                 finishes: finishes,
                 now: now,
                 calendar: calendar,
-                count: WeekPlan.scheduleReach,
+                count: plan.order.count * 2,
             )
             for queued in schedule where days[queued.workoutID] == nil {
                 days[queued.workoutID] = queued.day
