@@ -42,7 +42,8 @@ extension WorkoutScreen {
     /// with no exercise yet, which comes in with its first, as the equipment does, nor while a
     /// routine waits for the log. A tap opens a menu (`NextMenu`): "View routine" for a workout in
     /// the routine's order, "Add to routine" for one not in it (`goToRoutine(adding:)`). It fades
-    /// at Start, keeping its room so nothing below moves, and comes back once the workout ends.
+    /// as Start's first exercise grows, not at the press, keeping its room so nothing below
+    /// moves, and comes back once the workout ends.
     /// Between Start's beats and End's it is out of sight, so it isn't worked out: its room holds
     /// with the words it last had (`keptNextLine`).
     @ViewBuilder var nextLine: some View {
@@ -50,13 +51,16 @@ extension WorkoutScreen {
             let line = isNextLineAway ? keptNextLine.line : workedOutNextLine
             let isInRoutine = session.weekPlan.order.contains(workout.id)
             let isShown = phase == .idle && line != nil
+            // Through Start's press it stays, and fades as the first exercise grows: fading at
+            // the press, the grow read as waiting for it (Dave, 2026-12-03).
+            let isDrawn = isShown || (phase == .starting(.pressed) && line != nil)
             NextMenu(
                 line?.next ?? .notScheduled,
                 spoken: line?.spoken ?? "",
                 item: isInRoutine ? .viewRoutine : .addToRoutine,
             ) { goToRoutine(adding: !isInRoutine) }
-                .opacity(isShown ? 1 : 0)
-                .animation(.fade, value: isShown)
+                .opacity(isDrawn ? 1 : 0)
+                .animation(.fade, value: isDrawn)
                 .allowsHitTesting(isShown)
                 .accessibilityHidden(!isShown)
                 .accessibilityIdentifier("workout.next")
