@@ -34,6 +34,7 @@ extension WeekScreen {
             .onScrollGeometryChange(for: PullWords.Pulled.self, of: PullWords.Pulled.init) {
                 pullWords.pull($0, to: $1, below: wordsBelow)
             }
+            .onScrollPhaseChange { pullWords.isTouched = $1 == .interacting }
             .scrollEdgeShades(topRadius: Radius.card)
             addRow(hasRows: hasRows)
         }
@@ -123,10 +124,15 @@ extension WeekScreen {
 }
 
 /// The words past each end of Routine's list: a new pick, at random and never the last one
-/// again, each time a pull past that end starts, kept while it shows.
+/// again, each time a finger's pull past that end starts, there only while the list is pulled
+/// past it, so they never draw under the rows as a row enters or the list grows.
 struct PullWords {
     private(set) var above: String?
     private(set) var below: String?
+    private var lastAbove: String?
+    private var lastBelow: String?
+    /// Whether a finger is on the list (`ScrollPhase.interacting`).
+    var isTouched = false
 
     /// Whether the list is pulled past its top, and past its end; only a list that overflows,
     /// and so bounces, is.
@@ -141,14 +147,27 @@ struct PullWords {
         }
     }
 
-    /// A pull past an end that starts picks its words, the end's, `below` for the list's end.
+    /// A finger's pull past an end that starts picks its words, the end's, `below` for the list's
+    /// end; the list back at that end drops them.
     mutating func pull(_ old: Pulled, to new: Pulled, below words: [String]) {
         var generator = SystemRandomNumberGenerator()
-        if new.top, !old.top {
-            above = PastEndNote.pick(among: WeekScreen.wordsAbove, after: above, using: &generator)
+        if new.top, !old.top, isTouched {
+            above = PastEndNote.pick(
+                among: WeekScreen.wordsAbove,
+                after: lastAbove,
+                using: &generator,
+            )
+            lastAbove = above
         }
-        if new.bottom, !old.bottom {
-            below = PastEndNote.pick(among: words, after: below, using: &generator)
+        if new.bottom, !old.bottom, isTouched {
+            below = PastEndNote.pick(among: words, after: lastBelow, using: &generator)
+            lastBelow = below
+        }
+        if !new.top {
+            above = nil
+        }
+        if !new.bottom {
+            below = nil
         }
     }
 }
