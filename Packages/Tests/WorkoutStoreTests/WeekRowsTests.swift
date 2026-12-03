@@ -74,6 +74,22 @@ struct WeekRowsTests {
         #expect(rows(plan, finishes, on: 23) == dropped)
     }
 
+    @Test(
+        "The one done last dragged to the top is next where the rows dropped are the stored order",
+    )
+    func doneLastToTopAsStored() {
+        // Push, first in the order, done: shown Pull, Legs, Arms, Push. Push dragged to the top
+        // leaves the rows as the order is stored.
+        let finishes = [Week.done(Week.push, 23)]
+        #expect(rows(Self.plan, finishes, on: 24) == [Week.pull, Week.legs, Self.arms, Week.push])
+        var changed = Self.plan
+        changed.reorder(Self.four)
+        var plan = changed
+        plan.settle(from: Self.plan, finishes: finishes, reordered: true)
+        #expect(rows(plan, finishes, on: 24) == Self.four)
+        #expect(Week.upNext(plan, finishes, on: 24)?.workoutID == Week.push)
+    }
+
     @Test("A reorder below the top keeps the top next, the rows as dropped")
     func reorderBelowTop() {
         let finishes = [Week.done(Week.pull, 23)]

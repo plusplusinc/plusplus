@@ -168,13 +168,19 @@ extension WeekPlan {
     /// the rows as dropped, and a workout added or taken out leaves the rest as they showed,
     /// one added at the end. Its first, the top row, is held next until a workout is finished
     /// (`heldFirst(after:)`), so the rows read back as the change left them. The hold is the
-    /// draw's start, so nothing new is stored.
-    public mutating func settle(from previous: Self, finishes: [WorkoutFinish]) {
+    /// draw's start, so nothing new is stored. A drop is `reordered` even where the rows as
+    /// dropped are the order as stored, as when the one done last, after the first stored, goes
+    /// to the top: Loop listed the rows from the one after it, so the drop changed what shows.
+    public mutating func settle(
+        from previous: Self,
+        finishes: [WorkoutFinish],
+        reordered: Bool = false,
+    ) {
         if let draw = previous.shuffle, previous.ordering == ordering {
             shuffle = draw
         }
-        guard ordering == .loop, previous.ordering == .loop, order != previous.order,
-              let seed
+        guard ordering == .loop, previous.ordering == .loop,
+              reordered || order != previous.order, let seed
         else { return }
         // Only added at the end or taken out, the rest as stored: placed as they showed.
         let stayed = previous.order.filter(order.contains)

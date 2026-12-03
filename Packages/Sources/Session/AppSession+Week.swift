@@ -45,9 +45,21 @@ extension AppSession {
     /// (`WeekPlan.settle(from:finishes:)`). A plan the store never gave a seed, as one with no
     /// store, gets one here, kept from then on.
     public func setWeekPlan(_ plan: WeekPlan) {
+        setWeekPlan(plan, reordered: false)
+    }
+
+    /// Puts the order in the order of `ids`, the rows as dropped on Routine, the top one next
+    /// even where they are the order as stored (`WeekPlan.settle(from:finishes:reordered:)`).
+    public func reorderWeek(_ ids: [Workout.ID]) {
+        var plan = weekPlan
+        plan.reorder(ids)
+        setWeekPlan(plan, reordered: true)
+    }
+
+    private func setWeekPlan(_ plan: WeekPlan, reordered: Bool) {
         var plan = plan
         plan.giveSeed(weekPlan.seed ?? .random(in: .min ... .max))
-        plan.settle(from: weekPlan, finishes: logFinishes)
+        plan.settle(from: weekPlan, finishes: logFinishes, reordered: reordered)
         guard plan != weekPlan else { return }
         weekPlan = plan
         let previous = weekPlanSave

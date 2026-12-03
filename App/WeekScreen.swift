@@ -343,9 +343,7 @@ struct WeekScreen: View {
     }
 
     private func reorder(_ ids: [Workout.ID]) {
-        var plan = session.weekPlan
-        plan.reorder(ids)
-        session.setWeekPlan(plan)
+        session.reorderWeek(ids)
     }
 
     private var calendar: Calendar {
