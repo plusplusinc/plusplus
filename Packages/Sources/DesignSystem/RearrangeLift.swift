@@ -6,7 +6,9 @@ import SwiftUI
 /// `RailDrag.settleReach` from either. So it rises as the row leaves and settles as it arrives; a
 /// row that stays never lifts. Risen at all, the row draws above the rows at rest, on the well
 /// it sits on at rest, so the card is opaque from the first frame and two rows that cross show
-/// one over the other, never text through text, however little either has risen.
+/// one over the other, never text through text, however little either has risen. Its fill
+/// stays the well's throughout: only the held card's shadow rises with it, so nothing changes
+/// color as it moves.
 struct RearrangeLift: ViewModifier, Animatable {
     let isOn: Bool
     var top: CGFloat
@@ -28,14 +30,11 @@ struct RearrangeLift: ViewModifier, Animatable {
             .environment(\.onCard, lift)
             .background {
                 // Over the well the row sits on, so it is opaque however far it has risen.
-                ZStack {
-                    RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
-                        .fill(.pp(.well))
-                    PlainCardFill()
-                        .opacity(lift)
-                }
-                .padding(.horizontal, -Spacing.sm)
-                .opacity(lift > 0 ? 1 : 0)
+                RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
+                    .fill(.pp(.well))
+                    .shadow(color: .pp(.shadow).opacity(lift), radius: RailDrag.liftedShadow)
+                    .padding(.horizontal, -Spacing.sm)
+                    .opacity(lift > 0 ? 1 : 0)
             }
             .zIndex(lift > 0 ? 1 : 0)
     }
