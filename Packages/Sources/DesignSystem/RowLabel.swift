@@ -137,7 +137,8 @@ public struct RowLabel: View {
                     // exercise shows through the rest stays as it becomes the current one's.
                     let equipment = focus?.equipment ?? nextUp ?? []
                     if !equipment.isEmpty {
-                        Capsules(equipment)
+                        // Labels, not capsules: nothing here is tapped (decided 2026-12-03).
+                        Tags(equipment)
                             .part(.equipment)
                     }
                 }
