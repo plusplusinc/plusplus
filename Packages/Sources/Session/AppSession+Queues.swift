@@ -70,11 +70,13 @@ extension AppSession {
     /// Whether the edit under way is still moving, as a ruler is while a finger drags it and
     /// while its flick coasts: each step still shows, and reaches the Watch and the Live
     /// Activity, at once, but only its last is saved, as it comes to rest. Otherwise a flick
-    /// across 40 ticks wrote 40 saves, one a frame, each a change for CloudKit to send.
+    /// across 40 ticks wrote 40 saves, one a frame, each a store transaction (and, once the
+    /// store syncs, a change for CloudKit to send).
     ///
     /// Anything that ends the edit sooner saves what is held first: false (the ruler rests or
-    /// goes, the app leaves the front), true again (another ruler moves), the row's sheet
-    /// closing, any event but an edit (Start, a logged set), and a switch (`finishSaving()`).
+    /// goes), true again (another ruler moves), the row's sheet closing, Start, the person's
+    /// actions (`.did`, a logged set), an edit that changes the workout session, and a switch
+    /// (`finishSaving()`). Leaving the front saves it too, but keeps holding (`saveHeld()`).
     public func holdSaves(_ holds: Bool) {
         saveHeld()
         holdsSaves = holds
@@ -89,8 +91,9 @@ extension AppSession {
         }
     }
 
-    /// Sends the save held for a moving edit, if any.
-    func saveHeld() {
+    /// Sends the save held for a moving edit, if any, and goes on holding until it rests: as the
+    /// app leaves the front, whose ruler may still be moving when it comes back.
+    public func saveHeld() {
         guard let heldSave else { return }
         self.heldSave = nil
         saves.yield(heldSave)

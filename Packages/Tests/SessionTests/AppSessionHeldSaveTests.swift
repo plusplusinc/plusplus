@@ -83,6 +83,7 @@ struct AppSessionHeldSaveTests {
     enum Ending: String, CaseIterable {
         case rests
         case sheetCloses
+        case leavesFront
         case anotherRulerMoves
         case switchesWorkout
         case starts
@@ -103,6 +104,7 @@ struct AppSessionHeldSaveTests {
         switch ending {
         case .rests: session.holdSaves(false)
         case .sheetCloses: session.closeRowSheet()
+        case .leavesFront: session.saveHeld()
         case .anotherRulerMoves: session.holdSaves(true)
         case .switchesWorkout: await session.startNew()
         case .starts: session.start(on: workout.id)
@@ -142,6 +144,10 @@ struct AppSessionHeldSaveTests {
         #expect(heard.count == 3)
         #expect(heard.compactMap(\.self).isEmpty)
         #expect(session.workoutSession == inProgress)
+        // The clock's events don't end the edit: still held after them.
+        session.send(.timePassed)
+        await session.writesLanded()
+        #expect(try await storedWeight(workout.id) == workout.exercises[0].plan.weight?.amount)
         session.holdSaves(false)
     }
 }
