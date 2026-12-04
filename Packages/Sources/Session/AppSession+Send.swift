@@ -9,6 +9,9 @@ extension AppSession {
     /// finish ends it as `discard()` and `finish(at:)` say. With no workout in progress, every
     /// event but Start and an edit stores nothing.
     public func send(_ event: WorkoutEvent, at now: Date = .now) {
+        if case .edited = event {} else {
+            saveHeld()
+        }
         switch event {
         case let .start(id):
             guard canStart(on: id) else { return }
@@ -24,7 +27,7 @@ extension AppSession {
             if let edited, edited != workoutSession {
                 change(.save(edited))
             }
-            saves.yield(WorkoutSave(workout: workout, keepsEmpty: workoutSession != nil))
+            queueSave(WorkoutSave(workout: workout, keepsEmpty: workoutSession != nil))
             onWorkoutChange.forEach { $0(nil) }
         case .did, .arrived, .startLanded, .timePassed:
             guard let workoutSession, let live else { return }
