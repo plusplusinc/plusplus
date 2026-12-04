@@ -74,7 +74,8 @@ extension AppSession {
     /// 40, the once a tick it saved on `main`, each a store transaction (and, once the store
     /// syncs, a change for CloudKit to send).
     ///
-    /// Another ruler taking hold, the row's sheet closing, Start, the person's actions (`.did`),
+    /// The finger lifting, another ruler taking hold, the row's sheet closing, Start, the person's
+    /// actions (`.did`),
     /// an edit that changes the workout session, a switch or a delete (`finishSaving()`), and the
     /// app leaving the front save the held step at once (`saveHeld()`). Only the ruler ends the
     /// hold: one ended while the ruler still coasted, as its sheet closed, saved every tick after.

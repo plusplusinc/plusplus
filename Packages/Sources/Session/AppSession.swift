@@ -173,7 +173,7 @@ public final class AppSession {
     }
 
     /// Closes a row's sheet, saving a ruler's value still held in it. A ruler still coasting
-    /// ends its own hold as it goes (`ValueRuler.onMovingChange(_:)`).
+    /// ends its own hold as it goes (`ValueRuler.onMotionChange(_:)`).
     public func closeRowSheet() {
         saveHeld()
         rowSheet = nil

@@ -157,6 +157,27 @@ struct AppSessionHeldSaveTests {
         session.holdSaves(false)
     }
 
+    @Test("A finger lifting saves the step under it at once, and the coast still saves on the beat")
+    func liftSavesAndCoastHolds() async throws {
+        let (session, workout) = try await benchSession()
+        let before = try saves()
+        session.holdSaves(true)
+        await ticks(session, workout, [60, 60.5, 61])
+        // The lift, as `RulerMotion.coasting` calls it.
+        session.saveHeld()
+        await session.writesLanded()
+        #expect(try await storedWeight(workout.id) == 61)
+        #expect(try saves() - before == 1)
+        // The coast's ticks are still held until the beat.
+        await ticks(session, workout, [61.5, 62])
+        #expect(try await storedWeight(workout.id) == 61)
+        await beat(session)
+        #expect(try await storedWeight(workout.id) == 62)
+        session.holdSaves(false)
+        await session.writesLanded()
+        #expect(try saves() - before == 2)
+    }
+
     @Test("A switch mid-move saves the workout left, and its later rest writes nothing")
     func switchMidMove() async throws {
         let (session, workout) = try await benchSession()
