@@ -11,12 +11,13 @@ drives it once it is there.
 
 ```sh
 scripts/run.sh [name]
+scripts/run.sh --stress [name]          # into a workout built to break a layout, text enlarged
+scripts/run.sh --stress-started [name]  # the same, started
 ```
 
-Builds Debug, boots the checkout's own simulator, "PlusPlus <folder>" (created when missing, an iPhone 17
-on the newest iOS; override with
-`PLUSPLUS_SIMULATOR="iPhone 17 Pro"`), installs and launches the app,
-waits two seconds for the first frame, and writes `.build/screenshots/<name>.png`. The path is printed last; Read it.
+Builds Debug, boots the checkout's own simulator, "PlusPlus <folder>" (or
+`PLUSPLUS_SIMULATOR="iPhone 17 Pro"`), installs and launches the app, and writes
+`.build/screenshots/<name>.png`, printing its path last; Read it.
 
 ## Drive
 

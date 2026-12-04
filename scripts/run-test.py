@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""`scripts/run.sh`'s launch arguments, plain and for the stress workout, with `xcrun` and
+`xcodebuild` replaced by stand-ins that record each call, in a copy of the scripts: no build, no
+simulator.
+
+    python3 scripts/run-test.py
+"""
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent
+ROOT = SCRIPTS.parent
+STAND_IN = """#!/bin/bash
+printf '%q ' "$(basename "$0")" "$@" >> "$CALLS"
+echo >> "$CALLS"
+"""
+
+
+class Arguments(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        root = Path(self.dir.name)
+        (root / "scripts").mkdir()
+        for name in ("run.sh", "common.sh", "build.sh", "sim.sh"):
+            shutil.copy2(SCRIPTS / name, root / "scripts" / name)
+        app = root / ".build/DerivedData/Build/Products/Debug-iphonesimulator/PlusPlus.app"
+        app.mkdir(parents=True)
+        subprocess.run(["plutil", "-create", "xml1", str(app / "Info.plist")], check=True)
+        subprocess.run(["plutil", "-insert", "CFBundleIdentifier", "-string", "test.bundle",
+                        str(app / "Info.plist")], check=True)
+        tools = root / "bin"
+        tools.mkdir()
+        for name in ("xcrun", "xcodebuild"):
+            (tools / name).write_text(STAND_IN)
+            (tools / name).chmod(0o755)
+        # The wait for the first frame, which has none to wait for here.
+        (tools / "sleep").write_text("#!/bin/bash\n")
+        (tools / "sleep").chmod(0o755)
+        self.run_sh = root / "scripts" / "run.sh"
+        self.calls = root / "calls"
+        self.calls.touch()
+        # A simulator other than the checkout's own skips creating and counting simulators.
+        self.env = {"PATH": f"{tools}:/usr/bin:/bin", "HOME": os.environ["HOME"],
+                    "CALLS": str(self.calls), "PLUSPLUS_SIMULATOR": "Test"}
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def run_script(self, *args):
+        return subprocess.run([str(self.run_sh), *args], env=self.env, capture_output=True,
+                              text=True, timeout=60)
+
+    def launch(self, *args):
+        """The arguments the app was launched with, after its bundle id, and the screenshot."""
+        result = self.run_script(*args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = [shlex.split(line) for line in self.calls.read_text().splitlines()]
+        launches = [call for call in calls if call[:3] == ["xcrun", "simctl", "launch"]]
+        self.assertEqual(len(launches), 1, calls)
+        self.assertEqual(launches[0][3:5], ["Test", "test.bundle"])
+        return launches[0][5:], result.stdout.strip().splitlines()[-1]
+
+    def test_a_plain_run_launches_with_no_arguments(self):
+        arguments, shot = self.launch("set-logging")
+        self.assertEqual(arguments, [])
+        self.assertTrue(shot.endswith("/.build/screenshots/set-logging.png"), shot)
+
+    def test_the_stress_workout_holds_each_case_at_a_large_text_size(self):
+        arguments, shot = self.launch("--stress")
+        options = dict(zip(arguments[::2], arguments[1::2]))
+        self.assertEqual(len(options) * 2, len(arguments), arguments)
+        self.assertEqual(options["-resetStore"], "YES")
+        self.assertEqual(options["-seedExercises"],
+                         "dumbbell-bench-press,bulgarian-split-squat,romanian-deadlift,side-plank")
+        self.assertEqual(options["-seedSuperset"], "0,1")
+        self.assertEqual(options["-UIPreferredContentSizeCategoryName"],
+                         "UICTContentSizeCategoryXXL")
+        self.assertNotIn("-seedWorkout", options)
+        self.assertTrue(shot.endswith("/.build/screenshots/stress.png"), shot)
+
+    def test_started_it_opens_with_no_set_logged(self):
+        plain, _ = self.launch("--stress")
+        self.calls.write_text("")
+        started, shot = self.launch("--stress-started", "first")
+        self.assertEqual(started, plain + ["-seedWorkout", "0"])
+        self.assertTrue(shot.endswith("/.build/screenshots/first.png"), shot)
+
+    def test_every_seeded_exercise_is_built_in(self):
+        arguments, _ = self.launch("--stress")
+        ids = arguments[arguments.index("-seedExercises") + 1].split(",")
+        sources = "".join(path.read_text() for path in
+                          (ROOT / "Packages/Sources/WorkoutStore").glob("BuiltInExercises*.swift"))
+        built_in = set(re.findall(r'id: "([a-z-]+)"', sources))
+        self.assertEqual([id for id in ids if id not in built_in], [])
+
+    def test_an_unknown_flag_prints_usage_and_builds_nothing(self):
+        result = self.run_script("--stres")
+        self.assertEqual(result.returncode, 64)
+        self.assertIn("scripts/run.sh --stress [name]", result.stderr)
+        self.assertEqual(self.calls.read_text(), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

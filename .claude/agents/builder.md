@@ -85,7 +85,7 @@ cost you find (a pause, a slower path): keep it, and report the cost and what yo
 When the slice has something to see, get a first version running as soon as the maintainer's
 feedback would help, and write the handoff note the lead names; the lead makes most rounds
 after it itself, and gives a larger one to a fresh builder. A round is one change,
-`scripts/run.sh` on the worktree's simulator so it builds and launches, one look at its
+`scripts/run.sh --stress` on the worktree's simulator, one look at its
 screenshot, a new commit (never amend), the handoff note brought up to date, and a reply with
 the hash and one line on what changed; the lead installs it. No tests, lint, rules or docs
 edits, review, or PR during the loop, even when the lead's prompt asks for them; name in the
