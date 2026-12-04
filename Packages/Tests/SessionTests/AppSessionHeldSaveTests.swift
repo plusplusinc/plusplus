@@ -4,11 +4,10 @@ import Testing
 @testable import Session
 @testable import WorkoutStore
 
-/// A moving edit, as a ruler dragged or coasting, saves far less than once a step, and a value
-/// let go of is never more than a moment from the store: while a finger holds it, its newest
-/// step each `heldSaveInterval`; as the finger lifts on a flick, the value it will land on; at
-/// rest, the last step only if it ended somewhere else. Saves are counted as the store's history
-/// transactions, each a change CloudKit would send. The beat runs on a `StepClock`.
+/// A moving edit, as a ruler dragged or coasting, saves its newest step once each
+/// `heldSaveInterval` and its last at rest, rather than every step; whatever ends it sooner
+/// saves what is held at once. Saves are counted as the store's history transactions, each a
+/// change CloudKit would send. The beat runs on a `StepClock`.
 @Suite("Workout session, held saves")
 struct AppSessionHeldSaveTests {
     private let container: ModelContainer
@@ -48,10 +47,14 @@ struct AppSessionHeldSaveTests {
         return edited
     }
 
+    /// The stored workout, read without opening it, which stores when it was opened: a save of
+    /// its own.
+    private func stored(_ id: Workout.ID) async throws -> Workout? {
+        try await relaunch().workoutsByRecency(weightUnit: .pounds).first { $0.id == id }
+    }
+
     private func storedWeight(_ id: Workout.ID) async throws -> Double? {
-        // Read without opening it, which stores when it was opened: a save of its own.
-        try await relaunch().workoutsByRecency(weightUnit: .pounds).first { $0.id == id }?
-            .exercises.first?.plan.weight?.amount
+        try await stored(id)?.exercises.first?.plan.weight?.amount
     }
 
     /// Steps `session` through `weights`, a tick a frame, each frame long enough for the last
@@ -71,48 +74,28 @@ struct AppSessionHeldSaveTests {
         await session.writesLanded()
     }
 
-    private static func steps(from start: Double, count: Int) -> [Double] {
-        (0 ..< count).map { start + Double($0) / 2 }
-    }
-
-    @Test("A flick saves once, as the finger lifts, the value it will land on")
-    func flickSavesItsLanding() async throws {
+    @Test("A flick saves its newest step once a beat and its last at rest, not every tick")
+    func flickSavesOnABeat() async throws {
         let (session, workout) = try await benchSession()
         let before = try saves()
+        let flick = (0 ..< 40).map { 50 + Double($0) / 2 }
         session.holdSaves(true)
-        await ticks(session, workout, Self.steps(from: 50, count: 6))
-        #expect(try saves() == before)
-        session.saveLanding(Self.weighing(workout, 70))
-        await session.writesLanded()
-        #expect(try await storedWeight(workout.id) == 70)
-        await ticks(session, workout, Self.steps(from: 53, count: 35))
+        // A beat about every 18 frames, as 300 ms is at 60 frames a second.
+        for (index, weight) in flick.enumerated() {
+            await ticks(session, workout, [weight])
+            if index % 18 == 17 {
+                await beat(session)
+            }
+        }
         session.holdSaves(false)
         await session.writesLanded()
         let landed = try saves() - before
-        #expect(landed == 1, "\(landed) saves")
-        #expect(try await storedWeight(workout.id) == 70)
-    }
-
-    @Test("A ruler caught mid-coast saves again where it rests")
-    func caughtMidCoast() async throws {
-        let (session, workout) = try await benchSession()
-        let before = try saves()
-        session.holdSaves(true)
-        await ticks(session, workout, [50, 50.5])
-        session.saveLanding(Self.weighing(workout, 70))
-        await ticks(session, workout, Self.steps(from: 51, count: 10))
-        session.holdSaves(true)
-        await ticks(session, workout, [55, 54.5])
-        session.holdSaves(false)
-        await session.writesLanded()
-        #expect(try await storedWeight(workout.id) == 54.5)
-        let landed = try saves() - before
-        // The landing, the value under the finger as it caught the ruler, and the rest.
         #expect(landed == 3, "\(landed) saves")
+        #expect(try await storedWeight(workout.id) == flick.last)
     }
 
-    @Test("A finger held down saves its newest step once a beat, and none in between")
-    func heldFingerSavesOnABeat() async throws {
+    @Test("A beat saves only the newest step, and a beat or a rest with nothing new saves nothing")
+    func beatSavesNewest() async throws {
         let (session, workout) = try await benchSession()
         let before = try saves()
         session.holdSaves(true)
@@ -121,28 +104,24 @@ struct AppSessionHeldSaveTests {
         await beat(session)
         #expect(try await storedWeight(workout.id) == 51)
         await beat(session)
-        #expect(try saves() - before == 1, "a beat with nothing new saves nothing")
-        await ticks(session, workout, [51.5, 52])
-        await beat(session)
-        #expect(try await storedWeight(workout.id) == 52)
+        #expect(try saves() - before == 1)
         session.holdSaves(false)
         await session.writesLanded()
-        #expect(try saves() - before == 2, "rest at what was saved saves nothing")
+        #expect(try saves() - before == 1)
     }
 
-    @Test("A held step stays unsaved until a beat or something ends it")
-    func heldStaysUnsaved() async throws {
+    @Test("A − / + tap made while a ruler moves saves within one beat")
+    func tapDuringMoveSavesOnBeat() async throws {
         let (session, workout) = try await benchSession()
-        let before = try saves()
         session.holdSaves(true)
-        session.save(Self.weighing(workout, 60))
-        await session.writesLanded()
-        #expect(try saves() == before)
-        #expect(session.current.exercises[0].plan.weight?.amount == 60)
+        await ticks(session, workout, [60])
+        session.save(Self.weighing(workout, 65))
+        await beat(session)
+        #expect(try await storedWeight(workout.id) == 65)
         session.holdSaves(false)
     }
 
-    /// What can end a held finger's edit, or save it, before the beat.
+    /// What can end a moving edit's hold, or save it, before the beat.
     enum Ending: String, CaseIterable {
         case rests
         case sheetCloses
@@ -153,7 +132,7 @@ struct AppSessionHeldSaveTests {
         case logsASet
     }
 
-    @Test("Whatever ends a held edit saves its last step first", arguments: Ending.allCases)
+    @Test("Whatever ends a moving edit saves its last step at once", arguments: Ending.allCases)
     func endingSaves(_ ending: Ending) async throws {
         let (session, workout) = try await benchSession()
         let row = workout.exercises[0]
@@ -178,26 +157,33 @@ struct AppSessionHeldSaveTests {
         session.holdSaves(false)
     }
 
-    @Test(
-        "While a flick coasts, leaving the front or closing its sheet keeps the landing saved",
-        arguments: [Ending.leavesFront, .sheetCloses],
-    )
-    func coastKeepsLanding(_ ending: Ending) async throws {
+    @Test("A switch mid-move saves the workout left, and its later rest writes nothing")
+    func switchMidMove() async throws {
         let (session, workout) = try await benchSession()
-        let before = try saves()
         session.holdSaves(true)
-        session.saveLanding(Self.weighing(workout, 70))
-        await ticks(session, workout, [55, 55.5])
-        if ending == .leavesFront {
-            session.saveHeld()
-        } else {
-            session.closeRowSheet()
-        }
-        await ticks(session, workout, [56, 70])
+        await ticks(session, workout, [60, 61])
+        await session.startNew()
+        let before = try saves()
         session.holdSaves(false)
         await session.writesLanded()
-        #expect(try await storedWeight(workout.id) == 70)
-        #expect(try saves() - before == 1)
+        #expect(try saves() == before)
+        #expect(try await storedWeight(workout.id) == 61)
+        #expect(session.current.isEmpty)
+    }
+
+    @Test("A workout deleted mid-move stays deleted, even with a step held as it went")
+    func deleteMidMove() async throws {
+        let (session, workout) = try await benchSession()
+        session.holdSaves(true)
+        await ticks(session, workout, [60])
+        let deleting = Task { await session.delete(workout.id) }
+        // The delete is landing the last saves; a step arrives then, and is held.
+        await Task.yield()
+        session.save(Self.weighing(workout, 61))
+        await deleting.value
+        session.holdSaves(false)
+        await session.writesLanded()
+        #expect(try await stored(workout.id) == nil)
     }
 
     @Test("A change made with nothing moving saves at once")

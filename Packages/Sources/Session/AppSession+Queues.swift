@@ -67,29 +67,23 @@ extension AppSession {
         return continuation
     }
 
-    /// Whether a finger holds the edit under way, as it drags a ruler (true), or the edit has
-    /// come to rest (false). Every step still shows, and reaches the Watch and the Live Activity,
-    /// at once, but the store gets far fewer: while the finger is down, the newest step each
-    /// `heldSaveInterval` and none in between; as it lifts, the value it will land on
-    /// (`saveLanding(_:)`); and at rest, the last step only if it is not what was last saved, as
-    /// when a finger caught the ruler mid-coast. A value let go of is never more than a beat from
-    /// the store, and a flick saves once: on `main` it saved every tick, 40 a flick, each a store
-    /// transaction (and, once the store syncs, a change for CloudKit to send).
+    /// Whether the edit under way is still moving, as a ruler is while a finger drags it and
+    /// while its flick coasts (true), or has come to rest (false). Every step still shows, and
+    /// reaches the Watch and the Live Activity, at once, but the store gets only the newest step
+    /// each `heldSaveInterval`, and at rest the last: a flick saves about 7 times rather than
+    /// 40, the once a tick it saved on `main`, each a store transaction (and, once the store
+    /// syncs, a change for CloudKit to send).
     ///
     /// Another ruler taking hold, the row's sheet closing, Start, the person's actions (`.did`),
-    /// an edit that changes the workout session, a switch, and the app leaving the front save
-    /// the held step too, keeping the hold (`saveHeld()`); while coasting, its landing is saved
-    /// already, so they leave it.
+    /// an edit that changes the workout session, a switch or a delete (`finishSaving()`), and the
+    /// app leaving the front save the held step at once (`saveHeld()`). Only the ruler ends the
+    /// hold: one ended while the ruler still coasted, as its sheet closed, saved every tick after.
     public func holdSaves(_ holds: Bool) {
-        isCoasting = false
         saveHeld()
         heldSaveBeat?.cancel()
         heldSaveBeat = nil
         holdsSaves = holds
-        guard holds else {
-            sentWhileHolding = nil
-            return
-        }
+        guard holds else { return }
         let clock = beatClock
         heldSaveBeat = Task { [weak self] in
             while await (try? clock.sleep(for: Self.heldSaveInterval, tolerance: .zero)) != nil,
@@ -100,22 +94,9 @@ extension AppSession {
         }
     }
 
-    /// How often a held finger's newest step is saved: about three saves a second rather than
-    /// sixty, and a kill or crash mid-drag loses at most this much of it.
+    /// How often a moving edit's newest step is saved: about three saves a second rather than
+    /// sixty, and a kill or crash mid-drag or mid-coast loses at most this much of it.
     static let heldSaveInterval = Duration.milliseconds(300)
-
-    /// Saves `landed`, the open workout as it will be once the edit that a finger just let go of
-    /// comes to rest, as a flicked ruler's landing; the steps on the way there are held, and
-    /// saved at rest only if they end somewhere else.
-    public func saveLanding(_ landed: Workout) {
-        guard holdsSaves else { return }
-        heldSaveBeat?.cancel()
-        heldSaveBeat = nil
-        isCoasting = false
-        heldSave = WorkoutSave(workout: landed, keepsEmpty: workoutSession != nil)
-        saveHeld()
-        isCoasting = true
-    }
 
     /// Sends the workout's save, or holds it while the edit is still moving.
     func queueSave(_ save: WorkoutSave) {
@@ -126,15 +107,12 @@ extension AppSession {
         }
     }
 
-    /// Sends the save held for a moving edit, if it is not what was last sent, and goes on
-    /// holding. While the edit coasts to a landing already saved, it waits for the rest.
+    /// Sends the save held for a moving edit, if any, and goes on holding. One of a workout no
+    /// longer open, as after a switch or a delete, is dropped: it would bring a deleted one back.
     public func saveHeld() {
-        guard !isCoasting, let heldSave else { return }
+        guard let heldSave else { return }
         self.heldSave = nil
-        guard heldSave.workout != sentWhileHolding else { return }
-        if holdsSaves {
-            sentWhileHolding = heldSave.workout
-        }
+        guard heldSave.workout.id == current.id else { return }
         saves.yield(heldSave)
     }
 

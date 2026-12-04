@@ -12,8 +12,6 @@ struct RoundSteps {
     let step: (StepDirection) -> Void
     /// Sets it by hand to a number of seconds, as its ruler is dragged; Auto goes off.
     let set: (Int) -> Void
-    /// Saves the workout as `set` would leave it at a flicked ruler's landing.
-    let land: (Int) -> Void
     /// Whether its rest is derived from the members, and a switch to set that.
     let isAuto: Binding<Bool>
     /// What a rest set by hand stays put through, by the members' sets: "reps", "the time", or
@@ -38,10 +36,8 @@ struct ExerciseSheet<Customize: View>: View {
     /// The exercise's Customize form, pushed inside the sheet.
     @ViewBuilder let customize: () -> Customize
     let onDelete: () -> Void
-    /// Told as a finger takes a ruler and as the ruler comes to rest, which holds its saves.
+    /// Told as a ruler starts moving and as it comes to rest, so its drag saves once.
     let onRulerMoving: (Bool) -> Void
-    /// Saves the row as a flicked ruler will leave it once it lands.
-    let onRowLanding: (WorkoutExercise) -> Void
     /// Whether it opens with Customize already pushed, as after Create.
     var opensCustomizing = false
 
@@ -85,7 +81,7 @@ struct ExerciseSheet<Customize: View>: View {
                                 canIncrease: canStep(part, by: .up),
                                 onToggle: { toggle(part, scroller) },
                                 onStep: { step(part, by: StepDirection($0)) },
-                                ruler: ruler(for: part),
+                                ruler: ruler(for: part)?.onMovingChange(onRulerMoving),
                                 accessory: auto.map(autoSwitch),
                                 footer: auto.map { restFooter(isAuto: $0.wrappedValue, of: part) },
                             )
@@ -146,6 +142,60 @@ struct ExerciseSheet<Customize: View>: View {
         withAnimation(.tapChange) {
             detent = .height(height)
         }
+    }
+
+    /// The weight, a timed set's time, or a rest, dragged on a ruler in its open row.
+    private func ruler(for part: SheetPart) -> ValueRuler? {
+        switch part {
+        case .plan(.weight):
+            guard let amount = item.plan.weight?.amount,
+                  let range = item.weightRange
+            else { return nil }
+            let locale = locale
+            return ValueRuler(
+                value: amount,
+                range: range,
+                label: { $0.formatted(.number.precision(.fractionLength(0 ... 1)).locale(locale)) },
+                onChange: { item.setWeight($0) },
+            )
+        case .plan(.target):
+            guard case let .time(seconds) = item.plan.target else { return nil }
+            return timeRuler(seconds, range: WorkoutExercise.timeRange) { item.setTime($0) }
+        case .plan(.rest):
+            return timeRuler(item.rest, range: WorkoutExercise.restRange) { item.setRest($0) }
+        case .restAfterRound:
+            return rounds.map { rounds in
+                timeRuler(Int(rounds.seconds()), range: WorkoutExercise.restRange, set: rounds.set)
+            }
+        case .plan(.sets):
+            return nil
+        }
+    }
+
+    /// Room for a "10:00" label each 30 s, six 5 s ticks apart, with a gap between labels.
+    private static var timeSpacing: CGFloat {
+        10
+    }
+
+    /// A ruler in seconds, a timed set's or a rest's: a tick each 5 s, so a drag can rest on any
+    /// 5 s (a rest's − / + still go to its 15 s marks), taller each 15 s, labeled each 30 s in
+    /// minutes and seconds as the open row reads.
+    private func timeRuler(
+        _ seconds: Int,
+        range: ClosedRange<Int>,
+        set: @escaping (Int) -> Void,
+    ) -> ValueRuler {
+        let locale = locale
+        return ValueRuler(
+            value: Double(seconds),
+            range: Double(range.lowerBound) ... Double(range.upperBound),
+            tick: Double(WorkoutExercise.timeStep),
+            medium: 15,
+            major: 30,
+            spacing: Self.timeSpacing,
+            label: { WorkoutExercise.rulerTime(Int($0), locale: locale) },
+            onChange: { set(Int($0.rounded())) },
+        )
     }
 
     /// In a superset, sets are rounds, shared with its partners.
@@ -306,88 +356,6 @@ extension ExerciseSheet {
         withTransaction(\.disablesAnimations, true) {
             isCustomizing = true
         }
-    }
-}
-
-/// The rulers.
-extension ExerciseSheet {
-    /// The weight, a timed set's time, or a rest, dragged on a ruler in its open row.
-    private func ruler(for part: SheetPart) -> ValueRuler? {
-        switch part {
-        case .plan(.weight):
-            guard let amount = item.plan.weight?.amount,
-                  let range = item.weightRange
-            else { return nil }
-            let locale = locale
-            return ValueRuler(
-                value: amount,
-                range: range,
-                label: { $0.formatted(.number.precision(.fractionLength(0 ... 1)).locale(locale)) },
-                onChange: { item.setWeight($0) },
-            )
-            .onMotion(motion { weight in landing { $0.setWeight(weight) } })
-        case .plan(.target):
-            guard case let .time(seconds) = item.plan.target else { return nil }
-            return timeRuler(seconds, range: WorkoutExercise.timeRange) { item.setTime($0) }
-                .onMotion(motion { time in landing { $0.setTime(Int(time.rounded())) } })
-        case .plan(.rest):
-            return timeRuler(item.rest, range: WorkoutExercise.restRange) { item.setRest($0) }
-                .onMotion(motion { rest in landing { $0.setRest(Int(rest.rounded())) } })
-        case .restAfterRound:
-            return rounds.map { rounds in
-                timeRuler(Int(rounds.seconds()), range: WorkoutExercise.restRange, set: rounds.set)
-                    .onMotion(motion { rounds.land(Int($0.rounded())) })
-            }
-        case .plan(.sets):
-            return nil
-        }
-    }
-
-    /// What a ruler's motion does: holds its saves while a finger moves it, and as the finger
-    /// lifts on a flick, saves the value it will land on (`landing`), so a value let go of is
-    /// in the store before the coast ends.
-    private func motion(landing: @escaping (Double) -> Void) -> (RulerMotion) -> Void {
-        let moving = onRulerMoving
-        return { motion in
-            switch motion {
-            case .dragging: moving(true)
-            case let .coasting(value): landing(value)
-            case .resting: moving(false)
-            }
-        }
-    }
-
-    /// Saves the row as `change` leaves it, at the value a flicked ruler will land on.
-    private func landing(_ change: (inout WorkoutExercise) -> Void) {
-        var row = item
-        change(&row)
-        onRowLanding(row)
-    }
-
-    /// Room for a "10:00" label each 30 s, six 5 s ticks apart, with a gap between labels.
-    private static var timeSpacing: CGFloat {
-        10
-    }
-
-    /// A ruler in seconds, a timed set's or a rest's: a tick each 5 s, so a drag can rest on any
-    /// 5 s (a rest's − / + still go to its 15 s marks), taller each 15 s, labeled each 30 s in
-    /// minutes and seconds as the open row reads.
-    private func timeRuler(
-        _ seconds: Int,
-        range: ClosedRange<Int>,
-        set: @escaping (Int) -> Void,
-    ) -> ValueRuler {
-        let locale = locale
-        return ValueRuler(
-            value: Double(seconds),
-            range: Double(range.lowerBound) ... Double(range.upperBound),
-            tick: Double(WorkoutExercise.timeStep),
-            medium: 15,
-            major: 30,
-            spacing: Self.timeSpacing,
-            label: { WorkoutExercise.rulerTime(Int($0), locale: locale) },
-            onChange: { set(Int($0.rounded())) },
-        )
     }
 }
 

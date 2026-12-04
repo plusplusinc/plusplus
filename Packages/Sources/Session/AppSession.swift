@@ -92,12 +92,9 @@ public final class AppSession {
     @ObservationIgnored var saves: AsyncStream<WorkoutSave>.Continuation
     @ObservationIgnored var saving: Task<Void, Never>
     /// A moving edit, as a ruler dragged or coasting (`holdSaves(_:)`): its newest save held
-    /// unsent, the last one sent, whether it coasts to a landing already saved, and the beat that
-    /// sends what a finger holds.
+    /// unsent, and the beat that sends it.
     @ObservationIgnored var holdsSaves = false
     @ObservationIgnored var heldSave: WorkoutSave?
-    @ObservationIgnored var sentWhileHolding: Workout?
-    @ObservationIgnored var isCoasting = false
     @ObservationIgnored var heldSaveBeat: Task<Void, Never>?
     /// Where every change to a workout session goes, saved in the order they happened. Each
     /// waits its turn: one workout session's end and the next one's start can both be waiting,
@@ -176,7 +173,7 @@ public final class AppSession {
     }
 
     /// Closes a row's sheet, saving a ruler's value still held in it. A ruler still coasting
-    /// ends its own hold as it goes (`ValueRuler.onMotion(_:)`).
+    /// ends its own hold as it goes (`ValueRuler.onMovingChange(_:)`).
     public func closeRowSheet() {
         saveHeld()
         rowSheet = nil
