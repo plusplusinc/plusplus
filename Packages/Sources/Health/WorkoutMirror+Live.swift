@@ -27,6 +27,7 @@ extension WorkoutMirror {
             begin: { try await link.begin() },
             end: { await link.end() },
             recover: { await link.recover() },
+            remirror: { await link.remirror() },
             pause: { await link.pause() },
             resume: { await link.resume() },
             send: { try await link.send($0) },
@@ -150,6 +151,22 @@ private actor MirrorLink {
         return true
     }
 
+    /// Mirroring stopped and started again on the running session: Apple's
+    /// `startMirroringToCompanionDevice` launches a phone app that is not running and hands it
+    /// the session, which a send to an ended phone app does not. A stop that fails, as one with
+    /// no mirroring up does, still starts it; one the workout ended or replaced while it
+    /// stopped does not.
+    func remirror() async {
+        guard let stopped = session, stopped.state != .ended else { return }
+        do {
+            try await stopped.stopMirroringToCompanionDevice()
+        } catch {
+            Logger.mirror.info("Mirroring did not stop before starting again: \(error)")
+        }
+        guard session === stopped, stopped.state != .ended else { return }
+        await mirror()
+    }
+
     /// Asks to read heart rate, which the builder's data source already collects for a workout,
     /// once: Apple's sheet shows only while it is undecided. Not waited on, so a workout starts
     /// at once; without it, no reading comes and the pages show none.
@@ -185,6 +202,8 @@ private actor MirrorLink {
     func recover() async -> Bool {
         false
     }
+
+    func remirror() async { }
     #endif
 }
 

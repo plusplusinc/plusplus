@@ -23,6 +23,16 @@ final nonisolated class LinkWire: Sendable {
     let losesPhoneSends = Mutex(false)
     /// The phone app in the background: the Watch's sends return as sent, and wait here.
     private let held = Mutex<[Data]?>(nil)
+    /// The Watch's sends return as sent and never arrive, as one to a phone app that took it
+    /// and did nothing with it.
+    let dropsWatchSends = Mutex(false)
+    /// The phone app holds no mirrored session, as after the system ended it: its sends fail,
+    /// and the Watch's return as sent and are lost, until the link comes up again.
+    let phoneHasNoSession = Mutex(false)
+    /// How often the Watch handed its workout session to the phone again, and whether a
+    /// hand-over brings the link up.
+    let remirrors = Mutex(0)
+    let remirrorConnects = Mutex(true)
     /// Whether the Watch's workout session is paused, and how often it was ended.
     let isSessionPaused = Mutex(false)
     let sessionEnds = Mutex(0)
@@ -35,7 +45,8 @@ final nonisolated class LinkWire: Sendable {
             events: phone.withLock { $0.events },
             openWatchApp: { self.watchAppOpens.withLock { $0 += 1 } },
             send: { data in
-                guard !self.isCut.withLock({ $0 }), !self.losesPhoneSends.withLock({ $0 })
+                guard !self.isCut.withLock({ $0 }), !self.losesPhoneSends.withLock({ $0 }),
+                      !self.phoneHasNoSession.withLock({ $0 })
                 else { throw MirrorError.unavailable }
                 if let message = LinkMessage.decoded(from: data) {
                     self.fromPhone.withLock { $0.append(message) }
@@ -49,10 +60,19 @@ final nonisolated class LinkWire: Sendable {
         WorkoutMirror(
             events: watch.withLock { $0.events },
             end: { self.sessionEnds.withLock { $0 += 1 } },
+            remirror: {
+                self.remirrors.withLock { $0 += 1 }
+                if self.remirrorConnects.withLock({ $0 }) {
+                    self.connect()
+                }
+            },
             pause: { self.setSession(paused: true) },
             resume: { self.setSession(paused: false) },
             send: { data in
                 guard !self.isCut.withLock({ $0 }) else { throw MirrorError.unavailable }
+                guard !self.dropsWatchSends.withLock({ $0 }),
+                      !self.phoneHasNoSession.withLock({ $0 })
+                else { return }
                 let isHeld = self.held.withLock { held in
                     held?.append(data)
                     return held != nil
@@ -67,6 +87,7 @@ final nonisolated class LinkWire: Sendable {
     /// The link comes up: each side hears of it.
     func connect() {
         isCut.withLock { $0 = false }
+        phoneHasNoSession.withLock { $0 = false }
         _ = phone.withLock { $0.feed.yield(.connected) }
         _ = watch.withLock { $0.feed.yield(.connected) }
     }
@@ -98,6 +119,12 @@ final nonisolated class LinkWire: Sendable {
             end.feed.finish()
             end = End()
         }
+    }
+
+    /// The system ended the phone app: it quits, and its next launch holds no mirrored session.
+    func endPhoneApp() {
+        quitPhone()
+        phoneHasNoSession.withLock { $0 = true }
     }
 
     /// The Smart Stack's workout card: the system pauses or runs the session by itself.

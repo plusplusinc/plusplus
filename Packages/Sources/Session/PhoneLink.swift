@@ -58,6 +58,16 @@ public final class PhoneLink {
         }
     }
 
+    /// The app came back from the background: asks the Watch for what it holds, as what it
+    /// sent meanwhile may never have been applied. The Watch sends it again on its own timer
+    /// too; this brings it at once. A launch asks once the system hands over a mirrored session
+    /// (`.connected`), as there is no link to ask on before.
+    public func comeForward() {
+        guard isConnected, running != nil else { return }
+        isAnswered = false
+        sayHello()
+    }
+
     // MARK: The phone's changes
 
     private func workoutChanged(_ write: AppSession.WorkoutSessionWrite?) {
