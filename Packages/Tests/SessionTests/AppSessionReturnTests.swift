@@ -91,6 +91,33 @@ struct AppSessionReturnTests {
         #expect(session.addExercise == nil)
     }
 
+    @Test("Back after a long time away on Workouts, Log, or Routine, the workout up shows")
+    func longReturnFromOtherScreens() async {
+        let places: [(AppSession) -> Void] = [
+            { $0.showWorkouts() }, { $0.showLog() }, { $0.showWeek() },
+        ]
+        for show in places {
+            let session = session()
+            show(session)
+            #expect(session.screen != .workout)
+            await comeBack(session, after: Store.longAway)
+            #expect(session.screen == .workout)
+            #expect(session.current.id == pull.id)
+        }
+    }
+
+    @Test(
+        "Back after a long time away on another workout, an exercise's sheet closes for the one up",
+    )
+    func longReturnClosesRowSheet() async {
+        let session = session()
+        session.openRowSheet(RowSheet(id: push.exercises[0].id))
+        #expect(session.rowSheet != nil)
+        await comeBack(session, after: Store.longAway)
+        #expect(session.current.id == pull.id)
+        #expect(session.rowSheet == nil)
+    }
+
     @Test("Back after a long time away, a workout in progress stays as it was")
     func longReturnInProgress() async {
         let session = session()
