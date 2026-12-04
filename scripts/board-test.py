@@ -167,6 +167,58 @@ class Card(unittest.TestCase):
         self.assertTrue(self.wrote())
 
 
+class Find(unittest.TestCase):
+    """`find` reads titles and bodies, so a decision inside a card titled for something else is found."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        project = {"number": 2, "owner": {"login": "plusplusinc"}}
+        nodes = [{"id": f"PVTI_{n}", "fullDatabaseId": n, "status": {"name": "Definitely"}, "feature": None,
+                  "project": project, "content": {"id": f"DI_{n}", "title": title, "body": body}}
+                 for n, (title, body) in enumerate([
+                     ("Show a length", "## Plan\n- Decided: Tags in gray words.\n- a\n"
+                      "- tags b\n- tags c\n- tags d\n"),
+                     ("Tags you own", "## Plan\n- A list.\n"),
+                     ("Sync", "## Plan\n- iCloud.\n")], start=1)]
+        items = {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}
+        response = {"data": {"organization": {"projectV2": {"items": items}}}}
+        (self.folder / "response.json").write_text(json.dumps(response))
+        gh = self.folder / "gh"
+        gh.write_text('#!/bin/bash\necho "$*" >> "$(dirname "$0")/calls.log"\n'
+                      'printf \'HTTP/2.0 200 OK\\r\\n\\r\\n\'\ncat "$(dirname "$0")/response.json"\n')
+        gh.chmod(0o755)
+
+    def board(self, *args):
+        env = dict(os.environ, PATH=f"{self.folder}:{os.environ['PATH']}")
+        return subprocess.run([str(BOARD), *args], capture_output=True, text=True, env=env)
+
+    def test_a_word_in_a_body_finds_the_card_with_its_first_three_lines(self):
+        run = self.board("find", "tags")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(run.stdout.splitlines(), [
+            "PVTI_1  Definitely\t-\tShow a length",
+            "    - Decided: Tags in gray words.", "    - tags b", "    - tags c",
+            "    (1 more lines: show the item)",
+            "PVTI_2  Definitely\t-\tTags you own"])
+        self.assertIn("bodies=true", (self.folder / "calls.log").read_text())
+
+    def test_every_word_has_to_be_there(self):
+        found = self.board("find", "tags", "Gray Words").stdout.splitlines()
+        self.assertEqual([line for line in found if line.startswith("PVTI_")],
+                         ["PVTI_1  Definitely\t-\tShow a length"])
+
+    def test_nothing_found_says_what_to_try(self):
+        run = self.board("find", "barbell")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("Try fewer words", run.stdout)
+
+    def test_list_prints_titles_without_asking_for_bodies(self):
+        run = self.board("list")
+        self.assertEqual(len(run.stdout.splitlines()), 3)
+        self.assertIn("bodies=false", (self.folder / "calls.log").read_text())
+
+
 class Status(unittest.TestCase):
     """`status` points a session that takes a card at /onward, and says nothing otherwise."""
 

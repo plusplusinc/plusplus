@@ -97,7 +97,7 @@ slice with something to see goes on their phone as soon as their feedback would 
 rounds; a round is shown, not done, and the thorough checks run behind it, finishing after they
 say it's right. Anything they throw out, or the lead finds along the way, becomes a card through
 `/brief`. In any session, before drawing options or writing a card, read the board for a card
-or decision on it (`scripts/board.sh list`). A small tooling or process change the lead recommends in answer to their question is
+or decision on it (`scripts/board.sh find`). A small tooling or process change the lead recommends in answer to their question is
 made then, in its own PR.
 
 The maintainer's time is for the product. Tooling, CI, tests, process, the nightly retro's PR,
