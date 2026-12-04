@@ -38,13 +38,14 @@ public struct WorkoutKey: Sendable {
         self.isScrolledAway = isScrolledAway
     }
 
-    /// The timed set's count as the key draws it, from the phase and the plan: "Start in" or the
-    /// count, at rest on a timed set or ended on one (`WorkoutPhase.drawnCount`); a timed set
-    /// just logged and still drawn, held full for its beat (held, as between a side plank's
-    /// sides, moving on until the rows shift, or before its rest shows), as a count, so the key
-    /// swaps once, from it to what follows; out of a rest onto a timed set, its "Start in" where
-    /// one is due, else its
-    /// count, which the rest's end began; and on the way to a timed set with no rest before it
+    /// The timed set's count as the key draws it, from the phase, the count begun, and the plan:
+    /// "Start in" or the count, at rest on a timed set or ended on one
+    /// (`WorkoutPhase.drawnCount`); a timed set just logged and still drawn, held full for its
+    /// beat (held, as between a side plank's sides, moving on until the rows shift, or before its
+    /// rest shows), as a count, so the key swaps once, from it to what follows; out of a rest
+    /// onto a timed set, as the count's slot draws it: the count begun, "Start in" where it starts
+    /// after the rest's end, as after time away, else counting, and before one is begun, "Start
+    /// in" where the plan has one due; and on the way to a timed set with no rest before it
     /// (Start, or a move once the rows shift), "Start in". Nil for a reps set, whose wait
     /// `waitsToStart` says.
     public var drawnCount: CountStage? {
@@ -63,6 +64,12 @@ public struct WorkoutKey: Sendable {
         }
         guard phase.isMovingOn || phase.isLeavingRest else { return nil }
         guard phase.isLeavingRest, let set = shown.currentSet else { return .startIn }
+        // The count begun out of the rest, as the count's slot draws it: after time away it opens
+        // on a "Start in" from then, where the plan has none (`beginningCount(at:)`), and read
+        // from the plan alone the key said "Log early" over it.
+        if let count = shown.setCount, let rest = shown.rest() {
+            return count.startClock > rest.leaveClock ? .startIn : .counting
+        }
         return shown.workout.startIn(before: set) > 0 ? .startIn : .counting
     }
 
