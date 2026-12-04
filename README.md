@@ -50,7 +50,7 @@ The dependency rules between the packages are the architecture; they are spelled
 
 ## Status and contributing
 
-Early: the app launches into the workout your routine has up, else the workout you last opened or edited (your Workouts list if you
+Early: the app launches into the workout your routine has up until you do it, unless you were away only briefly, else the workout you last opened or edited (your Workouts list if you
 finished one since), or an empty one, which you can name and add built-in exercises to, each with its own sets, reps or time, weight, and rest,
 set in a sheet, and put in order by holding and dragging them. Every change saves on the phone, an
 unnamed workout is named for its exercises, and nothing syncs yet. The ++ drawer switches
