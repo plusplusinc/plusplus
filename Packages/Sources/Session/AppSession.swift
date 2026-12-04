@@ -247,7 +247,8 @@ public final class AppSession {
     }
 
     /// Pushes a saved workout onto the Workouts screen, or onto Week from its order, where back
-    /// returns. The open one shows as it is now, edits included.
+    /// returns, marked opened, so a relaunch opens it. The open one shows as it is now, edits
+    /// included, and is marked opened too: after a finish it is still the one held.
     public func open(
         _ id: Workout.ID,
         weightUnit: WeightUnit,
@@ -256,7 +257,13 @@ public final class AppSession {
         let pushed: Screen = place == .week ? .weekWorkout : .pushedWorkout
         guard !isSwitching else { return }
         guard id != current.id else {
-            return show(current, on: pushed)
+            show(current, on: pushed)
+            do {
+                _ = try await store?.openWorkout(id, weightUnit: weightUnit)
+            } catch {
+                Logger.session.error("The workout didn't save as opened: \(error)")
+            }
+            return
         }
         guard let store else { return }
         await switchTo(pushing: pushed) {
