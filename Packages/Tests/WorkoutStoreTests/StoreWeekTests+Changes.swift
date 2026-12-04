@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import WorkoutStore
 
-/// Launch after a change on Routine that puts a new workout first: only a workout opened after
-/// the change takes the launch from it (`WeekPlan.upSince(_:)`).
+/// Launch after a change on Routine: one that puts a new workout first opens it, and one that
+/// leaves the workout up first keeps it.
 extension StoreWeekTests {
     /// Push done Monday, Pull Wednesday: Legs is up on Thursday the 26th.
     private var finishes: [WorkoutFinish] {
@@ -17,27 +17,16 @@ extension StoreWeekTests {
         return store
     }
 
-    @Test("A drag at the launch's own time, as on a clock that stands still, opens the dragged one")
-    func launchAfterDragAtLaunchTime() async throws {
-        let store = try await seedDone()
-        #expect(try await launch(on: 26).workout?.id == Week.legs)
-        var plan = try await store.weekPlan()
-        plan.reorder([Week.pull, Week.legs, Week.push], finishes: finishes, now: Week.nov(26))
-        try await store.save(plan, at: Week.nov(26))
-        #expect(try await launch(on: 26).workout?.id == Week.pull)
-    }
-
-    @Test("A change on Routine that leaves the one up first doesn't take the launch back")
+    @Test("A change on Routine that leaves the one up first keeps the launch on it")
     func launchAfterAddBelow() async throws {
         let store = try await seedDone()
         #expect(try await launch(on: 26).workout?.id == Week.legs)
-        _ = try await store.openWorkout(Week.push, weightUnit: .pounds, at: Week.nov(26, 10))
         let other = Workout(name: "Unwind")
         try await store.save(other, at: Week.nov(16))
         var plan = try await store.weekPlan()
         plan.add(other.id, finishes: finishes, now: Week.nov(26, 11))
         try await store.save(plan, at: Week.nov(26, 11))
-        #expect(try await launch(on: 26, hour: 12).workout?.id == Week.push)
+        #expect(try await launch(on: 26, hour: 12).workout?.id == Week.legs)
     }
 
     @Test("Shuffle turned on opens its first pick at launch, over one opened before the turn")

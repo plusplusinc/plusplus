@@ -1,4 +1,11 @@
+import Foundation
+
 extension Store {
+    /// How long the app must have been away from the foreground for it to come back on the
+    /// workout the week plan has up; back sooner, it opens where it was left. Read by
+    /// `launch(weightUnit:now:calendar:away:)` and by `AppSession.cameBack(after:…)`.
+    public static let longAway: TimeInterval = 30 * 60
+
     /// Where the app opens, which `launch(weightUnit:)` finds.
     public enum Launch: Equatable, Sendable {
         /// A workout session in progress, on its workout.

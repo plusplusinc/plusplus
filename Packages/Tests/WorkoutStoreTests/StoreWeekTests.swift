@@ -159,12 +159,44 @@ struct StoreWeekTests {
         #expect(try await launch(on: 25, hour: 20) == .workouts)
     }
 
-    @Test("Another workout opened since the day the one up became up wins the launch")
+    @Test("Another workout opened today, not started, leaves the launch with the one due")
     func launchAfterOpeningAnother() async throws {
         let store = try await seed()
         try await finish(push, on: 23, in: store)
         _ = try await store.openWorkout(Week.legs, weightUnit: .pounds, at: Week.nov(24, 7))
-        #expect(try await launch(on: 25).workout?.id == Week.legs)
+        #expect(try await launch(on: 24).workout?.id == Week.pull)
+    }
+
+    @Test("Back after a short time away, launch opens the one last opened; after long, the one due")
+    func launchAfterShortAway() async throws {
+        let store = try await seed()
+        try await finish(push, on: 23, in: store)
+        _ = try await store.openWorkout(Week.legs, weightUnit: .pounds, at: Week.nov(24, 8))
+        let short = try await relaunch().launch(
+            weightUnit: .pounds,
+            now: Week.nov(24, 9),
+            calendar: Week.calendar,
+            away: Store.longAway - 1,
+        )
+        #expect(short.workout?.id == Week.legs)
+        let long = try await relaunch().launch(
+            weightUnit: .pounds,
+            now: Week.nov(24, 9),
+            calendar: Week.calendar,
+            away: Store.longAway,
+        )
+        #expect(long.workout?.id == Week.pull)
+    }
+
+    @Test(
+        "A workout opened or edited the day before does not take the launch from the one due today",
+    )
+    func launchAfterOpeningTheDayBefore() async throws {
+        let store = try await seed()
+        try await finish(push, on: 23, in: store)
+        _ = try await store.openWorkout(Week.legs, weightUnit: .pounds, at: Week.nov(23, 19))
+        try await store.save(push, at: Week.nov(23, 20))
+        #expect(try await launch(on: 24).workout?.id == Week.pull)
     }
 
     @Test(
@@ -185,9 +217,9 @@ struct StoreWeekTests {
         )
         try await store.save(plan, at: Week.nov(26, 10))
         #expect(try await launch(on: 26, hour: 11).workout?.id == Week.pull)
-        // Another opened after the drag wins the launch again.
+        // Another opened after the drag leaves the launch with the dragged one, up until done.
         _ = try await store.openWorkout(Week.push, weightUnit: .pounds, at: Week.nov(26, 12))
-        #expect(try await launch(on: 26, hour: 13).workout?.id == Week.push)
+        #expect(try await launch(on: 26, hour: 13).workout?.id == Week.pull)
     }
 
     @Test("A plan saved after a delete never stores the deleted workout's id")
