@@ -182,25 +182,6 @@ struct GrowingName: View, Animatable {
         var small: CGSize = .zero
         var large: CGSize = .zero
 
-        init(small: CGSize = .zero, large: CGSize = .zero) {
-            self.small = small
-            self.large = large
-        }
-
-        /// Each size as `proxy` resolves its bounds, to a hundredth of a point: resolved from an
-        /// anchor, the same layout reads a few billionths apart from one pass to the next.
-        init(_ bounds: NameBounds.Value, in proxy: GeometryProxy) {
-            func size(_ anchor: Anchor<CGRect>?) -> CGSize {
-                guard let anchor else { return .zero }
-                let size = proxy[anchor].size
-                return CGSize(
-                    width: (size.width * 100).rounded() / 100,
-                    height: (size.height * 100).rounded() / 100,
-                )
-            }
-            self.init(small: size(bounds.small), large: size(bounds.large))
-        }
-
         /// The large name's scale across at rest: the small's width over its own, or the font
         /// sizes' ratio before both are measured.
         func restingWidthScale(ratio: CGFloat) -> CGFloat {
@@ -211,7 +192,7 @@ struct GrowingName: View, Animatable {
 
     /// Where each size is laid out, for `Sizes` to be read from both at once.
     struct NameBounds: PreferenceKey {
-        struct Value {
+        struct Value: Equatable {
             var small: Anchor<CGRect>?
             var large: Anchor<CGRect>?
         }
@@ -251,6 +232,23 @@ struct GrowingName: View, Animatable {
                 : CGSize(width: widthScale, height: scale)
             largeOpacity = growth > 0 ? 1 : 0
         }
+    }
+}
+
+extension GrowingName.Sizes {
+    /// Each size as `proxy` resolves its bounds, to a hundredth of a point: resolved through the
+    /// transforms between the name and the reader, the same layout reads a few billionths apart
+    /// from one pass to the next, which, alternating, would read as a cycle again.
+    nonisolated init(_ bounds: GrowingName.NameBounds.Value, in proxy: GeometryProxy) {
+        func size(_ anchor: Anchor<CGRect>?) -> CGSize {
+            guard let anchor else { return .zero }
+            let size = proxy[anchor].size
+            return CGSize(
+                width: (size.width * 100).rounded() / 100,
+                height: (size.height * 100).rounded() / 100,
+            )
+        }
+        self.init(small: size(bounds.small), large: size(bounds.large))
     }
 }
 
