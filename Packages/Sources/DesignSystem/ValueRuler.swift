@@ -8,7 +8,8 @@ import SwiftUI
 /// room between ticks; every position, the line's, a snap's, a drag's tick, is worked out from
 /// that one scaled spacing (`RulerScale`). It flicks with the system's momentum and
 /// always comes to rest on a tick. While a finger moves it, every tick under the line is written
-/// through `onChange`; a value changed from outside (a − / + key, an Auto switch) slides it
+/// through `onChange`, and `onMovingChange(_:)` says when that starts and ends; a value changed
+/// from outside (a − / + key, an Auto switch) slides it
 /// there, animated, between two ticks if it falls off them. It is built only while its row is
 /// open (`shown(_:)`), keeping its height laid out while shut. VoiceOver skips it, labels and
 /// all: the row it sits in steps the same value.
@@ -21,6 +22,7 @@ public struct ValueRuler: View {
     private let label: (Double) -> String
     private let onChange: (Double) -> Void
     private var isShown = true
+    private var onMovingChange: (Bool) -> Void = { _ in }
 
     /// `spacing`, scaled with the labels' text style.
     @ScaledMetric private var spacing: CGFloat
@@ -93,6 +95,15 @@ public struct ValueRuler: View {
         return ruler
     }
 
+    /// Called with true as a finger takes the ruler, and with false once it has come to rest on
+    /// a tick, its flick's coast included, or has gone while still moving, as when its row
+    /// shuts mid-flick. The values written through `onChange` in between are one edit.
+    public func onMovingChange(_ action: @escaping (Bool) -> Void) -> Self {
+        var ruler = self
+        ruler.onMovingChange = action
+        return ruler
+    }
+
     /// The scroll view, with the state that lives only as long as it does.
     private struct Track: View {
         let ruler: ValueRuler
@@ -134,10 +145,20 @@ public struct ValueRuler: View {
             .defaultScrollAnchor(scale.anchor(of: ruler.value))
             .scrollTargetBehavior(TickSnap(scale: scale))
             .onScrollPhaseChange { _, phase in
-                switch phase {
-                case .tracking, .interacting, .decelerating: isScrolling = true
-                case .idle, .animating: isScrolling = false
-                @unknown default: isScrolling = false
+                let moving = switch phase {
+                case .tracking, .interacting, .decelerating: true
+                case .idle, .animating: false
+                @unknown default: false
+                }
+                // Told here, at the phase's change, not from an `onChange` of `isScrolling`,
+                // which SwiftUI can skip for a second change in one frame.
+                guard moving != isScrolling else { return }
+                isScrolling = moving
+                ruler.onMovingChange(moving)
+            }
+            .onDisappear {
+                if isScrolling {
+                    ruler.onMovingChange(false)
                 }
             }
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, x in

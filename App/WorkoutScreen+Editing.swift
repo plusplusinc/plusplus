@@ -96,6 +96,7 @@ extension WorkoutScreen {
                     )
                 },
                 onDelete: { delete(id, footDelay: Self.exerciseSheetGone) },
+                onRulerMoving: { session.holdSaves($0) },
                 opensCustomizing: opened.opensCustomizing,
             )
         }

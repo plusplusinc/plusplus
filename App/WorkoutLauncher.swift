@@ -69,6 +69,8 @@ struct WorkoutLauncher: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active {
                     session.finishThroughDrawer()
+                    // A ruler still coasting saves now: the app may not come back.
+                    session.holdSaves(false)
                 } else {
                     session.catchUpHealth()
                     // A rest or count may have moved on while the app was away.
