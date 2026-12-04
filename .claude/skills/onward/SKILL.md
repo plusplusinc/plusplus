@@ -123,13 +123,13 @@ project board.
   gives the live workout a new situation or new state gets the planner, however small. With
   something to see, rounds come first. The first build is a builder's (its "Rounds").
 - **A round is yours.** A change they ask for in a round you make yourself in the slice's
-  worktree while no builder runs there: edit, `scripts/run.sh --stress`, commit, `scripts/device.sh`,
-  a line in the handoff note; no tests, lint, or recording unless how it moves is the
-  question. Aim: their build within 3 minutes. A builder gets a round only when it needs a
-  new view, new state, or more than a few files. A round's build reaches them first, called
-  unchecked; full-pass work starts behind it; their reply interrupts it: apply it,
-  install, resume. Work done while they are away is a round for them to try, not the end of
-  the loop.
+  worktree while no builder runs there: edit, `scripts/build.sh`, commit, `scripts/device.sh`,
+  then `scripts/run.sh --stress` on the workout screen; a line in the handoff note; no tests,
+  lint, or recording unless how it moves is the question. Aim: their build within 3 minutes.
+  A builder gets a round only for a new view, new state, or more than a few files. A round's
+  build reaches them first, called unchecked; full-pass work starts behind it; their reply
+  interrupts it: apply, install, resume. Work done while they are away is a round for them,
+  not the loop's end.
 - **After the go-ahead.** The loop ends on their word that it's right; then the builder's full
   pass finishes what is left, while the next card starts. A verifier follows only when the
   card changes stored data or gives the live workout new state or a new situation; otherwise check the
