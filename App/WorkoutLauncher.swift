@@ -67,6 +67,13 @@ struct WorkoutLauncher: View {
             // on in the Health app or the system's settings meanwhile, the Watch is asked for
             // what it holds, and what is up in the week is drawn for today, as it is at midnight
             // with the app open.
+            // A ruler's value still held saves as the app starts to leave the front: it may not
+            // come back. The notification arrives 10 to 20 ms before the scene phase changes
+            // (measured on iOS 27.2); both come about 0.3 s after Home is pressed.
+            .onReceive(
+                NotificationCenter.default
+                    .publisher(for: UIApplication.willResignActiveNotification),
+            ) { _ in session.saveHeld() }
             .onChange(of: scenePhase) { old, phase in
                 if phase != .active {
                     session.finishThroughDrawer()

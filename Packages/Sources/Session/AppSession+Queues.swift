@@ -67,6 +67,89 @@ extension AppSession {
         return continuation
     }
 
+    /// Whether the edit under way is still moving, as a ruler is while a finger drags it and
+    /// while its flick coasts (true), or has come to rest (false). Every step still shows, and
+    /// reaches the Watch and the Live Activity, at once, but the store gets only the newest step
+    /// each `heldSaveInterval`, and at rest the last: a flick saves about 7 times rather than
+    /// 40, the once a tick it saved on `main`, each a store transaction (and, once the store
+    /// syncs, a change for CloudKit to send).
+    ///
+    /// The finger lifting, another ruler taking hold, the row's sheet closing, Start, the person's
+    /// actions (`.did`),
+    /// an edit that changes the workout session, a switch or a delete (`finishSaving()`), and the
+    /// app leaving the front save the held step at once (`saveHeld()`). Only the ruler ends the
+    /// hold: one ended while the ruler still coasted, as its sheet closed, saved every tick after.
+    public func holdSaves(_ holds: Bool) {
+        saveHeld()
+        heldSaveBeat?.cancel()
+        heldSaveBeat = nil
+        holdsSaves = holds
+        guard holds else { return }
+        let clock = beatClock
+        heldSaveBeat = Task { [weak self] in
+            while await (try? clock.sleep(for: Self.heldSaveInterval, tolerance: .zero)) != nil,
+                  !Task.isCancelled
+            {
+                self?.saveHeld()
+            }
+        }
+    }
+
+    /// How often a moving edit's newest step is saved: about three saves a second rather than
+    /// sixty, and a kill or crash mid-drag or mid-coast loses at most this much of it.
+    static let heldSaveInterval = Duration.milliseconds(300)
+
+    /// Sends the workout's save, or holds it while the edit is still moving.
+    func queueSave(_ save: WorkoutSave) {
+        if holdsSaves {
+            heldSave = save
+        } else {
+            saves.yield(save)
+        }
+    }
+
+    /// Sends the save held for a moving edit, if any, and goes on holding. One of a workout no
+    /// longer open, as after a switch or a delete, is dropped: it would bring a deleted one back.
+    public func saveHeld() {
+        guard let heldSave else { return }
+        self.heldSave = nil
+        guard heldSave.workout.id == current.id else { return }
+        saves.yield(heldSave)
+    }
+
+    /// Lets the last edit land, one held for a moving edit included.
+    func finishSaving() async {
+        saveHeld()
+        await landSaves()
+    }
+
+    /// Lets the last edit sent land: a finished stream still hands over what it holds. An edit
+    /// made while it lands reaches only `current`, so it is saved after. Then saving starts
+    /// again, so no edit ever goes to a finished stream.
+    private func landSaves() async {
+        var landed = current
+        saves.finish()
+        await saving.value
+        while current != landed {
+            landed = current
+            do {
+                try await store?.save(landed, keepsEmpty: workoutSession != nil)
+            } catch {
+                Logger.session.error("The workout didn't save: \(error)")
+            }
+        }
+        (saves, saving) = Self.startSaving(to: store)
+    }
+
+    /// Returns once every change sent so far has landed in the store: the workout's edits, as a
+    /// switch lets them land, then the workout session's writes, in their order. A save held for
+    /// a moving edit is not sent yet, and stays held. For tests, which wait on it rather than on
+    /// time.
+    func writesLanded() async {
+        await landSaves()
+        await workoutSessionWritesLanded()
+    }
+
     /// Returns once every workout session write sent so far has landed, or failed.
     func workoutSessionWritesLanded() async {
         await withCheckedContinuation { done in workoutSessionWrites.yield(.landed(done)) }
