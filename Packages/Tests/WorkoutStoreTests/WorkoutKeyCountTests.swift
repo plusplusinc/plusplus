@@ -283,3 +283,35 @@ struct WorkoutKeyCountTests {
         #expect(startIn.tap == .nothing)
     }
 }
+
+extension WorkoutKeyCountTests {
+    /// Back after time away during the rest before a later set of the same plank: the count
+    /// begun from then opens on a fresh "Start in" though the plan has none there, and the key
+    /// reads it as the count's slot does, rather than "Log early" from the plan alone.
+    @Test("Out of a rest missed by time away onto the same exercise, the key and the count agree")
+    func fromRestAfterTimeAway() throws {
+        var live = try Self.live()
+        let set = try #require(live.currentSet)
+        let row = try #require(live.currentExercise)
+        live = LiveWorkout(
+            workout: live.workout,
+            workoutSession: live.logging(set, of: row, at: Self.start.addingTimeInterval(40)),
+        )
+        let next = try #require(live.currentSet)
+        #expect(live.workout.startIn(before: next) == 0, "None due before a later set")
+        let rest = try #require(live.rest())
+        let back = live.workoutSession.date(ofClock: rest.leaveClock + 30)
+        live = LiveWorkout(workout: live.workout, workoutSession: live.beginningCount(at: back))
+        #expect(live.countStage(at: back) == .startIn, "Time away opens on Start in")
+        var move = WorkoutPhase.Move(set: next, way: .onward, beat: .shown)
+        move.isFromRest = true
+        for phase in [
+            WorkoutPhase.movingOn(move),
+            .fadingOn(next, isShown: false, isFromRest: true),
+        ] {
+            let key = Self.key(live, phase: phase)
+            #expect(key.drawnCount == live.countStage(at: back), "At \(phase)")
+            #expect(key.waitsToStart, "No Log early through Start in, at \(phase)")
+        }
+    }
+}
