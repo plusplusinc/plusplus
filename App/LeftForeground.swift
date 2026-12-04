@@ -5,22 +5,20 @@ import UIKit
 /// the app reads it as a return from the background does. Wall-clock time, not a debug build's
 /// `-today`, which stands still: time away is real time.
 enum LeftForeground {
-    private static let key = "leftForegroundAt"
+    /// Removed by a debug build's `-resetStore`, as on a new install.
+    static let key = "leftForegroundAt"
 
-    static func record(at now: Date = .now) {
-        UserDefaults.standard.set(now.timeIntervalSinceReferenceDate, forKey: key)
+    static func record() {
+        UserDefaults.standard.set(Date.now.timeIntervalSinceReferenceDate, forKey: key)
     }
 
     /// Seconds since the app last left the foreground; nil with no record, or one from a clock
     /// since set back past it.
-    static func away(at now: Date = .now) -> TimeInterval? {
+    static func away() -> TimeInterval? {
         guard UserDefaults.standard.object(forKey: key) != nil else { return nil }
-        let away = now.timeIntervalSinceReferenceDate - UserDefaults.standard.double(forKey: key)
+        let left = UserDefaults.standard.double(forKey: key)
+        let away = Date.now.timeIntervalSinceReferenceDate - left
         return away >= 0 ? away : nil
-    }
-
-    static func forget() {
-        UserDefaults.standard.removeObject(forKey: key)
     }
 }
 

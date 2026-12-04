@@ -79,11 +79,10 @@ struct WorkoutLauncher: View {
                     // A rest or count may have moved on while the app was away.
                     activity?.refresh()
                     let away = LeftForeground.away() ?? 0
-                    let isEditingText = UIResponder.isEditingText
                     Task {
                         await session.cameBack(
                             after: away,
-                            isEditingText: isEditingText,
+                            isEditingText: { UIResponder.isEditingText },
                             weightUnit: WeightUnit(region: locale),
                         )
                     }
@@ -187,8 +186,6 @@ struct WorkoutLauncher: View {
                     weightUnit: WeightUnit(region: locale),
                     namer: namer,
                 )
-                // As a new install: no time away.
-                LeftForeground.forget()
             }
             #endif
             return try await store.launch(

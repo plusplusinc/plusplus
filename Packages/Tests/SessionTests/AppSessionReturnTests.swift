@@ -49,7 +49,7 @@ struct AppSessionReturnTests {
     ) async {
         await session.cameBack(
             after: away,
-            isEditingText: editing,
+            isEditingText: { editing },
             weightUnit: .pounds,
             calendar: Calendar(identifier: .gregorian),
         )
@@ -64,13 +64,17 @@ struct AppSessionReturnTests {
         #expect(session.current.id == push.id)
     }
 
-    @Test("Back after a long time away, Log gives way to the workout up")
-    func longReturnFromLog() async {
+    @Test("Back after a long time away, a new workout made on Week leaves its order for the one up")
+    func longReturnFromWeekWorkout() async {
         let session = session()
-        session.showLog()
+        session.setWeekPlan(WeekPlan(trainingDays: Set(1 ... 7), order: [pull.id]))
+        session.showWeek()
+        await session.startNewInWeek()
+        #expect(session.screen == .weekWorkout)
         await comeBack(session, after: Store.longAway)
         #expect(session.screen == .workout)
         #expect(session.current.id == pull.id)
+        #expect(session.weekPlan.order == [pull.id])
     }
 
     @Test(
