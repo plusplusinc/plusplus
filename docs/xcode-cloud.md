@@ -4,8 +4,8 @@ Xcode Cloud builds and tests every pull request that changes the app, whose resu
 check" reports (`docs/pr-check.md`), and ships each `v*` tag to TestFlight. Workflow
 definitions live in App Store Connect, not in the repo. Two files here belong to it:
 `ci_scripts/ci_post_clone.sh`, which installs the `Brewfile` tools and runs `scripts/lint.sh`,
-which fetches the pinned SwiftFormat and SwiftLint (`scripts/lint-tools.sh`), before any build
-action, and `PlusPlus.xcodeproj/xcshareddata/xcodecloud/manifest.json`, which records the Xcode
+which fetches the pinned SwiftFormat and SwiftLint (`scripts/lint-tools.sh`), and sets a tag's
+version (below), before any build action, and `PlusPlus.xcodeproj/xcshareddata/xcodecloud/manifest.json`, which records the Xcode
 Cloud product the project belongs to. Xcode writes the manifest back whenever a workflow is
 edited, so it is committed rather than deleted; it holds a product id and target
 name, nothing secret, and nothing in the build reads it.
@@ -46,10 +46,12 @@ is pushed, one build per tag.
 
 ## Sending a build to TestFlight
 
-Tag `main` and push the tag: `git tag v0.2.0 origin/main && git push origin v0.2.0`.
+Tag `main` with the next version after `git tag -l 'v*' --sort=v:refname | tail -1`, and push
+the tag: `git tag vX.Y.Z origin/main && git push origin vX.Y.Z`.
 
-There is no App Store workflow yet. `CURRENT_PROJECT_VERSION` is overridden by Xcode Cloud's
-build number; `MARKETING_VERSION` in `Config/Base.xcconfig` is bumped by hand.
+The tag is the version: `vX.Y.Z` shows in TestFlight as X.Y.Z, with no edit before the tag
+(`ci_scripts/tag-version.sh`); a tag of any other form fails the build. There is no App Store
+workflow yet. `CURRENT_PROJECT_VERSION` is overridden by Xcode Cloud's build number.
 
 ## From the command line
 
