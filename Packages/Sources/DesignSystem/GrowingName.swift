@@ -41,9 +41,12 @@ struct GrowingName: View, Animatable {
         let lines = breaks.lines(of: title)
         GrowingNameLayout(growth: growth, letterScale: drawing.smallScale) {
             name(lines, .ppRowTitle)
-                .onGeometryChange(for: CGSize.self, of: \.size) { sizes.small = $0 }
                 .scaleEffect(drawing.smallScale, anchor: .topLeading)
                 .opacity(1 - drawing.largeOpacity)
+                // Outside the scale, so the bounds are the name's as laid out.
+                .anchorPreference(key: NameBounds.self, value: .bounds) {
+                    NameBounds.Value(small: $0)
+                }
             name(lines, .ppCurrentTitle)
                 .overlay(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
                     Color.clear
@@ -53,15 +56,27 @@ struct GrowingName: View, Animatable {
                             CardMarks.Value(nameTop: $0)
                         }
                 }
-                .onGeometryChange(for: CGSize.self, of: \.size) { sizes.large = $0 }
                 .scaleEffect(drawing.largeScale, anchor: .topLeading)
                 .opacity(drawing.largeOpacity)
+                .anchorPreference(key: NameBounds.self, value: .bounds) {
+                    NameBounds.Value(large: $0)
+                }
             RailNodeGlyph()
             linesProbe(1, .ppRowTitle)
             linesProbe(2, .ppRowTitle)
             linesProbe(1, .ppCurrentTitle)
             linesProbe(2, .ppCurrentTitle)
             measure
+        }
+        // Both sizes in one reading. Read apart, at launch the small name's went from one line
+        // to the two the window's narrow first width broke the large name into and back in one
+        // update, and SwiftUI took the return for a cycle and dropped it ("Geometry action is
+        // cycling between duplicate values"): the small name kept its two-line width, and Start
+        // grew the name from that, narrowed across.
+        .backgroundPreferenceValue(NameBounds.self) { bounds in
+            Color.clear.onGeometryChange(for: Sizes.self) { proxy in
+                Sizes(bounds, in: proxy)
+            } action: { sizes = $0 }
         }
     }
 
@@ -163,15 +178,50 @@ struct GrowingName: View, Animatable {
     }
 
     /// Both sizes, laid out at the row's width.
-    struct Sizes: Equatable {
+    nonisolated struct Sizes: Equatable {
         var small: CGSize = .zero
         var large: CGSize = .zero
+
+        init(small: CGSize = .zero, large: CGSize = .zero) {
+            self.small = small
+            self.large = large
+        }
+
+        /// Each size as `proxy` resolves its bounds, to a hundredth of a point: resolved from an
+        /// anchor, the same layout reads a few billionths apart from one pass to the next.
+        init(_ bounds: NameBounds.Value, in proxy: GeometryProxy) {
+            func size(_ anchor: Anchor<CGRect>?) -> CGSize {
+                guard let anchor else { return .zero }
+                let size = proxy[anchor].size
+                return CGSize(
+                    width: (size.width * 100).rounded() / 100,
+                    height: (size.height * 100).rounded() / 100,
+                )
+            }
+            self.init(small: size(bounds.small), large: size(bounds.large))
+        }
 
         /// The large name's scale across at rest: the small's width over its own, or the font
         /// sizes' ratio before both are measured.
         func restingWidthScale(ratio: CGFloat) -> CGFloat {
             guard small.width > 0, large.width > 0 else { return 1 / ratio }
             return small.width / large.width
+        }
+    }
+
+    /// Where each size is laid out, for `Sizes` to be read from both at once.
+    struct NameBounds: PreferenceKey {
+        struct Value {
+            var small: Anchor<CGRect>?
+            var large: Anchor<CGRect>?
+        }
+
+        static let defaultValue = Value()
+
+        static func reduce(value: inout Value, nextValue: () -> Value) {
+            let next = nextValue()
+            value.small = value.small ?? next.small
+            value.large = value.large ?? next.large
         }
     }
 
