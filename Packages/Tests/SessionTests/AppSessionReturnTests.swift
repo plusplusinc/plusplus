@@ -5,8 +5,9 @@ import Testing
 @testable import WorkoutStore
 
 /// Back in the foreground (`AppSession.cameBack(after:isEditingText:weightUnit:calendar:)`):
-/// after a short time away the app is where it was left; after a long one it shows what a
-/// launch would open, Pull, up every day and never done, unless something keeps it.
+/// after a short time away the app is where it was left; after a long one it shows the workout
+/// the week plan has up, Pull, up every day and never done, unless something keeps it, and with
+/// nothing up it stays where it was.
 @Suite("Coming back to the app")
 struct AppSessionReturnTests {
     private let container: ModelContainer
@@ -116,6 +117,20 @@ struct AppSessionReturnTests {
         await comeBack(session, after: Store.longAway)
         #expect(session.current.id == pull.id)
         #expect(session.rowSheet == nil)
+    }
+
+    @Test("Back after a long time away on Log or Routine with nothing up, the app stays put")
+    func longReturnNothingDue() async throws {
+        try await Store(modelContainer: container).save(WeekPlan(order: [pull.id]))
+        let places: [(AppSession) -> Void] = [{ $0.showLog() }, { $0.showWeek() }]
+        for show in places {
+            let session = session()
+            show(session)
+            let screen = session.screen
+            await comeBack(session, after: Store.longAway)
+            #expect(session.screen == screen)
+            #expect(session.current.id == push.id)
+        }
     }
 
     @Test("Back after a long time away, a workout in progress stays as it was")

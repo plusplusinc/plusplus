@@ -68,6 +68,19 @@ extension Store {
         stored.write(plan)
     }
 
+    /// The workout the week plan has up now, as launch would open it after a long time away,
+    /// marked opened as there (`workoutUp(among:now:calendar:)`); nil with nothing up.
+    public func workoutDue(
+        weightUnit: WeightUnit,
+        now: Date = .now,
+        calendar: Calendar = .current,
+    ) throws -> Workout? {
+        let workouts = try modelContext.fetch(FetchDescriptor<StoredWorkout>())
+        return try workoutUp(among: workouts, now: now, calendar: calendar).map {
+            try Self.workout(from: $0, exercises: exercises(), weightUnit: weightUnit)
+        }
+    }
+
     /// The workout the week plan has up now, until it is done, whatever was opened or edited
     /// since; launch opens it. Marked opened at `now`, so the Workouts list puts it first and,
     /// should the plan stop having it up, launch's own rule finds it. Nil with nothing up. A
