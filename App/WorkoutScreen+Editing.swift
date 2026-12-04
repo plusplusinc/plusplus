@@ -36,6 +36,7 @@ extension WorkoutScreen {
             canStep: { workout.canStepRestAfterRound(of: id, by: $0) },
             step: { workout.stepRestAfterRound(of: id, by: $0) },
             set: { workout.setRestAfterRound($0, of: id) },
+            land: { rest in saveLanding { $0.setRestAfterRound(rest, of: id) } },
             isAuto: Binding {
                 workout.isRoundAuto(of: id)
             } set: { isAuto in
@@ -44,6 +45,14 @@ extension WorkoutScreen {
             change: (workout.exercises.filter { $0.id == id } + workout.partners(of: id))
                 .restChange,
         )
+    }
+
+    /// Saves the workout as `change` will leave it once a flicked ruler lands, while the screen
+    /// still shows each step of its coast.
+    func saveLanding(_ change: (inout Workout) -> Void) {
+        var landed = workout
+        change(&landed)
+        session.saveLanding(landed)
     }
 
     /// Moves a row dropped on the rail, in the rail's transaction, so the order changes as the
@@ -97,6 +106,7 @@ extension WorkoutScreen {
                 },
                 onDelete: { delete(id, footDelay: Self.exerciseSheetGone) },
                 onRulerMoving: { session.holdSaves($0) },
+                onRowLanding: { row in saveLanding { $0.update(row) } },
                 opensCustomizing: opened.opensCustomizing,
             )
         }

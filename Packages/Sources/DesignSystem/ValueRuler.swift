@@ -8,7 +8,8 @@ import SwiftUI
 /// room between ticks; every position, the line's, a snap's, a drag's tick, is worked out from
 /// that one scaled spacing (`RulerScale`). It flicks with the system's momentum and
 /// always comes to rest on a tick. While a finger moves it, every tick under the line is written
-/// through `onChange`, and `onMovingChange(_:)` says when that starts and ends; a value changed
+/// through `onChange`, and `onMotion(_:)` says when a finger takes it, where a flick will land
+/// as the finger lifts, and when it rests; a value changed
 /// from outside (a − / + key, an Auto switch) slides it
 /// there, animated, between two ticks if it falls off them. It is built only while its row is
 /// open (`shown(_:)`), keeping its height laid out while shut. VoiceOver skips it, labels and
@@ -22,7 +23,7 @@ public struct ValueRuler: View {
     private let label: (Double) -> String
     private let onChange: (Double) -> Void
     private var isShown = true
-    private var onMovingChange: (Bool) -> Void = { _ in }
+    private var onMotion: (RulerMotion) -> Void = { _ in }
 
     /// `spacing`, scaled with the labels' text style.
     @ScaledMetric private var spacing: CGFloat
@@ -95,12 +96,11 @@ public struct ValueRuler: View {
         return ruler
     }
 
-    /// Called with true as a finger takes the ruler, and with false once it has come to rest on
-    /// a tick, its flick's coast included, or has gone while still moving, as when its row
-    /// shuts mid-flick. The values written through `onChange` in between are one edit.
-    public func onMovingChange(_ action: @escaping (Bool) -> Void) -> Self {
+    /// Called as the ruler's motion changes (`RulerMotion`). The values written through
+    /// `onChange` from `dragging` to `resting` are one edit.
+    public func onMotion(_ action: @escaping (RulerMotion) -> Void) -> Self {
         var ruler = self
-        ruler.onMovingChange = action
+        ruler.onMotion = action
         return ruler
     }
 
@@ -110,10 +110,24 @@ public struct ValueRuler: View {
         let scale: RulerScale
 
         @State private var position = ScrollPosition()
+        @State private var motion = RulerMotion.resting
+        /// Where the scroll will rest, as the snap last set it.
+        @State private var landing = Landing()
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
         /// While a finger drags the ruler or its flick runs on, when the ruler writes the value
         /// rather than follows it.
-        @State private var isScrolling = false
-        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        private var isScrolling: Bool {
+            motion != .resting
+        }
+
+        /// Told at the phase's change, not from an `onChange` of `motion`, which SwiftUI can
+        /// skip for a second change in one frame.
+        private func move(_ next: RulerMotion) {
+            guard next != motion else { return }
+            motion = next
+            ruler.onMotion(next)
+        }
 
         var body: some View {
             ScrollView(.horizontal) {
@@ -143,23 +157,27 @@ public struct ValueRuler: View {
             // value's
             // place along the ticks, as a fraction, which puts it under the line at any width.
             .defaultScrollAnchor(scale.anchor(of: ruler.value))
-            .scrollTargetBehavior(TickSnap(scale: scale))
+            .scrollTargetBehavior(TickSnap(scale: scale, landing: landing))
             .onScrollPhaseChange { _, phase in
-                let moving = switch phase {
-                case .tracking, .interacting, .decelerating: true
-                case .idle, .animating: false
-                @unknown default: false
+                switch phase {
+                case .tracking, .interacting:
+                    landing.x = nil
+                    move(.dragging)
+                case .decelerating:
+                    // The snap has set where the lifted finger sends it by now; if not, it
+                    // lands where it is.
+                    move(.coasting(toward: landing.x.map(scale.value(at:)) ?? ruler.value))
+                case .idle, .animating: move(.resting)
+                @unknown default: move(.resting)
                 }
-                // Told here, at the phase's change, not from an `onChange` of `isScrolling`,
-                // which SwiftUI can skip for a second change in one frame.
-                guard moving != isScrolling else { return }
-                isScrolling = moving
-                ruler.onMovingChange(moving)
             }
+            // Gone mid-coast, as its sheet or row shuts, it takes the value it was landing on
+            // and rests, so nothing it does after counts as the person's.
             .onDisappear {
-                if isScrolling {
-                    ruler.onMovingChange(false)
+                if case let .coasting(value) = motion, value != ruler.value {
+                    ruler.onChange(value)
                 }
+                move(.resting)
             }
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, x in
                 guard isScrolling else { return }
@@ -304,11 +322,28 @@ struct RulerScale: Equatable {
 /// deceleration stays the platform's and only its end moves.
 private struct TickSnap: ScrollTargetBehavior {
     let scale: RulerScale
+    /// Where it sent the scroll, kept for the ruler to read as the finger lifts.
+    let landing: Landing
 
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
         let maxX = max(0, context.contentSize.width - context.containerSize.width)
         target.rect.origin.x = scale.snapped(target.rect.origin.x).clamped(to: 0 ... maxX)
+        landing.x = target.rect.origin.x
     }
+}
+
+/// A scroll's resting offset, set by `TickSnap` and read by the ruler, outside SwiftUI's
+/// state: the snap runs in the middle of the scroll view's update.
+private final class Landing {
+    var x: CGFloat?
+}
+
+/// What a `ValueRuler` is doing: a finger holds it, it coasts on after a flick toward the value
+/// it will rest on, or it rests (or has gone).
+public enum RulerMotion: Equatable, Sendable {
+    case dragging
+    case coasting(toward: Double)
+    case resting
 }
 
 #Preview {
