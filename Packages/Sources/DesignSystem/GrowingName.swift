@@ -35,6 +35,7 @@ struct GrowingName: View, Animatable {
     @State private var sizes = Sizes()
     @State private var breaks = LineBreaks()
     @Environment(\.fontResolutionContext) private var fontContext
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         let drawing = Drawing(growth: growth, ratio: ratio, sizes: sizes)
@@ -73,9 +74,9 @@ struct GrowingName: View, Animatable {
         // update, and SwiftUI took the return for a cycle and dropped it ("Geometry action is
         // cycling between duplicate values"): the small name kept its two-line width, and Start
         // grew the name from that, narrowed across.
-        .backgroundPreferenceValue(NameBounds.self) { bounds in
+        .backgroundPreferenceValue(NameBounds.self) { [displayScale] bounds in
             Color.clear.onGeometryChange(for: Sizes.self) { proxy in
-                Sizes(bounds, in: proxy)
+                Sizes(bounds, in: proxy, scale: displayScale)
             } action: { sizes = $0 }
         }
     }
@@ -236,16 +237,23 @@ struct GrowingName: View, Animatable {
 }
 
 extension GrowingName.Sizes {
-    /// Each size as `proxy` resolves its bounds, to a hundredth of a point: resolved through the
-    /// transforms between the name and the reader, the same layout reads a few billionths apart
-    /// from one pass to the next, which, alternating, would read as a cycle again.
-    nonisolated init(_ bounds: GrowingName.NameBounds.Value, in proxy: GeometryProxy) {
+    /// Each size as `proxy` resolves its bounds, on the pixel grid at `scale`, where text lays
+    /// out: resolved through the transforms between the name and the reader, the same layout
+    /// reads a few billionths apart from one pass to the next, which, alternating, would read as
+    /// a cycle again. Rounded to a hundredth of a point instead, a third of a point at 3x moved
+    /// the large name's scale enough to shift its letters' edges.
+    nonisolated init(
+        _ bounds: GrowingName.NameBounds.Value,
+        in proxy: GeometryProxy,
+        scale: CGFloat,
+    ) {
+        let scale = max(scale, 1)
         func size(_ anchor: Anchor<CGRect>?) -> CGSize {
             guard let anchor else { return .zero }
             let size = proxy[anchor].size
             return CGSize(
-                width: (size.width * 100).rounded() / 100,
-                height: (size.height * 100).rounded() / 100,
+                width: (size.width * scale).rounded() / scale,
+                height: (size.height * scale).rounded() / scale,
             )
         }
         self.init(small: size(bounds.small), large: size(bounds.large))
