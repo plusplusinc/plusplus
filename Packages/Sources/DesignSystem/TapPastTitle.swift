@@ -15,10 +15,8 @@ public struct TapPastTitle {
     /// Where the touch down last came.
     public enum Start {
         case onTitle
-        /// Outside the title, with no edit to end.
+        /// Outside the title, ending its edit if there is one.
         case outside
-        /// Outside the title, ending its edit.
-        case endingEdit
     }
 
     private(set) var start = Start.onTitle

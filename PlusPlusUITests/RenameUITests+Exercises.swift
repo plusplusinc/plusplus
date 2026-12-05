@@ -180,8 +180,10 @@ extension RenameUITests {
     }
 
     /// On a workout with one exercise, a tap below the row that ends the title's edit opens the
-    /// picker once the keyboard is down, as on an empty workout, and the row stays put. At rest
-    /// the same tap is `WorkoutDrawerUITests`'.
+    /// picker once the keyboard is down, as on an empty workout. What only the running app shows
+    /// is where the room below the last row is while the keyboard is up and going, which decides
+    /// whether the tap counts; the wait for the keyboard is `TapPastTitleTests`', and the same
+    /// tap at rest `WorkoutDrawerUITests`'.
     private func openPickerBelowTheRow(in app: XCUIApplication, keyboard: XCUIElement) {
         let search = app.searchButton
         let row = app.exerciseRows.firstMatch
@@ -191,9 +193,11 @@ extension RenameUITests {
                 let atRest = row.frame
                 app.workoutTitle.tap()
                 XCTAssertTrue(keyboard.appears(), "A tap on the title did not start an edit")
-                // Bare space between the row and the keyboard.
+                // Halfway down the bare space between the row and the keyboard.
+                let gap = keyboard.frame.minY - atRest.maxY
+                XCTAssertGreaterThan(gap, 20, "The keyboard covers the space below the row")
                 row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1))
-                    .withOffset(CGVector(dx: 0, dy: 80)).tap()
+                    .withOffset(CGVector(dx: 0, dy: gap / 2)).tap()
                 XCTAssertTrue(
                     search.appears(within: 2),
                     "The tap below the row that ended the edit opened no picker",
@@ -201,6 +205,7 @@ extension RenameUITests {
                 XCTAssertFalse(keyboard.exists, "The picker opened with the keyboard still up")
                 app.buttons["Close"].tap()
                 XCTAssertTrue(search.disappears(), "Close left the picker up")
+                XCTAssertTrue(row.settles(), "The row kept moving after the picker closed")
                 XCTAssertEqual(row.frame, atRest, "The row moved as the edit ended")
             }
     }

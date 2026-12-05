@@ -7,7 +7,7 @@ struct TapPastTitleTests {
     private func endingEdit() -> TapPastTitle {
         var tap = TapPastTitle()
         tap.keyboardWillShow()
-        tap.touchDown(.endingEdit)
+        tap.touchDown(.outside)
         return tap
     }
 
@@ -27,18 +27,11 @@ struct TapPastTitleTests {
         var tap = endingEdit()
         let atTap = tap.tap()
         #expect(!atTap, "It acted with the keyboard still up")
+        #expect(tap.isWaiting)
         let atHide = tap.keyboardDidHide()
         let atSecondHide = tap.keyboardDidHide()
         #expect(atHide, "The keyboard went down and the tap never acted")
         #expect(!atSecondHide, "One tap acted twice")
-    }
-
-    @Test("A tap that ends the edit with no keyboard up acts at once")
-    func actsAtOnceWithNoKeyboard() {
-        var tap = TapPastTitle()
-        tap.touchDown(.endingEdit)
-        let acts = tap.tap()
-        #expect(acts)
         #expect(!tap.isWaiting)
     }
 
@@ -62,17 +55,5 @@ struct TapPastTitleTests {
             let atHide = tap.keyboardDidHide()
             #expect(!atHide, "A waiting tap acted after a new touch")
         }
-    }
-
-    @Test("A second tap while the keyboard goes down waits for it too")
-    func secondTapWaits() {
-        // The first touch ended the edit on a place that does not act, as a scroll.
-        var tap = endingEdit()
-        // The edit has ended, so the next touch has none to end.
-        tap.touchDown(.outside)
-        let atTap = tap.tap()
-        let atHide = tap.keyboardDidHide()
-        #expect(!atTap, "It acted with the keyboard still going down")
-        #expect(atHide, "The keyboard went down and the tap never acted")
     }
 }

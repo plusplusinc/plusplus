@@ -20,8 +20,8 @@ extension WorkoutScreen {
     /// the key's bar, which is the key's even with no key in it, as through "Start in": a tap
     /// beside the low +, or where a key had just gone, opened the picker mid-workout.
     func tappedList(at location: CGPoint) {
-        let isEmpty = workout.exercises.isEmpty
-        guard isEmpty || (location.y >= listEnd.top && location.y < listEnd.barTop) else { return }
+        let isBelowRows = location.y >= listEnd.top && location.y < listEnd.barTop
+        guard workout.exercises.isEmpty || isBelowRows else { return }
         if titleTap.tap() {
             openPicker()
         }
@@ -29,7 +29,7 @@ extension WorkoutScreen {
 
     /// A touch outside the title ends its edit.
     func touchedDownOutsideTitle() {
-        titleTap.touchDown(isEditingTitle ? .endingEdit : .outside)
+        titleTap.touchDown(.outside)
         isEditingTitle = false
     }
 
