@@ -36,6 +36,9 @@ struct ExerciseSheet<Customize: View>: View {
     /// The exercise's Customize form, pushed inside the sheet.
     @ViewBuilder let customize: () -> Customize
     let onDelete: () -> Void
+    /// Told as a ruler starts moving, as the finger lifts, and as it comes to rest, so its drag
+    /// saves on a beat rather than each tick.
+    let onRulerMotion: (RulerMotion) -> Void
     /// Whether it opens with Customize already pushed, as after Create.
     var opensCustomizing = false
 
@@ -79,7 +82,7 @@ struct ExerciseSheet<Customize: View>: View {
                                 canIncrease: canStep(part, by: .up),
                                 onToggle: { toggle(part, scroller) },
                                 onStep: { step(part, by: StepDirection($0)) },
-                                ruler: ruler(for: part),
+                                ruler: ruler(for: part)?.onMotionChange(onRulerMotion),
                                 accessory: auto.map(autoSwitch),
                                 footer: auto.map { restFooter(isAuto: $0.wrappedValue, of: part) },
                             )

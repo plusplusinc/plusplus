@@ -90,7 +90,12 @@ public final class AppSession {
     /// Where every change to the workout goes, to be saved one at a time in the order they
     /// happened, so an older version can never land last. Only the newest unsaved one waits.
     @ObservationIgnored var saves: AsyncStream<WorkoutSave>.Continuation
-    @ObservationIgnored private var saving: Task<Void, Never>
+    @ObservationIgnored var saving: Task<Void, Never>
+    /// A moving edit, as a ruler dragged or coasting (`holdSaves(_:)`): its newest save held
+    /// unsent, and the beat that sends it.
+    @ObservationIgnored var holdsSaves = false
+    @ObservationIgnored var heldSave: WorkoutSave?
+    @ObservationIgnored var heldSaveBeat: Task<Void, Never>?
     /// Where every change to a workout session goes, saved in the order they happened. Each
     /// waits its turn: one workout session's end and the next one's start can both be waiting,
     /// and keeping only the newest would drop the end, leaving the first in progress in the store.
@@ -167,7 +172,10 @@ public final class AppSession {
         isDrawerHeld = held
     }
 
+    /// Closes a row's sheet, saving a ruler's value still held in it. A ruler still coasting
+    /// ends its own hold as it goes (`ValueRuler.onMotionChange(_:)`).
     public func closeRowSheet() {
+        saveHeld()
         rowSheet = nil
     }
 
@@ -335,32 +343,6 @@ public final class AppSession {
         opened = workout
         current = workout
         screen = shown
-    }
-
-    /// Lets the last edit land: a finished stream still hands over what it holds. An edit made
-    /// while it lands reaches only `current`, so it is saved after. Then saving starts again, so
-    /// no edit ever goes to a finished stream.
-    func finishSaving() async {
-        var landed = current
-        saves.finish()
-        await saving.value
-        while current != landed {
-            landed = current
-            do {
-                try await store?.save(landed, keepsEmpty: workoutSession != nil)
-            } catch {
-                Logger.session.error("The workout didn't save: \(error)")
-            }
-        }
-        (saves, saving) = Self.startSaving(to: store)
-    }
-
-    /// Returns once every change sent so far has landed in the store: the workout's edits, as a
-    /// switch lets them land, then the workout session's writes, in their order. For tests, which
-    /// wait on it rather than on time.
-    func writesLanded() async {
-        await finishSaving()
-        await workoutSessionWritesLanded()
     }
 }
 

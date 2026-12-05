@@ -66,8 +66,16 @@ struct WorkoutLauncher: View {
             // closed, and the time it left is kept (`LeftForeground`). Back at the front, Apple
             // Health gets what it is owed, for saving turned on in the Health app or the
             // system's settings meanwhile, and after a long time away the app comes back on
-            // what a launch would open; what is up in the week is drawn for today, as it is at
-            // midnight with the app open.
+            // the workout the week plan has up; what is up in the week is drawn for today, as it
+            // is at midnight with the app open.
+            // A ruler's value still held saves as the app starts to leave the front: it may not
+            // come back. The notification arrives 10 to 20 ms before the scene phase changes
+            // (measured on iOS 27.2); both come about 0.3 s after Home is pressed. The two
+            // handlers touch nothing in common, so neither order loses the save or the time.
+            .onReceive(
+                NotificationCenter.default
+                    .publisher(for: UIApplication.willResignActiveNotification),
+            ) { _ in session.saveHeld() }
             .onChange(of: scenePhase) { old, phase in
                 if phase != .active {
                     session.finishThroughDrawer()
