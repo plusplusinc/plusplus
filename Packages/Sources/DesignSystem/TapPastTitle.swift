@@ -9,9 +9,8 @@ import UIKit
 /// The touch comes down before the edit ends (`onTouchDownOutsideTitle`), and by the tap's end
 /// the edit has already ended either way, so where it came down is kept for the tap. A tap that
 /// acts while the keyboard is still on its way down waits for it to be all the way down, so
-/// what it opens and the keyboard never cross; a place that only acts at rest, as the room
-/// below a list's last row, has only ended the edit. The caller reports the keyboard's coming
-/// and going (`onKeyboardDown(for:perform:)`).
+/// what it opens and the keyboard never cross. The caller reports the keyboard's coming and
+/// going (`onKeyboardDown(for:perform:)`).
 public struct TapPastTitle {
     /// Where the touch down last came.
     public enum Start {
@@ -37,18 +36,12 @@ public struct TapPastTitle {
         isWaiting = false
     }
 
-    /// The tap ended on a place that acts at rest, and, if `actsAfterEdit`, also after ending
-    /// an edit. Returns whether it acts now; one that waits acts at `keyboardDidHide()`.
-    public mutating func tap(actsAfterEdit: Bool) -> Bool {
-        switch start {
-        case .onTitle:
-            return false
-        case .endingEdit where !actsAfterEdit:
-            return false
-        case .outside, .endingEdit:
-            isWaiting = isKeyboardUp
-            return !isKeyboardUp
-        }
+    /// The tap ended on a place that acts. Returns whether it acts now; one that waits acts at
+    /// `keyboardDidHide()`, and one that came down on the title never does.
+    public mutating func tap() -> Bool {
+        guard start != .onTitle else { return false }
+        isWaiting = isKeyboardUp
+        return !isKeyboardUp
     }
 
     public mutating func keyboardWillShow() {

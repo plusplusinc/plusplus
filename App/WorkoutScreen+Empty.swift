@@ -15,15 +15,14 @@ extension WorkoutScreen {
     }
 
     /// A tap anywhere on an empty workout, or below the last row, opens the picker, once the
-    /// keyboard is down if it is up or going down, so the two never cross. One that ended the
-    /// title's edit opens it only on an empty workout; below the last row it has only ended the
-    /// edit (`TapPastTitle`). Never in the key's bar, which is the key's even with no key in it,
-    /// as through "Start in": a tap beside the low +, or where a key had just gone, opened the
-    /// picker mid-workout.
+    /// keyboard is down if it is up or going down, so the two never cross: one that ended the
+    /// title's edit opens it too, as it would with the keyboard down (`TapPastTitle`). Never in
+    /// the key's bar, which is the key's even with no key in it, as through "Start in": a tap
+    /// beside the low +, or where a key had just gone, opened the picker mid-workout.
     func tappedList(at location: CGPoint) {
         let isEmpty = workout.exercises.isEmpty
         guard isEmpty || (location.y >= listEnd.top && location.y < listEnd.barTop) else { return }
-        if titleTap.tap(actsAfterEdit: isEmpty) {
+        if titleTap.tap() {
             openPicker()
         }
     }

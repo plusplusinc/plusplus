@@ -39,6 +39,7 @@ extension RenameUITests {
                     "The + is not above Start",
                 )
             }
+        openPickerBelowTheRow(in: app, keyboard: keyboard)
         keepsFilterAfterAPick(in: app)
         XCTContext.runActivity(named: "An add through search lands after seeded rows") { _ in
             // Back to the Workouts screen the new workout was pushed from.
@@ -176,6 +177,32 @@ extension RenameUITests {
             XCTAssertFalse(keyboard.exists, "The picker opened with the keyboard still up")
             XCTAssertEqual(app.pickerRows.firstMatch.label, "Backward arm circles")
         }
+    }
+
+    /// On a workout with one exercise, a tap below the row that ends the title's edit opens the
+    /// picker once the keyboard is down, as on an empty workout, and the row stays put. At rest
+    /// the same tap is `WorkoutDrawerUITests`'.
+    private func openPickerBelowTheRow(in app: XCUIApplication, keyboard: XCUIElement) {
+        let search = app.searchButton
+        let row = app.exerciseRows.firstMatch
+        XCTContext
+            .runActivity(named: "A tap below the row that ends the edit opens the picker") { _ in
+                XCTAssertTrue(app.workoutTitle.settles(), "The title kept moving before the edit")
+                let atRest = row.frame
+                app.workoutTitle.tap()
+                XCTAssertTrue(keyboard.appears(), "A tap on the title did not start an edit")
+                // Bare space between the row and the keyboard.
+                row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1))
+                    .withOffset(CGVector(dx: 0, dy: 80)).tap()
+                XCTAssertTrue(
+                    search.appears(within: 2),
+                    "The tap that ended the edit opened no picker",
+                )
+                XCTAssertFalse(keyboard.exists, "The picker opened with the keyboard still up")
+                app.buttons["Close"].tap()
+                XCTAssertTrue(search.disappears(), "Close left the picker up")
+                XCTAssertEqual(row.frame, atRest, "The row moved as the edit ended")
+            }
     }
 
     /// Start stays where it rests while the title is edited, behind the keyboard, rather than
