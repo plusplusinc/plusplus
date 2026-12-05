@@ -28,10 +28,10 @@ struct PlusPlusApp: App {
         resetsStore = LaunchOptions.resetsStore
         // A fresh start forgets the appearance chosen too, before it is read, and the removals
         // Health is owed and the offer of Log's prompt to sync, so a UI test's never reach a later
-        // launch.
+        // launch, and the time the app last left, as on a new install.
         // A launch argument (`-appearance light`) still answers, from its own domain.
         if resetsStore {
-            for key in Look.keys + HealthSaving.keys {
+            for key in Look.keys + HealthSaving.keys + [LeftForeground.key] {
                 UserDefaults.standard.removeObject(forKey: key)
             }
         }

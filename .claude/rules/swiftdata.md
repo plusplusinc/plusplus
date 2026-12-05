@@ -45,7 +45,7 @@ autosave. An empty workout is deleted rather than stored, and every save marks t
 edited (`editedAt`), since a workout saves only when its name or rows changed. Opening a saved
 workout (`openWorkout`) marks it opened (`openedAt`), so an open is never taken for an edit. A
 workout's recency is the later of the two: `workoutsByRecency` sorts on it in Swift, a tie
-going by id, and launch opens that list's first.
+going by id.
 
 `WorkoutSession`, stored as `StoredWorkoutSession`, holds its workout's id, not a relationship, and
 the workout's name as it was, so renaming or deleting the workout leaves it. It has no status:
@@ -58,8 +58,8 @@ are, with a `position` for the order logged, (V11) its rest's start and change, 
 seconds +15 s added (`timeAdded`), and (V13) its rest's skip (`restSkippedAt`); `save(_ workoutSession:)` diffs them by id, as a workout's rows.
 Since V12 it keeps the count under way (`SetCount`).
 Discard and Log's Delete delete it, its sets with it. Launch's order is `Store.launch`'s doc
-comment: a workout session in progress, the week plan's workout up, the workout last opened or
-edited, the Workouts list after a finish. V20's `StoredWeekPlan` holds Routine's days, order, ordering, draw;
+comment: a workout session in progress, the week plan's workout up until done (unless back
+soon), the workout last opened or edited since the last finish, the Workouts list. V20's `StoredWeekPlan` holds Routine's days, order, ordering, draw;
 `WeekPlan` works out what is up.
 
 A row's `exerciseID` resolves through `ExerciseList`, the customized built-ins (V10) and V8's `StoredExercise`s; a row

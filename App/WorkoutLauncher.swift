@@ -63,24 +63,37 @@ struct WorkoutLauncher: View {
             // A binding, so a finish redraws only the haptics, not this whole view.
             .finishHaptics($finishBeats)
             // A way through the drawer that the app leaves mid-way lands where it was going,
-            // closed. Back at the front, Apple Health gets what it is owed, for saving turned
-            // on in the Health app or the system's settings meanwhile, and what is up in the week
-            // is drawn for today, as it is at midnight with the app open.
+            // closed, and the time it left is kept (`LeftForeground`). Back at the front, Apple
+            // Health gets what it is owed, for saving turned on in the Health app or the
+            // system's settings meanwhile, and after a long time away the app comes back on
+            // the workout the week plan has up; what is up in the week is drawn for today, as it
+            // is at midnight with the app open.
             // A ruler's value still held saves as the app starts to leave the front: it may not
             // come back. The notification arrives 10 to 20 ms before the scene phase changes
-            // (measured on iOS 27.2); both come about 0.3 s after Home is pressed.
+            // (measured on iOS 27.2); both come about 0.3 s after Home is pressed. The two
+            // handlers touch nothing in common, so neither order loses the save or the time.
             .onReceive(
                 NotificationCenter.default
                     .publisher(for: UIApplication.willResignActiveNotification),
             ) { _ in session.saveHeld() }
-            .onChange(of: scenePhase) { _, phase in
+            .onChange(of: scenePhase) { old, phase in
                 if phase != .active {
                     session.finishThroughDrawer()
+                    if old == .active {
+                        LeftForeground.record()
+                    }
                 } else {
                     session.catchUpHealth()
                     // A rest or count may have moved on while the app was away.
                     activity?.refresh()
-                    Task { await session.newDay(weightUnit: WeightUnit(region: locale)) }
+                    let away = LeftForeground.away() ?? 0
+                    Task {
+                        await session.cameBack(
+                            after: away,
+                            isEditingText: { UIResponder.isEditingText },
+                            weightUnit: WeightUnit(region: locale),
+                        )
+                    }
                 }
             }
             .onReceive(
@@ -183,7 +196,11 @@ struct WorkoutLauncher: View {
                 )
             }
             #endif
-            return try await store.launch(weightUnit: WeightUnit(region: locale), now: now())
+            return try await store.launch(
+                weightUnit: WeightUnit(region: locale),
+                now: now(),
+                away: LeftForeground.away(),
+            )
         } catch {
             Logger.app.error("Opening a new workout: the saved one didn't load: \(error)")
             return .newWorkout

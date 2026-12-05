@@ -28,17 +28,19 @@ public actor Store {
 
     /// What the app opens with (`Launch`). A workout session in progress opens with its workout,
     /// or, if that is gone, an empty one under its id and name; with more than one, as sync could
-    /// leave, the latest started. Otherwise the workout the week plan has up now, marked opened,
-    /// unless another workout was opened or edited since it became up
-    /// (`workoutUp(among:now:calendar:)`). Otherwise the workout last opened or edited, unless a
-    /// workout session finished after that, which opens the Workouts list; with no saved workout,
-    /// a new one. Every stored workout has been edited, since an untouched one is never saved and
-    /// a cleared one is deleted. A weight never saved reads as its exercise's default in
-    /// `weightUnit`.
+    /// leave, the latest started. Otherwise, unless the app was `away` less than `longAway`,
+    /// the workout the week plan has up now, until it is done, marked opened
+    /// (`workoutUp(among:now:calendar:)`); `away` nil, with no record of leaving, counts as
+    /// long. Otherwise the workout last opened or edited, so a short time away finds what was
+    /// open, unless a workout session finished after that, which opens the Workouts list; with
+    /// no saved workout, a new one. Every stored workout has been edited, since an untouched one
+    /// is never saved and a cleared one is deleted. A weight never saved reads as its
+    /// exercise's default in `weightUnit`.
     public func launch(
         weightUnit: WeightUnit,
         now: Date = .now,
         calendar: Calendar = .current,
+        away: TimeInterval? = nil,
     ) throws -> Launch {
         var inProgress = FetchDescriptor<StoredWorkoutSession>(
             predicate: #Predicate { $0.endedAt == nil },
@@ -56,7 +58,9 @@ public actor Store {
         // Picked here, as the list sorts, so launch opens the workout the list puts first.
         let workouts = try modelContext.fetch(FetchDescriptor<StoredWorkout>())
         guard let latest = workouts.min(by: Self.isMoreRecent(_:than:)) else { return .newWorkout }
-        if let up = try workoutUp(among: workouts, now: now, calendar: calendar) {
+        if away.map({ $0 >= Self.longAway }) ?? true,
+           let up = try workoutUp(among: workouts, now: now, calendar: calendar)
+        {
             return try .workout(Self.workout(
                 from: up,
                 exercises: exercises(),
