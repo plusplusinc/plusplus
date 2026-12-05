@@ -240,8 +240,7 @@ extension WorkoutScreen {
     /// until it is over. With no `target` worked out ahead, the list lands after. `endingRest`: the
     /// rest between exercises ends inside the fade, its set drawn as it
     /// was, so the rest is what fades out. The list scrolls to `target` with room under its end,
-    /// as the move with motion has: with none, the room held only the row left's landing, and
-    /// the scroll stopped at the old end, the next row resting 56 pt low under the row left.
+    /// as the move with motion does: a scroll with no room stops at the old end.
     func crossfadeOn(to next: PlannedSet?, scrollingTo target: CGFloat?, endingRest: Bool = false) {
         if target != nil {
             withTransaction(\.disablesAnimations, true) { makeRoomBelow() }
