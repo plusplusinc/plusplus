@@ -26,6 +26,12 @@ enum LaunchOptions {
         UserDefaults.standard.bool(forKey: "noUIKitAnimations")
     }
 
+    /// Draw the app as Reduce Motion has it, whatever the device's setting: XCTest has no way
+    /// to turn the setting on.
+    static var reducesMotion: Bool {
+        UserDefaults.standard.bool(forKey: "reduceMotion")
+    }
+
     /// `-seedRest <seconds>`: every rest after a set lasts this long, in place of the workout's,
     /// so the UI tests, launched with 0, log on with no rest between exercises. Read once, at
     /// launch, into `LiveWorkout.overrideRests(with:)`.
