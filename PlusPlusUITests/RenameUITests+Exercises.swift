@@ -196,7 +196,7 @@ extension RenameUITests {
                     .withOffset(CGVector(dx: 0, dy: 80)).tap()
                 XCTAssertTrue(
                     search.appears(within: 2),
-                    "The tap that ended the edit opened no picker",
+                    "The tap below the row that ended the edit opened no picker",
                 )
                 XCTAssertFalse(keyboard.exists, "The picker opened with the keyboard still up")
                 app.buttons["Close"].tap()
