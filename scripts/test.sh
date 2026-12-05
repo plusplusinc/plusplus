@@ -18,6 +18,13 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 MODE="${1:-fast}"
 ONLY=("${@:2}")
 
+# The last line says how the run went, as "tests ok" does: piped into `tail`, a run's exit status
+# is `tail`'s, and the times printed after a failure would otherwise be the last thing read.
+failed() {
+    echo "tests FAILED ($MODE), exit $1: see above"
+    exit "$1"
+}
+
 case "$MODE" in
     fast)
         if [ "${#ONLY[@]}" -gt 0 ]; then
@@ -29,7 +36,7 @@ case "$MODE" in
         swift test --package-path "$PACKAGE" --disable-xctest --quiet 2>&1 | tee "$log" ||
             status=$?
         xcresult package "$log"
-        [ "$status" -eq 0 ] || exit "$status"
+        [ "$status" -eq 0 ] || failed "$status"
         # The scripts' own tests: the night's steps and gates, the PR check's revert guard, the
         # models check, board.sh's readme, the agent records' tally, tidy's choice of unused
         # simulators, device.sh's arguments, the times' parsing, and the conversation extract's
@@ -44,7 +51,7 @@ case "$MODE" in
             python3 -I "$ROOT/scripts/device-test.py" >> "$RESULTS/scripts.log" 2>&1 &&
             python3 -I -m doctest "$ROOT/scripts/xcresult.py" >> "$RESULTS/scripts.log" 2>&1 &&
             python3 -I -m doctest "$ROOT/scripts/conversations.py" >> "$RESULTS/scripts.log" 2>&1 ||
-            { cat "$RESULTS/scripts.log"; echo "script tests failed" >&2; exit 1; }
+            { cat "$RESULTS/scripts.log"; echo "script tests failed" >&2; failed 1; }
         ;;
     sim)
         # zsh leaves an unquoted $VAR whole, so a list of filters can arrive as one argument
@@ -79,7 +86,7 @@ case "$MODE" in
         # The summary also fails a run that executed no tests; xcodebuild's own failure wins.
         if ! xcresult tests "$RESULTS/test.xcresult" && [ "$status" -eq 0 ]; then status=1; fi
         xcresult times "$RESULTS/test.xcresult"
-        [ "$status" -eq 0 ] || exit "$status"
+        [ "$status" -eq 0 ] || failed "$status"
         ;;
     *)
         echo "usage: scripts/test.sh [fast|sim] [only-testing-identifier...]" >&2

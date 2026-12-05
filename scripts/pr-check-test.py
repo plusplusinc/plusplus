@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """`scripts/pr-check.sh reverts` against branches built in a temporary repository, its `body`
-check, and the no-code list's coverage of scripts/: no network.
+check, what `wait` says of a run that never started (over a stand-in `gh`), and the no-code
+list's coverage of scripts/: no network.
 
     python3 scripts/pr-check-test.py
 
@@ -9,6 +10,7 @@ of Swift and a snapshot), and the branch squashed with `git reset --soft` onto t
 its stale copies undo that commit.
 """
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -233,6 +235,51 @@ class Body(unittest.TestCase):
         self.assertEqual(self.check(dependabot, author="dependabot[bot]").returncode, 0)
         for author in ("dependabot", "renovate[bot]", ""):
             self.assertNotEqual(self.check(dependabot, author=author).returncode, 0, author)
+
+
+class NotStarted(unittest.TestCase):
+    """`scripts/pr-check.sh wait` on a commit Xcode Cloud never ran on names an earlier commit's
+    failed run, which GitHub's list of the newest commit's checks does not show."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        # A stand-in `gh api <path> --jq <filter>`: prints the file named for the path, if any.
+        gh = self.folder / "gh"
+        gh.write_text('#!/bin/bash\nfile="$(dirname "$0")/$(echo "$2" | tr / _)"\n'
+                      '[ -f "$file" ] && cat "$file"\nexit 0\n')
+        gh.chmod(0o755)
+
+    def answer(self, path, text):
+        (self.folder / path.replace("/", "_")).write_text(text + "\n")
+
+    def wait(self):
+        env = {**os.environ, "PATH": f"{self.folder}:{os.environ['PATH']}", "GITHUB_REPOSITORY": "o/r",
+               "PR_CHECK_START_MINUTES": "0", "PR_CHECK_POLL_SECONDS": "0"}
+        env.pop("GITHUB_ACTIONS", None)
+        return subprocess.run(["bash", str(CHECK), "wait", "merge000"], cwd=CHECK.parent, env=env,
+                              capture_output=True, text=True)
+
+    def test_an_earlier_commits_failed_run_is_named(self):
+        # An update from main and an empty commit, neither with a run, over a commit whose run failed.
+        self.answer("repos/o/r/commits/merge000", "empty000")
+        self.answer("repos/o/r/commits/empty000", "failed00")
+        self.answer("repos/o/r/commits/failed00/status", "failure\x1fBuild failed\x1fhttps://example.com/713")
+        result = self.wait()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("has not started on merge000", result.stderr)
+        self.assertIn("last run on this branch, on failed00, failed", result.stderr)
+        self.assertIn("https://example.com/713", result.stderr)
+
+    def test_an_earlier_run_that_passed_or_no_run_adds_nothing(self):
+        self.answer("repos/o/r/commits/merge000", "passed00")
+        self.answer("repos/o/r/commits/passed00/status", "success\x1f\x1fhttps://example.com/712")
+        for _ in range(2):
+            result = self.wait()
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("has not started on merge000", result.stderr)
+            self.assertNotIn("last run", result.stderr)
+            (self.folder / "repos_o_r_commits_merge000").unlink(missing_ok=True)
 
 
 class NoCodeList(unittest.TestCase):
