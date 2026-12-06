@@ -26,9 +26,13 @@ struct FocusCaptionFitTests {
         )
     }
 
-    private static func size(_ view: some View, width: CGFloat = .infinity) -> CGSize {
+    private static func size(
+        _ view: some View,
+        width: CGFloat = .infinity,
+        category: UIContentSizeCategory = .large,
+    ) -> CGSize {
         let host = UIHostingController(rootView: view)
-        host.traitOverrides.preferredContentSizeCategory = .large
+        host.traitOverrides.preferredContentSizeCategory = category
         return host.sizeThatFits(in: CGSize(width: width, height: .infinity))
     }
 
@@ -54,6 +58,38 @@ struct FocusCaptionFitTests {
                 isResting: isDone,
             )
             #expect(Self.size(caption, width: width).height == lineHeight, "done \(isDone)")
+        }
+    }
+
+    @Test("At AX5, done's own line is then rest's first, not a blank line over it")
+    func largestSize() {
+        let ax5 = UIContentSizeCategory.accessibilityExtraExtraExtraLarge
+        let current = Self.focus(word: "Set", isDone: false)
+        // As narrow as the lead without "done", so "done" needs a line of its own.
+        let width = ceil(Self.size(
+            ProgressLine(focus: current, keepsDoneRoom: false),
+            category: ax5,
+        ).width)
+        let lead = Self.size(
+            ProgressLine(focus: current, keepsDoneRoom: false),
+            width: width,
+            category: ax5,
+        )
+        let withDone = Self.size(ProgressLine(focus: current), width: width, category: ax5)
+        #expect(withDone.height > lead.height)
+        let end = Self.size(
+            Text(AttributedString.monoNumbers("then rest 0:05", font: .ppCurrentProgress))
+                .font(.ppCurrentProgress),
+            width: width,
+            category: ax5,
+        )
+        for isDone in [false, true] {
+            let caption = FocusCaption(
+                focus: Self.focus(word: "Set", isDone: isDone),
+                isResting: isDone,
+            )
+            let height = Self.size(caption, width: width, category: ax5).height
+            #expect(height == lead.height + end.height, "done \(isDone)")
         }
     }
 
