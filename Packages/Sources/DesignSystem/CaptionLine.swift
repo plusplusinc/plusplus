@@ -87,12 +87,18 @@ struct CaptionLine: Layout {
 }
 
 /// The current exercise's caption line as `RowLabel` draws it: "Set 1 of 3" (`ProgressLine`), and
-/// at its end "then rest 1:00" (`CaptionEndWords`), fitted by the lead without "done".
+/// at its end "then rest 1:00" (`CaptionEndWords`), fitted by the lead without "done". While a
+/// list crossfades by identity, the caption as the screen has it now (`CaptionInPlace`) in place
+/// of its own.
 struct FocusCaption: View {
     let focus: RowFocus
     let isResting: Bool
 
+    @Environment(\.captionInPlace) private var captionInPlace
+
     var body: some View {
+        let focus = captionInPlace?.focus ?? focus
+        let isResting = captionInPlace?.isResting ?? isResting
         CaptionLine(spacing: Spacing.md) {
             ProgressLine(focus: focus)
             ProgressLine(focus: focus, keepsDoneRoom: false)
@@ -104,9 +110,10 @@ struct FocusCaption: View {
 }
 
 /// The current exercise's caption line as the screen has it now, which a list crossfading by
-/// identity draws in its copy going out too (`RowLabel`): with Reduce Motion, a rest's start and
-/// end crossfade the whole list, and the line changes in place in it, rather than the old words,
-/// "· Left", fading out over the new, "done".
+/// identity draws in its copy going out too (`FocusCaption`): with Reduce Motion, a rest's start
+/// and end crossfade the whole list, and the line changes in place in it, rather than the old
+/// words, "· Left", fading out over the new, "done". Only the line: the rest of the copy going
+/// out, VoiceOver's label included, keeps what it had as it fades.
 public struct CaptionInPlace: Equatable {
     var focus: RowFocus
     var isResting: Bool

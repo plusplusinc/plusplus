@@ -36,10 +36,16 @@ struct FocusCaptionFitTests {
         return host.sizeThatFits(in: CGSize(width: width, height: .infinity))
     }
 
+    /// The end words as `CaptionEndWords` draws them.
+    private static var endWords: some View {
+        Text(AttributedString.monoNumbers("then rest 0:05", font: .ppCurrentProgress))
+            .font(.ppCurrentProgress)
+    }
+
     /// The narrowest width "then rest 0:05" fits beside the lead at, as it fit before "done".
     private static func tightWidth(_ focus: RowFocus) -> CGFloat {
         let lead = size(ProgressLine(focus: focus, keepsDoneRoom: false)).width
-        let end = size(Text(verbatim: "then rest 0:05").font(.ppCurrentProgress)).width
+        let end = size(endWords).width
         return ceil(lead + Spacing.md + end) + 1
     }
 
@@ -65,24 +71,13 @@ struct FocusCaptionFitTests {
     func largestSize() {
         let ax5 = UIContentSizeCategory.accessibilityExtraExtraExtraLarge
         let current = Self.focus(word: "Set", isDone: false)
+        let bare = ProgressLine(focus: current, keepsDoneRoom: false)
         // As narrow as the lead without "done", so "done" needs a line of its own.
-        let width = ceil(Self.size(
-            ProgressLine(focus: current, keepsDoneRoom: false),
-            category: ax5,
-        ).width)
-        let lead = Self.size(
-            ProgressLine(focus: current, keepsDoneRoom: false),
-            width: width,
-            category: ax5,
-        )
+        let width = ceil(Self.size(bare, category: ax5).width)
+        let lead = Self.size(bare, width: width, category: ax5)
         let withDone = Self.size(ProgressLine(focus: current), width: width, category: ax5)
         #expect(withDone.height > lead.height)
-        let end = Self.size(
-            Text(AttributedString.monoNumbers("then rest 0:05", font: .ppCurrentProgress))
-                .font(.ppCurrentProgress),
-            width: width,
-            category: ax5,
-        )
+        let end = Self.size(Self.endWords, width: width, category: ax5)
         for isDone in [false, true] {
             let caption = FocusCaption(
                 focus: Self.focus(word: "Set", isDone: isDone),

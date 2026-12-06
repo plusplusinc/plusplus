@@ -42,7 +42,6 @@ public struct RowLabel: View {
     @State private var grownHeight: CGFloat = 0
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.captionInPlace) private var captionInPlace
     @Environment(\.restingLabelFloor) private var restingLabelFloor
     @Environment(\.exerciseMoveWay) private var exerciseMoveWay
 
@@ -182,10 +181,7 @@ public struct RowLabel: View {
                     if let bars {
                         SetSegments(progress: bars, isOnSet: setRest?.isOnSet ?? true)
                     }
-                    FocusCaption(
-                        focus: captionInPlace?.focus ?? focus,
-                        isResting: captionInPlace?.isResting ?? (setRest?.isResting == true),
-                    )
+                    FocusCaption(focus: focus, isResting: setRest?.isResting == true)
                 }
                 .padding(.top, Spacing.sm)
                 .part(.progress)

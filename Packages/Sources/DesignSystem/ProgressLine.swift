@@ -79,7 +79,6 @@ struct ProgressLine: View {
     var keepsDoneRoom = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let words = ProgressWords(focus)
@@ -94,9 +93,7 @@ struct ProgressLine: View {
                 }
                 // The side laid out while hidden too, so the line keeps its room through a rest.
                 ZStack(alignment: .topLeading) {
-                    if keepsDoneRoom {
-                        word("\(noBreakSpace)done").fading(showsDone, on: doneFade)
-                    }
+                    done(showsDone, after: noBreakSpace)
                     SideWord(side: side)
                         // Within a set, Left fades to Right; a side changed as it hides, the
                         // next set's taking the place of the one just done, changes at once.
@@ -115,19 +112,24 @@ struct ProgressLine: View {
             // line's end words, faded while it shows, share (`CaptionLine`).
             FlowLayout(spacing: 0) {
                 placeWords(words, spaceAfter: true)
-                if keepsDoneRoom {
-                    word("done").fading(showsDone, on: doneFade)
-                }
+                done(showsDone)
             }
         }
     }
 
-    /// "done" in and out. Where it shares its place with a side, or, at the accessibility sizes,
-    /// with the line's end words under the set, it goes as quickly as they do, and comes in once
-    /// they have gone, so the two are never seen over each other.
+    /// "done", after `space`, kept laid out while `keepsDoneRoom`.
+    @ViewBuilder
+    private func done(_ isShown: Bool, after space: String = "") -> some View {
+        if keepsDoneRoom {
+            word("\(space)done").fading(isShown, on: doneFade)
+        }
+    }
+
+    /// "done" in and out. It shares its place with a side, or with the line's end words where it
+    /// sits under them (`CaptionLine`), so it goes as quickly as they do, and comes in once they
+    /// have gone: the two are never seen over each other.
     private var doneFade: Animation? {
         guard !reduceMotion else { return nil }
-        guard focus.side != nil || dynamicTypeSize.isAccessibilitySize else { return Fade.in }
         return focus.place.isDone ? Fade.inAfterOut : Fade.out
     }
 
