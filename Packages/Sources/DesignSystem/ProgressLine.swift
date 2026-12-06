@@ -71,12 +71,12 @@ struct ProgressWords: Equatable {
 /// set-back does, every part changes at once. With Reduce Motion the number changes in place and
 /// "done" shows or goes at once. The words wrap between words, as at the accessibility sizes,
 /// "done" with them; a side, or "done" in its place, goes beside the set where it fits, else
-/// under it (`FigureLayout`). With no side, at the accessibility sizes "done" keeps no room: it
-/// shows only on a rest, where the end words, faded, hold the line it may take under "of 3".
+/// under it (`FigureLayout`).
 struct ProgressLine: View {
     let focus: RowFocus
     /// Whether "done" keeps its room; without it, the line as it reads while a set is current,
-    /// the width `CaptionLine` fits its end words by (`besideEnds()`).
+    /// the width `CaptionLine` fits its end words by (`besideEnds()`), and the line of a set with
+    /// nothing after it, which "done" never follows (`FocusCaption`).
     var keepsDoneRoom = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -95,7 +95,7 @@ struct ProgressLine: View {
                 }
                 // The side laid out while hidden too, so the line keeps its room through a rest.
                 ZStack(alignment: .topLeading) {
-                    done(showsDone, after: noBreakSpace)
+                    done(showsDone, after: noBreakSpace, on: sharedDoneFade)
                     SideWord(side: side)
                         // Within a set, Left fades to Right; a side changed as it hides, the
                         // next set's taking the place of the one just done, changes at once.
@@ -108,40 +108,27 @@ struct ProgressLine: View {
                         .fading(showsSide, on: reduceMotion || !showsSide ? nil : Fade.inAfterOut)
                 }
             }
-        } else if dynamicTypeSize.isAccessibilitySize {
-            // "done" one more word, laid out only while it shows: it shares the second line with
-            // "of 3" where it fits, else takes the line under it, which the caption line's end
-            // words, faded while it shows, share (`CaptionLine`); kept laid out, its line stayed
-            // blank under "of 3" where no end words follow.
-            FlowLayout(spacing: 0) {
-                placeWords(words, spaceAfter: true)
-                if keepsDoneRoom {
-                    ZStack {
-                        if showsDone {
-                            word("done").transition(.opacity)
-                        }
-                    }
-                    .transaction(value: showsDone) {
-                        if $0.animation != nil {
-                            $0.animation = sharedDoneFade
-                        }
-                    }
-                }
-            }
         } else {
-            // "done" one more word, kept laid out.
+            // "done" one more word, kept laid out: at the accessibility sizes it shares the
+            // second line with "of 3" where it fits, else has the line under it, which the caption
+            // line's end words, faded while it shows, share (`CaptionLine`).
+            let sharesPlace = dynamicTypeSize.isAccessibilitySize
             FlowLayout(spacing: 0) {
                 placeWords(words, spaceAfter: true)
-                done(showsDone)
+                done(showsDone, on: sharesPlace ? sharedDoneFade : plainFade)
             }
         }
     }
 
-    /// "done", after `space`, kept laid out while `keepsDoneRoom`.
+    /// "done", after `space`, kept laid out while `keepsDoneRoom`, fading on `animation`.
     @ViewBuilder
-    private func done(_ isShown: Bool, after space: String = "") -> some View {
+    private func done(
+        _ isShown: Bool,
+        after space: String = "",
+        on animation: Animation?,
+    ) -> some View {
         if keepsDoneRoom {
-            word("\(space)done").fading(isShown, on: focus.side == nil ? plainFade : sharedDoneFade)
+            word("\(space)done").fading(isShown, on: animation)
         }
     }
 

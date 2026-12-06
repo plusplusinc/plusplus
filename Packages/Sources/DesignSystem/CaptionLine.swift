@@ -54,7 +54,7 @@ struct CaptionLine: Layout {
         // The lead keeps clear of the widest end beside it, bar its hang; with none beside it,
         // the whole line. Either way it is as tall as at the whole line's width, so an end under
         // it goes there.
-        let leadOffer = endSizes.map(\.width).filter { $0 > 0 && fits($0) }.max()
+        let leadOffer = endSizes.map(\.width).filter(fits).max()
             .map { ProposedViewSize(width: min(width - spacing - $0 + hang, width), height: nil) }
             ?? full
         let leadHeight = lead.sizeThatFits(leadOffer).height
@@ -69,10 +69,7 @@ struct CaptionLine: Layout {
             if subview[BesideEnds.self] {
                 placed.append((.zero, leadOffer))
             } else if let (end, size) = endFrames.next() {
-                if size.width == 0 {
-                    // No words, as with no rest after the set: nothing to make room for.
-                    placed.append((.zero, .zero))
-                } else if fits(size.width) {
+                if fits(size.width) {
                     placed.append((CGPoint(x: width - size.width, y: 0), .unspecified))
                     height = max(height, size.height)
                 } else {
@@ -103,7 +100,8 @@ struct FocusCaption: View {
         let focus = captionInPlace?.focus ?? focus
         let isResting = captionInPlace?.isResting ?? isResting
         CaptionLine(spacing: Spacing.md) {
-            ProgressLine(focus: focus)
+            // "done" follows only a set with a rest after it, which the end words say.
+            ProgressLine(focus: focus, keepsDoneRoom: focus.after != nil || focus.place.isDone)
             ProgressLine(focus: focus, keepsDoneRoom: false)
                 .hidden()
                 .besideEnds()
@@ -155,11 +153,14 @@ struct CaptionEndWords: View {
         ForEach(focus.afterRoom, id: \.self) { words in
             text(words).hidden()
         }
-        text(focus.after ?? "")
-            .opacity(focus.showsAfter ? 1 : 0)
-            .modifier(SetRoomGoing(isResting: isResting))
-            .id(focus.after)
-            .transition(Self.change)
+        // None with nothing after the set, so no empty line sits under the lead.
+        focus.after.map { after in
+            text(after)
+                .opacity(focus.showsAfter ? 1 : 0)
+                .modifier(SetRoomGoing(isResting: isResting))
+                .id(after)
+                .transition(Self.change)
+        }
     }
 
     private func text(_ words: String) -> some View {
