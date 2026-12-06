@@ -26,13 +26,14 @@ struct FocusCaptionFitTests {
         )
     }
 
+    /// `view`'s size at `width` and text size `type`, set in the environment: a trait override on a
+    /// host outside a window leaves the text at the default size.
     private static func size(
         _ view: some View,
         width: CGFloat = .infinity,
-        category: UIContentSizeCategory = .large,
+        type: DynamicTypeSize = .large,
     ) -> CGSize {
-        let host = UIHostingController(rootView: view)
-        host.traitOverrides.preferredContentSizeCategory = category
+        let host = UIHostingController(rootView: view.environment(\.dynamicTypeSize, type))
         return host.sizeThatFits(in: CGSize(width: width, height: .infinity))
     }
 
@@ -67,25 +68,31 @@ struct FocusCaptionFitTests {
         }
     }
 
-    @Test("At AX5, done's own line is then rest's first, not a blank line over it")
+    @Test("At AX5, done's own line is then rest's first, and no blank line is kept for it")
     func largestSize() {
-        let ax5 = UIContentSizeCategory.accessibilityExtraExtraExtraLarge
         let current = Self.focus(word: "Set", isDone: false)
         let bare = ProgressLine(focus: current, keepsDoneRoom: false)
         // As narrow as the lead without "done", so "done" needs a line of its own.
-        let width = ceil(Self.size(bare, category: ax5).width)
-        let lead = Self.size(bare, width: width, category: ax5)
-        let withDone = Self.size(ProgressLine(focus: current), width: width, category: ax5)
+        let width = ceil(Self.size(bare, type: .accessibility5).width)
+        let lead = Self.size(bare, width: width, type: .accessibility5)
+        let resting = Self.focus(word: "Set", isDone: true)
+        let withDone = Self.size(ProgressLine(focus: resting), width: width, type: .accessibility5)
         #expect(withDone.height > lead.height)
-        let end = Self.size(Self.endWords, width: width, category: ax5)
+        let end = Self.size(Self.endWords, width: width, type: .accessibility5)
+        #expect(end.height > 0)
         for isDone in [false, true] {
             let caption = FocusCaption(
                 focus: Self.focus(word: "Set", isDone: isDone),
                 isResting: isDone,
             )
-            let height = Self.size(caption, width: width, category: ax5).height
+            let height = Self.size(caption, width: width, type: .accessibility5).height
             #expect(height == lead.height + end.height, "done \(isDone)")
         }
+        // With no rest after the set, nothing follows "of 3": the line is the lead alone.
+        var noRest = current
+        noRest.after = nil
+        let caption = FocusCaption(focus: noRest, isResting: false)
+        #expect(Self.size(caption, width: width, type: .accessibility5).height == lead.height)
     }
 
     @Test("Set 1 of 3 · Right: one line beside then rest, as before done")

@@ -54,7 +54,7 @@ struct CaptionLine: Layout {
         // The lead keeps clear of the widest end beside it, bar its hang; with none beside it,
         // the whole line. Either way it is as tall as at the whole line's width, so an end under
         // it goes there.
-        let leadOffer = endSizes.map(\.width).filter(fits).max()
+        let leadOffer = endSizes.map(\.width).filter { $0 > 0 && fits($0) }.max()
             .map { ProposedViewSize(width: min(width - spacing - $0 + hang, width), height: nil) }
             ?? full
         let leadHeight = lead.sizeThatFits(leadOffer).height
@@ -69,7 +69,10 @@ struct CaptionLine: Layout {
             if subview[BesideEnds.self] {
                 placed.append((.zero, leadOffer))
             } else if let (end, size) = endFrames.next() {
-                if fits(size.width) {
+                if size.width == 0 {
+                    // No words, as with no rest after the set: nothing to make room for.
+                    placed.append((.zero, .zero))
+                } else if fits(size.width) {
                     placed.append((CGPoint(x: width - size.width, y: 0), .unspecified))
                     height = max(height, size.height)
                 } else {
