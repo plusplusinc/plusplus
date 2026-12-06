@@ -75,25 +75,27 @@ struct ProgressWords: Equatable {
 struct ProgressLine: View {
     let focus: RowFocus
     /// Whether "done" keeps its room; without it, the line as it reads while a set is current,
-    /// the width `CaptionLine` fits its end words by (`besideEnds()`).
+    /// the width `CaptionLine` fits its end words by (`besideEnds()`), and the line of a set with
+    /// nothing after it, which "done" never follows (`FocusCaption`).
     var keepsDoneRoom = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let words = ProgressWords(focus)
         let showsDone = words.end == .done
-        let done = keepsDoneRoom
-            ? word("done").fading(showsDone, on: doneFade) : nil
         if let side = focus.side {
             let showsSide = !showsDone
             FigureLayout(spacing: 0) {
+                // The space before the side is the side's, so under the set, at the
+                // accessibility sizes, "· Left" and "done" start a space in from "of 3".
                 FlowLayout(spacing: 0) {
-                    placeWords(words)
+                    placeWords(words, spaceAfter: false)
                 }
                 // The side laid out while hidden too, so the line keeps its room through a rest.
                 ZStack(alignment: .topLeading) {
-                    done
+                    done(showsDone, after: noBreakSpace, on: sharedDoneFade)
                     SideWord(side: side)
                         // Within a set, Left fades to Right; a side changed as it hides, the
                         // next set's taking the place of the one just done, changes at once.
@@ -108,27 +110,46 @@ struct ProgressLine: View {
             }
         } else {
             // "done" one more word, kept laid out: at the accessibility sizes it shares the
-            // second line with "of 3" where it fits, else has the line under it.
+            // second line with "of 3" where it fits, else has the line under it, which the caption
+            // line's end words, faded while it shows, share (`CaptionLine`).
+            let sharesPlace = dynamicTypeSize.isAccessibilitySize
             FlowLayout(spacing: 0) {
-                placeWords(words)
-                done
+                placeWords(words, spaceAfter: true)
+                done(showsDone, on: sharesPlace ? sharedDoneFade : plainFade)
             }
         }
     }
 
-    /// "done" in and out; where it shares its place with a side, it goes as quickly as the side
-    /// does, and comes in once the side has gone, so the two are never seen over each other.
-    private var doneFade: Animation? {
+    /// "done", after `space`, kept laid out while `keepsDoneRoom`, fading on `animation`.
+    @ViewBuilder
+    private func done(
+        _ isShown: Bool,
+        after space: String = "",
+        on animation: Animation?,
+    ) -> some View {
+        if keepsDoneRoom {
+            word("\(space)done").fading(isShown, on: animation)
+        }
+    }
+
+    /// "done" in and out beside "of 3", where nothing else takes its place.
+    private var plainFade: Animation? {
+        reduceMotion ? nil : Fade.in
+    }
+
+    /// "done" in and out where it shares its place, with a side, or at the accessibility sizes
+    /// with the line's end words under the set (`CaptionLine`): it goes as quickly as they do, and
+    /// comes in once they have gone, so the two are never seen over each other.
+    private var sharedDoneFade: Animation? {
         guard !reduceMotion else { return nil }
-        guard focus.side != nil else { return Fade.in }
         return focus.place.isDone ? Fade.inAfterOut : Fade.out
     }
 
-    /// "Set 1 of 3 ", a word to a part, each with the space after it, so each is its own part of
-    /// the flow it is put in. The number's digits are of one width, so "of 3" holds still as it
-    /// rolls.
+    /// "Set 1 of 3", a word to a part, each with the space after it but the last, unless
+    /// `spaceAfter`, so each is its own part of the flow it is put in. The number's digits are of
+    /// one width, so "of 3" holds still as it rolls.
     @ViewBuilder
-    private func placeWords(_ words: ProgressWords) -> some View {
+    private func placeWords(_ words: ProgressWords, spaceAfter: Bool) -> some View {
         word("\(words.word) ")
         word("\(words.number) ")
             .monospacedDigit()
@@ -139,7 +160,7 @@ struct ProgressLine: View {
                 reduceMotion: reduceMotion,
             )
         word("of ")
-        word("\(words.total) ")
+        word(spaceAfter ? "\(words.total) " : words.total)
     }
 
     private func word(_ text: String) -> some View {
@@ -182,7 +203,7 @@ private struct SideWord: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(verbatim: "·\(noBreakSpace)")
+            Text(verbatim: "\(noBreakSpace)·\(noBreakSpace)")
                 .foregroundStyle(.pp(.textSecondary))
             ZStack(alignment: .topLeading) {
                 Text(verbatim: side)

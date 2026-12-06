@@ -9,7 +9,9 @@ import SwiftUI
 /// A hidden subview marked `besideEnds()` is the lead as it reads while an end shows, "Round 1
 /// of 3" without the "done" that shows only while the ends are faded: the ends fit by its width,
 /// and the lead's room past it may sit under them, so "done" kept laid out never pushes "then
-/// rest 0:05" under the line, nor moves it as it comes and goes.
+/// rest 0:05" under the line, nor moves it as it comes and goes. Ends under the lead go under it
+/// as it reads beside them, so at the accessibility sizes "done"'s own line is the first line of
+/// "then rest 0:05", not a blank line over it.
 struct CaptionLine: Layout {
     var spacing: CGFloat
 
@@ -56,6 +58,10 @@ struct CaptionLine: Layout {
             .map { ProposedViewSize(width: min(width - spacing - $0 + hang, width), height: nil) }
             ?? full
         let leadHeight = lead.sizeThatFits(leadOffer).height
+        // An end under the lead goes under the lead as it reads beside the ends: the rows the
+        // lead needs only while they are faded, "done" on a line of its own at the accessibility
+        // sizes, sit under the ends, which never show with it.
+        let endsTop = besideEnds?.sizeThatFits(leadOffer).height ?? leadHeight
         var placed = [(CGPoint.zero, leadOffer)]
         var height = leadHeight
         var endFrames = zip(ends, endSizes).makeIterator()
@@ -67,8 +73,8 @@ struct CaptionLine: Layout {
                     placed.append((CGPoint(x: width - size.width, y: 0), .unspecified))
                     height = max(height, size.height)
                 } else {
-                    placed.append((CGPoint(x: 0, y: leadHeight), full))
-                    height = max(height, leadHeight + end.sizeThatFits(full).height)
+                    placed.append((CGPoint(x: 0, y: endsTop), full))
+                    height = max(height, endsTop + end.sizeThatFits(full).height)
                 }
             }
         }
@@ -81,20 +87,47 @@ struct CaptionLine: Layout {
 }
 
 /// The current exercise's caption line as `RowLabel` draws it: "Set 1 of 3" (`ProgressLine`), and
-/// at its end "then rest 1:00" (`CaptionEndWords`), fitted by the lead without "done".
+/// at its end "then rest 1:00" (`CaptionEndWords`), fitted by the lead without "done". While a
+/// list crossfades by identity, the caption as the screen has it now (`CaptionInPlace`) in place
+/// of its own.
 struct FocusCaption: View {
     let focus: RowFocus
     let isResting: Bool
 
+    @Environment(\.captionInPlace) private var captionInPlace
+
     var body: some View {
+        let focus = captionInPlace?.focus ?? focus
+        let isResting = captionInPlace?.isResting ?? isResting
         CaptionLine(spacing: Spacing.md) {
-            ProgressLine(focus: focus)
+            // "done" follows only a set with a rest after it, which the end words say.
+            ProgressLine(focus: focus, keepsDoneRoom: focus.after != nil || focus.place.isDone)
             ProgressLine(focus: focus, keepsDoneRoom: false)
                 .hidden()
                 .besideEnds()
             CaptionEndWords(focus: focus, isResting: isResting)
         }
     }
+}
+
+/// The current exercise's caption line as the screen has it now, which a list crossfading by
+/// identity draws in its copy going out too (`FocusCaption`): with Reduce Motion, a rest's start
+/// and end crossfade the whole list, and the line changes in place in it, rather than the old
+/// words, "· Left", fading out over the new, "done". Only the line: the rest of the copy going
+/// out, VoiceOver's label included, keeps what it had as it fades.
+public struct CaptionInPlace: Equatable {
+    var focus: RowFocus
+    var isResting: Bool
+
+    public init(focus: RowFocus, setRest: SetRest?) {
+        self.focus = focus
+        isResting = setRest?.isResting == true
+    }
+}
+
+extension EnvironmentValues {
+    /// Set while a list crossfades between two states of one current exercise.
+    @Entry public var captionInPlace: CaptionInPlace?
 }
 
 extension View {
@@ -120,11 +153,14 @@ struct CaptionEndWords: View {
         ForEach(focus.afterRoom, id: \.self) { words in
             text(words).hidden()
         }
-        text(focus.after ?? "")
-            .opacity(focus.showsAfter ? 1 : 0)
-            .modifier(SetRoomGoing(isResting: isResting))
-            .id(focus.after)
-            .transition(Self.change)
+        // None with nothing after the set, so no empty line sits under the lead.
+        focus.after.map { after in
+            text(after)
+                .opacity(focus.showsAfter ? 1 : 0)
+                .modifier(SetRoomGoing(isResting: isResting))
+                .id(after)
+                .transition(Self.change)
+        }
     }
 
     private func text(_ words: String) -> some View {

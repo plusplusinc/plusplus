@@ -222,6 +222,7 @@ struct WorkoutScreen: View {
             growing: growingID(in: shown, current: currentID),
         )
         let underBar = underBarCut
+        let captionInPlace = captionInPlace(in: shown, current: currentID, rows: rows)
         return ScrollView {
             // One over the other, as a crossfade has them: in the scroll view's own stack, the
             // list coming in and the one going stood one after the other.
@@ -303,6 +304,8 @@ struct WorkoutScreen: View {
                 .id(listChanges)
                 .transition(.opacity)
             }
+            // Outside the list's identity, so the copy going out reads it too.
+            .environment(\.captionInPlace, captionInPlace)
         }
         .scrollPosition($scrollPosition)
         .railAutoscroll($scrollPosition)
