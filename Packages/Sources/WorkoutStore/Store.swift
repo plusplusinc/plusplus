@@ -80,17 +80,18 @@ public actor Store {
     /// Saves the workout session as it is now, every field. Once it has ended, its workout, if
     /// cleared to nothing while it ran, goes in the same save.
     public func save(_ workoutSession: WorkoutSession) throws {
-        let target = try storedWorkoutSession(id: workoutSession.id) ?? {
-            let new = StoredWorkoutSession(id: workoutSession.id)
-            modelContext.insert(new)
-            return new
-        }()
-        target.write(workoutSession)
-        writeSets(workoutSession.sets, of: target)
-        if !workoutSession.isInProgress {
-            try deleteIfCleared(workoutID: workoutSession.workoutID)
+        try saveOrRollback {
+            let target = try storedWorkoutSession(id: workoutSession.id) ?? {
+                let new = StoredWorkoutSession(id: workoutSession.id)
+                modelContext.insert(new)
+                return new
+            }()
+            target.write(workoutSession)
+            writeSets(workoutSession.sets, of: target)
+            if !workoutSession.isInProgress {
+                try deleteIfCleared(workoutID: workoutSession.workoutID)
+            }
         }
-        try modelContext.save()
     }
 
     /// Diffs the workout session's stored sets against `sets` by id: a set gone is deleted, a
@@ -126,33 +127,33 @@ public actor Store {
     }
 
     /// Deletes the workout session, keeping nothing of it, its sets with it, and its workout if
-    /// cleared to nothing while it ran, in one save; nothing if there is none. A discard that
-    /// doesn't save is undone, all of it (`saveOrRollback()`).
+    /// cleared to nothing while it ran, in one save; nothing if there is none.
     public func discardWorkoutSession(_ id: WorkoutSession.ID) throws {
         guard let stored = try storedWorkoutSession(id: id) else { return }
-        if let workoutID = stored.workoutID {
-            try deleteIfCleared(workoutID: workoutID)
+        try saveOrRollback {
+            if let workoutID = stored.workoutID {
+                try deleteIfCleared(workoutID: workoutID)
+            }
+            modelContext.delete(stored)
         }
-        modelContext.delete(stored)
-        try saveOrRollback()
     }
 
     /// Deletes a finished workout session and its sets; nothing if there is none, or if it is still
     /// in progress, which only Discard ends without keeping. Its workout stays, as it holds no
-    /// link to it. A delete that doesn't save is undone (`saveOrRollback()`). Its removal from
-    /// Apple Health is `AppSession.deleteWorkoutSession(_:)`'s, the one caller.
+    /// link to it. Its removal from Apple Health is `AppSession.deleteWorkoutSession(_:)`'s, the
+    /// one caller.
     public func deleteWorkoutSession(_ id: WorkoutSession.ID) throws {
         guard let stored = try storedWorkoutSession(id: id), stored.endedAt != nil else { return }
-        modelContext.delete(stored)
-        try saveOrRollback()
+        try saveOrRollback { modelContext.delete(stored) }
     }
 
-    /// Saves the context, or, when the save fails, undoes every change since the last save and
-    /// rethrows: reads still return what a delete would have deleted, and no later save of
-    /// something else lands it unasked. Called by `deleteWorkout`, `discardWorkoutSession`,
-    /// `deleteWorkoutSession`, and `deleteExercise`; the store's other writes save plainly.
-    func saveOrRollback() throws {
+    /// Makes `changes` and saves them, or, when either throws, undoes every change since the last
+    /// save and rethrows: reads still return what was stored before, and no later save of
+    /// something else lands the write unasked. Every write in the store goes through this, so none
+    /// is ever left pending, and a rollback drops only the write that failed.
+    func saveOrRollback(_ changes: () throws -> Void) throws {
         do {
+            try changes()
             try modelContext.save()
         } catch {
             modelContext.rollback()
@@ -173,12 +174,13 @@ public actor Store {
 
     /// Deletes the workout and its rows, and takes it out of the week plan's order; nothing if
     /// there is none. Its workout sessions hold its id and name, not a relationship, so they stay
-    /// stored. A delete that doesn't save is undone (`saveOrRollback()`).
+    /// stored.
     public func deleteWorkout(_ id: Workout.ID) throws {
         guard let workout = try stored(id: id) else { return }
-        try dropFromWeekPlan(id)
-        modelContext.delete(workout)
-        try saveOrRollback()
+        try saveOrRollback {
+            try dropFromWeekPlan(id)
+            modelContext.delete(workout)
+        }
     }
 
     /// Marks the workout opened at `now` and returns it, or nil, storing nothing, if there is
@@ -190,8 +192,7 @@ public actor Store {
         at now: Date = .now,
     ) throws -> Workout? {
         guard let stored = try stored(id: id) else { return nil }
-        stored.openedAt = now
-        try modelContext.save()
+        try saveOrRollback { stored.openedAt = now }
         return try Self.workout(from: stored, exercises: exercises(), weightUnit: weightUnit)
     }
 
@@ -213,20 +214,21 @@ public actor Store {
         if stored == nil, workout.isEmpty, !keepsEmpty {
             return
         }
-        let target = stored ?? {
-            let new = StoredWorkout(id: workout.id)
-            modelContext.insert(new)
-            return new
-        }()
-        target.name = workout.name
-        target.editedAt = now
-        let rowCount = try writeRows(workout.exercises, of: target)
-        // Left in the week plan's order, which reads back only saved workouts: one cleared
-        // while open and built again keeps its place.
-        if workout.name.isEmpty, rowCount == 0, !keepsEmpty {
-            modelContext.delete(target)
+        try saveOrRollback {
+            let target = stored ?? {
+                let new = StoredWorkout(id: workout.id)
+                modelContext.insert(new)
+                return new
+            }()
+            target.name = workout.name
+            target.editedAt = now
+            let rowCount = try writeRows(workout.exercises, of: target)
+            // Left in the week plan's order, which reads back only saved workouts: one cleared
+            // while open and built again keeps its place.
+            if workout.name.isEmpty, rowCount == 0, !keepsEmpty {
+                modelContext.delete(target)
+            }
         }
-        try modelContext.save()
     }
 
     /// Every exercise there is to pick: the built-ins, as customized, and each created one this
@@ -248,38 +250,16 @@ public actor Store {
         var descriptor = FetchDescriptor<StoredExercise>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         let stored = try modelContext.fetch(descriptor).first
-        try keepLoggedNames(of: id, named: stored?.name, renamedTo: created.name)
-        let target = stored ?? {
-            let new = StoredExercise(id: id)
-            modelContext.insert(new)
-            return new
-        }()
-        target.write(created)
-        try modelContext.save()
+        try saveOrRollback {
+            try keepLoggedNames(of: id, named: stored?.name, renamedTo: created.name)
+            let target = stored ?? {
+                let new = StoredExercise(id: id)
+                modelContext.insert(new)
+                return new
+            }()
+            target.write(created)
+        }
     }
-
-    #if DEBUG
-    /// Empties the store, so a UI test starts from a new workout, no workout session, and no
-    /// exercise anyone created or customized.
-    public func deleteAll() throws {
-        for exercise in try modelContext.fetch(FetchDescriptor<StoredExercise>()) {
-            modelContext.delete(exercise)
-        }
-        for customization in try modelContext.fetch(FetchDescriptor<StoredCustomization>()) {
-            modelContext.delete(customization)
-        }
-        for workout in try modelContext.fetch(FetchDescriptor<StoredWorkout>()) {
-            modelContext.delete(workout)
-        }
-        for workoutSession in try modelContext.fetch(FetchDescriptor<StoredWorkoutSession>()) {
-            modelContext.delete(workoutSession)
-        }
-        for weekPlan in try modelContext.fetch(FetchDescriptor<StoredWeekPlan>()) {
-            modelContext.delete(weekPlan)
-        }
-        try modelContext.save()
-    }
-    #endif
 
     /// Recency, the later of a workout's last edit and last open; a tie by id, so the order is
     /// stable and launch opens the workout listed first.
@@ -329,3 +309,29 @@ public actor Store {
         return Workout(id: stored.id, name: stored.name, exercises: exercises)
     }
 }
+
+#if DEBUG
+extension Store {
+    /// Empties the store, so a UI test starts from a new workout, no workout session, and no
+    /// exercise anyone created or customized.
+    public func deleteAll() throws {
+        try saveOrRollback {
+            for exercise in try modelContext.fetch(FetchDescriptor<StoredExercise>()) {
+                modelContext.delete(exercise)
+            }
+            for customization in try modelContext.fetch(FetchDescriptor<StoredCustomization>()) {
+                modelContext.delete(customization)
+            }
+            for workout in try modelContext.fetch(FetchDescriptor<StoredWorkout>()) {
+                modelContext.delete(workout)
+            }
+            for session in try modelContext.fetch(FetchDescriptor<StoredWorkoutSession>()) {
+                modelContext.delete(session)
+            }
+            for weekPlan in try modelContext.fetch(FetchDescriptor<StoredWeekPlan>()) {
+                modelContext.delete(weekPlan)
+            }
+        }
+    }
+}
+#endif
