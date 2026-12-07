@@ -15,11 +15,9 @@ extension Store {
         if stored.shuffleSeed == nil {
             var seeded = stored.weekPlan
             seeded.giveSeed(.random(in: .min ... .max))
-            stored.write(seeded)
             do {
-                try modelContext.save()
+                try saveOrRollback { stored.write(seeded) }
             } catch {
-                modelContext.rollback()
                 Logger.storage.error("The week plan's seed didn't save: \(error)")
             }
         }
@@ -40,14 +38,16 @@ extension Store {
         if let open {
             saved.insert(open)
         }
-        let target = try storedWeekPlan() ?? {
-            let new = StoredWeekPlan(id: UUID())
-            modelContext.insert(new)
-            return new
-        }()
-        target.write(weekPlan.keeping(saved))
-        target.editedAt = now
-        try modelContext.save()
+        let stored = try storedWeekPlan()
+        try saveOrRollback {
+            let target = stored ?? {
+                let new = StoredWeekPlan(id: UUID())
+                modelContext.insert(new)
+                return new
+            }()
+            target.write(weekPlan.keeping(saved))
+            target.editedAt = now
+        }
     }
 
     /// Every finished workout as the week plan reads it: its workout and its end.
@@ -88,11 +88,9 @@ extension Store {
               // and a drag after it share one time, and the drag came later.
               !workouts.contains(where: { $0.id != up.id && $0.recency > upSince })
         else { return nil }
-        up.openedAt = now
         do {
-            try modelContext.save()
+            try saveOrRollback { up.openedAt = now }
         } catch {
-            modelContext.rollback()
             Logger.storage.error("The workout up didn't save as opened: \(error)")
         }
         return up

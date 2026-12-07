@@ -4,12 +4,12 @@ import SwiftData
 import Testing
 @testable import WorkoutStore
 
-/// Each of the four deletes, when its save fails, is undone in the store that tried it: the call
-/// throws, a read right
-/// after still returns what it would have deleted, and a later save of something else, which
-/// succeeds, doesn't land the delete. A relaunch is a second store over the same file.
-@Suite("Workout store, a delete that doesn't save")
-final class StoreFailedDeleteTests {
+/// Each write in the store, when its save fails, is undone in the store that tried it: the call
+/// throws, a read right after still returns what was stored before, and a later save of something
+/// else, which succeeds, doesn't land the write. A relaunch is a second store over the same file.
+/// The deletes are here; the other writes in `StoreFailedWriteTests+Saves.swift`.
+@Suite("Workout store, a write that doesn't save")
+final class StoreFailedWriteTests {
     // A folder of its own, so its removal takes SQLite's files beside the store too.
     private let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
     private let url: URL
@@ -28,11 +28,11 @@ final class StoreFailedDeleteTests {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    private func relaunch() -> Store {
+    func relaunch() -> Store {
         Store(modelContainer: container)
     }
 
-    private static func at(_ seconds: TimeInterval) -> Date {
+    static func at(_ seconds: TimeInterval) -> Date {
         Date(timeIntervalSinceReferenceDate: seconds)
     }
 
@@ -40,14 +40,14 @@ final class StoreFailedDeleteTests {
     /// connection of its own, aborts the row each save adds to the store's change history
     /// (Core Data's `ATRANSACTION` table), so the save fails as a whole, whatever it changes, and
     /// nothing of it lands, as a full disk or a store opened read-only would.
-    private func refuseSaves() throws {
+    func refuseSaves() throws {
         try execute("""
         CREATE TRIGGER refuse_saves BEFORE INSERT ON ATRANSACTION
         BEGIN SELECT RAISE(ABORT, 'saves refused'); END
         """)
     }
 
-    private func allowSaves() throws {
+    func allowSaves() throws {
         try execute("DROP TRIGGER refuse_saves")
     }
 

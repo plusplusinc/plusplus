@@ -36,7 +36,6 @@ extension Store {
     /// is gone. The one write of the id: a save of a workout session never changes it.
     public func markInHealth(_ id: WorkoutSession.ID, as healthID: UUID) throws {
         guard let stored = try storedWorkoutSession(id: id) else { return }
-        stored.update(\.healthWorkoutID, to: healthID)
-        try modelContext.save()
+        try saveOrRollback { stored.update(\.healthWorkoutID, to: healthID) }
     }
 }
