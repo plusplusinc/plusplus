@@ -127,11 +127,10 @@ public actor Store {
     }
 
     /// Deletes the workout session, keeping nothing of it, its sets with it, and its workout if
-    /// cleared to nothing while it ran, in one save; nothing if there is none. A discard that
-    /// doesn't save is undone, all of it (`saveOrRollback(_:)`).
+    /// cleared to nothing while it ran, in one save; nothing if there is none.
     public func discardWorkoutSession(_ id: WorkoutSession.ID) throws {
+        guard let stored = try storedWorkoutSession(id: id) else { return }
         try saveOrRollback {
-            guard let stored = try storedWorkoutSession(id: id) else { return }
             if let workoutID = stored.workoutID {
                 try deleteIfCleared(workoutID: workoutID)
             }
@@ -141,15 +140,11 @@ public actor Store {
 
     /// Deletes a finished workout session and its sets; nothing if there is none, or if it is still
     /// in progress, which only Discard ends without keeping. Its workout stays, as it holds no
-    /// link to it. A delete that doesn't save is undone (`saveOrRollback(_:)`). Its removal from
-    /// Apple Health is `AppSession.deleteWorkoutSession(_:)`'s, the one caller.
+    /// link to it. Its removal from Apple Health is `AppSession.deleteWorkoutSession(_:)`'s, the
+    /// one caller.
     public func deleteWorkoutSession(_ id: WorkoutSession.ID) throws {
-        try saveOrRollback {
-            guard let stored = try storedWorkoutSession(id: id), stored.endedAt != nil else {
-                return
-            }
-            modelContext.delete(stored)
-        }
+        guard let stored = try storedWorkoutSession(id: id), stored.endedAt != nil else { return }
+        try saveOrRollback { modelContext.delete(stored) }
     }
 
     /// Makes `changes` and saves them, or, when either throws, undoes every change since the last
@@ -179,10 +174,10 @@ public actor Store {
 
     /// Deletes the workout and its rows, and takes it out of the week plan's order; nothing if
     /// there is none. Its workout sessions hold its id and name, not a relationship, so they stay
-    /// stored. A delete that doesn't save is undone (`saveOrRollback(_:)`).
+    /// stored.
     public func deleteWorkout(_ id: Workout.ID) throws {
+        guard let workout = try stored(id: id) else { return }
         try saveOrRollback {
-            guard let workout = try stored(id: id) else { return }
             try dropFromWeekPlan(id)
             modelContext.delete(workout)
         }

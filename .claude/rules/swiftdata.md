@@ -40,11 +40,12 @@ and one set by hand with no seconds in range as Auto, never set; a store from be
 with every rest automatic. Every save stores every row's plan, default or not, setting only
 the fields that changed, so an unchanged row stays clean. A row's `supersetID`, optional,
 joins it to the rows next to it with the same id; a workout is normalized as it loads
-(`normalizeSupersets()`). Writes save through `saveOrRollback(_:)`, which undoes a
-failed one; an actor's context never autosaves. An empty workout is deleted rather than stored, and every save marks the workout
-edited (`editedAt`), since a workout saves only when its name or rows changed. Opening a saved
-workout (`openWorkout`) marks it opened (`openedAt`), so an open is never taken for an edit. A
-workout's recency is the later of the two: `workoutsByRecency` sorts on it, a tie
+(`normalizeSupersets()`). Writes save through `saveOrRollback(_:)`, which undoes a failed
+one; an actor's context never autosaves. An empty workout is deleted rather than stored, and
+every save marks the workout edited (`editedAt`), since a workout saves only when its name or
+rows changed. Opening a saved workout (`openWorkout`) marks it opened (`openedAt`), so an open
+is never taken for an edit. A workout's recency is the later of the two: `workoutsByRecency`
+sorts on it, a tie
 going by id, and launch opens that list's first.
 
 `WorkoutSession`, stored as `StoredWorkoutSession`, holds its workout's id, not a relationship, and

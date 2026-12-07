@@ -12,17 +12,17 @@ extension Store {
         guard let stored = try storedWeekPlan() else {
             return WeekPlan(seed: .random(in: .min ... .max))
         }
+        var plan = stored.weekPlan
         if stored.shuffleSeed == nil {
-            var seeded = stored.weekPlan
-            seeded.giveSeed(.random(in: .min ... .max))
+            plan.giveSeed(.random(in: .min ... .max))
             do {
-                try saveOrRollback { stored.write(seeded) }
+                try saveOrRollback { stored.write(plan) }
             } catch {
                 Logger.storage.error("The week plan's seed didn't save: \(error)")
             }
         }
         let saved = try Set(modelContext.fetch(FetchDescriptor<StoredWorkout>()).map(\.id))
-        return stored.weekPlan.keeping(saved)
+        return plan.keeping(saved)
     }
 
     /// Saves the week plan, edited at `now`, its order holding only saved workouts and `open`,
