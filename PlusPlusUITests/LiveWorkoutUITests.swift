@@ -301,14 +301,17 @@ extension XCUIApplication {
 
 @MainActor
 extension XCUIElement {
-    /// The time key's or a rest countdown's value, "1 minute, 5 seconds", in seconds.
+    /// The time key's, a rest countdown's, or Skip rest's value, "1 minute, 5 seconds" or
+    /// "1 minute left", in seconds.
     var seconds: Int {
         let spoken = value as? String ?? ""
         return spoken.split(separator: ", ").reduce(0) { total, part in
+            // The unit is the second word: the last is "left" on Skip rest.
             let words = part.split(separator: " ")
-            guard let count = words.first.flatMap({ Int($0) }), let unit = words.last else {
+            guard let count = words.first.flatMap({ Int($0) }), words.count > 1 else {
                 return total
             }
+            let unit = words[1]
             let scale = unit.hasPrefix("hour") ? 3600 : unit.hasPrefix("minute") ? 60 : 1
             return total + count * scale
         }
