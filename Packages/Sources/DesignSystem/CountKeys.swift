@@ -7,8 +7,7 @@ import SwiftUI
 /// To the bar they are one more key, so they swap with the others as any two keys do; while the
 /// bar has them out in a swap, a tap does nothing. They stand on a plate of the screen's color in
 /// the one key's shape, so no row shows between them. VoiceOver reads the wide key with the
-/// count as its value (`Spoken`), updated each second, and +15 s as
-/// "Plus 15 seconds".
+/// count as its value (`Spoken`), updated as each second goes, and +15 s as "Plus 15 seconds".
 public struct CountKeys: View {
     /// What VoiceOver reads as the wide key's value.
     public enum Spoken: Sendable {
@@ -48,10 +47,10 @@ public struct CountKeys: View {
 
     public var body: some View {
         HStack(spacing: Spacing.sm) {
-            // Its value follows the count each second for every reader. Redrawn only while
-            // VoiceOver ran, it stood at the reading the key came in with for any other, such
-            // as Switch Control's speech or automation.
-            TimelineView(.periodic(from: filling.ends, by: 1)) { context in
+            // Its value follows the count, on the count's own schedule, for every reader.
+            // Redrawn only while VoiceOver ran, it stood at the reading the key came in with for
+            // any other, such as Switch Control's speech or automation.
+            TimelineView(RestSchedule(ends: filling.ends, isPaused: filling.holds)) { context in
                 wideKey(at: context.date)
             }
             Button {

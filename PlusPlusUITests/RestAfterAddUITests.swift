@@ -76,23 +76,21 @@ final nonisolated class RestAfterAddUITests: XCTestCase {
         let count = app.otherElements["Rest"]
         XCTAssertTrue(count.appears(), "The rest showed no countdown")
         let start = count.seconds
-        XCTAssertLessThan(
-            reading(count.seconds, until: { $0 < start }, within: 2),
-            start,
-            "The countdown stood still at \(start) s",
-        )
         // Skip rest's value, "N seconds left", follows the count for every reader, automation
-        // included. Read once the screen has stood still a few seconds into the rest: with
+        // included. Read a few seconds into the rest, once the screen stands still: with
         // VoiceOver off it stood at the reading the key came in with, and the rows' redraws in
         // the rest's first moments could refresh it.
         let settled = reading(count.seconds, until: { $0 <= start - 3 }, within: 5)
         XCTAssertLessThanOrEqual(settled, start - 3, "The countdown stood still at \(settled) s")
-        let key = app.workoutKey
-        let left = reading(key.seconds, until: { abs($0 - count.seconds) <= 1 }, within: 1.5)
+        let (shown, left) = reading(
+            (count.seconds, app.workoutKey.seconds),
+            until: { abs($0.0 - $0.1) <= 1 },
+            within: 1.5,
+        )
         XCTAssertLessThanOrEqual(
-            abs(left - count.seconds),
+            abs(shown - left),
             1,
-            "Skip rest read \(left) s left as the count showed \(count.seconds) s",
+            "Skip rest read \(left) s left as the count showed \(shown) s",
         )
         let ticked = count.seconds
         app.buttons["Plus 15 seconds"].tap()
