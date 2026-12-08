@@ -68,8 +68,9 @@ final nonisolated class RestAfterAddUITests: XCTestCase {
     }
 
     /// From the rest after the log, the count on the real clock and its keys' wire to it, which
-    /// only the running app has: the countdown ticks, +15 s puts 15 s back on it, and Skip rest
-    /// ends it on the next exercise's Log set. Their rules are `WorkoutRestTests`'.
+    /// only the running app has: the countdown ticks, Skip rest's value follows it, +15 s puts
+    /// 15 s back on it, and Skip rest ends it on the next exercise's Log set. Their rules are
+    /// `WorkoutRestTests`'.
     @MainActor
     private static func runRestKeys(in app: XCUIApplication) {
         let count = app.otherElements["Rest"]
@@ -79,6 +80,19 @@ final nonisolated class RestAfterAddUITests: XCTestCase {
             reading(count.seconds, until: { $0 < start }, within: 2),
             start,
             "The countdown stood still at \(start) s",
+        )
+        // Skip rest's value, "N seconds left", follows the count for every reader, automation
+        // included. Read once the screen has stood still a few seconds into the rest: with
+        // VoiceOver off it stood at the reading the key came in with, and the rows' redraws in
+        // the rest's first moments could refresh it.
+        let settled = reading(count.seconds, until: { $0 <= start - 3 }, within: 5)
+        XCTAssertLessThanOrEqual(settled, start - 3, "The countdown stood still at \(settled) s")
+        let key = app.workoutKey
+        let left = reading(key.seconds, until: { abs($0 - count.seconds) <= 1 }, within: 1.5)
+        XCTAssertLessThanOrEqual(
+            abs(left - count.seconds),
+            1,
+            "Skip rest read \(left) s left as the count showed \(count.seconds) s",
         )
         let ticked = count.seconds
         app.buttons["Plus 15 seconds"].tap()
