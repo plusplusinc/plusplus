@@ -126,15 +126,9 @@ boot_simulator() {
     local udid state
     read -r udid state < <(simulator_udid "$SIMULATOR_NAME")
     [ "$state" = Booted ] && return 0
-    local lock deadline=$((SECONDS + BOOT_WAIT_SECONDS)) told=0 holders
-    lock="$(simulator_records)/.boot.lock"
+    local deadline=$((SECONDS + BOOT_WAIT_SECONDS)) told=0 holders
     while :; do
-        # lockf holds a kernel lock that dies with the process, so a killed boot leaves none.
-        if lockf -k "$lock" bash -c '
-            source "$1/scripts/common.sh"
-            [ "$(booted_worktree_simulators | grep -c .)" -lt "$MAX_BOOTED_SIMS" ] || exit 75
-            xcrun simctl boot "$2" 2> /dev/null || [ "$(simulator_udid "$3" | cut -d" " -f2)" = Booted ]
-        ' _ "$ROOT" "$udid" "$SIMULATOR_NAME"; then
+        if locked_boot_step "$udid" boot; then
             break
         elif [ $? -ne 75 ]; then
             echo "could not boot \"$SIMULATOR_NAME\" ($udid)" >&2
@@ -164,6 +158,73 @@ boot_simulator() {
         sleep 15
     done
     xcrun simctl bootstatus "$udid" > /dev/null
+}
+
+# Boots the worktree's own simulator as one step under the boot lock, with keyboard minimization
+# off. `boot` takes a place only while fewer than $MAX_BOOTED_SIMS worktree simulators are booted,
+# else exits 75; `reboot` shuts the booted simulator down first and keeps its place: on
+# 2026-11-25 another worktree booted in the gap between a reset's shutdown and boot, and the reset
+# failed with 75. lockf holds a kernel lock that dies with the process, so a killed boot leaves
+# none.
+#
+#   locked_boot_step <udid> boot|reboot
+locked_boot_step() {
+    mark_simulator_used
+    lockf -k "$(simulator_records)/.boot.lock" bash -c '
+        source "$1/scripts/common.sh"
+        if [ "$3" = reboot ]; then
+            xcrun simctl shutdown "$2"
+        else
+            [ "$(booted_worktree_simulators | grep -c .)" -lt "$MAX_BOOTED_SIMS" ] || exit 75
+        fi
+        keyboard_minimization_off "$2" ||
+            echo "could not turn off keyboard minimization on \"$SIMULATOR_NAME\"; booting it as it is" >&2
+        xcrun simctl boot "$2" 2> /dev/null || [ "$(simulator_udid "$SIMULATOR_NAME" | cut -d" " -f2)" = Booted ]
+    ' _ "$ROOT" "$1" "$2"
+}
+
+# Reboots the booted simulator with keyboard minimization off.
+reboot_simulator() {
+    local udid state
+    read -r udid state < <(simulator_udid "$SIMULATOR_NAME")
+    if is_own_simulator; then
+        locked_boot_step "$udid" reboot
+    else
+        xcrun simctl shutdown "$udid"
+        keyboard_minimization_off "$udid"
+        xcrun simctl boot "$udid"
+    fi
+    xcrun simctl bootstatus "$udid" > /dev/null
+}
+
+# A hardware key event (`axe type` sends them) turns the keyboard's automatic minimization on, and
+# the software keyboard stays minimized until the device boots with it off (#47; one `axe type`
+# did it on 2026-12-09). A booted device keeps the setting in memory and writes it back over its
+# file, so it is written on disk while the device is shut down, which needs no reboot when it is.
+KEYBOARD_PREFERENCES="com.apple.keyboard.preferences"
+KEYBOARD_MINIMIZATION="AutomaticMinimizationEnabled"
+
+#   keyboard_minimization_off <udid of a shut-down simulator>
+keyboard_minimization_off() {
+    local data prefs
+    data=$(xcrun simctl list devices --json | python3 -c '
+import json, sys
+paths = [d["dataPath"] for ds in json.load(sys.stdin)["devices"].values() for d in ds
+         if d["udid"] == sys.argv[1]]
+if len(paths) != 1:
+    sys.exit(f"no simulator {sys.argv[1]}")
+print(paths[0])
+' "$1") || return 1
+    prefs="$data/Library/Preferences"
+    mkdir -p "$prefs"
+    prefs="$prefs/$KEYBOARD_PREFERENCES.plist"
+    [ -f "$prefs" ] || plutil -create binary1 "$prefs"
+    plutil -replace "$KEYBOARD_MINIMIZATION" -bool NO "$prefs"
+}
+
+# Whether the booted simulator has keyboard minimization off; an unset key counts as on.
+keyboard_minimization_is_off() {
+    [ "$(xcrun simctl spawn "$SIMULATOR_NAME" defaults read "$KEYBOARD_PREFERENCES" "$KEYBOARD_MINIMIZATION" 2> /dev/null)" = 0 ]
 }
 
 # A worktree simulator no script has used for this long is left over from an agent that ended

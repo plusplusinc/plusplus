@@ -103,6 +103,6 @@ the frames or by logging its frame during the move.
 - `Process spawn via launchd failed because device is not booted` from `log`: same fix.
 - `no built app at .../PlusPlus.app/Info.plist; run scripts/run.sh first`: `relaunch` reuses the
   Debug build in `.build/DerivedData`, and there is none yet.
-- A UI test that measures the keyboard's edge failing with a frame below the screen: `axe type`
-  sends hardware key events, after which the simulator keeps its software keyboard minimized.
-  `scripts/sim.sh reset` turns that off.
+- A UI test whose keyboard never rises, or sits below the screen: one `axe type` keystroke
+  turns keyboard minimization on. Run `scripts/sim.sh reset` between AXe and a UI test;
+  `scripts/test.sh sim` does.
