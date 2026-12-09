@@ -166,6 +166,55 @@ boot_simulator() {
     xcrun simctl bootstatus "$udid" > /dev/null
 }
 
+# Shuts the booted simulator down, runs a command while it is down, and boots it again. The
+# worktree's own does all three under the boot lock, so it keeps its place: on 2026-11-25 another
+# worktree booted in the gap between a reset's shutdown and boot, and the reset failed with 75.
+# The command runs with common.sh sourced, so it can be one of its functions.
+#
+#   reboot_simulator <command> [args...]
+reboot_simulator() {
+    local udid state lock=()
+    read -r udid state < <(simulator_udid "$SIMULATOR_NAME")
+    if is_own_simulator; then
+        mark_simulator_used
+        lock=(lockf -k "$(simulator_records)/.boot.lock")
+    fi
+    ${lock[@]+"${lock[@]}"} bash -c '
+        source "$1/scripts/common.sh"
+        xcrun simctl shutdown "$2"
+        "${@:3}"
+        xcrun simctl boot "$2"
+    ' _ "$ROOT" "$udid" "$@"
+    xcrun simctl bootstatus "$udid" > /dev/null
+}
+
+# The simulator's data folder on this Mac, where its settings live while it is shut down.
+#
+#   simulator_data_path <name>
+simulator_data_path() {
+    xcrun simctl list devices --json | python3 -c '
+import json, sys
+for ds in json.load(sys.stdin)["devices"].values():
+    for d in ds:
+        if d["name"] == sys.argv[1]:
+            print(d["dataPath"])
+' "$1"
+}
+
+# Turns off the software keyboard's automatic minimization in a shut-down simulator's settings on
+# disk, which it reads as it boots. A booted one keeps its own copy in memory and would overwrite
+# the file.
+#
+#   keyboard_minimization_off <name>
+keyboard_minimization_off() {
+    local prefs
+    prefs="$(simulator_data_path "$1")/Library/Preferences"
+    mkdir -p "$prefs"
+    prefs="$prefs/com.apple.keyboard.preferences.plist"
+    [ -f "$prefs" ] || plutil -create binary1 "$prefs"
+    plutil -replace AutomaticMinimizationEnabled -bool NO "$prefs"
+}
+
 # A worktree simulator no script has used for this long is left over from an agent that ended
 # without `scripts/sim.sh shutdown`.
 IDLE_SHUTDOWN_SECONDS=$((${PLUSPLUS_SIM_IDLE_MINUTES:-30} * 60))
