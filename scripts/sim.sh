@@ -48,20 +48,13 @@ device() {
     xcrun simctl spawn "$SIMULATOR_NAME" "$@" 2> >(grep -v getpwuid_r >&2)
 }
 
-# A hardware key event (`axe type` sends them) turns the keyboard's automatic minimization back
-# on, and the software keyboard stays minimized until the device boots with it off (#47; one
-# `axe type` did it on 2026-12-09). So `reset` boots a shut-down simulator with the setting
-# already off on disk, and reboots a booted one only when the setting is on.
+# The worktree's own simulator boots with keyboard minimization off (see common.sh); `reset`
+# reboots a booted one only when AXe or a boot outside the scripts left it on.
 reset_keyboard() {
-    local udid state
-    ensure_simulator
-    read -r udid state < <(simulator_udid "$SIMULATOR_NAME")
-    if [ "$state" != Booted ]; then
-        keyboard_minimization_off "$SIMULATOR_NAME"
-        boot_simulator
-    elif [ "$(device defaults read com.apple.keyboard.preferences AutomaticMinimizationEnabled 2> /dev/null)" != 0 ]; then
+    boot_simulator
+    if ! keyboard_minimization_is_off; then
         echo "keyboard minimization is on; rebooting $SIMULATOR_NAME with it off" >&2
-        reboot_simulator keyboard_minimization_off "$SIMULATOR_NAME"
+        reboot_simulator
     fi
 }
 
