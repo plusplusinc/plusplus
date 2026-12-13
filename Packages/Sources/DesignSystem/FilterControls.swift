@@ -202,9 +202,7 @@ struct FilterSheetFrame<Content: View>: View {
     let content: Content
 
     @State private var detent = PresentationDetent.medium
-    /// Measured at half height only: at full height the content may fit, and dropping `.large`
-    /// then would pull the sheet back down under the finger.
-    @State private var overflowsAtMedium = false
+    @State private var overflow = SheetOverflow()
 
     init(title: String, onDone: @escaping () -> Void, @ViewBuilder content: () -> Content) {
         self.title = title
@@ -222,17 +220,18 @@ struct FilterSheetFrame<Content: View>: View {
                     .padding(.top, Spacing.sm)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentSize.height > geometry.containerSize.height + 1
-            } action: { _, overflowing in
-                if detent == .medium {
-                    overflowsAtMedium = overflowing
-                }
+            .onScrollGeometryChange(for: SheetOverflow.Reading.self) { geometry in
+                SheetOverflow.Reading(
+                    content: geometry.contentSize.height,
+                    room: geometry.containerSize.height,
+                )
+            } action: { _, reading in
+                overflow.read(reading, atMedium: detent == .medium)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
         .presentationDetents(
-            overflowsAtMedium ? [.medium, .large] : [.medium],
+            overflow.offersLarge ? [.medium, .large] : [.medium],
             selection: $detent,
         )
         .presentationDragIndicator(.visible)
