@@ -58,6 +58,12 @@ struct PlusPlusApp: App {
                 .preferredColorScheme(look.colorScheme)
                 .environment(\.isVoid, look.isVoid)
                 .environment(look)
+                #if DEBUG
+                // The public value can't be set; its underscored twin is what it reads.
+                .transformEnvironment(\._accessibilityReduceMotion) { reduces in
+                    reduces = reduces || LaunchOptions.reducesMotion
+                }
+                #endif
         }
     }
 }

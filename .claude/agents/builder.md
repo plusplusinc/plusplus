@@ -42,7 +42,8 @@ cost you find (a pause, a slower path): keep it, and report the cost and what yo
   touches, never the full simulator suite. That suite runs on Xcode Cloud when you push a
   change to the app. Each run costs about a minute: run them once a step is whole and after
   the last change, and `scripts/lint.sh` once before the push (the edit hook lints each
-  file). Read the budget lines each
+  file). A run passed only if its last line says `tests ok`: a pipe's exit status is `tail`'s.
+  Read the budget lines each
   run prints: a test over its budget is fixed at its cause, or named in your report with its
   time.
 - Push only when CI's answer is needed: when opening the PR, after a round of fixes, and before
