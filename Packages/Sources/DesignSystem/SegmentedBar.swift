@@ -105,7 +105,7 @@ nonisolated enum WordPlacement {
 }
 
 /// The words under a `SegmentedBar`, each placed by `WordPlacement` under its segment. It
-/// reports the last word's end as its width.
+/// reports the last word's end as its width, and no size at all when proposed `noRoom`.
 struct SegmentWords: Layout {
     let shares: [Double]
     let fill: Double
@@ -117,7 +117,13 @@ struct SegmentWords: Layout {
         return WordPlacement.origins(starts: starts, widths: widths, gap: gap)
     }
 
+    /// The proposal that says these words aren't the ones shown: they take no room, so
+    /// clipped, nothing of them draws. A layout that holds several ways the words may read
+    /// places all but one with it (`WorkoutRow`'s `ShapeLines`).
+    static let noRoom = ProposedViewSize(width: 0, height: 0)
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        guard proposal != Self.noRoom else { return .zero }
         let width = proposal.width ?? 0
         let origins = origins(subviews: subviews, width: width)
         let sizes = subviews.map { $0.sizeThatFits(.unspecified) }

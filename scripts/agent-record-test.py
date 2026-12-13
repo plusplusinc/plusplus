@@ -115,6 +115,15 @@ elif args[:2] == ["pr", "view"]:
         run = self.run_script("line", "builder", usage(1, 1, 1), "--model", "claude-sonnet-5-5")
         self.assertEqual(run.returncode, 1)
         self.assertIn("builder runs on claude-opus-5-5, which the table sets", run.stderr)
+        self.assertIn("add --note saying why", run.stderr)
+
+    def test_a_run_that_fell_to_another_model_is_held_with_a_note_saying_why(self):
+        run = self.run_script("line", "planner", usage(243477, 49, 768000), "--model", "opus",
+                              "--note", "the table's model was at its usage limit")
+        self.assertEqual(run.stdout, "- planner, claude-opus-5-5, round 1: 243477 tokens, 49 tool uses, 12.8 min; "
+                                     "the table's model was at its usage limit\n")
+        run = self.run_script("line", "planner", usage(1, 1, 1), "--model", "opus", "--note", " ")
+        self.assertEqual(run.returncode, 1)
 
     def test_a_model_that_is_no_claude_model_says_so(self):
         run = self.run_script("line", "general-purpose", usage(1, 1, 1), "--model", "gpt")

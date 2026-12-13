@@ -92,7 +92,7 @@ with the feature.
 
 ## Pitfalls
 
-Each of these cost a round; the code at the named spot works around it.
+The code at each named spot works around it.
 
 - An animated `scrollTo` in the same transaction as a layout change holds the change back until
   the scroll has nearly landed. Scroll at once and draw the content lifted by an `Animatable`
