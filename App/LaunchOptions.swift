@@ -26,6 +26,11 @@ enum LaunchOptions {
         UserDefaults.standard.bool(forKey: "noUIKitAnimations")
     }
 
+    /// Draw the app's SwiftUI views as Reduce Motion has them, whatever the device's setting:
+    /// XCTest has no way to turn the setting on. UIKit and the widget still follow the device.
+    /// Read once, since the root's environment reads it on every update.
+    static let reducesMotion = UserDefaults.standard.bool(forKey: "reduceMotion")
+
     /// `-seedRest <seconds>`: every rest after a set lasts this long, in place of the workout's,
     /// so the UI tests, launched with 0, log on with no rest between exercises. Read once, at
     /// launch, into `LiveWorkout.overrideRests(with:)`.
@@ -75,6 +80,9 @@ enum LaunchOptions {
         }
         if seedsWorkouts {
             try await seedWorkouts(store, weightUnit: weightUnit)
+        }
+        if seedsWeek {
+            try await seedWeek(store, weightUnit: weightUnit)
         }
         guard let seed = seededWorkout else { return }
         let workout = seed.workout(weightUnit: weightUnit)

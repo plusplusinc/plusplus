@@ -263,6 +263,6 @@ extension LogPeriod {
 }
 
 /// Dates in `calendar`'s own time zone, so a day reads as the calendar marks it.
-private func dateStyle(locale: Locale, calendar: Calendar) -> Date.FormatStyle {
+func dateStyle(locale: Locale, calendar: Calendar) -> Date.FormatStyle {
     Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
 }

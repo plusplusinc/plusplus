@@ -35,13 +35,11 @@ extension LiveWorkout {
     public func watchTimePage(at now: Date, locale: Locale = .current) -> WatchTimePage {
         let doneCount = workoutSession.sets.count
         let totalCount = workout.setOrder.count
-        let done = doneCount.localized(locale)
-        let total = counted(totalCount, "set", "sets", locale: locale)
         return WatchTimePage(
             name: workoutName,
             time: WorkoutSession.elapsedText(workoutSession.elapsed(at: now), locale: locale),
             doneShare: totalCount > 0 ? min(1, Double(doneCount) / Double(totalCount)) : 0,
-            count: "\(done) of \(total)",
+            count: setsText(locale: locale),
             progress: spokenProgress(done: doneCount, total: totalCount, locale: locale),
             isPaused: workoutSession.isPaused,
             offersFinish: workoutSession.offersFinish,

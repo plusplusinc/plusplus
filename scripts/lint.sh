@@ -87,5 +87,6 @@ if $budget; then
     fi
 fi
 
-[ "$status" -eq 0 ] && echo "lint ok"
+# The last line says how it went either way: piped into `tail`, the exit status is `tail`'s.
+[ "$status" -eq 0 ] && echo "lint ok" || echo "lint FAILED: see above"
 exit "$status"
