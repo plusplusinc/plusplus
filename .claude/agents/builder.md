@@ -42,7 +42,8 @@ cost you find (a pause, a slower path): keep it, and report the cost and what yo
   touches, never the full simulator suite. That suite runs on Xcode Cloud when you push a
   change to the app. Each run costs about a minute: run them once a step is whole and after
   the last change, and `scripts/lint.sh` once before the push (the edit hook lints each
-  file). Read the budget lines each
+  file). A run passed only if its last line says `tests ok`: a pipe's exit status is `tail`'s.
+  Read the budget lines each
   run prints: a test over its budget is fixed at its cause, or named in your report with its
   time.
 - Push only when CI's answer is needed: when opening the PR, after a round of fixes, and before
@@ -83,9 +84,9 @@ cost you find (a pause, a slower path): keep it, and report the cost and what yo
 ## Rounds
 
 When the slice has something to see, get a first version running as soon as the maintainer's
-feedback would help, and write the handoff note the lead names; the lead makes most rounds
-after it itself, and gives a larger one to a fresh builder. A round is one change,
-`scripts/run.sh` on the worktree's simulator so it builds and launches, one look at its
+feedback would help, and write the handoff note the lead names; the lead makes most later
+rounds itself, and gives a larger one to a fresh builder. A round is one change,
+`scripts/run.sh` (`--stress` on the workout screen) on the worktree's simulator, one look at its
 screenshot, a new commit (never amend), the handoff note brought up to date, and a reply with
 the hash and one line on what changed; the lead installs it. No tests, lint, rules or docs
 edits, review, or PR during the loop, even when the lead's prompt asks for them; name in the
