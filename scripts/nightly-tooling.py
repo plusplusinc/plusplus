@@ -1799,8 +1799,11 @@ def wait_merge(night, entry):
             close_phase(night)
             board("status", entry["item"], "Done")
             return "merged", f"#{n} merged as {merge[:7]}."
-        failed = any(c.get("name") == "PR check" and c.get("conclusion") in ("FAILURE", "CANCELLED", "TIMED_OUT")
-                     for c in pr["statusCheckRollup"])
+        # The newest run's word only: a push or a body edit cancels the run it supersedes, and
+        # that cancelled run stays in the list beside the one that replaced it (#345, parked green).
+        checks = sorted((c for c in pr["statusCheckRollup"] if c.get("name") == "PR check"),
+                        key=lambda c: c.get("startedAt") or "")
+        failed = bool(checks) and checks[-1].get("conclusion") in ("FAILURE", "CANCELLED", "TIMED_OUT")
         if failed or datetime.now().astimezone() - datetime.fromisoformat(entry["armed_at"]) > MERGE_WAIT:
             return park(night, entry, {"number": n}, "its PR check failed, or didn't finish within the hour")
         if time.monotonic() >= deadline:
