@@ -117,11 +117,11 @@ final nonisolated class WeekUITests: XCTestCase {
     }
 
     /// The line's menu, the system's, reached only in the running app: on Core, saved last and
-    /// in no routine, "Not scheduled" offers Add to routine, which stays on Core, its line
-    /// turning to the day it now comes up, with Core last on Routine; on Legs, opened from Workouts
-    /// and up today, it offers View routine, which lands on
-    /// Routine by way of the drawer. Where the add goes and what Routine takes is
-    /// `AppSessionWeekTests`'.
+    /// in no routine, opened from Workouts over Legs, which is due and so is what launch opens,
+    /// "Not scheduled" offers Add to routine, which stays on Core, its line turning to the day it
+    /// now comes up, with Core last on Routine; on Legs, opened from Workouts and up today, it
+    /// offers View routine, which lands on Routine by way of the drawer. Where the add goes and
+    /// what Routine takes is `AppSessionWeekTests`'.
     @MainActor
     func testLineMenus() {
         let app = launch(
@@ -129,6 +129,10 @@ final nonisolated class WeekUITests: XCTestCase {
             done: "Push@2026-11-23,Pull@2026-11-25",
             more: ["-seedExercises", "push-up", "-seedName", "Core"],
         )
+        // Legs is due today, Thursday, so it wins the launch over Core, saved last.
+        XCTAssertEqual(app.workoutTitle.value(becoming: "Legs"), "Legs")
+        app.openDrawer(andTap: "Workouts")
+        app.listedWorkout(named: "Core").tap()
         XCTAssertEqual(app.workoutTitle.value(becoming: "Core"), "Core")
         let line = app.buttons["workout.next"]
         XCTAssertTrue(line.appears(), "No line under Core")
@@ -141,6 +145,8 @@ final nonisolated class WeekUITests: XCTestCase {
             // Legs is up today, Thursday; Push, Pull, then Core follow on the training days.
             XCTAssertNotEqual(line.label(becoming: "Up Monday"), "Not scheduled")
             XCTAssertEqual(app.workoutTitle.value as? String, "Core", "The add left Core")
+            // Pushed on Workouts, Core has back in ++'s place.
+            app.tapBack()
             app.openDrawer(andTap: "Routine")
             XCTAssertTrue(app.buttons["4, Core"].appears(within: 5), "Core isn't last on Routine")
         }
