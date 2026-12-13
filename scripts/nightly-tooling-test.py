@@ -230,16 +230,15 @@ class OpenPRs(unittest.TestCase):
         slice_ = self.pr(164, "Keep the +1 out", "Packages/Sources/App/Row.swift")
         card, held = self.choose([retro, slice_], ["scripts/nightly-tooling.py", "Packages/Sources/App/Row.swift"])
         self.assertIsNone(card)
-        self.assertEqual(held[0], '"card 0" may touch what #161 (scripts/nightly-tooling.py) changes; '
-                                  "merge or close #161 so a night can take it")
-        self.assertIn("#164 (Packages/Sources/App/Row.swift)", held[1])
+        self.assertEqual(held, ['"card 0": merge or close #161 so a night can take it',
+                                '"card 1": merge or close #164 so a night can take it'])
 
     def test_markdown_outside_the_rules_or_in_another_pr_still_holds_a_card_back(self):
         card, held = self.choose([self.pr(161, "Retro of #150: x", "CLAUDE.md"),
                                   self.pr(158, "Prune the agent docs", ".claude/rules/testing.md")],
                                  ["CLAUDE.md", ".claude/rules/testing.md"])
         self.assertIsNone(card)
-        self.assertIn("#161 (CLAUDE.md)", held[0])
+        self.assertIn("#161", held[0])
         self.assertIn("#158", held[1])
 
 
@@ -1507,9 +1506,12 @@ class Next(unittest.TestCase):
         self.prs = [{"number": 164, "title": "Keep the +1 out", "files": [{"path": "scripts/a.py"}]}]
         self.assertEqual(self.next()[0], 1)
         digest = nightly.night_digest(self.night.dir)
-        self.assertEqual(digest[1], 'Waits on an open PR: "card 0" may touch what #164 (scripts/a.py) changes; '
-                                    "merge or close #164 so a night can take it")
+        self.assertEqual(digest[1], 'Waits on an open PR: "card 0": merge or close #164 so a night can take it')
         self.assertEqual(len([line for line in digest if line.startswith("Waits on")]), 5)
+        # A later `next`, once the PR has merged, leaves no card waiting on it.
+        self.prs = []
+        self.next()
+        self.assertEqual([line for line in nightly.night_digest(self.night.dir) if line.startswith("Waits on")], [])
 
     def test_a_merge_that_skipped_the_gates_ends_the_cards(self):
         self.night.set_state(stopped="merged to main tonight without the night's gates: #50.")

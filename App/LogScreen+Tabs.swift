@@ -23,7 +23,7 @@ extension LogScreen {
                     .padding(.bottom, Spacing.lg)
                     .transition(
                         reduceMotion
-                            ? AnyTransition.cardCrossfade
+                            ? AnyTransition.fade
                             : AnyTransition(.cutAway),
                     )
             }
@@ -103,7 +103,7 @@ extension LogScreen {
                     .promptSwap(isNote: true, reduceMotion: reduceMotion)
             }
         }
-        .animation(reduceMotion ? .cardCrossfade : .snappy, value: prompt)
+        .animation(reduceMotion ? .fade : .snappy, value: prompt)
     }
 
     static func healthNoteText(_ note: HealthSaving.Note) -> String {
@@ -119,7 +119,7 @@ extension LogScreen {
     /// "9 workouts", its number in purple.
     private func workoutSessionCount(_ period: LogPeriod) -> some View {
         let text = period.workoutSessionCountText(locale: locale)
-        let number = period.workoutSessionCount.formatted(.number.locale(locale))
+        let number = period.workoutSessionCount.localized(locale)
         var attributed = AttributedString.monoNumbers(text, font: .ppRowDetailNumber)
         if let range = attributed.range(of: number) {
             attributed[range].foregroundColor = .pp(.done)
@@ -235,7 +235,7 @@ extension LogScreen {
                 ForEach(balance.groups) { group in
                     CountRow(
                         group.group.name,
-                        count: group.sets.formatted(.number.locale(locale)),
+                        count: group.sets.localized(locale),
                         fraction: most > 0 ? Double(group.sets) / Double(most) : 0,
                         isStressed: group.isMissed,
                         spoken: group.spokenText(locale: locale),

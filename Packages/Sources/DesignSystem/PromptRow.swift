@@ -12,7 +12,7 @@ public struct PromptRow: View {
 
     /// The pill's height at the default text size, a step above a tap target's.
     static let height: CGFloat = 50
-    @ScaledMetric(relativeTo: .body) private var closeWidth = PillButtonStyle.touchHeight
+    @ScaledMetric(relativeTo: .body) private var closeWidth = Touch.minimum
 
     public init(_ title: String, take: @escaping () -> Void, dismiss: @escaping () -> Void) {
         self.title = title
@@ -113,7 +113,7 @@ extension View {
     public func promptSwap(isNote: Bool, reduceMotion: Bool) -> some View {
         transition(
             reduceMotion
-                ? AnyTransition.cardCrossfade
+                ? AnyTransition.fade
                 : isNote
                 ? AnyTransition.opacity.combined(with: .scale(scale: PromptSwap.noteScale))
                 .animation(PromptSwap.noteIn)
@@ -126,10 +126,12 @@ extension View {
 /// The swap's timings (`promptSwap(isNote:reduceMotion:)`).
 private enum PromptSwap {
     /// The row going: a quick fade as it shrinks to `rowScale`, easing in.
-    static let rowOut = Animation.easeIn(duration: 0.22)
+    static let rowOut = Animation.easeIn(duration: rowOutDuration)
+    static let rowOutDuration: TimeInterval = 0.22
     static let rowScale = 0.96
     /// The note coming, from `noteScale`, once the row is most of the way gone, easing out.
-    static let noteIn = Animation.easeOut(duration: 0.3).delay(0.16)
+    static let noteIn = Animation.easeOut(duration: noteInDuration).delay(0.16)
+    static let noteInDuration: TimeInterval = 0.3
     static let noteScale = 0.97
 }
 

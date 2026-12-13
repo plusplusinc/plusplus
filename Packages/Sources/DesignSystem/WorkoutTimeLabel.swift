@@ -36,7 +36,7 @@ public struct WorkoutTimeLabel: View {
         .padding(.horizontal, Spacing.xs)
         .fixedSize()
         // The icon's replace plays on a pause or a resume.
-        .animation(.snappy(duration: 0.2), value: isPaused)
+        .animation(.quickChange, value: isPaused)
     }
 
     private static let pause = "pause.fill"

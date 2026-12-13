@@ -8,10 +8,11 @@ import SwiftUI
 /// room between ticks; every position, the line's, a snap's, a drag's tick, is worked out from
 /// that one scaled spacing (`RulerScale`). It flicks with the system's momentum and
 /// always comes to rest on a tick. While a finger moves it, every tick under the line is written
-/// through `onChange`; a value changed from outside (a − / + key, an Auto switch) slides it
-/// there, animated, between two ticks if it falls off them. It is built only while its row is
-/// open (`shown(_:)`), keeping its height laid out while shut. VoiceOver skips it, labels and
-/// all: the row it sits in steps the same value.
+/// through `onChange`, and `onMotionChange(_:)` says when that starts, lifts, and ends; a value
+/// changed from outside (a − / + key, an Auto switch) slides it there, animated, between two
+/// ticks if it falls off them. It is built only while its row is open (`shown(_:)`), keeping its
+/// height laid out while shut. VoiceOver skips it, labels and all: the row it sits in steps the
+/// same value.
 public struct ValueRuler: View {
     private let value: Double
     private let range: ClosedRange<Double>
@@ -21,6 +22,7 @@ public struct ValueRuler: View {
     private let label: (Double) -> String
     private let onChange: (Double) -> Void
     private var isShown = true
+    private var onMotionChange: (RulerMotion) -> Void = { _ in }
 
     /// `spacing`, scaled with the labels' text style.
     @ScaledMetric private var spacing: CGFloat
@@ -93,15 +95,29 @@ public struct ValueRuler: View {
         return ruler
     }
 
+    /// Called as a finger takes the ruler (`dragging`), as it lifts and a flick coasts on
+    /// (`coasting`), and once the ruler has come to rest on a tick or has gone while still
+    /// moving, as when its row shuts mid-flick (`resting`). The values written through
+    /// `onChange` from `dragging` to `resting` are one edit.
+    public func onMotionChange(_ action: @escaping (RulerMotion) -> Void) -> Self {
+        var ruler = self
+        ruler.onMotionChange = action
+        return ruler
+    }
+
     /// The scroll view, with the state that lives only as long as it does.
     private struct Track: View {
         let ruler: ValueRuler
         let scale: RulerScale
 
         @State private var position = ScrollPosition()
+        @State private var motion = RulerMotion.resting
         /// While a finger drags the ruler or its flick runs on, when the ruler writes the value
         /// rather than follows it.
-        @State private var isScrolling = false
+        private var isScrolling: Bool {
+            motion != .resting
+        }
+
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
@@ -134,10 +150,22 @@ public struct ValueRuler: View {
             .defaultScrollAnchor(scale.anchor(of: ruler.value))
             .scrollTargetBehavior(TickSnap(scale: scale))
             .onScrollPhaseChange { _, phase in
-                switch phase {
-                case .tracking, .interacting, .decelerating: isScrolling = true
-                case .idle, .animating: isScrolling = false
-                @unknown default: isScrolling = false
+                let new: RulerMotion = switch phase {
+                case .tracking, .interacting: .dragging
+                case .decelerating: .coasting
+                case .idle, .animating: .resting
+                @unknown default: .resting
+                }
+                // Told here, at the phase's change, not from an `onChange` of `motion`, which
+                // SwiftUI can skip for a second change in one frame.
+                guard new != motion else { return }
+                motion = new
+                ruler.onMotionChange(new)
+            }
+            .onDisappear {
+                if isScrolling {
+                    motion = .resting
+                    ruler.onMotionChange(.resting)
                 }
             }
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, x in
@@ -145,7 +173,7 @@ public struct ValueRuler: View {
                 let new = scale.value(at: x)
                 if new != ruler.value {
                     // The step keys' own animation, so the row's digits roll here as they do there.
-                    withAnimation(ValueRow.change) {
+                    withAnimation(.quickChange) {
                         ruler.onChange(new)
                     }
                 }
@@ -202,7 +230,7 @@ public struct ValueRuler: View {
     /// A value changed from outside slides the ruler there; with Reduce Motion it moves there
     /// at once.
     static func slide(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .snappy(duration: 0.25)
+        reduceMotion ? nil : .tapChange
     }
 
     private func tickCell(_ mark: Double, width: CGFloat) -> some View {
@@ -232,6 +260,16 @@ public struct ValueRuler: View {
     }
 }
 
+/// Where a `ValueRuler`'s move stands, from its scroll phase.
+public enum RulerMotion: Sendable {
+    /// A finger has it.
+    case dragging
+    /// The finger has lifted and a flick runs on.
+    case coasting
+    /// It sits on a tick, or has gone.
+    case resting
+}
+
 extension Double {
     fileprivate func isMultiple(of step: Double) -> Bool {
         (self / step).rounded() * step == self
@@ -253,13 +291,14 @@ struct RulerScale: Equatable {
     /// The offset that puts `value`, held to the range, under the line. A value off the ticks
     /// (a stored 27.3 lb) sits between its two, where it falls.
     func offset(of value: Double) -> CGFloat {
-        let ticks = (min(max(value, range.lowerBound), range.upperBound) - range.lowerBound) / tick
+        let ticks = (value.clamped(to: range) - range.lowerBound) / tick
         return CGFloat(ticks) * spacing
     }
 
     /// The value of the tick nearest the line at offset `x`, held to the range.
     func value(at x: CGFloat) -> Double {
-        let index = min(max(Int((x / spacing).rounded()), 0), count - 1)
+        // Held to 0 even when a bad tick leaves no ticks, where a range ending below 0 would trap.
+        let index = Int((x / spacing).rounded()).clamped(to: 0 ... max(count - 1, 0))
         return range.lowerBound + Double(index) * tick
     }
 
@@ -285,7 +324,7 @@ private struct TickSnap: ScrollTargetBehavior {
 
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
         let maxX = max(0, context.contentSize.width - context.containerSize.width)
-        target.rect.origin.x = min(max(scale.snapped(target.rect.origin.x), 0), maxX)
+        target.rect.origin.x = scale.snapped(target.rect.origin.x).clamped(to: 0 ... maxX)
     }
 }
 

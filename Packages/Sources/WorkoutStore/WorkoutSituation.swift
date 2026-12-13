@@ -16,7 +16,8 @@ import Foundation
 ///   leads to `doing`.
 /// - `doing(set, timed)`: the set is up. Reps (`timed` nil): a log ends it. Timed: its count
 ///   runs, a log ends it early, +15 s lengthens it, and its end logs it; a count run out while
-///   nobody watched still reads as `doing` until a screen logs it (`caughtUp`). A log leads to
+///   nobody watched still reads as `doing` until time passing logs it (`WorkoutEvent.timePassed`).
+/// A log leads to
 ///   `resting`, `comingUp`, `doing` (the same exercise's next set, none due), or `allLogged`.
 /// - `resting(rest)`: from a log with a rest after it until the screen moves on
 ///   (`WorkoutRest.leaveClock`). +15 s lengthens it; Skip rest ends it `LiveWorkout.skipHold`

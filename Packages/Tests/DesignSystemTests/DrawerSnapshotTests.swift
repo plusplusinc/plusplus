@@ -18,10 +18,12 @@ struct DrawerSnapshotTests {
     /// The place the drawer marks. An open workout marks Workouts, so it draws as `.workouts`.
     private enum Showing: Equatable {
         case workouts
+        case week
         case log
     }
 
-    /// The drawer as `DrawerMenu` lays it out: the title, then Workouts and Log, one marked.
+    /// The drawer as `DrawerMenu` lays it out: the title, then Workouts, Week, and Log, one
+    /// marked.
     private func menu(showing: Showing) -> some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {
             Text(verbatim: "PlusPlus")
@@ -31,6 +33,8 @@ struct DrawerSnapshotTests {
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 Button("Workouts", systemImage: "checklist") { }
                     .buttonStyle(.drawer(isSelected: showing == .workouts))
+                Button("Routine", systemImage: "calendar") { }
+                    .buttonStyle(.drawer(isSelected: showing == .week))
                 Button("Log", systemImage: "book.closed") { }
                     .buttonStyle(.drawer(isSelected: showing == .log))
             }
@@ -80,9 +84,18 @@ struct DrawerSnapshotTests {
         .frame(height: Self.screenHeight)
     }
 
-    @Test("The drawer open on a workout: Workouts is marked, Log under it, beside the sliver")
+    @Test("The drawer open on a workout: Workouts is marked, Week and Log under it")
     func workoutsShowing() {
         assertThemedSnapshots(of: drawer(showing: .workouts), width: Self.screenWidth)
+    }
+
+    @Test("The drawer open on Week: Week is marked, between Workouts and Log")
+    func weekShowing() {
+        assertThemedSnapshots(
+            of: drawer(showing: .week),
+            width: Self.screenWidth,
+            atLargestSize: false,
+        )
     }
 
     @Test("The drawer open on Log: Log is marked, its mark's left edge where Workouts' is")

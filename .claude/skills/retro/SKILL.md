@@ -6,7 +6,7 @@ allowed-tools: Bash(git log:*), Bash(git diff:*), Bash(git show:*), Bash(git fet
 ---
 
 **With the argument `nightly`, this is the nightly run: skip to "How it runs" and do
-only what it says there.** The retro itself runs in a subagent.
+only what it says there.**
 
 The retro is how the work gets better at what it aims for (`docs/principles.md`). Input: the
 merges to `main` with no retro yet and the conversation since, or a PR number or range on request.
@@ -17,8 +17,7 @@ Output: a short report, a private digest, and one PR when there is something to 
 - **A PR that came out of a retro does not get a retro.** Its title starts with "Retro of".
   The loop ends there.
 - **Nothing found means nothing written.** A one-line report, plus the verifier's record when a
-  covered PR has one, no PR, no memory note, no notification. A night with neither a merge nor
-  a session is the common case and stays silent.
+  covered PR has one, no PR, no memory note, no notification.
 - **A finding back after a fix means the fix did not work.** Say which fix it was, and fix it
   another way, usually at a higher altitude or with a check.
 - **A fix counts when it is on `main`.** A retro PR still open holds a pending fix, not a made
@@ -33,8 +32,7 @@ Output: a short report, a private digest, and one PR when there is something to 
   time. A finding only prose can prevent (a line in a rule, skill, agent definition, doc, or
   `CLAUDE.md`) gets its line the first time only when the maintainer corrected the lead (rank 1)
   or it cost rework after a merge; otherwise it goes in the ledger as seen once, and gets its
-  line when it is seen again. Every prose line is read in every session that loads it, and one
-  sighting is weak evidence that it will recur. Only a finding no change in the repo can prevent
+  line when it is seen again. Only a finding no change in the repo can prevent
   (a session usage limit, an outage) is reported without a fix, and the body says why. The
   record of past findings is the bodies of earlier retro PRs:
   `gh pr list --state all --search "Retro of in:title"` (without `--state all` only open PRs
@@ -145,7 +143,6 @@ retro adds comes with a cut of as many words, named in the body with what it pre
 
 ## The ledger, and the monthly prune
 
-Prose rules earn their place on evidence, the way the verifier's record judges the verifier.
 The ledger is `<main checkout>/.slices/rules-ledger.md`, gitignored, so it can name sessions.
 One row per prose rule a finding bears on: its file, the rule in a few words, when and why it
 was added, and two counts. Each retro adds one to **helped** when the work shows the rule
@@ -153,11 +150,11 @@ steering it right, and one to **hurt** when the rule misled, contradicted anothe
 reading with nothing to show. Findings seen once wait there too, with where they were seen.
 Edit rows in place; never rewrite the ledger whole, or copy another over it. A session in a
 worktree, which Claude Code won't let edit the main checkout, appends its rows under a
-`## To merge` heading with the shell (`cat >> … <<'ROWS'`), and the next retro moves them.
+`## To merge` heading with the shell (`cat >> … <<'ROWS'`); read those rows with the tables.
 
 On the first run after a month ends, the retro also reviews the whole codebase against "What
 the codebase is for" and the top of the board's Definitely, and cards what the coming work will need,
-each with its evidence in the code; the lead runs the same review before a large feature.
+each with its evidence in the code.
 
 On the first run after a month ends, and on request (after a model upgrade, ask for one), the
 retro also prunes the rules, skills, agent definitions, and `CLAUDE.md`, line by line, starting
@@ -178,14 +175,14 @@ finding and opens no PR:
 
 - Per covered PR: its runs' findings counted by kind, `new` (the PR missed it) apart from
   `known`, or "no findings".
-- The tally across every PR that has a record, recounted each time from the comments themselves,
-  which outlive the slice's `.slices/` files and need no store of their own. Fetch them in one
-  GraphQL request, not one per PR, so the cost stays flat as records pile up, and count only
+- The tally across every PR that has a record, recounted each time from the comments themselves.
+  Fetch them a hundred PRs to a request, not one per PR, and count only
   comments that start `Verifier record`:
 
   ```sh
-  gh api graphql -f query='{ search(type: ISSUE, first: 100,
-    query: "repo:plusplusinc/plusplus is:pr in:comments \"Verifier record\"") {
+  gh api graphql --paginate -f query='query($endCursor: String) { search(type: ISSUE, first: 100,
+    after: $endCursor, query: "repo:plusplusinc/plusplus is:pr in:comments \"Verifier record\"") {
+    pageInfo { hasNextPage endCursor }
     nodes { ... on PullRequest { number comments(last: 50) { nodes { body } } } } } }'
   ```
 
@@ -206,10 +203,9 @@ approve.
 
 ## How it runs
 
-The night skill (`.claude/skills/night/`), which a scheduled task in the Claude app runs at
-midnight, starts `/retro nightly` between its tally and its digest (`docs/agent-tooling.md`,
+The night skill (`.claude/skills/night/`) starts `/retro nightly` between its tally and its digest (`docs/agent-tooling.md`,
 "The nightly retro").
-`scripts/nightly-retro.sh show` prints the night's last reply and digest. `<main checkout>`, from any worktree, is the parent of `git rev-parse --path-format=absolute
+`<main checkout>`, from any worktree, is the parent of `git rev-parse --path-format=absolute
 --git-common-dir`. Each `/retro nightly` does this, in order:
 
 1. **Note the start.** `date -u +%Y-%m-%dT%H:%M:%SZ`, kept to save in step 5, so work that
@@ -237,7 +233,7 @@ midnight, starts `/retro nightly` between its tally and its digest (`docs/agent-
 5. **Report and save.** When the extract ran and the subagent finished (or there was
    nothing), save the start time from step 1: `scripts/conversations.py --last-run <it>`. If either failed,
    leave the file, so the next night covers this one too. Print: "Nightly retro <date>: <PR URL, or no PR>", the
-   findings, and the digest: `show` prints that reply.
+   findings, and the digest.
 
 On request, a session over one merge or a range runs sections 1 to 4 itself, in its own
 worktree from `origin/main`.

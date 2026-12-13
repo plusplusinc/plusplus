@@ -29,10 +29,13 @@ extension Workout {
     /// The rest between `set` and `next`, in seconds, as the workout stores it now: none after the
     /// workout's last set, or the set's row gone; none between a set's two sides, or between a
     /// superset's members in one round; a superset's rest after each round where a round ends;
-    /// else the row's own rest, to its next set or to another exercise alike.
+    /// else the row's own rest, to its next set or to another exercise alike. A superset member
+    /// whose partners have run out of sets goes on alone with no rest between its sets, as the
+    /// screen promises before the log (`LiveWorkout.restLength(after:leadingTo:)`).
     public func rest(after set: PlannedSet, before next: PlannedSet?) -> Int {
         guard let next, let row = exercises.first(where: { $0.id == set.row }) else { return 0 }
         if let round = restAfterRound(of: set.row) {
+            guard next.row != set.row else { return 0 }
             let sameSuperset = exercises.first { $0.id == next.row }?.supersetID == row.supersetID
             return sameSuperset && next.round == set.round ? 0 : round
         }
@@ -76,6 +79,13 @@ public struct WorkoutRest: Equatable, Sendable {
     public let startClock: Double
     /// The clock at the Skip rest tap (`LoggedSet.restSkippedAt`); nil for a rest not skipped.
     public var skippedAt: Double?
+
+    /// Whether it leads to another exercise, a superset's next round included, rather than the
+    /// same exercise's next set: the Watch's page and the Lock Screen card then show that
+    /// exercise as what's next.
+    public var leadsToAnotherExercise: Bool {
+        next.row != after.row
+    }
 
     /// The clock as the count reaches 0:00.
     public var endClock: Double {
@@ -148,7 +158,7 @@ extension LiveWorkout {
     }
 
     /// How long before `set` begins its count's "Start in" does, with its hold; 0 for none.
-    private func countLead(before set: PlannedSet) -> Double {
+    func countLead(before set: PlannedSet) -> Double {
         let startIn = workout.startIn(before: set)
         return startIn > 0 ? Double(startIn) + Self.startInHold : 0
     }

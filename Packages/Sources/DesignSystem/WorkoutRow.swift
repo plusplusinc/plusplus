@@ -6,13 +6,19 @@ import SwiftUI
 /// just after the word before when the segment is short; the kind trails level with the bar
 /// and the equipment level with the words, as many pieces as fit and "+N" for the rest. With no
 /// shape, the name alone. At the accessibility sizes, one column: the name, the bar across the
-/// width, the words wrapping, then the length, kind, and every piece of equipment.
+/// width, the words wrapping, then the length, kind, and every piece of equipment. Last, given
+/// one, a line of its own at the leading edge saying when the workout is next (`Next`), whose
+/// words roll to new ones as they change (`rollsWords(on:)`).
 ///
 /// VoiceOver reads it as one element, by the name; the caller gives the rest as its value.
 public struct WorkoutRow: View {
     private let name: String
     private let shape: Shape?
+    private let next: Next?
+    private let isNameOneLine: Bool
+    private let columnInset: CGFloat
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// What the row shows of a workout's shape, as plain words and shares.
     public struct Shape {
@@ -53,9 +59,26 @@ public struct WorkoutRow: View {
             segments.map(\.word) + (more.isEmpty ? [] : ["+\(more.count)"])
         }
 
+        /// The muscle words as they may read, most named first: `words`, then each fewer named
+        /// with the rest counted into "+N", down to the first alone. The row names fewer so
+        /// that a piece of equipment can be named beside them (`ShapeLines`).
+        var wordCandidates: [[String]] {
+            (1 ... max(segments.count, 1)).reversed().map { named in
+                let rest = more.count + segments.count - named
+                return segments.prefix(named).map(\.word) + (rest > 0 ? ["+\(rest)"] : [])
+            }
+        }
+
+        /// The shortest the equipment reads with a piece still named: the first piece and
+        /// "+N" for the rest; "No equipment" for none.
+        var equipmentFloor: String {
+            equipmentCandidates.dropLast(equipment.isEmpty ? 0 : 1).last ?? "No equipment"
+        }
+
         /// The equipment as it may read, longest first: every piece, then each fewer with "+N"
         /// for the rest, down to "+N" alone, so the line never truncates a piece's name; "No
-        /// equipment" for none.
+        /// equipment" for none. "+N" alone is the last resort, for a first piece too long to
+        /// fit beside even one muscle word.
         var equipmentCandidates: [String] {
             guard !equipment.isEmpty else { return ["No equipment"] }
             let all = [equipment.joined(separator: ", ")]
@@ -69,9 +92,53 @@ public struct WorkoutRow: View {
     /// The share of the row's width the bar's column takes.
     nonisolated static let barShare: CGFloat = 0.58
 
-    public init(_ name: String, shape: Shape? = nil) {
+    /// When a workout comes up next, on its own line under the rest, at its leading edge.
+    public enum Next: Hashable, Sendable {
+        /// Up now, in green: "Today".
+        case up(String)
+        /// A day to come, in gray: "Thursday", "Next Wednesday", "Wednesday, Dec 16".
+        case coming(String)
+        /// In no routine's schedule, a step quieter.
+        case notScheduled
+        /// Finished today, in purple, as what's done is: "Done today".
+        case doneToday
+
+        var words: String {
+            switch self {
+            case let .up(words), let .coming(words): words
+            case .notScheduled: "Not scheduled"
+            case .doneToday: "Done today"
+            }
+        }
+
+        var color: ColorToken {
+            switch self {
+            case .up: .accent
+            case .coming: .textSecondary
+            case .notScheduled: .textTertiary
+            case .doneToday: .done
+            }
+        }
+    }
+
+    /// A row of `name` and its `shape`, and under it, given one, when it is `next`.
+    /// `isNameOneLine` keeps the name to a line, cut with an ellipsis, short of the accessibility
+    /// sizes, so a change in the row's width never rewraps it (Routine's). `columnInset` is how
+    /// much wider the row is than the width its bar's column is a share of: a row that grows by
+    /// as much as its inset keeps its column, so its bar and words move with its leading edge
+    /// as one, and changed in an animation, it moves on every frame with the row's width.
+    public init(
+        _ name: String,
+        shape: Shape? = nil,
+        next: Next? = nil,
+        isNameOneLine: Bool = false,
+        columnInset: CGFloat = 0,
+    ) {
         self.name = name
         self.shape = shape
+        self.next = next
+        self.isNameOneLine = isNameOneLine
+        self.columnInset = columnInset
     }
 
     public var body: some View {
@@ -86,6 +153,24 @@ public struct WorkoutRow: View {
                 }
                 shape.map(lines)
             }
+            next.map { next in
+                // The words roll to new ones, whole, their color with them, at a day's tap, a
+                // finish, or as a new order moves the row.
+                ZStack(alignment: .leading) {
+                    Text(next.words)
+                        .font(.ppRowDetail)
+                        .foregroundStyle(.pp(next.color))
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                        .rollsWords(on: next, reduceMotion: reduceMotion)
+                }
+                // In its own line, as a counter turns: never over the words above. The row's
+                // width, so a longer going word isn't cut at the shorter one's end.
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .clipped()
+                // Comes and goes with the routine's first day or its last, fading as the
+                // row's room opens or closes, on the change's own animation.
+                .transition(.opacity)
+            }
         }
         .padding(.vertical, Spacing.md)
         .contentShape(.rect)
@@ -96,6 +181,7 @@ public struct WorkoutRow: View {
             .font(.ppWorkoutName)
             .foregroundStyle(.pp(.textPrimary))
             .multilineTextAlignment(.leading)
+            .lineLimit(isNameOneLine && !dynamicTypeSize.isAccessibilitySize ? 1 : nil)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -113,8 +199,8 @@ public struct WorkoutRow: View {
             .lineLimit(1)
     }
 
-    private func words(_ shape: Shape) -> some View {
-        ForEach(Array(shape.words.enumerated()), id: \.offset) { index, word in
+    private func words(_ words: [String]) -> some View {
+        ForEach(Array(words.enumerated()), id: \.offset) { index, word in
             Text(AttributedString.monoNumbers(word, font: .ppRowDetailNumber))
                 .font(.ppRowDetail)
                 .foregroundStyle(.pp(index == 0 ? .textPrimary : .textSecondary))
@@ -124,14 +210,23 @@ public struct WorkoutRow: View {
     }
 
     private func lines(_ shape: Shape) -> some View {
-        ShapeLines {
+        ShapeLines(columnInset: columnInset) {
             SegmentedBar(shares: shape.shares, fill: shape.fill)
             detail(shape.kind)
-            SegmentWords(shares: shape.shares, fill: shape.fill) {
-                words(shape)
-            }
             ViewThatFits(in: .horizontal) {
                 ForEach(shape.equipmentCandidates, id: \.self, content: detail)
+            }
+            // Measured, never drawn: the room a named piece of equipment needs.
+            detail(shape.equipmentFloor).fixedSize().hidden()
+            // Every way the words may read; the layout draws one and gives the rest no room,
+            // where the clip leaves nothing of them. VoiceOver, where a row reads its parts,
+            // hears every muscle named.
+            ForEach(Array(shape.wordCandidates.enumerated()), id: \.offset) { index, candidate in
+                SegmentWords(shares: shape.shares, fill: shape.fill) {
+                    words(candidate)
+                }
+                .clipped()
+                .accessibilityHidden(index > 0)
             }
         }
     }
@@ -140,7 +235,7 @@ public struct WorkoutRow: View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             SegmentedBar(shares: shape.shares, fill: shape.fill)
             FlowLayout(spacing: Spacing.sm) {
-                words(shape)
+                words(shape.words)
             }
             Text(AttributedString.monoNumbers(shape.length, font: .ppWorkoutLengthNumber))
                 .font(.ppWorkoutLength)
@@ -155,8 +250,21 @@ public struct WorkoutRow: View {
 
 /// The row's two shape lines: the bar in the column and the kind trailing level with it; the
 /// muscle words in the column and the equipment trailing level with them, in the width the
-/// words leave.
+/// words leave. Its subviews are the bar, the kind, the equipment, the equipment's floor
+/// (measured, hidden), then each way the words may read, most named first: it draws the
+/// first that leaves the floor its room, so a piece of equipment is named wherever one can
+/// be, and gives the others `SegmentWords.noRoom`. The column is `WorkoutRow.barShare` of the width
+/// less `columnInset`, which
+/// animates, so a row whose width and inset change together in one animation keeps its column
+/// on every frame.
 private struct ShapeLines: Layout {
+    var columnInset: CGFloat
+
+    var animatableData: CGFloat {
+        get { columnInset }
+        set { columnInset = newValue }
+    }
+
     /// Between the column's content and what trails it.
     private let gap = Spacing.md
     /// Between the bar and the words under it.
@@ -166,21 +274,38 @@ private struct ShapeLines: Layout {
         let column: CGFloat
         let bar: CGSize
         let kind: CGSize
+        /// Which of the ways the words may read is drawn, an index into `subviews[4...]`.
+        let chosen: Int
         let words: CGSize
         let equipment: CGSize
     }
 
     private func measure(_ width: CGFloat, _ subviews: Subviews) -> Measured {
-        let column = (width * WorkoutRow.barShare).rounded()
+        let column = (max(0, width - columnInset) * WorkoutRow.barShare).rounded()
         let bar = subviews[0].sizeThatFits(ProposedViewSize(width: column, height: nil))
         let kind = subviews[1].sizeThatFits(ProposedViewSize(
             width: width - column - gap,
             height: nil,
         ))
-        let words = subviews[2].sizeThatFits(ProposedViewSize(width: column, height: nil))
+        // The words name as many muscles as leave a named piece of equipment its room; where
+        // none does, the fewest.
+        let floor = subviews[3].sizeThatFits(.unspecified).width
+        let candidates = subviews.indices.dropFirst(4).map {
+            subviews[$0].sizeThatFits(ProposedViewSize(width: column, height: nil))
+        }
+        let chosen = candidates.firstIndex { $0.width + gap + floor <= width }
+            ?? max(0, candidates.count - 1)
+        let words = candidates.isEmpty ? .zero : candidates[chosen]
         let room = max(0, width - words.width - gap)
-        let equipment = subviews[3].sizeThatFits(ProposedViewSize(width: room, height: nil))
-        return Measured(column: column, bar: bar, kind: kind, words: words, equipment: equipment)
+        let equipment = subviews[2].sizeThatFits(ProposedViewSize(width: room, height: nil))
+        return Measured(
+            column: column,
+            bar: bar,
+            kind: kind,
+            chosen: chosen,
+            words: words,
+            equipment: equipment,
+        )
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
@@ -211,12 +336,17 @@ private struct ShapeLines: Layout {
             proposal: ProposedViewSize(size.kind),
         )
         let wordsTop = bounds.minY + first + lineGap + second / 2
+        for (index, at) in subviews.indices.dropFirst(4).enumerated() {
+            subviews[at].place(
+                at: CGPoint(x: bounds.minX, y: wordsTop),
+                anchor: .leading,
+                proposal: index == size.chosen
+                    ? ProposedViewSize(width: size.column, height: nil)
+                    : SegmentWords.noRoom,
+            )
+        }
+        subviews[3].place(at: bounds.origin, proposal: .unspecified)
         subviews[2].place(
-            at: CGPoint(x: bounds.minX, y: wordsTop),
-            anchor: .leading,
-            proposal: ProposedViewSize(width: size.column, height: nil),
-        )
-        subviews[3].place(
             at: CGPoint(x: bounds.maxX, y: wordsTop),
             anchor: .trailing,
             proposal: ProposedViewSize(

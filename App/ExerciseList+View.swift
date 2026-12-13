@@ -344,7 +344,7 @@ private struct LeavesUnderBar: ViewModifier {
         content.visualEffect { [listTop] content, proxy in
             let frame = proxy.frame(in: .global)
             let past = listTop - frame.minY
-            return content.opacity(1 - min(max(past / max(frame.height, 1), 0), 1))
+            return content.opacity(1 - (past / max(frame.height, 1)).clamped(to: 0 ... 1))
         }
     }
 }

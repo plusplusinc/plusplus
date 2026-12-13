@@ -76,6 +76,9 @@ enum LaunchOptions {
         if seedsWorkouts {
             try await seedWorkouts(store, weightUnit: weightUnit)
         }
+        if seedsWeek {
+            try await seedWeek(store, weightUnit: weightUnit)
+        }
         guard let seed = seededWorkout else { return }
         let workout = seed.workout(weightUnit: weightUnit)
         try await store.save(workout)

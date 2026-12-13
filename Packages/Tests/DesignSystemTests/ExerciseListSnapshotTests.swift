@@ -74,13 +74,14 @@ struct ExerciseListSnapshotTests {
         }
     }
 
-    @Test("The filter buttons, off: three alike, each a capsule with its name and a chevron")
+    @Test("The filter buttons, off: three alike, a capsule each, name and chevron, in light too")
     func filtersOff() {
         assertThemedSnapshots(
             of: filterRow([("Muscle", false), ("Kind", false), ("Equipment", false)])
                 .padding(.top, Spacing.sm)
                 .background(Color.pp(.background)),
             width: Self.screenWidth,
+            includingLight: true,
         )
     }
 

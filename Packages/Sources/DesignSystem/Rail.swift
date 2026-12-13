@@ -246,7 +246,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
                 // An arriving row draws nothing until its entry, so its fade shows nothing.
                 .transition(.asymmetric(
                     insertion: .opacity,
-                    removal: .opacity.animation(.snappy(duration: 0.15)),
+                    removal: .opacity.animation(.quickChange),
                 ))
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
                     heights.byID[item.id] = height
@@ -339,9 +339,9 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
         .onChange(of: room) { _, new in edges?.aim(room: new, animated: !reduceMotion) }
         // A row deleted while swiped open, or after its loop flashed, reports nothing more.
         .onChange(of: data.map(\.id)) { _, ids in forget(rowsNotIn: Set(ids)) }
-        .sensoryFeedback(.impact(weight: .light), trigger: lifts)
-        .sensoryFeedback(RailDrag.slotChange, trigger: ticks)
-        .sensoryFeedback(RailDrag.pairFormed, trigger: pairs)
+        .sensoryFeedback(.rowPlaced, trigger: lifts)
+        .sensoryFeedback(.slotPassed, trigger: ticks)
+        .sensoryFeedback(.made, trigger: pairs)
     }
 
     /// Where the card's top is: under the finger, or, for a moment drawn, placed from its gap.
@@ -361,14 +361,4 @@ final nonisolated class RowHeights<ID: Hashable> {
     /// Each row's frame, and the end view's, in the rail's space.
     var frames: [ID: CGRect] = [:]
     var end: CGRect = .zero
-}
-
-extension Animation {
-    /// A row going onto or off a rail, and what it moves: quicker than `.snappy`'s default, which
-    /// let the rows below a deleted one drift up.
-    public static let railChange = Animation.snappy(duration: 0.25)
-
-    /// A control opening or closing in answer to a tap, as a search field out of its button: as
-    /// quick as a row onto a rail, since `.snappy`'s default read sluggish there too.
-    public static let tapChange = railChange
 }
