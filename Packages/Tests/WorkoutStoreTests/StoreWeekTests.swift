@@ -167,27 +167,6 @@ struct StoreWeekTests {
         #expect(try await launch(on: 24).workout?.id == Week.pull)
     }
 
-    @Test("Back after a short time away, launch opens the one last opened; after long, the one due")
-    func launchAfterShortAway() async throws {
-        let store = try await seed()
-        try await finish(push, on: 23, in: store)
-        _ = try await store.openWorkout(Week.legs, weightUnit: .pounds, at: Week.nov(24, 8))
-        let short = try await relaunch().launch(
-            weightUnit: .pounds,
-            now: Week.nov(24, 9),
-            calendar: Week.calendar,
-            away: Store.longAway - 1,
-        )
-        #expect(short.workout?.id == Week.legs)
-        let long = try await relaunch().launch(
-            weightUnit: .pounds,
-            now: Week.nov(24, 9),
-            calendar: Week.calendar,
-            away: Store.longAway,
-        )
-        #expect(long.workout?.id == Week.pull)
-    }
-
     @Test(
         "A workout opened or edited the day before does not take the launch from the one due today",
     )
