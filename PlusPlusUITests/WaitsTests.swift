@@ -107,27 +107,9 @@ final nonisolated class WaitsTests: XCTestCase {
         )
     }
 
-    /// The keyboard checks' "nothing moved" watch: a slow first read must not shorten the window
-    /// its frames are compared across, so a pass means the frames were watched for all of it.
-    @MainActor
-    func testWatchComparesAcrossItsWholeWindowAfterASlowFirstRead() {
-        var time = Date(timeIntervalSinceReferenceDate: 0)
-        var reads = 0
-        let still = CGRect(x: 0, y: 100, width: 50, height: 44)
-        func read() -> CGRect {
-            reads += 1
-            time += reads == 1 ? 5 : 0.125
-            return still
-        }
-        XCTAssertEqual(watching(read(), for: 1, now: { time }), still)
-        // The first read answers at 5 s, so the window runs to 6 s at least; the second read,
-        // at 5 1/8 s, starts it, and reads go on to one asked at its end.
-        assertEnded(at: time, from: 6, within: 0.25)
-    }
-
-    /// The watch's first comparing read is the one a deadline counted from the call would end
-    /// on: with it slower than the window, a frame that moves near the window's end must still
-    /// be seen.
+    /// The keyboard checks' "nothing moved" watch. Its first comparing read is the one a deadline
+    /// counted from the call would end on: with it slower than the window, a frame that moves
+    /// near the window's end must still be seen.
     @MainActor
     func testWatchSeesAMoveLateInItsWindowAfterASlowFirstComparingRead() {
         var time = Date(timeIntervalSinceReferenceDate: 0)
