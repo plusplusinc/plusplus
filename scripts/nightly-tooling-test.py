@@ -2851,6 +2851,15 @@ class GuardPhases(unittest.TestCase):
         self.assertIsNone(nightly.hook_check(self.night.dir, text))
         self.assertEqual(self.night.seen(), [["none", "lead"]])
 
+    def test_a_card_edits_a_path_a_night_never_merges_only_when_it_names_it(self):
+        open_card(self.night, worktree=self.worktree, stop=datetime.now().astimezone() + timedelta(hours=1))
+        self.night.set_state(phase={**self.night.state()["phase"], "names": ["scripts/board.sh", ".claude/skills/"]})
+        edit = lambda path: self.check(tool="Edit", agent="builder", cwd=self.worktree, file_path=path)  # noqa: E731
+        self.assertIn(".claude/rules/testing.md is a path a night never merges", edit(".claude/rules/testing.md"))
+        self.assertIn("never merges", edit(str(self.worktree / "Config/Base.xcconfig")))
+        for path in ("App/Root.swift", "docs/a.md", "scripts/board.sh", ".claude/skills/run/SKILL.md"):
+            self.assertIsNone(edit(path), path)
+
     def test_each_phase_and_caller_is_recorded_once(self):
         open_card(self.night, worktree=self.worktree, stop=datetime.now().astimezone() + timedelta(hours=1))
         for agent in (None, "builder", "builder", "verifier"):
