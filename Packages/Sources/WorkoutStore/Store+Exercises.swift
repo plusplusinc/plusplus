@@ -20,38 +20,40 @@ extension Store {
         let id = customization.exerciseID
         guard let shipped = Exercise.builtIn(id: id) else { return }
         let stored = try storedCustomizations(of: id)
-        try keepLoggedNames(
-            of: id,
-            named: name(of: shipped, customizedBy: stored.first),
-            renamedTo: customization.applied(to: shipped.settings).name,
-        )
-        // One per built-in: any other sync left goes.
-        for extra in stored.dropFirst() {
-            modelContext.delete(extra)
+        try saveOrRollback {
+            try keepLoggedNames(
+                of: id,
+                named: name(of: shipped, customizedBy: stored.first),
+                renamedTo: customization.applied(to: shipped.settings).name,
+            )
+            // One per built-in: any other sync left goes.
+            for extra in stored.dropFirst() {
+                modelContext.delete(extra)
+            }
+            let target = stored.first ?? {
+                let new = StoredCustomization(exerciseID: id)
+                modelContext.insert(new)
+                return new
+            }()
+            target.write(customization, at: .now)
         }
-        let target = stored.first ?? {
-            let new = StoredCustomization(exerciseID: id)
-            modelContext.insert(new)
-            return new
-        }()
-        target.write(customization, at: .now)
-        try modelContext.save()
     }
 
     /// Deletes the built-in `id`'s customization, so it reads as it shipped.
     public func clearCustomizations(_ id: String) throws {
         let stored = try storedCustomizations(of: id)
-        if let shipped = Exercise.builtIn(id: id) {
-            try keepLoggedNames(
-                of: id,
-                named: name(of: shipped, customizedBy: stored.first),
-                renamedTo: shipped.name,
-            )
+        try saveOrRollback {
+            if let shipped = Exercise.builtIn(id: id) {
+                try keepLoggedNames(
+                    of: id,
+                    named: name(of: shipped, customizedBy: stored.first),
+                    renamedTo: shipped.name,
+                )
+            }
+            for customization in stored {
+                modelContext.delete(customization)
+            }
         }
-        for customization in stored {
-            modelContext.delete(customization)
-        }
-        try modelContext.save()
     }
 
     /// The built-in `id`'s stored customizations, the latest edited first.
@@ -83,32 +85,31 @@ extension Store {
     /// Deletes the created exercise `id` and every workout row that uses it, in one save. A
     /// workout left with nothing, no name and no rows, goes too, as a cleared one does; one
     /// left with a superset of one reads it as a plain row. Logged sets keep the exercise's id
-    /// and name, so they still read. A delete that doesn't save is undone, rows and workouts
-    /// with it (`saveOrRollback()`).
+    /// and name, so they still read.
     public func deleteExercise(_ id: String) throws {
-        // Both fetched before anything is deleted, so a fetch that throws leaves no delete pending.
         let exercises = try modelContext.fetch(FetchDescriptor<StoredExercise>(
             predicate: #Predicate { $0.id == id },
         ))
         let rows = try modelContext.fetch(FetchDescriptor<StoredWorkoutExercise>(
             predicate: #Predicate { $0.exerciseID == id },
         ))
-        for exercise in exercises {
-            modelContext.delete(exercise)
-        }
-        var touched: [StoredWorkout] = []
-        for row in rows {
-            if let workout = row.workout, !touched.contains(where: { $0 === workout }) {
-                touched.append(workout)
+        try saveOrRollback {
+            for exercise in exercises {
+                modelContext.delete(exercise)
             }
-            modelContext.delete(row)
-        }
-        for workout in touched {
-            let left = (workout.exercises ?? []).filter { $0.exerciseID != id }
-            if workout.name.isEmpty, left.isEmpty {
-                modelContext.delete(workout)
+            var touched: [StoredWorkout] = []
+            for row in rows {
+                if let workout = row.workout, !touched.contains(where: { $0 === workout }) {
+                    touched.append(workout)
+                }
+                modelContext.delete(row)
+            }
+            for workout in touched {
+                let left = (workout.exercises ?? []).filter { $0.exerciseID != id }
+                if workout.name.isEmpty, left.isEmpty {
+                    modelContext.delete(workout)
+                }
             }
         }
-        try saveOrRollback()
     }
 }
