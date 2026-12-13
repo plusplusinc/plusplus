@@ -175,7 +175,7 @@ Agent record
 ```
 
 The role is a row above, a one-off by its agent's name, and the model is the row's: a `--model`
-that differs is refused. Only the lead's row, which names no single model, and a plain
+that differs needs a `--note` saying why. Only the lead's row, which names no single model, and a plain
 `general-purpose` agent, which has none, take `--model`, the model the run was on; it is stored
 as its full id, so the tally groups an alias with the same model. Round 1 is the build, and each
 fix round after a verifier is the next. A resumed agent's notification counts its earlier runs'
