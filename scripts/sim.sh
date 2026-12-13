@@ -49,7 +49,8 @@ device() {
 }
 
 # The worktree's own simulator boots with keyboard minimization off (see common.sh); `reset`
-# reboots a booted one only when AXe or a boot outside the scripts left it on.
+# reboots a booted one only when it finds it on: a hardware key event since (`axe type`, the
+# rename UI test's key presses) or a boot outside the scripts turns it on.
 reset_keyboard() {
     boot_simulator
     if ! keyboard_minimization_is_off; then

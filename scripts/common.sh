@@ -188,18 +188,22 @@ reboot_simulator() {
     local udid state
     read -r udid state < <(simulator_udid "$SIMULATOR_NAME")
     if is_own_simulator; then
-        locked_boot_step "$udid" reboot
+        locked_boot_step "$udid" reboot || {
+            echo "could not reboot \"$SIMULATOR_NAME\" ($udid); if it is shut down, the next script boots it" >&2
+            return 1
+        }
     else
         xcrun simctl shutdown "$udid"
-        keyboard_minimization_off "$udid"
+        keyboard_minimization_off "$udid" ||
+            echo "could not turn off keyboard minimization on \"$SIMULATOR_NAME\"; booting it as it is" >&2
         xcrun simctl boot "$udid"
     fi
     xcrun simctl bootstatus "$udid" > /dev/null
 }
 
-# A hardware key event (`axe type` sends them) turns the keyboard's automatic minimization on, and
-# the software keyboard stays minimized until the device boots with it off (#47; one `axe type`
-# did it on 2026-12-09). A booted device keeps the setting in memory and writes it back over its
+# A hardware key event (`axe type` and a UI test's key presses send them) turns the keyboard's
+# automatic minimization on, and the software keyboard stays minimized until the device boots
+# with it off (#47; one `axe type` did it on 2026-12-09). A booted device keeps the setting in memory and writes it back over its
 # file, so it is written on disk while the device is shut down, which needs no reboot when it is.
 KEYBOARD_PREFERENCES="com.apple.keyboard.preferences"
 KEYBOARD_MINIMIZATION="AutomaticMinimizationEnabled"
