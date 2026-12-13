@@ -26,7 +26,7 @@ public struct PastEndNote: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: edge == .top ? .bottom : .top) { RowLine() }
             .allowsHitTesting(false)
-            .accessibilityRepresentation { }
+            .accessibilityShown(false)
     }
 
     /// The words to show for a new pull, among `words`, at random, never `last` again where there
