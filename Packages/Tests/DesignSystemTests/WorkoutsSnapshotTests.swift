@@ -27,6 +27,50 @@ struct WorkoutsSnapshotTests {
             .overlay(alignment: .bottom) { RowLine().padding(.horizontal, Spacing.md) }
     }
 
+    /// xxxLarge, the largest size short of the accessibility ones, where the row keeps its two
+    /// columns; the AX5 image shows the same, as the size is set on the view. Long names over
+    /// two lines, as saved workouts have: four muscles and two pieces, where the words name one
+    /// muscle fewer so that "Dumbbells +1" fits; a lone piece beside three muscles; two pieces
+    /// that fall to one and "+1", never a cut name; and none.
+    @Test("At xxxLarge the muscle words name fewer so a piece of equipment is still named")
+    func wordsGiveWayAtXXXLarge() {
+        assertThemedSnapshots(
+            of: list {
+                row("Don't feel like an old man yet", .init(
+                    length: "35 min",
+                    kind: "Strength",
+                    equipment: ["Dumbbells", "Pull-up bar"],
+                    segments: [("Legs", 0.3), ("Back", 0.3), ("Shoulders", 0.2)],
+                    more: [0.2],
+                    fill: 1,
+                ))
+                row("Throwing my kids up in the air", .init(
+                    length: "25 min",
+                    kind: "Strength",
+                    equipment: ["Kettlebell"],
+                    segments: [("Shoulders", 0.4), ("Core", 0.3), ("Legs", 0.3)],
+                    fill: 25.0 / 35,
+                ))
+                row("Foundation builder", .init(
+                    length: "25 min",
+                    kind: "Strength",
+                    equipment: ["Dumbbells", "Balance board"],
+                    segments: [("Legs", 0.6), ("Core", 0.4)],
+                    fill: 25.0 / 35,
+                ))
+                row("Morning stretch", .init(
+                    length: "10 min",
+                    kind: "Stretching",
+                    equipment: [],
+                    segments: [("Legs", 0.6), ("Back", 0.4)],
+                    fill: 10.0 / 35,
+                ))
+            }
+            .dynamicTypeSize(.xxxLarge),
+            width: Self.screenWidth,
+        )
+    }
+
     @Test("Rows: a longer workout draws a longer bar, segments longest first, words under them")
     func rows() {
         assertThemedSnapshots(
@@ -94,33 +138,6 @@ struct WorkoutsSnapshotTests {
                 ))
                 row("New workout", nil)
             },
-            width: Self.screenWidth,
-        )
-    }
-
-    /// xxxLarge, the largest size short of the accessibility ones, where the row keeps its two
-    /// columns; the AX5 image shows the same, as the size is set on the view.
-    @Test("At xxxLarge the equipment falls to fewer pieces and +N, never a cut name")
-    func equipmentAtXXXLarge() {
-        assertThemedSnapshots(
-            of: list {
-                row("Upper body", .init(
-                    length: "40 min",
-                    kind: "Strength",
-                    equipment: ["Dumbbells", "Bench"],
-                    segments: [("Chest", 0.3), ("Back", 0.3), ("Shoulders", 0.2)],
-                    more: [0.2],
-                    fill: 0.8,
-                ))
-                row("Legs and balance", .init(
-                    length: "35 min",
-                    kind: "Strength",
-                    equipment: ["Dumbbells", "Balance board"],
-                    segments: [("Legs", 0.7), ("Core", 0.3)],
-                    fill: 0.7,
-                ))
-            }
-            .dynamicTypeSize(.xxxLarge),
             width: Self.screenWidth,
         )
     }
