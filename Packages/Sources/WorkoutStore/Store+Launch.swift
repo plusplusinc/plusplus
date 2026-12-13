@@ -3,7 +3,8 @@ extension Store {
     public enum Launch: Equatable, Sendable {
         /// A workout session in progress, on its workout.
         case inProgress(Workout, WorkoutSession)
-        /// The workout last opened or edited, with nothing finished since.
+        /// The workout up now in the week plan, or the workout last opened or edited, with
+        /// nothing finished since.
         case workout(Workout)
         /// The Workouts list: a workout session finished after the last open or edit.
         case workouts

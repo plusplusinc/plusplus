@@ -132,15 +132,12 @@ struct ProgressLine: View {
         word("\(words.word) ")
         word("\(words.number) ")
             .monospacedDigit()
-            .contentTransition(
-                reduceMotion ? .identity : .numericText(value: Double(focus.place.number)),
-            )
             // Its own roll, whatever curve else the update animates on.
-            .transaction(value: focus.place.number) {
-                if $0.animation != nil {
-                    $0.animation = reduceMotion ? nil : SetMotion.restRoll
-                }
-            }
+            .rollsCharacters(
+                on: focus.place.number,
+                number: Double(focus.place.number),
+                reduceMotion: reduceMotion,
+            )
         word("of ")
         word("\(words.total) ")
     }

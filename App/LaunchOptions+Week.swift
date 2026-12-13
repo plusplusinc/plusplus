@@ -1,0 +1,101 @@
+#if DEBUG
+import Foundation
+import WorkoutStore
+
+extension LaunchOptions {
+    /// `-today 2026-11-25`: the app takes that day, at 9:00, as today for what the week plan
+    /// has up, at launch, on Week, and under the workout's name.
+    static var today: Date? {
+        UserDefaults.standard.string(forKey: "today").flatMap(day(_:)).map {
+            $0.addingTimeInterval(9 * 3600)
+        }
+    }
+
+    /// `-seedWeek YES`, with `resetsStore`: the drawings' week, three workouts, Push, Pull, and
+    /// Legs, edited a week before today, in that order on Monday, Tuesday, Thursday, Friday, and
+    /// Saturday. `-seedWeekDone Push@2026-11-23,Pull@2026-11-25` finishes each named workout
+    /// at 18:00 on its day.
+    static var seedsWeek: Bool {
+        UserDefaults.standard.bool(forKey: "seedWeek")
+    }
+
+    /// `-seedWeekLong YES`, with `-seedWeek`: the three named as the maintainer's are, as long as
+    /// names get, in place of Push, Pull, and Legs, which `-seedWeekDone` still names them by,
+    /// and each opening with his stretches (`warmUp`).
+    private static var seedsLongNames: Bool {
+        UserDefaults.standard.bool(forKey: "seedWeekLong")
+    }
+
+    /// `-seedWeekExtra 2`, with `-seedWeek`: as many more workouts after the three, up to three,
+    /// so the order runs past what Routine's card shows at once.
+    private static var extraCount: Int {
+        min(max(UserDefaults.standard.integer(forKey: "seedWeekExtra"), 0), extraWorkouts.count)
+    }
+
+    private static let extraWorkouts: [(String, [String])] = [
+        ("Core and carries before work", ["plank", "farmers-carry", "dead-bug"]),
+        ("Hotel room circuit", ["push-up", "bodyweight-squat", "glute-bridge"]),
+        ("Sunday long walk and stretch", ["walking-lunge", "inchworm"]),
+    ]
+
+    private static let longNames = [
+        "Push": "Don\u{2019}t feel like an old man yet",
+        "Pull": "Throwing my kids up in the air",
+        "Legs": "Foundation builder",
+    ]
+
+    static func seedWeek(_ store: Store, weightUnit: WeightUnit) async throws {
+        let edited = (today ?? .now).addingTimeInterval(-7 * 86400)
+        var ids: [String: Workout.ID] = [:]
+        var order: [Workout.ID] = []
+        let long = seedsLongNames
+        // The three, long-named and warmed up when asked, then the extras as they are.
+        let seeded = weekWorkouts.map { name, rows in
+            (name, long ? longNames[name] ?? name : name, long ? warmUp + rows : rows)
+        } + extraWorkouts.prefix(extraCount).map { name, rows in (name, name, rows) }
+        for (name, shown, rows) in seeded {
+            let workout = Workout(name: shown, exercises: rows.compactMap { id in
+                Exercise.builtIn(id: id)
+                    .map { WorkoutExercise(exercise: $0, weightUnit: weightUnit) }
+            })
+            try await store.save(workout, at: edited)
+            ids[name] = workout.id
+            order.append(workout.id)
+        }
+        try await store.save(WeekPlan(trainingDays: [2, 3, 5, 6, 7], order: order), at: edited)
+        let done = UserDefaults.standard.string(forKey: "seedWeekDone") ?? ""
+        for entry in done.split(separator: ",") {
+            let parts = entry.split(separator: "@").map(String.init)
+            guard parts.count == 2, let id = ids[parts[0]],
+                  let day = day(parts[1]) else { continue }
+            let end = day.addingTimeInterval(18 * 3600)
+            var finished = WorkoutSession(
+                workoutID: id,
+                workoutName: seedsLongNames ? longNames[parts[0]] ?? parts[0] : parts[0],
+                startedAt: end.addingTimeInterval(-45 * 60),
+            )
+            finished.endedAt = end
+            try await store.save(finished)
+        }
+    }
+
+    private static let warmUp = ["forward-arm-circles", "backward-arm-circles", "inchworm"]
+
+    private static let weekWorkouts: [(String, [String])] = [
+        ("Push", ["barbell-bench-press", "overhead-press", "triceps-extension"]),
+        ("Pull", ["barbell-row", "pull-up", "biceps-curl"]),
+        ("Legs", ["barbell-back-squat", "romanian-deadlift", "walking-lunge"]),
+    ]
+
+    /// The start of a "2026-11-25" day in the phone's calendar.
+    private static func day(_ text: String) -> Date? {
+        let parts = text.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return Calendar.current.date(from: DateComponents(
+            year: parts[0],
+            month: parts[1],
+            day: parts[2],
+        ))
+    }
+}
+#endif
