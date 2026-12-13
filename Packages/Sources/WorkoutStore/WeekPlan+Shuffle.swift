@@ -126,8 +126,8 @@ extension WeekPlan {
     /// possible. The last draw's rows are its salt dealt from `now`: what it showed as it was
     /// turned off wherever nothing was finished since it was turned on, as in a quick off and
     /// on. Where something was, what it showed isn't stored (Loop drops its start), and the
-    /// rows are as near as the plan can tell. Its first pick is up, whichever was before, from
-    /// the turn on (`upSince(_:)`). Loop turned on goes on as if Shuffle had never been on: the
+    /// rows are as near as the plan can tell. Its first pick is up, whichever was before. Loop
+    /// turned on goes on as if Shuffle had never been on: the
     /// one after the last finished is next; where that changes what is next, it is held first
     /// from the turn, as a drag to the top holds it.
     public mutating func choose(
@@ -148,8 +148,8 @@ extension WeekPlan {
             shuffle = Shuffle(seed: seed, round: shuffle?.round ?? 0, roundStart: nil)
             let next = coming(after: counted, count: 1).first
             if next != shown.first {
-                // A new one up: the order as Loop lists it, its top held from now, so launch
-                // counts it up from the turn (`upSince(_:)`); the rows read the same.
+                // A new one up: the order as Loop lists it, its top held from now; the rows
+                // read the same.
                 reorder(loopRows(next: next))
                 shuffle = Shuffle(seed: seed, round: shuffle?.round ?? 0, roundStart: start)
             }
@@ -234,9 +234,8 @@ extension WeekPlan {
 
     /// Makes `change` to the order; with Loop, then holds the first listed next until a workout
     /// is finished after the change (`heldFirst(after:)`). The hold starts at `now` where the
-    /// change put a new one first, so launch counts it up from the change (`upSince(_:)`);
-    /// where the one next stays first, it keeps the hold it had, else starts at the last finish,
-    /// so the change makes it no newer.
+    /// change put a new one first; where the one next stays first, it keeps the hold it had,
+    /// else starts at the last finish.
     private mutating func holdingFirst(
         _ finishes: [WorkoutFinish],
         now: Date,
@@ -251,16 +250,6 @@ extension WeekPlan {
             ? held ?? counted.last?.endedAt ?? .distantPast
             : Self.start(after: counted, now: now)
         shuffle = Shuffle(seed: seed, round: shuffle?.round ?? 0, roundStart: start)
-    }
-
-    /// When `up` last became up: the start of its first day, or, where later, the start of the
-    /// hold or the draw that put it first, a change on Routine or a turn of Shuffle, so launch
-    /// lets only a workout opened since then take it over (`Store.workoutUp(among:now:calendar:)`).
-    /// Nil with no days chosen.
-    func upSince(_ up: UpNext) -> Date? {
-        guard let upFrom = up.upFrom else { return nil }
-        // A start before the last finish is before `upFrom`, the day after it.
-        return max(upFrom, shuffle?.roundStart ?? upFrom)
     }
 
     /// Where a change at `now` starts a hold or a draw: at `now`, so every finish before it,
