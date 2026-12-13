@@ -40,10 +40,6 @@ public final class WatchWorkout {
     private var clock: Task<Void, Never>?
     private var listening: Task<Void, Never>?
     var resending: Task<Void, Never>?
-    /// How long held actions have gone out again with no state from the phone confirming one,
-    /// and how long that may run before the next hand-over (`remirrorAfter`, doubling).
-    var unconfirmed = 0.0
-    var remirrorWait = WatchWorkout.remirrorAfter
     /// The set a count is due on, and when it came up: the Watch waits `countGrace` for the
     /// phone's own count before beginning one.
     private var dueSince: (set: PlannedSet, at: Date)?
@@ -318,11 +314,7 @@ extension WatchWorkout {
             guard message.session != endedSession else { return }
             let before = live
             var linked = linked ?? LinkedWorkout()
-            let held = linked.pending.count
             linked.take(state, for: message.session)
-            if linked.pending.count < held {
-                phoneConfirmed()
-            }
             self.linked = linked.live == nil ? nil : linked
             if let before {
                 // A pause or Continue on the phone reaches the workout session too.
