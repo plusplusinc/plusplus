@@ -355,8 +355,8 @@ extension WorkoutPhase {
 extension View {
     /// The taps a timed set plays, and its watch, on `screen`.
     func timedSets(_ screen: WorkoutScreen) -> some View {
-        sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: screen.countBeats.starts)
-            .sensoryFeedback(.impact(weight: .heavy), trigger: screen.countBeats.ends)
+        sensoryFeedback(.reached, trigger: screen.countBeats.starts)
+            .sensoryFeedback(.ended, trigger: screen.countBeats.ends)
             .task(id: screen.countWatch) { await screen.watchCount() }
     }
 }

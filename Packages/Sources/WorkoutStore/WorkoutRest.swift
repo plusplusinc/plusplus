@@ -80,6 +80,13 @@ public struct WorkoutRest: Equatable, Sendable {
     /// The clock at the Skip rest tap (`LoggedSet.restSkippedAt`); nil for a rest not skipped.
     public var skippedAt: Double?
 
+    /// Whether it leads to another exercise, a superset's next round included, rather than the
+    /// same exercise's next set: the Watch's page and the Lock Screen card then show that
+    /// exercise as what's next.
+    public var leadsToAnotherExercise: Bool {
+        next.row != after.row
+    }
+
     /// The clock as the count reaches 0:00.
     public var endClock: Double {
         startClock + Double(length)

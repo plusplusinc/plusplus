@@ -92,7 +92,7 @@ extension WorkoutScreen {
         guard currentPlace?.isScrolledAway == true else { return }
         if !scrollBeat.isListAtTop {
             await scrollBeat.settled {
-                withAnimation(.snappy(duration: Self.scrollDuration)) {
+                withAnimation(.scroll) {
                     scrollPosition.scrollTo(edge: .top)
                 }
             } orWhen: {
@@ -229,7 +229,7 @@ extension WorkoutScreen {
     /// A key comes back up into the bar, the workout's after Start, Start after End, with `step`,
     /// the phase's last transition.
     func keyReturns(_ step: () -> Bool) {
-        withAnimation(.smooth(duration: Self.startReturn)) { _ = step() }
+        withAnimation(.keyRise) { _ = step() }
     }
 
     /// With Reduce Motion, one crossfade, for Start, a move, and End: the list as it was fades
@@ -312,7 +312,6 @@ extension WorkoutScreen {
     /// The beat between Start's press and its leaving. The workout's first frame takes a few
     /// more to draw, so the rows move about 0.5 s after the press.
     static let pressHold = 0.4
-    static let scrollDuration = 0.35
     /// How long Start waits for its scroll to the first exercise to report it has stopped
     /// before it carries on: about twice the longest measured, from the end of a ten-exercise
     /// workout, 0.58 to 0.62 s from the scroll's start (2026-11-14). No scroll was seen that
@@ -329,11 +328,6 @@ extension WorkoutScreen {
     /// spring's tail.
     static let endBeat = 0.4
     static let endCurve = Animation.timingCurve(0.25, 0.1, 0.25, 1, duration: endBeat)
-    /// The bar's keys fading at a workout's end: End for ++, and the time out of its key, then
-    /// the key's glass.
-    static let barFade = 0.2
-    /// The key coming back once Start's grow or the end's shrink has landed.
-    static let startReturn = PrimaryKeyButtonStyle.swapHalf
     /// With Reduce Motion, the list crossfading into a workout or out of one.
     static let crossfadeDuration = 0.35
     static let crossfadeCurve = Animation.easeInOut(duration: crossfadeDuration)

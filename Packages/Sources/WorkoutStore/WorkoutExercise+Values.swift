@@ -23,7 +23,7 @@ extension WorkoutExercise {
     public func value(of part: PlanPart, locale: Locale = .current) -> String {
         switch part {
         case .sets:
-            plan.sets.formatted(.number.locale(locale))
+            plan.sets.localized(locale)
         case .target:
             qualified(plan.target.number(locale: locale), .target)
         case .weight:
@@ -155,7 +155,7 @@ extension WorkoutExercise {
     }
 
     static func heldRest(_ seconds: Int) -> Int {
-        min(max(seconds, restRange.lowerBound), restRange.upperBound)
+        seconds.clamped(to: restRange)
     }
 
     /// A time as an open row reads it while a ruler sets it, both units always, "0m 45s",
@@ -209,7 +209,7 @@ extension WorkoutExercise {
     /// Sets the weight to an amount in its own unit, held to `weightRange`.
     public mutating func setWeight(_ amount: Double) {
         guard let range = weightRange else { return }
-        plan.weight?.amount = min(max(amount, range.lowerBound), range.upperBound)
+        plan.weight?.amount = amount.clamped(to: range)
     }
 }
 
@@ -254,7 +254,7 @@ extension Comparable where Self: AdditiveArithmetic {
     func stepped(delta: Self, within range: ClosedRange<Self>) -> Self? {
         let canMove = delta > .zero ? self < range.upperBound
             : delta < .zero && self > range.lowerBound
-        return canMove ? min(max(self + delta, range.lowerBound), range.upperBound) : nil
+        return canMove ? (self + delta).clamped(to: range) : nil
     }
 }
 
@@ -262,7 +262,7 @@ extension SetTarget {
     /// The number alone for reps, which its label names, and a time with its unit: "10", "30s".
     func number(locale: Locale) -> String {
         switch self {
-        case let .reps(reps): reps.formatted(.number.locale(locale))
+        case let .reps(reps): reps.localized(locale)
         case let .time(seconds): TimeText.text(seconds: seconds, locale: locale)
         }
     }

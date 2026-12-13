@@ -6,7 +6,7 @@ import SwiftUI
 /// (`WatchKeyPart`), each rounding only its own outer bottom corner.
 public struct WatchKeyGeometry: Equatable, Sendable {
     /// A key's height: 56 where the screen's corners leave room, never under a tap target's 44.
-    public static let heights: ClosedRange<CGFloat> = 44 ... 56
+    public static let heights: ClosedRange<CGFloat> = Touch.minimum ... 56
     /// The radius of a key's top corners, and of the corners where two keys meet.
     public static let topRadius: CGFloat = 13
 

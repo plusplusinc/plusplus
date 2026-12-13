@@ -111,7 +111,7 @@ struct AppearanceChoice: View {
                 }
             }
             .padding(.vertical, Spacing.md)
-            .sensoryFeedback(.selection, trigger: shown)
+            .sensoryFeedback(.picked, trigger: shown)
             separator
             SwitchRow(
                 "Automatic",
@@ -131,7 +131,7 @@ struct AppearanceChoice: View {
             }
         }
         .settingsCard()
-        .animation(reduceMotion ? .cardCrossfade : .snappy, value: look.offersVoid)
+        .animation(reduceMotion ? .fade : .snappy, value: look.offersVoid)
     }
 
     /// A Settings group's divider, as the exercise sheet's are (`ValueRow`): two pixels thick.

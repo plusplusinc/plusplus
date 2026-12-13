@@ -99,8 +99,6 @@ enum ScreenTitle {
     /// under the letter rather than a typed character: just past the tails of g, p, and y.
     /// Scaled with the title.
     static let cursorDrop: CGFloat = 4.5
-    /// How tall the title takes taps, reaching down past a short title.
-    static let touchTarget: CGFloat = 44
 
     #if canImport(UIKit)
     /// The title's font at `size`, for the UIKit views that draw it.

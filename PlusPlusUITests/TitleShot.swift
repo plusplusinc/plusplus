@@ -159,7 +159,9 @@ struct Ink {
             )
             if run.points.upperBound - run.points.lowerBound > 8 {
                 lines.append(run)
-            } else {
+            } else if cursor == nil {
+                // The first: the strip's foot can cut the top off the next view's ink, such as
+                // the line under the name, and that comes after the `_`.
                 cursor = run
             }
         }

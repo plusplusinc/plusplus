@@ -1,5 +1,6 @@
 #!/bin/sh
-# The night's guard, a PreToolUse hook every session's calls pass through. .claude/settings.json
+# The night's guard, a PreToolUse hook every session's calls pass through, and a Stop hook
+# where .claude/settings.json lists it under Stop. .claude/settings.json
 # runs the main checkout's copy from any worktree (scripts/nightly-tooling.py's HOOK_COMMAND),
 # found from the session folder's path alone, and this copy runs the main checkout's script. It hands
 # `nightly-tooling.py hook` only a call whose input holds the id of a night's session, which

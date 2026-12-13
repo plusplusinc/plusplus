@@ -5,8 +5,7 @@ description: Lead the next card on the board, a feature slice or a standalone ta
 
 The main session runs this as the lead described in `CLAUDE.md` ("Building features"). The
 maintainer clears the context between slices, so everything needed to continue lives on the
-project board. The steps under Start and Finish are a procedure; everything between is how to
-judge, with the reason for each.
+project board.
 
 ## Start
 
@@ -41,8 +40,6 @@ judge, with the reason for each.
 
 ## The maintainer's attention
 
-Their time is the scarce thing, and it is for the product.
-
 - **Ask only for product calls**: what they would see or feel using the app by hand. A choice
   only a scripted build can reach, a safety default, a technical call, or a tooling design is
   yours: make it and say so in a line. A tooling design that ends in a step for them (run a
@@ -53,9 +50,11 @@ Their time is the scarce thing, and it is for the product.
   and why), before tests, cleanup, or review, and never as a step inside a longer job. A
   choice of look or behavior is drawn before it is asked or built, once the problem it solves
   is agreed: options as phone-size frames on a Design canvas (Artifact `quickstart`, intent
-  "design"), from real screenshots, looked at rendered first, the platform's own
+  "design"), from real screenshots, holding the longest real content (a 30-character name,
+  `100 lb/side`), looked at rendered first, the platform's own
   control first (principle 4), each other option saying what it does that the system one
-  can't, options that differ in motion drawn moving. What a system control can do
+  can't, options that differ in motion drawn moving. A new surface starts from how the app
+  draws that state today: order, words, and colors. What a system control can do
   is read from its Apple doc then, never from memory. One small canvas per open question,
   since a link to a page of a larger canvas doesn't open on that page, numbered and
   lettered so they answer in a line, linked from the board README. A file
@@ -159,8 +158,7 @@ Their time is the scarce thing, and it is for the product.
 
 ## The next card starts at the go-ahead
 
-Their word that a round is right ends their part, but the full pass and CI take time, so their
-next card starts then:
+At their word that a round is right, their next card starts:
 
 1. Record the slice's decisions in the board README (Finish 4) and the card's State.
 2. Start the full-pass builder, and in the same turn propose a fresh session running `/onward`
@@ -187,7 +185,7 @@ you ask for names the commit CI is green at.
    try. A wait for
    checks also ends when `gh pr view --json mergeable` reads `CONFLICTING`; after any merge to
    `main`, check every PR that waits.
-3. Move the card to Done, run `scripts/tidy.sh`, and delete the slice's `.slices/` files.
+3. Move the card to Done and delete the slice's `.slices/` files.
 4. Record the slice's decisions in the feature's section of the board README
    (`scripts/board.sh readme > .slices/readme.md`, edit that section, write the whole file
    back, delete it), and re-plan later cards they changed. Done at the go-ahead, unless the

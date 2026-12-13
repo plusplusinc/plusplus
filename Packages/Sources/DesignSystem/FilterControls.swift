@@ -56,7 +56,7 @@ public struct FilterLabel: View {
         // The capsule is drawn smaller than a thumb; the touch is not. A thumb's size, not
         // scaled with the text: at the accessibility sizes the capsule is past it, and a
         // scaled minimum stood the row 127 pt tall around a 74 pt capsule.
-        .frame(minHeight: 44)
+        .frame(minHeight: Touch.minimum)
         .contentShape(.rect)
     }
 }
@@ -101,7 +101,7 @@ private struct WordsFade: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
-        let opacity = min(max((progress - Self.hiddenFor) / (1 - Self.hiddenFor), 0), 1)
+        let opacity = ((progress - Self.hiddenFor) / (1 - Self.hiddenFor)).clamped(to: 0 ... 1)
         // Set as worked out, frame by frame: animated too, the change's own transaction eased
         // it from the old words' 1, and the new words showed whole for two frames.
         return content.animation(nil) { $0.opacity(opacity) }
@@ -165,7 +165,7 @@ public struct ChipSheet<Item: Hashable>: View {
             }
             .padding(-Spacing.xs)
         }
-        .sensoryFeedback(.selection, trigger: chosen)
+        .sensoryFeedback(.picked, trigger: chosen)
     }
 
     private func chip(_ item: Item) -> some View {
@@ -267,11 +267,9 @@ struct SmallCapsuleButton: View {
     var alignment = HorizontalAlignment.center
     let action: () -> Void
     @Environment(\.touchRoom) private var room
-    /// Read by `OfferButtons`, a `Layout`, whose methods are nonisolated.
-    nonisolated static let touchHeight: CGFloat = 44
 
     var body: some View {
-        let outset = TouchOutset(minHeight: Self.touchHeight, sides: Spacing.sm, room: room)
+        let outset = TouchOutset(minHeight: Touch.minimum, sides: Spacing.sm, room: room)
         outset {
             Button(action: action) {
                 // Fills the room `TouchOutset` places it in, the capsule on its own spot within

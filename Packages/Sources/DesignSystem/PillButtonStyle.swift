@@ -8,9 +8,6 @@ import SwiftUI
 /// (`.greenPill`); filling with the done purple from its leading edge as a rest's key does
 /// (`.pill(filling:)`).
 public struct PillButtonStyle: ButtonStyle {
-    /// Its least height at the default text size, a tap target's, scaled with the body style.
-    static let touchHeight: CGFloat = 44
-
     fileprivate var fill: ColorToken = .pill
     fileprivate var labelColor: ColorToken = .textPrimary
     fileprivate var filling: KeyFill?
@@ -26,12 +23,12 @@ public struct PillButtonStyle: ButtonStyle {
     }
 
     public init() {
-        self.init(height: Self.touchHeight)
+        self.init(height: Touch.minimum)
     }
 
     /// `height` tall at the default text size, never under a tap target's.
     fileprivate init(height: CGFloat) {
-        scaledHeight = ScaledMetric(wrappedValue: max(height, Self.touchHeight), relativeTo: .body)
+        scaledHeight = ScaledMetric(wrappedValue: max(height, Touch.minimum), relativeTo: .body)
     }
 
     public func makeBody(configuration: Configuration) -> some View {

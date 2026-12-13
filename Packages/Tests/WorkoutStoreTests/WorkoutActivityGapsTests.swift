@@ -98,16 +98,22 @@ extension WorkoutActivityTests {
         #expect(state.nextOnceUp?.whole == "next rest 1:00")
     }
 
-    @Test("A rest between an exercise's sets, or a superset's rounds, keeps its exercise")
+    @Test("A rest between an exercise's sets keeps its exercise")
     func restWithinExercise() throws {
         let between = try Self.state(.resting)
         #expect(!between.isRestBeforeExercise)
         #expect(between.next?.detail == nil)
-        let round = try Self.state(WatchFixture.supersetWorkout, sets: 2, then: 5)
-        #expect(round.isResting)
-        #expect(!round.isRestBeforeExercise)
         let set = try Self.state(.set)
         #expect(!set.isRestBeforeExercise)
+    }
+
+    @Test("A rest between a superset's rounds reads as one before another exercise, naming it")
+    func restBetweenRounds() throws {
+        let round = try Self.state(WatchFixture.supersetWorkout, sets: 2, then: 5)
+        #expect(round.isResting)
+        #expect(round.isRestBeforeExercise)
+        #expect(round.line == "Push-up")
+        #expect(round.next == .named("Push-up", detail: "12 reps"))
     }
 
     @Test("Deleting the exercise logged last, Finish workout keeps the bars of the one before")

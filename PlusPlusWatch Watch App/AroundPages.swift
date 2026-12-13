@@ -160,7 +160,7 @@ private struct ListRows: View {
             // The scroll view is the clear band, its rows drawn past it to the screen's edges,
             // so a row's scroll transition plays as it leaves the band.
             .scrollClipDisabled()
-            .padding(.top, WatchPage.topInset + (clockRoom > 0 ? WatchPage.underClock : 0))
+            .padding(.top, WatchPage.firstLineTop(clockRoom: clockRoom))
             .padding(.bottom, WatchPage.listFoot)
             .onAppear {
                 if let current = rows.first(where: { $0.dot == .current }) {

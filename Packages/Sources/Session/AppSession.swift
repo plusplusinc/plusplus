@@ -66,12 +66,20 @@ public final class AppSession {
     /// The workout screen playing the Watch's actions as taps (`playOutside(as:_:)`).
     @ObservationIgnored var outsidePlayer: (owner: UUID, play: (WorkoutAction, Date) -> Void)?
 
+    /// The week planned on Week (`AppSession+Week.swift`), and its saves, each after the last.
+    public internal(set) var weekPlan = WeekPlan()
+    @ObservationIgnored var weekPlanSave: Task<Void, Never>?
+    /// Today, for the week plan; a launch argument sets another day. `newDay()` redraws with it.
+    public var now: () -> Date = { .now }
     /// The saved workouts, latest first, as of the last read, with each workout left since.
-    private var saved: [Workout] = []
-    private var isSwitching = false
+    var saved: [Workout] = []
+    var isSwitching = false
     /// How many times the workout showing or the list has changed, so a read that one overtook
     /// is dropped.
-    @ObservationIgnored private var switches = 0
+    @ObservationIgnored var switches = 0
+    /// The workout launch opened, and the day it did, while it shows untouched: no edit, no
+    /// Start, no other workout shown since. A new day may open another (`newDay(weightUnit:)`).
+    @ObservationIgnored var launchPick: (id: Workout.ID, day: Date)?
 
     /// Saving finished workouts to Apple Health.
     public let health: HealthSaving
@@ -82,7 +90,12 @@ public final class AppSession {
     /// Where every change to the workout goes, to be saved one at a time in the order they
     /// happened, so an older version can never land last. Only the newest unsaved one waits.
     @ObservationIgnored var saves: AsyncStream<WorkoutSave>.Continuation
-    @ObservationIgnored private var saving: Task<Void, Never>
+    @ObservationIgnored var saving: Task<Void, Never>
+    /// A moving edit, as a ruler dragged or coasting (`holdSaves(_:)`): its newest save held
+    /// unsent, and the beat that sends it.
+    @ObservationIgnored var holdsSaves = false
+    @ObservationIgnored var heldSave: WorkoutSave?
+    @ObservationIgnored var heldSaveBeat: Task<Void, Never>?
     /// Where every change to a workout session goes, saved in the order they happened. Each
     /// waits its turn: one workout session's end and the next one's start can both be waiting,
     /// and keeping only the newest would drop the end, leaving the first in progress in the store.
@@ -159,7 +172,10 @@ public final class AppSession {
         isDrawerHeld = held
     }
 
+    /// Closes a row's sheet, saving a ruler's value still held in it. A ruler still coasting
+    /// ends its own hold as it goes (`ValueRuler.onMotionChange(_:)`).
     public func closeRowSheet() {
+        saveHeld()
         rowSheet = nil
     }
 
@@ -232,20 +248,33 @@ public final class AppSession {
             let read = try await store.workoutsByRecency(weightUnit: weightUnit)
             guard switches == switchesBefore else { return }
             saved = read
+            keepSavedInWeekPlan()
         } catch {
             Logger.session.error("The recent workouts didn't load: \(error)")
         }
     }
 
-    /// Pushes a saved workout onto the Workouts screen. The open one shows as it is now, edits
-    /// included.
-    public func open(_ id: Workout.ID, weightUnit: WeightUnit) async {
+    /// Pushes a saved workout onto the Workouts screen, or onto Week from its order, where back
+    /// returns, marked opened, so a relaunch opens it. The open one shows as it is now, edits
+    /// included, and is marked opened too: after a finish it is still the one held.
+    public func open(
+        _ id: Workout.ID,
+        weightUnit: WeightUnit,
+        from place: Showing = .workouts,
+    ) async {
+        let pushed: Screen = place == .week ? .weekWorkout : .pushedWorkout
         guard !isSwitching else { return }
         guard id != current.id else {
-            return show(current)
+            show(current, on: pushed)
+            do {
+                _ = try await store?.openWorkout(id, weightUnit: weightUnit)
+            } catch {
+                Logger.session.error("The workout didn't save as opened: \(error)")
+            }
+            return
         }
         guard let store else { return }
-        await switchTo {
+        await switchTo(pushing: pushed) {
             do {
                 return try await store.openWorkout(id, weightUnit: weightUnit)
             } catch {
@@ -285,7 +314,10 @@ public final class AppSession {
     /// Lets the last edit land, then pushes the workout `next` gives, if any. An edit made while
     /// `next` runs lands before the next workout shows, too. A switch already under way takes
     /// the tap. Internal so a test can hold `next`.
-    func switchTo(_ next: () async -> Workout?) async {
+    func switchTo(
+        pushing pushed: Screen = .pushedWorkout,
+        _ next: () async -> Workout?,
+    ) async {
         guard !isSwitching else { return }
         isSwitching = true
         defer { isSwitching = false }
@@ -293,16 +325,17 @@ public final class AppSession {
         let workout = await next()
         await finishSaving()
         if let workout {
-            show(workout)
+            show(workout, on: pushed)
         }
     }
 
-    private func show(_ workout: Workout, on shown: Screen = .pushedWorkout) {
+    func show(_ workout: Workout, on shown: Screen = .pushedWorkout) {
         // The workout left stays in the list at its place, before its last save reads back.
         saved = recent
         // A workout put up mid-way ends the way, or its late close would land over it.
         endThroughDrawer()
         switches += 1
+        launchPick = nil
         if workout.id != current.id {
             addExerciseFilter = ExerciseFilter()
         }
@@ -310,32 +343,6 @@ public final class AppSession {
         opened = workout
         current = workout
         screen = shown
-    }
-
-    /// Lets the last edit land: a finished stream still hands over what it holds. An edit made
-    /// while it lands reaches only `current`, so it is saved after. Then saving starts again, so
-    /// no edit ever goes to a finished stream.
-    private func finishSaving() async {
-        var landed = current
-        saves.finish()
-        await saving.value
-        while current != landed {
-            landed = current
-            do {
-                try await store?.save(landed, keepsEmpty: workoutSession != nil)
-            } catch {
-                Logger.session.error("The workout didn't save: \(error)")
-            }
-        }
-        (saves, saving) = Self.startSaving(to: store)
-    }
-
-    /// Returns once every change sent so far has landed in the store: the workout's edits, as a
-    /// switch lets them land, then the workout session's writes, in their order. For tests, which
-    /// wait on it rather than on time.
-    func writesLanded() async {
-        await finishSaving()
-        await workoutSessionWritesLanded()
     }
 }
 
@@ -368,31 +375,5 @@ extension AppSession {
             Logger.session.error("The exercise change didn't save: \(error)")
         }
         await refreshRecent(weightUnit: weightUnit)
-    }
-}
-
-extension AppSession {
-    /// Deletes a saved workout, its workout sessions staying stored. For the open one, its last
-    /// edit lands and the session takes a new, empty workout and shows Workouts, whether the
-    /// deleted one was pushed or at the root, before the store deletes it, so no save can bring
-    /// it back. Refused for a workout in progress, and while a switch is under way. A
-    /// delete that fails leaves the workout listed.
-    public func delete(_ id: Workout.ID) async {
-        guard !isSwitching, workoutSession?.workoutID != id else { return }
-        isSwitching = true
-        defer { isSwitching = false }
-        if id == current.id {
-            await finishSaving()
-            show(Workout(), on: .workouts)
-        }
-        do {
-            try await store?.deleteWorkout(id)
-        } catch {
-            Logger.session.error("The workout didn't delete: \(error)")
-            return
-        }
-        // A read of the list the delete overtook still holds the workout: dropped.
-        switches += 1
-        saved.removeAll { $0.id == id }
     }
 }

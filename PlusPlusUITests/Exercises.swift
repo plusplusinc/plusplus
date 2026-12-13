@@ -273,6 +273,9 @@ extension XCUIApplication {
             reading(workoutTitle.frame.minY >= bar.frame.maxY, becoming: true, within: 2),
             "The title did not come back below the bar",
         )
+        // Below the bar while the list still scrolls: a tap then stops the scroll and reaches
+        // nothing, so the title never took focus.
+        XCTAssertTrue(workoutTitle.settles(), "The title kept moving")
     }
 
     /// A point on screen, as `x` and `y` in points from its top-left corner.

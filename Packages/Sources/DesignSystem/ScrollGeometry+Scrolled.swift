@@ -33,8 +33,57 @@ public struct ScrollExtent: Equatable, Sendable {
         scrolledY = geometry.scrolledY
     }
 
+    /// An extent from its lengths, as a test draws one.
+    init(contentHeight: CGFloat, containerHeight: CGFloat, scrolledY: CGFloat) {
+        self.contentHeight = contentHeight
+        self.containerHeight = containerHeight
+        self.scrolledY = scrolledY
+    }
+
     /// The furthest `scrollTo(y:)` goes, as `ScrollGeometry.endY` says.
     public var endY: CGFloat {
         max(contentHeight - containerHeight, 0)
+    }
+
+    /// How far apart two lengths can be and count as the same: a scroll view lays out and rests
+    /// on fractions of a point.
+    static let slack: CGFloat = 1
+
+    /// Whether the content is taller than the container, so it scrolls.
+    public var overflows: Bool {
+        contentHeight > containerHeight + Self.slack
+    }
+
+    /// How much of the content is above what shows, never less than none.
+    public var contentAbove: CGFloat {
+        max(0, scrolledY)
+    }
+
+    /// How much of the content is below what shows, never less than none.
+    public var contentBelow: CGFloat {
+        max(0, contentHeight - containerHeight - scrolledY)
+    }
+
+    /// Whether the content's end is in sight.
+    public var isAtEnd: Bool {
+        contentHeight - containerHeight - scrolledY <= Self.slack
+    }
+
+    /// The scroll nearest this one that shows the content from `top` to `bottom` whole, as far as
+    /// the content reaches now: its top where it is taller than the container.
+    public func scrolledY(showing top: CGFloat, to bottom: CGFloat) -> CGFloat {
+        let nearest = min(max(scrolledY, bottom - containerHeight), top)
+        return min(max(nearest, 0), endY)
+    }
+
+    /// Whether the content is pulled down past its top, overflowing or not: Routine's list
+    /// bounces either way.
+    public var isPulledPastTop: Bool {
+        scrolledY < -Self.slack
+    }
+
+    /// Whether the content is pulled up past its end, overflowing or not.
+    public var isPulledPastEnd: Bool {
+        scrolledY - endY > Self.slack
     }
 }

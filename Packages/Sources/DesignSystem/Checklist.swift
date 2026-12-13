@@ -63,7 +63,7 @@ public struct Checklist<Item: Hashable>: View {
             }
             .listRowBackground(Color.pp(.surface))
         }
-        .sensoryFeedback(.selection, trigger: checked)
+        .sensoryFeedback(.picked, trigger: checked)
         .scrollContentBackground(.hidden)
         .background(Color.pp(.background))
         .navigationTitle(title)

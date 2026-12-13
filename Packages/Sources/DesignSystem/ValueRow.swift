@@ -17,7 +17,7 @@ public enum StepKey: Sendable, Hashable {
 /// VoiceOver reads the row as one element, its value in words and then its tag while
 /// it shows, and steps it with a swipe up or down. An optional `ValueRuler` sits under the keys,
 /// edge to edge of the fill; with one, the value's digits roll up or down by the way `number`
-/// went (`change`), a time's units each kept in place as its shape changes (`TimePiece`), a
+/// went (`.quickChange`), a time's units each kept in place as its shape changes (`TimePiece`), a
 /// weight's number apart from its unit. With Reduce Motion a new number crossfades, the old value
 /// and the new each at its own place, and nothing beside it moves.
 public struct ValueRow<Accessory: View, Footer: View>: View {
@@ -158,7 +158,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
                     ZStack(alignment: stacked ? .topLeading : .topTrailing) {
                         valueText(stacked: stacked)
                             .id(changeKey)
-                            .transition(.opacity.animation(ValueRow<EmptyView, EmptyView>.change))
+                            .transition(.opacity.animation(Animation.quickChange))
                     }
                 } else {
                     valueText(stacked: stacked)
@@ -230,7 +230,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         .allowsHitTesting(isOpen)
         // Once for the pair of keys, so a step plays one tick.
         // On the number, not the text, which changes shape as the row opens and shuts.
-        .sensoryFeedback(.selection, trigger: changeKey)
+        .sensoryFeedback(.picked, trigger: changeKey)
         .frame(maxWidth: .infinity)
         .frame(height: isOpen ? nil : 0, alignment: .top)
         .clipped()
@@ -272,7 +272,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
                 if reduceMotion {
                     // Only the fade animates: the tag's place beside a new number changes at
                     // once, with it.
-                    label.animation(ValueRow<EmptyView, EmptyView>.change) {
+                    label.animation(Animation.quickChange) {
                         $0.opacity(showsTag ? 1 : 0)
                     }
                 } else {
@@ -307,23 +307,13 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
 
     private func step(_ key: StepKey) {
         guard key == .increase ? canIncrease : canDecrease else { return }
-        withAnimation(ValueRow<EmptyView, EmptyView>.change) {
+        withAnimation(Animation.quickChange) {
             onStep(key)
         }
     }
 }
 
 extension ValueRow where Accessory == EmptyView, Footer == EmptyView {
-    /// How a row opens and closes: the caller animates `isOpen` with it.
-    public static var motion: Animation {
-        .snappy(duration: 0.25)
-    }
-
-    /// How a value changes, by a step, a ruler's tick, or a switch: its digits roll in this.
-    public static var change: Animation {
-        .snappy(duration: 0.15)
-    }
-
     /// A row with nothing under its stepper or its fill.
     public init(
         label: String,
@@ -370,7 +360,7 @@ extension ValueRow where Accessory == EmptyView, Footer == EmptyView {
             isOpen: open == 0,
             canDecrease: false,
             canIncrease: true,
-            onToggle: { withAnimation(ValueRow.motion) { open = open == 0 ? -1 : 0 } },
+            onToggle: { withAnimation(.tapChange) { open = open == 0 ? -1 : 0 } },
             onStep: { _ in },
         )
         ValueRow(
@@ -380,7 +370,7 @@ extension ValueRow where Accessory == EmptyView, Footer == EmptyView {
             isOpen: open == 1,
             canDecrease: true,
             canIncrease: true,
-            onToggle: { withAnimation(ValueRow.motion) { open = open == 1 ? -1 : 1 } },
+            onToggle: { withAnimation(.tapChange) { open = open == 1 ? -1 : 1 } },
             onStep: { reps += $0 == .increase ? 1 : -1 },
         )
         ValueRow(
@@ -390,7 +380,7 @@ extension ValueRow where Accessory == EmptyView, Footer == EmptyView {
             isOpen: open == 2,
             canDecrease: true,
             canIncrease: true,
-            onToggle: { withAnimation(ValueRow.motion) { open = open == 2 ? -1 : 2 } },
+            onToggle: { withAnimation(.tapChange) { open = open == 2 ? -1 : 2 } },
             onStep: { _ in },
         )
     }

@@ -65,10 +65,10 @@ extension WatchFaceTests {
         #expect(Self.colored(rest).isEmpty)
     }
 
-    @Test("The plan before an exercise: no colored part, heard as shown")
+    @Test("The place and plan before an exercise: no colored part, heard with \"Set\"")
     func captionPlan() throws {
         let face = try Self.face(.longNameNext)
         #expect(Self.colored(face).isEmpty)
-        #expect(face.spokenCaption == face.caption)
+        #expect(face.spokenCaption == "Set " + face.caption)
     }
 }

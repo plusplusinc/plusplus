@@ -38,9 +38,6 @@ private struct DrawerLabel<Icon: View, Title: View>: View {
     let title: Title
     let isSelected: Bool
 
-    /// The minimum touch target, for every place alike.
-    private let minHeight: CGFloat = 44
-
     /// Wide enough for a place's symbol, and scaled with its text.
     @ScaledMetric(relativeTo: .body) private var iconColumn: CGFloat = 26
 
@@ -58,7 +55,7 @@ private struct DrawerLabel<Icon: View, Title: View>: View {
         .padding(.leading, iconLead)
         .padding(.trailing, fillTrailingInset + drawerInset)
         .padding(.vertical, Spacing.xs)
-        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: Touch.minimum, alignment: .leading)
         .background {
             if isSelected {
                 GeometryReader { proxy in
@@ -159,6 +156,6 @@ extension View {
     /// A key's press: down at once, as a finger lands, and back up quickly on release. Left to
     /// the system, the release eased back over half a second.
     func keyPressAnimation(isPressed: Bool) -> some View {
-        animation(isPressed ? nil : .snappy(duration: 0.15), value: isPressed)
+        animation(isPressed ? nil : .quickChange, value: isPressed)
     }
 }

@@ -65,7 +65,7 @@ extension WorkoutExercise {
         figures(side: side, locale: locale).enumerated().map { index, figure in
             guard index == 0, case let .time(seconds) = plan.target else { return figure }
             let number = seconds < 60
-                ? seconds.formatted(.number.locale(locale))
+                ? seconds.localized(locale)
                 : Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond).locale(locale))
             let unit = seconds < 60 ? String(localized: "seconds")
                 : namesMinutes ? String(localized: "min") : ""
@@ -100,7 +100,7 @@ extension Side {
 
 /// How far through its sets a row is, in words, for VoiceOver: "2 of 3 sets done".
 public func spokenProgress(done: Int, total: Int, locale: Locale = .current) -> String {
-    let done = done.formatted(.number.locale(locale))
+    let done = done.localized(locale)
     return "\(done) of \(counted(total, "set", "sets", locale: locale)) done"
 }
 
@@ -109,7 +109,7 @@ extension SetTarget {
     func figure(locale: Locale) -> (number: String, unit: String) {
         switch self {
         case let .reps(reps):
-            (reps.formatted(.number.locale(locale)), reps == 1 ? "rep" : "reps")
+            (reps.localized(locale), reps == 1 ? "rep" : "reps")
         case let .time(seconds):
             (TimeText.text(seconds: seconds, locale: locale), "")
         }

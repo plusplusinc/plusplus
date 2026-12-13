@@ -12,9 +12,9 @@ This file is the constitution: loaded every session, kept short. Detail lives in
 planning work in it), and in `docs/`. If this file and a rules file disagree, this file wins.
 
 **Status.** The app is one screen and its drawer: a workout built from built-in and created exercises, each
-with its sets, reps or time, weight, and rest, some joined into supersets, saved on the phone as
-it is edited, and logged set by set on that same screen; a Workouts screen listing and
-filtering the saved ones; and Log, the finished ones. Settings, from the drawer, picks Light,
+with its sets, reps or time, weight, and rest, some joined into supersets, saved as edited, and
+logged set by set there; a Workouts screen listing and filtering the saved ones; Routine,
+which workout is up on which training day; and Log, the finished ones. Settings picks Light,
 Dark, or the phone's, Void makes dark true black, and Apple Health gets finished workouts once
 allowed. The Watch app runs a saved workout too; nothing syncs yet.
 
@@ -96,7 +96,8 @@ a product call, or to put a build in their hands, and they try every slice befor
 slice with something to see goes on their phone as soon as their feedback would help, then in
 rounds; a round is shown, not done, and the thorough checks run behind it, finishing after they
 say it's right. Anything they throw out, or the lead finds along the way, becomes a card through
-`/brief`; a small tooling or process change the lead recommends in answer to their question is
+`/brief`. In any session, before drawing options or writing a card, read the board for a card
+or decision on it (`scripts/board.sh list`). A small tooling or process change the lead recommends in answer to their question is
 made then, in its own PR.
 
 The maintainer's time is for the product. Tooling, CI, tests, process, the nightly retro's PR,
@@ -136,9 +137,6 @@ scripts/board.sh <command>   # the private project board; run bare to list its c
 scripts/pr-check.sh <command> # the PR check's logic, run against a PR or commit
 scripts/pr-media.sh <pr> <file>... # put screenshots and recordings in a PR's body
 ```
-
-Reach an external service through its own CLI (`gh`, `asc`). A wrapper script or MCP server
-has to earn its place (`docs/agent-tooling.md`).
 
 Apple documentation: the `sosumi` MCP server. The `xcode` MCP server gives live diagnostics and
 preview rendering, headless on Xcode 27. See `docs/agent-tooling.md`.

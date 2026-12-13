@@ -36,6 +36,9 @@ struct ExerciseSheet<Customize: View>: View {
     /// The exercise's Customize form, pushed inside the sheet.
     @ViewBuilder let customize: () -> Customize
     let onDelete: () -> Void
+    /// Told as a ruler starts moving, as the finger lifts, and as it comes to rest, so its drag
+    /// saves on a beat rather than each tick.
+    let onRulerMotion: (RulerMotion) -> Void
     /// Whether it opens with Customize already pushed, as after Create.
     var opensCustomizing = false
 
@@ -61,7 +64,7 @@ struct ExerciseSheet<Customize: View>: View {
                     VStack(alignment: .leading, spacing: Spacing.sm) {
                         let equipment = [item.exercise].equipment
                         if !equipment.isEmpty {
-                            Capsules(equipment.map(\.name))
+                            Tags(equipment.map(\.name))
                                 .padding(.bottom, Spacing.sm)
                         }
                         ForEach(parts, id: \.self) { part in
@@ -79,7 +82,7 @@ struct ExerciseSheet<Customize: View>: View {
                                 canIncrease: canStep(part, by: .up),
                                 onToggle: { toggle(part, scroller) },
                                 onStep: { step(part, by: StepDirection($0)) },
-                                ruler: ruler(for: part),
+                                ruler: ruler(for: part)?.onMotionChange(onRulerMotion),
                                 accessory: auto.map(autoSwitch),
                                 footer: auto.map { restFooter(isAuto: $0.wrappedValue, of: part) },
                             )
@@ -137,7 +140,7 @@ struct ExerciseSheet<Customize: View>: View {
         guard overflow > 0, detent != .large else { return }
         let height = sheetHeight + overflow
         fitted = height
-        withAnimation(ValueRow.motion) {
+        withAnimation(.tapChange) {
             detent = .height(height)
         }
     }
@@ -258,8 +261,8 @@ struct ExerciseSheet<Customize: View>: View {
     /// switch animates the value and its tag as it goes.
     private func isAuto(_ part: SheetPart) -> Binding<Bool>? {
         switch part {
-        case .plan(.rest): $item.isRestAuto.animation(ValueRow.change)
-        case .restAfterRound: rounds?.isAuto.animation(ValueRow.change)
+        case .plan(.rest): $item.isRestAuto.animation(.quickChange)
+        case .restAfterRound: rounds?.isAuto.animation(.quickChange)
         case .plan: nil
         }
     }
@@ -322,12 +325,12 @@ struct ExerciseSheet<Customize: View>: View {
     private func toggle(_ part: SheetPart, _ scroller: ScrollViewProxy) {
         let opening = open != part
         growsToFit = opening && detent != .large
-        withAnimation(ValueRow.motion) {
+        withAnimation(.tapChange) {
             open = opening ? part : nil
         } completion: {
             growsToFit = false
             guard opening, open == part else { return }
-            withAnimation(ValueRow.motion) {
+            withAnimation(.tapChange) {
                 scroller.scrollTo(part)
             }
         }

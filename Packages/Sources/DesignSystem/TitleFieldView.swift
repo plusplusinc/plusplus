@@ -9,14 +9,14 @@ final class TitleFieldView: UITextView, UIEditMenuInteractionDelegate {
     let cursorView = CursorMark()
     var drop: CGFloat = 0
     /// Where a touch counts as on the title, in the window: the field, and at least
-    /// `ScreenTitle.touchTarget` tall, as `EditableTitle`'s target behind a short title is.
+    /// `Touch.minimum` tall, as `EditableTitle`'s target behind a short title is.
     var touchTargetInWindow: CGRect {
         convert(
             CGRect(
                 x: 0,
                 y: 0,
                 width: bounds.width,
-                height: max(bounds.height, ScreenTitle.touchTarget),
+                height: max(bounds.height, Touch.minimum),
             ),
             to: nil,
         )
