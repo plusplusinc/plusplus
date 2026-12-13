@@ -7,16 +7,16 @@ import WorkoutStore
 extension WorkoutScreen {
     /// The workout in progress as stored, every log in it: what the key's taps read.
     var live: LiveWorkout? {
-        session.loggedWorkout.map { LiveWorkout(workout: workout, loggedWorkout: $0) }
+        session.workoutSession.map { LiveWorkout(workout: workout, workoutSession: $0) }
     }
 
     /// The workout as the screen draws it: `live`, or as End took it from the store until the
-    /// list leaves it (`WorkoutPhase.drawnLoggedWorkout`), less the sets logged and not yet shown
+    /// list leaves it (`WorkoutPhase.drawnWorkoutSession`), less the sets logged and not yet shown
     /// (`WorkoutPhase.hidden`). Everything drawn reads it.
     var shown: LiveWorkout? {
-        let loggedWorkout = session.loggedWorkout ?? phase.drawnLoggedWorkout
-        return loggedWorkout
-            .map { LiveWorkout(workout: workout, loggedWorkout: $0).hiding(phase.hidden) }
+        let workoutSession = session.workoutSession ?? phase.drawnWorkoutSession
+        return workoutSession
+            .map { LiveWorkout(workout: workout, workoutSession: $0).hiding(phase.hidden) }
     }
 
     /// While a step to another exercise, or past the last set, plays: rows' heights are
@@ -86,12 +86,8 @@ extension WorkoutScreen {
         // the second side's words keep their room there: the line stacked on the second side
         // alone, and the equipment below jumped down a line between the two. With this side
         // logged: else the other led back to it, and a superset's member promised no rest.
-        if let side = set.side, let last = Side.allCases.last, side != last, let shown {
-            focus.after = afterText(
-                for: PlannedSet(row: set.row, round: set.round, side: last),
-                in: shown,
-                after: [set],
-            )?.text
+        if let last = set.lastSide, let shown {
+            focus.after = afterText(for: last, in: shown, after: [set])?.text
             focus.showsAfter = false
         }
         timedCaption(&focus, of: item)
@@ -191,7 +187,7 @@ extension WorkoutScreen {
         guard phase.log(
             set,
             leadingTo: step,
-            rests: live?.rests(after: set, leadingTo: step, override: restOverride) ?? false,
+            rests: live?.rests(after: set, leadingTo: step) ?? false,
             moves: !reduceMotion,
         )
         else { return }
@@ -203,8 +199,8 @@ extension WorkoutScreen {
         switch step {
         case .nextSet:
             return rollHeldSet()
-        case let .nextExercise(to, back, _):
-            (next, isBack) = (to, back)
+        case let .nextExercise(to, way):
+            (next, isBack) = (to, way.isBack)
         case .last:
             (next, isBack) = (nil, false)
         }
@@ -281,14 +277,14 @@ extension WorkoutScreen {
                 phase.shift()
             }
             try await beat(until: start + .seconds(SetMotion.roundRoll(way)))
-            withAnimation(.snappy(duration: SetMotion.roll)) {
+            withAnimation(SetMotion.rolling) {
                 phase.roll()
             }
             try await beat(until: start + .seconds(SetMotion.move(way)))
             phase.settle(on: arrivingCount())
             letRoomGo()
             if target == nil {
-                withAnimation(.snappy(duration: SetMotion.roll), scrollToCurrent)
+                withAnimation(SetMotion.rolling, scrollToCurrent)
             }
             settleWayBack()
         }

@@ -1,5 +1,5 @@
 ---
-paths: ["App/**", "Packages/Sources/DesignSystem/**"]
+paths: ["App/**", "Packages/Sources/DesignSystem/**", "WorkoutActivity/**", "PlusPlusWatch Watch App/**"]
 ---
 
 # SwiftUI and design system
@@ -31,21 +31,22 @@ Leaf views take plain values and closures so they preview and snapshot without a
 - Prefer stock components for navigation, toolbars, and sheets; the system applies Liquid Glass
   there. Do not set `UIDesignRequiresCompatibility`.
 - Anything that shows and hides beside or above other content (a tag, a line, a control) keeps
-  its room laid out and fades, so nothing near it moves or rewraps as it comes and goes. Before
-  a slice's "When it works" pass, step through the slice's state changes and look at what
-  moves.
+  its room laid out and fades, so nothing near it moves or rewraps as it comes and goes. A card
+  leaving for good closes its room by `CutAway`; with Reduce Motion, fades, then closes
+  unanimated (`afterCardCrossfade`). Before "When it works", step through a slice's changes
+  and look at what moves.
 - Every tappable element other than a `Button` gets `.accessibilityAddTraits(.isButton)`;
   icon-only controls get `.accessibilityLabel`; decorative images get
   `.accessibilityHidden(true)`, but a view already `.hidden()` gets nothing more: the modifier
   gives the empty view an unlabeled element of its own. A decorative text, such as the finish's
   "++", gets an empty `accessibilityRepresentation`: marked `accessibilityHidden`, it stays in
   the tree that automation and `axe describe-ui` read, even at opacity 0.
-- Motion is snappy: every animation names its curve, `.snappy` unless the code it joins names
-  another, never a bare `withAnimation` or the default spring, and quicker than `.snappy`'s
-  default where it answers a tap: rows going onto and off a rail use `.railChange`, and a key
-  comes back from a press with `keyPressAnimation(isPressed:)`. A longer motion that has to stop
-  dead, as End's shrink (`endBeat`) and a move's shift (`SetMotion.moving(_:)`), eases out on a
-  timing curve: there `.snappy`'s settling tail read slow and heavy.
+- Motion and haptics come from `Tokens+Motion.swift` (the Watch's haptics, `WatchHaptic`): the
+  token named for what the motion is for (`.tapChange`, `.nudge`, `.scroll`, `.fade`) or the
+  moment (`.picked`, `.made`), else `.snappy`; never a bare `withAnimation` or the default
+  spring. Choreography (`SetMotion`, `RailEntry`, `WatchMotion`) keeps its type. A longer
+  motion that has to stop dead, as End's shrink (`endBeat`), eases out on a timing curve:
+  `.snappy`'s tail read slow.
 - With Reduce Motion, replace or drop the motion (usually with a crossfade), never the haptics:
   gate animations and transitions on `accessibilityReduceMotion`, not `sensoryFeedback`.
 - Every new component gets a `#Preview` and goes through `assertThemedSnapshots`.
@@ -53,15 +54,15 @@ Leaf views take plain values and closures so they preview and snapshot without a
 ## Where each feature is described
 
 How each part of the screen looks, moves, sounds, and reads to VoiceOver is in the doc comments
-of the types that draw it, with its timings in named constants. Read them first, and change them
+of the types that draw it, with its timings in named constants. Read them first; change them
 with the feature.
 
 - Start, End, and the current exercise: `WorkoutScreen+LiveWorkout.swift`, `CurrentExercise.swift`,
   `RowLabel.swift` (`RowFocus`, `CaptionLine`, `ProgressLine`), `GrowingName`, `RailStack`, `RailEntry` (a row joining a rail).
   Their beats are `WorkoutPhase`'s `starting` and `ending`, on a log's `SequenceTask`; Start's scroll to the top waits on `ScrollBeat.settled(after:orWhen:)`.
 - The key at the bottom: `WorkoutKey`, `WorkoutScreen+Key.swift`,
-  `PrimaryKeyButtonStyle.swift`, `PrimaryKeyBar.swift`. A finish: `WorkoutScreen+Ending.swift`, `FinishBurst`. The bar swaps the key on its own as its kind changes: its stage is
-  `KeyTray`, which `KeyTravel` draws, the + riding on it.
+  `PrimaryKeyButtonStyle.swift`, `PrimaryKeyBar.swift`. A finish: `WorkoutScreen+Ending.swift`, `FinishBurst`. The key's swap as its kind changes:
+  `KeyTray`, drawn by `KeyTravel`, the + riding on it.
 - Logging a set and moving on to the next exercise: `WorkoutScreen+Logging.swift` (`play(_:leadingTo:)`,
   the one entry that shows a stored log), `SetMotion`, `RailPulse`, `SetBeat` in `RailRow.swift`.
   Where a workout is and what a log leads to are `LiveWorkout`'s, and where the screen is in
@@ -71,18 +72,23 @@ with the feature.
   and a timed set's count: `WorkoutScreen+Timing.swift`, `TimedSet`; keys, `CountKeys`.
 - Dragging a row, and supersets: `RailDrag`, `RailLiftGesture`, `RailAutoscroll`, `LoopPen`
   (`LoopHeads.swift`), `RailPairing`, `RailWell.swift`, `RailRegroup`, `RailStrokes.swift`.
+- The Watch: `SetPage`, `AroundPages.swift`, `WatchKey`, `WatchMotion`, `WatchFace`.
+- The Lock Screen card, the island, and the Watch's Smart Stack card: `LockScreenCard`,
+  `ActivityParts.swift` (`NextText`, `rolls(on:reduceMotion:)`), `WorkoutActivityWidget`, in
+  `WorkoutActivity/`, which links no package: its colorsets copy `DesignSystem`'s. What they
+  show is `LiveWorkout.activityState(at:locale:)`'s.
 - Drawer, Workouts: `SideDrawer`, `DrawerSwipe`, `DrawerMenu`, `DrawerButtonStyle`,
   `WorkoutsScreen`, `WorkoutRow`, `LengthSheet`, `NeedsHeader`. The drawer's mark and a way through it: `drawerMarks()`, `DrawerWay`,
-  `AppSession.show(_:after:throughDrawer:markWait:)`.
-- Log: `LogScreen`, `LogScreen+Tabs.swift`, `LoggedWorkoutScreen`, `DayGrid`, `LogRow`,
-  `CountRow`, `PillButtonStyle`, `WorkoutLog`, `LogPeriod`. Add exercise, Customize: `ExercisePicker`, `ExerciseListView`, `CustomizeScreen`,
+  `AppSession.show(_:after:throughDrawer:markWait:)`. Routine: `WeekScreen`, `DayToggles`, `OrderRow`, `WorkoutNext`, `WorkoutScreen+Week.swift` (`NextMenu`).
+- Log: `LogScreen`, `LogScreen+Tabs.swift`, `WorkoutSessionScreen`, `DayGrid`, `LogRow`,
+  `CountRow`, `PillButtonStyle`, `WorkoutLog`, `LogPeriod`, `PromptRow`, `CutAway`. Add exercise, Customize: `ExercisePicker`, `ExerciseListView`, `CustomizeScreen`,
   `ExerciseForm`, `BarSearchField`, `FilterBar`, `ChipSheet`, `FilterButtonRow`, `CreateLabel` (both lists').
 - The title and a generated name typing in: `TitleTextView`, `EditableTitle+Typing.swift`,
   `SuggestionTiming`. The exercise sheet: `ValueRow`, `ValueRuler` (`RulerScale`), `TimePiece`,
   `ExerciseSheet.swift`. The current exercise's large numbers: `CurrentFigures`, sized by
   `CurrentFigure`.
 - Settings: `SettingsSheet` (`AppearanceChoice`, `HealthChoice`), `SettingRow`, `AppearancePicture`, `PhoneScheme`,
-  `Appearance`, `Look`, `Palette`, `sheetGround(filled:)`, `SideDrawer`.
+  `Appearance`, `Look`, `Palette`, `sheetGround(filled:)`.
 
 ## Pitfalls
 
@@ -113,11 +119,10 @@ Each of these cost a round; the code at the named spot works around it.
   one that a disabled transaction ahead of the motion changes the phase under: derived,
   `isMakingRoom` flipped in End's disabled set-back, not in its shrink, and an End that took over
   a sequence lost its room for a frame.
-- Never clear state that must hold for a motion from `withAnimation`'s completion: in about 2 of
-  50 of Start's grows SwiftUI ran it 12 to 28 ms in, before the first frame. Change a count on the motion's own animation
+- Never clear state that must hold for a motion from `withAnimation`'s completion: SwiftUI
+  sometimes runs it before the first frame. Change a count on the motion's own animation
   and read the animated value against its target (`listResizes(_:)`).
-- Compare recordings frame by frame from the second run after an install: the first's ran
-  0.42 s late.
+- Compare recordings frame by frame from the second run after an install: the first runs late.
 - A `keyframeAnimator` whose initial value follows its trigger runs from the new value to the
   new value, and the view snaps. Animate a state that flips with its trigger with
   `.animation(_:body:)` on the view that draws it. A keyframe timeline ending on a
@@ -166,5 +171,4 @@ Each of these cost a round; the code at the named spot works around it.
   inside a SwiftUI tap the UIKit one never begins.
 - An edge swipe is a plain pan that checks where the touch came down (`DrawerSwipe`):
   `UIScreenEdgePanGestureRecognizer` never begins on the simulator's synthesized touches.
-- `SensoryFeedback.alignment` plays nothing on iPhone; a tick is
-  `.impact(flexibility: .rigid, intensity: 0.6)`.
+- `SensoryFeedback.alignment` plays nothing on iPhone; a tick is `.slotPassed`.

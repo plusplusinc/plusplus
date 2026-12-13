@@ -1,12 +1,16 @@
+import Foundation
 import Health
 import WorkoutStore
 
 extension AppSession {
-    /// A session where the app opens (`Store.Launch`): on its workout, the logged workout in
+    /// An `AppSession` where the app opens (`Store.Launch`): on its workout, the workout session in
     /// progress with it, or on the Workouts screen over a new workout after a finish. A new
-    /// workout otherwise.
+    /// workout otherwise. The week plan is as stored. A workout launch opened, not in progress,
+    /// is marked picked on `today`, for `newDay(weightUnit:)`.
     public convenience init(
         launch: Store.Launch,
+        today: Date = .now,
+        weekPlan: WeekPlan = WeekPlan(),
         exercises: ExerciseList = .builtIn,
         store: Store?,
         namer: WorkoutNamer,
@@ -14,12 +18,16 @@ extension AppSession {
     ) {
         self.init(
             workout: launch.workout ?? Workout(),
-            loggedWorkout: launch.loggedWorkout,
+            workoutSession: launch.workoutSession,
             exercises: exercises,
             store: store,
             namer: namer,
             health: health,
         )
+        self.weekPlan = weekPlan
+        if case let .workout(workout) = launch {
+            launchPick = (workout.id, today)
+        }
         screen = switch launch {
         case .workouts: .workouts
         case .inProgress, .workout, .newWorkout: .workout

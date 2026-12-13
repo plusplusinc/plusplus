@@ -36,14 +36,14 @@ extension WorkoutScreen {
     /// `lead`, the seconds the slot takes to come in from here: "Start in" counts from then, so
     /// its 0:05 shows a full second at full strength.
     func arrivingCount(lead: Double = 0) -> CountStage? {
-        session.beginCount(override: restOverride, at: .now.addingTimeInterval(lead))
+        session.beginCount(at: .now.addingTimeInterval(lead))
         return live?.countStage(at: .now)
     }
 
     /// As `arrivingCount()`, for Start's landing on the first set: the workout's time holds at
     /// 0:00 through its "Start in" and starts as the set begins, so the two tick together.
     func startingCount() -> CountStage? {
-        session.landOnFirstSet(override: restOverride)
+        session.landOnFirstSet()
         return live?.countStage(at: .now)
     }
 
@@ -57,19 +57,19 @@ extension WorkoutScreen {
                 length: Double(timed.length),
                 ends: .distantPast,
                 pausedLeft: timed
-                    .remaining(atClock: shown.loggedWorkout.clock(at: phase.drawnMoment)),
+                    .remaining(atClock: shown.workoutSession.clock(at: phase.drawnMoment)),
             )
         }
         guard countBeats.earlyLog == nil, phase.loggedAndDrawn == nil,
               liveKey.drawnCount == .counting,
               let timed = live?.timedSet,
-              let loggedWorkout = session.loggedWorkout
+              let workoutSession = session.workoutSession
         else { return .over }
-        let clock = loggedWorkout.clock(at: .now)
+        let clock = workoutSession.clock(at: .now)
         return KeyFill(
             length: Double(timed.length),
-            ends: loggedWorkout.date(ofClock: timed.endClock),
-            pausedLeft: loggedWorkout.isPaused ? timed.remaining(atClock: clock) : nil,
+            ends: workoutSession.date(ofClock: timed.endClock),
+            pausedLeft: workoutSession.isPaused ? timed.remaining(atClock: clock) : nil,
         )
     }
 
@@ -79,7 +79,6 @@ extension WorkoutScreen {
     /// A sheet opened while the key fills leaves the set counting, its tap already played.
     func logEarly(
         _ set: PlannedSet,
-        of row: WorkoutExercise,
         impact: WorkoutKey.Impact,
         leadingTo step: LiveWorkout.Step,
     ) {
@@ -97,7 +96,7 @@ extension WorkoutScreen {
             // Stored only where the log shows: End, a sheet, or a stopped sequence meanwhile moved
             // the screen off rest, where a log is refused, and the store would run ahead of it.
             guard phase.isAtRest, editing == nil else { return }
-            session.log(set, of: row, at: tapped)
+            session.log(set, at: tapped)
             play(set, leadingTo: step)
         }
     }
@@ -156,9 +155,8 @@ extension WorkoutScreen {
         }
         let time = RestBlock.spoken(Double(seconds), locale: locale)
         // The workout with every log, the one drawn hidden included.
-        let logs = (session.loggedWorkout ?? phase.drawnLoggedWorkout).map {
-            LiveWorkout(workout: workout, loggedWorkout: $0)
-        }
+        let logs = (session.workoutSession ?? phase.drawnWorkoutSession)
+            .map { LiveWorkout(workout: workout, workoutSession: $0) }
         if let logged = phase.loggedAndDrawn ?? phase.endingHidden, logged.row == id,
            let kept = logs?.loggedCount(of: logged)
         {
@@ -179,33 +177,34 @@ extension WorkoutScreen {
                 kind: .startIn(time: time),
             )
         }
-        let loggedWorkout = shown.loggedWorkout
+        let workoutSession = shown.workoutSession
         // Held: paused; or ended, where End found it (`drawnMoment`), as the workout's time
         // holds; or logged early, where the tap stopped it, as its fill runs on.
-        let clock = loggedWorkout.clock(at: countBeats.earlyLog ?? phase.drawnMoment)
-        let holds = loggedWorkout.isPaused || phase.endingCount != nil || countBeats.earlyLog != nil
+        let clock = workoutSession.clock(at: countBeats.earlyLog ?? phase.drawnMoment)
+        let holds = workoutSession.isPaused || phase.endingCount != nil
+            || countBeats.earlyLog != nil
         switch stage {
         case .startIn:
             return SetRest(
                 isRunning: true,
                 length: length,
                 // Reading 0:00 for its hold before the set begins.
-                ends: loggedWorkout.date(ofClock: timed.startClock - LiveWorkout.startInHold),
+                ends: workoutSession.date(ofClock: timed.startClock - LiveWorkout.startInHold),
                 pausedLeft: holds
                     ? max(0, timed.startIn(atClock: clock) - LiveWorkout.startInHold) : nil,
                 turns: true,
                 kind: .startIn(time: RestBlock.spoken(Double(timed.length), locale: locale)),
-                isPaused: loggedWorkout.isPaused,
+                isPaused: workoutSession.isPaused,
             )
         case .counting:
             return SetRest(
                 isRunning: true,
                 length: timed.length,
-                ends: loggedWorkout.date(ofClock: timed.endClock),
+                ends: workoutSession.date(ofClock: timed.endClock),
                 pausedLeft: holds ? timed.remaining(atClock: clock) : nil,
                 turns: true,
                 kind: .count,
-                isPaused: loggedWorkout.isPaused,
+                isPaused: workoutSession.isPaused,
             )
         }
     }
@@ -238,18 +237,18 @@ extension WorkoutScreen {
                 kind: .startIn(),
             )
         }
-        let loggedWorkout = shown.loggedWorkout
-        let holds = loggedWorkout.isPaused || phase.endingCount != nil
+        let workoutSession = shown.workoutSession
+        let holds = workoutSession.isPaused || phase.endingCount != nil
         // Reading 0:00 for its hold before the set begins.
         let zero = count.startClock - LiveWorkout.startInHold
         return SetRest(
             isRunning: true,
             length: length,
-            ends: loggedWorkout.date(ofClock: zero),
-            pausedLeft: holds ? max(0, zero - loggedWorkout.clock(at: phase.drawnMoment)) : nil,
+            ends: workoutSession.date(ofClock: zero),
+            pausedLeft: holds ? max(0, zero - workoutSession.clock(at: phase.drawnMoment)) : nil,
             turns: true,
             kind: .startIn(),
-            isPaused: loggedWorkout.isPaused,
+            isPaused: workoutSession.isPaused,
         )
     }
 
@@ -257,14 +256,14 @@ extension WorkoutScreen {
     /// pause, or a resume starts it again. On a reps set, its "Start in" alone.
     var countWatch: CountWatch? {
         guard let stage = phase.timing, let live, let count = live.setCount,
-              let loggedWorkout = session.loggedWorkout
+              let workoutSession = session.workoutSession
         else { return nil }
         return CountWatch(
             stage: stage,
             set: count.set,
             startClock: count.startClock,
             endClock: live.timedSet?.endClock ?? count.startClock,
-            isPaused: loggedWorkout.isPaused,
+            isPaused: workoutSession.isPaused,
         )
     }
 
@@ -275,8 +274,8 @@ extension WorkoutScreen {
     func watchCount() async {
         guard let watch = countWatch, !watch.isPaused else { return }
         let target = watch.stage == .startIn ? watch.startClock : watch.endClock
-        while let loggedWorkout = session.loggedWorkout {
-            let left = target - loggedWorkout.clock(at: .now)
+        while let workoutSession = session.workoutSession {
+            let left = target - workoutSession.clock(at: .now)
             guard left > 0 else { break }
             guard await (try? Task.sleep(for: .seconds(left), tolerance: .zero)) != nil
             else { return }
@@ -296,35 +295,36 @@ extension WorkoutScreen {
 }
 
 extension WorkoutScreen {
-    /// What an edit at rest can change under a count: the set current, whether it is timed, and
-    /// the set the stored count is for.
-    var countSubject: CountSubject {
-        CountSubject(
-            set: live?.currentSet,
-            isTimed: live?.isOnTimedSet == true,
-            counted: live?.setCount?.set,
-        )
+    /// `write`, a write of the workout on screen, then the count settled where it changed the
+    /// set current, its measure, or the set counted. Settled at the write, never from a reaction
+    /// to it, which SwiftUI can skip for a second change in one frame; and only for those, so a
+    /// name typed as "Start in" ends leaves the count's own start to its watch.
+    func settlingCount(after write: () -> Void) {
+        let before = countSubject
+        write()
+        if countSubject != before {
+            settleCountAfterEdit()
+        }
     }
 
-    /// An edit at rest made another set current, or changed the current set's measure: the
-    /// count goes with the set it was begun for, or, for a measure changed, as the edit was
+    /// The set current and the set counted, and whether the current one is timed.
+    private var countSubject: (sets: [PlannedSet?], isTimed: Bool) {
+        ([live?.currentSet, live?.setCount?.set], live?.isOnTimedSet == true)
+    }
+
+    /// An edit at rest that made another set current, or changed the current set's measure:
+    /// the count goes with the set it was begun for, or, for a measure changed, as the edit was
     /// saved (`AppSession.save(_:)`), and a set made current, or changed to reps or to a time,
     /// opens on the "Start in" due before it from now, a timed one on "Start in" in any case, as
     /// any with no rest before it. A time changed mid-count needs nothing here: the count's
     /// length follows the row, its start kept, and its watch wakes to the new end.
-    func settleCountAfterEdit() {
+    private func settleCountAfterEdit() {
         guard phase.isAtRest else { return }
-        session.beginCount(override: restOverride)
+        session.beginCount()
         withAnimation(SetMotion.restSwap) {
             phase.settleCount(on: live?.countStage(at: .now))
         }
     }
-}
-
-struct CountSubject: Equatable {
-    let set: PlannedSet?
-    let isTimed: Bool
-    let counted: PlannedSet?
 }
 
 /// The beats of a set the screen plays: "Start in" reaching 0, with a light tap, and the
@@ -355,9 +355,8 @@ extension WorkoutPhase {
 extension View {
     /// The taps a timed set plays, and its watch, on `screen`.
     func timedSets(_ screen: WorkoutScreen) -> some View {
-        sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: screen.countBeats.starts)
-            .sensoryFeedback(.impact(weight: .heavy), trigger: screen.countBeats.ends)
+        sensoryFeedback(.reached, trigger: screen.countBeats.starts)
+            .sensoryFeedback(.ended, trigger: screen.countBeats.ends)
             .task(id: screen.countWatch) { await screen.watchCount() }
-            .onChange(of: screen.countSubject) { screen.settleCountAfterEdit() }
     }
 }

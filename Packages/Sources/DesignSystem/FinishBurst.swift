@@ -12,7 +12,7 @@ import SwiftUI
 ///
 /// A keyframe animation rests at its initial value, the burst's start, where neither shows,
 /// between plays, so neither can be left standing.
-struct FinishBurst: View {
+public struct FinishBurst: View {
     /// A count, which plays the burst once each time it goes up: a Bool fired only on false to
     /// true, which can't count finishes in a row.
     let trigger: Int
@@ -49,7 +49,7 @@ struct FinishBurst: View {
         var lift: CGFloat
     }
 
-    init(trigger: Int) {
+    public init(trigger: Int) {
         self.trigger = trigger
         heldAt = nil
         heldStill = false
@@ -63,7 +63,7 @@ struct FinishBurst: View {
         heldStill = reduceMotion
     }
 
-    var body: some View {
+    public var body: some View {
         let still = reduceMotion || heldStill
         // At full growth each "+" is `grownScale` times its width, so their centers sit that
         // far apart, as a "++" at that size has them.

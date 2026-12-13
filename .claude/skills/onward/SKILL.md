@@ -5,8 +5,7 @@ description: Lead the next card on the board, a feature slice or a standalone ta
 
 The main session runs this as the lead described in `CLAUDE.md` ("Building features"). The
 maintainer clears the context between slices, so everything needed to continue lives on the
-project board. The steps under Start and Finish are a procedure; everything between is how to
-judge, with the reason for each.
+project board.
 
 ## Start
 
@@ -41,8 +40,6 @@ judge, with the reason for each.
 
 ## The maintainer's attention
 
-Their time is the scarce thing, and it is for the product.
-
 - **Ask only for product calls**: what they would see or feel using the app by hand. A choice
   only a scripted build can reach, a safety default, a technical call, or a tooling design is
   yours: make it and say so in a line. A tooling design that ends in a step for them (run a
@@ -53,9 +50,11 @@ Their time is the scarce thing, and it is for the product.
   and why), before tests, cleanup, or review, and never as a step inside a longer job. A
   choice of look or behavior is drawn before it is asked or built, once the problem it solves
   is agreed: options as phone-size frames on a Design canvas (Artifact `quickstart`, intent
-  "design"), from real screenshots, looked at rendered first, the platform's own
+  "design"), from real screenshots, holding the longest real content (a 30-character name,
+  `100 lb/side`), looked at rendered first, the platform's own
   control first (principle 4), each other option saying what it does that the system one
-  can't, options that differ in motion drawn moving. What a system control can do
+  can't, options that differ in motion drawn moving. A new surface starts from how the app
+  draws that state today: order, words, and colors. What a system control can do
   is read from its Apple doc then, never from memory. One small canvas per open question,
   since a link to a page of a larger canvas doesn't open on that page, numbered and
   lettered so they answer in a line, linked from the board README. A file
@@ -67,8 +66,8 @@ Their time is the scarce thing, and it is for the product.
   name a part of the screen by what they see and where, a card by its title, an option by what
   it shows, never an item id, a canvas label, or a platform term. One question to a message,
   the next after their reply; each carries its link and says what a yes does. An unanswered
-  one is not re-sent with each update: settle what follows from what is decided and say so,
-  or ask again when the work stops on it. With a build: what changed, that
+  one is not re-sent, or listed as still open, in later updates: settle what follows from
+  what is decided and say so, or ask again once, when the work stops on it. With a build: what changed, that
   it is unverified, and what to do and what they should see. No time estimates. Text
   before a tool call reaches them as a message, so write none that tells them nothing.
 - **What they decided stays decided.** A choice they made stays in every brief and every later
@@ -112,10 +111,8 @@ Their time is the scarce thing, and it is for the product.
 
 ## The agents
 
-- **Where they work.** A session in a worktree of its own (`git rev-parse --show-toplevel`
-  is under `.claude/worktrees/`) builds the slice there, on its branch: Claude Code refuses a
-  builder's edits in a worktree its session doesn't sit in (`docs/agent-tooling.md`). Only a session in the main checkout adds one
-  (`CLAUDE.md`, Branching). Every path you give a planner or builder is absolute, under your worktree's
+- **Where they work.** In your own worktree when you sit in one, on the slice's branch; only a
+  session in the main checkout adds one (`CLAUDE.md`, Branching). Every path you give a planner or builder is absolute, under your worktree's
   `.slices/`; a prompt asking it to save a report asks its hand-back to say what it saved where.
 - Start each verifier with the Agent tool's `isolation: "worktree"`, and say so in its prompt,
   naming the builder's worktree and the branch, so it works in a worktree of its own. Its
@@ -152,7 +149,8 @@ Their time is the scarce thing, and it is for the product.
   `post` (`docs/agent-tooling.md`, "Agent records"); lines from before the PR exists go with
   the first post.
 - **While one runs**, it says nothing until it ends, so every 15 minutes read where it
-  is and send the maintainer that line. A wake you
+  is and send the maintainer that line. Several agents handing back get one message, not
+  one each. A wake you
   set says what was true then: cancel it when you stop what it watches, and a check that has
   finished is a result whatever a watch says.
 - Rewrite the card's State section (`scripts/board.sh state <id> <<'STATE'`) whenever a phase
@@ -160,8 +158,7 @@ Their time is the scarce thing, and it is for the product.
 
 ## The next card starts at the go-ahead
 
-Their word that a round is right ends their part, but the full pass and CI take time, so their
-next card starts then:
+At their word that a round is right, their next card starts:
 
 1. Record the slice's decisions in the board README (Finish 4) and the card's State.
 2. Start the full-pass builder, and in the same turn propose a fresh session running `/onward`
@@ -188,7 +185,7 @@ you ask for names the commit CI is green at.
    try. A wait for
    checks also ends when `gh pr view --json mergeable` reads `CONFLICTING`; after any merge to
    `main`, check every PR that waits.
-3. Move the card to Done, run `scripts/tidy.sh`, and delete the slice's `.slices/` files.
+3. Move the card to Done and delete the slice's `.slices/` files.
 4. Record the slice's decisions in the feature's section of the board README
    (`scripts/board.sh readme > .slices/readme.md`, edit that section, write the whole file
    back, delete it), and re-plan later cards they changed. Done at the go-ahead, unless the

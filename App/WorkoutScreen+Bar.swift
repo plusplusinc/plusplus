@@ -25,7 +25,7 @@ extension WorkoutScreen {
                     if barIsLive {
                         EndButton {
                             // Under a finish's "++" the workout has ended: nothing to ask.
-                            if session.loggedWorkout != nil {
+                            if session.workoutSession != nil {
                                 askToEnd()
                             }
                         }
@@ -35,7 +35,7 @@ extension WorkoutScreen {
                             .transition(.opacity)
                     }
                 }
-                .animation(.easeOut(duration: Self.barFade), value: barIsLive)
+                .animation(.fade, value: barIsLive)
             }
         }
         // One item, as leading's: ••• outside a workout and its time during one, crossfading
@@ -43,7 +43,7 @@ extension WorkoutScreen {
         // and only faded its glass. The glass changes size on the frame: it grows at Start
         // before the crossfade, and shrinks at End once the time has faded out.
         ToolbarItem(placement: .topBarTrailing) {
-            let timed = session.loggedWorkout ?? endingTime
+            let timed = session.workoutSession ?? endingTime
             // Trailing, where ••• sits in its own glass, so it holds still as the glass changes.
             ZStack(alignment: .trailing) {
                 // Always there, faded rather than put in or taken out. While the item holds only
@@ -58,13 +58,13 @@ extension WorkoutScreen {
                     .allowsHitTesting(timed == nil)
                     .accessibilityShown(timed == nil)
                 if let timed {
-                    WorkoutTimeKey(loggedWorkout: timed, togglePause: togglePause)
+                    WorkoutTimeKey(workoutSession: timed, togglePause: togglePause)
                         .opacity(barIsLive ? 1 : 0)
                         .transition(.opacity)
                 }
             }
-            .animation(.easeOut(duration: Self.barFade), value: barIsLive)
-            .animation(.easeOut(duration: Self.barFade), value: timed == nil)
+            .animation(.fade, value: barIsLive)
+            .animation(.fade, value: timed == nil)
         }
     }
 
@@ -85,13 +85,13 @@ extension WorkoutScreen {
     /// Whether the bar draws the workout in progress: End and its time. Held under a finish's
     /// "++", where the store has already ended it, so the bar changes only as the ending plays.
     var barShowsWorkout: Bool {
-        session.loggedWorkout != nil || phase.isEndBegun
+        session.workoutSession != nil || phase.isEndBegun
     }
 
     /// The ending workout's time, stopped at End while a finish holds the screen still, so it
     /// stops counting. One paused keeps its pause, so it looks the same.
-    private var endingTime: LoggedWorkout? {
-        guard var ending = phase.endingLoggedWorkout else { return nil }
+    private var endingTime: WorkoutSession? {
+        guard var ending = phase.endingWorkoutSession else { return nil }
         if phase.isEndBegun, let end = phase.drawnEnd, !ending.isPaused {
             ending.endedAt = end
         }
@@ -124,7 +124,11 @@ extension WorkoutScreen {
 }
 
 extension WorkoutScreen {
-    /// The title, small in the bar. As a tap on the status bar does, a tap brings the title back.
+    /// How far the bar's title shrinks once two lines are not enough for it.
+    private static let smallTitleShrink = 0.8
+
+    /// The title, small in the bar, on up to two lines. As a tap on the status bar does, a tap
+    /// brings the title back.
     /// At the accessibility text sizes the bar keeps touches on its title for the large content
     /// viewer, so there the button is reached through VoiceOver only.
     private func smallTitle(_ shownName: String?) -> some View {
@@ -133,11 +137,16 @@ extension WorkoutScreen {
                 scrollPosition.scrollTo(edge: .top)
             }
         } label: {
+            // A name too long for the room between End and the time wraps to a second line,
+            // its two lines about the same length, and shrinks only if two are not enough.
+            BalancedText(
+                shownName ?? Self.defaultName,
+                lineLimit: 2,
+                minimumScaleFactor: Self.smallTitleShrink,
+            )
+            .font(.ppInlineTitle)
             // Gray only for New workout, as in the title.
-            Text(shownName ?? Self.defaultName)
-                .font(.ppInlineTitle)
-                .foregroundStyle(.pp(shownName == nil ? .textSecondary : .textPrimary))
-                .lineLimit(1)
+            .foregroundStyle(.pp(shownName == nil ? .textSecondary : .textPrimary))
         }
         .buttonStyle(.plain)
         // A heading, as the system's own bar title is.

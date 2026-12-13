@@ -32,7 +32,7 @@ nonisolated extension LoopPen {
         let arrival = spacing / 4
         let fit = Int(((span + arrival) / spacing).rounded(.down)) - 1
         guard fit > 1 else { return 1 }
-        let grown = min(max((span - CGFloat(fit + 1) * spacing + arrival) / arrival, 0), 1)
+        let grown = ((span - CGFloat(fit + 1) * spacing + arrival) / arrival).clamped(to: 0 ... 1)
         return CGFloat(fit - 1) + grown
     }
 
@@ -42,7 +42,7 @@ nonisolated extension LoopPen {
         level: CGFloat,
     ) -> [(middle: CGFloat, size: CGFloat)] {
         let span = bottom - top
-        let meet = min(max((span - 2 * length) / (2 * length), 0), 1)
+        let meet = ((span - 2 * length) / (2 * length)).clamped(to: 0 ... 1)
         guard meet > 0 else { return [] }
         let fit = Int(level.rounded(.up))
         let spread = { (count: Int, index: Int) in

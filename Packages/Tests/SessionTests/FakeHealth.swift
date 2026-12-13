@@ -15,18 +15,25 @@ final class FakeHealth: Sendable {
     let access: Mutex<HealthAccess>
     let accessReads = Mutex(0)
     let asks = Mutex(0)
-    /// The logged workouts of each removal.
-    let removals = Mutex<[[LoggedWorkout.ID]]>([])
-    /// The logged workouts Health holds a workout tagged for, as saves and removals leave them.
-    let inHealth = Mutex<Set<LoggedWorkout.ID>>([])
+    /// What Apple's sheet is answered with at an ask: Allow, unless set.
+    let answer = Mutex(HealthAccess.on)
+    /// Whether the next ask waits, Apple's sheet up, for `releaseAsk()`.
+    let holdsNextAsk = Mutex(false)
+    private let heldAskDone = Mutex<CheckedContinuation<Void, Never>?>(nil)
+    private let heldAsks: AsyncStream<Void>
+    private let heldAsk: AsyncStream<Void>.Continuation
+    /// The workout sessions of each removal.
+    let removals = Mutex<[[WorkoutSession.ID]]>([])
+    /// The workout sessions Health holds a workout tagged for, as saves and removals leave them.
+    let inHealth = Mutex<Set<WorkoutSession.ID>>([])
     /// Whether removals throw, with access on.
     let refusesRemovals = Mutex(false)
-    /// Each workout saved, with the finished logged workouts the store held as it was.
-    let saves = Mutex<[(workout: HealthWorkout, stored: [LoggedWorkout.ID])]>([])
-    /// Each logged workout a save was tried for, saved or not.
-    let attempts = Mutex<[LoggedWorkout.ID]>([])
-    /// Logged workouts whose saves throw, with access on, for as long as they are here.
-    let fails = Mutex<Set<LoggedWorkout.ID>>([])
+    /// Each workout saved, with the finished workout sessions the store held as it was.
+    let saves = Mutex<[(workout: HealthWorkout, stored: [WorkoutSession.ID])]>([])
+    /// Each workout session a save was tried for, saved or not.
+    let attempts = Mutex<[WorkoutSession.ID]>([])
+    /// Workout sessions whose saves throw, with access on, for as long as they are here.
+    let fails = Mutex<Set<WorkoutSession.ID>>([])
     /// Whether the next access read, having read the access, waits for `releaseRead()`.
     let holdsNextRead = Mutex(false)
     private let readGate = DispatchSemaphore(value: 0)
@@ -46,6 +53,21 @@ final class FakeHealth: Sendable {
         self.store = store
         (heldSaves, heldSave) = AsyncStream.makeStream()
         (heldReads, heldRead) = AsyncStream.makeStream()
+        (heldAsks, heldAsk) = AsyncStream.makeStream()
+    }
+
+    /// Returns once an ask is held.
+    func askHeld() async {
+        var held = heldAsks.makeAsyncIterator()
+        _ = await held.next()
+    }
+
+    /// Answers the held ask with `answer`.
+    func releaseAsk() {
+        heldAskDone.withLock {
+            $0?.resume()
+            $0 = nil
+        }
     }
 
     /// Returns once an access read is held.
@@ -59,7 +81,7 @@ final class FakeHealth: Sendable {
         readGate.signal()
     }
 
-    var savedIDs: [LoggedWorkout.ID] {
+    var savedIDs: [WorkoutSession.ID] {
         saves.withLock { $0.map(\.workout.id) }
     }
 
@@ -106,7 +128,17 @@ final class FakeHealth: Sendable {
             },
             ask: {
                 self.asks.withLock { $0 += 1 }
-                self.access.withLock { $0 = .on }
+                if self.holdsNextAsk.withLock({ holds in
+                    defer { holds = false }
+                    return holds
+                }) {
+                    await withCheckedContinuation { done in
+                        self.heldAskDone.withLock { $0 = done }
+                        self.heldAsk.yield()
+                    }
+                }
+                let answer = self.answer.withLock { $0 }
+                self.access.withLock { $0 = answer }
             },
             remove: { ids in
                 try self.allowed()
@@ -128,7 +160,7 @@ final class FakeHealth: Sendable {
                 if self.fails.withLock({ $0.contains(workout.id) }) {
                     throw SaveFailed()
                 }
-                let stored = try await self.store?.finishedLoggedWorkouts() ?? []
+                let stored = try await self.store?.finishedWorkoutSessions() ?? []
                 self.saves.withLock { $0.append((workout, stored.map(\.id))) }
                 self.inHealth.withLock { _ = $0.insert(workout.id) }
                 return self.returnsNoID.withLock { $0 } ? nil : UUID()
@@ -181,8 +213,8 @@ struct HealthFixture {
         _ start: Double,
         _ end: Double,
         pausedSeconds: Double = 0,
-    ) async throws -> LoggedWorkout {
-        let finished = LoggedWorkout(
+    ) async throws -> WorkoutSession {
+        let finished = WorkoutSession(
             workoutID: UUID(),
             workoutName: "Upper",
             startedAt: Self.at(start),

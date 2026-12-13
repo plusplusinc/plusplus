@@ -12,6 +12,8 @@ struct WorkoutScreen: View {
 
     /// The workout as drawn. Written only through `workout`, which saves each change.
     @State private var shownWorkout: Workout
+    /// Whose the Watch's actions are, so a screen going leaves the next one's in place.
+    @State private var screenID = UUID()
     /// Saves every change, and opens the drawer.
     let session: AppSession
     let namer: WorkoutNamer
@@ -127,7 +129,10 @@ struct WorkoutScreen: View {
     /// the screen going away stop.
     @State var sequence = SequenceTask()
     @State var rowFrames = RowFrames()
+    @State var keptNextLine = KeptNextLine()
+    @State var routineAdds = 0
     @Environment(\.locale) var locale
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) var voiceOver
     static let defaultName = String(localized: "New workout")
@@ -141,11 +146,10 @@ struct WorkoutScreen: View {
     ) {
         _finishBeats = finishBeats
         _shownWorkout = State(initialValue: session.opened)
-        _opensOnCurrent = State(initialValue: session.loggedWorkout != nil)
+        _opensOnCurrent = State(initialValue: session.workoutSession != nil)
         _phase = State(initialValue: WorkoutPhase(
-            resuming: session.loggedWorkout
-                .map { LiveWorkout(workout: session.opened, loggedWorkout: $0) },
-            restOverride: Self.restOverride,
+            resuming: session.workoutSession
+                .map { LiveWorkout(workout: session.opened, workoutSession: $0) },
             at: .now,
         ))
         _footShowsEmpty = State(initialValue: session.opened.exercises.isEmpty)
@@ -157,13 +161,16 @@ struct WorkoutScreen: View {
     /// The workout on screen. Every change to it is saved as it is made, and a write that changes
     /// nothing saves nothing, so a workout opened and left alone is never saved. Saved here, not
     /// from an `onChange` of the workout, which SwiftUI skips when the workout changes again in a
-    /// frame its action already ran in, losing the last key of a name typed fast.
+    /// frame its action already ran in, losing the last key of a name typed fast. The count
+    /// settles at the same write, for the same reason (`settlingCount(after:)`).
     var workout: Workout {
         get { shownWorkout }
         nonmutating set {
             guard newValue != shownWorkout else { return }
-            shownWorkout = newValue
-            session.save(newValue)
+            settlingCount {
+                shownWorkout = newValue
+                session.save(newValue)
+            }
         }
     }
 
@@ -195,11 +202,12 @@ struct WorkoutScreen: View {
         )
         .onKeyboardDown(for: $titleTap) { openPicker() }
         .finishing(self)
-        .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: landings)
-        .sensoryFeedback(.impact(weight: .medium), trigger: setLogs)
-        .sensoryFeedback(.impact(weight: .heavy), trigger: restEnds)
-        .sensoryFeedback(.impact(weight: .light), trigger: sideLogs)
-        .sensoryFeedback(.impact(weight: .medium), trigger: isStarting) { !$0 && $1 }
+        .sensoryFeedback(.reached, trigger: landings)
+        .sensoryFeedback(.made, trigger: setLogs)
+        .sensoryFeedback(.rowPlaced, trigger: routineAdds)
+        .sensoryFeedback(.ended, trigger: restEnds)
+        .sensoryFeedback(.sideLogged, trigger: sideLogs)
+        .sensoryFeedback(.made, trigger: isStarting) { !$0 && $1 }
     }
 
     private var screen: some View {
@@ -234,16 +242,11 @@ struct WorkoutScreen: View {
                         guard listHeight > 0 else { return }
                         // A short fade, so the small title has gone by the time the large one
                         // is out from under the bar.
-                        withAnimation(.easeOut(duration: Self.barFade)) {
+                        withAnimation(.fade) {
                             isTitleUnderBar = !isVisible
                         }
                     }
-                    let equipment = workout.exercises.map(\.exercise).equipment
-                    if !equipment.isEmpty {
-                        Capsules(equipment.map(\.name))
-                            .accessibilityIdentifier("workout.equipment")
-                            .transition(.opacity)
-                    }
+                    nextAndEquipment
                     Rail(
                         workout.exercises,
                         links: workout.joinedToNext,
@@ -339,7 +342,11 @@ struct WorkoutScreen: View {
         } floating: {
             addButton
         }
-        .onDisappear { stopSequence() }
+        .onAppear { session.playOutside(as: screenID) { perform(outside: $0, at: $1) } }
+        .onDisappear {
+            session.stopPlayingOutside(as: screenID)
+            stopSequence()
+        }
         .modifier(AddExerciseOnArrival(session: session))
         // Cancelled as the screen goes, so the wait never outlives it.
         .task(id: createdWait) { await showCreated() }
@@ -374,9 +381,10 @@ struct WorkoutScreen: View {
 }
 
 extension WorkoutScreen {
-    /// Shows the workout as the store has it, not saving it again (`showStoredWorkout`).
+    /// Shows the workout as the store has it, not saving it again (`showStoredWorkout`), and
+    /// settles the count on it.
     func show(stored: Workout) {
-        shownWorkout = stored
+        settlingCount { shownWorkout = stored }
     }
 }
 

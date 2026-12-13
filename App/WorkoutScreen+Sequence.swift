@@ -41,19 +41,24 @@ extension WorkoutScreen {
     /// A row's sheet still set closes: with no screen to show it, it kept the drawer shut.
     func stopSequence() {
         session.closeRowSheet()
+        settleAtOnce()
+    }
+
+    /// Stops any motion and draws what the store holds, as a relaunch opens: a sheet up stays.
+    func settleAtOnce() {
         sequence.cancel()
         // A timed set the stopped sequence was landing on counts from now; stopped within
         // Start, the first set's "Start in" begins here, as at Start's landing.
-        session.landOnFirstSet(override: restOverride)
+        session.landOnFirstSet()
         withTransaction(\.disablesAnimations, true) {
-            phase.settleAtOnce(resuming: live, restOverride: restOverride, at: .now)
+            phase.settleAtOnce(resuming: live, at: .now)
             closingRoomTop = nil
             isCrossfading = false
             // Start's ride down, and any lift drawn for a motion, are over.
             endStartRide()
             growthLift = 0
             underBarCut = 0
-            if session.loggedWorkout == nil {
+            if session.workoutSession == nil {
                 // Start pressed and stopped before the workout began: nothing has changed.
                 isMakingRoom = false
             }

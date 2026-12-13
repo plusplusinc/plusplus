@@ -14,10 +14,20 @@ public struct PlannedSet: Hashable, Sendable {
     /// Nil for an exercise not done per side.
     public let side: Side?
 
-    public init(row: WorkoutExercise.ID, round: Int, side: Side? = nil) {
+    /// `side` has no default, so a set built for a per-side exercise never leaves it out and
+    /// matches no planned set: pass nil only for an exercise not done per side.
+    public init(row: WorkoutExercise.ID, round: Int, side: Side?) {
         self.row = row
         self.round = round
         self.side = side
+    }
+
+    /// The same set on its last side, from any earlier side; nil for its last side, or a set
+    /// not done per side. What follows a set's first side is read from here, with this side
+    /// logged first, as its room is kept there.
+    public var lastSide: Self? {
+        guard let side, let last = Side.allCases.last, side != last else { return nil }
+        return Self(row: row, round: round, side: last)
     }
 }
 

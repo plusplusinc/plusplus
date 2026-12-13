@@ -55,14 +55,14 @@ public enum WorkoutPhase: Equatable, Sendable {
 
     /// A workout ending, from End's choice until Start comes back.
     public struct Ending: Equatable, Sendable {
-        /// The logged workout as it was, whose time fades out of its key.
-        public let loggedWorkout: LoggedWorkout
+        /// The workout session as it was, whose time fades out of its key.
+        public let workoutSession: WorkoutSession
         /// When End came: the rest drawn holds where it stood then (`drawnEnd`).
         public let date: Date
         /// A set logged but not yet drawn when End came, kept hidden so the screen stays as drawn
         /// until the workout goes.
         public let hidden: PlannedSet?
-        public fileprivate(set) var beat: Beat
+        public fileprivate(set) var beat: Beat = .began
         /// Whether the list still draws the workout as it was: from End's choice, which ends the
         /// stored workout at once, until the list shrinks or crossfades out of it.
         public internal(set) var drawsLiveWorkout = true
@@ -98,12 +98,8 @@ public enum WorkoutPhase: Equatable, Sendable {
     public struct Move: Equatable, Sendable {
         /// The set logged.
         public let set: PlannedSet
-        /// Whether the next row is above the one left: round a superset's loop, or to a row moved
-        /// above.
-        public let isBack: Bool
-        /// Whether the move goes back to a superset's member in a later round, whose first member
-        /// shows the round just done until the move rolls it on.
-        public let startsRound: Bool
+        /// Which way it goes, onward or back, and whether back into a later round.
+        public let way: MoveWay
         public internal(set) var beat: Beat
         /// Whether the move sets off from a rest, whose row has already closed: the key comes
         /// back with the next set's words, not the set logged's.
@@ -134,9 +130,16 @@ public enum WorkoutPhase: Equatable, Sendable {
             beat == .rolled
         }
 
-        /// Whether the next row still shows the round just done, rather than its own.
+        /// Whether the next row still shows the round just done, rather than its own: back into a
+        /// later round, its first member does until the move rolls it on.
         public var holdsRound: Bool {
-            startsRound && !hasRolled
+            way.startsRound && !hasRolled
+        }
+
+        /// Whether the next row is above the one left: round a superset's loop, or to a row moved
+        /// above.
+        public var isBack: Bool {
+            way.isBack
         }
     }
 
@@ -181,7 +184,7 @@ public enum WorkoutPhase: Equatable, Sendable {
     /// shown, so what End moves, it moves from where it is drawn. A rest drawn holds where it
     /// stood at `date`.
     @discardableResult
-    public mutating func end(_ loggedWorkout: LoggedWorkout, at date: Date = .now) -> Bool {
+    public mutating func end(_ workoutSession: WorkoutSession, at date: Date = .now) -> Bool {
         guard canEnd else { return false }
         let hidden: PlannedSet? = switch self {
         case .idle, .starting, .running, .timing, .closing(_, true), .fadingOn(_, true, _), .ending:
@@ -193,7 +196,7 @@ public enum WorkoutPhase: Equatable, Sendable {
         case let .resting(rest):
             rest.beat == .logged ? rest.set : nil
         }
-        var ending = Ending(loggedWorkout: loggedWorkout, date: date, hidden: hidden, beat: .began)
+        var ending = Ending(workoutSession: workoutSession, date: date, hidden: hidden)
         ending.rest = resting.flatMap { $0.beat >= .shown ? $0 : nil }
         ending.count = timing
         self = .ending(ending)
@@ -243,20 +246,15 @@ public enum WorkoutPhase: Equatable, Sendable {
         case .nextSet:
             self = .held(set)
         // With no motion too: the rest crossfades in and out.
-        case let .nextExercise(_, isBack, _) where rests:
+        case let .nextExercise(_, way) where rests:
             self = .resting(Resting(
                 set: set,
-                isBack: isBack,
+                isBack: way.isBack,
                 isWithinExercise: false,
                 beat: .logged,
             ))
-        case let .nextExercise(_, isBack, startsRound) where moves:
-            self = .movingOn(Move(
-                set: set,
-                isBack: isBack,
-                startsRound: startsRound,
-                beat: .logged,
-            ))
+        case let .nextExercise(_, way) where moves:
+            self = .movingOn(Move(set: set, way: way, beat: .logged))
         case .last where moves:
             self = .closing(set, isShown: false)
         case .nextExercise, .last:

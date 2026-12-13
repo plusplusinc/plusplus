@@ -2,46 +2,68 @@ import Foundation
 import OSLog
 import SwiftData
 
-/// Saves workouts and logged workouts, and finds what the app opens with. Values in, values out:
+/// Saves workouts and workout sessions, and finds what the app opens with. Values in, values out:
 /// the stored models never leave the actor.
 @ModelActor
 public actor Store {
     static let schema = Schema(versionedSchema: StoreMigrationPlan.current)
 
+    /// On disk, through `StoreRenameBackup`, which keeps a copy of a store under the old names
+    /// until its rename is checked.
     public static func open(_ mode: StorageMode) throws -> Store {
-        try Store(modelContainer: WorkoutStoreContainer.make(
-            mode: mode,
-            schema: schema,
-            migrationPlan: StoreMigrationPlan.self,
-        ))
+        switch mode {
+        case .local:
+            Logger.storage.info("Opening store in local mode")
+            return try Store(modelContainer: StoreRenameBackup.open(
+                at: WorkoutStoreContainer.localURL(schema: schema),
+            ))
+        case .inMemory:
+            return try Store(modelContainer: WorkoutStoreContainer.make(
+                mode: mode,
+                schema: schema,
+                migrationPlan: StoreMigrationPlan.self,
+            ))
+        }
     }
 
-    /// What the app opens with (`Launch`). A logged workout in progress opens with its workout,
+    /// What the app opens with (`Launch`). A workout session in progress opens with its workout,
     /// or, if that is gone, an empty one under its id and name; with more than one, as sync could
-    /// leave, the latest started. Otherwise the workout last opened or edited, unless a logged
-    /// workout finished after that, which opens the Workouts list; with no saved workout, a new
-    /// one. Every stored workout has been edited, since an untouched one is never saved and a
-    /// cleared one is deleted. A weight never saved reads as its exercise's default in
-    /// `weightUnit`.
-    public func launch(weightUnit: WeightUnit) throws -> Launch {
-        var inProgress = FetchDescriptor<StoredWorkout>(
+    /// leave, the latest started. Otherwise the workout the week plan has up now, until it is
+    /// done, marked opened (`workoutUp(among:now:calendar:)`). Otherwise the workout last opened
+    /// or edited, unless a workout session finished after that, which opens the Workouts list;
+    /// with no saved workout, a new one. Every stored workout has been edited, since an
+    /// untouched one is never saved and a cleared one is deleted. A weight never saved reads as
+    /// its exercise's default in `weightUnit`. A return to the app still running is no launch:
+    /// it shows what was left, as iOS keeps it.
+    public func launch(
+        weightUnit: WeightUnit,
+        now: Date = .now,
+        calendar: Calendar = .current,
+    ) throws -> Launch {
+        var inProgress = FetchDescriptor<StoredWorkoutSession>(
             predicate: #Predicate { $0.endedAt == nil },
             sortBy: [SortDescriptor(\.startedAt, order: .reverse), SortDescriptor(\.id)],
         )
         inProgress.fetchLimit = 1
         if let current = try modelContext.fetch(inProgress).first {
-            let loggedWorkout = current.loggedWorkout
+            let workoutSession = current.workoutSession
             let exercises = try exercises()
-            let workout = try stored(id: loggedWorkout.workoutID)
+            let workout = try stored(id: workoutSession.workoutID)
                 .map { Self.workout(from: $0, exercises: exercises, weightUnit: weightUnit) }
-                ?? Workout(id: loggedWorkout.workoutID, name: loggedWorkout.workoutName)
-            return .inProgress(workout, loggedWorkout)
+                ?? Workout(id: workoutSession.workoutID, name: workoutSession.workoutName)
+            return .inProgress(workout, workoutSession)
         }
         // Picked here, as the list sorts, so launch opens the workout the list puts first.
-        guard let latest = try modelContext.fetch(FetchDescriptor<StoredRoutine>())
-            .min(by: Self.isMoreRecent(_:than:))
-        else { return .newWorkout }
-        var finished = FetchDescriptor<StoredWorkout>(
+        let workouts = try modelContext.fetch(FetchDescriptor<StoredWorkout>())
+        guard let latest = workouts.min(by: Self.isMoreRecent(_:than:)) else { return .newWorkout }
+        if let up = try workoutUp(among: workouts, now: now, calendar: calendar) {
+            return try .workout(Self.workout(
+                from: up,
+                exercises: exercises(),
+                weightUnit: weightUnit,
+            ))
+        }
+        var finished = FetchDescriptor<StoredWorkoutSession>(
             predicate: #Predicate { $0.endedAt != nil },
             sortBy: [SortDescriptor(\.endedAt, order: .reverse)],
         )
@@ -55,27 +77,28 @@ public actor Store {
         ))
     }
 
-    /// Saves the logged workout as it is now, every field. Once it has ended, its workout, if
+    /// Saves the workout session as it is now, every field. Once it has ended, its workout, if
     /// cleared to nothing while it ran, goes in the same save.
-    public func save(_ loggedWorkout: LoggedWorkout) throws {
-        let target = try storedLoggedWorkout(id: loggedWorkout.id) ?? {
-            let new = StoredWorkout(id: loggedWorkout.id)
-            modelContext.insert(new)
-            return new
-        }()
-        target.write(loggedWorkout)
-        writeSets(loggedWorkout.sets, of: target)
-        if !loggedWorkout.isInProgress {
-            try deleteIfCleared(workoutID: loggedWorkout.workoutID)
+    public func save(_ workoutSession: WorkoutSession) throws {
+        try saveOrRollback {
+            let target = try storedWorkoutSession(id: workoutSession.id) ?? {
+                let new = StoredWorkoutSession(id: workoutSession.id)
+                modelContext.insert(new)
+                return new
+            }()
+            target.write(workoutSession)
+            writeSets(workoutSession.sets, of: target)
+            if !workoutSession.isInProgress {
+                try deleteIfCleared(workoutID: workoutSession.workoutID)
+            }
         }
-        try modelContext.save()
     }
 
-    /// Diffs the logged workout's stored sets against `sets` by id: a set gone is deleted, a
+    /// Diffs the workout session's stored sets against `sets` by id: a set gone is deleted, a
     /// new one inserted, and each written at its place in the order logged. A stored set this build
     /// can't read, never in `sets`, is kept rather than taken for one gone.
-    private func writeSets(_ sets: [LoggedSet], of loggedWorkout: StoredWorkout) {
-        let old = loggedWorkout.sets ?? []
+    private func writeSets(_ sets: [LoggedSet], of workoutSession: StoredWorkoutSession) {
+        let old = workoutSession.sets ?? []
         let kept = Set(sets.map(\.id))
         for set in old where !kept.contains(set.id) && set.isReadable {
             modelContext.delete(set)
@@ -84,53 +107,53 @@ public actor Store {
         let byID = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for (position, set) in sets.enumerated() {
             let stored = byID[set.id] ?? {
-                let new = StoredSet(id: set.id)
+                let new = StoredLoggedSet(id: set.id)
                 modelContext.insert(new)
-                new.workout = loggedWorkout
+                new.workoutSession = workoutSession
                 return new
             }()
             stored.write(set, position: position)
         }
     }
 
-    /// Every finished logged workout, the latest finish first, a tie by id. All of them, not a
-    /// window: an opened logged workout compares with the time before, however long ago.
-    public func finishedLoggedWorkouts() throws -> [LoggedWorkout] {
-        let finished = FetchDescriptor<StoredWorkout>(
+    /// Every finished workout session, the latest finish first, a tie by id. All of them, not a
+    /// window: an opened workout session compares with the time before, however long ago.
+    public func finishedWorkoutSessions() throws -> [WorkoutSession] {
+        let finished = FetchDescriptor<StoredWorkoutSession>(
             predicate: #Predicate { $0.endedAt != nil },
             sortBy: [SortDescriptor(\.endedAt, order: .reverse), SortDescriptor(\.id)],
         )
-        return try modelContext.fetch(finished).map(\.loggedWorkout)
+        return try modelContext.fetch(finished).map(\.workoutSession)
     }
 
-    /// Deletes the logged workout, keeping nothing of it, its sets with it, and its workout if
-    /// cleared to nothing while it ran, in one save; nothing if there is none. A discard that
-    /// doesn't save is undone, all of it (`saveOrRollback()`).
-    public func discardLoggedWorkout(_ id: LoggedWorkout.ID) throws {
-        guard let stored = try storedLoggedWorkout(id: id) else { return }
-        if let workoutID = stored.routineID {
-            try deleteIfCleared(workoutID: workoutID)
+    /// Deletes the workout session, keeping nothing of it, its sets with it, and its workout if
+    /// cleared to nothing while it ran, in one save; nothing if there is none.
+    public func discardWorkoutSession(_ id: WorkoutSession.ID) throws {
+        guard let stored = try storedWorkoutSession(id: id) else { return }
+        try saveOrRollback {
+            if let workoutID = stored.workoutID {
+                try deleteIfCleared(workoutID: workoutID)
+            }
+            modelContext.delete(stored)
         }
-        modelContext.delete(stored)
-        try saveOrRollback()
     }
 
-    /// Deletes a finished logged workout and its sets; nothing if there is none, or if it is still
+    /// Deletes a finished workout session and its sets; nothing if there is none, or if it is still
     /// in progress, which only Discard ends without keeping. Its workout stays, as it holds no
-    /// link to it. A delete that doesn't save is undone (`saveOrRollback()`). Its removal from
-    /// Apple Health is `AppSession.deleteLoggedWorkout(_:)`'s, the one caller.
-    public func deleteLoggedWorkout(_ id: LoggedWorkout.ID) throws {
-        guard let stored = try storedLoggedWorkout(id: id), stored.endedAt != nil else { return }
-        modelContext.delete(stored)
-        try saveOrRollback()
+    /// link to it. Its removal from Apple Health is `AppSession.deleteWorkoutSession(_:)`'s, the
+    /// one caller.
+    public func deleteWorkoutSession(_ id: WorkoutSession.ID) throws {
+        guard let stored = try storedWorkoutSession(id: id), stored.endedAt != nil else { return }
+        try saveOrRollback { modelContext.delete(stored) }
     }
 
-    /// Saves the context, or, when the save fails, undoes every change since the last save and
-    /// rethrows: reads still return what a delete would have deleted, and no later save of
-    /// something else lands it unasked. Called by `deleteWorkout`, `discardLoggedWorkout`,
-    /// `deleteLoggedWorkout`, and `deleteExercise`; the store's other writes save plainly.
-    func saveOrRollback() throws {
+    /// Makes `changes` and saves them, or, when either throws, undoes every change since the last
+    /// save and rethrows: reads still return what was stored before, and no later save of
+    /// something else lands the write unasked. Every write in the store goes through this, so none
+    /// is ever left pending, and a rollback drops only the write that failed.
+    func saveOrRollback(_ changes: () throws -> Void) throws {
         do {
+            try changes()
             try modelContext.save()
         } catch {
             modelContext.rollback()
@@ -138,23 +161,26 @@ public actor Store {
         }
     }
 
-    /// A workout cleared to nothing is kept only while it is in progress; ending the logged
-    /// workout deletes it in the same save, so no empty workout outlives one cut short between
+    /// A workout cleared to nothing is kept only while it is in progress; ending the workout
+    /// session deletes it in the same save, so no empty workout outlives one cut short between
     /// two writes.
     private func deleteIfCleared(workoutID: UUID) throws {
         guard let workout = try stored(id: workoutID),
               workout.name.isEmpty, workout.exercises?.isEmpty ?? true
         else { return }
+        try dropFromWeekPlan(workoutID)
         modelContext.delete(workout)
     }
 
-    /// Deletes the workout and its rows; nothing if there is none. Its logged workouts hold its id
-    /// and name, not a relationship, so they stay stored. A delete that doesn't save is undone
-    /// (`saveOrRollback()`).
+    /// Deletes the workout and its rows, and takes it out of the week plan's order; nothing if
+    /// there is none. Its workout sessions hold its id and name, not a relationship, so they stay
+    /// stored.
     public func deleteWorkout(_ id: Workout.ID) throws {
         guard let workout = try stored(id: id) else { return }
-        modelContext.delete(workout)
-        try saveOrRollback()
+        try saveOrRollback {
+            try dropFromWeekPlan(id)
+            modelContext.delete(workout)
+        }
     }
 
     /// Marks the workout opened at `now` and returns it, or nil, storing nothing, if there is
@@ -166,8 +192,7 @@ public actor Store {
         at now: Date = .now,
     ) throws -> Workout? {
         guard let stored = try stored(id: id) else { return nil }
-        stored.openedAt = now
-        try modelContext.save()
+        try saveOrRollback { stored.openedAt = now }
         return try Self.workout(from: stored, exercises: exercises(), weightUnit: weightUnit)
     }
 
@@ -175,7 +200,7 @@ public actor Store {
     /// stable. Sorted here: a sort descriptor can't take the later of two dates.
     public func workoutsByRecency(weightUnit: WeightUnit) throws -> [Workout] {
         let exercises = try exercises()
-        return try modelContext.fetch(FetchDescriptor<StoredRoutine>())
+        return try modelContext.fetch(FetchDescriptor<StoredWorkout>())
             .sorted(by: Self.isMoreRecent(_:than:))
             .map { Self.workout(from: $0, exercises: exercises, weightUnit: weightUnit) }
     }
@@ -189,18 +214,21 @@ public actor Store {
         if stored == nil, workout.isEmpty, !keepsEmpty {
             return
         }
-        let target = stored ?? {
-            let new = StoredRoutine(id: workout.id)
-            modelContext.insert(new)
-            return new
-        }()
-        target.name = workout.name
-        target.editedAt = now
-        let rowCount = try writeRows(workout.exercises, of: target)
-        if workout.name.isEmpty, rowCount == 0, !keepsEmpty {
-            modelContext.delete(target)
+        try saveOrRollback {
+            let target = stored ?? {
+                let new = StoredWorkout(id: workout.id)
+                modelContext.insert(new)
+                return new
+            }()
+            target.name = workout.name
+            target.editedAt = now
+            let rowCount = try writeRows(workout.exercises, of: target)
+            // Left in the week plan's order, which reads back only saved workouts: one cleared
+            // while open and built again keeps its place.
+            if workout.name.isEmpty, rowCount == 0, !keepsEmpty {
+                modelContext.delete(target)
+            }
         }
-        try modelContext.save()
     }
 
     /// Every exercise there is to pick: the built-ins, as customized, and each created one this
@@ -222,51 +250,33 @@ public actor Store {
         var descriptor = FetchDescriptor<StoredExercise>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         let stored = try modelContext.fetch(descriptor).first
-        try keepLoggedNames(of: id, named: stored?.name, renamedTo: created.name)
-        let target = stored ?? {
-            let new = StoredExercise(id: id)
-            modelContext.insert(new)
-            return new
-        }()
-        target.write(created)
-        try modelContext.save()
+        try saveOrRollback {
+            try keepLoggedNames(of: id, named: stored?.name, renamedTo: created.name)
+            let target = stored ?? {
+                let new = StoredExercise(id: id)
+                modelContext.insert(new)
+                return new
+            }()
+            target.write(created)
+        }
     }
-
-    #if DEBUG
-    /// Empties the store, so a UI test starts from a new workout, no logged workout, and no
-    /// exercise anyone created or customized.
-    public func deleteAll() throws {
-        for exercise in try modelContext.fetch(FetchDescriptor<StoredExercise>()) {
-            modelContext.delete(exercise)
-        }
-        for customization in try modelContext.fetch(FetchDescriptor<StoredCustomization>()) {
-            modelContext.delete(customization)
-        }
-        for workout in try modelContext.fetch(FetchDescriptor<StoredRoutine>()) {
-            modelContext.delete(workout)
-        }
-        for loggedWorkout in try modelContext.fetch(FetchDescriptor<StoredWorkout>()) {
-            modelContext.delete(loggedWorkout)
-        }
-        try modelContext.save()
-    }
-    #endif
 
     /// Recency, the later of a workout's last edit and last open; a tie by id, so the order is
     /// stable and launch opens the workout listed first.
-    private static func isMoreRecent(_ one: StoredRoutine, than other: StoredRoutine) -> Bool {
+    private static func isMoreRecent(_ one: StoredWorkout, than other: StoredWorkout) -> Bool {
         let (oneRecency, otherRecency) = (one.recency, other.recency)
         return oneRecency != otherRecency ? oneRecency > otherRecency : one.id < other.id
     }
 
-    func storedLoggedWorkout(id: UUID) throws -> StoredWorkout? {
-        var descriptor = FetchDescriptor<StoredWorkout>(predicate: #Predicate { $0.id == id })
+    func storedWorkoutSession(id: UUID) throws -> StoredWorkoutSession? {
+        var descriptor =
+            FetchDescriptor<StoredWorkoutSession>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         return try modelContext.fetch(descriptor).first
     }
 
-    private func stored(id: UUID) throws -> StoredRoutine? {
-        var descriptor = FetchDescriptor<StoredRoutine>(predicate: #Predicate { $0.id == id })
+    private func stored(id: UUID) throws -> StoredWorkout? {
+        var descriptor = FetchDescriptor<StoredWorkout>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         return try modelContext.fetch(descriptor).first
     }
@@ -275,7 +285,7 @@ public actor Store {
     /// exercise this build can't read, is left out rather than failing the workout, and kept in
     /// the store by its saves (`writeRows`). Supersets come back whole, as the rules keep them.
     static func workout(
-        from stored: StoredRoutine,
+        from stored: StoredWorkout,
         exercises list: ExerciseList,
         weightUnit: WeightUnit,
     ) -> Workout {
@@ -299,3 +309,29 @@ public actor Store {
         return Workout(id: stored.id, name: stored.name, exercises: exercises)
     }
 }
+
+#if DEBUG
+extension Store {
+    /// Empties the store, so a UI test starts from a new workout, no workout session, and no
+    /// exercise anyone created or customized.
+    public func deleteAll() throws {
+        try saveOrRollback {
+            for exercise in try modelContext.fetch(FetchDescriptor<StoredExercise>()) {
+                modelContext.delete(exercise)
+            }
+            for customization in try modelContext.fetch(FetchDescriptor<StoredCustomization>()) {
+                modelContext.delete(customization)
+            }
+            for workout in try modelContext.fetch(FetchDescriptor<StoredWorkout>()) {
+                modelContext.delete(workout)
+            }
+            for session in try modelContext.fetch(FetchDescriptor<StoredWorkoutSession>()) {
+                modelContext.delete(session)
+            }
+            for weekPlan in try modelContext.fetch(FetchDescriptor<StoredWeekPlan>()) {
+                modelContext.delete(weekPlan)
+            }
+        }
+    }
+}
+#endif

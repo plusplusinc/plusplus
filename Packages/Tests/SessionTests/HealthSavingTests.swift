@@ -1,5 +1,7 @@
 import Foundation
 import Health
+import Observation
+import Synchronization
 import Testing
 @testable import Session
 @testable import WorkoutStore
@@ -23,7 +25,7 @@ struct HealthSavingTests {
         let health = FakeHealth(.on, store: fixture.store())
         let session = fixture.launched(health, workout: workout)
         session.start(on: workout.id, at: HealthFixture.at(10))
-        let logged = try #require(session.loggedWorkout)
+        let logged = try #require(session.workoutSession)
         session.finish(at: HealthFixture.at(70))
         // Nothing reads Health in the Finish tap's turn, nor as the session was made.
         #expect(health.accessReads.withLock { $0 } == 0)
@@ -35,7 +37,7 @@ struct HealthSavingTests {
         #expect(saved.start == HealthFixture.at(10))
         #expect(saved.end == HealthFixture.at(70))
         #expect(saves.first?.stored == [logged.id])
-        let read = try #require(try await fixture.store().finishedLoggedWorkouts().first)
+        let read = try #require(try await fixture.store().finishedWorkoutSessions().first)
         #expect(read.healthWorkoutID != nil)
     }
 
@@ -63,7 +65,7 @@ struct HealthSavingTests {
         )
         session.start(on: workout.id, at: HealthFixture.at(10))
         for (row, seconds) in zip(rows, [20.0, 30]) {
-            session.log(PlannedSet(row: row.id, round: 1), of: row, at: HealthFixture.at(seconds))
+            session.log(PlannedSet(row: row.id, round: 1, side: nil), at: HealthFixture.at(seconds))
         }
         session.togglePause(at: HealthFixture.at(40))
         session.togglePause(at: HealthFixture.at(50))
@@ -76,7 +78,7 @@ struct HealthSavingTests {
             DateInterval(start: HealthFixture.at(40), end: HealthFixture.at(50)),
             DateInterval(start: HealthFixture.at(60), end: HealthFixture.at(90)),
         ])
-        let stored = try #require(try await store.finishedLoggedWorkouts().first)
+        let stored = try #require(try await store.finishedWorkoutSessions().first)
         #expect(stored.healthActivity == .functionalStrength)
         #expect(stored.pauses == saved.pauses)
     }
@@ -107,6 +109,25 @@ struct HealthSavingTests {
         await saving.ask()
         #expect(health.asks.withLock { $0 } == 1)
         #expect(saving.access == .on)
+    }
+
+    @Test("A read that finds the same answer tells no view the access changed, as a catch-up's")
+    func sameAnswerUnchanged() async {
+        let health = FakeHealth(.notAsked)
+        let saving = HealthSaving(client: health.client)
+        saving.refresh()
+        let changes = Mutex(0)
+        withObservationTracking {
+            _ = saving.access
+        } onChange: {
+            changes.withLock { $0 += 1 }
+        }
+        saving.refresh()
+        await saving.refreshed()
+        #expect(changes.withLock { $0 } == 0)
+        health.access.withLock { $0 = .on }
+        await saving.refreshed()
+        #expect(changes.withLock { $0 } == 1)
     }
 
     @Test("A slow read that began before the person allowed saving doesn't show it off after")

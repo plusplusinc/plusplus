@@ -16,15 +16,26 @@ struct WorkoutKeyCountTests {
         var second = try WorkoutExercise.builtIn("Plank") { $0.sets = 1 }
         second.plan.target = .time(seconds: 30)
         let workout = Workout(exercises: [plank, second])
-        let loggedWorkout = LoggedWorkout(
+        let workoutSession = WorkoutSession(
             workoutID: workout.id,
             workoutName: "Test",
             startedAt: start,
         )
-        var begun = LiveWorkout(workout: workout, loggedWorkout: loggedWorkout)
+        var begun = LiveWorkout(workout: workout, workoutSession: workoutSession)
             .beginningCount(at: start)
         begun.count?.startClock = 10
-        return LiveWorkout(workout: workout, loggedWorkout: begun)
+        return LiveWorkout(workout: workout, workoutSession: begun)
+    }
+
+    /// `live()` with its first set logged 40 s in, the rest before the second set running.
+    private static func loggedFirst() throws -> LiveWorkout {
+        let live = try live()
+        let set = try #require(live.currentSet)
+        let row = try #require(live.currentExercise)
+        return LiveWorkout(
+            workout: live.workout,
+            workoutSession: live.logging(set, of: row, at: start.addingTimeInterval(40)),
+        )
     }
 
     private static func key(
@@ -99,7 +110,7 @@ struct WorkoutKeyCountTests {
     /// `live` paused a minute after `start`.
     private static func paused(_ live: LiveWorkout) -> LiveWorkout {
         var paused = live
-        paused.loggedWorkout = live.loggedWorkout.pausing(at: start.addingTimeInterval(60))
+        paused.workoutSession = live.workoutSession.pausing(at: start.addingTimeInterval(60))
         return paused
     }
 
@@ -111,7 +122,7 @@ struct WorkoutKeyCountTests {
         // "Start in" ends 10 s in; logged 12 s into the set's own 30.
         let logged = LiveWorkout(
             workout: live.workout,
-            loggedWorkout: live.logging(set, of: row, at: Self.start.addingTimeInterval(22)),
+            workoutSession: live.logging(set, of: row, at: Self.start.addingTimeInterval(22)),
         )
         #expect(logged.loggedCount(of: set) == LoggedCount(length: 30, done: 12))
         let key = Self.key(logged, phase: .held(set), shown: logged.hiding([set]))
@@ -135,12 +146,12 @@ struct WorkoutKeyCountTests {
             let at = Self.start.addingTimeInterval(seconds)
             live = LiveWorkout(
                 workout: live.workout,
-                loggedWorkout: live.logging(set, of: row, at: at),
+                workoutSession: live.logging(set, of: row, at: at),
             )
-            live = LiveWorkout(workout: live.workout, loggedWorkout: live.beginningCount(at: at))
+            live = LiveWorkout(workout: live.workout, workoutSession: live.beginningCount(at: at))
         }
-        let last = try #require(live.loggedWorkout.sets.last?.planned)
-        var move = WorkoutPhase.Move(set: last, isBack: false, startsRound: false, beat: .shown)
+        let last = try #require(live.workoutSession.sets.last?.planned)
+        var move = WorkoutPhase.Move(set: last, way: .onward, beat: .shown)
         let held = Self.key(live, phase: .movingOn(move))
         #expect(held.drawnCount == .counting, "The count logged, held full for its beat")
         #expect(held.phase.loggedAndDrawn == last)
@@ -179,19 +190,19 @@ struct WorkoutKeyCountTests {
         let workout = Workout(exercises: timedFirst ? [plank, pushUp] : [pushUp, plank])
         var begun = LiveWorkout(
             workout: workout,
-            loggedWorkout: LoggedWorkout(
+            workoutSession: WorkoutSession(
                 workoutID: workout.id,
                 workoutName: "Test",
                 startedAt: start,
             ),
         )
         if timedFirst {
-            begun = LiveWorkout(workout: workout, loggedWorkout: begun.beginningCount(at: start))
+            begun = LiveWorkout(workout: workout, workoutSession: begun.beginningCount(at: start))
         }
         let live = try TimedSetTests.logged(begun, at: 20)
-        let set = try #require(live.loggedWorkout.sets.last?.planned)
+        let set = try #require(live.workoutSession.sets.last?.planned)
         #expect(live.isOnTimedSet != timedFirst)
-        var move = WorkoutPhase.Move(set: set, isBack: false, startsRound: false, beat: .shown)
+        var move = WorkoutPhase.Move(set: set, way: .onward, beat: .shown)
         for beat in [WorkoutPhase.Move.Beat.shown, .landed, .shifting] {
             move.beat = beat
             let key = Self.key(live, phase: .movingOn(move))
@@ -204,19 +215,8 @@ struct WorkoutKeyCountTests {
 
     @Test("Moving out of a rest onto the same exercise the key is the count's, the rest's end's")
     func fromRest() throws {
-        var live = try Self.live()
-        let set = try #require(live.currentSet)
-        let row = try #require(live.currentExercise)
-        live = LiveWorkout(
-            workout: live.workout,
-            loggedWorkout: live.logging(set, of: row, at: Self.start.addingTimeInterval(40)),
-        )
-        var move = try WorkoutPhase.Move(
-            set: #require(live.currentSet),
-            isBack: false,
-            startsRound: false,
-            beat: .shown,
-        )
+        let live = try Self.loggedFirst()
+        var move = try WorkoutPhase.Move(set: #require(live.currentSet), way: .onward, beat: .shown)
         move.isFromRest = true
         let key = Self.key(live, phase: .movingOn(move))
         #expect(key.drawnCount == .counting)
@@ -240,13 +240,13 @@ struct WorkoutKeyCountTests {
     @Test("Ended mid-Start in on a reps set, its key stays away until the workout goes")
     func endedMidRepsStartIn() throws {
         let workout = try Workout(exercises: [WorkoutExercise.builtIn("Push-up") { $0.sets = 2 }])
-        let loggedWorkout = LoggedWorkout(
+        let workoutSession = WorkoutSession(
             workoutID: workout.id,
             workoutName: "Test",
             startedAt: Self.start,
         )
         let key = try Self.ended(
-            LiveWorkout(workout: workout, loggedWorkout: loggedWorkout),
+            LiveWorkout(workout: workout, workoutSession: workoutSession),
             on: .startIn,
         )
         #expect(key.role == .log("Log set"))
@@ -256,7 +256,7 @@ struct WorkoutKeyCountTests {
     /// The key End leaves on `live` at rest on `stage`, with the store holding no workout.
     private static func ended(_ live: LiveWorkout, on stage: CountStage) throws -> WorkoutKey {
         var phase = WorkoutPhase.timing(stage)
-        let ended = phase.end(live.loggedWorkout, at: start.addingTimeInterval(15))
+        let ended = phase.end(live.workoutSession, at: start.addingTimeInterval(15))
         try #require(ended, "End did not take the workout at rest on its count")
         return WorkoutKey(
             stored: nil,
@@ -270,12 +270,12 @@ struct WorkoutKeyCountTests {
     @Test("A reps set's key is Log set, and logs, once its Start in is over; none through it")
     func reps() throws {
         let workout = try Workout(exercises: [WorkoutExercise.builtIn("Push-up") { $0.sets = 2 }])
-        let loggedWorkout = LoggedWorkout(
+        let workoutSession = WorkoutSession(
             workoutID: workout.id,
             workoutName: "Test",
             startedAt: Self.start,
         )
-        let live = LiveWorkout(workout: workout, loggedWorkout: loggedWorkout)
+        let live = LiveWorkout(workout: workout, workoutSession: workoutSession)
         let set = try #require(live.currentSet)
         let row = try #require(live.currentExercise)
         let running = Self.key(live, phase: .running)
@@ -286,5 +286,37 @@ struct WorkoutKeyCountTests {
         let startIn = Self.key(live, phase: .timing(.startIn))
         #expect(startIn.waitsToStart)
         #expect(startIn.tap == .nothing)
+    }
+}
+
+extension WorkoutKeyCountTests {
+    /// Back after time away during the rest before a later set of the same plank: the count
+    /// begun from then opens on a fresh "Start in" though the plan has none there, and the key
+    /// reads it as the count's slot does, rather than "Log early" from the plan alone. Back
+    /// within `missedBy`, the count runs from the rest's end, and the key is Log early.
+    @Test("Out of a rest missed by time away onto the same exercise, the key and the count agree")
+    func fromRestAfterTimeAway() throws {
+        let logged = try Self.loggedFirst()
+        let next = try #require(logged.currentSet)
+        #expect(logged.workout.startIn(before: next) == 0, "None due before a later set")
+        let rest = try #require(logged.rest())
+        var move = WorkoutPhase.Move(set: next, way: .onward, beat: .shown)
+        move.isFromRest = true
+        for (away, stage) in [(30.0, CountStage.startIn), (0.5, .counting)] {
+            let back = logged.workoutSession.date(ofClock: rest.leaveClock + away)
+            let live = LiveWorkout(
+                workout: logged.workout,
+                workoutSession: logged.beginningCount(at: back),
+            )
+            #expect(live.countStage(at: back) == stage, "Back \(away) s after the rest")
+            for phase in [
+                WorkoutPhase.movingOn(move),
+                .fadingOn(next, isShown: false, isFromRest: true),
+            ] {
+                let key = Self.key(live, phase: phase)
+                #expect(key.drawnCount == live.countStage(at: back), "Back \(away) s, \(phase)")
+                #expect(key.waitsToStart == (stage == .startIn), "Back \(away) s, \(phase)")
+            }
+        }
     }
 }

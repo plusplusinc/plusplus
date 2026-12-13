@@ -50,11 +50,11 @@ struct WorkoutKeyTests {
             push = try WorkoutExercise.builtIn("Push-up") { $0.sets = 2 }
             dumbbell = try WorkoutExercise.builtIn("Dumbbell row") { $0.sets = 1 }
             workout = Workout(exercises: [push, dumbbell])
-            first = PlannedSet(row: push.id, round: 1)
-            second = PlannedSet(row: push.id, round: 2)
+            first = PlannedSet(row: push.id, round: 1, side: nil)
+            second = PlannedSet(row: push.id, round: 2, side: nil)
             left = PlannedSet(row: dumbbell.id, round: 1, side: .left)
             right = PlannedSet(row: dumbbell.id, round: 1, side: .right)
-            toRow = .nextExercise(to: left, isBack: false, startsRound: false)
+            toRow = .nextExercise(to: left, way: .onward)
         }
 
         /// The workout with its first `count` sets logged, in order, at their rows' plans, the
@@ -63,7 +63,7 @@ struct WorkoutKeyTests {
             let start = Date(timeIntervalSinceReferenceDate: 1000)
             var live = LiveWorkout(
                 workout: workout,
-                loggedWorkout: LoggedWorkout(
+                workoutSession: WorkoutSession(
                     workoutID: workout.id,
                     workoutName: "Upper",
                     startedAt: start,
@@ -71,13 +71,13 @@ struct WorkoutKeyTests {
             )
             for _ in 0 ..< count {
                 guard let set = live.currentSet, let row = live.currentExercise else { break }
-                live.loggedWorkout = live.loggedWorkout.logging(set, of: row, at: start)
+                live.workoutSession = live.workoutSession.logging(set, of: row, at: start)
             }
-            if skipped, !live.loggedWorkout.sets.isEmpty {
-                live.loggedWorkout.sets[live.loggedWorkout.sets.count - 1].restSkippedAt = 20
+            if skipped, !live.workoutSession.sets.isEmpty {
+                live.workoutSession.sets[live.workoutSession.sets.count - 1].restSkippedAt = 20
             }
             if paused {
-                live.loggedWorkout = live.loggedWorkout.pausing(at: start + 60)
+                live.workoutSession = live.workoutSession.pausing(at: start + 60)
             }
             return live
         }
@@ -203,7 +203,7 @@ struct WorkoutKeyTests {
     /// As a workout ends: the stored workout gone, the key keeps the words drawn.
     private static func ending(_ on: Seed) -> [Row] {
         var phase = WorkoutPhase.running
-        phase.end(on.live(logged: 1).loggedWorkout)
+        phase.end(on.live(logged: 1).workoutSession)
         return [
             Row(
                 "Ending: the words drawn, a tap Start's",

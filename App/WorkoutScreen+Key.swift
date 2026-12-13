@@ -95,11 +95,11 @@ extension WorkoutScreen {
     /// dot stays put. Only when `WorkoutKey.extendRest(by:)` says so.
     private func extendRest(by seconds: Int) {
         withAnimation(SetMotion.restRoll) {
-            session.extendRest(by: seconds, override: restOverride)
+            session.extendRest(by: seconds)
         }
     }
 
-    /// Skip rest: the tap is stored with the rest (`LiveWorkout.skippingRest(override:at:)`),
+    /// Skip rest: the tap is stored with the rest (`LiveWorkout.skippingRest(at:)`),
     /// its count holding the time it had left at the tap for `LiveWorkout.skipHold`
     /// (`WorkoutRest.shownLeft(atClock:)`), then ending as one that ran out does, as the rest's
     /// watch says (`watchRest()`). Its keys go at the tap, on the swap a rest's end moves the key
@@ -108,14 +108,14 @@ extension WorkoutScreen {
     /// takes no taps (`WorkoutRest.takesTaps(atClock:)`), as the store skips nothing then.
     private func skipRest() {
         let now = Date.now
-        guard let resting, let loggedWorkout = session.loggedWorkout,
-              resting.takesTaps(atClock: loggedWorkout.clock(at: now))
+        guard let resting, let workoutSession = session.workoutSession,
+              resting.takesTaps(atClock: workoutSession.clock(at: now))
         else { return }
         // Before `endRest()`'s animated swap: a new figure put in during the swap stood where it
         // ends from its first frame.
         restSkips += 1
         withAnimation(SetMotion.restSwap) {
-            session.skipRest(override: restOverride, at: now)
+            session.skipRest(at: now)
         }
     }
 
@@ -135,18 +135,18 @@ extension WorkoutScreen {
     /// runs past its end in its hold while its count holds the time at the tap, so the fill
     /// reads what the count shows, not what is left.
     var restKeyFill: KeyFill {
-        if let (_, loggedWorkout) = phase.restLeft,
-           let left = LiveWorkout(workout: workout, loggedWorkout: loggedWorkout)
-               .rest(override: restOverride)
+        if let (_, workoutSession) = phase.restLeft,
+           let left = LiveWorkout(workout: workout, workoutSession: workoutSession)
+               .rest()
         {
-            let (ends, pausedLeft) = Self.times(of: left, on: loggedWorkout, stopped: true)
+            let (ends, pausedLeft) = Self.times(of: left, on: workoutSession, stopped: true)
             return KeyFill(length: Double(left.length), ends: ends, pausedLeft: pausedLeft)
         }
         guard let rest = phase.drawnRest, rest.beat < .returning,
-              let (resting, loggedWorkout) = drawnResting,
-              resting.shownLeft(atClock: loggedWorkout.clock(at: .now)) > 0
+              let (resting, workoutSession) = drawnResting,
+              resting.shownLeft(atClock: workoutSession.clock(at: .now)) > 0
         else { return .over }
-        let (ends, pausedLeft) = Self.times(of: resting, on: loggedWorkout, end: phase.drawnEnd)
+        let (ends, pausedLeft) = Self.times(of: resting, on: workoutSession, end: phase.drawnEnd)
         return KeyFill(length: Double(resting.length), ends: ends, pausedLeft: pausedLeft)
     }
 
@@ -160,9 +160,9 @@ extension WorkoutScreen {
             finish()
         case .back:
             // With Reduce Motion the list jumps back, as the key's swap only fades.
-            withAnimation(reduceMotion ? nil : .snappy(duration: 0.4), scrollToCurrent)
-        case let .log(set, current, impact, step):
-            log(set, of: current, impact: impact, leadingTo: step)
+            withAnimation(reduceMotion ? nil : .scroll, scrollToCurrent)
+        case let .log(set, _, impact, step):
+            log(set, impact: impact, leadingTo: step)
         case .skipRest:
             skipRest()
         case let .extendRest(seconds):
@@ -171,7 +171,7 @@ extension WorkoutScreen {
             session.extendCount(by: seconds)
         case .continueWorkout:
             // As the time key at the top resumes it; only ever a resume.
-            if session.loggedWorkout?.isPaused == true {
+            if session.workoutSession?.isPaused == true {
                 togglePause()
             }
         case .nothing:
@@ -181,12 +181,11 @@ extension WorkoutScreen {
 
     private func log(
         _ set: PlannedSet,
-        of current: WorkoutExercise,
         impact: WorkoutKey.Impact,
         leadingTo step: LiveWorkout.Step,
     ) {
         if impact != .runOut, phase.timing == .counting {
-            return logEarly(set, of: current, impact: impact, leadingTo: step)
+            return logEarly(set, impact: impact, leadingTo: step)
         }
         switch impact {
         case .set: setLogs += 1
@@ -194,7 +193,7 @@ extension WorkoutScreen {
         case .runOut: countBeats.ends += 1
         }
         // Stored at once, at the numbers the row shows; then shown, from the workout before it.
-        session.log(set, of: current)
+        session.log(set)
         play(set, leadingTo: step)
     }
 
@@ -232,7 +231,7 @@ extension WorkoutScreen {
         sequence.run {
             let start = ContinuousClock.now
             try await beat(until: start + .seconds(SetMotion.heldRoll))
-            withAnimation(.snappy(duration: SetMotion.roll)) {
+            withAnimation(SetMotion.rolling) {
                 phase.rollOn(on: arrivingCount(lead: SetMotion.roll))
             }
         }

@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// The capsule a filter's button and a sheet's chip both are: one line of `.ppRowDetail` in
-/// the same insets, off on the raised surface, on in the light style, so the two are one
+/// the same insets, off in the `pill` gray, on in the primary key's fill, so the two are one
 /// height. (A chip sheet that floats clear of the screen's edges is drawn at about 96% by the
 /// system, so its chips measure a point shorter on screen than the buttons behind it.)
 private struct FilterCapsule: ViewModifier {
@@ -14,13 +14,13 @@ private struct FilterCapsule: ViewModifier {
             .foregroundStyle(Color.pp(isOn ? .onPrimaryKey : .textPrimary))
             .padding(.horizontal, Spacing.md - Spacing.xs)
             .padding(.vertical, Spacing.sm)
-            .background(Color.pp(isOn ? .primaryKey : .surfaceRaised), in: .capsule)
+            .background(Color.pp(isOn ? .primaryKey : .pill), in: .capsule)
             .animation(.tapChange, value: isOn)
     }
 }
 
 /// What a filter's button shows: a capsule with its words and a small chevron. Off, it reads
-/// the filter's name on the raised surface; on, it reads what is chosen in the light style.
+/// the filter's name in the `pill` gray; on, it reads what is chosen in the primary key's fill.
 /// Every filter's trigger draws this one view, whether it opens a sheet or a menu, so they look
 /// alike. VoiceOver reads the words alone, without the chevron.
 ///
@@ -56,7 +56,7 @@ public struct FilterLabel: View {
         // The capsule is drawn smaller than a thumb; the touch is not. A thumb's size, not
         // scaled with the text: at the accessibility sizes the capsule is past it, and a
         // scaled minimum stood the row 127 pt tall around a 74 pt capsule.
-        .frame(minHeight: 44)
+        .frame(minHeight: Touch.minimum)
         .contentShape(.rect)
     }
 }
@@ -101,7 +101,7 @@ private struct WordsFade: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
-        let opacity = min(max((progress - Self.hiddenFor) / (1 - Self.hiddenFor), 0), 1)
+        let opacity = ((progress - Self.hiddenFor) / (1 - Self.hiddenFor)).clamped(to: 0 ... 1)
         // Set as worked out, frame by frame: animated too, the change's own transaction eased
         // it from the old words' 1, and the new words showed whole for two frames.
         return content.animation(nil) { $0.opacity(opacity) }
@@ -165,7 +165,7 @@ public struct ChipSheet<Item: Hashable>: View {
             }
             .padding(-Spacing.xs)
         }
-        .sensoryFeedback(.selection, trigger: chosen)
+        .sensoryFeedback(.picked, trigger: chosen)
     }
 
     private func chip(_ item: Item) -> some View {
@@ -194,7 +194,7 @@ public struct ChipSheet<Item: Hashable>: View {
 /// broke mid-word.
 ///
 /// The sheet is the screen's own color (`background`), as the exercise sheet and Add exercise
-/// are: an unchosen chip's `surfaceRaised` stands 1.29:1 from it, and 1.14:1 from `surface`. In
+/// are: an unchosen chip's `pill` stands 1.29:1 from it, and 1.14 to 1.17:1 from `surface`. In
 /// Void `sheetGround()` lifts it to a gray over the black screen.
 struct FilterSheetFrame<Content: View>: View {
     let title: String
@@ -267,11 +267,9 @@ struct SmallCapsuleButton: View {
     var alignment = HorizontalAlignment.center
     let action: () -> Void
     @Environment(\.touchRoom) private var room
-    /// Read by `OfferButtons`, a `Layout`, whose methods are nonisolated.
-    nonisolated static let touchHeight: CGFloat = 44
 
     var body: some View {
-        let outset = TouchOutset(minHeight: Self.touchHeight, sides: Spacing.sm, room: room)
+        let outset = TouchOutset(minHeight: Touch.minimum, sides: Spacing.sm, room: room)
         outset {
             Button(action: action) {
                 // Fills the room `TouchOutset` places it in, the capsule on its own spot within
@@ -316,7 +314,7 @@ struct SmallCapsuleLabel: View {
         .padding(.leading, Spacing.sm)
         .padding(.trailing, Spacing.sm + Spacing.xs)
         .padding(.vertical, Spacing.xs)
-        .background(Color.pp(.surfaceRaised), in: .capsule)
+        .background(Color.pp(.pill), in: .capsule)
     }
 }
 

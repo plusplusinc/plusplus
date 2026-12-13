@@ -37,8 +37,6 @@ public struct PrimaryKeyButtonStyle: ButtonStyle {
     static let floatingGap = Spacing.md
     /// In `primaryKeyBar`, the room above the key's face, inside the bar.
     static let barTop = Spacing.sm
-    /// The press and the release: a quick ease-out both ways, so the key reads as struck.
-    private static let press = Animation.easeOut(duration: 0.06)
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -69,7 +67,7 @@ public struct PrimaryKeyButtonStyle: ButtonStyle {
             }
             .contentShape(shape)
             .offset(y: configuration.isPressed ? Self.ledge : 0)
-            .animation(Self.press, value: configuration.isPressed)
+            .animation(.keyStrike, value: configuration.isPressed)
             .background(shape.fill(.pp(ledgeFill)).offset(y: Self.ledge))
             .padding(.bottom, Self.ledge)
     }
@@ -91,12 +89,13 @@ extension ButtonStyle where Self == PrimaryKeyButtonStyle {
         PrimaryKeyButtonStyle()
     }
 
-    /// A key in the primary key's place and shape, quieter: a dark raised fill on a ledge of the
-    /// well's color, its label in the text's own color, as +15 s beside a count (`CountKeys`).
+    /// A key in the primary key's place and shape, quieter: the `pill` gray on a ledge
+    /// darker than it (`secondaryKeyLedge`), its label in the text's own color, as +15 s beside a
+    /// count (`CountKeys`).
     public static var secondaryKey: PrimaryKeyButtonStyle {
         var style = PrimaryKeyButtonStyle()
-        style.fill = .surfaceRaised
-        style.ledgeFill = .well
+        style.fill = .pill
+        style.ledgeFill = .secondaryKeyLedge
         style.labelColor = .textPrimary
         return style
     }

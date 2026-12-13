@@ -194,12 +194,8 @@ struct TrayDrawn: Equatable {
 /// completion can run before the first frame, or frames after the motion stops. A number rather
 /// than a yes, so a swap that starts with the key already drawn down, as one in the update its
 /// last swap turned in, is news all the same: as a yes, nothing would change.
-struct KeySwapDown: PreferenceKey {
-    static let defaultValue: Int? = nil
-
-    static func reduce(value: inout Int?, nextValue: () -> Int?) {
-        value = value ?? nextValue()
-    }
+struct KeySwapDown: FirstValueKey {
+    typealias Wrapped = Int
 }
 
 /// Where the bar's key is, for the floating button that rides on it.

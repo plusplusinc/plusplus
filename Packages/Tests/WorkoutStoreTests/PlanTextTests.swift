@@ -120,6 +120,12 @@ struct PlanTextTests {
             == ["10\u{00A0}reps", "27.5\u{00A0}lb/side"])
     }
 
+    @Test("A count is written in the locale it is given, not the device's")
+    func countFollowsLocale() {
+        #expect(1234.localized(Locale(identifier: "de_DE")) == "1.234")
+        #expect(1234.localized(Locale(identifier: "en_US")) == "1,234")
+    }
+
     @Test("VoiceOver hears the plan in words")
     func spoken() throws {
         #expect(try Self.row("Dumbbell row", weight: Weight(50, .pounds))

@@ -43,26 +43,13 @@ import WorkoutStore
 /// steady green; with Reduce Motion it crossfades in and out.
 ///
 /// A rest runs on the workout's clock from its log, its taps kept with the set logged
-/// (`LiveWorkout.extendingRest(by:override:at:)`, `skippingRest(override:at:)`), so a pause
-/// stops it, and a relaunch or a return from the background opens in it, drawn and settled, at
-/// the time left, or past its end on the next set (`WorkoutPhase(resuming:restOverride:at:)`).
+/// (`LiveWorkout.extendingRest(by:at:)`, `skippingRest(at:)`), so a pause stops it, and a
+/// relaunch or a return from the background opens in it, drawn and settled, at the time left, or
+/// past its end on the next set (`WorkoutPhase(resuming:at:)`).
 /// VoiceOver hears "Rest" and its length as it starts (`announceRest()`), reads the countdown as
 /// its own element, with the time left, and the keys as "Skip rest", its value the time left,
 /// and "Plus 15 seconds". At its end the phone taps once, heavy (`restEnds`).
 extension WorkoutScreen {
-    /// For the UI tests, every rest's length (`-seedRest`); nil in a release build.
-    var restOverride: Int? {
-        Self.restOverride
-    }
-
-    static var restOverride: Int? {
-        #if DEBUG
-        LaunchOptions.restOverride
-        #else
-        nil
-        #endif
-    }
-
     /// Whether the screen rests between exercises.
     var isResting: Bool {
         phase.resting != nil
@@ -70,17 +57,17 @@ extension WorkoutScreen {
 
     /// The rest running after the last set, as stored, while the screen rests.
     var resting: WorkoutRest? {
-        isResting ? live?.rest(override: restOverride) : nil
+        isResting ? live?.rest() : nil
     }
 
     /// The rest as drawn, with the workout it runs on: the one running, or the one End came in
     /// until the list leaves it (`WorkoutPhase.drawnRest`). None while its set is not yet drawn,
     /// as at its log: the rest found then was the one before, and Skip rest filled from it.
-    var drawnResting: (rest: WorkoutRest, loggedWorkout: LoggedWorkout)? {
+    var drawnResting: (rest: WorkoutRest, workoutSession: WorkoutSession)? {
         guard let drawn = phase.drawnRest, let shown,
-              let rest = shown.rest(after: drawn.set, override: restOverride)
+              let rest = shown.rest(after: drawn.set)
         else { return nil }
-        return (rest, shown.loggedWorkout)
+        return (rest, shown.workoutSession)
     }
 
     /// The rest's opening, from the log: the dot leaves now, and as it does the row closes and
@@ -92,7 +79,7 @@ extension WorkoutScreen {
             return startRestBetweenSets()
         }
         guard let rest = phase.resting, let live,
-              let row = restRow(of: rest, in: live.loggedWorkout)
+              let row = restRow(of: rest, in: live.workoutSession)
         else { return }
         // Back up a superset's loop, the round's rest opens above its first member, maybe out of
         // sight: the list scrolls it under the bar from the tap, on the dot's way there. Its pitch
@@ -182,18 +169,18 @@ extension WorkoutScreen {
         guard let rest = phase.drawnRest, !rest.isWithinExercise, rest.beat >= .landed,
               let shown
         else { return nil }
-        return restRow(of: rest, in: shown.loggedWorkout)
+        return restRow(of: rest, in: shown.workoutSession)
     }
 
     /// The rest is over: the move to the next exercise plays as one with no rest from its log,
     /// its pulse setting off from the dot.
     func endRest() {
-        guard let rest = phase.resting, let loggedWorkout = session.loggedWorkout,
+        guard let rest = phase.resting, let workoutSession = session.workoutSession,
               let next = live?.currentSet,
-              resting.map({ loggedWorkout.clock(at: .now) >= $0.leaveClock }) ?? true
+              resting.map({ workoutSession.clock(at: .now) >= $0.leaveClock }) ?? true
         else { return }
         // A timed set next counts from the rest's end, in the same update as the rest ends.
-        session.beginCount(override: restOverride)
+        session.beginCount()
         if rest.isWithinExercise {
             // The next set's figures swap back into their slot as the line rolls on, and Log set
             // comes back in place with them, taking a log once they are up.
@@ -235,7 +222,7 @@ extension WorkoutScreen {
         withAnimation(SetMotion.aroundRest(.down)) { phase.endRest() }
         withAnimation(SetMotion.moving(.down)) { growthLift = 0 }
         railPulse = RailPulse(
-            from: .rest(in: restRow(of: rest, in: loggedWorkout) ?? rest.set.row),
+            from: .rest(in: restRow(of: rest, in: workoutSession) ?? rest.set.row),
             to: .node(next.row),
             way: .down,
             run: (railPulse?.run ?? 0) + 1,
@@ -263,39 +250,41 @@ extension WorkoutScreen {
         scrollPosition.scrollTo(y: target)
     }
 
-    /// The row a rest between exercises is drawn in, `loggedWorkout` holding the set it follows:
+    /// The row a rest between exercises is drawn in, `workoutSession` holding the set it follows:
     /// the row left, under its label; before a superset's next round, the first member's, above it.
-    func restRow(of rest: WorkoutPhase.Resting, in loggedWorkout: LoggedWorkout)
+    func restRow(of rest: WorkoutPhase.Resting, in workoutSession: WorkoutSession)
         -> WorkoutExercise.ID?
     {
-        restRow(after: rest.set, isBack: rest.isBack, in: loggedWorkout)
+        restRow(after: rest.set, isBack: rest.isBack, in: workoutSession)
     }
 
     /// The same, for the rest after `set`, as a move out of one names it.
-    func restRow(after set: PlannedSet, isBack: Bool, in loggedWorkout: LoggedWorkout)
+    func restRow(after set: PlannedSet, isBack: Bool, in workoutSession: WorkoutSession)
         -> WorkoutExercise.ID?
     {
         isBack
-            ? LiveWorkout(workout: workout, loggedWorkout: loggedWorkout).currentSet?.row
+            ? LiveWorkout(workout: workout, workoutSession: workoutSession).currentSet?.row
             : set.row
     }
 
-    /// What follows `set` at its caption line's end, before it is logged: "then rest 1:00" where
-    /// a rest will run after it (`LiveWorkout.restLength(after:leadingTo:override:)`), never for
-    /// a rest of 0 s, which runs none; "last set" on the workout's last; else nothing. `earlier`,
-    /// sets taken as logged first.
+    /// What follows `set` at its caption line's end, before it is logged
+    /// (`LiveWorkout.follower(of:after:)`): "then rest 1:00" where a rest will run after it,
+    /// never for a rest of 0 s, which runs none; "last set" on the workout's last; else nothing.
+    /// `earlier`, sets taken as logged first.
     func afterText(
         for set: PlannedSet,
         in shown: LiveWorkout,
         after earlier: [PlannedSet] = [],
     ) -> CaptionEnd? {
-        let step = shown.step(logging: set, after: earlier)
-        guard step != .last else {
+        switch shown.follower(of: set, after: earlier) {
+        case .lastSet:
             let last = String(localized: "last set")
             return CaptionEnd(text: last, spoken: last)
+        case let .rest(seconds):
+            return thenRest(seconds)
+        case nil:
+            return nil
         }
-        let length = shown.restLength(after: set, leadingTo: step, override: restOverride)
-        return length > 0 ? thenRest(length) : nil
     }
 
     /// "then rest 1:00", for a rest of `seconds`, and in words, "then rest 1 minute".
@@ -310,11 +299,11 @@ extension WorkoutScreen {
 
     /// What the rest's watch waits on: +15 s, a skip, a pause, or a resume starts it again.
     var restWatch: RestWatch? {
-        guard let resting, let loggedWorkout = session.loggedWorkout else { return nil }
+        guard let resting, let workoutSession = session.workoutSession else { return nil }
         return RestWatch(
             endClock: resting.endClock,
             leaveClock: resting.leaveClock,
-            isPaused: loggedWorkout.isPaused,
+            isPaused: workoutSession.isPaused,
         )
     }
 
@@ -327,8 +316,9 @@ extension WorkoutScreen {
     func watchRest() async {
         guard isResting else { return }
         while let resting {
-            guard let loggedWorkout = session.loggedWorkout, !loggedWorkout.isPaused else { return }
-            let left = resting.leaveClock - loggedWorkout.clock(at: .now)
+            guard let workoutSession = session.workoutSession,
+                  !workoutSession.isPaused else { return }
+            let left = resting.leaveClock - workoutSession.clock(at: .now)
             guard left > 0 else { break }
             guard await (try? Task.sleep(for: .seconds(left), tolerance: .zero)) != nil
             else { return }

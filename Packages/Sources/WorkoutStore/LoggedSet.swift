@@ -21,7 +21,7 @@ public struct LoggedSet: Identifiable, Equatable, Sendable {
     public let plannedTarget: SetTarget
     public let plannedWeight: Weight?
     public let loggedAt: Date
-    /// Where the workout's clock stood at the log, pauses left out (`LoggedWorkout.clock(at:)`):
+    /// Where the workout's clock stood at the log, pauses left out (`WorkoutSession.clock(at:)`):
     /// where the rest after it starts. Nil for a set logged before V11 kept it, which rests for
     /// none.
     public var clockWhenLogged: Double?
@@ -29,7 +29,7 @@ public struct LoggedSet: Identifiable, Equatable, Sendable {
     /// before V13 also holds its cut to the seconds rested, and reads as one that ran out early.
     public var restAdjustment = 0
     /// Where the workout's clock stood at a Skip rest tap on the rest after this set
-    /// (`LiveWorkout.skippingRest(override:at:)`); nil for a rest not skipped.
+    /// (`LiveWorkout.skippingRest(at:)`); nil for a rest not skipped.
     public var restSkippedAt: Double?
     /// The +15 s taps on this set's own count, a timed set's, in seconds.
     public var timeAdded = 0

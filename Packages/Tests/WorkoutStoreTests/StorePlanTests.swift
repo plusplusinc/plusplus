@@ -18,10 +18,10 @@ struct StorePlanTests {
     }
 
     /// Saves a workout of one `name` row, then sets its stored fields with `edit`.
-    private func storedRow(_ name: String, edit: (StoredRoutineExercise) -> Void) async throws {
+    private func storedRow(_ name: String, edit: (StoredWorkoutExercise) -> Void) async throws {
         try await relaunch().save(Workout(exercises: [WorkoutExercise.builtIn(name)]))
         let context = ModelContext(container)
-        let row = try #require(try context.fetch(FetchDescriptor<StoredRoutineExercise>()).first)
+        let row = try #require(try context.fetch(FetchDescriptor<StoredWorkoutExercise>()).first)
         edit(row)
         try context.save()
     }
@@ -55,25 +55,25 @@ struct StorePlanTests {
 
         let next = try #require(reopened.nextSet(after: []))
         let row = try #require(reopened.exercises.first)
-        let loggedWorkout = LoggedWorkout(
+        let workoutSession = WorkoutSession(
             workoutID: reopened.id,
             workoutName: reopened.name,
             startedAt: Date(timeIntervalSinceReferenceDate: 10),
         ).logging(next, of: row, at: Date(timeIntervalSinceReferenceDate: 20))
-        try await relaunch().save(loggedWorkout)
-        let launched = try #require(try await relaunch().launch(weightUnit: .pounds).loggedWorkout)
+        try await relaunch().save(workoutSession)
+        let launched = try #require(try await relaunch().launch(weightUnit: .pounds).workoutSession)
         #expect(launched.sets.first?.weight == Weight(27.5, .pounds))
     }
 
     @Test("Rest round-trips: automatic, set by hand, and a hand rest kept while automatic")
     func restRoundTrip() async throws {
         var remembered = try WorkoutExercise.builtIn("Barbell bench press")
-        remembered.step(.rest, by: 1)
+        remembered.step(.rest, by: .up)
         remembered.isRestAuto = true
         let workout = try Workout(exercises: [
             WorkoutExercise.builtIn("Push-up"),
             WorkoutExercise.builtIn("Biceps curl") {
-                $0.rest = .byHand(0)
+                $0.rest = .byHand(seconds: 0)
             },
             remembered,
         ])
@@ -119,7 +119,7 @@ struct StorePlanTests {
     func defaultStored() async throws {
         try await relaunch().save(Workout(exercises: [WorkoutExercise.builtIn("Push-up")]))
         let row = try #require(
-            try ModelContext(container).fetch(FetchDescriptor<StoredRoutineExercise>()).first,
+            try ModelContext(container).fetch(FetchDescriptor<StoredWorkoutExercise>()).first,
         )
         #expect(row.sets == 3)
         #expect(row.reps == 10)

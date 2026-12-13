@@ -25,15 +25,15 @@ struct StoreHealthFieldsTests {
     /// A workout finished and saved, and its stored model in `context`.
     private func savedFinished(
         in context: ModelContext,
-    ) async throws -> (LoggedWorkout, StoredWorkout) {
+    ) async throws -> (WorkoutSession, StoredWorkoutSession) {
         try await relaunch().save(workout, at: Self.at(1))
-        let finished = LoggedWorkout(
+        let finished = WorkoutSession(
             workoutID: workout.id,
             workoutName: workout.name,
             startedAt: Self.at(10),
         ).finishing(at: Self.at(100))
         try await relaunch().save(finished)
-        let stored = try #require(try context.fetch(FetchDescriptor<StoredWorkout>()).first)
+        let stored = try #require(try context.fetch(FetchDescriptor<StoredWorkoutSession>()).first)
         return (finished, stored)
     }
 
@@ -47,15 +47,15 @@ struct StoreHealthFieldsTests {
         stored.healthActivity = "swimming"
         stored.pauseTimes = times.map(Self.at)
         try context.save()
-        var read = try #require(try await relaunch().finishedLoggedWorkouts().first)
+        var read = try #require(try await relaunch().finishedWorkoutSessions().first)
         #expect(read.pauses.isEmpty)
         #expect(read.healthActivity == nil)
         // A save of what was read, as a rename makes, leaves both as a newer version wrote them.
         read.workoutName = "Upper body"
         try await relaunch().save(read)
         let fresh = ModelContext(container)
-        let kept = try #require(try fresh.fetch(FetchDescriptor<StoredWorkout>()).first)
-        #expect(kept.routineName == "Upper body")
+        let kept = try #require(try fresh.fetch(FetchDescriptor<StoredWorkoutSession>()).first)
+        #expect(kept.workoutName == "Upper body")
         #expect(kept.pauseTimes == times.map(Self.at))
         #expect(kept.healthActivity == "swimming")
     }
