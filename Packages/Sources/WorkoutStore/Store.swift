@@ -28,13 +28,13 @@ public actor Store {
 
     /// What the app opens with (`Launch`). A workout session in progress opens with its workout,
     /// or, if that is gone, an empty one under its id and name; with more than one, as sync could
-    /// leave, the latest started. Otherwise the workout the week plan has up now, marked opened,
-    /// unless another workout was opened or edited since it became up
-    /// (`workoutUp(among:now:calendar:)`). Otherwise the workout last opened or edited, unless a
-    /// workout session finished after that, which opens the Workouts list; with no saved workout,
-    /// a new one. Every stored workout has been edited, since an untouched one is never saved and
-    /// a cleared one is deleted. A weight never saved reads as its exercise's default in
-    /// `weightUnit`.
+    /// leave, the latest started. Otherwise the workout the week plan has up now, until it is
+    /// done, marked opened (`workoutUp(among:now:calendar:)`). Otherwise the workout last opened
+    /// or edited, unless a workout session finished after that, which opens the Workouts list;
+    /// with no saved workout, a new one. Every stored workout has been edited, since an
+    /// untouched one is never saved and a cleared one is deleted. A weight never saved reads as
+    /// its exercise's default in `weightUnit`. A return to the app still running is no launch:
+    /// it shows what was left, as iOS keeps it.
     public func launch(
         weightUnit: WeightUnit,
         now: Date = .now,

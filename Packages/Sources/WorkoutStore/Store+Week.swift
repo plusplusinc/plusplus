@@ -68,11 +68,10 @@ extension Store {
         stored.write(plan)
     }
 
-    /// The workout up now that launch opens, marked opened at `now`: the week plan's, while
-    /// no other workout has been opened or edited after it became up: the start of its first
-    /// day, or a later change on Routine or turn of Shuffle that put it first
-    /// (`WeekPlan.upSince(_:)`). Nil otherwise, for launch's own rule. A mark that doesn't save
-    /// is logged, not thrown: the workout up still opens.
+    /// The workout the week plan has up now, until it is done, whatever was opened or edited
+    /// since; launch opens it. Marked opened at `now`, so the Workouts list puts it first and,
+    /// should the plan stop having it up, launch's own rule finds it. Nil with nothing up. A
+    /// mark that doesn't save is logged, not thrown: the workout up still opens.
     func workoutUp(
         among workouts: [StoredWorkout],
         now: Date,
@@ -82,11 +81,8 @@ extension Store {
         let finishes = try finishes()
         let plan = stored.weekPlan.keeping(Set(workouts.map(\.id)))
         guard let upNext = plan.upNext(finishes: finishes, now: now, calendar: calendar),
-              upNext.isUp, let upSince = plan.upSince(upNext),
-              let up = workouts.first(where: { $0.id == upNext.workoutID }),
-              // After, not at: a debug build's `-today` clock stands still, so a launch's open
-              // and a drag after it share one time, and the drag came later.
-              !workouts.contains(where: { $0.id != up.id && $0.recency > upSince })
+              upNext.isUp,
+              let up = workouts.first(where: { $0.id == upNext.workoutID })
         else { return nil }
         up.openedAt = now
         do {
