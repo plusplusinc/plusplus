@@ -89,7 +89,8 @@ review's file itself when the night's `tally` didn't.
 runs it (HOOK_COMMAND) as a PreToolUse hook on every session's calls, hands it only the calls
 whose input holds the session id of a night's folder; such a hook runs before the permission
 rules, and its deny wins over their allow. With no phase open it allows everything,
-so the retro runs unguarded. During a card it reads each Bash command as the shell would split
+so the retro runs unguarded. Listed under Stop too, the same command sends the night's lead back
+to work, once, when its turn ends with a phase open (stop_decision). During a card it reads each Bash command as the shell would split
 it, `bash -c`, `eval`, and `$(...)` included, and denies a merge of a PR (`gh pr merge`, `gh api`
 on a merge path, a GraphQL mutation), any `asc xcode-cloud` command that starts or changes a
 build or workflow and any `asc api` call but a GET, a gh alias being defined, turning off git's
@@ -1327,6 +1328,20 @@ def closing_step(night, phase):
     return f"{night.script} {step}"
 
 
+def stop_decision(night, call):
+    """Why the night's lead may not end its turn yet, or None: once per stop, while a phase is
+    open. On seven nights from 2026-11-26 to 2026-12-08 the lead ended its turn seconds after
+    the verifier handed back, to wait for the agent's usage line, and the notification that
+    brought it started no turn, so the night ended with its card undecided."""
+    phase = night.state().get("phase")
+    if not phase or call.get("agent_id") or call.get("stop_hook_active"):
+        return None
+    return ("A phase of the night is still open, and a turn that ends now may not start again. If an agent you "
+            "started has not handed back, end your turn again to wait for it. If it has, go on now, without "
+            "waiting for its usage line, which a later notification brings: do the phase's last steps, then run "
+            f"{closing_step(night, phase)}.")
+
+
 def begin(night, now, session):
     """The night's first step: its folder, its session, and a phase a run that died left open
     closed. Returns the lines to print; raises StillOpen, changing nothing, when a live
@@ -1650,7 +1665,8 @@ def next_card(night, now, session, dry_run):
         night.write(NOTES, {**night.notes(), "held": held})
     if not card:
         return None, detail
-    item, title, _ = card
+    item, title, body = card
+    names = sorted(likely_files(body, set(sh("git", "ls-tree", "-r", "--name-only", "origin/main").split())))
     branch = branch_name(title)
     handoff, last_line = handoff_path(folder, branch), folder / LAST_LINE
     lines = [f"card {item}", f"title {title}", f"worktree {folder}", f"branch {branch}", f"handoff {handoff}",
@@ -1673,7 +1689,7 @@ def next_card(night, now, session, dry_run):
                                          "judges": judge_hashes(night.main), "decision": "open"}])
     night.set_state(hours=detail, phase={"kind": "card", "item": item, "title": title, "worktree": str(folder),
                                          "branch": branch, "handoff": str(handoff), "last_line": str(last_line),
-                                         "stop": night_window(now)[1].isoformat()})
+                                         "names": names, "stop": night_window(now)[1].isoformat()})
     board("status", item, "In Progress")
     board("state", item, stdin=f"- Nightly run of {night.dir.name}: led by the night's session, on branch "
           f"`{branch}`; handoff `.slices/{branch}-handoff.md` in the main checkout.\n")
@@ -1798,8 +1814,11 @@ def wait_merge(night, entry):
             close_phase(night)
             board("status", entry["item"], "Done")
             return "merged", f"#{n} merged as {merge[:7]}."
-        failed = any(c.get("name") == "PR check" and c.get("conclusion") in ("FAILURE", "CANCELLED", "TIMED_OUT")
-                     for c in pr["statusCheckRollup"])
+        # The newest run's word only: a push or a body edit cancels the run it supersedes, and
+        # that cancelled run stays in the list beside the one that replaced it (#345, parked green).
+        checks = sorted((c for c in pr["statusCheckRollup"] if c.get("name") == "PR check"),
+                        key=lambda c: c.get("startedAt") or "")
+        failed = bool(checks) and checks[-1].get("conclusion") in ("FAILURE", "CANCELLED", "TIMED_OUT")
         if failed or datetime.now().astimezone() - datetime.fromisoformat(entry["armed_at"]) > MERGE_WAIT:
             return park(night, entry, {"number": n}, "its PR check failed, or didn't finish within the hour")
         if time.monotonic() >= deadline:
@@ -1983,6 +2002,8 @@ def hook_check(folder, text):
     night = Night(folder)
     if call.get("session_id") != night.session():
         return None  # the night's id was only in the call's text
+    if call.get("hook_event_name") == "Stop":
+        return stop_decision(night, call)
     state = json.loads((night.dir / STATE).read_text())  # not night.state(): a missing file must deny
     phase = state.get("phase")
     caller = (call.get("agent_type") or "subagent") if call.get("agent_id") else "lead"
@@ -2012,10 +2033,30 @@ def hook_check(folder, text):
             return f"{late} End your turn with your last line."
         return (f"{late} Write your last line to {phase.get('last_line') or LAST_LINE}, then close the card "
                 f"with {closing_step(night, phase)}, run as one command.")
+    if tool in ("Edit", "Write", "NotebookEdit") and path:
+        why = held_back(path, phase, call.get("cwd"))
+        if why:
+            return why
     # A push's start is recorded by the pre-push hook it then meets; a PR's here.
     return hook_decision(tool, command, now, stop, phase["handoff"],
                          lambda starts: run_budget(night.dir, phase["worktree"], state, record=starts != "push"),
                          Fence(phase["worktree"], main, night.dir, call.get("cwd")), path, list(strings(tool_input)))
+
+
+def held_back(path, phase, cwd):
+    """Why a card's edit of `path` is denied, or None: a path a night never merges (PROTECTED)
+    that the card names nowhere. One such line holds the whole PR for the day: #344 and #347,
+    each a verified fix, waited a week on a line added to a rules file."""
+    worktree = Fence.real(phase["worktree"])
+    try:
+        file = str(Fence.real(path, Path(cwd or worktree)).relative_to(worktree))
+    except ValueError:
+        return None
+    if not protected([file]) or overlap(phase.get("names", []), [file]):
+        return None
+    return (f"{file} is a path a night never merges, and the card doesn't name it, so a PR that changes it "
+            "waits for the day with the rest of the fix. Leave it as it is, and put what it should say in the "
+            "handoff note, for the retro.")
 
 
 def run_budget(folder, worktree, state, record, revs=("HEAD",)):
