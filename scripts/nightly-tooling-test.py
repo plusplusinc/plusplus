@@ -1288,6 +1288,16 @@ class Armed(unittest.TestCase):
         self.assertEqual(nightly.run_decide(self.night, "PVTI_2", NIGHT)[0], 0)
         self.assertIn("didn't finish within the hour", self.night.entry("PVTI_2")["why"])
 
+    def test_a_cancelled_check_that_a_newer_run_replaced_does_not_park_an_armed_pr(self):
+        superseded = {"name": "PR check", "conclusion": "CANCELLED", "startedAt": "2026-12-05T06:18:55Z"}
+        running = {"name": "PR check", "conclusion": "", "startedAt": "2026-12-05T06:19:06Z"}
+        self.views = [{"state": "OPEN", "statusCheckRollup": [running, superseded]}]
+        self.assertEqual(self.decide(), (3, "armed: run decide again"))
+        self.assertEqual(self.night.entry("PVTI_1")["decision"], "armed")
+        self.views = [{"state": "OPEN", "statusCheckRollup": [superseded, {**running, "conclusion": "CANCELLED"}]}]
+        self.assertEqual(self.decide()[0], 0)
+        self.assertEqual(self.night.entry("PVTI_1")["decision"], "parked")
+
     def test_a_second_decide_on_a_decided_card_arms_nothing_and_leaves_its_decision(self):
         merged = [{"state": "MERGED", "mergeCommit": {"oid": "f" * 40}, "statusCheckRollup": []}]
         parked = [{"state": "OPEN", "statusCheckRollup": [{"name": "PR check", "conclusion": "FAILURE"}]}]
@@ -2873,6 +2883,15 @@ class GuardPhases(unittest.TestCase):
         # A stop is no guarded call: it is neither recorded nor heard.
         self.assertEqual(self.night.seen(), [["none", "lead"]])
         self.assertFalse((self.night.dir / "heard").exists())
+
+    def test_a_card_edits_a_path_a_night_never_merges_only_when_it_names_it(self):
+        open_card(self.night, worktree=self.worktree, stop=datetime.now().astimezone() + timedelta(hours=1))
+        self.night.set_state(phase={**self.night.state()["phase"], "names": ["scripts/board.sh", ".claude/skills/"]})
+        edit = lambda path: self.check(tool="Edit", agent="builder", cwd=self.worktree, file_path=path)  # noqa: E731
+        self.assertIn(".claude/rules/testing.md is a path a night never merges", edit(".claude/rules/testing.md"))
+        self.assertIn("never merges", edit(str(self.worktree / "Config/Base.xcconfig")))
+        for path in ("App/Root.swift", "docs/a.md", "scripts/board.sh", ".claude/skills/run/SKILL.md"):
+            self.assertIsNone(edit(path), path)
 
     def test_each_phase_and_caller_is_recorded_once(self):
         open_card(self.night, worktree=self.worktree, stop=datetime.now().astimezone() + timedelta(hours=1))
