@@ -10,7 +10,8 @@
 the whole notification works too, and so do a foreground agent's `subagent_tokens: N` lines): `- <role>, <model>, round <n>: <tokens> tokens, <tool uses>
 tool uses, <minutes> min[; <note>]`. The role is a row of docs/agent-tooling.md's "Models by task"
 (a one-off by its agent's name: lookup, repro, edit, reviewer), and the model is that row's: a
---model that differs is refused. Only a row with no single model (the lead) and a plain
+--model that differs is refused unless --note says why the run fell to it (a usage limit, say), and
+is then the model stored. Only a row with no single model (the lead) and a plain
 `general-purpose` agent, which has no row, take --model, the model the run was on (for
 general-purpose, the default it fell to). A model is stored as its full id, an alias turned into the
 id the table pins for its family, so the tally groups the two together. Round 1 is the build, and
@@ -121,10 +122,11 @@ def line(role, text, model=None, round=1, after=0, note=None, root=ROOT):
         model = canonical(model, rows, tool)
     else:
         table = canonical(rows[role]["Model"], rows, tool)
-        if model and canonical(model, rows, tool) != table:
-            raise ValueError(f"{role} runs on {table}, which the table sets; a run on another model is "
-                             f"not one this record can hold: change the table's row first")
-        model = table
+        ran = canonical(model, rows, tool) if model else table
+        if ran != table and not (note or "").strip():
+            raise ValueError(f"{role} runs on {table}, which the table sets: for a run that fell to {ran}, "
+                             f"add --note saying why (a usage limit, say); to move the role, change the table's row")
+        model = ran
     tokens, tools, ms = usage(text)
     if after > tokens:
         raise ValueError(f"--after {after} is more than the run's {tokens} tokens")
