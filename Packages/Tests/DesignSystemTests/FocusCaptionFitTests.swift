@@ -95,6 +95,31 @@ struct FocusCaptionFitTests {
         #expect(Self.size(caption, width: width, type: .accessibility5).height == lead.height)
     }
 
+    /// Not only at the accessibility sizes: "done" on a row of its own shares it with the end
+    /// words wherever the column is too narrow for it beside "of 3", so it fades as it does
+    /// beside a side, by where the flow put it, not by the text size (`ProgressLine`).
+    @Test("At the largest standard size, in a narrow column, done's own row is then rest's first")
+    func narrowColumn() {
+        let type = DynamicTypeSize.xxxLarge
+        let current = Self.focus(word: "Set", isDone: false)
+        let bare = ProgressLine(focus: current, keepsDoneRoom: false)
+        // As narrow as the lead without "done": "Round 10 of 12 done" is about 247 pt at this
+        // size, wider than the caption column on a 375 pt phone.
+        let width = ceil(Self.size(bare, type: type).width)
+        let lead = Self.size(bare, width: width, type: type)
+        let withDone = Self.size(ProgressLine(focus: current), width: width, type: type)
+        #expect(withDone.height > lead.height)
+        let end = Self.size(Self.endWords, width: width, type: type)
+        for isDone in [false, true] {
+            let caption = FocusCaption(
+                focus: Self.focus(word: "Set", isDone: isDone),
+                isResting: isDone,
+            )
+            let height = Self.size(caption, width: width, type: type).height
+            #expect(height == lead.height + end.height, "done \(isDone)")
+        }
+    }
+
     @Test("Set 1 of 3 · Right: one line beside then rest, as before done")
     func sided() {
         let current = Self.focus(word: "Set", isDone: false, side: "Right")
