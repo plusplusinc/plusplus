@@ -792,6 +792,13 @@ class Hook(unittest.TestCase):
         # Two reads (classify, then Xcode Cloud) give up before Claude Code would time the hook out.
         self.assertGreater(hook["hooks"][0]["timeout"], 2 * nightly.READ_TIMEOUT + 30)
 
+    def test_the_stop_hook_runs_the_guards_own_command(self):
+        settings = json.loads((SCRIPTS.parent / ".claude/settings.json").read_text())
+        stops = [c for h in settings.get("hooks", {}).get("Stop", []) for c in h["hooks"]]
+        if not stops:
+            self.skipTest("the night's guard isn't under Stop in .claude/settings.json yet")
+        self.assertIn(nightly.HOOK_COMMAND, [c["command"] for c in stops])
+
     def test_from_seven_a_pipe_or_substitution_is_no_way_out(self):
         late = STOP + timedelta(minutes=1)
         for command in ["cat x | tee y", "cat x > y", "grep -l a f | xargs rm -rf", 'git commit -m "$(scripts/build.sh)"',
@@ -1280,6 +1287,16 @@ class Armed(unittest.TestCase):
         self.views = [{"state": "OPEN", "statusCheckRollup": []}]
         self.assertEqual(nightly.run_decide(self.night, "PVTI_2", NIGHT)[0], 0)
         self.assertIn("didn't finish within the hour", self.night.entry("PVTI_2")["why"])
+
+    def test_a_cancelled_check_that_a_newer_run_replaced_does_not_park_an_armed_pr(self):
+        superseded = {"name": "PR check", "conclusion": "CANCELLED", "startedAt": "2026-12-05T06:18:55Z"}
+        running = {"name": "PR check", "conclusion": "", "startedAt": "2026-12-05T06:19:06Z"}
+        self.views = [{"state": "OPEN", "statusCheckRollup": [running, superseded]}]
+        self.assertEqual(self.decide(), (3, "armed: run decide again"))
+        self.assertEqual(self.night.entry("PVTI_1")["decision"], "armed")
+        self.views = [{"state": "OPEN", "statusCheckRollup": [superseded, {**running, "conclusion": "CANCELLED"}]}]
+        self.assertEqual(self.decide()[0], 0)
+        self.assertEqual(self.night.entry("PVTI_1")["decision"], "parked")
 
     def test_a_second_decide_on_a_decided_card_arms_nothing_and_leaves_its_decision(self):
         merged = [{"state": "MERGED", "mergeCommit": {"oid": "f" * 40}, "statusCheckRollup": []}]
@@ -2850,6 +2867,31 @@ class GuardPhases(unittest.TestCase):
         text = hook_input(f"gh pr merge 7 # {SESSION}", session="day-session")
         self.assertIsNone(nightly.hook_check(self.night.dir, text))
         self.assertEqual(self.night.seen(), [["none", "lead"]])
+
+    def stop(self, **more):
+        text = json.dumps({"session_id": SESSION, "hook_event_name": "Stop", "stop_hook_active": False, **more})
+        return nightly.hook_check(self.night.dir, text)
+
+    def test_the_lead_is_sent_back_once_when_it_ends_its_turn_with_a_card_open(self):
+        self.assertIsNone(self.stop())
+        open_card(self.night, worktree=self.worktree)
+        self.assertIn(f"{self.night_script} decide {self.night.dir} PVTI_1", self.stop())
+        # Sent back once: a lead that ends its turn again is waiting for an agent, and may.
+        self.assertIsNone(self.stop(stop_hook_active=True))
+        self.assertIsNone(self.stop(agent_id="a1", agent_type="builder"))
+        self.assertIsNone(self.stop(session_id="day-session"))
+        # A stop is no guarded call: it is neither recorded nor heard.
+        self.assertEqual(self.night.seen(), [["none", "lead"]])
+        self.assertFalse((self.night.dir / "heard").exists())
+
+    def test_a_card_edits_a_path_a_night_never_merges_only_when_it_names_it(self):
+        open_card(self.night, worktree=self.worktree, stop=datetime.now().astimezone() + timedelta(hours=1))
+        self.night.set_state(phase={**self.night.state()["phase"], "names": ["scripts/board.sh", ".claude/skills/"]})
+        edit = lambda path: self.check(tool="Edit", agent="builder", cwd=self.worktree, file_path=path)  # noqa: E731
+        self.assertIn(".claude/rules/testing.md is a path a night never merges", edit(".claude/rules/testing.md"))
+        self.assertIn("never merges", edit(str(self.worktree / "Config/Base.xcconfig")))
+        for path in ("App/Root.swift", "docs/a.md", "scripts/board.sh", ".claude/skills/run/SKILL.md"):
+            self.assertIsNone(edit(path), path)
 
     def test_each_phase_and_caller_is_recorded_once(self):
         open_card(self.night, worktree=self.worktree, stop=datetime.now().astimezone() + timedelta(hours=1))
