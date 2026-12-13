@@ -56,6 +56,32 @@ struct AccessibilityShownTests {
         #expect(abs(height - line) < 0.5, "\(height) pt tall where one line is \(line) pt")
     }
 
+    /// A row the workout screen adds, on a rail under room above it. Marked
+    /// `accessibilityHidden`, as on `main`, the entering label stayed in the tree.
+    @Test("A rail row entering leaves the tree, and once in, its label is back at its own size")
+    func enteringRowLeavesTheTree() throws {
+        let model = Shown()
+        let host = UIHostingController(rootView: EnteringRow(model: model).frame(width: 300))
+        let window = UIWindow.sceneless(hosting: host, at: .large)
+        defer { window.isHidden = true }
+        try AccessibilityTree.whileOn {
+            model.isShown = false
+            window.settle()
+            let labeled = {
+                AccessibilityTree.leaves(under: host.view).filter { $0.accessibilityLabel != nil }
+            }
+            #expect(labeled().isEmpty, "Entering, the row read \(labeled().count) elements")
+            model.isShown = true
+            window.settle()
+            let label = try #require(labeled().first)
+            #expect(labeled().map(\.accessibilityLabel) == ["Bench press"])
+            #expect(
+                label.accessibilityFrame.height < 30,
+                "In, its element was \(label.accessibilityFrame.height) pt tall",
+            )
+        }
+    }
+
     /// The footer's elements under an open row, one with words of the footer's own.
     private func footerLines(_ footer: some View) throws -> [NSObject] {
         try AccessibilityTree.leaves(of: ValueRow(
@@ -100,6 +126,19 @@ private struct ShownFrom<Content: View>: View {
 
     var body: some View {
         content.accessibilityShown(model.isShown)
+    }
+}
+
+/// A row's label as the workout screen lays it out, entering until `model.isShown`.
+private struct EnteringRow: View {
+    let model: Shown
+
+    var body: some View {
+        Text(verbatim: "Bench press")
+            .accessibilityAddTraits(.isButton)
+            .topSpace(24)
+            .accessibilityEntering(!model.isShown)
+            .railRow()
     }
 }
 

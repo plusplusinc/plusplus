@@ -13,6 +13,14 @@ extension View {
     public func accessibilityShown(_ isShown: Bool) -> some View {
         modifier(AccessibilityShown(isShown: isShown))
     }
+
+    /// A rail row's label, out of VoiceOver and automation while `isEntering`, as its frame is
+    /// where it will be rather than where it is drawn. Once in, its element is the label alone:
+    /// through `accessibilityShown(_:)` without an `accessibilityHidden(false)` beside it, the
+    /// element took the whole row, the rail's node and the room above it included.
+    public func accessibilityEntering(_ isEntering: Bool) -> some View {
+        accessibilityHidden(isEntering).accessibilityShown(!isEntering)
+    }
 }
 
 private struct AccessibilityShown: ViewModifier {
