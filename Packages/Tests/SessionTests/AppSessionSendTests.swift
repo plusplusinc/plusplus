@@ -138,7 +138,7 @@ struct AppSessionSendTests {
             .did(.finish), .did(.discard),
         ]
         var writes = 0
-        session.onWorkoutChange = { _ in writes += 1 }
+        session.onWorkoutChange.append { _ in writes += 1 }
         for event in events {
             session.send(event, at: Self.start)
         }

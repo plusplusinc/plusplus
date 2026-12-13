@@ -192,7 +192,7 @@ nonisolated struct PulseShape: Shape {
             ))
         }
         let travel = SetMotion.travel(way)
-        let share = min(max((time - start) / travel, 0), 1)
+        let share = ((time - start) / travel).clamped(to: 0 ... 1)
         let total = route.length
         let headAlong = total * CGFloat(SetMotion.distance(at: share, way))
         var length = min(

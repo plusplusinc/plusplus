@@ -4,10 +4,10 @@ import Testing
 
 /// A row's swipe actions compare equal while what they show and act on is, whatever closure
 /// made them, so SwiftUI keeps the ones it built rather than building them again on each run of
-/// the screen's body (`rowSwipe(_:value:isOn:action:)`). That SwiftUI then skips an equal
-/// modifier's
-/// body was read on the simulator, from the fault log and the body's runs at an add and a drop;
-/// at some first layouts it ran the body with no compare, and a hosted window did either.
+/// the screen's body (`rowSwipe(_:value:tint:isOn:action:)`). That SwiftUI then skips an equal
+/// modifier's body was read on the simulator, from the fault log and the body's runs at an add
+/// and a drop; at some first layouts it ran the body with no compare, and a hosted window did
+/// either.
 @Suite("Row swipes")
 struct RowSwipeTests {
     /// Made anew on each call, as a screen's body makes it on each run: the closure captures its

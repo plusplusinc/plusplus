@@ -135,7 +135,7 @@ public struct SideDrawer<Drawer: View, Content: View>: View {
             // Played as the drawer starts toward a new side: `target` changes only then, so a
             // swipe that springs back, or a finger still dragging, plays nothing.
             .sensoryFeedback(trigger: target) { _, open in
-                open ? DrawerMetrics.opened : DrawerMetrics.closed
+                open ? .drawerOpened : .drawerClosed
             }
             #if os(iOS)
             .gesture(DrawerSwipe(opens: true, isEnabled: swipeOpens && !isOpen) { phase in
@@ -206,7 +206,7 @@ public struct SideDrawer<Drawer: View, Content: View>: View {
                     heading = end
                 }
             }
-            withAnimation(DrawerMetrics.fade) { isDrawerFaded = !open } completion: {
+            withAnimation(.fade) { isDrawerFaded = !open } completion: {
                 if open == target {
                     heading = end
                 }
@@ -304,7 +304,7 @@ public enum DrawerWay {
     /// When the drawer's opening has visibly arrived: its slide's duration, after which the
     /// spring's tail is too small to see, or with Reduce Motion its fade's.
     public static func arrival(reduceMotion: Bool) -> Duration {
-        .seconds(reduceMotion ? DrawerMetrics.fadeDuration : DrawerMetrics.slide.duration)
+        .seconds(reduceMotion ? Motion.fade : DrawerMetrics.slide.duration)
     }
 
     /// A drawer opened for the person, not by them, is held open longer, at the ++ button's
@@ -347,14 +347,7 @@ enum DrawerMetrics {
     static let shadowRadius: CGFloat = 10
     static let shadowOffset: CGFloat = -6
     /// Opening and closing: quick and without bounce, as a key answers a tap.
-    static let slide = Spring(duration: 0.25, bounce: 0)
-    /// The drawer fading in or out, with Reduce Motion.
-    static let fade = Animation.easeInOut(duration: fadeDuration)
-    static let fadeDuration = 0.2
-    /// Starting to open: solid, between soft (muddy) and rigid, and lighter than shutting.
-    static let opened = SensoryFeedback.impact(flexibility: .solid, intensity: 0.5)
-    /// Starting to shut: solid, as opening is, and firmer, so it's felt as the drawer closes.
-    static let closed = SensoryFeedback.impact(flexibility: .solid, intensity: 0.7)
+    static let slide = Spring(duration: Motion.tapChange, bounce: 0)
 }
 
 #Preview {

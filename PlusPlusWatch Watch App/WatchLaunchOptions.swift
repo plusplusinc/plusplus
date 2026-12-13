@@ -2,7 +2,8 @@ import Foundation
 import WorkoutStore
 
 /// Debug launch arguments, read once at launch, so a screenshot shows one fixed state of the
-/// boards: `-watchState <WatchFixture>` (or `demo`), `-watchPage time|set|list`,
+/// boards: `-watchState <WatchFixture>` (or `demo`, or `supersetDemo`, run live from Start),
+/// `-watchPage time|set|list`,
 /// `-watchFreeze YES` to hold the clock at the fixture's moment, `-watchDim YES` for wrist
 /// down, `-watchName <name>` to show the set page's exercise by another name, for a name's
 /// length, and `-watchFigures "10 reps|135 lb/side"` to show its numbers as others, each a

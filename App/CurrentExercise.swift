@@ -53,7 +53,7 @@ extension View {
     /// current exercise, which fills the screen and whose sheet deletes it, there is no swipe at
     /// all, and no Remove among its actions: with no actions the row still slid aside, so it is
     /// also disabled. `delete` is kept from the last build for the same `id`
-    /// (`rowSwipe(_:value:isOn:action:)`).
+    /// (`rowSwipe(_:value:tint:isOn:action:)`).
     func swipeToDelete(
         _ id: WorkoutExercise.ID,
         isOn: Bool,

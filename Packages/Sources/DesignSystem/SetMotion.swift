@@ -224,12 +224,9 @@ public enum SetMotion {
 
     // MARK: A rest between exercises
 
-    /// A count's figure turning to its new time, as each second goes and on +15 s. Under a
-    /// second, so one second's roll ends before the next starts.
-    public static let restGlide = 0.45
-
-    /// The roll a count's figure turns on (`restGlide`).
-    public static let restRoll = Animation.snappy(duration: restGlide)
+    /// The roll a count's figure turns on, as each second goes and on +15 s: the app's one
+    /// roll (`.roll`).
+    public static let restRoll = Animation.roll
 
     /// Into a rest between exercises, or out of one, everything the move changes: the row left
     /// closing, the rest's room opening or closing, the next exercise growing, and any scroll,
@@ -250,9 +247,11 @@ public enum SetMotion {
     /// changes back, on one curve: the figures and the rest swapping in their slot, the set's
     /// segment turning purple, and the caption line rolling. The key at the bottom swaps for
     /// Skip rest and +15 s on the bar's own swap (`CountKeys`).
-    public static var restSwap: Animation {
-        .snappy(duration: roll)
-    }
+    public static let restSwap = rolling
+
+    /// The curve a roll moves on: a rest's swap, a held set's progress line, the round's line on
+    /// a move, and the list following the current exercise.
+    public static let rolling = Animation.snappy(duration: roll)
 
     /// Where in that swap the part going has gone and the one coming starts to come in.
     public static let restHandOff: CGFloat = 0.4

@@ -210,7 +210,7 @@ struct OfferButtons: Layout {
     private func gaps(_ heights: [CGFloat]) -> [CGFloat] {
         zip(heights, heights.dropFirst()).map { upper, lower in
             let outset = TouchOutset(
-                minHeight: SmallCapsuleButton.touchHeight,
+                minHeight: Touch.minimum,
                 sides: 0,
                 room: room,
             )

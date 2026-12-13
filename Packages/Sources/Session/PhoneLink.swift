@@ -49,7 +49,7 @@ public final class PhoneLink {
         self.now = now
         rev = Int(now().timeIntervalSince1970 * 1000)
         running = session.workoutSession
-        session.onWorkoutChange = { [weak self] write in self?.workoutChanged(write) }
+        session.onWorkoutChange.append { [weak self] write in self?.workoutChanged(write) }
         let events = mirror.events
         listening = Task { [weak self] in
             for await event in events {

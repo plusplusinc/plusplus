@@ -267,22 +267,24 @@ extension WorkoutScreen {
             : set.row
     }
 
-    /// What follows `set` at its caption line's end, before it is logged: "then rest 1:00" where
-    /// a rest will run after it (`LiveWorkout.restLength(after:leadingTo:)`), never for
-    /// a rest of 0 s, which runs none; "last set" on the workout's last; else nothing. `earlier`,
-    /// sets taken as logged first.
+    /// What follows `set` at its caption line's end, before it is logged
+    /// (`LiveWorkout.follower(of:after:)`): "then rest 1:00" where a rest will run after it,
+    /// never for a rest of 0 s, which runs none; "last set" on the workout's last; else nothing.
+    /// `earlier`, sets taken as logged first.
     func afterText(
         for set: PlannedSet,
         in shown: LiveWorkout,
         after earlier: [PlannedSet] = [],
     ) -> CaptionEnd? {
-        let step = shown.step(logging: set, after: earlier)
-        guard step != .last else {
+        switch shown.follower(of: set, after: earlier) {
+        case .lastSet:
             let last = String(localized: "last set")
             return CaptionEnd(text: last, spoken: last)
+        case let .rest(seconds):
+            return thenRest(seconds)
+        case nil:
+            return nil
         }
-        let length = shown.restLength(after: set, leadingTo: step)
-        return length > 0 ? thenRest(length) : nil
     }
 
     /// "then rest 1:00", for a rest of `seconds`, and in words, "then rest 1 minute".

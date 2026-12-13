@@ -5,7 +5,7 @@ allowed-tools: Bash(scripts/run.sh:*), Bash(scripts/sim.sh:*), Bash(xcrun simctl
 ---
 
 Two scripts, run from the repo root. `scripts/run.sh` gets the app on screen; `scripts/sim.sh`
-drives it once it is there. Neither needs Xcode open.
+drives it once it is there.
 
 ## Launch
 
@@ -17,7 +17,6 @@ Builds Debug, boots the checkout's own simulator, "PlusPlus <folder>" (created w
 on the newest iOS; override with
 `PLUSPLUS_SIMULATOR="iPhone 17 Pro"`), installs and launches the app,
 waits two seconds for the first frame, and writes `.build/screenshots/<name>.png`. The path is printed last; Read it.
-About 15 seconds on a warm build from a shut-down simulator.
 
 ## Drive
 
@@ -92,8 +91,10 @@ the frames or by logging its frame during the move.
   and an error or fault when its store fails to open or load. Errors reading
   "Connection interrupted" timestamped at a simulator shutdown are the app losing its XPC
   connections, not a bug.
-- Only the iOS app exists. watchOS is in the plan and the package platforms, but there is no
-  watch target or scheme yet.
+- A Live Activity: `simctl`'s screenshot, which `sim.sh` takes, leaves the Dynamic Island out;
+  `axe screenshot --udid <udid> --output <file>` shows it. A new simulator draws none until
+  Allow is tapped on the Lock Screen's card. `axe touch -x 201 -y 32 --down --up --delay 1.2`
+  long-presses the island open; `axe button lock --duration 0.3`, twice, locks the screen.
 
 ## Troubleshooting
 
@@ -102,7 +103,6 @@ the frames or by logging its frame during the move.
 - `Process spawn via launchd failed because device is not booted` from `log`: same fix.
 - `no built app at .../PlusPlus.app/Info.plist; run scripts/run.sh first`: `relaunch` reuses the
   Debug build in `.build/DerivedData`, and there is none yet.
-- `Unknown apperance: blue` (Apple's spelling): `appearance` takes only `light` or `dark`.
 - A UI test that measures the keyboard's edge failing with a frame below the screen: `axe type`
   sends hardware key events, after which the simulator keeps its software keyboard minimized.
   `scripts/sim.sh reset` turns that off.

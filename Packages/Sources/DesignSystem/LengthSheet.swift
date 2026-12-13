@@ -75,7 +75,7 @@ public struct LengthSheet: View {
                 .padding(.horizontal, -Spacing.sm)
             }
         }
-        .sensoryFeedback(.selection, trigger: lit)
+        .sensoryFeedback(.picked, trigger: lit)
     }
 }
 

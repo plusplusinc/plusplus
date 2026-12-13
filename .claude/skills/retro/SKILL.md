@@ -32,8 +32,7 @@ Output: a short report, a private digest, and one PR when there is something to 
   time. A finding only prose can prevent (a line in a rule, skill, agent definition, doc, or
   `CLAUDE.md`) gets its line the first time only when the maintainer corrected the lead (rank 1)
   or it cost rework after a merge; otherwise it goes in the ledger as seen once, and gets its
-  line when it is seen again. Every prose line is read in every session that loads it, and one
-  sighting is weak evidence that it will recur. Only a finding no change in the repo can prevent
+  line when it is seen again. Only a finding no change in the repo can prevent
   (a session usage limit, an outage) is reported without a fix, and the body says why. The
   record of past findings is the bodies of earlier retro PRs:
   `gh pr list --state all --search "Retro of in:title"` (without `--state all` only open PRs
@@ -144,7 +143,6 @@ retro adds comes with a cut of as many words, named in the body with what it pre
 
 ## The ledger, and the monthly prune
 
-Prose rules earn their place on evidence, the way the verifier's record judges the verifier.
 The ledger is `<main checkout>/.slices/rules-ledger.md`, gitignored, so it can name sessions.
 One row per prose rule a finding bears on: its file, the rule in a few words, when and why it
 was added, and two counts. Each retro adds one to **helped** when the work shows the rule
@@ -152,11 +150,11 @@ steering it right, and one to **hurt** when the rule misled, contradicted anothe
 reading with nothing to show. Findings seen once wait there too, with where they were seen.
 Edit rows in place; never rewrite the ledger whole, or copy another over it. A session in a
 worktree, which Claude Code won't let edit the main checkout, appends its rows under a
-`## To merge` heading with the shell (`cat >> … <<'ROWS'`), and the next retro moves them.
+`## To merge` heading with the shell (`cat >> … <<'ROWS'`); read those rows with the tables.
 
 On the first run after a month ends, the retro also reviews the whole codebase against "What
 the codebase is for" and the top of the board's Definitely, and cards what the coming work will need,
-each with its evidence in the code; the lead runs the same review before a large feature.
+each with its evidence in the code.
 
 On the first run after a month ends, and on request (after a model upgrade, ask for one), the
 retro also prunes the rules, skills, agent definitions, and `CLAUDE.md`, line by line, starting

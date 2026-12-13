@@ -86,12 +86,8 @@ extension WorkoutScreen {
         // the second side's words keep their room there: the line stacked on the second side
         // alone, and the equipment below jumped down a line between the two. With this side
         // logged: else the other led back to it, and a superset's member promised no rest.
-        if let side = set.side, let last = Side.allCases.last, side != last, let shown {
-            focus.after = afterText(
-                for: PlannedSet(row: set.row, round: set.round, side: last),
-                in: shown,
-                after: [set],
-            )?.text
+        if let last = set.lastSide, let shown {
+            focus.after = afterText(for: last, in: shown, after: [set])?.text
             focus.showsAfter = false
         }
         timedCaption(&focus, of: item)
@@ -281,14 +277,14 @@ extension WorkoutScreen {
                 phase.shift()
             }
             try await beat(until: start + .seconds(SetMotion.roundRoll(way)))
-            withAnimation(.snappy(duration: SetMotion.roll)) {
+            withAnimation(SetMotion.rolling) {
                 phase.roll()
             }
             try await beat(until: start + .seconds(SetMotion.move(way)))
             phase.settle(on: arrivingCount())
             letRoomGo()
             if target == nil {
-                withAnimation(.snappy(duration: SetMotion.roll), scrollToCurrent)
+                withAnimation(SetMotion.rolling, scrollToCurrent)
             }
             settleWayBack()
         }

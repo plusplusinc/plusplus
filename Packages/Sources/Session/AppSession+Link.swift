@@ -14,6 +14,13 @@ extension AppSession {
         }
     }
 
+    /// Calls `follower` after every change to the workout or its session from now on, at the
+    /// write rather than from a view's reaction, which SwiftUI can skip for a second change in
+    /// one frame.
+    public func followWorkout(_ follower: @escaping () -> Void) {
+        onWorkoutChange.append { _ in follower() }
+    }
+
     /// A workout screen, `owner`, plays the Watch's actions from now on.
     public func playOutside(as owner: UUID, _ play: @escaping (WorkoutAction, Date) -> Void) {
         outsidePlayer = (owner, play)
