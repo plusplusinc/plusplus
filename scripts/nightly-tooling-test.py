@@ -792,6 +792,13 @@ class Hook(unittest.TestCase):
         # Two reads (classify, then Xcode Cloud) give up before Claude Code would time the hook out.
         self.assertGreater(hook["hooks"][0]["timeout"], 2 * nightly.READ_TIMEOUT + 30)
 
+    def test_the_stop_hook_runs_the_guards_own_command(self):
+        settings = json.loads((SCRIPTS.parent / ".claude/settings.json").read_text())
+        stops = [c for h in settings.get("hooks", {}).get("Stop", []) for c in h["hooks"]]
+        if not stops:
+            self.skipTest("the night's guard isn't under Stop in .claude/settings.json yet")
+        self.assertIn(nightly.HOOK_COMMAND, [c["command"] for c in stops])
+
     def test_from_seven_a_pipe_or_substitution_is_no_way_out(self):
         late = STOP + timedelta(minutes=1)
         for command in ["cat x | tee y", "cat x > y", "grep -l a f | xargs rm -rf", 'git commit -m "$(scripts/build.sh)"',
@@ -2850,6 +2857,22 @@ class GuardPhases(unittest.TestCase):
         text = hook_input(f"gh pr merge 7 # {SESSION}", session="day-session")
         self.assertIsNone(nightly.hook_check(self.night.dir, text))
         self.assertEqual(self.night.seen(), [["none", "lead"]])
+
+    def stop(self, **more):
+        text = json.dumps({"session_id": SESSION, "hook_event_name": "Stop", "stop_hook_active": False, **more})
+        return nightly.hook_check(self.night.dir, text)
+
+    def test_the_lead_is_sent_back_once_when_it_ends_its_turn_with_a_card_open(self):
+        self.assertIsNone(self.stop())
+        open_card(self.night, worktree=self.worktree)
+        self.assertIn(f"{self.night_script} decide {self.night.dir} PVTI_1", self.stop())
+        # Sent back once: a lead that ends its turn again is waiting for an agent, and may.
+        self.assertIsNone(self.stop(stop_hook_active=True))
+        self.assertIsNone(self.stop(agent_id="a1", agent_type="builder"))
+        self.assertIsNone(self.stop(session_id="day-session"))
+        # A stop is no guarded call: it is neither recorded nor heard.
+        self.assertEqual(self.night.seen(), [["none", "lead"]])
+        self.assertFalse((self.night.dir / "heard").exists())
 
     def test_each_phase_and_caller_is_recorded_once(self):
         open_card(self.night, worktree=self.worktree, stop=datetime.now().astimezone() + timedelta(hours=1))

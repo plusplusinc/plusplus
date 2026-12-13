@@ -89,7 +89,8 @@ review's file itself when the night's `tally` didn't.
 runs it (HOOK_COMMAND) as a PreToolUse hook on every session's calls, hands it only the calls
 whose input holds the session id of a night's folder; such a hook runs before the permission
 rules, and its deny wins over their allow. With no phase open it allows everything,
-so the retro runs unguarded. During a card it reads each Bash command as the shell would split
+so the retro runs unguarded. Listed under Stop too, the same command sends the night's lead back
+to work, once, when its turn ends with a phase open (stop_decision). During a card it reads each Bash command as the shell would split
 it, `bash -c`, `eval`, and `$(...)` included, and denies a merge of a PR (`gh pr merge`, `gh api`
 on a merge path, a GraphQL mutation), any `asc xcode-cloud` command that starts or changes a
 build or workflow and any `asc api` call but a GET, a gh alias being defined, turning off git's
@@ -1327,6 +1328,20 @@ def closing_step(night, phase):
     return f"{night.script} {step}"
 
 
+def stop_decision(night, call):
+    """Why the night's lead may not end its turn yet, or None: once per stop, while a phase is
+    open. On seven nights from 2026-11-26 to 2026-12-08 the lead ended its turn seconds after
+    the verifier handed back, to wait for the agent's usage line, and the notification that
+    brought it started no turn, so the night ended with its card undecided."""
+    phase = night.state().get("phase")
+    if not phase or call.get("agent_id") or call.get("stop_hook_active"):
+        return None
+    return ("A phase of the night is still open, and a turn that ends now may not start again. If an agent you "
+            "started has not handed back, end your turn again to wait for it. If it has, go on now, without "
+            "waiting for its usage line, which a later notification brings: do the phase's last steps, then run "
+            f"{closing_step(night, phase)}.")
+
+
 def begin(night, now, session):
     """The night's first step: its folder, its session, and a phase a run that died left open
     closed. Returns the lines to print; raises StillOpen, changing nothing, when a live
@@ -1983,6 +1998,8 @@ def hook_check(folder, text):
     night = Night(folder)
     if call.get("session_id") != night.session():
         return None  # the night's id was only in the call's text
+    if call.get("hook_event_name") == "Stop":
+        return stop_decision(night, call)
     state = json.loads((night.dir / STATE).read_text())  # not night.state(): a missing file must deny
     phase = state.get("phase")
     caller = (call.get("agent_type") or "subagent") if call.get("agent_id") else "lead"

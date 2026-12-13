@@ -17,21 +17,22 @@ card's PR back to draft. The night's guard enforces what follows; a denied call 
 `<w>/scripts/...`.
 
 1. `<w>/scripts/board.sh show <card-id>`: its Problem, Plan, Success, and acceptance criteria.
-   The card is approved; there is no alignment step. A product call the
+   The card is approved. A product call the
    card leaves open is a reason to stop, not to guess: end with `parked: <the question>`.
-2. Start a `builder`, with no `model` (its definition sets it) and no isolation, in the
-   foreground, with the card id, `<w>` and the branch, the card's Plan as the plan, and the
-   handoff path `next` printed. It opens the PR with `/pr`.
-3. Start a `verifier`, with no `model` and no isolation, in the foreground, with `<w>`, the
-   branch and PR, and the card id. It leaves the "Verifier record" comment `decide` reads.
+2. Start a `builder`, with no `model` (its definition sets it) and no isolation, with the
+   card id, `<w>` and the branch, the card's Plan as the plan, and the handoff path `next`
+   printed. It opens the PR with `/pr`.
+3. Start a `verifier`, with no `model` and no isolation, with `<w>`, the branch and PR, and
+   the card id. It leaves the "Verifier record" comment `decide` reads.
 4. When the verifier reports a failed criterion or a crash, start one more builder for those
    findings, then the verifier once more. After that, end with what is still failing; `decide`
    parks the card.
-5. After each agent hands back, add its line to the PR's agent record, as `/onward` says:
+5. Go on as soon as an agent hands back, never ending a turn to wait for its usage line; when
+   its notification brings the line, add it to the PR's agent record, as `/onward` says:
    `<w>/scripts/agent-record.py line <role> '<its usage line>'` (`--round 2` for the fix round),
    then `<w>/scripts/agent-record.py post <pr> '<line>'...`.
-6. End your turn with one last line: `PR #<n>` when the PR is ready for `decide`, or
-   `parked: <why>` when it isn't.
+6. The card's last line is `PR #<n>` when the PR is ready for `decide`, or `parked: <why>`
+   when it isn't; the night's next step takes it from there, in this same turn.
 
 ## The night's limits
 
@@ -44,9 +45,7 @@ card's PR back to draft. The night's guard enforces what follows; a denied call 
 - Each push of app code, and opening the PR, starts an Xcode Cloud run; the night allows four.
   Push only when CI's answer is needed, as `/pr` says. One CI watch
   per push.
-- From 7 am nothing new starts: when a call is denied for that, commit what builds, have the
-  handoff written, and end with `parked: stopped at 7 am`. From 7:45 only the night's own
-  commands run, so end your turn then.
+- From 7 am the guard denies anything new, and its denial says what to do.
 
 ## Never, in any run
 
