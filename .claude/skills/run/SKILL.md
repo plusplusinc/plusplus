@@ -11,12 +11,13 @@ drives it once it is there.
 
 ```sh
 scripts/run.sh [name]
+scripts/run.sh --stress [name]          # into a workout built to break a layout, text enlarged
+scripts/run.sh --stress-started [name]  # the same, started
 ```
 
-Builds Debug, boots the checkout's own simulator, "PlusPlus <folder>" (created when missing, an iPhone 17
-on the newest iOS; override with
-`PLUSPLUS_SIMULATOR="iPhone 17 Pro"`), installs and launches the app,
-waits two seconds for the first frame, and writes `.build/screenshots/<name>.png`. The path is printed last; Read it.
+Builds Debug, boots the checkout's own simulator, "PlusPlus <folder>" (or
+`PLUSPLUS_SIMULATOR="iPhone 17 Pro"`), installs and launches the app, and writes
+`.build/screenshots/<name>.png`, printing its path last; Read it.
 
 ## Drive
 
@@ -103,6 +104,6 @@ the frames or by logging its frame during the move.
 - `Process spawn via launchd failed because device is not booted` from `log`: same fix.
 - `no built app at .../PlusPlus.app/Info.plist; run scripts/run.sh first`: `relaunch` reuses the
   Debug build in `.build/DerivedData`, and there is none yet.
-- A UI test that measures the keyboard's edge failing with a frame below the screen: `axe type`
-  sends hardware key events, after which the simulator keeps its software keyboard minimized.
-  `scripts/sim.sh reset` turns that off.
+- A UI test whose keyboard never rises, or sits below the screen: one `axe type` keystroke
+  turns keyboard minimization on. Run `scripts/sim.sh reset` between AXe and a UI test;
+  `scripts/test.sh sim` does.

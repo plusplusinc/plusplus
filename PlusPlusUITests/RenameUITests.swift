@@ -180,11 +180,11 @@ final nonisolated class RenameUITests: XCTestCase {
         // from the screen background than the glyphs alone. Until it shows, the key may not
         // have been handled.
         let highlight = unselected + 2000
-        let shown = Date.now.addingTimeInterval(Ink.twoBlinks)
-        var selected = try Ink.ofTitle(in: field)
-        while selected.differingPixels(in: line) <= highlight, Date.now < shown {
-            selected = try Ink.ofTitle(in: field)
-        }
+        var selected = try reading(
+            Ink.ofTitle(in: field),
+            until: { $0.differingPixels(in: line) > highlight },
+            within: Ink.twoBlinks,
+        )
         XCTAssertGreaterThan(
             selected.differingPixels(in: line),
             highlight,
@@ -192,10 +192,11 @@ final nonisolated class RenameUITests: XCTestCase {
         )
         // Return over a range that has not collapsed yet would replace it.
         title.typeKey(.rightArrow, modifierFlags: [])
-        let collapsed = Date.now.addingTimeInterval(Ink.twoBlinks)
-        while selected.differingPixels(in: line) > highlight, Date.now < collapsed {
-            selected = try Ink.ofTitle(in: field)
-        }
+        selected = try reading(
+            Ink.ofTitle(in: field),
+            until: { $0.differingPixels(in: line) <= highlight },
+            within: Ink.twoBlinks,
+        )
         XCTAssertLessThanOrEqual(
             selected.differingPixels(in: line),
             highlight,
