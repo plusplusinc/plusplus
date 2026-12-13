@@ -73,7 +73,7 @@ extension Animation {
     /// A change of filter, from a button, a chip, Clear, or an offer: `.tapChange`, so both
     /// bars move alike; with Reduce Motion, a crossfade's ease, as the search field's.
     public static func filterChange(reduceMotion: Bool) -> Animation {
-        reduceMotion ? .easeInOut(duration: 0.2) : .tapChange
+        reduceMotion ? .fade : .tapChange
     }
 }
 

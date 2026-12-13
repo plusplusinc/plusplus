@@ -20,6 +20,16 @@ struct HealthWorkoutTests {
             - workout.pauses.reduce(0) { $0 + $1.duration })
     }
 
+    @Test("A Finish timed before the pause or the last set, as the Watch's can be, ends there")
+    func finishNotBeforeLast() throws {
+        let paused = Self.started().pausing(at: Self.at(300)).finishing(at: Self.at(250))
+        #expect(paused.endedAt == Self.at(300))
+        #expect(try Self.length(HealthWorkout(paused, in: .builtIn)) == .seconds(200))
+        let (live, _) = WatchFixture.resting.live
+        let last = try #require(live.workoutSession.sets.last).loggedAt
+        #expect(live.finishing(at: last - 30).endedAt == last)
+    }
+
     @Test(
         "A workout finished in the app goes with each pause, its length the app's time",
         arguments: [

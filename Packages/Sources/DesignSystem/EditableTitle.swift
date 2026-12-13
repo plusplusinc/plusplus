@@ -198,7 +198,7 @@ public struct EditableTitle: View {
 
     private var touchTarget: some View {
         Color.clear
-            .frame(minHeight: ScreenTitle.touchTarget)
+            .frame(minHeight: Touch.minimum)
             .contentShape(.rect)
     }
 

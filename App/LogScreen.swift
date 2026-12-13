@@ -62,10 +62,6 @@ struct LogScreen: View {
 
     /// How long after the drawer has closed over Log a workout just finished comes into History.
     static let arrivalDelay = Duration.milliseconds(330)
-    /// How long History's empty line and Go to Workouts take to fade out, from the drawer having
-    /// closed, ahead of the first workout ever: within `arrivalDelay`, so that row comes in on
-    /// the same beat as any other.
-    static let emptyFade = Duration.milliseconds(250)
 
     /// Seeded from the session, so the first frame already leaves a workout just finished out.
     init(session: AppSession) {
@@ -150,9 +146,10 @@ struct LogScreen: View {
     /// drawer already told to close, so its arrival counts from here.
     ///
     /// The first workout ever finds History empty: its empty line and Go to Workouts fade out
-    /// first, from the drawer having closed (`emptyFade`), and the row comes in once they have
-    /// gone, where History's first row goes. Crossfaded together, the row's text showed over
-    /// theirs for about a quarter second.
+    /// first, from the drawer having closed, on `.fade`, within `arrivalDelay` so that row comes
+    /// in on the same beat as any other; the row comes in once they have gone, where History's
+    /// first row goes. Crossfaded together, the row's text showed over theirs for about a
+    /// quarter second.
     private func bringIn() async {
         let start = ContinuousClock.now
         session.takeJustFinished()
@@ -163,11 +160,11 @@ struct LogScreen: View {
         // Only for a row that will come in: with a log read missing it, the empty part stays.
         if showsNoWorkoutSessions, session.log?.workoutSession(id: coming) != nil {
             guard await (try? beat(until: closed)) != nil else { return }
-            withAnimation(.easeOut(duration: Self.emptyFade / .seconds(1))) {
+            withAnimation(.fade) {
                 emptyGivesWay = true
             }
             // A slow read of the log: the row still waits for the fade to end.
-            due = max(due, .now + Self.emptyFade)
+            due = max(due, .now + .seconds(Motion.fade))
         }
         guard await (try? beat(until: due)) != nil else { return }
         withAnimation(.snappy) {

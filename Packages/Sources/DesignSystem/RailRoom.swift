@@ -5,7 +5,7 @@ import SwiftUI
 
 nonisolated extension RailDrag {
     /// The room above the rail opening or closing: as quick as the rows moving aside.
-    static let roomSpring = Spring.snappy(duration: 0.2)
+    static let roomSpring = Spring.snappy(duration: Motion.nudge)
 
     /// One frame of the room above the rail growing by `grown`, the list scrolled to `y`: the
     /// list scrolls by as much, to `to`, never above its top and past `end` only where it is

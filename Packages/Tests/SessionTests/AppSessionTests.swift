@@ -187,7 +187,7 @@ struct AppSessionTests {
             ("start", { session.start(on: workout.id, at: Self.at(10)) }),
             ("pause", { session.togglePause(at: Self.at(20)) }),
             ("resume", { session.togglePause(at: Self.at(30)) }),
-            ("log", { session.log(set, of: row, at: Self.at(40)) }),
+            ("log", { session.log(set, at: Self.at(40)) }),
             ("finish", { session.finish(at: Self.at(50)) }),
             ("start again", { session.start(on: workout.id, at: Self.at(60)) }),
             ("discard", { session.discard() }),
@@ -272,7 +272,7 @@ struct AppSessionTests {
         session.save(workout)
         session.start(on: workout.id)
         let set = PlannedSet(row: row.id, round: 1, side: nil)
-        session.log(set, of: row)
+        session.log(set)
         await session.writesLanded()
         let stored = try #require(try await relaunch().launch(weightUnit: .pounds).workoutSession)
         #expect(stored.sets.map(\.planned) == [set])

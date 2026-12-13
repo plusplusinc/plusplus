@@ -8,6 +8,21 @@ import Foundation
 public struct PlanFigure: Hashable, Sendable {
     public let number: String
     public let unit: String
+
+    public init(number: String, unit: String) {
+        self.number = number
+        self.unit = unit
+    }
+
+    /// The unit in short lines, for beside its number: what it counts, then the side it is
+    /// for, if any, "lb" "/side", "reps" "per side"; else whole, "reps".
+    public var unitLines: [String] {
+        for side in ["/side", " per side"] where unit.hasSuffix(side) && unit != side {
+            let counts = String(unit.dropLast(side.count))
+            return [counts, side.trimmingCharacters(in: .whitespaces)]
+        }
+        return [unit]
+    }
 }
 
 extension WorkoutExercise {
@@ -36,6 +51,31 @@ extension WorkoutExercise {
         return figures
     }
 
+    /// The figures as the current exercise shows them, on the phone and the Watch, each number
+    /// over what it counts: a time under a minute as its seconds over "seconds", "30" "seconds";
+    /// a minute or more as a clock over "min", "1:30" "min", which a plural unit misread as
+    /// "1:00 minutes"; with "per side" after it where the plan's figure has it, so it reads as
+    /// reps and weight do. Without `namesMinutes`, a clock stands with no "min", as the Live
+    /// Activity's does.
+    public func shownFigures(
+        side: Side?,
+        locale: Locale = .current,
+        namesMinutes: Bool = true,
+    ) -> [PlanFigure] {
+        figures(side: side, locale: locale).enumerated().map { index, figure in
+            guard index == 0, case let .time(seconds) = plan.target else { return figure }
+            let number = seconds < 60
+                ? seconds.localized(locale)
+                : Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond).locale(locale))
+            let unit = seconds < 60 ? String(localized: "seconds")
+                : namesMinutes ? String(localized: "min") : ""
+            return PlanFigure(
+                number: number,
+                unit: [unit, figure.unit].filter { !$0.isEmpty }.joined(separator: " "),
+            )
+        }
+    }
+
     /// The figures in words, for VoiceOver: "10 reps per side, 50 pounds"; with a `side`,
     /// "10 reps, 50 pounds".
     public func spokenFigures(side: Side? = nil, locale: Locale = .current) -> String {
@@ -60,7 +100,7 @@ extension Side {
 
 /// How far through its sets a row is, in words, for VoiceOver: "2 of 3 sets done".
 public func spokenProgress(done: Int, total: Int, locale: Locale = .current) -> String {
-    let done = done.formatted(.number.locale(locale))
+    let done = done.localized(locale)
     return "\(done) of \(counted(total, "set", "sets", locale: locale)) done"
 }
 
@@ -69,7 +109,7 @@ extension SetTarget {
     func figure(locale: Locale) -> (number: String, unit: String) {
         switch self {
         case let .reps(reps):
-            (reps.formatted(.number.locale(locale)), reps == 1 ? "rep" : "reps")
+            (reps.localized(locale), reps == 1 ? "rep" : "reps")
         case let .time(seconds):
             (TimeText.text(seconds: seconds, locale: locale), "")
         }

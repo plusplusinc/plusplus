@@ -206,7 +206,7 @@ private struct RailRow: ViewModifier {
                             eases: place.easesHeads,
                         )
                         .opacity(place.isLoopHidden ? 0 : 1)
-                        .animation(.snappy(duration: 0.2), value: place.isLoopHidden)
+                        .animation(.nudge, value: place.isLoopHidden)
                         spine(node: node, height: proxy.size.height, rest: rest)
                     }
                     // The rail's drawing gives way to them at once, the two drawn alike.
@@ -293,6 +293,9 @@ private struct GroupLoop: View {
     @ScaledLoopPen private var pen
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// How long the heads take to ease to a new level at Start and End.
+    private static let headEase: TimeInterval = 0.3
+
     var body: some View {
         let (rest, joined) = (Color.pp(.rail), Color.pp(.railJoin))
         let run = run
@@ -304,7 +307,10 @@ private struct GroupLoop: View {
             // A shape, not a canvas, so the stretch draws past the row's bottom edge.
             LoopStretch(run: run, pen: pen, level: level)
                 .fill(rest.mix(with: joined, by: joining))
-                .animation(eases && !reduceMotion ? .smooth(duration: 0.3) : nil, value: level)
+                .animation(
+                    eases && !reduceMotion ? .smooth(duration: Self.headEase) : nil,
+                    value: level,
+                )
         } keyframes: { _ in
             RailEntry.groupFlash()
         }
@@ -357,13 +363,18 @@ struct SetBeat {
         gray = held ? 1 : 0
     }
 
+    /// How long the node takes to shrink gray as the set logs.
+    static let holdDuration: TimeInterval = 0.2
+    /// How long its gray takes to go as it pops back.
+    static let grayBackDuration: TimeInterval = 0.12
+
     /// To held, or back from it, from wherever the node is drawn.
     static func scaleAnimation(held: Bool) -> Animation {
         // The pop back takes the spring's own settling time: cut at 0.4 s, it stopped 2 % large.
-        held ? .easeInOut(duration: 0.2) : .bouncy
+        held ? .easeInOut(duration: holdDuration) : .bouncy
     }
 
     static func grayAnimation(held: Bool) -> Animation {
-        .easeInOut(duration: held ? 0.2 : 0.12)
+        .easeInOut(duration: held ? holdDuration : grayBackDuration)
     }
 }
