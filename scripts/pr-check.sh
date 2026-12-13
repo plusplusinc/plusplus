@@ -28,7 +28,9 @@ POLL_SECONDS=${PR_CHECK_POLL_SECONDS:-60}
 # Below the workflow's timeout-minutes, so the check fails with a message rather than a kill.
 MINUTES=40
 # Xcode Cloud posts a pending status within a minute of the PR event; none by then means no run.
-START_MINUTES=10
+START_MINUTES=${PR_CHECK_START_MINUTES:-10}
+# How many commits back, along first parents, to look for a run that failed.
+EARLIER_COMMITS=5
 
 usage() {
     sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
@@ -111,6 +113,25 @@ xcode_cloud_actions() {
         '.check_runs[] | select(.app.slug == "xcode-cloud") | "\(.name): \(.output.title // .conclusion)"'
 }
 
+# A sentence naming the newest earlier commit Xcode Cloud ran on, when that run failed: a run
+# that never started on a merge from main or an empty commit hides it, since GitHub lists only
+# the newest commit's checks. Nothing when no run is found, it passed, or a request fails.
+earlier_failure() {
+    local sha=$1 line state description url
+    for _ in $(seq "$EARLIER_COMMITS"); do
+        sha=$(gh api "repos/$(repo)/commits/$sha" --jq '.parents[0].sha // empty') || return 0
+        [ -n "$sha" ] || return 0
+        line=$(xcode_cloud_status "$sha") || return 0
+        [ -n "$line" ] || continue
+        IFS=$'\x1f' read -r state description url <<< "$line"
+        case "$state" in
+            failure | error) echo " Xcode Cloud's last run on this branch, on ${sha:0:8}, failed: \
+read it before starting another ($url)." ;;
+        esac
+        return 0
+    done
+}
+
 wait_for() {
     local sha=$1 minutes=${2:-$MINUTES} state="" description="" url="" line
     local deadline=$((SECONDS + minutes * 60)) start_deadline=$((SECONDS + START_MINUTES * 60))
@@ -124,7 +145,8 @@ wait_for() {
         elif [ -z "$state" ] && [ "$SECONDS" -ge "$start_deadline" ]; then
             fail "Xcode Cloud has not started on $sha after $START_MINUTES min. Either GitHub's \
 event never reached it (push an empty commit, as /pr says), or the PR changed only paths Xcode \
-Cloud's start condition skips but .github/no-code-paths does not list (docs/pr-check.md)."
+Cloud's start condition skips but .github/no-code-paths does not list (docs/pr-check.md).\
+$(earlier_failure "$sha")"
         fi
         [ "$SECONDS" -lt "$deadline" ] || fail "Xcode Cloud has not finished on $sha after \
 $minutes min: $url"
