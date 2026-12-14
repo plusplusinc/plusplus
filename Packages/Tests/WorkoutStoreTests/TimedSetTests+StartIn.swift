@@ -13,7 +13,7 @@ extension TimedSetTests {
         #expect(live.countStage(at: Self.at(lead)) == nil, "Over, the set stands")
         let after = try Self.logged(live, at: lead + 1)
         let first = after.workoutSession.sets.first
-        #expect(first?.target == first?.plannedTarget)
+        #expect(first?.numbers == first?.plannedNumbers)
         #expect(after.workoutSession.count == nil)
         #expect(Self.landed(after, at: lead + 2).workoutSession.count == nil)
     }

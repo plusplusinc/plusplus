@@ -276,7 +276,6 @@ struct AppSessionTests {
         await session.writesLanded()
         let stored = try #require(try await relaunch().launch(weightUnit: .pounds).workoutSession)
         #expect(stored.sets.map(\.planned) == [set])
-        #expect(stored.sets.first?.target == row.plan.target)
-        #expect(stored.sets.first?.weight == row.shownWeight)
+        #expect(stored.sets.first?.numbers == row.plannedNumbers)
     }
 }

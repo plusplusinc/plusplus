@@ -62,7 +62,7 @@ extension SituationWalkTests.Walk {
         guard var one, var other else { return one == nil && other == nil }
         let sameSets = one.sets.count == other.sets.count
             && zip(one.sets, other.sets).allSatisfy { first, second in
-                first.planned == second.planned && first.target == second.target
+                first.planned == second.planned && first.numbers == second.numbers
                     && first.loggedAt == second.loggedAt
                     && first.clockWhenLogged == second.clockWhenLogged
                     && first.timeAdded == second.timeAdded

@@ -9,17 +9,17 @@ public struct LoggedRound: Equatable, Sendable {
     /// The set the round counts as: its lesser side, fewer reps or the shorter time, since "per
     /// side" claims both sides did it; a round with one side logged counts as that side.
     public var counted: LoggedSet {
-        sides.min { $0.target.amount < $1.target.amount } ?? sides[0]
+        sides.min { $0.numbers.target.amount < $1.numbers.target.amount } ?? sides[0]
     }
 
     /// The round's top set.
     public var topSet: TopSet {
-        TopSet(target: counted.target, weight: counted.weight)
+        TopSet(counted.numbers)
     }
 
     /// Whether a side was done short of its plan: fewer reps, or a count stopped before its time.
     public var isShort: Bool {
-        sides.contains { $0.target.amount < $0.plannedLength }
+        sides.contains { $0.numbers.target.amount < $0.plannedLength }
     }
 }
 
@@ -92,7 +92,8 @@ private struct PlannedRound: Hashable {
 extension LoggedSet {
     /// The reps or seconds planned, a timed set's +15 s taps included.
     var plannedLength: Int {
-        plannedTarget.amount + (plannedTarget.isTime ? timeAdded : 0)
+        let planned = plannedNumbers.target
+        return planned.amount + (planned.isTime ? timeAdded : 0)
     }
 }
 

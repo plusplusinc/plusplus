@@ -110,13 +110,13 @@ extension StoreUpgradeTests {
         #expect(running.sets.map(\.restSkippedAt) == [nil, nil])
         #expect(running.sets.map(\.restAdjustment) == [-56, 15])
         #expect(running.sets.map(\.clockWhenLogged) == [2, 9])
-        #expect(running.sets.map(\.target) == [.reps(10), .reps(10)])
+        #expect(running.sets.map(\.numbers.target) == [.reps(10), .reps(10)])
         #expect(finished.count == 1)
         #expect(finished.first?.endedAt == Date(timeIntervalSinceReferenceDate: 1066))
         #expect(finished.first?.sets.map(\.restSkippedAt) == [nil, nil, nil, nil])
         #expect(finished.first?.sets.map(\.restAdjustment) == [-50, -52, -24, 0])
         #expect(finished.first?.sets.map(\.clockWhenLogged) == [7, 20, 45, 55])
-        #expect(finished.first?.sets.map(\.target) == [
+        #expect(finished.first?.sets.map(\.numbers.target) == [
             .reps(10), .reps(10), .time(seconds: 12), .time(seconds: 12),
         ])
     }

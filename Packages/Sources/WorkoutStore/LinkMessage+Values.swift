@@ -166,10 +166,10 @@ public struct WireLogged: Codable, Equatable, Sendable {
         set = WireSet(logged.planned)
         exerciseID = logged.exerciseID
         exerciseName = logged.exerciseName
-        target = WireTarget(logged.target)
-        weight = logged.weight.map(WireWeight.init)
-        plannedTarget = WireTarget(logged.plannedTarget)
-        plannedWeight = logged.plannedWeight.map(WireWeight.init)
+        target = WireTarget(logged.numbers.target)
+        weight = logged.numbers.weight.map(WireWeight.init)
+        plannedTarget = WireTarget(logged.plannedNumbers.target)
+        plannedWeight = logged.plannedNumbers.weight.map(WireWeight.init)
         loggedAt = logged.loggedAt
         clockWhenLogged = logged.clockWhenLogged
         restAdjustment = logged.restAdjustment
@@ -186,10 +186,8 @@ public struct WireLogged: Codable, Equatable, Sendable {
             exerciseName: exerciseName,
             round: planned.round,
             side: planned.side,
-            target: target.target,
-            weight: weight?.weight,
-            plannedTarget: plannedTarget.target,
-            plannedWeight: plannedWeight?.weight,
+            numbers: SetNumbers(target: target.target, weight: weight?.weight),
+            plannedNumbers: SetNumbers(target: plannedTarget.target, weight: plannedWeight?.weight),
             loggedAt: loggedAt,
         )
         logged.clockWhenLogged = clockWhenLogged

@@ -152,8 +152,8 @@ extension LiveWorkout {
     /// The count `set` stopped at as it was logged: nil for a set not logged, or not timed.
     public func loggedCount(of set: PlannedSet) -> LoggedCount? {
         guard let logged = workoutSession.sets.last(where: { $0.planned == set }),
-              case let .time(done) = logged.target,
-              case let .time(planned) = logged.plannedTarget
+              case let .time(done) = logged.numbers.target,
+              case let .time(planned) = logged.plannedNumbers.target
         else { return nil }
         return LoggedCount(length: planned + logged.timeAdded, done: done)
     }
@@ -273,7 +273,7 @@ extension LiveWorkout {
         guard logged.sets.count > workoutSession.sets.count else { return workoutSession }
         if let timed {
             let last = logged.sets.count - 1
-            logged.sets[last].target = .time(seconds: timed.done(atClock: clock))
+            logged.sets[last].numbers.target = .time(seconds: timed.done(atClock: clock))
             logged.sets[last].timeAdded = timed.added
             if let endClock {
                 logged.sets[last].clockWhenLogged = endClock

@@ -185,10 +185,8 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
             exerciseName: row.exercise.name,
             round: planned.round,
             side: planned.side,
-            target: row.plan.target,
-            weight: row.shownWeight,
-            plannedTarget: row.plan.target,
-            plannedWeight: row.shownWeight,
+            numbers: row.plannedNumbers,
+            plannedNumbers: row.plannedNumbers,
             loggedAt: now,
         ))
         logged.sets[logged.sets.count - 1].clockWhenLogged = logged.tick(before: now)

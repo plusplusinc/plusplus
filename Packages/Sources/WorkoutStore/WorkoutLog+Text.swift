@@ -10,8 +10,8 @@ extension TopSet {
     /// "10 × 50 lb", "10 × 25 lb/side" on a pair, "10" with no weight, "0:45", "0:45 × 20 lb".
     public func figure(load: Load?, locale: Locale = .current) -> String {
         Self.figure(
-            amount: target.figureText(locale: locale),
-            weight: weight,
+            amount: numbers.target.figureText(locale: locale),
+            weight: numbers.weight,
             load: load,
             locale: locale,
         )
@@ -19,8 +19,8 @@ extension TopSet {
 
     /// "10 reps at 50 pounds", "10 reps at 25 pounds per side", "45 seconds".
     public func spokenFigure(load: Load?, locale: Locale = .current) -> String {
-        let amount = target.spokenText(locale: locale)
-        guard let weight else { return amount }
+        let amount = numbers.target.spokenText(locale: locale)
+        guard let weight = numbers.weight else { return amount }
         let perSide = load == .pair ? " per side" : ""
         return "\(amount) at \(weight.spokenText(locale: locale))\(perSide)"
     }
@@ -35,22 +35,28 @@ extension TopSet {
 extension LoggedRound {
     /// As its top set reads, but with sides that differ, both, left then right: "0:48/1:00".
     public func figure(load: Load?, locale: Locale = .current) -> String {
-        let amounts = sides.map(\.target.amount)
+        let amounts = sides.map(\.numbers.target.amount)
         guard sides.count > 1, Set(amounts).count > 1 else {
             return topSet.figure(load: load, locale: locale)
         }
-        let amount = ordered.map { $0.target.figureText(locale: locale) }.joined(separator: "/")
-        return TopSet.figure(amount: amount, weight: counted.weight, load: load, locale: locale)
+        let amount = ordered.map { $0.numbers.target.figureText(locale: locale) }
+            .joined(separator: "/")
+        return TopSet.figure(
+            amount: amount,
+            weight: counted.numbers.weight,
+            load: load,
+            locale: locale,
+        )
     }
 
     /// "left 48 seconds, right 1 minute" where the sides differ, else as its top set reads.
     public func spokenFigure(load: Load?, locale: Locale = .current) -> String {
-        let amounts = sides.map(\.target.amount)
+        let amounts = sides.map(\.numbers.target.amount)
         guard sides.count > 1, Set(amounts).count > 1 else {
             return topSet.spokenFigure(load: load, locale: locale)
         }
         return ordered
-            .map { "\($0.side?.rawValue ?? "") \($0.target.spokenText(locale: locale))" }
+            .map { "\($0.side?.rawValue ?? "") \($0.numbers.target.spokenText(locale: locale))" }
             .joined(separator: ", ")
     }
 
@@ -131,7 +137,7 @@ extension LoggedExercise {
         var parts: [String] = isPerSide ? ["Per side."] : []
         for (index, round) in rounds.enumerated() where round.isShort {
             let planned = round.sides.map(\.plannedLength).max() ?? 0
-            let target = round.counted.plannedTarget
+            let target = round.counted.plannedNumbers.target
             let length = target.isTime
                 ? SetTarget.clock(planned, locale: locale)
                 : planned.localized(locale)

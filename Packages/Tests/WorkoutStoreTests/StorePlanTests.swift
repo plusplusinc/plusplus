@@ -62,7 +62,7 @@ struct StorePlanTests {
         ).logging(next, of: row, at: Date(timeIntervalSinceReferenceDate: 20))
         try await relaunch().save(workoutSession)
         let launched = try #require(try await relaunch().launch(weightUnit: .pounds).workoutSession)
-        #expect(launched.sets.first?.weight == Weight(27.5, .pounds))
+        #expect(launched.sets.first?.numbers.weight == Weight(27.5, .pounds))
     }
 
     @Test("Rest round-trips: automatic, set by hand, and a hand rest kept while automatic")

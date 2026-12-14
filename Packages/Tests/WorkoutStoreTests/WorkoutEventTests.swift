@@ -29,7 +29,7 @@ struct WorkoutEventTests {
         live = try #require(live.handling(.timePassed, at: late))
         let logged = try #require(live.workoutSession.sets.last)
         #expect(live.workoutSession.sets.count == 1)
-        #expect(logged.target == .time(seconds: 20))
+        #expect(logged.numbers.target == .time(seconds: 20))
         #expect(logged.clockWhenLogged == first.endClock)
         let next = try #require(live.setCount)
         #expect(next.set == live.currentSet)
