@@ -83,6 +83,26 @@ extension WorkoutScreen {
             .accessibilityIdentifier("workout.exercise")
     }
 
+    /// While the list crossfades into or out of a rest between two sets, the current exercise's
+    /// caption line as it is now, which both copies of the list draw, so the line changes in
+    /// place rather than crossfading two words over each other (`CaptionInPlace`). Only within
+    /// one exercise: both copies have it current.
+    func captionInPlace(
+        in shown: LiveWorkout?,
+        current currentID: WorkoutExercise.ID?,
+        rows: [WorkoutExercise.ID: RowParts],
+    ) -> CaptionInPlace? {
+        guard isCrossfading, phase.drawnRest?.isWithinExercise == true,
+              let set = shown?.currentSet,
+              let item = workout.exercises.first(where: { $0.id == currentID })
+        else { return nil }
+        let parts = rows[item.id]
+        return CaptionInPlace(
+            focus: focus(of: item, on: set, after: parts?.after),
+            setRest: parts?.restBetween,
+        )
+    }
+
     /// Each row's bars, rests, and state in the workout, for the rows' closure to hold as values.
     /// Worked out in the closure, the rests read the stored workout live but the phase as the
     /// closure was made: a row redrawn on its own as a log was stored read the set in the workout
