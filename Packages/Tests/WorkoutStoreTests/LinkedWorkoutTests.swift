@@ -132,6 +132,10 @@ struct LinkedWorkoutTests {
                 target: .time(seconds: 40),
                 weight: nil,
             ))),
+            LinkAction(seq: 5, at: now, action: .change(set, to: SetNumbers(
+                target: .reps(9),
+                weight: Weight(22.5, .pounds),
+            ))),
         ]))
         #expect(try LinkMessage.decoded(from: actions.encoded()) == actions)
     }

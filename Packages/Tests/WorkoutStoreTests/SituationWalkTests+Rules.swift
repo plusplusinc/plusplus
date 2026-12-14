@@ -98,7 +98,7 @@ extension SituationWalkTests.Walk {
         guard before != .notStarted else { return [.notStarted] }
         switch event {
         case .start, .did(.skipRest), .did(.extendRest), .did(.extendCount), .did(.pause),
-             .did(.resume):
+             .did(.resume), .did(.change):
             return [before]
         case .arrived, .startLanded:
             return before == .comingUp ? [.countingIn, .doing] : [before]

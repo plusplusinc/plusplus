@@ -1,8 +1,8 @@
 import Foundation
 
 /// A set as a workout did it: the numbers it was done at, beside the ones planned for it. The
-/// two start equal; apart from the start, so fixing a logged set later changes only what was
-/// done.
+/// two are equal unless it was logged at numbers of its own (`WorkoutAction.log`'s `done`) or
+/// changed since (`WorkoutAction.change`); kept apart so a change touches only what was done.
 public struct LoggedSet: Identifiable, Equatable, Sendable {
     public let id: UUID
     /// The workout row it was a set of.

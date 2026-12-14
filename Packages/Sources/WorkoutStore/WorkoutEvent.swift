@@ -26,7 +26,8 @@ import Foundation
 /// - Any in progress: `did(.log)` logs any set not yet logged, in any situation; "Start in"
 ///   taking no log is the key's (`WorkoutPhase.takesLog`), not this rule's. `did(.beginCount)`
 ///   adopts a count for the current set when none earlier is held. `did(.pause)` and
-///   `did(.resume)` keep the situation. `edited` drops only a count whose set's measure flipped;
+///   `did(.resume)` keep the situation, as `did(.change)` does, changing a logged set's
+///   numbers. `edited` drops only a count whose set's measure flipped;
 ///   the count due after it is begun by the screen. `did(.finish)` and `did(.discard)` lead to
 ///   `notStarted`; `start` changes nothing.
 ///

@@ -175,6 +175,16 @@ extension SituationWalkTests {
             }
         }
 
+        /// `numbers` with a rep, or five seconds, more.
+        static func more(_ numbers: SetNumbers) -> SetNumbers {
+            var more = numbers
+            more.target = switch numbers.target {
+            case let .reps(reps): .reps(reps + 1)
+            case let .time(seconds): .time(seconds: seconds + 5)
+            }
+            return more
+        }
+
         static func key(of live: LiveWorkout, _ kind: Kind, edited: Bool) -> Key {
             Key(
                 kind: kind,
@@ -186,8 +196,9 @@ extension SituationWalkTests {
             )
         }
 
-        /// The 17 events: Start, the arrivals, time passing, every tap, and, once on a path,
-        /// three edits. Each with the extend it is, if one.
+        /// The 19 events: Start, the arrivals, time passing, every tap, a log at numbers of its
+        /// own and a change to a logged set's among them, and, once on a path, three edits.
+        /// Each with the extend it is, if one.
         func events(for state: State, at now: Date) -> [(WorkoutEvent, WorkoutAction?)] {
             let live = state.live
             var actions: [WorkoutAction] = [
@@ -195,6 +206,9 @@ extension SituationWalkTests {
             ]
             if let current = live.currentSet {
                 actions.append(.log(current))
+                if let row = live.currentExercise {
+                    actions.append(.log(current, done: Self.more(row.plannedNumbers)))
+                }
                 let after = live.workout.nextSet(notIn: Set(live.workoutSession.sets.map(\.planned))
                     .union([current]))
                 if let after {
@@ -205,6 +219,7 @@ extension SituationWalkTests {
             }
             if let logged = live.workoutSession.sets.first {
                 actions.append(.log(logged.planned))
+                actions.append(.change(logged.planned, to: Self.more(logged.numbers)))
             }
             var events: [(WorkoutEvent, WorkoutAction?)] = [
                 (.start(live.workout.id), nil), (.arrived, nil), (.startLanded, nil),

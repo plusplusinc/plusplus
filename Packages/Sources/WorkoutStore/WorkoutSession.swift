@@ -201,6 +201,19 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
         return logged
     }
 
+    /// With logged `set` done at `numbers`, and nothing else changed: its id, place, plan's
+    /// numbers, and times stay, so the rest after it does not move. Unchanged once finished,
+    /// for a set not logged, or for numbers that do not fit its plan (`SetNumbers.fits(_:)`).
+    public func changing(_ set: PlannedSet, to numbers: SetNumbers) -> Self {
+        guard isInProgress,
+              let index = sets.firstIndex(where: { $0.planned == set }),
+              numbers.fits(sets[index].plannedNumbers)
+        else { return self }
+        var changed = self
+        changed.sets[index].numbers = numbers
+        return changed
+    }
+
     /// Finished at `now`, a pause in progress counting as paused, with no count kept. A set
     /// counting is logged first by `LiveWorkout.finishing(at:)`, which knows its row, and is the
     /// one way to finish from outside the package; here it is dropped. Unchanged if already

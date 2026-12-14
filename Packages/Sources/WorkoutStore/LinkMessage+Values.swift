@@ -247,7 +247,7 @@ public struct WireAction: Codable, Equatable, Sendable {
     var set: WireSet?
     var seconds: Int?
     var count: WireCount?
-    /// A set's numbers: a log's own, when it has them.
+    /// A set's numbers: a log's own, when it has them, and a change's.
     var target: WireTarget?
     var weight: WireWeight?
 
@@ -256,6 +256,9 @@ public struct WireAction: Codable, Equatable, Sendable {
         case let .log(set, done): kind = "log"
             self.set = WireSet(set)
             numbers = done
+        case let .change(set, to): kind = "change"
+            self.set = WireSet(set)
+            numbers = to
         case .skipRest: kind = "skipRest"
         case let .extendRest(seconds): kind = "extendRest"
             self.seconds = seconds
@@ -274,6 +277,12 @@ public struct WireAction: Codable, Equatable, Sendable {
     public var action: WorkoutAction? {
         switch kind {
         case "log": set.map { .log($0.planned, done: numbers) }
+        case "change":
+            if let set, let numbers {
+                .change(set.planned, to: numbers)
+            } else {
+                nil
+            }
         case "skipRest": .skipRest
         case "extendRest": seconds.map { .extendRest(by: $0) }
         case "extendCount": seconds.map { .extendCount(by: $0) }
