@@ -48,8 +48,9 @@ enum StoreSchemaV21: VersionedSchema {
         /// The id of the workout Apple Health saved for it. Read, never written by a save;
         /// `Store.markInHealth` writes it.
         var healthWorkoutID: UUID?
-        // `WorkoutSession.ownNumbers`: none unless the row, the round, and reps or a time are
-        // set. Reps and seconds are apart, as on a row, so a number never changes meaning.
+        // `WorkoutSession.ownNumbers`: none unless the row, the round, and reps, a time, or a
+        // weight are set; each value nil where the set follows its plan's. Reps and seconds
+        // are apart, as on a row, so a number never changes meaning.
         var ownRowID: UUID?
         var ownRound: Int?
         /// `Side`'s raw value; an unknown one reads as nil.

@@ -26,11 +26,13 @@ extension StoredWorkoutSession {
         update(\.ownRowID, to: own?.set.row)
         update(\.ownRound, to: own?.set.round)
         update(\.ownSide, to: own?.set.side?.rawValue)
-        let ownFields = own.map { StoredLoggedSet.fields($0.numbers) }
-        update(\.ownReps, to: ownFields?.reps)
-        update(\.ownSeconds, to: ownFields?.seconds)
-        update(\.ownWeight, to: ownFields?.weight)
-        update(\.ownWeightUnit, to: ownFields?.unit)
+        // Each value apart, nil where the set follows its plan's.
+        let ownTarget = own?.target
+            .map { StoredLoggedSet.fields(SetNumbers(target: $0, weight: nil)) }
+        update(\.ownReps, to: ownTarget?.reps)
+        update(\.ownSeconds, to: ownTarget?.seconds)
+        update(\.ownWeight, to: own?.weight?.amount)
+        update(\.ownWeightUnit, to: own?.weight?.unit.rawValue)
         // A stored pause list or type it couldn't read, as from a newer version, read as none
         // and is left as it is, as `healthWorkoutID` is, unless the workout now has its own.
         if !workoutSession.pauses.isEmpty || pauses != nil {
@@ -73,20 +75,22 @@ extension StoredWorkoutSession {
         return SetCount(set: set, startClock: countStartClock, added: countAdded)
     }
 
-    /// The set's own numbers, when their row, round, and reps or a time are stored; a weight in
-    /// an unknown unit reads as none of the numbers.
+    /// The set's own numbers, when their row, round, and reps, a time, or a weight are stored;
+    /// a weight in an unknown unit reads as none of the numbers.
     private var ownNumbers: SetOwnNumbers? {
-        guard let ownRowID, let ownRound,
-              let target = StoredLoggedSet.storedTarget(ownReps, ownSeconds)
-        else { return nil }
+        guard let ownRowID, let ownRound else { return nil }
         let weight = StoredLoggedSet.storedWeight(ownWeight, ownWeightUnit)
         guard (weight == nil) == (ownWeight == nil) else { return nil }
-        let set = PlannedSet(
-            row: ownRowID,
-            round: ownRound,
-            side: ownSide.flatMap(Side.init(rawValue:)),
+        let own = SetOwnNumbers(
+            set: PlannedSet(
+                row: ownRowID,
+                round: ownRound,
+                side: ownSide.flatMap(Side.init(rawValue:)),
+            ),
+            target: StoredLoggedSet.storedTarget(ownReps, ownSeconds),
+            weight: weight,
         )
-        return SetOwnNumbers(set: set, numbers: SetNumbers(target: target, weight: weight))
+        return own.isEmpty ? nil : own
     }
 
     /// The workout session, its sets in the order logged; a set it can't read is left out.

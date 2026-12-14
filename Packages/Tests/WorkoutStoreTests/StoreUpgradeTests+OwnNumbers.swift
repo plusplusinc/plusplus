@@ -104,7 +104,8 @@ extension StoreUpgradeTests {
         var held = session
         held.ownNumbers = SetOwnNumbers(
             set: PlannedSet(row: ids.rowID, round: 3, side: nil),
-            numbers: SetNumbers(target: .reps(7), weight: Weight(35, .pounds)),
+            target: .reps(7),
+            weight: Weight(35, .pounds),
         )
         try await store.save(held)
         let reopened = try await Self.current(at: url).launch(weightUnit: .pounds)

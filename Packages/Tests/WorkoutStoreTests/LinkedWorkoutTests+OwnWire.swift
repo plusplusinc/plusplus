@@ -22,7 +22,11 @@ extension LinkedWorkoutTests {
             return
         }
         let session = held.session.session
-        #expect(session.ownNumbers == SetOwnNumbers(set: second, numbers: own))
+        #expect(session.ownNumbers == SetOwnNumbers(
+            set: second,
+            target: own.target,
+            weight: own.weight,
+        ))
         // A session made from the one read sends the same: nothing of `own` is lost in between.
         #expect(WireSession(session) == held.session)
 

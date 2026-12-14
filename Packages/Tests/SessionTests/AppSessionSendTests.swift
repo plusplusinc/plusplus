@@ -159,7 +159,7 @@ struct AppSessionSendTests {
         let set = PlannedSet(row: row.id, round: 1, side: nil)
         var eight = row.plannedNumbers
         eight.target = .reps(8)
-        let own = SetOwnNumbers(set: set, numbers: eight)
+        let own = SetOwnNumbers(set: set, target: .reps(8))
 
         session.openRowSheet(RowSheet(id: row.id, set: SetOpening(set: set, part: .target)))
         #expect(session.rowSheet?.set?.set == set)

@@ -104,7 +104,39 @@ extension SetNumbersTests {
         ))
     }
 
-    @Test("An edit keeps a set's own numbers unless their set is gone or they stop fitting")
+    @Test("A set holds as its own only the value changed: the other follows the plan's edits")
+    func ownValueAlone() throws {
+        let live = try Self.bench()
+        let first = Self.set(live, round: 1)
+        func raised(_ held: LiveWorkout, _ change: (inout WorkoutExercise) -> Void) throws
+            -> SetNumbers?
+        {
+            var workout = held.workout
+            change(&workout.exercises[0])
+            return try #require(held.handling(.edited(workout), at: Self.at(6))).numbers(of: first)
+        }
+        // Reps stepped to 7: a plan raised to 12 × 40 leaves it 7 × 40.
+        let reps = try #require(live.handling(
+            .did(.change(first, to: SetNumbers(target: .reps(7), weight: Weight(35, .pounds)))),
+            at: Self.at(5),
+        ))
+        #expect(reps.workoutSession.ownNumbers == SetOwnNumbers(set: first, target: .reps(7)))
+        #expect(try raised(reps) {
+            $0.plan.target = .reps(12)
+            $0.plan.weight = Weight(40, .pounds)
+        } == SetNumbers(target: .reps(7), weight: Weight(40, .pounds)))
+        // Weight stepped to 45: the same plan leaves it 12 × 45.
+        let weight = try #require(live.handling(
+            .did(.change(first, to: SetNumbers(target: .reps(10), weight: Weight(45, .pounds)))),
+            at: Self.at(5),
+        ))
+        #expect(try raised(weight) {
+            $0.plan.target = .reps(12)
+            $0.plan.weight = Weight(40, .pounds)
+        } == SetNumbers(target: .reps(12), weight: Weight(45, .pounds)))
+    }
+
+    @Test("An edit keeps each of a set's own values unless their set is gone or it stops fitting")
     func ownNumbersThroughEdits() throws {
         let live = try Self.bench()
         let first = Self.set(live, round: 1)
@@ -120,7 +152,7 @@ extension SetNumbersTests {
         }
         #expect(try edited { $0.plan.target = .reps(12) } == held.workoutSession.ownNumbers)
         #expect(try edited { $0.plan.target = .time(seconds: 30) } == nil)
-        #expect(try edited { $0.plan.weight = nil } == nil)
+        #expect(try edited { $0.plan.weight = nil } == SetOwnNumbers(set: first, target: .reps(8)))
         var removed = held.workout
         removed.exercises.removeAll()
         let gone = held.handling(.edited(removed), at: Self.at(6))

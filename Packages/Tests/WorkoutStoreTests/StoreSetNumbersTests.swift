@@ -65,12 +65,18 @@ struct StoreSetNumbersTests {
         let launch = try await relaunch().launch(weightUnit: .pounds)
         #expect(launch.workoutSession?.ownNumbers == SetOwnNumbers(
             set: set,
-            numbers: Self.eightAt30,
+            target: Self.eightAt30.target,
+            weight: Self.eightAt30.weight,
         ))
 
         let context = ModelContext(container)
         let stored = try #require(try context.fetch(FetchDescriptor<StoredWorkoutSession>()).first)
-        for unreadable in [{ stored.ownWeightUnit = "stone" }, { stored.ownReps = nil }] {
+        // A weight alone, the reps following the plan's, reopens as itself.
+        stored.ownReps = nil
+        try context.save()
+        let weightAlone = try await relaunch().launch(weightUnit: .pounds).workoutSession
+        #expect(weightAlone?.ownNumbers == SetOwnNumbers(set: set, weight: Self.eightAt30.weight))
+        for unreadable in [{ stored.ownWeightUnit = "stone" }, { stored.ownRound = nil }] {
             unreadable()
             try context.save()
             let reopened = try await relaunch().launch(weightUnit: .pounds).workoutSession

@@ -15,7 +15,7 @@ extension LinkBothEndsTests {
         own.target = .reps(3)
 
         session.change(first, to: own, at: .now)
-        #expect(session.workoutSession?.ownNumbers == SetOwnNumbers(set: first, numbers: own))
+        #expect(session.workoutSession?.ownNumbers == SetOwnNumbers(set: first, target: .reps(3)))
         #expect(await eventually { watch.live?.numbers(of: first) == own })
 
         watch.tap(.log(first))

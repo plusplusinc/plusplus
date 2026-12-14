@@ -90,9 +90,11 @@ public struct LiveWorkout: Equatable, Sendable {
         while let last = hidden.workoutSession.sets.last, unshown.contains(last.planned) {
             hidden.workoutSession.sets.removeLast()
             // As a change would hold them: only where they differ from the plan.
-            hidden.workoutSession.ownNumbers = last.differsFromPlan
-                ? SetOwnNumbers(set: last.planned, numbers: last.numbers)
-                : nil
+            hidden.workoutSession.ownNumbers = SetOwnNumbers(
+                set: last.planned,
+                numbers: last.numbers,
+                over: last.plannedNumbers,
+            )
         }
         return hidden
     }

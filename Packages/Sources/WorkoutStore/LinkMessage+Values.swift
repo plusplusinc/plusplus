@@ -253,20 +253,23 @@ public struct WireSession: Codable, Equatable, Sendable {
     }
 }
 
-/// A set's own numbers, as the current set holds them.
+/// A set's own numbers, as the current set holds them: each value left out where the set
+/// follows its plan's.
 public struct WireOwn: Codable, Equatable, Sendable {
     var set: WireSet
-    var target: WireTarget
+    var target: WireTarget?
     var weight: WireWeight?
 
     init(_ own: SetOwnNumbers) {
         set = WireSet(own.set)
-        target = WireTarget(own.numbers.target)
-        weight = own.numbers.weight.map(WireWeight.init)
+        target = own.target.map(WireTarget.init)
+        weight = own.weight.map(WireWeight.init)
     }
 
-    var own: SetOwnNumbers {
-        SetOwnNumbers(set: set.planned, numbers: SetNumbers(target, weight))
+    /// Nil where neither value is sent.
+    var own: SetOwnNumbers? {
+        let own = SetOwnNumbers(set: set.planned, target: target?.target, weight: weight?.weight)
+        return own.isEmpty ? nil : own
     }
 }
 
