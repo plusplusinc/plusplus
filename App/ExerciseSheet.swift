@@ -68,25 +68,8 @@ struct ExerciseSheet<Customize: View>: View {
                                 .padding(.bottom, Spacing.sm)
                         }
                         ForEach(parts, id: \.self) { part in
-                            let auto = isAuto(part)
-                            ValueRow(
-                                label: label(of: part),
-                                note: note(on: part),
-                                value: value(of: part),
-                                number: number(of: part),
-                                tag: auto == nil ? nil : "Auto",
-                                showsTag: auto?.wrappedValue == true,
-                                spokenValue: spokenValue(of: part),
-                                isOpen: open == part,
-                                canDecrease: canStep(part, by: .down),
-                                canIncrease: canStep(part, by: .up),
-                                onToggle: { toggle(part, scroller) },
-                                onStep: { step(part, by: StepDirection($0)) },
-                                ruler: ruler(for: part)?.onMotionChange(onRulerMotion),
-                                accessory: auto.map(autoSwitch),
-                                footer: auto.map { restFooter(isAuto: $0.wrappedValue, of: part) },
-                            )
-                            .id(part)
+                            row(part) { toggle(part, scroller) }
+                                .id(part)
                         }
                     }
                     .padding(.horizontal, Spacing.md)
@@ -145,85 +128,63 @@ struct ExerciseSheet<Customize: View>: View {
         }
     }
 
-    /// The weight, a timed set's time, or a rest, dragged on a ruler in its open row.
-    private func ruler(for part: SheetPart) -> ValueRuler? {
-        switch part {
-        case .plan(.weight):
-            guard let amount = item.plan.weight?.amount,
-                  let range = item.weightRange
-            else { return nil }
-            let locale = locale
-            return ValueRuler(
-                value: amount,
-                range: range,
-                label: { $0.formatted(.number.precision(.fractionLength(0 ... 1)).locale(locale)) },
-                onChange: { item.setWeight($0) },
-            )
-        case .plan(.target):
-            guard case let .time(seconds) = item.plan.target else { return nil }
-            return timeRuler(seconds, range: WorkoutExercise.timeRange) { item.setTime($0) }
-        case .plan(.rest):
-            return timeRuler(item.rest, range: WorkoutExercise.restRange) { item.setRest($0) }
-        case .restAfterRound:
-            return rounds.map { rounds in
-                timeRuler(Int(rounds.seconds()), range: WorkoutExercise.restRange, set: rounds.set)
-            }
-        case .plan(.sets):
-            return nil
-        }
-    }
-
-    /// Room for a "10:00" label each 30 s, six 5 s ticks apart, with a gap between labels.
-    private static var timeSpacing: CGFloat {
-        10
-    }
-
-    /// A ruler in seconds, a timed set's or a rest's: a tick each 5 s, so a drag can rest on any
-    /// 5 s (a rest's − / + still go to its 15 s marks), taller each 15 s, labeled each 30 s in
-    /// minutes and seconds as the open row reads.
-    private func timeRuler(
-        _ seconds: Int,
-        range: ClosedRange<Int>,
-        set: @escaping (Int) -> Void,
-    ) -> ValueRuler {
-        let locale = locale
-        return ValueRuler(
-            value: Double(seconds),
-            range: Double(range.lowerBound) ... Double(range.upperBound),
-            tick: Double(WorkoutExercise.timeStep),
-            medium: 15,
-            major: 30,
-            spacing: Self.timeSpacing,
-            label: { WorkoutExercise.rulerTime(Int($0), locale: locale) },
-            onChange: { set(Int($0.rounded())) },
-        )
-    }
-
     /// In a superset, sets are rounds, shared with its partners.
     private func isRounds(_ part: SheetPart) -> Bool {
         part == .plan(.sets) && partners != nil
     }
 
-    private func label(of part: SheetPart) -> String {
+    /// A part's row: the plan's through `PlanValueRow`, a superset's rest after each round its
+    /// own, stepped through the workout.
+    @ViewBuilder
+    private func row(_ part: SheetPart, onToggle: @escaping () -> Void) -> some View {
+        let auto = isAuto(part)
         switch part {
-        case .plan where isRounds(part): "Rounds"
-        case let .plan(plan): item.label(of: plan)
-        case .restAfterRound: "Rest"
-        }
-    }
-
-    /// While a ruler shows, its value keeps one shape, a weight one decimal and a time or rest
-    /// both its units ("0m 45s"), so its parts don't come and go as it turns. The shape
-    /// changes in the open's own transaction, so the value's numeric transition slides it in and
-    /// out with the row.
-    private func value(of part: SheetPart) -> String {
-        let dialed = open == part && ruler(for: part) != nil
-        switch part {
-        case let .plan(plan) where dialed: return item.dialedValue(of: plan, locale: locale)
-        case let .plan(plan): return item.value(of: plan, locale: locale)
-        case .restAfterRound where dialed:
-            return WorkoutExercise.dialedTime(Int(rounds?.seconds() ?? 0), locale: locale)
-        case .restAfterRound: return rounds?.value().text ?? ""
+        case let .plan(plan):
+            PlanValueRow(
+                item: $item,
+                part: plan,
+                // Rounds read as the bare count under their label, "Rounds, 3", not "3 sets".
+                label: isRounds(part) ? "Rounds" : nil,
+                note: note(on: part),
+                tag: auto == nil ? nil : "Auto",
+                showsTag: auto?.wrappedValue == true,
+                spokenValue: isRounds(part) ? item.value(of: plan, locale: locale) : nil,
+                isOpen: open == part,
+                onToggle: onToggle,
+                onRulerMotion: onRulerMotion,
+                accessory: auto.map(autoSwitch),
+                footer: auto.map { restFooter(isAuto: $0.wrappedValue, of: part) },
+            )
+        case .restAfterRound:
+            let isOpen = open == part
+            ValueRow(
+                label: "Rest",
+                note: note(on: part),
+                // While its ruler shows, both its units, as `PlanValueRow` says.
+                value: isOpen && rounds != nil
+                    ? WorkoutExercise.dialedTime(Int(number(of: part)), locale: locale)
+                    : rounds?.value().text ?? "",
+                number: number(of: part),
+                tag: auto == nil ? nil : "Auto",
+                showsTag: auto?.wrappedValue == true,
+                spokenValue: rounds?.value().spoken ?? "",
+                isOpen: isOpen,
+                canDecrease: rounds?.canStep(.down) ?? false,
+                canIncrease: rounds?.canStep(.up) ?? false,
+                onToggle: onToggle,
+                onStep: { rounds?.step(StepDirection($0)) },
+                ruler: rounds.map { rounds in
+                    ValueRuler.time(
+                        Int(rounds.seconds()),
+                        range: WorkoutExercise.restRange,
+                        locale: locale,
+                        set: rounds.set,
+                    )
+                    .onMotionChange(onRulerMotion)
+                },
+                accessory: auto.map(autoSwitch),
+                footer: auto.map { restFooter(isAuto: $0.wrappedValue, of: part) },
+            )
         }
     }
 
@@ -231,29 +192,6 @@ struct ExerciseSheet<Customize: View>: View {
         switch part {
         case let .plan(plan): item.amount(of: plan)
         case .restAfterRound: rounds?.seconds() ?? 0
-        }
-    }
-
-    /// Rounds read as the bare count under their label, "Rounds, 3", not "3 sets".
-    private func spokenValue(of part: SheetPart) -> String {
-        switch part {
-        case let .plan(plan) where isRounds(part): item.value(of: plan, locale: locale)
-        case let .plan(plan): item.spokenValue(of: plan, locale: locale)
-        case .restAfterRound: rounds?.value().spoken ?? ""
-        }
-    }
-
-    private func canStep(_ part: SheetPart, by direction: StepDirection) -> Bool {
-        switch part {
-        case let .plan(plan): item.canStep(plan, by: direction)
-        case .restAfterRound: rounds?.canStep(direction) ?? false
-        }
-    }
-
-    private func step(_ part: SheetPart, by direction: StepDirection) {
-        switch part {
-        case let .plan(plan): item.step(plan, by: direction)
-        case .restAfterRound: rounds?.step(direction)
         }
     }
 
@@ -353,12 +291,5 @@ extension ExerciseSheet {
         withTransaction(\.disablesAnimations, true) {
             isCustomizing = true
         }
-    }
-}
-
-extension StepDirection {
-    /// The way a `ValueRow`'s key steps a part: + up, − down.
-    fileprivate init(_ key: StepKey) {
-        self = key == .increase ? .up : .down
     }
 }

@@ -20,6 +20,8 @@ struct SetSheet: View {
     @State private var open: PlanPart?
     /// The row as a ruler's drag has it, until the drag lifts.
     @State private var dragged: WorkoutExercise?
+    /// A ruler is moving, under the finger or coasting.
+    @State private var isDragging = false
     /// The height that fits the content, once measured; the system's medium until then.
     @State private var detent = PresentationDetent.medium
     @State private var isFitted = false
@@ -104,52 +106,40 @@ struct SetSheet: View {
     }
 
     private func valueRow(_ part: PlanPart) -> some View {
-        let isOpen = open == part
-        let ruler = ruler(for: part)
-        return ValueRow(
-            label: shown.label(of: part),
-            value: isOpen && ruler != nil
-                ? shown.dialedValue(of: part, locale: locale)
-                : shown.value(of: part, locale: locale),
-            number: shown.amount(of: part),
-            spokenValue: shown.spokenValue(of: part, locale: locale),
-            isOpen: isOpen,
-            canDecrease: shown.canStep(part, by: .down),
-            canIncrease: shown.canStep(part, by: .up),
+        PlanValueRow(
+            item: held,
+            part: part,
+            isOpen: open == part,
             onToggle: {
                 withAnimation(.tapChange) {
                     open = open == part ? nil : part
                 }
             },
-            onStep: { key in item.step(part, by: key == .increase ? .up : .down) },
-            ruler: ruler,
-            accessory: EmptyView?.none,
-            footer: EmptyView?.none,
+            onRulerMotion: rulerMoved,
         )
     }
 
-    /// The weight's ruler, as the exercise sheet's; held in the sheet while dragged.
-    private func ruler(for part: PlanPart) -> ValueRuler? {
-        guard part == .weight, let amount = shown.plan.weight?.amount,
-              let range = shown.weightRange
-        else { return nil }
-        let locale = locale
-        return ValueRuler(
-            value: amount,
-            range: range,
-            label: { $0.formatted(.number.precision(.fractionLength(0 ... 1)).locale(locale)) },
-            onChange: { amount in
-                var changed = shown
-                changed.setWeight(amount)
+    /// The row as shown: a ruler's drag lands in the sheet until it lifts, a step goes out at
+    /// once.
+    private var held: Binding<WorkoutExercise> {
+        Binding {
+            shown
+        } set: { changed in
+            if isDragging {
                 dragged = changed
-            },
-        )
-        .onMotionChange { motion in
-            guard motion != .dragging, let dragged else { return }
-            item = dragged
-            if motion == .resting {
-                self.dragged = nil
+            } else {
+                item = changed
             }
+        }
+    }
+
+    /// A drag's value goes out at the lift and again as the ruler comes to rest.
+    private func rulerMoved(_ motion: RulerMotion) {
+        isDragging = motion != .resting
+        guard motion != .dragging, let dragged else { return }
+        item = dragged
+        if motion == .resting {
+            self.dragged = nil
         }
     }
 }
