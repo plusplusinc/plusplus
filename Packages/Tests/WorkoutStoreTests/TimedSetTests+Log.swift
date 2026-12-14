@@ -16,14 +16,36 @@ extension TimedSetTests {
         let finished = live.finishing(at: Self.at(28))
         #expect(finished.sets.count == 1)
         let set = try #require(finished.sets.first)
-        #expect(set.target == .time(seconds: 18))
+        #expect(set.numbers.target == .time(seconds: 18))
         #expect(finished.count == nil)
         #expect(finished.endedAt == Self.at(28))
         let early = try #require(Self.logged(live, at: 28).workoutSession.sets.first)
-        #expect(early.target == set.target)
+        #expect(early.numbers.target == set.numbers.target)
         #expect(early.timeAdded == set.timeAdded)
         #expect(early.loggedAt == set.loggedAt)
         #expect(early.clockWhenLogged == set.clockWhenLogged)
+    }
+
+    @Test(
+        "A timed set logged with its own numbers keeps the time its count ran and takes the weight",
+    )
+    func ownNumbersOnACount() throws {
+        var carry = try WorkoutExercise.builtIn("Farmer\u{2019}s carry") { $0.sets = 1 }
+        carry.plan.target = .time(seconds: 30)
+        carry.plan.weight = Weight(50, .pounds)
+        let live = Self.started(Workout(exercises: [carry]))
+        let set = try #require(live.currentSet)
+        let expected = SetNumbers(target: .time(seconds: 18), weight: Weight(40, .pounds))
+        // Reps from a device still showing the row before a Customize: the count's time stands.
+        for target in [SetTarget.time(seconds: 45), .reps(10)] {
+            let done = SetNumbers(target: target, weight: Weight(40, .pounds))
+            // Counting from 10, logged early at 28: 18 s done.
+            let logged = try #require(live.handling(.did(.log(set, done: done)), at: Self.at(28)))
+            let stored = try #require(logged.workoutSession.sets.first)
+            #expect(stored.numbers == expected)
+            #expect(stored.plannedNumbers == carry.plannedNumbers)
+            #expect(logged.workout == live.workout)
+        }
     }
 
     @Test("Finish while paused mid-count logs the set where the pause stopped it")
@@ -35,7 +57,7 @@ extension TimedSetTests {
             workoutSession: live.workoutSession.pausing(at: Self.at(22)),
         )
         let set = try #require(paused.finishing(at: Self.at(622)).sets.first)
-        #expect(set.target == .time(seconds: 12))
+        #expect(set.numbers.target == .time(seconds: 12))
         #expect(set.loggedAt == Self.at(22))
         #expect(set.clockWhenLogged == 22)
     }
@@ -52,7 +74,7 @@ extension TimedSetTests {
     func finishedAfterRunOut() throws {
         let finished = try Self.started(Self.workout()).finishing(at: Self.at(58))
         let set = try #require(finished.sets.first)
-        #expect(set.target == .time(seconds: 30))
+        #expect(set.numbers.target == .time(seconds: 30))
         #expect(set.loggedAt == Self.at(40))
     }
 
@@ -67,7 +89,7 @@ extension TimedSetTests {
         let set = try #require(Self.logged(live, at: 68).workoutSession.sets.first)
         #expect(set.loggedAt == Self.at(50))
         #expect(set.clockWhenLogged == 40, "The rest after it starts where the count ended")
-        #expect(set.target == .time(seconds: 30))
+        #expect(set.numbers.target == .time(seconds: 30))
     }
 
     @Test("A set logged by a tap stores the moment of the tap: Log early, and reps")

@@ -13,12 +13,13 @@ struct WorkoutLogTextTests {
 
     @Test("A figure: reps with weight, reps alone, a time, a pair's weight per side")
     func figures() {
-        let fifty = TopSet(target: .reps(10), weight: Fixture.pounds(50))
+        let fifty = TopSet(SetNumbers(target: .reps(10), weight: Fixture.pounds(50)))
         #expect(plain(fifty.figure(load: .bar, locale: locale)) == "10 × 50 lb")
         #expect(plain(fifty.figure(load: .pair, locale: locale)) == "10 × 50 lb/side")
-        #expect(TopSet(target: .reps(10), weight: nil).figure(load: nil, locale: locale) == "10")
-        #expect(TopSet(target: .time(seconds: 60), weight: nil).figure(load: nil, locale: locale)
-            == "1:00")
+        let ten = TopSet(SetNumbers(target: .reps(10), weight: nil))
+        #expect(ten.figure(load: nil, locale: locale) == "10")
+        let minute = TopSet(SetNumbers(target: .time(seconds: 60), weight: nil))
+        #expect(minute.figure(load: nil, locale: locale) == "1:00")
         #expect(fifty.spokenFigure(load: .pair, locale: locale)
             == "10 reps at 50 pounds per side")
     }

@@ -93,12 +93,12 @@ extension StoredLoggedSet {
         update(\.position, to: position)
         update(\.round, to: set.round)
         update(\.side, to: set.side?.rawValue)
-        let done = Self.fields(set.target, set.weight)
+        let done = Self.fields(set.numbers)
         update(\.reps, to: done.reps)
         update(\.seconds, to: done.seconds)
         update(\.weight, to: done.weight)
         update(\.weightUnit, to: done.unit)
-        let planned = Self.fields(set.plannedTarget, set.plannedWeight)
+        let planned = Self.fields(set.plannedNumbers)
         update(\.plannedReps, to: planned.reps)
         update(\.plannedSeconds, to: planned.seconds)
         update(\.plannedWeight, to: planned.weight)
@@ -118,9 +118,9 @@ extension StoredLoggedSet {
         var unit: String?
     }
 
-    private static func fields(_ target: SetTarget, _ weight: Weight?) -> Fields {
-        var fields = Fields(weight: weight?.amount, unit: weight?.unit.rawValue)
-        switch target {
+    private static func fields(_ numbers: SetNumbers) -> Fields {
+        var fields = Fields(weight: numbers.weight?.amount, unit: numbers.weight?.unit.rawValue)
+        switch numbers.target {
         case let .reps(count): fields.reps = count
         case let .time(time): fields.seconds = time
         }
@@ -149,10 +149,11 @@ extension StoredLoggedSet {
             exerciseName: exerciseName,
             round: round,
             side: side.flatMap(Side.init(rawValue:)),
-            target: target,
-            weight: Self.storedWeight(weight, weightUnit),
-            plannedTarget: plannedTarget,
-            plannedWeight: Self.storedWeight(plannedWeight, plannedWeightUnit),
+            numbers: SetNumbers(target: target, weight: Self.storedWeight(weight, weightUnit)),
+            plannedNumbers: SetNumbers(
+                target: plannedTarget,
+                weight: Self.storedWeight(plannedWeight, plannedWeightUnit),
+            ),
             loggedAt: loggedAt,
         )
         set.clockWhenLogged = clockWhenLogged

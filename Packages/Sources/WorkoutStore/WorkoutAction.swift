@@ -5,8 +5,13 @@ import Foundation
 /// workout only through `LiveWorkout.handling(_:at:)`, whose taps (`WorkoutEvent.did`) are
 /// `applying(_:at:)`, so each runs one rule for it.
 public enum WorkoutAction: Equatable, Sendable {
-    /// Logs the set at its row's numbers, or a timed set at the time its count ran.
-    case log(PlannedSet)
+    /// Logs the set at `done`, where it fits the set's plan, else at its default numbers: today
+    /// the row's plan. A timed set whose count ran logs the time it ran, with `done`'s weight.
+    /// The row's plan stays as it is.
+    case log(PlannedSet, done: SetNumbers? = nil)
+    /// Changes what a logged set was done at, and nothing else: its plan's numbers, its place,
+    /// its times, and the row's plan stay.
+    case change(PlannedSet, to: SetNumbers)
     case skipRest
     case extendRest(by: Int)
     case extendCount(by: Int)
@@ -21,16 +26,18 @@ public enum WorkoutAction: Equatable, Sendable {
 extension LiveWorkout {
     /// The workout session with `action` applied at `date`; nil once discarded. Unchanged where
     /// the action no longer applies: a set already logged, a rest over, a pause while paused. So
-    /// one heard twice changes nothing more, except `extendRest` and `extendCount`, which add,
-    /// and are applied once by their number (`LinkAction.seq`). Pause and resume are two
-    /// actions, never a toggle, which heard twice would undo itself.
+    /// one heard twice changes nothing more, a change to a set's numbers included, except
+    /// `extendRest` and `extendCount`, which add, and are applied once by their number
+    /// (`LinkAction.seq`). Pause and resume are two actions, never a toggle, which heard twice
+    /// would undo itself.
     public func applying(_ action: WorkoutAction, at date: Date) -> WorkoutSession? {
         switch action {
-        case let .log(set):
+        case let .log(set, done):
             guard let row = workout.exercises.first(where: { $0.id == set.row }) else {
                 return workoutSession
             }
-            return logging(set, of: row, at: date)
+            return logging(set, of: row, done: done, at: date)
+        case let .change(set, numbers): return workoutSession.changing(set, to: numbers)
         case .skipRest: return skippingRest(at: date)
         case let .extendRest(seconds): return extendingRest(by: seconds, at: date)
         case let .extendCount(seconds): return extendingCount(by: seconds, at: date)

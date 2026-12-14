@@ -152,8 +152,8 @@ extension LiveWorkout {
     /// The count `set` stopped at as it was logged: nil for a set not logged, or not timed.
     public func loggedCount(of set: PlannedSet) -> LoggedCount? {
         guard let logged = workoutSession.sets.last(where: { $0.planned == set }),
-              case let .time(done) = logged.target,
-              case let .time(planned) = logged.plannedTarget
+              case let .time(done) = logged.numbers.target,
+              case let .time(planned) = logged.plannedNumbers.target
         else { return nil }
         return LoggedCount(length: planned + logged.timeAdded, done: done)
     }
@@ -256,24 +256,31 @@ extension LiveWorkout {
     /// one would put the time of day late by its length. The key takes no log during a set's
     /// "Start in" (`WorkoutPhase.takesLog`). The next set's count is not begun here: with no rest
     /// before it, its "Start in" begins as the screen lands on it, so all of it is seen
-    /// (`beginningCount(at:)`).
+    /// (`beginningCount(at:)`). `done` is what the set was done at (`WorkoutSession.logging`);
+    /// where a count ran, its time is the count's, and `done` gives the weight.
     public func logging(
         _ set: PlannedSet,
         of row: WorkoutExercise,
+        done: SetNumbers? = nil,
         at now: Date,
     ) -> WorkoutSession {
         let clock = workoutSession.clock(at: now)
         let timed = timedSet.flatMap { $0.set == set ? $0 : nil }
         let endClock = timed.flatMap { $0.isOver(atClock: clock) ? $0.endClock : nil }
+        // A count's time replaces `done`'s, so only its weight has to fit the plan.
+        let counted = timed == nil ? done : done.map {
+            SetNumbers(target: row.plan.target, weight: $0.weight)
+        }
         var logged = workoutSession.logging(
             set,
             of: row,
+            done: counted,
             at: endClock.map(workoutSession.date(ofClock:)) ?? now,
         )
         guard logged.sets.count > workoutSession.sets.count else { return workoutSession }
         if let timed {
             let last = logged.sets.count - 1
-            logged.sets[last].target = .time(seconds: timed.done(atClock: clock))
+            logged.sets[last].numbers.target = .time(seconds: timed.done(atClock: clock))
             logged.sets[last].timeAdded = timed.added
             if let endClock {
                 logged.sets[last].clockWhenLogged = endClock

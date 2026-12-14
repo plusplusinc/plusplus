@@ -42,10 +42,8 @@ enum LogFixture {
             exerciseName: name,
             round: round,
             side: side,
-            target: target,
-            weight: weight,
-            plannedTarget: planned ?? target,
-            plannedWeight: weight,
+            numbers: SetNumbers(target: target, weight: weight),
+            plannedNumbers: SetNumbers(target: planned ?? target, weight: weight),
             loggedAt: now,
         )
     }

@@ -1,8 +1,8 @@
 import Foundation
 
 /// A set as a workout did it: the numbers it was done at, beside the ones planned for it. The
-/// two start equal; apart from the start, so fixing a logged set later changes only what was
-/// done.
+/// two are equal unless it was logged at numbers of its own (`WorkoutAction.log`'s `done`) or
+/// changed since (`WorkoutAction.change`); kept apart so a change touches only what was done.
 public struct LoggedSet: Identifiable, Equatable, Sendable {
     public let id: UUID
     /// The workout row it was a set of.
@@ -14,12 +14,10 @@ public struct LoggedSet: Identifiable, Equatable, Sendable {
     public let exerciseName: String?
     public let round: Int
     public let side: Side?
-    /// Reps or time, as done.
-    public var target: SetTarget
-    /// As done; nil for an exercise with no load.
-    public var weight: Weight?
-    public let plannedTarget: SetTarget
-    public let plannedWeight: Weight?
+    /// Its numbers as done.
+    public internal(set) var numbers: SetNumbers
+    /// Its numbers as its row planned them when it was logged.
+    public let plannedNumbers: SetNumbers
     public let loggedAt: Date
     /// Where the workout's clock stood at the log, pauses left out (`WorkoutSession.clock(at:)`):
     /// where the rest after it starts. Nil for a set logged before V11 kept it, which rests for
@@ -41,10 +39,8 @@ public struct LoggedSet: Identifiable, Equatable, Sendable {
         exerciseName: String?,
         round: Int,
         side: Side?,
-        target: SetTarget,
-        weight: Weight?,
-        plannedTarget: SetTarget,
-        plannedWeight: Weight?,
+        numbers: SetNumbers,
+        plannedNumbers: SetNumbers,
         loggedAt: Date,
     ) {
         self.id = id
@@ -53,10 +49,8 @@ public struct LoggedSet: Identifiable, Equatable, Sendable {
         self.exerciseName = exerciseName
         self.round = round
         self.side = side
-        self.target = target
-        self.weight = weight
-        self.plannedTarget = plannedTarget
-        self.plannedWeight = plannedWeight
+        self.numbers = numbers
+        self.plannedNumbers = plannedNumbers
         self.loggedAt = loggedAt
     }
 

@@ -77,7 +77,7 @@ struct AppSessionCountTests {
             #expect(relaunched == session.workoutSession, "after \(step.name)")
         }
         let set = try #require(session.workoutSession?.sets.first)
-        #expect(set.target == .time(seconds: 18))
+        #expect(set.numbers.target == .time(seconds: 18))
         #expect(set.timeAdded == 15)
         // The next set's "Start in" waits for the screen to land on it.
         #expect(session.workoutSession?.count == nil)
@@ -133,7 +133,7 @@ struct AppSessionCountTests {
         await session.writesLanded()
         let stored = try ModelContext(container).fetch(FetchDescriptor<StoredWorkoutSession>())
             .map(\.workoutSession)
-        #expect(stored.first?.sets.map(\.target) == [.time(seconds: 18)])
+        #expect(stored.first?.sets.map(\.numbers.target) == [.time(seconds: 18)])
     }
 
     @Test("Reopened after the count would have ended, the set is logged at its full time")
@@ -153,7 +153,7 @@ struct AppSessionCountTests {
             namer: .muscleGroupsOnly,
         )
         second.catchUp(at: Self.at(300))
-        #expect(second.workoutSession?.sets.map(\.target) == [.time(seconds: 30)])
+        #expect(second.workoutSession?.sets.map(\.numbers.target) == [.time(seconds: 30)])
         let lead = Self.lead
         #expect(second.workoutSession?.sets.first?.clockWhenLogged == lead + 30)
         #expect(second.workoutSession?.count?.startClock == 300 + lead)
