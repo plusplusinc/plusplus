@@ -182,6 +182,27 @@ struct StoreCustomizeTests {
         #expect(set.exerciseName == "Cable curl")
     }
 
+    @Test("A save sent before a delete and landing after it stores no row of the deleted exercise")
+    func saveAfterDelete() async throws {
+        let store = relaunch()
+        try await store.save(Self.curl)
+        let pushUp = try WorkoutExercise.builtIn("Push-up")
+        let named = Workout(name: "Arms", exercises: [pushUp])
+        try await store.save(named, at: Self.at(0))
+        try await store.deleteExercise(Self.curl.id)
+
+        // The screen's copies, from before the delete, each with a row of the exercise added.
+        var edited = named
+        edited.exercises.append(Self.row(of: Self.curl))
+        try await store.save(edited, at: Self.at(1))
+        let unnamed = Workout(exercises: [Self.row(of: Self.curl)])
+        try await store.save(unnamed, at: Self.at(2))
+
+        #expect(try await reread(named.id).exercises == [pushUp])
+        // With a hidden row stored it would stay, a workout with no name and nothing to show.
+        #expect(try await relaunch().workout(unnamed.id, weightUnit: .pounds) == nil)
+    }
+
     @Test("Reading one workout doesn't mark it opened")
     func readDoesNotOpen() async throws {
         let store = relaunch()
