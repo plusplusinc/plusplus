@@ -23,6 +23,9 @@ final nonisolated class LinkWire: Sendable {
     let losesPhoneSends = Mutex(false)
     /// The phone app in the background: the Watch's sends return as sent, and wait here.
     private let held = Mutex<[Data]?>(nil)
+    /// The Watch's sends return as sent and never arrive, as one to a phone app that took it
+    /// and did nothing with it.
+    let dropsWatchSends = Mutex(false)
     /// Whether the Watch's workout session is paused, and how often it was ended.
     let isSessionPaused = Mutex(false)
     let sessionEnds = Mutex(0)
@@ -53,6 +56,7 @@ final nonisolated class LinkWire: Sendable {
             resume: { self.setSession(paused: false) },
             send: { data in
                 guard !self.isCut.withLock({ $0 }) else { throw MirrorError.unavailable }
+                guard !self.dropsWatchSends.withLock({ $0 }) else { return }
                 let isHeld = self.held.withLock { held in
                     held?.append(data)
                     return held != nil
