@@ -152,7 +152,7 @@ class Tidy(unittest.TestCase):
         self.devices = []
         os.makedirs(os.path.join(self.clone, "scripts"))
         os.makedirs(self.fake)
-        for script in ("tidy.sh", "common.sh", "stale-simulators.py"):
+        for script in ("tidy.sh", "sim.sh", "common.sh", "stale-simulators.py"):
             shutil.copy(ROOT / "scripts" / script, os.path.join(self.clone, "scripts"))
         for name, text in (("xcrun", FAKE_XCRUN), ("gh", "#!/bin/sh\n")):  # gh: no merged PRs
             path = os.path.join(self.fake, name)
@@ -180,10 +180,10 @@ class Tidy(unittest.TestCase):
         return subprocess.run(["git", "-C", self.clone, *args], env=self.env, check=True,
                               capture_output=True, text=True).stdout
 
-    def simulator(self, name, age, state="Shutdown", worktree=True, record=True):
+    def simulator(self, name, age, state="Shutdown", worktree=True, record=True, udid=None):
         """A simulator "PlusPlus <name>", by default with a worktree of that name, fresh so tidy
         keeps it, and a record last used `age` seconds ago. Returns its udid."""
-        udid = f"UDID-{name.split()[0]}"
+        udid = udid or f"UDID-{name.split()[0]}"
         if worktree:
             self.git("worktree", "add", "--quiet", "-b", f"branch-{len(self.devices)}",
                      os.path.join(self.clone, ".claude", "worktrees", name))
@@ -194,15 +194,29 @@ class Tidy(unittest.TestCase):
         self.devices.append({"name": f"PlusPlus {name}", "udid": udid, "state": state})
         return udid
 
-    def tidy(self, *args, **env):
-        """Runs tidy; returns what it printed and the xcrun calls that were not reads."""
+    def extra(self, name, state="Shutdown"):
+        """A simulator "PlusPlus <name>" with no worktree or record of its own, as
+        `scripts/sim.sh create` leaves one. Returns its udid."""
+        return self.simulator(name, 0, state=state, worktree=False, record=False,
+                              udid=f"UDID-{name.replace(' ', '-')}")
+
+    def worktree(self, name):
+        return os.path.join(self.clone, ".claude", "worktrees", name)
+
+    def run_script(self, script, *args, checkout=None, status=0, **env):
+        """Runs a checkout's copy of a script, the main checkout's unless one is given; returns
+        what it printed and the xcrun calls that were not reads."""
         Path(self.fake, "devices.json").write_text(json.dumps(self.devices))
         log = Path(self.fake, "xcrun.log")
         log.write_text("")
-        result = subprocess.run([os.path.join(self.clone, "scripts", "tidy.sh"), *args],
+        result = subprocess.run([os.path.join(checkout or self.clone, "scripts", script), *args],
                                 env={**self.env, **env}, capture_output=True, text=True, timeout=60)
-        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.returncode, status, result.stderr)
         return result.stdout + result.stderr, [c for c in log.read_text().splitlines() if not c.startswith(READS)]
+
+    def tidy(self, *args, **env):
+        """Runs tidy; returns what it printed and the xcrun calls that were not reads."""
+        return self.run_script("tidy.sh", *args, **env)
 
     def one_of_each(self):
         self.simulator("topic", 2 * DAY)
@@ -274,6 +288,102 @@ class Tidy(unittest.TestCase):
         self.assertIn("tidy: could not list unused simulators; none deleted", out)
         self.assertEqual(acts, [SWEEP])
         self.assertEqual(os.listdir(self.records), ["topic"])
+
+    def test_tidy_run_from_a_worktree_tidies_through_the_main_checkout(self):
+        self.simulator("topic", 2 * DAY)
+        self.simulator("runner", 2 * HOUR)
+        out, acts = self.run_script("tidy.sh", checkout=self.worktree("runner"))
+        self.assertIn('tidy: delete simulator "PlusPlus topic", unused for 48h', out)
+        self.assertEqual(acts, ["simctl delete UDID-topic", SWEEP])
+        self.assertEqual(os.listdir(self.records), ["runner"])
+
+    def test_a_stale_simulator_s_extras_are_deleted_with_it_and_no_other_simulator(self):
+        self.simulator("topic", 2 * DAY)
+        self.extra("topic narrow")
+        self.extra("topical")
+        self.extra("person narrow")
+        out, acts = self.tidy()
+        self.assertIn('tidy: delete simulator "PlusPlus topic narrow", unused for 48h', out)
+        self.assertEqual(acts, ["simctl delete UDID-topic", "simctl delete UDID-topic-narrow", SWEEP])
+        self.assertEqual(os.listdir(self.records), [])
+
+    def test_a_booted_extra_keeps_the_stale_simulator_and_is_shut_down_as_idle(self):
+        self.simulator("topic", 2 * DAY)
+        self.extra("topic narrow", state="Booted")
+        out, acts = self.tidy()
+        self.assertIn('tidy: kept simulator "PlusPlus topic narrow": Booted, so a script is using it', out)
+        self.assertNotIn("delete simulator", out)
+        self.assertEqual(acts, ["simctl shutdown UDID-topic-narrow", SWEEP])
+        self.assertEqual(os.listdir(self.records), ["topic"])
+
+    def test_a_removed_worktree_s_extras_go_with_its_simulator_booted_or_not(self):
+        self.simulator("gone", HOUR, worktree=False)
+        self.extra("gone watch", state="Booted")
+        out, acts = self.tidy()
+        self.assertEqual(acts, ["simctl delete UDID-gone", "simctl shutdown UDID-gone-watch",
+                                "simctl delete UDID-gone-watch", SWEEP])
+        self.assertEqual(os.listdir(self.records), [])
+
+    def test_a_removed_worktree_s_extra_goes_though_its_own_simulator_already_has(self):
+        Path(self.records, "gone").touch()
+        self.extra("gone watch")
+        out, acts = self.tidy()
+        self.assertEqual(acts, ["simctl delete UDID-gone-watch", SWEEP])
+        self.assertEqual(os.listdir(self.records), [])
+
+    def test_a_worktree_whose_name_extends_another_s_keeps_its_simulator_and_extras(self):
+        self.simulator("topic", 2 * DAY)
+        self.simulator("topic two", 2 * HOUR, udid="UDID-topic-two")
+        self.extra("topic two wide")
+        out, acts = self.tidy()
+        self.assertEqual(acts, ["simctl delete UDID-topic", SWEEP])
+        self.assertEqual(os.listdir(self.records), ["topic two"])
+
+    def test_an_extra_left_booted_and_idle_is_shut_down_and_a_used_one_is_not(self):
+        self.simulator("idle", 2 * HOUR)
+        self.extra("idle narrow", state="Booted")
+        self.simulator("used", 60)
+        self.extra("used narrow", state="Booted")
+        out, acts = self.tidy()
+        self.assertIn('tidy: shut down simulator "PlusPlus idle narrow", idle over 30m', out)
+        self.assertEqual(acts, ["simctl shutdown UDID-idle-narrow", SWEEP])
+
+    def test_create_makes_an_extra_named_after_its_checkout_once(self):
+        self.simulator("topic", 2 * HOUR)
+        out, acts = self.run_script("sim.sh", "create", "narrow", "iPhone 13 mini", checkout=self.worktree("topic"))
+        self.assertEqual(out, "PlusPlus topic narrow\n")
+        self.assertEqual(acts, ["simctl create PlusPlus topic narrow iPhone 13 mini"])
+        self.assertLess(time.time() - os.path.getmtime(os.path.join(self.records, "topic")), 60)
+        self.extra("topic narrow")
+        out, acts = self.run_script("sim.sh", "create", "narrow", "iPhone 13 mini", checkout=self.worktree("topic"))
+        self.assertEqual((out, acts), ("PlusPlus topic narrow\n", []))
+
+    def test_create_refuses_to_name_an_extra_after_a_simulator_that_is_not_the_checkout_s(self):
+        self.simulator("topic", 2 * HOUR)
+        out, acts = self.run_script("sim.sh", "create", "narrow", "iPhone 13 mini", checkout=self.worktree("topic"),
+                                    status=64, PLUSPLUS_SIMULATOR="iPhone 17 Pro")
+        self.assertIn("usage: scripts/sim.sh create", out)
+        self.assertEqual(acts, [])
+
+    def test_shutdown_shuts_down_the_checkout_s_booted_simulators_and_no_other(self):
+        self.simulator("topic", 60, state="Booted")
+        self.extra("topic narrow", state="Booted")
+        self.extra("topic air")
+        self.simulator("other", 60, state="Booted")
+        out, acts = self.run_script("sim.sh", "shutdown", checkout=self.worktree("topic"))
+        self.assertEqual(acts, ["simctl shutdown UDID-topic", "simctl shutdown UDID-topic-narrow"])
+        self.assertIn('shut down "PlusPlus topic narrow"', out)
+
+    def test_a_script_run_on_an_extra_counts_as_use_of_its_checkout_s_record(self):
+        self.simulator("topic", 2 * HOUR)
+        self.extra("topic narrow", state="Booted")
+        record = os.path.join(self.records, "topic")
+        self.run_script("sim.sh", "appearance", "dark", checkout=self.worktree("topic"),
+                        PLUSPLUS_SIMULATOR="iPhone 17 Pro")
+        self.assertGreater(time.time() - os.path.getmtime(record), HOUR)
+        self.run_script("sim.sh", "appearance", "dark", checkout=self.worktree("topic"),
+                        PLUSPLUS_SIMULATOR="PlusPlus topic narrow")
+        self.assertLess(time.time() - os.path.getmtime(record), 60)
 
 
 if __name__ == "__main__":

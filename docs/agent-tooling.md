@@ -72,8 +72,8 @@ One `PostToolUse` hook, `.claude/hooks/on-edit.sh`, runs `scripts/lint.sh --fix`
 an agent edits and returns remaining findings to the agent. Because it is the same script CI
 runs, nothing the hook accepts can fail later.
 
-A `SessionStart` hook runs `scripts/tidy.sh` in the background from the main checkout, logging
-to `.build/tidy.log`. It removes worktrees and local branches whose work has landed: their tip is
+A `SessionStart` hook runs `scripts/tidy.sh` in the background, logging
+to `.build/tidy.log`; from a worktree the script runs the main checkout's copy. It removes worktrees and local branches whose work has landed: their tip is
 in `main` or in a merged PR. Merges are squashed, so git alone can't tell a branch is done.
 Agents' worktrees with commits outlive the agent, and nothing else removes them. It keeps one that
 a running process (a Claude session, a shell) has as its working directory, and says so. It
@@ -270,14 +270,15 @@ own, "PlusPlus <folder>":
 `scripts/common.sh` creates it on first use, an iPhone 17 on the newest installed iOS runtime
 that runs it, so two sessions never share an app, its data, or its settings. `PLUSPLUS_SIMULATOR`
 still overrides it. `scripts/tidy.sh`
-shuts it down and deletes it when it removes the worktree, and is the only script that deletes a
-simulator. `scripts/common.sh` records each worktree simulator in the clone's `.git`, so a worktree
-removed with `git worktree remove` (one of `main`, added to compare with) has its simulator
-deleted at the next `scripts/tidy.sh`. A record's modification time is the simulator's last use,
+shuts it down and deletes it when it removes the worktree. `scripts/common.sh` records each
+worktree simulator in the clone's `.git`, so a worktree removed with `git worktree remove` has
+its simulator deleted at the next `scripts/tidy.sh`. A record's modification time is the simulator's last use,
 and tidy also deletes a worktree's simulator, shut down and unused for a day
 (`PLUSPLUS_SIM_DELETE_HOURS`), while the worktree stays, unless an `xcodebuild` runs in it: a used
 simulator takes 2 to 4 GB, and a worktree often outlives its use of one by days. The worktree's
 next script run creates it again. The main checkout's simulator is never deleted this way.
+A checkout's extras, "PlusPlus <folder> <label>" from `scripts/sim.sh create` (a narrow phone, a
+Watch), are deleted and shut down with its own; one from raw `simctl create` nothing deletes.
 
 A simulator is booted only while something uses it. Each booted one adds about 250 processes and
 2 GB; four at once filled a 48 GB Mac and most of its swap (2026-11-01). So an agent runs its
@@ -287,7 +288,7 @@ worktree simulator only while fewer than `PLUSPLUS_MAX_BOOTED_SIMS` (2) are boot
 boot waits up to five minutes, then exits 75 naming the holders. One left booted and unused for
 30 minutes (`PLUSPLUS_SIM_IDLE_MINUTES`) is shut down by the next boot that is waiting, or by
 `scripts/tidy.sh`. `scripts/sim.sh list` shows each booted one with its worktree and idle time.
-A simulator named by `PLUSPLUS_SIMULATOR` never counts and is never shut down.
+A simulator named by `PLUSPLUS_SIMULATOR` never counts, and only an extra is shut down.
 
 The feature subagents in `.claude/agents/`, the planner, builder, and verifier, run one at a time on a slice's branch, because
 each phase needs the last one's files. The planner and builder work in the slice's worktree. A
@@ -337,6 +338,5 @@ launchd, and `nightly-tooling.py`, which arms auto-merge on the night's PRs; rea
 `asc xcode-cloud run`; see `docs/xcode-cloud.md`); and `simctl`, with `simctl erase` and
 `simctl delete`, uploads and notarization, and force pushes denied. Both take any device, or
 `all`, so a wrong argument would wipe a person's simulators; `scripts/sim.sh erase` erases only
-the worktree's own simulator, and `scripts/tidy.sh` deletes it with the worktree, after it, or
-once it has sat unused for a day. The scripts are the gate for building,
+the worktree's own simulator, and only `scripts/tidy.sh` deletes one. The scripts are the gate for building,
 testing, and linting, so raw `xcodebuild build`, `swiftlint`, and friends prompt.
