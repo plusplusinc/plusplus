@@ -153,15 +153,8 @@ struct SetRoom: View, Animatable {
         let block = rest?.block
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .topLeading) {
-                VStack(alignment: .leading, spacing: Spacing.md) {
-                    CurrentFigures(figures: figures)
-                    under.map { focus in
-                        ZStack(alignment: .topLeading) {
-                            CaptionEndWords(focus: focus, isResting: rest?.isResting == true)
-                        }
-                    }
-                }
-                .going(going)
+                CurrentFigures(figures: figures)
+                    .going(going)
                 if let rest, let block {
                     // "Rest" over the countdown, as over the rest between exercises: its line
                     // takes the place of the caption's under the figures.
@@ -194,7 +187,18 @@ struct SetRoom: View, Animatable {
                     .coming(coming)
                 }
             }
-            if rest != nil {
+            if let under {
+                // What follows the set, in the caption line's room under the countdown, which
+                // the rest's state keeps unseen, so the slot is one height in both.
+                ZStack(alignment: .topLeading) {
+                    Text(verbatim: " ")
+                        .font(.ppFigureCaption)
+                        .accessibilityHidden(true)
+                    CaptionEndWords(focus: under, isResting: rest?.isResting == true)
+                        .going(going)
+                }
+                .padding(.top, Spacing.md)
+            } else if rest != nil {
                 // Under every wait's countdown, a caption's line, unseen, so a timed exercise's
                 // slot stays one height as its rest gives way to its count.
                 Text(verbatim: " ")
