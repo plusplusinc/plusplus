@@ -206,10 +206,15 @@ extension EnvironmentValues {
 /// Lays out a set line's labels, three subviews a set (its numbers in full, as reps alone, its
 /// name), each set in its bar's column: `gap` apart, equal widths, as `SetSegments` draws
 /// them. It measures every label's own width against the column: the full numbers where all
-/// fit, else the reps alone; a name where it fits. What it doesn't draw it gives no room, where
+/// fit with room to spare before their neighbors (`labelGap`), else the reps alone; a name
+/// where it fits. What it doesn't draw it gives no room, where
 /// its clip leaves nothing. Decided in the pass that places them, from the text as laid out.
 struct SetLineLayout: Layout {
     var gap: CGFloat
+
+    /// The least room between a label in full and the next column's, so "10×35" never reads
+    /// into its neighbor.
+    static let labelGap = Spacing.sm
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
         let height = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
@@ -228,6 +233,7 @@ struct SetLineLayout: Layout {
         let shown = Self.shown(
             widths: subviews.map { $0.sizeThatFits(.unspecified).width },
             column: column,
+            gap: gap,
         )
         let none = ProposedViewSize(width: 0, height: nil)
         let room = ProposedViewSize(width: column, height: nil)
@@ -241,12 +247,13 @@ struct SetLineLayout: Layout {
     }
 
     /// Which of the labels' readings get room, from their widths, three a set (full, reps
-    /// alone, name), against a column's: every set's full numbers where all fit, else each
-    /// one's reps alone where it fits; a name where it fits.
-    static func shown(widths: [CGFloat], column: CGFloat) -> [Bool] {
+    /// alone, name), against a column's, columns `gap` apart: every set's full numbers where
+    /// each leaves `labelGap` before the next column's start, else each one's reps alone where
+    /// it fits; a name where it fits.
+    static func shown(widths: [CGFloat], column: CGFloat, gap: CGFloat) -> [Bool] {
         let count = widths.count / 3
         let fits = { (index: Int) in widths[index] <= column }
-        let full = (0 ..< count).allSatisfy { fits($0 * 3) }
+        let full = (0 ..< count).allSatisfy { widths[$0 * 3] + labelGap <= column + gap }
         return (0 ..< count).flatMap { set in
             [full, !full && fits(set * 3 + 1), fits(set * 3 + 2)]
         }
