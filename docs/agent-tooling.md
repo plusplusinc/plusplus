@@ -175,7 +175,7 @@ Agent record
 ```
 
 The role is a row above, a one-off by its agent's name, and the model is the row's: a `--model`
-that differs is refused. Only the lead's row, which names no single model, and a plain
+that differs needs a `--note` saying why. Only the lead's row, which names no single model, and a plain
 `general-purpose` agent, which has none, take `--model`, the model the run was on; it is stored
 as its full id, so the tally groups an alias with the same model. Round 1 is the build, and each
 fix round after a verifier is the next. A resumed agent's notification counts its earlier runs'
@@ -316,8 +316,8 @@ minimized. On any other simulator it leaves the settings alone, since that one i
 `xcrun simctl shutdown "PlusPlus <worktree>"`, and the next script boots it again;
 `scripts/sim.sh erase` is the last resort, and agents erase only through it.
 
-- The software keyboard stays minimized after `axe type`, which sends hardware key events:
-  `reset` turns off keyboard minimization, rebooting when it changed it.
+- The software keyboard stays minimized after `axe type`, whose hardware key events turn
+  keyboard minimization back on: `reset` turns it off, rebooting only when it was on.
 - An "AutoFill" bubble over the title fails its pixel checks: it is UIKit's edit menu, shown
   when a tap lands in a focused field while it is empty or on its caret, as in Reminders; no
   AutoFill setting removes it. Find the tap that hit the focused title; a reboot cleared it once.

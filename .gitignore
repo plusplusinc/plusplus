@@ -22,6 +22,8 @@ xcuserdata/
 
 # Developer-local build settings. May contain a team ID; never commit.
 Config/Local.xcconfig
+# A release tag's version, written on Xcode Cloud by ci_scripts/tag-version.sh.
+Config/TagVersion.xcconfig
 
 # Signing material. Should only ever exist on CI, from secrets.
 *.p12

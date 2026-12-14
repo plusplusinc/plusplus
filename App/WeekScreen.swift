@@ -244,7 +244,6 @@ struct WeekScreen: View {
             // One row open at a time, closed by a scroll or a tap anywhere else.
             .swipeActionsContainer()
             .background { Color.pp(.background).ignoresSafeArea() }
-            .accessibilityHidden(session.isDrawerOpen)
             // Once a pop has slid Routine back in, a created workout's row enters.
             .onScreenArrival {
                 enterArriving(added: .now, waitingFor: .zero)
