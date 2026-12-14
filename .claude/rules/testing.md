@@ -109,7 +109,6 @@ a distinct claim. A test's 90 s rises only with a new launch configuration.
 | `DesignSystemTests` | 30 s | 24 s |
 | a `DesignSystemTests` test | 2 s | 1.6 s |
 | each UI test | 90 s | 66.7 s |
-| the UI tests together, 11 | 550 s | 407 s |
 
 A PR run's start-to-finish time has no budget: about 250 s is Xcode Cloud's own steps.
 
