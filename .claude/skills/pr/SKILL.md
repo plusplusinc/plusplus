@@ -74,9 +74,8 @@ or fails with it, naming the run. When it fails saying the month's Xcode Cloud h
 spent, tell the lead or the maintainer; no rerun helps until they are back.
 
 If a PR that changes the app still lists no "PlusPlus Workout Tracker | PR" check a minute after
-it opens or after a push to it, an update from `main` included, GitHub's event never reached Xcode Cloud,
-which happens intermittently and leaves no log on our side. Push an empty commit
-(`git commit --allow-empty -m "Start Xcode Cloud" && git push`); the push sends a fresh event.
+it opens or after a push to it, an update from `main` included, GitHub's event never reached Xcode Cloud. Push an empty commit
+(`git commit --allow-empty -m "Start Xcode Cloud" && git push`).
 If a minute later there is still no check, run `gh pr close <n> && gh pr reopen <n>`.
 
 The body follows `.github/pull_request_template.md`, and #138 is its model. Write it to be read

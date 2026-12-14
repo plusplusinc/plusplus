@@ -222,6 +222,7 @@ struct WorkoutScreen: View {
             growing: growingID(in: shown, current: currentID),
         )
         let underBar = underBarCut
+        let captionInPlace = captionInPlace(in: shown, current: currentID, rows: rows)
         return ScrollView {
             // One over the other, as a crossfade has them: in the scroll view's own stack, the
             // list coming in and the one going stood one after the other.
@@ -280,13 +281,15 @@ struct WorkoutScreen: View {
                 .padding(.bottom, Spacing.md)
                 // In the content, not a margin, so the visible height the row is sized from
                 // stays.
-                .roomToLand(top: landingRoomTop)
+                .roomToLand(top: landingRoomTop, fromMark: landsOnMark)
                 .roomBelow(isMakingRoom)
                 // Outside the rail and the room under the list, which both read it.
                 .listResizes(resizes)
                 // When the keyboard rises, UIKit scrolls the focused field to sit at least 5pt
-                // below the top of the visible area. Starting there keeps the title still.
-                .padding(.top, Spacing.sm)
+                // below the top of the visible area. Starting there keeps the title still. As
+                // tall as a row's label inset, so a row's top in the room above is where the list
+                // lands it (`landsOnMark`).
+                .padding(.top, RailRowMetrics.verticalInset)
                 // Inside the lift, so a row's place is where it lies in the content, as a scroll
                 // position counts, and not where it is drawn as Start's grow runs the lift down.
                 .coordinateSpace(.list)
@@ -303,6 +306,8 @@ struct WorkoutScreen: View {
                 .id(listChanges)
                 .transition(.opacity)
             }
+            // Outside the list's identity, so the copy going out reads it too.
+            .environment(\.captionInPlace, captionInPlace)
         }
         .scrollPosition($scrollPosition)
         .railAutoscroll($scrollPosition)
@@ -355,9 +360,6 @@ struct WorkoutScreen: View {
         // One row open at a time, closed by a scroll or a tap anywhere else, Start included,
         // so the container holds Start's bar as well as the scroll view.
         .swipeActionsContainer()
-        // The drawer's `accessibilityHidden` stops at the navigation stack, whose content is
-        // hosted apart, so the screen hides its own content behind the open drawer.
-        .accessibilityHidden(session.isDrawerOpen)
         // A shape-style background stops at the keyboard's safe area, which left the
         // window's black behind the keyboard's rounded top corners.
         .background { Color.pp(.background).ignoresSafeArea() }

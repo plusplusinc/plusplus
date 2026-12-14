@@ -300,7 +300,7 @@ private struct RestRoom: View, Animatable {
             .font(.ppRowTitle)
             .foregroundStyle(.pp(.textPrimary))
             // The countdown reads "Rest" with its time.
-            .accessibilityRepresentation { EmptyView() }
+            .accessibilityShown(false)
             .padding(.top, Spacing.sm)
             .modifier(BottomIn(Self.space) { bottoms.word = $0 })
             .opacity(word)
