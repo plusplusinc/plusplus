@@ -148,4 +148,29 @@ struct AppSessionSendTests {
         #expect(try await relaunch().launch(weightUnit: .pounds).workoutSession == nil)
         #expect(try await relaunch().finishedWorkoutSessions().isEmpty)
     }
+
+    @Test("A change to the set whose turn it is is stored, and the workout's end closes its sheet")
+    func changeIsStoredAndEndClosesSheet() async throws {
+        let workout = try Self.workout()
+        let session = AppSession(workout: workout, store: relaunch(), namer: .muscleGroupsOnly)
+        session.save(workout)
+        let now = try Self.drive(session, to: .doingReps)
+        let row = workout.exercises[0]
+        let set = PlannedSet(row: row.id, round: 1, side: nil)
+        var eight = row.plannedNumbers
+        eight.target = .reps(8)
+        let own = SetOwnNumbers(set: set, numbers: eight)
+
+        session.openRowSheet(RowSheet(id: row.id, set: SetOpening(set: set, part: .target)))
+        #expect(session.rowSheet?.set?.set == set)
+        session.change(set, to: eight, at: now)
+        #expect(session.workoutSession?.ownNumbers == own)
+        await session.writesLanded()
+        #expect(try await relaunch().launch(weightUnit: .pounds).workoutSession?.ownNumbers == own)
+
+        // The Watch ends the workout with the set's sheet still up: it has no set left to change.
+        session.receive(.finish, at: now.addingTimeInterval(30))
+        #expect(session.workoutSession == nil)
+        #expect(session.rowSheet == nil)
+    }
 }
