@@ -12,6 +12,7 @@ extension AppSession {
         switch event {
         case let .start(id):
             guard canStart(on: id) else { return }
+            saveHeld()
             launchPick = nil
             change(.save(WorkoutSession(workoutID: id, workoutName: shownName, startedAt: now)))
             closeDrawer()
@@ -21,13 +22,20 @@ extension AppSession {
             let edited = live?.handling(event, at: now)?.workoutSession
             current = workout
             launchPick = nil
+            queueSave(WorkoutSave(workout: workout, keepsEmpty: workoutSession != nil))
             if let edited, edited != workoutSession {
+                // The workout session is stored at once, so its workout goes with it, held or not.
+                saveHeld()
                 change(.save(edited))
             }
-            saves.yield(WorkoutSave(workout: workout, keepsEmpty: workoutSession != nil))
             onWorkoutChange.forEach { $0(nil) }
         case .did, .arrived, .startLanded, .timePassed:
             guard let workoutSession, let live else { return }
+            // A set logged, or any action the person took, ends a moving edit; the clock's
+            // events (`arrived`, `timePassed`) don't, or a drag through a rest saved mid-way.
+            if case .did = event {
+                saveHeld()
+            }
             guard let handled = live.handling(event, at: now)?.workoutSession else {
                 change(.discard(workoutSession.id))
                 deleteIfCleared()

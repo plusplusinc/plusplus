@@ -100,7 +100,7 @@ public struct SideDrawer<Drawer: View, Content: View>: View {
                 content
                     .frame(width: proxy.size.width)
                     .allowsHitTesting(!isOpen && swipeStart == nil)
-                    .accessibilityHidden(isOpen)
+                    .accessibilityShown(!isOpen)
                     // The screen's bars, hosted apart from it, take their part from here.
                     .environment(\.isBehindOpenDrawer, isOpen)
                     // UIKit lists scroll bars for VoiceOver apart from the content.
@@ -119,7 +119,7 @@ public struct SideDrawer<Drawer: View, Content: View>: View {
                             .opacity(progress)
                             .ignoresSafeArea()
                             .allowsHitTesting(false)
-                            .accessibilityHidden(true)
+                            .accessibilityShown(false)
                     }
                     .overlay {
                         if isOpen {
@@ -127,7 +127,7 @@ public struct SideDrawer<Drawer: View, Content: View>: View {
                                 .contentShape(.rect)
                                 .ignoresSafeArea()
                                 .onTapGesture { isOpen = false }
-                                .accessibilityHidden(true)
+                                .accessibilityShown(false)
                         }
                     }
                     .modifier(DrawerSlide(progress: progress, width: drawerWidth, drawn: drawn))
@@ -271,7 +271,7 @@ extension View {
     /// Leaves VoiceOver while a `SideDrawer` is open beside it, for a control in a bar of the
     /// screen: the navigation bar and a `safeAreaBar` are hosted apart from the screen, out of
     /// reach of the drawer's modal trait and of `accessibilityHidden` on the screen, and they
-    /// ignore `accessibilityHidden` on the control too. An empty representation they keep.
+    /// ignore `accessibilityHidden` on the control too, so it goes through `accessibilityShown`.
     /// `primaryKeyBar` applies it; a toolbar item has to itself.
     public func hiddenBehindDrawer() -> some View {
         modifier(HiddenBehindDrawer())
@@ -282,11 +282,7 @@ private struct HiddenBehindDrawer: ViewModifier {
     @Environment(\.isBehindOpenDrawer) private var isBehindOpenDrawer
 
     func body(content: Content) -> some View {
-        content.accessibilityRepresentation {
-            if !isBehindOpenDrawer {
-                content
-            }
-        }
+        content.accessibilityShown(!isBehindOpenDrawer)
     }
 }
 

@@ -36,6 +36,9 @@ struct ExerciseSheet<Customize: View>: View {
     /// The exercise's Customize form, pushed inside the sheet.
     @ViewBuilder let customize: () -> Customize
     let onDelete: () -> Void
+    /// Told as a ruler starts moving, as the finger lifts, and as it comes to rest, so its drag
+    /// saves on a beat rather than each tick.
+    let onRulerMotion: (RulerMotion) -> Void
     /// Whether it opens with Customize already pushed, as after Create.
     var opensCustomizing = false
 
@@ -79,7 +82,7 @@ struct ExerciseSheet<Customize: View>: View {
                                 canIncrease: canStep(part, by: .up),
                                 onToggle: { toggle(part, scroller) },
                                 onStep: { step(part, by: StepDirection($0)) },
-                                ruler: ruler(for: part),
+                                ruler: ruler(for: part)?.onMotionChange(onRulerMotion),
                                 accessory: auto.map(autoSwitch),
                                 footer: auto.map { restFooter(isAuto: $0.wrappedValue, of: part) },
                             )
@@ -287,14 +290,10 @@ struct ExerciseSheet<Customize: View>: View {
         let spokenTime = WorkoutExercise.restInSentence(seconds, spoken: true, locale: locale)
         let held = "Stays at \(time) when you change \(change)."
         let spokenHeld = "Stays at \(spokenTime) when you change \(change)."
-        return ZStack(alignment: .topLeading) {
+        return SwapKeepingHeight(showsFirst: isAuto) {
             Text(explanation)
-                .opacity(isAuto ? 1 : 0)
-                .accessibilityHidden(!isAuto)
-            Text(held)
-                .opacity(isAuto ? 0 : 1)
-                .accessibilityLabel(spokenHeld)
-                .accessibilityHidden(isAuto)
+        } second: {
+            Text(held).accessibilityLabel(spokenHeld)
         }
     }
 

@@ -69,7 +69,7 @@ fi
 # their work. Adherence falls as instructions grow, so adding a line means cutting one. Lower a
 # number when a cut leaves room; raise one only in a PR that says what the added words earn.
 CLAUDE_MD_WORDS=1698
-AGENT_DOCS_WORDS=27365
+AGENT_DOCS_WORDS=27351
 budget=$whole_tree
 for path in "$@"; do
     case "$path" in */CLAUDE.md | CLAUDE.md | *.claude/agents/* | *.claude/skills/* | *.claude/rules/* | *docs/agent-tooling.md) budget=true ;; esac
@@ -87,5 +87,6 @@ if $budget; then
     fi
 fi
 
-[ "$status" -eq 0 ] && echo "lint ok"
+# The last line says how it went either way: piped into `tail`, the exit status is `tail`'s.
+[ "$status" -eq 0 ] && echo "lint ok" || echo "lint FAILED: see above"
 exit "$status"
