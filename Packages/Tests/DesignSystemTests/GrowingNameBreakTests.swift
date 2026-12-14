@@ -68,11 +68,13 @@ struct GrowingNameBreakTests {
         throws -> (lines: [String], layout: Text.Layout)
     {
         let box = LayoutBox()
-        let host = UIHostingController(rootView: Text(text)
-            .font(font)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(width: Self.width, alignment: .topLeading)
-            .onPreferenceChange(Text.LayoutKey.self) { box.layout = $0.first?.layout })
+        let host = UIHostingController(
+            rootView: Text(text)
+                .font(font)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: Self.width, alignment: .topLeading)
+                .onPreferenceChange(Text.LayoutKey.self) { box.layout = $0.first?.layout },
+        )
         let window = UIWindow.sceneless(hosting: host, at: category)
         defer { window.isHidden = true }
         window.settle()

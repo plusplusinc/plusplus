@@ -28,8 +28,10 @@ public struct Tags: View {
         FlowLayout(spacing: Spacing.xs, endsTrailing: endsTrailing) {
             ForEach(labels, id: \.self) { label in
                 TagLabel(label)
-                    .transition(reduceMotion ? .opacity : .scale(scale: Self.popScale)
-                        .combined(with: .opacity))
+                    .transition(
+                        reduceMotion ? .opacity : .scale(scale: Self.popScale)
+                            .combined(with: .opacity),
+                    )
             }
         }
         // A new piece pops in, and the ones after it slide over to make room.

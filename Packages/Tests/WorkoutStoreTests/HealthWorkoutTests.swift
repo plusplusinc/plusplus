@@ -16,8 +16,10 @@ struct HealthWorkoutTests {
 
     /// Health's length for `workout`: start to end, its pauses left out.
     private static func length(_ workout: HealthWorkout) -> Duration {
-        .seconds(workout.end.timeIntervalSince(workout.start)
-            - workout.pauses.reduce(0) { $0 + $1.duration })
+        .seconds(
+            workout.end.timeIntervalSince(workout.start)
+                - workout.pauses.reduce(0) { $0 + $1.duration },
+        )
     }
 
     @Test("A Finish timed before the pause or the last set, as the Watch's can be, ends there")
