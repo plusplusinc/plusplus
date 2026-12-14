@@ -160,4 +160,46 @@ struct ScrollBeatTests {
         #expect(!beat.rests(on: 871, asked: position))
         #expect(beat.rests(on: 300, asked: position))
     }
+
+    /// The order the accessibility audit's text sizes met on Xcode Cloud, as logged on the
+    /// simulator (2026-12-14): a list landed on the current exercise at the largest size, the
+    /// content shrinking at a smaller one, and the scroll view's move to keep what shows in place
+    /// reported a pass later, before the row's new place. Read from the report alone, the list
+    /// had left its landing, so nothing landed it again, and it stayed near the top at every
+    /// size after, the title out from under the bar.
+    @Test("A landing the list moves off as its content resizes counts as resting there")
+    func landingMovedByResizeRests() {
+        let beat = ScrollBeat()
+        var position = ScrollPosition()
+        position.scrollTo(y: 457)
+        beat.listMoved(to: 457, contentHeight: 2542, asked: position)
+        beat.listMoved(to: 457, contentHeight: 699, asked: position)
+        beat.listMoved(to: 137, contentHeight: 699, asked: position)
+        #expect(beat.rests(on: 457, asked: position))
+        // Moved in the same report as the height's change.
+        beat.listMoved(to: 38, contentHeight: 778, asked: position)
+        #expect(beat.rests(on: 457, asked: position))
+        // A scroll of its own after it, as a status-bar tap's, leaves it.
+        beat.listMoved(to: 0, contentHeight: 778, asked: position)
+        #expect(!beat.rests(on: 457, asked: position))
+        #expect(beat.rests(on: 0, asked: position))
+    }
+}
+
+extension ScrollBeat {
+    /// The list's report in a test, its content as tall as `contentHeight`.
+    fileprivate func listMoved(
+        to scrolledY: CGFloat,
+        contentHeight: CGFloat = 2000,
+        asked position: ScrollPosition,
+    ) {
+        listMoved(
+            to: ScrollExtent(
+                contentHeight: contentHeight,
+                containerHeight: 600,
+                scrolledY: scrolledY,
+            ),
+            asked: position,
+        )
+    }
 }
