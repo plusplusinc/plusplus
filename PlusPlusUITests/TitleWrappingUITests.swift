@@ -152,13 +152,13 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
             guard let element = issue.element else {
                 return unnamedChrome && issue.auditType == .dynamicType
             }
-            let frame = element.frame
-            // Only an empty frame is looked at again, so a passing audit costs no more reads.
-            if frame.isEmpty, !element.exists {
+            // Existence is read first: a frame read on a gone element fails on its own, with
+            // XCTest's lookup message, which does not say the audit flagged it.
+            guard element.exists else {
                 self.failGone(issue, in: app)
                 return true
             }
-            return bar.contains(frame) || systemTexts.contains(element.label)
+            return bar.contains(element.frame) || systemTexts.contains(element.label)
         }
     }
 
