@@ -17,6 +17,8 @@ struct LinkBothEndsTests {
     let health: FakeHealth
     let session: AppSession
     let watch: WatchWorkout
+    /// What the Watch's resends of held actions wait on: still until a test moves it.
+    let timer = StepClock()
 
     init() throws {
         fixture = try HealthFixture()
@@ -27,6 +29,7 @@ struct LinkBothEndsTests {
             saved: nil,
             write: { _ in },
             haptic: { _ in },
+            timer: timer,
         )
         watch.listen()
     }
