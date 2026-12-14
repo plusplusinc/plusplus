@@ -184,6 +184,20 @@ struct ScrollBeatTests {
         #expect(!beat.rests(on: 457, asked: position))
         #expect(beat.rests(on: 0, asked: position))
     }
+
+    /// The grace is the next report's only: a scroll of its own reported later, past a report
+    /// with no move, as a status-bar tap's after a row below grew, still leaves the landing.
+    @Test("A resize long past does not excuse a later scroll away")
+    func resizeLongPastDoesNotExcuse() {
+        let beat = ScrollBeat()
+        var position = ScrollPosition()
+        position.scrollTo(y: 457)
+        beat.listMoved(to: 457, contentHeight: 2542, asked: position)
+        beat.listMoved(to: 457, contentHeight: 2600, asked: position)
+        beat.listMoved(to: 457, contentHeight: 2600, asked: position)
+        beat.listMoved(to: 0, contentHeight: 2600, asked: position)
+        #expect(!beat.rests(on: 457, asked: position))
+    }
 }
 
 extension ScrollBeat {

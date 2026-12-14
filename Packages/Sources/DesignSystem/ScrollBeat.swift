@@ -19,7 +19,7 @@ public final class ScrollBeat {
     /// Whether the list has moved off `reachedY` by a scroll of its own, such as a status-bar
     /// tap's, since reaching it.
     private var hasLeftReached = false
-    /// The content's height as last reported, and whether it changed with no move since.
+    /// The content's height as last reported, and whether that report changed it with no move.
     private var contentHeight: CGFloat?
     private var isResizing = false
 
@@ -98,13 +98,11 @@ public final class ScrollBeat {
             reachedY = y
             hasLeftReached = false
         } else if moved, !resized, !isResizing {
-            // Not resized in this report or one since the last move: a scroll of its own.
+            // Not resized in this report or the one before: a scroll of its own.
             hasLeftReached = true
         }
-        // The scroll view's move for a height's change comes in a report after it.
-        if moved || resized {
-            isResizing = resized && !moved
-        }
+        // The scroll view's move for a height's change comes in the report after it, or none.
+        isResizing = resized && !moved
     }
 
     public func phaseChanged(to phase: ScrollPhase) {

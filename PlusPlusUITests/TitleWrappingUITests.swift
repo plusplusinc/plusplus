@@ -142,7 +142,7 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
     /// which the system caps the same way, and with `unnamedChrome`, the fixed size the audit
     /// flags with no element named, which Add exercise's glass buttons draw once its bar shows.
     /// A flagged element gone by the time it is read, or one XCTest cannot find at all, fails
-    /// the test, saying so (`failGone`).
+    /// the test, saying so (`failUnread`).
     @MainActor
     func auditBelowTheBar(
         in app: XCUIApplication,
@@ -155,14 +155,14 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
                 if unnamedChrome {
                     return issue.auditType == .dynamicType
                 }
-                self.failGone(issue, in: app, "an element XCTest could not find")
-                return true // Failed once already, by failGone.
+                self.failUnread(issue, in: app, "an element XCTest could not find")
+                return true // Failed once already, by failUnread.
             }
             // Existence is read first: a frame read on a gone element fails on its own, with
             // XCTest's lookup message, which does not say the audit flagged it.
             guard element.exists else {
-                self.failGone(issue, in: app, "an element that was gone when read")
-                return true // Failed once already, by failGone.
+                self.failUnread(issue, in: app, "an element that was gone when read")
+                return true // Failed once already, by failUnread.
             }
             return bar.contains(element.frame) || systemTexts.contains(element.label)
         }
@@ -171,7 +171,7 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
     /// Fails for an issue whose element, as `what` says, could not be read, with the audit's
     /// description, the app's tree, and a screenshot.
     @MainActor
-    private func failGone(
+    private func failUnread(
         _ issue: XCUIAccessibilityAuditIssue,
         in app: XCUIApplication,
         _ what: String,
