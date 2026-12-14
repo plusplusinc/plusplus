@@ -2,6 +2,7 @@
 # The private project board, where briefs live. See the /brief skill.
 #
 #   scripts/board.sh list                              # every item, in board order: id, status, feature, title
+#   scripts/board.sh find <word>...                    # the items whose title or body holds every word, with the first lines that do
 #   scripts/board.sh show <item-id>...                 # title, status, link, and body of each, in one request
 #   scripts/board.sh readme                            # the board's README: the design per feature
 #   scripts/board.sh readme <feature>                  # one feature's section, "## Feature: <feature>"
@@ -122,6 +123,32 @@ ITEM='
         }
     }'
 
+# One line of `list` for the item jq is on: id, status, feature, title.
+LINE='"\(.id)  \(.status.name // "-")\t\(.feature.name // "-")\t\(.content.title // "")"'
+
+# Every item on the board in board order, one JSON object a line, with its body when $1 is
+# true: one request per 100 items.
+pages() {
+    local cursor=null page items
+    while :; do
+        page=$(gql -f query='
+            query($owner: String!, $number: Int!, $cursor: String, $bodies: Boolean!) {
+                organization(login: $owner) {
+                    projectV2(number: $number) {
+                        items(first: 100, after: $cursor) {
+                            pageInfo { hasNextPage endCursor }
+                            nodes { ...Item }
+                        }
+                    }
+                }
+            }'"$ITEM" -f owner="$OWNER" -F number="$NUMBER" -F bodies="$1" -F cursor="$cursor") || exit
+        items=$(jq '.data.organization.projectV2.items' <<< "$page")
+        jq -c '.nodes[]' <<< "$items"
+        cursor=$(jq -r '.pageInfo | select(.hasNextPage) | .endCursor' <<< "$items")
+        [ -n "$cursor" ] || break
+    done
+}
+
 # The project's id. Looked up each run rather than committed, like the fields' option ids.
 project_id() {
     local response
@@ -236,24 +263,26 @@ shift || true
 case "$command" in
     list)
         [ $# -eq 0 ] || usage
-        cursor=null
-        while :; do
-            page=$(gql -f query='
-                query($owner: String!, $number: Int!, $cursor: String, $bodies: Boolean!) {
-                    organization(login: $owner) {
-                        projectV2(number: $number) {
-                            items(first: 100, after: $cursor) {
-                                pageInfo { hasNextPage endCursor }
-                                nodes { ...Item }
-                            }
-                        }
-                    }
-                }'"$ITEM" -f owner="$OWNER" -F number="$NUMBER" -F bodies=false -F cursor="$cursor") || exit
-            items=$(jq '.data.organization.projectV2.items' <<< "$page")
-            jq -r '.nodes[] | "\(.id)  \(.status.name // "-")\t\(.feature.name // "-")\t\(.content.title // "")"' <<< "$items"
-            cursor=$(jq -r '.pageInfo | select(.hasNextPage) | .endCursor' <<< "$items")
-            [ -n "$cursor" ] || break
-        done
+        pages false | jq -r "$LINE"
+        ;;
+    find)
+        [ $# -ge 1 ] || usage
+        # A decision often sits in the body of a card whose title names something else, which
+        # `list` and a grep of it cannot find.
+        words=$(jq -cn '$ARGS.positional | map(ascii_downcase)' --args "$@")
+        found=$(pages true | jq -r --argjson words "$words" '
+            def holds($word): ascii_downcase | contains($word);
+            (.content.title // "") as $title | (.content.body // "") as $body
+            | select(all($words[]; . as $word | ($title + "\n" + $body) | holds($word)))
+            | ('"$LINE"'),
+              ([$body | split("\n")[] | select(. as $line | any($words[]; . as $word | $line | holds($word)))]
+                  | (.[0:3][] | "    " + (gsub("^\\s+|\\s+$"; "") | .[0:200])),
+                    (select(length > 3) | "    (\(length - 3) more lines: show the item)"))')
+        if [ -z "$found" ]; then
+            echo "no item's title or body holds every one of: $*. Try fewer words, or another word for the same thing."
+        else
+            echo "$found"
+        fi
         ;;
     show)
         [ $# -ge 1 ] || usage
