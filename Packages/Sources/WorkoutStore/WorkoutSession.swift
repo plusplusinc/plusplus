@@ -173,20 +173,28 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
         return total == pausedSeconds ? nil : .timesNotKept
     }
 
-    /// With `planned` logged at `now`, at the numbers `row` plans now, done as planned.
-    public func logging(_ planned: PlannedSet, of row: WorkoutExercise, at now: Date) -> Self {
+    /// With `planned` logged at `now`, planned at the numbers `row` plans now, and done at
+    /// `done` where those fit the plan (`SetNumbers.fits(_:)`), else as planned: a log is never
+    /// dropped for its numbers.
+    public func logging(
+        _ planned: PlannedSet,
+        of row: WorkoutExercise,
+        done: SetNumbers? = nil,
+        at now: Date,
+    ) -> Self {
         // Once only: a log from a view built before the last one, or a second action, keeps one.
         guard !sets.contains(where: { $0.planned == planned }) else { return self }
         // The first set logged before the time has started: it starts at the log.
         var logged = startingClock(at: now)
+        let plan = row.plannedNumbers
         logged.sets.append(LoggedSet(
             row: row.id,
             exerciseID: row.exercise.id,
             exerciseName: row.exercise.name,
             round: planned.round,
             side: planned.side,
-            numbers: row.plannedNumbers,
-            plannedNumbers: row.plannedNumbers,
+            numbers: done.flatMap { $0.fits(plan) ? $0 : nil } ?? plan,
+            plannedNumbers: plan,
             loggedAt: now,
         ))
         logged.sets[logged.sets.count - 1].clockWhenLogged = logged.tick(before: now)

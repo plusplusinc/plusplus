@@ -112,7 +112,7 @@ extension SituationWalkTests.Walk {
             // Of two counts for the set, the earlier start wins: one begun now ends a "Start in".
             let begins = [.comingUp, .countingIn].contains(before) && count.set == live.currentSet
             return begins ? [.doing, .countingIn] : [before]
-        case let .did(.log(set)):
+        case let .did(.log(set, _)):
             let isLogged = live.workoutSession.sets.contains { $0.planned == set }
             return isLogged ? [before] : next.subtracting([.countingIn])
         case .did(.finish), .did(.discard):

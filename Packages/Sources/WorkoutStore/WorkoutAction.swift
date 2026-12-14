@@ -5,8 +5,10 @@ import Foundation
 /// workout only through `LiveWorkout.handling(_:at:)`, whose taps (`WorkoutEvent.did`) are
 /// `applying(_:at:)`, so each runs one rule for it.
 public enum WorkoutAction: Equatable, Sendable {
-    /// Logs the set at its row's numbers, or a timed set at the time its count ran.
-    case log(PlannedSet)
+    /// Logs the set at `done`, where it fits the set's plan, else at its default numbers: today
+    /// the row's plan. A timed set whose count ran logs the time it ran, with `done`'s weight.
+    /// The row's plan stays as it is.
+    case log(PlannedSet, done: SetNumbers? = nil)
     case skipRest
     case extendRest(by: Int)
     case extendCount(by: Int)
@@ -26,11 +28,11 @@ extension LiveWorkout {
     /// actions, never a toggle, which heard twice would undo itself.
     public func applying(_ action: WorkoutAction, at date: Date) -> WorkoutSession? {
         switch action {
-        case let .log(set):
+        case let .log(set, done):
             guard let row = workout.exercises.first(where: { $0.id == set.row }) else {
                 return workoutSession
             }
-            return logging(set, of: row, at: date)
+            return logging(set, of: row, done: done, at: date)
         case .skipRest: return skippingRest(at: date)
         case let .extendRest(seconds): return extendingRest(by: seconds, at: date)
         case let .extendCount(seconds): return extendingCount(by: seconds, at: date)

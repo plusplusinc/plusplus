@@ -256,10 +256,12 @@ extension LiveWorkout {
     /// one would put the time of day late by its length. The key takes no log during a set's
     /// "Start in" (`WorkoutPhase.takesLog`). The next set's count is not begun here: with no rest
     /// before it, its "Start in" begins as the screen lands on it, so all of it is seen
-    /// (`beginningCount(at:)`).
+    /// (`beginningCount(at:)`). `done` is what the set was done at (`WorkoutSession.logging`);
+    /// where a count ran, its time is the count's, and `done` gives the weight.
     public func logging(
         _ set: PlannedSet,
         of row: WorkoutExercise,
+        done: SetNumbers? = nil,
         at now: Date,
     ) -> WorkoutSession {
         let clock = workoutSession.clock(at: now)
@@ -268,6 +270,7 @@ extension LiveWorkout {
         var logged = workoutSession.logging(
             set,
             of: row,
+            done: done,
             at: endClock.map(workoutSession.date(ofClock:)) ?? now,
         )
         guard logged.sets.count > workoutSession.sets.count else { return workoutSession }

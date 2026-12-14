@@ -269,7 +269,7 @@ extension SetPageTap {
     /// The action the key asks of `live`.
     func action(on live: LiveWorkout) -> WorkoutAction {
         switch self {
-        case .log, .logEarly: live.currentSet.map(WorkoutAction.log) ?? .resume
+        case .log, .logEarly: live.currentSet.map { .log($0) } ?? .resume
         case .skipRest: .skipRest
         case .extendRest: .extendRest(by: 15)
         case .finish: .finish

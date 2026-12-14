@@ -18,6 +18,13 @@ public struct SetNumbers: Equatable, Sendable {
         return weight.unit == .kilograms ? weight.amount : weight.amount * Weight.kilogramsPerPound
     }
 
+    /// Whether these can stand for a set planned at `planned`: the same measure, reps or time,
+    /// and a weight exactly where `planned` has one. The range is the stepper's to keep
+    /// (`PlanLimits`): a timed set logged early can be done at 0 s.
+    func fits(_ planned: Self) -> Bool {
+        target.isTime == planned.target.isTime && (weight == nil) == (planned.weight == nil)
+    }
+
     /// Whether both have no weight, or the same mass in either unit.
     func hasSameWeight(as other: Self) -> Bool {
         guard (weight == nil) == (other.weight == nil) else { return false }

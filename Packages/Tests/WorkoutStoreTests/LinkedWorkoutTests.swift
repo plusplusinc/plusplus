@@ -124,6 +124,14 @@ struct LinkedWorkoutTests {
         let actions = LinkMessage(session: live.workoutSession.id, body: .actions([
             LinkAction(seq: 1, at: now, action: .log(set)),
             LinkAction(seq: 2, at: now, action: .extendRest(by: 15)),
+            LinkAction(seq: 3, at: now, action: .log(set, done: SetNumbers(
+                target: .reps(8),
+                weight: Weight(20, .kilograms),
+            ))),
+            LinkAction(seq: 4, at: now, action: .log(set, done: SetNumbers(
+                target: .time(seconds: 40),
+                weight: nil,
+            ))),
         ]))
         #expect(try LinkMessage.decoded(from: actions.encoded()) == actions)
     }

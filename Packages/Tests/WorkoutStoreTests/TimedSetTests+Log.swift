@@ -26,6 +26,27 @@ extension TimedSetTests {
         #expect(early.clockWhenLogged == set.clockWhenLogged)
     }
 
+    @Test(
+        "A timed set logged with its own numbers keeps the time its count ran and takes the weight",
+    )
+    func ownNumbersOnACount() throws {
+        var carry = try WorkoutExercise.builtIn("Farmer\u{2019}s carry") { $0.sets = 1 }
+        carry.plan.target = .time(seconds: 30)
+        carry.plan.weight = Weight(50, .pounds)
+        let live = Self.started(Workout(exercises: [carry]))
+        let set = try #require(live.currentSet)
+        let done = SetNumbers(target: .time(seconds: 45), weight: Weight(40, .pounds))
+        // Counting from 10, logged early at 28: 18 s done.
+        let logged = try #require(live.handling(.did(.log(set, done: done)), at: Self.at(28)))
+        let stored = try #require(logged.workoutSession.sets.first)
+        #expect(stored.numbers == SetNumbers(
+            target: .time(seconds: 18),
+            weight: Weight(40, .pounds),
+        ))
+        #expect(stored.plannedNumbers == carry.plannedNumbers)
+        #expect(logged.workout == live.workout)
+    }
+
     @Test("Finish while paused mid-count logs the set where the pause stopped it")
     func finishedPausedMidCount() throws {
         let live = try Self.started(Self.workout())

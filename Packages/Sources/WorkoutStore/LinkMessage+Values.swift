@@ -240,17 +240,22 @@ public struct WireSession: Codable, Equatable, Sendable {
     }
 }
 
-/// A `WorkoutAction` on the wire.
+/// A `WorkoutAction` on the wire. Each field but `kind` is optional and left out when nil, so
+/// a field added later leaves what an older build sends, and reads, as it was.
 public struct WireAction: Codable, Equatable, Sendable {
     var kind: String
     var set: WireSet?
     var seconds: Int?
     var count: WireCount?
+    /// A set's numbers: a log's own, when it has them.
+    var target: WireTarget?
+    var weight: WireWeight?
 
     init(_ action: WorkoutAction) {
         switch action {
-        case let .log(set): kind = "log"
+        case let .log(set, done): kind = "log"
             self.set = WireSet(set)
+            numbers = done
         case .skipRest: kind = "skipRest"
         case let .extendRest(seconds): kind = "extendRest"
             self.seconds = seconds
@@ -268,7 +273,7 @@ public struct WireAction: Codable, Equatable, Sendable {
     /// The action, or nil for a kind this build does not know.
     public var action: WorkoutAction? {
         switch kind {
-        case "log": set.map { .log($0.planned) }
+        case "log": set.map { .log($0.planned, done: numbers) }
         case "skipRest": .skipRest
         case "extendRest": seconds.map { .extendRest(by: $0) }
         case "extendCount": seconds.map { .extendCount(by: $0) }
@@ -278,6 +283,15 @@ public struct WireAction: Codable, Equatable, Sendable {
         case "finish": .finish
         case "discard": .discard
         default: nil
+        }
+    }
+
+    /// `target` and `weight` as a set's numbers; nil with no `target`.
+    private var numbers: SetNumbers? {
+        get { target.map { SetNumbers(target: $0.target, weight: weight?.weight) } }
+        set {
+            target = newValue.map { WireTarget($0.target) }
+            weight = newValue?.weight.map(WireWeight.init)
         }
     }
 }
