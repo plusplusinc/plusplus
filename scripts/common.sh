@@ -19,7 +19,9 @@ RESULTS="$ROOT/.build/results"
 # and scripts/tidy.sh deletes a worktree's with the worktree, after one removed by hand, or once
 # it has sat unused for a day (ensure_simulator creates it again on the worktree's next run).
 # scripts/test.sh resets, and scripts/sim.sh erases, only the checkout's own simulator, so a
-# script that leaves out PLUSPLUS_SIMULATOR never reaches a person's.
+# script that leaves out PLUSPLUS_SIMULATOR never reaches a person's. A checkout's extras,
+# "PlusPlus <folder> <label>", are the other devices `scripts/sim.sh create` makes for it (a
+# narrow phone, a Watch); they are its by name, and tidy deletes them with its own.
 
 #   worktree_simulator <worktree path>
 worktree_simulator() {
@@ -56,6 +58,27 @@ for d in matches:
 ' "$1"
 }
 
+# Prints "<udid>\t<state>\t<name>" for a checkout's own simulator, when exactly one has its name,
+# and for each of its extras, "<own name> <label>". A simulator another worktree's record claims
+# by a longer name (a worktree "topic two" beside "topic") is that worktree's, never an extra.
+#
+#   checkout_simulators <own simulator name>
+checkout_simulators() {
+    xcrun simctl list devices --json | python3 -c '
+import json, os, sys
+own, records = sys.argv[1], sys.argv[2]
+folder = own.removeprefix("PlusPlus ")
+longer = [f"PlusPlus {r}" for r in (os.listdir(records) if os.path.isdir(records) else [])
+          if len(r) > len(folder)]
+devices = [d for ds in json.load(sys.stdin)["devices"].values() for d in ds]
+mine = [d for d in devices if d["name"] == own]
+extras = [d for d in devices if d["name"].startswith(own + " ")
+          and not any(d["name"] == o or d["name"].startswith(o + " ") for o in longer)]
+for d in (mine if len(mine) == 1 else []) + extras:
+    print(d["udid"], d["state"], d["name"], sep="\t")
+' "$1" "$(simulator_records)"
+}
+
 # Whether the scripts are pointed at the checkout's own simulator, the only one they reset or
 # erase; false when PLUSPLUS_SIMULATOR names another.
 is_own_simulator() {
@@ -70,7 +93,8 @@ simulator_records() {
 }
 
 mark_simulator_used() {
-    is_own_simulator || return 0
+    # A run on one of the checkout's extras is a use too.
+    is_own_simulator || [[ "$SIMULATOR_NAME" == "$OWN_SIMULATOR "* ]] || return 0
     local records
     records=$(simulator_records)
     mkdir -p "$records" && touch "$records/$(basename "$ROOT")"
@@ -86,13 +110,16 @@ MAX_BOOTED_SIMS="${PLUSPLUS_MAX_BOOTED_SIMS:-2}"
 BOOT_WAIT_SECONDS="${PLUSPLUS_SIM_WAIT_SECONDS:-300}"
 
 # Prints "<name>\t<udid>\t<idle seconds>\t<worktree path or ->" for each booted worktree
-# simulator: one with a record, so a person's never shows.
+# simulator: one with a record, so a person's never shows. With `extras`, each booted extra of
+# one shows too, idle as long as its worktree's record; the boot limit leaves them out.
+#
+#   booted_worktree_simulators [extras]
 booted_worktree_simulators() {
     local records
     records=$(simulator_records)
     xcrun simctl list devices booted --json | python3 -c '
 import json, os, subprocess, sys, time
-records, root = sys.argv[1], sys.argv[2]
+records, root, extras = sys.argv[1], sys.argv[2], sys.argv[3] == "extras"
 worktrees = {}
 out = subprocess.run(["git", "-C", root, "worktree", "list", "--porcelain"],
                      capture_output=True, text=True).stdout
@@ -104,11 +131,14 @@ names = set(os.listdir(records)) if os.path.isdir(records) else set()
 for ds in json.load(sys.stdin)["devices"].values():
     for d in ds:
         owner = d["name"].removeprefix("PlusPlus ")
+        if extras and owner not in names:
+            # An extra belongs to its longest-named owner: "topic two wide" to "topic two".
+            owner = max((n for n in names if owner.startswith(n + " ")), key=len, default=owner)
         if d["state"] != "Booted" or owner == d["name"] or owner not in names:
             continue
         idle = int(time.time() - os.path.getmtime(os.path.join(records, owner)))
         print(d["name"], d["udid"], idle, worktrees.get(owner, "-"), sep="\t")
-' "$records" "$ROOT"
+' "$records" "$ROOT" "${1:-}"
 }
 
 # Boots the simulator the scripts point at and waits until it is ready. The worktree's own boots
@@ -118,6 +148,7 @@ for ds in json.load(sys.stdin)["devices"].values():
 # step, so two worktrees starting together cannot both take the last place.
 boot_simulator() {
     if ! is_own_simulator; then
+        mark_simulator_used
         xcrun simctl bootstatus "$SIMULATOR_NAME" -b > /dev/null
         return
     fi
@@ -235,15 +266,16 @@ keyboard_minimization_is_off() {
 # without `scripts/sim.sh shutdown`.
 IDLE_SHUTDOWN_SECONDS=$((${PLUSPLUS_SIM_IDLE_MINUTES:-30} * 60))
 
-# Prints the name and udid of each booted worktree simulator idle longer than that, with no
-# xcodebuild running in its worktree (a long test run touches the record only as it starts).
+# Prints the name and udid of each booted worktree simulator, extras included, idle longer than
+# that, with no xcodebuild running in its worktree (a long test run touches the record only as it
+# starts).
 idle_worktree_simulators() {
     local name udid idle path
     while IFS=$'\t' read -r name udid idle path; do
         [ "$idle" -gt "$IDLE_SHUTDOWN_SECONDS" ] || continue
         [ "$path" != - ] && pgrep -qf "xcodebuild.*$path/" && continue
         printf '%s\t%s\n' "$name" "$udid"
-    done < <(booted_worktree_simulators)
+    done < <(booted_worktree_simulators extras)
 }
 
 # A worktree simulator no script has used for this long is deleted, though its worktree stays: a
@@ -258,18 +290,19 @@ stale_worktree_simulators() {
     python3 -I "$ROOT/scripts/stale-simulators.py" "$(simulator_records)" "$ROOT" "$DELETE_IDLE_SECONDS"
 }
 
-# Shuts down the checkout's own simulator, if it is booted. Never any other: another worktree's
-# agent may be mid-run, and any other is a person's.
+# Shuts down the checkout's own simulator and its extras, those that are booted. Never any other:
+# another worktree's agent may be mid-run, and any other is a person's.
 shutdown_own_simulator() {
     if ! is_own_simulator; then
         echo "shutdown acts only on the checkout's own simulator, not \"$SIMULATOR_NAME\"" >&2
         return 1
     fi
-    local udid state
-    read -r udid state < <(simulator_udid "$OWN_SIMULATOR") || return 0
-    [ "$state" = Booted ] || return 0
-    xcrun simctl shutdown "$udid"
-    echo "shut down \"$OWN_SIMULATOR\""
+    local udid state name
+    while IFS=$'\t' read -r udid state name; do
+        [ "$state" = Booted ] || continue
+        xcrun simctl shutdown "$udid"
+        echo "shut down \"$name\""
+    done < <(checkout_simulators "$OWN_SIMULATOR")
 }
 
 # Creates the checkout's own simulator, an iPhone 17 on the newest installed iOS runtime that runs

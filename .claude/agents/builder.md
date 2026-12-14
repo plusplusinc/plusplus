@@ -26,9 +26,8 @@ cost you find (a pause, a slower path): keep it, and report the cost and what yo
   `PLUSPLUS_SIMULATOR` at another's. Run the scripts by their path in the worktree: your shell
   starts in the lead's checkout, whose scripts use that checkout's simulator. A
   worktree of `main` you add to compare with gets its own too: as soon as the comparison is
-  captured, run its `scripts/sim.sh shutdown`, remove it with `git worktree remove`, then run the
-  main checkout's `scripts/tidy.sh`, by its path there, which deletes its simulator (from a
-  worktree it tidies nothing).
+  captured, run its `scripts/sim.sh shutdown`, remove it with `git worktree remove`, then run
+  `scripts/tidy.sh`, which deletes its simulator.
 - A simulator is booted only while you use it. Before you reply, passed or failed, run the
   worktree's `scripts/sim.sh shutdown`. Never shut down another simulator (no `simctl shutdown
   all`, nothing by name): another agent may be mid-run on it. When a boot waits or exits 75

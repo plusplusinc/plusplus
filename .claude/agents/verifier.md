@@ -40,9 +40,10 @@ the one you work in.
    isolated agent's `git worktree add` at a path in the main checkout. In the card's worktree, a
    worktree of `main` you add to compare with gets its own simulator: as soon as the comparison
    is captured, run its `scripts/sim.sh shutdown`, remove it with `git worktree remove`, then run
-   the main checkout's `scripts/tidy.sh`, by its path there, which deletes its simulator (from a
-   worktree it tidies nothing). A boot that waits or exits 75 has hit the limit of booted
-   worktree simulators: run it again later, and never shut down another worktree's.
+   `scripts/tidy.sh`, which deletes its simulator. A boot that waits or exits 75 has hit the
+   limit of booted worktree simulators: run it again later, and never shut down another
+   worktree's. Make another device's simulator with `scripts/sim.sh create`, never raw
+   `simctl create`, whose simulators nothing deletes.
 2. Check each criterion on the running app with `/run`: screenshots in every appearance the app
    supports and at the largest text size,
    and `scripts/sim.sh log`. Look at every screenshot.

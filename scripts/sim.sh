@@ -13,9 +13,11 @@
 #                                           # about 25 s, and scripts/run.sh reinstalls the app
 #   scripts/sim.sh motion <recording.mov>   # each move in a recording, frame by frame, and its
 #                                           # pauses; reads the file, touches no simulator
-#   scripts/sim.sh shutdown                 # shut down this checkout's own simulator; run it
-#                                           # when your task reports, passed or failed
+#   scripts/sim.sh shutdown                 # shut down this checkout's own simulator and its
+#                                           # extras; run it when your task reports, passed or failed
 #   scripts/sim.sh list                     # booted worktree simulators: worktree, idle time
+#   scripts/sim.sh create <label> <device>  # an extra simulator of this checkout's, for another
+#                                           # device; prints its name, for PLUSPLUS_SIMULATOR
 #
 # Appearance, content size, and the keyboard are simulator settings, so they survive relaunches
 # and reboots: whatever the last session left behind is what the next screenshot or UI test
@@ -27,7 +29,10 @@ SHOTS="$ROOT/.build/screenshots"
 SUBSYSTEM="com.plusplusinc.plusplus"
 # `erase` erases only the checkout's own simulator, $OWN_SIMULATOR. Raw `simctl erase` and
 # `simctl delete` are denied to agents, since they take any device, or `all`, and a wrong argument
-# would wipe a person's simulators; this script is the permission boundary.
+# would wipe a person's simulators; this script is the permission boundary. So a simulator an
+# agent makes with raw `simctl create` is one nothing deletes: on 2026-12-13 a verifier left
+# "Verify346 narrow" and "Verify346 air". `create` names an extra after the checkout,
+# "$OWN_SIMULATOR <label>", and scripts/tidy.sh deletes it with the checkout's own.
 
 # UIKit crossfades an appearance change and re-lays out for a content size change after
 # `simctl ui` has already returned, and nothing outside the process signals when that is done.
@@ -122,6 +127,17 @@ case "${1:-}" in
     shutdown)
         shutdown_own_simulator
         ;;
+    create)
+        if [ $# -ne 3 ] || ! is_own_simulator; then
+            echo 'usage: scripts/sim.sh create <label> <device type>, with PLUSPLUS_SIMULATOR unset; `xcrun simctl list devicetypes` names the types' >&2
+            exit 64
+        fi
+        name="$OWN_SIMULATOR $2"
+        existing=$(simulator_udid "$name")
+        # With no runtime named, simctl picks the newest one that runs the device.
+        [ -n "$existing" ] || xcrun simctl create "$name" "$3" > /dev/null
+        echo "$name"
+        ;;
     list)
         rows=$(booted_worktree_simulators)
         [ -n "$rows" ] || { echo "no worktree simulators booted (limit $MAX_BOOTED_SIMS)"; exit 0; }
@@ -192,7 +208,7 @@ case "${1:-}" in
             --predicate "process == \"$SCHEME\" AND (subsystem == \"$SUBSYSTEM\" OR messageType >= 16)"
         ;;
     *)
-        sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+        sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
         exit 64
         ;;
 esac

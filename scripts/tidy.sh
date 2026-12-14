@@ -1,6 +1,7 @@
 #!/bin/bash
 # Removes finished work from this clone: linked worktrees and local branches whose work already
-# landed. Runs in the background at the start of every session in the main checkout, and by hand.
+# landed. Runs in the background at the start of every session, and by hand; run from a worktree,
+# it runs the main checkout's copy.
 #
 # Finished means the branch tip is in origin/main, or is the head (or an ancestor of the head) of
 # a merged PR, or every one of its commits' patches is in a merged PR's head (the PR was rebased
@@ -25,8 +26,10 @@
 # unmerged PRs are never cleaned up; their work may still be wanted. A removed worktree's own
 # simulator, "PlusPlus <worktree>" (see scripts/common.sh), is shut down and deleted with it, and
 # so is the recorded simulator of a worktree removed by hand; this is the only script that deletes
-# a simulator. A worktree simulator booted but unused for 30 minutes (PLUSPLUS_SIM_IDLE_MINUTES)
-# is shut down, and one shut down and unused for a day (PLUSPLUS_SIM_DELETE_HOURS) is deleted
+# a simulator. A worktree's extras, "PlusPlus <worktree> <label>" from `scripts/sim.sh create`, go
+# whenever its own does. A worktree simulator, or an extra, booted but unused for 30 minutes
+# (PLUSPLUS_SIM_IDLE_MINUTES) is shut down, and one shut down and unused for a day
+# (PLUSPLUS_SIM_DELETE_HOURS) is deleted
 # though its worktree stays, unless an xcodebuild runs in that worktree; the worktree's next run
 # creates it again. The main checkout's simulator, and one with no record (a person's), are never
 # deleted for sitting unused. A file or folder in .slices/ goes too once every board card it names
@@ -50,12 +53,12 @@ esac
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$ROOT"
-# Only the main checkout tidies. A linked worktree, whose .git is a file, may be the thing to remove,
-# so from one this does nothing and says where to run it.
+# Only the main checkout tidies. A linked worktree, whose .git is a file, may be the thing to
+# remove, so from one this runs the main checkout's copy: most sessions start in a worktree, and
+# a tidy that did nothing from one left finished work until a session started in the main checkout.
 if [ ! -d .git ]; then
     main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
-    echo "tidy: nothing tidied from a worktree; run $main/scripts/tidy.sh" >&2
-    exit 0
+    exec "$main/scripts/tidy.sh" "$@"
 fi
 source "$ROOT/scripts/common.sh"
 
@@ -79,28 +82,35 @@ run() {
     [ "$DRY_RUN" -eq 1 ] || "$@" > /dev/null
 }
 
-# Shuts down and deletes a worktree's own simulator, when it has one, saying why when given a
-# reason. Fails when it could not delete one. With --if-shut-down, for a worktree still there, it
-# deletes one only while it is shut down and otherwise fails, deleting nothing: a script that
-# boots the simulator is mid-run on it.
+# Shuts down and deletes a worktree's own simulator and its extras, those it has, saying why when
+# given a reason. Fails when it could not delete one. With --if-shut-down, for a worktree still
+# there, it deletes them only while all are shut down and otherwise fails, deleting none: a
+# script that boots a simulator is mid-run on it.
 #
 #   delete_simulator [--if-shut-down] <worktree path or name> [reason]
 delete_simulator() {
-    local only_shut_down=0 name udid state
+    local only_shut_down=0 status=0 rows udid state name
     [ "$1" = --if-shut-down ] && only_shut_down=1 && shift
-    name=$(worktree_simulator "$1")
-    read -r udid state < <(simulator_udid "$name") || return 0
-    if [ "$only_shut_down" -eq 1 ] && [ "$state" != Shutdown ]; then
-        echo "tidy: kept simulator \"$name\": ${state:-in an unknown state}, so a script is using it"
-        return 1
+    rows=$(checkout_simulators "$(worktree_simulator "$1")") || return 1
+    [ -n "$rows" ] || return 0
+    if [ "$only_shut_down" -eq 1 ]; then
+        while IFS=$'\t' read -r udid state name; do
+            [ "$state" = Shutdown ] && continue
+            echo "tidy: kept simulator \"$name\": ${state:-in an unknown state}, so a script is using it"
+            status=1
+        done <<< "$rows"
+        [ "$status" -eq 0 ] || return 1
     fi
-    echo "tidy: delete simulator \"$name\"${2:+, $2}"
-    [ "$DRY_RUN" -eq 1 ] && return 0
-    # A failure here says so and lets the rest of the run go on.
-    if ! { [ "$state" != Booted ] || xcrun simctl shutdown "$udid"; } || ! xcrun simctl delete "$udid"; then
-        echo "tidy: could not delete simulator \"$name\" ($udid); agents are denied simctl delete, so ask the maintainer to delete it" >&2
-        return 1
-    fi
+    while IFS=$'\t' read -r udid state name; do
+        echo "tidy: delete simulator \"$name\"${2:+, $2}"
+        [ "$DRY_RUN" -eq 1 ] && continue
+        # A failure here says so and lets the rest of the run go on.
+        if ! { [ "$state" != Booted ] || xcrun simctl shutdown "$udid"; } || ! xcrun simctl delete "$udid"; then
+            echo "tidy: could not delete simulator \"$name\" ($udid); agents are denied simctl delete, so ask the maintainer to delete it" >&2
+            status=1
+        fi
+    done <<< "$rows"
+    return "$status"
 }
 
 # Whether a merged PR contains this tip. Fetches the PR's head when the commit is not local.
