@@ -17,6 +17,12 @@ public struct SetNumbers: Equatable, Sendable {
         guard let weight else { return 0 }
         return weight.unit == .kilograms ? weight.amount : weight.amount * Weight.kilogramsPerPound
     }
+
+    /// Whether both have no weight, or the same mass in either unit.
+    func hasSameWeight(as other: Self) -> Bool {
+        guard (weight == nil) == (other.weight == nil) else { return false }
+        return abs(kilograms - other.kilograms) <= Weight.sameMass
+    }
 }
 
 extension Weight {

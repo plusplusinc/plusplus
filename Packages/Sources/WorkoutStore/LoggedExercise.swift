@@ -95,6 +95,14 @@ extension LoggedSet {
         let planned = plannedNumbers.target
         return planned.amount + (planned.isTime ? timeAdded : 0)
     }
+
+    /// Whether it was done at numbers other than its plan's: more or fewer reps, more or less
+    /// time than planned with its +15 s taps, or another weight. The same mass in the other
+    /// unit is no difference.
+    public var differsFromPlan: Bool {
+        numbers.target.amount != plannedLength
+            || !numbers.hasSameWeight(as: plannedNumbers)
+    }
 }
 
 extension SetTarget {
