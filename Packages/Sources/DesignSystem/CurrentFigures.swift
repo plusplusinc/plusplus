@@ -37,7 +37,11 @@ struct CurrentFigures: View {
                             .clipped()
                     }
                 }
-                .setTarget(figure.opens && takesTaps ? .figure(index) : nil, spoken: figure.spoken)
+                .setTarget(
+                    figure.opens && takesTaps ? .figure(index) : nil,
+                    spoken: figure.spoken,
+                    hint: String(localized: "Changes this set"),
+                )
             }
         }
     }

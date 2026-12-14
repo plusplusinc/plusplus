@@ -20,13 +20,13 @@ struct SetSheet: View {
     let opensOn: PlanPart
 
     @State private var open: PlanPart?
-    /// The row as a ruler's drag has it, until the drag lifts.
+    /// The row as a ruler's drag has it, until the drag lifts: each change is a store write and
+    /// a message to the Watch, and neither queue drops the older ones.
     @State private var dragged: WorkoutExercise?
     /// A ruler is moving, under the finger or coasting.
     @State private var isDragging = false
     /// The height that fits the content, once measured; the system's medium until then.
     @State private var detent = PresentationDetent.medium
-    @State private var isFitted = false
     /// The sheet's height inside its safe area, which a `.height` detent measures.
     @State private var sheetHeight: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
@@ -55,6 +55,8 @@ struct SetSheet: View {
             }
         }
         .onAppear { open = opensOn }
+        // Swiped down while a ruler coasts: what it showed last goes out.
+        .onDisappear { rulerMoved(.resting) }
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { sheetHeight = $0 }
         .presentationDetents([detent], selection: $detent)
         .presentationDragIndicator(.visible)
@@ -92,14 +94,13 @@ struct SetSheet: View {
     private func fit(_ overflow: CGFloat) {
         // A scroll view lays out and rests on fractions of a point.
         guard abs(overflow) > 1, sheetHeight > 0 else { return }
-        let height = sheetHeight + overflow
-        guard isFitted else {
-            isFitted = true
-            detent = .height(height)
+        let height = PresentationDetent.height(sheetHeight + overflow)
+        guard detent != .medium else {
+            detent = height
             return
         }
         withAnimation(.tapChange) {
-            detent = .height(height)
+            detent = height
         }
     }
 

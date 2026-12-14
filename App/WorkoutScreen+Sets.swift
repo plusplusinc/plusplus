@@ -9,27 +9,34 @@ extension WorkoutScreen {
     /// The current exercise on `set` at the set's own numbers (`LiveWorkout.numbers(of:)`), its
     /// reps and weight each opening the set's sheet, and its sets as its line labels them.
     func setFocus(of item: WorkoutExercise, on set: PlannedSet) -> RowFocus {
+        // Read once: each read builds the workout as drawn.
+        let shown = shown
         let inSuperset = workout.isInSuperset(item.id)
         let atSet = item.at(shown?.numbers(of: set))
         var focus = atSet.focus(on: set, inSuperset: inSuperset, locale: locale)
-        // A timed set's number is its count, nothing to tap.
-        if case .reps = item.plan.target {
-            let parts: [PlanPart] = [.target, .weight]
-            focus.figures = zip(focus.figures, parts).map { figure, part in
-                .init(
+        // Each figure opens the part its sheet steps, in the same order; a timed set's number is
+        // its count, nothing to tap.
+        if case .reps = item.plan.target, let parts = shown?.sheetParts(of: set) {
+            focus.figures = focus.figures.enumerated().map { index, figure in
+                let part = parts.dropFirst(index).first
+                return .init(
                     number: figure.number,
                     unit: figure.unit,
-                    opens: true,
-                    spoken: atSet.spokenValue(of: part, locale: locale),
+                    opens: part != nil,
+                    spoken: part.map { atSet.spokenValue(of: $0, locale: locale) } ?? "",
                 )
             }
         }
-        focus.sets = setMarks(of: item, inSuperset: inSuperset)
+        focus.sets = setMarks(of: item, in: shown, inSuperset: inSuperset)
         return focus
     }
 
-    /// The current exercise's sets as its line labels them (`SetLine`), from `shown`.
-    private func setMarks(of item: WorkoutExercise, inSuperset: Bool) -> [SetMark] {
+    /// The current exercise's sets as its line labels them (`SetLine`).
+    private func setMarks(
+        of item: WorkoutExercise,
+        in shown: LiveWorkout?,
+        inSuperset: Bool,
+    ) -> [SetMark] {
         let word = WorkoutExercise.progressWord(inSuperset: inSuperset)
         return (shown?.line(of: item.id) ?? []).map { line in
             let label = line.numbers.lineLabel(locale: locale)
@@ -38,7 +45,7 @@ extension WorkoutScreen {
             case .current: (.current, String(localized: "current"))
             case .toCome: (.toCome, String(localized: "to come"))
             }
-            let name = "\(word) \(line.round.formatted(.number.locale(locale)))"
+            let name = "\(word) \(line.round.localized(locale))"
             return SetMark(
                 full: label.full,
                 short: label.short,
@@ -60,35 +67,30 @@ extension WorkoutScreen {
         return SetOpener(row: item) { target in openSet(target, of: item) }
     }
 
+    /// Opens the set a tap landed on, as drawn: while a set just logged is held on screen
+    /// (`heldSet`), its figures and label are that set's, not the next one's.
     private func openSet(_ target: SetTargets, of id: WorkoutExercise.ID) {
-        guard !isMovingOn, let live else { return }
-        let opening: SetOpening? = switch target {
-        case let .set(index):
-            live.line(of: id).dropFirst(index).first?.set.map { set in
-                SetOpening(set: set, part: sheetParts(of: set, in: live).first ?? .target)
-            }
-        case let .figure(index):
-            live.currentSet.flatMap { $0.row == id ? $0 : nil }
-                .map { SetOpening(set: $0, part: index == 0 ? .target : .weight) }
+        guard !isMovingOn, let shown else { return }
+        let set: PlannedSet? = switch target {
+        case let .set(index): shown.line(of: id).dropFirst(index).first?.set
+        case .figure: shown.currentSet.flatMap { $0.row == id ? $0 : nil }
         }
-        guard let opening else { return }
-        session.openRowSheet(RowSheet(id: id, set: opening))
-    }
-
-    /// What a set's sheet steps: its reps or time, and its weight where its row holds one; a
-    /// timed set not yet logged, its weight alone, since its count gives its time.
-    private func sheetParts(of set: PlannedSet, in live: LiveWorkout) -> [PlanPart] {
-        guard let row = live.workout.exercises.first(where: { $0.id == set.row }) else { return [] }
-        let isLogged = live.workoutSession.sets.contains { $0.planned == set }
-        let target: [PlanPart] = row.plan.target.isTime && !isLogged ? [] : [.target]
-        return target + (row.plan.weight == nil ? [] : [.weight])
+        guard let set else { return }
+        let parts = shown.sheetParts(of: set)
+        let index = if case let .figure(index) = target {
+            index
+        } else {
+            0
+        }
+        guard let part = parts.dropFirst(index).first else { return }
+        session.openRowSheet(RowSheet(id: id, set: SetOpening(set: set, part: part)))
     }
 
     /// A row's sheet: a set's own where it opened one, else the exercise's.
     @ViewBuilder
     func rowSheet(_ opened: RowSheet) -> some View {
-        if opened.set != nil {
-            setSheet(opened)
+        if let opening = opened.set {
+            setSheet(opening, of: opened.id)
         } else {
             exerciseSheet(opened)
         }
@@ -97,10 +99,8 @@ extension WorkoutScreen {
     /// A set's own sheet: its reps or time and its weight, at the set's own numbers, each change
     /// sent for that set alone, the row's plan untouched.
     @ViewBuilder
-    func setSheet(_ opened: RowSheet) -> some View {
-        if let opening = opened.set,
-           let item = workout.exercises.first(where: { $0.id == opened.id })
-        {
+    private func setSheet(_ opening: SetOpening, of id: WorkoutExercise.ID) -> some View {
+        if let item = workout.exercises.first(where: { $0.id == id }) {
             let place = item.place(
                 set: opening.set.round,
                 inSuperset: workout.isInSuperset(item.id),
@@ -113,7 +113,7 @@ extension WorkoutScreen {
                     session.change(opening.set, to: changed.plannedNumbers)
                 },
                 title: place.text,
-                parts: live.map { sheetParts(of: opening.set, in: $0) } ?? [],
+                parts: live?.sheetParts(of: opening.set) ?? [],
                 plan: item.plannedNumbers.planText(locale: locale),
                 opensOn: opening.part,
             )

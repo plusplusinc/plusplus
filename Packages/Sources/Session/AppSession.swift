@@ -158,7 +158,7 @@ public final class AppSession {
         guard !isDrawerOpen, !isDrawerHeld, canOpenSheet(of: sheet.id) else { return }
         if let rowSheet, rowSheet.id == sheet.id,
            rowSheet.opensCustomizing == sheet.opensCustomizing,
-           rowSheet.set?.set == sheet.set?.set
+           rowSheet.set == sheet.set
         {
             return
         }

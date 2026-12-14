@@ -34,6 +34,31 @@ extension SetNumbersTests {
         #expect(told.workoutSession.sets.first?.numbers == Self.eightAt30)
     }
 
+    @Test("A row moved ahead of the set drops its own numbers; they never come back to it")
+    func ownNumbersMovedPast() throws {
+        let push = try WorkoutExercise.builtIn("Push-up") { $0.sets = 3 }
+        let live = try Self.live(Workout(exercises: [Self.benchRow(), push]))
+        let first = Self.set(live, round: 1)
+        let held = try #require(live.handling(
+            .did(.change(first, to: Self.eightAt35)),
+            at: Self.at(5),
+        ))
+        var moved = held.workout
+        moved.exercises.reverse()
+        let edited = try #require(held.handling(.edited(moved), at: Self.at(6)))
+        #expect(edited.workoutSession.ownNumbers == nil)
+        #expect(edited.numbers(of: first) == live.workout.exercises[0].plannedNumbers)
+    }
+
+    @Test("A set done a side at a time opens no sheet of its own yet")
+    func noSheetPerSide() throws {
+        let row = try WorkoutExercise.builtIn("Dumbbell row") { $0.weight = Weight(25, .pounds) }
+        let live = Self.live(Workout(exercises: [row]))
+        let set = try #require(live.currentSet)
+        #expect(live.sheetParts(of: set).isEmpty)
+        #expect(live.line(of: row.id).allSatisfy { $0.set == nil })
+    }
+
     @Test("A set logged at 8 and held back from the screen still reads 8")
     func ownNumbersWhileHeld() throws {
         let live = try Self.bench()

@@ -29,20 +29,22 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        let ruler = ruler()
+        // Read once: a set's sheet works its row out on each read of the binding.
+        let row = item
+        let ruler = ruler(row)
         ValueRow(
-            label: label ?? item.label(of: part),
+            label: label ?? row.label(of: part),
             note: note,
             value: isOpen && ruler != nil
-                ? item.dialedValue(of: part, locale: locale)
-                : item.value(of: part, locale: locale),
-            number: item.amount(of: part),
+                ? row.dialedValue(of: part, locale: locale)
+                : row.value(of: part, locale: locale),
+            number: row.amount(of: part),
             tag: tag,
             showsTag: showsTag,
-            spokenValue: spokenValue ?? item.spokenValue(of: part, locale: locale),
+            spokenValue: spokenValue ?? row.spokenValue(of: part, locale: locale),
             isOpen: isOpen,
-            canDecrease: item.canStep(part, by: .down),
-            canIncrease: item.canStep(part, by: .up),
+            canDecrease: row.canStep(part, by: .down),
+            canIncrease: row.canStep(part, by: .up),
             onToggle: onToggle,
             onStep: { item.step(part, by: StepDirection($0)) },
             ruler: ruler?.onMotionChange(onRulerMotion),
@@ -52,10 +54,10 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
     }
 
     /// The weight, a timed set's time, or a rest, dragged on a ruler in its open row.
-    private func ruler() -> ValueRuler? {
+    private func ruler(_ row: WorkoutExercise) -> ValueRuler? {
         switch part {
         case .weight:
-            guard let amount = item.plan.weight?.amount, let range = item.weightRange
+            guard let amount = row.plan.weight?.amount, let range = row.weightRange
             else { return nil }
             let locale = locale
             return ValueRuler(
@@ -65,12 +67,12 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
                 onChange: { item.setWeight($0) },
             )
         case .target:
-            guard case let .time(seconds) = item.plan.target else { return nil }
+            guard case let .time(seconds) = row.plan.target else { return nil }
             return .time(seconds, range: WorkoutExercise.timeRange, locale: locale) {
                 item.setTime($0)
             }
         case .rest:
-            return .time(item.rest, range: WorkoutExercise.restRange, locale: locale) {
+            return .time(row.rest, range: WorkoutExercise.restRange, locale: locale) {
                 item.setRest($0)
             }
         case .sets:

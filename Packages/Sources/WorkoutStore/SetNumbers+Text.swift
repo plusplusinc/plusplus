@@ -19,7 +19,9 @@ extension SetNumbers {
     /// The numbers as the set's sheet states its plan: "10 × 35 lb", "10 reps", "0:30".
     public func planText(locale: Locale = .current) -> String {
         guard let weight else { return target.text(locale: locale) }
-        return "\(target.figureText(locale: locale)) × \(weight.text(locale: locale))"
+        // Unbroken, as Log writes it, so the sentence never wraps at the ×.
+        let figure = target.figureText(locale: locale)
+        return "\(figure)\(noBreakSpace)×\(noBreakSpace)\(weight.text(locale: locale))"
     }
 }
 
@@ -45,11 +47,12 @@ extension LiveWorkout {
     /// `row`'s sets, one per round, in order, as its line shows them. Empty for a row gone.
     public func line(of row: WorkoutExercise.ID) -> [LineSet] {
         guard let item = workout.exercises.first(where: { $0.id == row }) else { return [] }
-        let sides: [Side?] = item.exercise.isPerSide ? Side.allCases : [nil]
-        let logged = workoutSession.sets.filter { $0.row == row }
+        // Worked out once: each is a walk of the whole workout.
+        let currentSet = currentSet
+        let logged = Set(workoutSession.sets.lazy.filter { $0.row == row }.map(\.planned))
         return (1 ... max(item.plan.sets, 1)).map { round in
-            let sets = sides.map { PlannedSet(row: row, round: round, side: $0) }
-            let done = sets.filter { set in logged.contains { $0.planned == set } }
+            let sets = item.sides.map { PlannedSet(row: row, round: round, side: $0) }
+            let done = sets.filter(logged.contains)
             let state: LineSet.State = if done.count == sets.count {
                 .logged
             } else if let currentSet, sets.contains(currentSet) {
@@ -58,16 +61,25 @@ extension LiveWorkout {
                 .toCome
             }
             let shown = done.first ?? (state == .current ? currentSet : nil) ?? sets[0]
-            // A timed set's time can't change before its log, so with no weight it has nothing
-            // to open until then.
-            let opensNothing = state == .current && item.plan.target.isTime
-                && item.plan.weight == nil
             return LineSet(
                 round: round,
                 state: state,
                 numbers: numbers(of: shown) ?? item.plannedNumbers,
-                set: sides.count > 1 || state == .toCome || opensNothing ? nil : shown,
+                set: state == .toCome || sheetParts(of: shown).isEmpty ? nil : shown,
             )
         }
+    }
+
+    /// What `set`'s own sheet steps, in order: its reps or time, then its weight where its row
+    /// holds one; empty where it opens no sheet. A timed set not yet logged steps its weight
+    /// alone, since its count gives its time; one done a side at a time opens nothing yet, its
+    /// two sides' numbers not settled.
+    public func sheetParts(of set: PlannedSet) -> [PlanPart] {
+        guard set.side == nil,
+              let row = workout.exercises.first(where: { $0.id == set.row })
+        else { return [] }
+        let isLogged = workoutSession.sets.contains { $0.planned == set }
+        let target: [PlanPart] = row.plan.target.isTime && !isLogged ? [] : [.target]
+        return target + (row.plan.weight == nil ? [] : [.weight])
     }
 }

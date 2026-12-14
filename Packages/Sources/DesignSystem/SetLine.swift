@@ -53,14 +53,15 @@ struct SetLine: View {
 
     var body: some View {
         // While the list crossfades, the labels as the screen has them now, in both copies, so
-        // they change in place (`CaptionInPlace`).
+        // they change in place (`CaptionInPlace`); the bars crossfade with the list, as on the
+        // caption line's rows.
         let marks = captionInPlace?.focus.sets ?? marks
-        let isOnSet = captionInPlace?.isOnSet ?? isOnSet
+        let labelsOnSet = captionInPlace?.isOnSet ?? isOnSet
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            SetSegments(progress: progress, isOnSet: self.isOnSet)
+            SetSegments(progress: progress, isOnSet: isOnSet)
             SetLineLayout(gap: Spacing.xs) {
                 ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in
-                    let named = mark.state == .current && isOnSet
+                    let named = mark.state == .current && labelsOnSet
                     // With Reduce Motion, name and numbers change at once.
                     let numbersFade = reduceMotion ? nil : named ? Fade.out : Fade.inAfterOut
                     let nameFade = reduceMotion ? nil : named ? Fade.inAfterOut : Fade.out
@@ -71,13 +72,13 @@ struct SetLine: View {
                 }
             }
         }
-        .overlay { targets }
+        .overlay { targets(marks) }
         .accessibilityHidden(true)
     }
 
     /// Where each set that opens takes a tap, its bar's column wide over its bar and label,
     /// published for `setTargets()`'s buttons, which stand outside the row's own element.
-    private var targets: some View {
+    private func targets(_ marks: [SetMark]) -> some View {
         HStack(spacing: Spacing.xs) {
             ForEach(Array(marks.enumerated()), id: \.offset) { index, mark in
                 Color.clear
@@ -111,16 +112,15 @@ struct SetLine: View {
 public enum SetTargets: Equatable, Sendable {
     case set(Int)
     case figure(Int)
-
-    /// The least height of a set's target.
-    static let height: CGFloat = 44
 }
 
-/// A place on the current exercise that a tap opens, and what VoiceOver calls it.
-struct SetTargetSpot {
+/// A place on the current exercise that a tap opens, and what VoiceOver calls it and hints.
+/// Equatable, so the buttons over it are built again only when a place moves.
+struct SetTargetSpot: Equatable {
     let target: SetTargets
     let bounds: Anchor<CGRect>
     let spoken: String
+    let hint: String?
 }
 
 private struct SetTargetKey: PreferenceKey {
@@ -133,15 +133,17 @@ private struct SetTargetKey: PreferenceKey {
 
 extension View {
     /// Publishes this view's bounds as where `target` takes a tap; nil for none.
-    func setTarget(_ target: SetTargets?, spoken: String) -> some View {
+    func setTarget(_ target: SetTargets?, spoken: String, hint: String? = nil) -> some View {
         anchorPreference(key: SetTargetKey.self, value: .bounds) { bounds in
-            target.map { [SetTargetSpot(target: $0, bounds: bounds, spoken: spoken)] } ?? []
+            target.map {
+                [SetTargetSpot(target: $0, bounds: bounds, spoken: spoken, hint: hint)]
+            } ?? []
         }
     }
 
     /// Over a row, a button for each place on its current exercise that opens a set's sheet
     /// (`openSet`): each set of its line that opens, as wide as its bar's column, and each large
-    /// figure. Each at least `SetTargets.height` tall, and its own VoiceOver element after the
+    /// figure. Each at least `Touch.minimum` tall, and its own VoiceOver element after the
     /// row's, whose children it ignores: "Set 1, logged, 8 reps, 35 pounds"; "10 reps", which
     /// changes this set. They sit over the row's own tap, which opens the exercise's sheet from
     /// anywhere else on it.
@@ -163,24 +165,13 @@ private struct SetTargetButtons: ViewModifier {
                             Color.clear.contentShape(.rect)
                         }
                         .buttonStyle(.plain)
-                        .frame(width: rect.width, height: max(rect.height, SetTargets.height))
+                        .frame(width: rect.width, height: max(rect.height, Touch.minimum))
                         .position(x: rect.midX, y: rect.midY)
                         .accessibilityLabel(spot.spoken)
-                        .accessibilityHint(spot.target
-                            .isFigure ? Text("Changes this set") : Text(""))
+                        .accessibilityHint(spot.hint ?? "")
                     }
                 }
             }
-        }
-    }
-}
-
-extension SetTargets {
-    fileprivate var isFigure: Bool {
-        if case .figure = self {
-            true
-        } else {
-            false
         }
     }
 }

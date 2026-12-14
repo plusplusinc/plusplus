@@ -306,8 +306,8 @@ public struct RowFocus: Equatable {
     /// Words the line's end keeps room for, unseen, in every state of the set: a timed set's
     /// time and its "then rest", so the line, and the figures under it, never move between them.
     public var afterRoom: [String] = []
-    /// Each of its sets as its line labels them (`SetLine`); none draws the caption line in
-    /// their place, as at the accessibility sizes.
+    /// Each of its sets as its line labels them (`SetLine`), where `showsSetLine` says the line
+    /// shows; none draws the caption line in its place.
     public var sets: [SetMark] = []
 
     /// Whether its sets read as a labeled line, with what follows the set under the figures,
