@@ -73,7 +73,7 @@ an agent edits and returns remaining findings to the agent. Because it is the sa
 runs, nothing the hook accepts can fail later.
 
 A `SessionStart` hook runs `scripts/tidy.sh` in the background, logging
-to `.build/tidy.log`; from a worktree the script runs the main checkout's copy. It removes worktrees and local branches whose work has landed: their tip is
+to `.build/tidy.log`; from a worktree it runs the main checkout's copy. It removes worktrees and local branches whose work has landed: their tip is
 in `main` or in a merged PR. Merges are squashed, so git alone can't tell a branch is done.
 Agents' worktrees with commits outlive the agent, and nothing else removes them. It keeps one that
 a running process (a Claude session, a shell) has as its working directory, and says so. It
@@ -277,8 +277,8 @@ and tidy also deletes a worktree's simulator, shut down and unused for a day
 (`PLUSPLUS_SIM_DELETE_HOURS`), while the worktree stays, unless an `xcodebuild` runs in it: a used
 simulator takes 2 to 4 GB, and a worktree often outlives its use of one by days. The worktree's
 next script run creates it again. The main checkout's simulator is never deleted this way.
-A checkout's extras, "PlusPlus <folder> <label>" from `scripts/sim.sh create` (a narrow phone, a
-Watch), are deleted and shut down with its own; one from raw `simctl create` nothing deletes.
+A checkout's extras, "PlusPlus <folder> <label>" from `scripts/sim.sh create`, are deleted and
+shut down with its own; one from raw `simctl create` nothing deletes.
 
 A simulator is booted only while something uses it. Each booted one adds about 250 processes and
 2 GB; four at once filled a 48 GB Mac and most of its swap (2026-11-01). So an agent runs its
@@ -288,7 +288,7 @@ worktree simulator only while fewer than `PLUSPLUS_MAX_BOOTED_SIMS` (2) are boot
 boot waits up to five minutes, then exits 75 naming the holders. One left booted and unused for
 30 minutes (`PLUSPLUS_SIM_IDLE_MINUTES`) is shut down by the next boot that is waiting, or by
 `scripts/tidy.sh`. `scripts/sim.sh list` shows each booted one with its worktree and idle time.
-A simulator named by `PLUSPLUS_SIMULATOR` never counts, and only an extra is shut down.
+A simulator named by `PLUSPLUS_SIMULATOR` never counts; only an extra is shut down.
 
 The feature subagents in `.claude/agents/`, the planner, builder, and verifier, run one at a time on a slice's branch, because
 each phase needs the last one's files. The planner and builder work in the slice's worktree. A
