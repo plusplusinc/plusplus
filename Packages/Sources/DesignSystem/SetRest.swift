@@ -153,7 +153,7 @@ struct SetRoom: View, Animatable {
         let block = rest?.block
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .topLeading) {
-                CurrentFigures(figures: figures)
+                CurrentFigures(figures: figures, takesTaps: rest?.isRunning != true)
                     .going(going)
                 if let rest, let block {
                     // "Rest" over the countdown, as over the rest between exercises: its line

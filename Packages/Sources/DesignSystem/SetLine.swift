@@ -15,13 +15,23 @@ public struct SetMark: Equatable {
     public var state: State
     /// Whether a tap on it opens its sheet: a logged set, or the one whose turn it is.
     public var opens: Bool
+    /// Its button as VoiceOver reads it: "Set 1, logged, 8 reps, 35 pounds".
+    public var spoken: String
 
-    public init(full: String, short: String, name: String, state: State, opens: Bool) {
+    public init(
+        full: String,
+        short: String,
+        name: String,
+        state: State,
+        opens: Bool,
+        spoken: String = "",
+    ) {
         self.full = full
         self.short = short
         self.name = name
         self.state = state
         self.opens = opens
+        self.spoken = spoken
     }
 }
 
@@ -38,24 +48,26 @@ struct SetLine: View {
     let marks: [SetMark]
     let isOnSet: Bool
 
-    @Environment(\.openSet) private var openSet
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.captionInPlace) private var captionInPlace
 
     var body: some View {
+        // While the list crossfades, the labels as the screen has them now, in both copies, so
+        // they change in place (`CaptionInPlace`).
+        let marks = captionInPlace?.focus.sets ?? marks
+        let isOnSet = captionInPlace?.isOnSet ?? isOnSet
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            SetSegments(progress: progress, isOnSet: isOnSet)
+            SetSegments(progress: progress, isOnSet: self.isOnSet)
             SetLineLayout(gap: Spacing.xs) {
                 ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in
                     let named = mark.state == .current && isOnSet
-                    numbers(mark.full, mark.state).fading(
-                        !named,
-                        on: named ? Fade.out : Fade.inAfterOut,
-                    )
-                    numbers(mark.short, mark.state).fading(
-                        !named,
-                        on: named ? Fade.out : Fade.inAfterOut,
-                    )
+                    // With Reduce Motion, name and numbers change at once.
+                    let numbersFade = reduceMotion ? nil : named ? Fade.out : Fade.inAfterOut
+                    let nameFade = reduceMotion ? nil : named ? Fade.inAfterOut : Fade.out
+                    numbers(mark.full, mark.state).fading(!named, on: numbersFade)
+                    numbers(mark.short, mark.state).fading(!named, on: numbersFade)
                     candidate(Text(mark.name).font(.ppSetName).foregroundStyle(.pp(.textPrimary)))
-                        .fading(named, on: named ? Fade.inAfterOut : Fade.out)
+                        .fading(named, on: nameFade)
                 }
             }
         }
@@ -63,18 +75,14 @@ struct SetLine: View {
         .accessibilityHidden(true)
     }
 
-    /// A target for each set that opens, its bar's column wide and at least
-    /// `SetTargets.height` tall, over its bar and label; a tap anywhere else on the row opens
-    /// the exercise's sheet.
+    /// Where each set that opens takes a tap, its bar's column wide over its bar and label,
+    /// published for `setTargets()`'s buttons, which stand outside the row's own element.
     private var targets: some View {
         HStack(spacing: Spacing.xs) {
             ForEach(Array(marks.enumerated()), id: \.offset) { index, mark in
                 Color.clear
                     .frame(maxWidth: .infinity)
-                    .frame(height: SetTargets.height)
-                    .contentShape(.rect)
-                    .onTapGesture { openSet?(.set(index)) }
-                    .allowsHitTesting(mark.opens && openSet != nil)
+                    .setTarget(mark.opens ? .set(index) : nil, spoken: mark.spoken)
             }
         }
     }
@@ -106,6 +114,75 @@ public enum SetTargets: Equatable, Sendable {
 
     /// The least height of a set's target.
     static let height: CGFloat = 44
+}
+
+/// A place on the current exercise that a tap opens, and what VoiceOver calls it.
+struct SetTargetSpot {
+    let target: SetTargets
+    let bounds: Anchor<CGRect>
+    let spoken: String
+}
+
+private struct SetTargetKey: PreferenceKey {
+    static let defaultValue: [SetTargetSpot] = []
+
+    static func reduce(value: inout [SetTargetSpot], nextValue: () -> [SetTargetSpot]) {
+        value += nextValue()
+    }
+}
+
+extension View {
+    /// Publishes this view's bounds as where `target` takes a tap; nil for none.
+    func setTarget(_ target: SetTargets?, spoken: String) -> some View {
+        anchorPreference(key: SetTargetKey.self, value: .bounds) { bounds in
+            target.map { [SetTargetSpot(target: $0, bounds: bounds, spoken: spoken)] } ?? []
+        }
+    }
+
+    /// Over a row, a button for each place on its current exercise that opens a set's sheet
+    /// (`openSet`): each set of its line that opens, as wide as its bar's column, and each large
+    /// figure. Each at least `SetTargets.height` tall, and its own VoiceOver element after the
+    /// row's, whose children it ignores: "Set 1, logged, 8 reps, 35 pounds"; "10 reps", which
+    /// changes this set. They sit over the row's own tap, which opens the exercise's sheet from
+    /// anywhere else on it.
+    public func setTargets() -> some View {
+        modifier(SetTargetButtons())
+    }
+}
+
+private struct SetTargetButtons: ViewModifier {
+    @Environment(\.openSet) private var openSet
+
+    func body(content: Content) -> some View {
+        content.overlayPreferenceValue(SetTargetKey.self) { spots in
+            if let openSet {
+                GeometryReader { proxy in
+                    ForEach(Array(spots.enumerated()), id: \.offset) { _, spot in
+                        let rect = proxy[spot.bounds]
+                        Button { openSet(spot.target) } label: {
+                            Color.clear.contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .frame(width: rect.width, height: max(rect.height, SetTargets.height))
+                        .position(x: rect.midX, y: rect.midY)
+                        .accessibilityLabel(spot.spoken)
+                        .accessibilityHint(spot.target
+                            .isFigure ? Text("Changes this set") : Text(""))
+                    }
+                }
+            }
+        }
+    }
+}
+
+extension SetTargets {
+    fileprivate var isFigure: Bool {
+        if case .figure = self {
+            true
+        } else {
+            false
+        }
+    }
 }
 
 /// Opens a set's sheet from a tap on the current exercise's line or figures. Equal by the row

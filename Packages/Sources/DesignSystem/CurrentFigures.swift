@@ -10,9 +10,10 @@ import UIKit
 /// figure can't fit its half even shrunk a little, as at the accessibility sizes, they stack.
 struct CurrentFigures: View {
     let figures: [RowFocus.Figure]
+    /// Whether a figure that opens takes a tap: not while a wait has its place.
+    var takesTaps = true
 
     @ScaledMetric(relativeTo: CurrentFigure.textStyle) private var size = CurrentFigure.size
-    @Environment(\.openSet) private var openSet
 
     var body: some View {
         FigureHalves(spacing: Spacing.md) {
@@ -36,9 +37,7 @@ struct CurrentFigures: View {
                             .clipped()
                     }
                 }
-                .contentShape(.rect)
-                .onTapGesture { openSet?(.figure(index)) }
-                .allowsHitTesting(figure.opens && openSet != nil)
+                .setTarget(figure.opens && takesTaps ? .figure(index) : nil, spoken: figure.spoken)
             }
         }
     }

@@ -335,11 +335,14 @@ public struct RowFocus: Equatable {
         public var unit: String
         /// Whether a tap on it opens the set's sheet, its chevrons beside it.
         public var opens: Bool
+        /// Its button as VoiceOver reads it, where it opens: "10 reps".
+        public var spoken: String
 
-        public init(number: String, unit: String, opens: Bool = false) {
+        public init(number: String, unit: String, opens: Bool = false, spoken: String = "") {
             self.number = number
             self.unit = unit
             self.opens = opens
+            self.spoken = spoken
         }
     }
 }

@@ -10,12 +10,19 @@ extension WorkoutScreen {
     /// reps and weight each opening the set's sheet, and its sets as its line labels them.
     func setFocus(of item: WorkoutExercise, on set: PlannedSet) -> RowFocus {
         let inSuperset = workout.isInSuperset(item.id)
-        var focus = item.at(shown?.numbers(of: set))
-            .focus(on: set, inSuperset: inSuperset, locale: locale)
+        let atSet = item.at(shown?.numbers(of: set))
+        var focus = atSet.focus(on: set, inSuperset: inSuperset, locale: locale)
         // A timed set's number is its count, nothing to tap.
         if case .reps = item.plan.target {
-            focus.figures = focus.figures
-                .map { .init(number: $0.number, unit: $0.unit, opens: true) }
+            let parts: [PlanPart] = [.target, .weight]
+            focus.figures = zip(focus.figures, parts).map { figure, part in
+                .init(
+                    number: figure.number,
+                    unit: figure.unit,
+                    opens: true,
+                    spoken: atSet.spokenValue(of: part, locale: locale),
+                )
+            }
         }
         focus.sets = setMarks(of: item, inSuperset: inSuperset)
         return focus
@@ -26,17 +33,19 @@ extension WorkoutScreen {
         let word = WorkoutExercise.progressWord(inSuperset: inSuperset)
         return (shown?.line(of: item.id) ?? []).map { line in
             let label = line.numbers.lineLabel(locale: locale)
-            let state: SetMark.State = switch line.state {
-            case .logged: .logged
-            case .current: .current
-            case .toCome: .toCome
+            let (state, stateWord): (SetMark.State, String) = switch line.state {
+            case .logged: (.logged, String(localized: "logged"))
+            case .current: (.current, String(localized: "current"))
+            case .toCome: (.toCome, String(localized: "to come"))
             }
+            let name = "\(word) \(line.round.formatted(.number.locale(locale)))"
             return SetMark(
                 full: label.full,
                 short: label.short,
-                name: "\(word) \(line.round.formatted(.number.locale(locale)))",
+                name: name,
                 state: state,
                 opens: line.set != nil,
+                spoken: "\(name), \(stateWord), \(line.numbers.spoken(locale: locale))",
             )
         }
     }
