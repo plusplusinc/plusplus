@@ -42,8 +42,8 @@ the one you work in.
    is captured, run its `scripts/sim.sh shutdown`, remove it with `git worktree remove`, then run
    `scripts/tidy.sh`, which deletes its simulator. A boot that waits or exits 75 has hit the
    limit of booted worktree simulators: run it again later, and never shut down another
-   worktree's. Make another device's simulator with `scripts/sim.sh create`, never raw
-   `simctl create`, whose simulators nothing deletes.
+   worktree's. Make another device's simulator with `scripts/sim.sh create`; raw
+   `simctl create` is denied.
 2. Check each criterion on the running app with `/run`: screenshots in every appearance the app
    supports and at the largest text size,
    and `scripts/sim.sh log`. Look at every screenshot.

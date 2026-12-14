@@ -278,7 +278,7 @@ and tidy also deletes a worktree's simulator, shut down and unused for a day
 simulator takes 2 to 4 GB, and a worktree often outlives its use of one by days. The worktree's
 next script run creates it again. The main checkout's simulator is never deleted this way.
 A checkout's extras, "PlusPlus <folder> <label>" from `scripts/sim.sh create`, are deleted and
-shut down with its own; one from raw `simctl create` nothing deletes.
+shut down with its own.
 
 A simulator is booted only while something uses it. Each booted one adds about 250 processes and
 2 GB; four at once filled a 48 GB Mac and most of its swap (2026-11-01). So an agent runs its
@@ -338,5 +338,6 @@ launchd, and `nightly-tooling.py`, which arms auto-merge on the night's PRs; rea
 `asc xcode-cloud run`; see `docs/xcode-cloud.md`); and `simctl`, with `simctl erase` and
 `simctl delete`, uploads and notarization, and force pushes denied. Both take any device, or
 `all`, so a wrong argument would wipe a person's simulators; `scripts/sim.sh erase` erases only
-the worktree's own simulator, and only `scripts/tidy.sh` deletes one. The scripts are the gate for building,
+the worktree's own simulator, and only `scripts/tidy.sh` deletes one. `simctl create` is
+denied: `scripts/sim.sh create` makes one tidy deletes. The scripts are the gate for building,
 testing, and linting, so raw `xcodebuild build`, `swiftlint`, and friends prompt.

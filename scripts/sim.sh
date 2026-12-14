@@ -29,10 +29,10 @@ SHOTS="$ROOT/.build/screenshots"
 SUBSYSTEM="com.plusplusinc.plusplus"
 # `erase` erases only the checkout's own simulator, $OWN_SIMULATOR. Raw `simctl erase` and
 # `simctl delete` are denied to agents, since they take any device, or `all`, and a wrong argument
-# would wipe a person's simulators; this script is the permission boundary. So a simulator an
-# agent makes with raw `simctl create` is one nothing deletes: on 2026-12-13 a verifier left
-# "Verify346 narrow" and "Verify346 air". `create` names an extra after the checkout,
-# "$OWN_SIMULATOR <label>", and scripts/tidy.sh deletes it with the checkout's own.
+# would wipe a person's simulators; this script is the permission boundary. Raw `simctl create`
+# is denied too, since a simulator an agent makes with it is one nothing deletes: on 2026-12-13 a
+# verifier left "Verify346 narrow" and "Verify346 air". `create` names an extra after the
+# checkout, "$OWN_SIMULATOR <label>", and scripts/tidy.sh deletes it with the checkout's own.
 
 # UIKit crossfades an appearance change and re-lays out for a content size change after
 # `simctl ui` has already returned, and nothing outside the process signals when that is done.
