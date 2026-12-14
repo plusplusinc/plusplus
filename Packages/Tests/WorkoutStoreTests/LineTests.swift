@@ -59,3 +59,13 @@ struct LineTests {
         #expect(carrying.line(of: carry.id).first?.set == carrying.currentSet)
     }
 }
+
+extension LineTests {
+    @Test("While a rest runs, the set whose turn comes reads \"next\", never \"current\"")
+    func nextWhileResting() {
+        #expect(LineSet.State.current.spoken(resting: true) == "next")
+        #expect(LineSet.State.current.spoken(resting: false) == "current")
+        #expect([LineSet.State.logged, .toCome].map { $0.spoken(resting: true) }
+            == ["logged", "to come"])
+    }
+}

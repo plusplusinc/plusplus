@@ -7,8 +7,9 @@ import WorkoutStore
 /// numbers, and the set's sheet a tap on either opens.
 extension WorkoutScreen {
     /// The current exercise on `set` at the set's own numbers (`LiveWorkout.numbers(of:)`), its
-    /// reps and weight each opening the set's sheet, and its sets as its line labels them.
-    func setFocus(of item: WorkoutExercise, on set: PlannedSet) -> RowFocus {
+    /// reps and weight each opening the set's sheet, and its sets as its line labels them,
+    /// `resting` while a rest between its sets has the figures' place.
+    func setFocus(of item: WorkoutExercise, on set: PlannedSet, resting: Bool) -> RowFocus {
         // Read once: each read builds the workout as drawn.
         let shown = shown
         let inSuperset = workout.isInSuperset(item.id)
@@ -27,7 +28,7 @@ extension WorkoutScreen {
                 )
             }
         }
-        focus.sets = setMarks(of: item, in: shown, inSuperset: inSuperset)
+        focus.sets = setMarks(of: item, in: shown, inSuperset: inSuperset, resting: resting)
         return focus
     }
 
@@ -36,15 +37,17 @@ extension WorkoutScreen {
         of item: WorkoutExercise,
         in shown: LiveWorkout?,
         inSuperset: Bool,
+        resting: Bool,
     ) -> [SetMark] {
         let word = WorkoutExercise.progressWord(inSuperset: inSuperset)
         return (shown?.line(of: item.id) ?? []).map { line in
             let label = line.numbers.lineLabel(locale: locale)
-            let (state, stateWord): (SetMark.State, String) = switch line.state {
-            case .logged: (.logged, String(localized: "logged"))
-            case .current: (.current, String(localized: "current"))
-            case .toCome: (.toCome, String(localized: "to come"))
+            let state: SetMark.State = switch line.state {
+            case .logged: .logged
+            case .current: .current
+            case .toCome: .toCome
             }
+            let stateWord = line.state.spoken(resting: resting)
             let name = "\(word) \(line.round.localized(locale))"
             return SetMark(
                 full: label.full,

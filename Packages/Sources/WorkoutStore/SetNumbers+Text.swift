@@ -31,6 +31,18 @@ public struct LineSet: Equatable, Sendable {
         case logged
         case current
         case toCome
+
+        /// The state as VoiceOver reads it after the set's name: "logged", "current", "to
+        /// come". While a rest runs before it no set is under way, so the set whose turn comes
+        /// is "next", as the row reads the set before it "done".
+        public func spoken(resting: Bool) -> String {
+            switch self {
+            case .logged: String(localized: "logged")
+            case .current where resting: String(localized: "next")
+            case .current: String(localized: "current")
+            case .toCome: String(localized: "to come")
+            }
+        }
     }
 
     public var round: Int

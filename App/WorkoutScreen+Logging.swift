@@ -70,7 +70,11 @@ extension WorkoutScreen {
     /// at a superset round's end, it shows the round just done, as the logged set's row showed
     /// it, until the move rolls it to the new one.
     func focus(of item: WorkoutExercise, on set: PlannedSet, after: CaptionEnd?) -> RowFocus {
-        var focus = setFocus(of: item, on: set)
+        let rest = phase.drawnRest.flatMap {
+            $0.isWithinExercise && $0.beat >= .shown && $0.beat < .returning
+                && $0.set.row == item.id ? $0 : nil
+        }
+        var focus = setFocus(of: item, on: set, resting: rest != nil)
         focus.after = after?.text
         focus.spokenAfter = after?.spoken
         if let move = phase.move, move.holdsRound,
@@ -94,9 +98,7 @@ extension WorkoutScreen {
         // Resting between two sets, the line says the set just done, "Set 1 of 3 done", until
         // the next set's number rolls in as "done" goes; the caption line's end still says the
         // rest it went to as it fades, not what follows the next set.
-        if let rest = phase.drawnRest, rest.isWithinExercise, rest.beat >= .shown,
-           rest.beat < .returning, rest.set.row == item.id
-        {
+        if let rest {
             focus.place.number = rest.set.round
             // Done one side at a time, the set just done was both sides: "done" takes the side's
             // place (`RowFocus.showsSide`). The next set's side waits there unseen, so the rest's
