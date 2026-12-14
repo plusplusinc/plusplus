@@ -117,7 +117,8 @@ public struct SetRest {
 /// swap's fade and rise carry, the figures gone before it shows. The number row is as tall as the
 /// taller of its two states, so nothing below moves as they swap. Where the sets are labeled
 /// (`SetLine`), what follows the set, "then rest 2:00", sits on a line under the figures'
-/// captions, in that unseen line's room, and goes with the figures.
+/// captions, in that unseen line's room, and goes with the figures for a rest or "Start in";
+/// under a timed set's own count it stays, as it stays beside a reps set's figures.
 ///
 /// `swap` runs from 0, the set up, to 1, the rest up, on the row's animation, and each part's fade
 /// and rise is worked out from it, so the two swap as one move on its curve, the one going gone
@@ -198,7 +199,7 @@ struct SetRoom: View, Animatable {
                         .font(.ppFigureCaption)
                         .accessibilityHidden(true)
                     CaptionEndWords(focus: under, isResting: rest?.isResting == true)
-                        .going(going)
+                        .going(Self.underGoing(going, rest: rest))
                 }
                 .padding(.top, Spacing.sm)
             } else if rest != nil {
@@ -227,6 +228,13 @@ struct SetRoom: View, Animatable {
                 identity: KindSwap(swap: 0, isComing: false),
             ),
         )
+    }
+
+    /// How far the words under the figures have gone, `going` being the figures': with them
+    /// under a rest and "Start in", never under a timed set's own count, which they follow as
+    /// they follow a reps set's figures ("then rest 0:06").
+    static func underGoing(_ going: CGFloat, rest: SetRest?) -> CGFloat {
+        rest?.kind == .count ? 0 : going
     }
 
     /// The word over the countdown: none over a timed set's own count.
