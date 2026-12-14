@@ -7,8 +7,8 @@ import WorkoutStore
 /// exercise holds one, its weight, at the set's own numbers, and under them one fixed sentence,
 /// "Changes this set. The plan stays 10 × 35 lb.", whatever the set's state. A change applies
 /// as it is made, to that set alone; the row's plan stays. A ruler's drag sends its value at the
-/// lift and as it comes to rest, not on every tick. One height, the taller row open, so it never
-/// resizes.
+/// lift and as it comes to rest, not on every tick. The sheet is as tall as what it holds, and
+/// grows and shrinks with a row as it opens and closes, in the row's own motion.
 struct SetSheet: View {
     /// The row at the set's numbers; a change to its plan is the set's change.
     @Binding var item: WorkoutExercise
@@ -20,7 +20,11 @@ struct SetSheet: View {
     @State private var open: PlanPart?
     /// The row as a ruler's drag has it, until the drag lifts.
     @State private var dragged: WorkoutExercise?
-    @State private var height: CGFloat = 0
+    /// The height that fits the content, once measured; the system's medium until then.
+    @State private var detent = PresentationDetent.medium
+    @State private var isFitted = false
+    /// The sheet's height inside its safe area, which a `.height` detent measures.
+    @State private var sheetHeight: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
@@ -34,18 +38,25 @@ struct SetSheet: View {
 
     var body: some View {
         NavigationStack {
-            content
-                .background(Color.pp(.background))
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(role: .close) { dismiss() }
-                    }
+            ScrollView {
+                content
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .onScrollGeometryChange(for: CGFloat.self, of: overflow) { _, overflow in
+                fit(overflow)
+            }
+            .background(Color.pp(.background))
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .close) { dismiss() }
                 }
+            }
         }
         .onAppear { open = opensOn }
-        .presentationDetents([.height(max(height, 1))])
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { sheetHeight = $0 }
+        .presentationDetents([detent], selection: $detent)
         .presentationDragIndicator(.visible)
         .sheetGround()
     }
@@ -53,7 +64,7 @@ struct SetSheet: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             ForEach(parts, id: \.self) { part in
-                row(part)
+                valueRow(part)
             }
             Text(AttributedString.monoNumbers(
                 "Changes this set. The plan stays \(plan).",
@@ -66,36 +77,34 @@ struct SetSheet: View {
             .padding(.top, Spacing.xs)
         }
         .padding(Spacing.md)
-        .frame(maxHeight: .infinity, alignment: .top)
-        // Measured with the taller row open, unseen, so the sheet keeps one height.
-        .background(alignment: .top) {
-            tallest
-                .hidden()
-                .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 + barRoom }
+    }
+
+    /// How much taller the content is than the room between the bar and the sheet's foot, or,
+    /// less than zero, how much shorter. In a sheet the scroll view's container already excludes
+    /// the bar and the home indicator, so the sheet's height plus this fits the content.
+    private func overflow(_ geometry: ScrollGeometry) -> CGFloat {
+        geometry.contentSize.height - geometry.containerSize.height
+    }
+
+    /// Takes the sheet to the height that fits its content: at once the first time, before it
+    /// has risen far, then in the motion of the row that opened or closed. The content's size is
+    /// the open row's from the first frame of its animation, so the sheet moves with it.
+    private func fit(_ overflow: CGFloat) {
+        // A scroll view lays out and rests on fractions of a point.
+        guard abs(overflow) > 1, sheetHeight > 0 else { return }
+        let height = sheetHeight + overflow
+        guard isFitted else {
+            isFitted = true
+            detent = .height(height)
+            return
+        }
+        withAnimation(.tapChange) {
+            detent = .height(height)
         }
     }
 
-    /// The content with its tallest row open: the weight's, with its ruler.
-    private var tallest: some View {
-        VStack(alignment: .leading, spacing: Spacing.sm) {
-            ForEach(parts, id: \.self) { part in
-                valueRow(part, isOpen: part == parts.last)
-            }
-            Text(verbatim: "\(plan)\n").font(.ppCaption).padding(.top, Spacing.xs)
-        }
-        .padding(Spacing.md)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    /// The room the navigation bar takes over the content, the sheet's detent measuring the
-    /// whole sheet.
-    @ScaledMetric(relativeTo: .headline) private var barRoom: CGFloat = 56
-
-    private func row(_ part: PlanPart) -> some View {
-        valueRow(part, isOpen: open == part)
-    }
-
-    private func valueRow(_ part: PlanPart, isOpen: Bool) -> some View {
+    private func valueRow(_ part: PlanPart) -> some View {
+        let isOpen = open == part
         let ruler = ruler(for: part)
         return ValueRow(
             label: shown.label(of: part),
