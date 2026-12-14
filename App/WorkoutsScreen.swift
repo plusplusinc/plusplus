@@ -321,8 +321,7 @@ extension WorkoutsScreen {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(namer.listedName(of: workout))
         .accessibilityValue(
-            [line?.spoken, summary?.spoken].compactMap(\.self)
-                .joined(separator: ", "),
+            [line?.spoken, summary?.spoken].compactMap(\.self).joined(separator: ", "),
         )
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("workouts.row")

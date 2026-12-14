@@ -54,8 +54,7 @@ public struct RangeWheels: UIViewRepresentable {
         view.onUpper = onUpper
         let category = UIContentSizeCategory(context.environment.dynamicTypeSize)
         let primary = UIColor(
-            cgColor: Color.pp(.textPrimary).resolve(in: context.environment)
-                .cgColor,
+            cgColor: Color.pp(.textPrimary).resolve(in: context.environment).cgColor,
         )
         view.configure(
             lowerValues: lowerValues,

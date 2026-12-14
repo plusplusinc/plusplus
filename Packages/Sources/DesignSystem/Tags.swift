@@ -29,8 +29,9 @@ public struct Tags: View {
             ForEach(labels, id: \.self) { label in
                 TagLabel(label)
                     .transition(
-                        reduceMotion ? .opacity : .scale(scale: Self.popScale)
-                            .combined(with: .opacity),
+                        reduceMotion
+                            ? .opacity
+                            : .scale(scale: Self.popScale).combined(with: .opacity),
                     )
             }
         }

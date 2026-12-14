@@ -40,8 +40,9 @@ struct EditableTitleContent: View {
         // The breath runs on SwiftUI's clock, only while there is one.
         TimelineView(.animation(paused: !breathes)) { context in
             field(
-                cursorOpacity: breathes ? 1 - (1 - Self.pulseOpacity(at: context.date)) *
-                    cursorTint : 1,
+                cursorOpacity: breathes
+                    ? 1 - (1 - Self.pulseOpacity(at: context.date)) * cursorTint
+                    : 1,
             )
         }
     }
