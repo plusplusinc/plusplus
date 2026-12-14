@@ -175,7 +175,7 @@ struct ProgressLine: View {
 
 /// How the words at the line's end come and go: out quickly, as a leaving part does, and in over
 /// the roll, once the word before them has gone.
-private enum Fade {
+enum Fade {
     static let out = Animation.easeOut(duration: SetMotion.leaveFade)
     static let `in` = Animation.easeOut(duration: SetMotion.roll)
     static let inAfterOut = `in`.delay(SetMotion.leaveFade)
@@ -184,7 +184,7 @@ private enum Fade {
 extension View {
     /// Shown while `isShown`, kept laid out; a change in a motion fades on `animation`, whatever
     /// the motion's curve, and one with no animation, at once.
-    fileprivate func fading(_ isShown: Bool, on animation: Animation?) -> some View {
+    func fading(_ isShown: Bool, on animation: Animation?) -> some View {
         opacity(isShown ? 1 : 0)
             .transaction(value: isShown) {
                 if $0.animation != nil {

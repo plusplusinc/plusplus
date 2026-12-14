@@ -375,7 +375,7 @@ struct WorkoutScreen: View {
                 session.closeRowSheet()
             }
         }) { opened in
-            exerciseSheet(opened)
+            rowSheet(opened)
                 .id(opened.opening)
         }
         .toolbar { barItems }

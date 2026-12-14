@@ -70,7 +70,7 @@ extension WorkoutScreen {
     /// at a superset round's end, it shows the round just done, as the logged set's row showed
     /// it, until the move rolls it to the new one.
     func focus(of item: WorkoutExercise, on set: PlannedSet, after: CaptionEnd?) -> RowFocus {
-        var focus = item.focus(on: set, inSuperset: workout.isInSuperset(item.id), locale: locale)
+        var focus = setFocus(of: item, on: set)
         focus.after = after?.text
         focus.spokenAfter = after?.spoken
         if let move = phase.move, move.holdsRound,

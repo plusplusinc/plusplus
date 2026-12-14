@@ -130,8 +130,12 @@ public struct RowLabel: View {
                         }
                     }
                     if let focus {
-                        SetRoom(figures: focus.figures, rest: setRest)
-                            .part(.figures)
+                        SetRoom(
+                            figures: focus.figures,
+                            rest: setRest,
+                            under: focus.showsSetLine(bars, size: dynamicTypeSize) ? focus : nil,
+                        )
+                        .part(.figures)
                     }
                     // One view whether next after a rest or current, so the equipment the next
                     // exercise shows through the rest stays as it becomes the current one's.
@@ -178,10 +182,18 @@ public struct RowLabel: View {
             }
             if let focus {
                 VStack(alignment: .leading, spacing: Spacing.sm) {
-                    if let bars {
-                        SetSegments(progress: bars, isOnSet: setRest?.isOnSet ?? true)
+                    if let bars, focus.showsSetLine(bars, size: dynamicTypeSize) {
+                        SetLine(
+                            progress: bars,
+                            marks: focus.sets,
+                            isOnSet: setRest?.isOnSet ?? true,
+                        )
+                    } else {
+                        if let bars {
+                            SetSegments(progress: bars, isOnSet: setRest?.isOnSet ?? true)
+                        }
+                        FocusCaption(focus: focus, isResting: setRest?.isResting == true)
                     }
-                    FocusCaption(focus: focus, isResting: setRest?.isResting == true)
                 }
                 .padding(.top, Spacing.sm)
                 .part(.progress)
@@ -290,6 +302,17 @@ public struct RowFocus: Equatable {
     /// Words the line's end keeps room for, unseen, in every state of the set: a timed set's
     /// time and its "then rest", so the line, and the figures under it, never move between them.
     public var afterRoom: [String] = []
+    /// Each of its sets as its line labels them (`SetLine`); none draws the caption line in
+    /// their place, as at the accessibility sizes.
+    public var sets: [SetMark] = []
+
+    /// Whether its sets read as a labeled line, with what follows the set under the figures,
+    /// rather than the caption line: at the default sizes, on an exercise not done a side at a
+    /// time.
+    func showsSetLine(_ bars: SetProgress?, size: DynamicTypeSize) -> Bool {
+        !sets.isEmpty && bars?.sidesDone == nil && bars != nil && !size.isAccessibilitySize
+    }
+
     public init(
         place: SetPlace,
         side: String? = nil,
@@ -310,10 +333,13 @@ public struct RowFocus: Equatable {
     public struct Figure: Hashable {
         public var number: String
         public var unit: String
+        /// Whether a tap on it opens the set's sheet, its chevrons beside it.
+        public var opens: Bool
 
-        public init(number: String, unit: String) {
+        public init(number: String, unit: String, opens: Bool = false) {
             self.number = number
             self.unit = unit
+            self.opens = opens
         }
     }
 }

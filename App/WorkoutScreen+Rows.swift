@@ -17,6 +17,7 @@ extension WorkoutScreen {
         rowContent(item, current: currentID, on: shown?.currentSet, parts: parts)
             .environment(\.exerciseMoveWay, moveWay)
             .environment(\.restSkips, restSkips)
+            .environment(\.openSet, setOpener(for: item.id, current: currentID))
             .id(item.id)
             .topSpace(item.id == currentID ? Self.currentTopSpace : 0)
             // Only while it is read: as the list scrolls, every change redraws the screen.

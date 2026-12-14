@@ -123,6 +123,10 @@ public struct SetRest {
 struct SetRoom: View, Animatable {
     let figures: [RowFocus.Figure]
     let rest: SetRest?
+    /// Where the set's line labels its sets (`SetLine`), the set whose words follow it, "then
+    /// rest 2:00", "last set", on a line under the figures' units, going with them; nil where
+    /// the caption line says them.
+    let under: RowFocus?
     var swap: CGFloat
 
     @ScaledMetric(relativeTo: CurrentFigure.textStyle) private var size = CurrentFigure.size
@@ -131,9 +135,10 @@ struct SetRoom: View, Animatable {
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(figures: [RowFocus.Figure], rest: SetRest?) {
+    init(figures: [RowFocus.Figure], rest: SetRest?, under: RowFocus? = nil) {
         self.figures = figures
         self.rest = rest
+        self.under = under
         swap = rest?.isRunning == true ? 1 : 0
     }
 
@@ -148,8 +153,15 @@ struct SetRoom: View, Animatable {
         let block = rest?.block
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .topLeading) {
-                CurrentFigures(figures: figures)
-                    .going(going)
+                VStack(alignment: .leading, spacing: Spacing.md) {
+                    CurrentFigures(figures: figures)
+                    under.map { focus in
+                        ZStack(alignment: .topLeading) {
+                            CaptionEndWords(focus: focus, isResting: rest?.isResting == true)
+                        }
+                    }
+                }
+                .going(going)
                 if let rest, let block {
                     // "Rest" over the countdown, as over the rest between exercises: its line
                     // takes the place of the caption's under the figures.

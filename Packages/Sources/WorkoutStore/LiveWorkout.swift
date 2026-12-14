@@ -82,12 +82,17 @@ public struct LiveWorkout: Equatable, Sendable {
 
     /// The workout as it stood before its newest logged sets, while each is in `unshown`: logged
     /// and stored, but not yet drawn. Only from the end, so a set counts as unshown only while
-    /// no set it doesn't hold was logged after it.
+    /// no set it doesn't hold was logged after it. The set that is current again holds its
+    /// numbers as done as its own, so it reads as it was logged, not as its plan.
     public func hiding(_ unshown: [PlannedSet]) -> Self {
         guard !unshown.isEmpty else { return self }
         var hidden = self
         while let last = hidden.workoutSession.sets.last, unshown.contains(last.planned) {
             hidden.workoutSession.sets.removeLast()
+            hidden.workoutSession.ownNumbers = SetOwnNumbers(
+                set: last.planned,
+                numbers: last.numbers,
+            )
         }
         return hidden
     }

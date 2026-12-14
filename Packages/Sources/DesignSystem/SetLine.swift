@@ -1,0 +1,205 @@
+import SwiftUI
+
+/// One set of the current exercise as its line labels it: its numbers in full, "10×35", and as
+/// reps alone, "10", its name, "Set 2", where it stands, and whether a tap on it opens it.
+public struct SetMark: Equatable {
+    public enum State: Equatable {
+        case logged
+        case current
+        case toCome
+    }
+
+    public var full: String
+    public var short: String
+    public var name: String
+    public var state: State
+    /// Whether a tap on it opens its sheet: a logged set, or the one whose turn it is.
+    public var opens: Bool
+
+    public init(full: String, short: String, name: String, state: State, opens: Bool) {
+        self.full = full
+        self.short = short
+        self.name = name
+        self.state = state
+        self.opens = opens
+    }
+}
+
+/// The current exercise's sets as a labeled line: its bars (`SetSegments`) and, under each, its
+/// label. A logged set's label is its numbers as done, in `done` purple; a set to come, its
+/// numbers in `textTertiary`; the set it is on, while its bar is green, its name, "Set 2", in
+/// `textPrimary`, its numbers being the large figures below. Resting, or through "Start in", no
+/// bar is green and no label is a name. Every label reads its numbers in full where all of them
+/// fit their bars, else every one reads reps alone; a name that doesn't fit its bar shows
+/// nothing, the green bar alone marking the place (`SetLineLayout`). Name and numbers are both
+/// laid out and swap by fading, never legible together.
+struct SetLine: View {
+    let progress: SetProgress
+    let marks: [SetMark]
+    let isOnSet: Bool
+
+    @Environment(\.openSet) private var openSet
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            SetSegments(progress: progress, isOnSet: isOnSet)
+            SetLineLayout(gap: Spacing.xs) {
+                ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in
+                    let named = mark.state == .current && isOnSet
+                    numbers(mark.full, mark.state).fading(
+                        !named,
+                        on: named ? Fade.out : Fade.inAfterOut,
+                    )
+                    numbers(mark.short, mark.state).fading(
+                        !named,
+                        on: named ? Fade.out : Fade.inAfterOut,
+                    )
+                    candidate(Text(mark.name).font(.ppSetName).foregroundStyle(.pp(.textPrimary)))
+                        .fading(named, on: named ? Fade.inAfterOut : Fade.out)
+                }
+            }
+        }
+        .overlay { targets }
+        .accessibilityHidden(true)
+    }
+
+    /// A target for each set that opens, its bar's column wide and at least
+    /// `SetTargets.height` tall, over its bar and label; a tap anywhere else on the row opens
+    /// the exercise's sheet.
+    private var targets: some View {
+        HStack(spacing: Spacing.xs) {
+            ForEach(Array(marks.enumerated()), id: \.offset) { index, mark in
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: SetTargets.height)
+                    .contentShape(.rect)
+                    .onTapGesture { openSet?(.set(index)) }
+                    .allowsHitTesting(mark.opens && openSet != nil)
+            }
+        }
+    }
+
+    private func numbers(_ text: String, _ state: SetMark.State) -> some View {
+        candidate(
+            Text(AttributedString.monoNumbers(text, font: .ppCurrentProgress))
+                .font(.ppCurrentProgress)
+                .foregroundStyle(.pp(state == .logged ? .done : .textTertiary)),
+        )
+    }
+
+    /// A way a label may read, at its own width where given room, cut to nothing where given
+    /// none.
+    private func candidate(_ text: some View) -> some View {
+        text
+            .lineLimit(1)
+            .fixedSize()
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            .clipped()
+    }
+}
+
+/// What a tap on the current exercise opens: a set of its line, by its index there, or one of
+/// its large figures, by its index, for the set whose turn it is.
+public enum SetTargets: Equatable, Sendable {
+    case set(Int)
+    case figure(Int)
+
+    /// The least height of a set's target.
+    static let height: CGFloat = 44
+}
+
+/// Opens a set's sheet from a tap on the current exercise's line or figures. Equal by the row
+/// it opens for, so a redraw with a new closure for the same row changes nothing that reads it.
+public struct SetOpener: Equatable {
+    let row: UUID
+    let open: (SetTargets) -> Void
+
+    public init(row: UUID, open: @escaping (SetTargets) -> Void) {
+        self.row = row
+        self.open = open
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.row == rhs.row
+    }
+
+    func callAsFunction(_ target: SetTargets) {
+        open(target)
+    }
+}
+
+extension EnvironmentValues {
+    /// Where a tap on the current exercise's line or figures goes; nil where nothing opens, as
+    /// out of a workout.
+    @Entry public var openSet: SetOpener?
+}
+
+/// Lays out a set line's labels, three subviews a set (its numbers in full, as reps alone, its
+/// name), each set in its bar's column: `gap` apart, equal widths, as `SetSegments` draws
+/// them. It measures every label's own width against the column: the full numbers where all
+/// fit, else the reps alone; a name where it fits. What it doesn't draw it gives no room, where
+/// its clip leaves nothing. Decided in the pass that places them, from the text as laid out.
+struct SetLineLayout: Layout {
+    var gap: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        let height = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
+        return CGSize(width: proposal.width ?? 0, height: height)
+    }
+
+    func placeSubviews(
+        in bounds: CGRect,
+        proposal _: ProposedViewSize,
+        subviews: Subviews,
+        cache _: inout (),
+    ) {
+        let count = subviews.count / 3
+        guard count > 0 else { return }
+        let column = max((bounds.width - gap * CGFloat(count - 1)) / CGFloat(count), 0)
+        let fits = { (index: Int) in subviews[index].sizeThatFits(.unspecified).width <= column }
+        let full = (0 ..< count).allSatisfy { fits($0 * 3) }
+        let none = ProposedViewSize(width: 0, height: nil)
+        let room = ProposedViewSize(width: column, height: nil)
+        for set in 0 ..< count {
+            let origin = CGPoint(x: bounds.minX + CGFloat(set) * (column + gap), y: bounds.minY)
+            let chosen = [full, !full && fits(set * 3 + 1), fits(set * 3 + 2)]
+            for part in 0 ..< 3 {
+                subviews[set * 3 + part].place(at: origin, proposal: chosen[part] ? room : none)
+            }
+        }
+    }
+}
+
+#Preview {
+    // Each set at `reps` × `weight`, the first `done` logged, the next current.
+    let marks = { (reps: [Int], weight: Int, done: Int) in
+        reps.enumerated().map { index, reps in
+            SetMark(
+                full: "\(reps)×\(weight)",
+                short: "\(reps)",
+                name: "Set \(index + 1)",
+                state: index < done ? .logged : index == done ? .current : .toCome,
+                opens: index <= done,
+            )
+        }
+    }
+    VStack(alignment: .leading, spacing: Spacing.lg) {
+        SetLine(
+            progress: SetProgress(done: 1, total: 3, spoken: ""),
+            marks: marks([10, 10, 10], 35, 1),
+            isOnSet: true,
+        )
+        SetLine(
+            progress: SetProgress(done: 4, total: 6, spoken: ""),
+            marks: marks([10, 10, 10, 9, 10, 10], 135, 4),
+            isOnSet: true,
+        )
+        SetLine(
+            progress: SetProgress(done: 2, total: 3, spoken: ""),
+            marks: marks([10, 8, 10], 35, 2),
+            isOnSet: false,
+        )
+    }
+    .padding()
+    .background(Color.pp(.background))
+}

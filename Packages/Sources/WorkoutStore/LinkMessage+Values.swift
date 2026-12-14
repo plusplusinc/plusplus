@@ -217,6 +217,10 @@ public struct WireSession: Codable, Equatable, Sendable {
     var endedAt: Date?
     var sets: [WireLogged]
     var count: WireCount?
+    /// The current set's own numbers (`WorkoutSession.ownNumbers`), left out when nil, so a
+    /// session with none encodes as before. A build without the field ignores it: its page shows
+    /// the plan's numbers, and its log, sent with no numbers, the phone logs at the set's own.
+    var own: WireOwn?
 
     init(_ session: WorkoutSession) {
         id = session.id
@@ -229,6 +233,7 @@ public struct WireSession: Codable, Equatable, Sendable {
         endedAt = session.endedAt
         sets = session.sets.map(WireLogged.init)
         count = session.count.map(WireCount.init)
+        own = session.ownNumbers.map(WireOwn.init)
     }
 
     public var session: WorkoutSession {
@@ -243,7 +248,25 @@ public struct WireSession: Codable, Equatable, Sendable {
             endedAt: endedAt,
             sets: sets.map(\.logged),
             count: count?.count,
+            ownNumbers: own?.own,
         )
+    }
+}
+
+/// A set's own numbers, as the current set holds them.
+public struct WireOwn: Codable, Equatable, Sendable {
+    var set: WireSet
+    var target: WireTarget
+    var weight: WireWeight?
+
+    init(_ own: SetOwnNumbers) {
+        set = WireSet(own.set)
+        target = WireTarget(own.numbers.target)
+        weight = own.numbers.weight.map(WireWeight.init)
+    }
+
+    var own: SetOwnNumbers {
+        SetOwnNumbers(set: set.planned, numbers: SetNumbers(target, weight))
     }
 }
 
