@@ -84,8 +84,8 @@ it is missing (the download runs on after the hook's two minutes, logging to
 simulators left on them. `scripts/common.sh` moves each checkout's simulator onto it.
 
 `.claude/hooks/night-guard.sh` is the night's guard (see "The nightly retro"), for
-`.claude/settings.json` to run, the main checkout's copy, as a `PreToolUse` hook on every
-session's calls; until it does, no night card or review runs.
+`.claude/settings.json` to run, the main checkout's copy, as a `PreToolUse` and a `Stop` hook
+in every session; until it does, no night card or review runs.
 
 Before writing a hook or a script that makes Claude Code behave a certain way, check whether its
 own configuration does it: an agent definition's `model:`, `tools:`, and `hooks:` (a hook for
@@ -243,8 +243,7 @@ guard (see "Hooks") holds a card's and the review's calls to their limits, and n
 until it has judged one of the session's calls. Claude Code's own sandbox can't
 hold a card's writes instead: under it `gh` fails TLS verification and SwiftPM's nested sandbox
 fails. A new gate starts from such a check on what happened (a merge, a push,
-a run started); denying a command's spellings only narrows it, since every verifier pass and
-review on #118 found more spellings.
+a run started); denying a command's spellings only narrows it.
 
 ## The monthly setup review
 
