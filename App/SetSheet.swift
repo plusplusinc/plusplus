@@ -13,6 +13,8 @@ struct SetSheet: View {
     /// The row at the set's numbers; a change to its plan is the set's change.
     @Binding var item: WorkoutExercise
     let title: String
+    /// What it steps, in order: reps or time, and weight.
+    let parts: [PlanPart]
     /// The row's plan, as the last line states it: "10 × 35 lb".
     let plan: String
     let opensOn: PlanPart
@@ -32,10 +34,6 @@ struct SetSheet: View {
 
     private var shown: WorkoutExercise {
         dragged ?? item
-    }
-
-    private var parts: [PlanPart] {
-        item.plannedNumbers.weight == nil ? [.target] : [.target, .weight]
     }
 
     var body: some View {

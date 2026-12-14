@@ -55,14 +55,24 @@ extension WorkoutScreen {
         guard !isMovingOn, let live else { return }
         let opening: SetOpening? = switch target {
         case let .set(index):
-            live.line(of: id).dropFirst(index).first?.set
-                .map { SetOpening(set: $0, part: .target) }
+            live.line(of: id).dropFirst(index).first?.set.map { set in
+                SetOpening(set: set, part: sheetParts(of: set, in: live).first ?? .target)
+            }
         case let .figure(index):
             live.currentSet.flatMap { $0.row == id ? $0 : nil }
                 .map { SetOpening(set: $0, part: index == 0 ? .target : .weight) }
         }
         guard let opening else { return }
         session.openRowSheet(RowSheet(id: id, set: opening))
+    }
+
+    /// What a set's sheet steps: its reps or time, and its weight where its row holds one; a
+    /// timed set not yet logged, its weight alone, since its count gives its time.
+    private func sheetParts(of set: PlannedSet, in live: LiveWorkout) -> [PlanPart] {
+        guard let row = live.workout.exercises.first(where: { $0.id == set.row }) else { return [] }
+        let isLogged = live.workoutSession.sets.contains { $0.planned == set }
+        let target: [PlanPart] = row.plan.target.isTime && !isLogged ? [] : [.target]
+        return target + (row.plan.weight == nil ? [] : [.weight])
     }
 
     /// A row's sheet: a set's own where it opened one, else the exercise's.
@@ -94,6 +104,7 @@ extension WorkoutScreen {
                     session.change(opening.set, to: changed.plannedNumbers)
                 },
                 title: place.text,
+                parts: live.map { sheetParts(of: opening.set, in: $0) } ?? [],
                 plan: item.plannedNumbers.planText(locale: locale),
                 opensOn: opening.part,
             )

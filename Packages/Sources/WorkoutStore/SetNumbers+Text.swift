@@ -36,7 +36,8 @@ public struct LineSet: Equatable, Sendable {
     /// As done once logged; else its own where changed; else its plan.
     public var numbers: SetNumbers
     /// What a tap on it opens: the set logged, or the one whose turn it is; nil for a set to
-    /// come, or one done a side at a time, which opens nothing yet.
+    /// come, a timed set not yet logged with no weight, or one done a side at a time, which
+    /// opens nothing yet.
     public var set: PlannedSet?
 }
 
@@ -57,11 +58,15 @@ extension LiveWorkout {
                 .toCome
             }
             let shown = done.first ?? (state == .current ? currentSet : nil) ?? sets[0]
+            // A timed set's time can't change before its log, so with no weight it has nothing
+            // to open until then.
+            let opensNothing = state == .current && item.plan.target.isTime
+                && item.plan.weight == nil
             return LineSet(
                 round: round,
                 state: state,
                 numbers: numbers(of: shown) ?? item.plannedNumbers,
-                set: sides.count > 1 || state == .toCome ? nil : shown,
+                set: sides.count > 1 || state == .toCome || opensNothing ? nil : shown,
             )
         }
     }
