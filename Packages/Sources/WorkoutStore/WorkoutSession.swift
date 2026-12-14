@@ -26,8 +26,8 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     /// The timed set whose turn has come, until it is logged; nil for none.
     public var count: SetCount?
     /// The numbers the set whose turn it is will be logged at, where changed from its plan,
-    /// until it is logged (`LiveWorkout.numbers(of:)`); nil for none. Held in memory and on the
-    /// link, not yet in the store: a relaunch loses it.
+    /// until it is logged (`LiveWorkout.numbers(of:)`); nil for none. Stored since V21, and sent
+    /// on the link.
     public var ownNumbers: SetOwnNumbers?
     /// Its type in Apple Health, worked out at Finish from what was done then; nil while in
     /// progress, and for a workout finished before the store kept it (V14).

@@ -53,6 +53,32 @@ struct StoreSetNumbersTests {
         #expect(launch.workout?.exercises.map(\.plan) == [row.plan])
     }
 
+    @Test("A set's own numbers before its log reopen; ones that do not read reopen as none")
+    func ownNumbersReopen() async throws {
+        let live = try await started()
+        let set = PlannedSet(row: live.workout.exercises[0].id, round: 1, side: nil)
+        let held = try #require(live.handling(
+            .did(.change(set, to: Self.eightAt30)),
+            at: Self.at(15),
+        ))
+        try await relaunch().save(held.workoutSession)
+        let launch = try await relaunch().launch(weightUnit: .pounds)
+        #expect(launch.workoutSession?.ownNumbers == SetOwnNumbers(
+            set: set,
+            numbers: Self.eightAt30,
+        ))
+
+        let context = ModelContext(container)
+        let stored = try #require(try context.fetch(FetchDescriptor<StoredWorkoutSession>()).first)
+        for unreadable in [{ stored.ownWeightUnit = "stone" }, { stored.ownReps = nil }] {
+            unreadable()
+            try context.save()
+            let reopened = try await relaunch().launch(weightUnit: .pounds).workoutSession
+            #expect(reopened?.id == held.workoutSession.id)
+            #expect(reopened?.ownNumbers == nil)
+        }
+    }
+
     @Test("A change to a logged set is the same stored set with new numbers")
     func changeUpdatesInPlace() async throws {
         let live = try await started()
