@@ -23,9 +23,8 @@ extension WorkoutScreen {
             .reportingPlace(item.id == tracking.placing, to: placeCurrent)
             .landingMark(item.id == tracking.placing)
             // Until an added row has entered it takes no taps, and its frame is where it will be
-            // rather than where it is drawn, so VoiceOver and the UI tests find it once it has. On
-            // the label, the row's one element: on the row, `false` would un-hide the rail's node.
-            .accessibilityHidden(item.id == entering)
+            // rather than where it is drawn, so VoiceOver and the UI tests find it once it has.
+            .accessibilityEntering(item.id == entering)
             .railRow()
             .reportingRailPitch(
                 isOn: notesRestingPitch(of: item.id, current: currentID),

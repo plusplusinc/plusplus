@@ -68,7 +68,7 @@ extension WorkoutScreen {
                 }
                 .opacity(isDrawn ? 1 : 0)
                 .allowsHitTesting(isShown)
-                .accessibilityHidden(!isShown)
+                .accessibilityShown(isShown)
                 .accessibilityIdentifier("workout.next")
                 (isNextLineAway ? live?.setsText(locale: locale) : nil).map(setsDone)
             }
