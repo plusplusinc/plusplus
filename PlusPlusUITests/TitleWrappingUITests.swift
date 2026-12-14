@@ -141,6 +141,7 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
     /// Passed over as well, any text labeled one of `systemTexts`, such as a dialog's title,
     /// which the system caps the same way, and with `unnamedChrome`, the fixed size the audit
     /// flags with no element named, which Add exercise's glass buttons draw once its bar shows.
+    /// A flagged element gone by the time it is read fails the test, saying so (`failGone`).
     @MainActor
     func auditBelowTheBar(
         in app: XCUIApplication,
@@ -156,21 +157,19 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
             // XCTest's lookup message, which does not say the audit flagged it.
             guard element.exists else {
                 self.failGone(issue, in: app)
-                return true
+                return true // Failed once already, by failGone.
             }
             return bar.contains(element.frame) || systemTexts.contains(element.label)
         }
     }
 
-    /// Fails, in place of the audit's own message, for an issue whose element was gone by the
-    /// time it was read, with the audit's description, the app's tree, and a screenshot, so the
-    /// failure says what the audit saw. Returning true from the filter after this keeps the
-    /// issue from failing twice.
+    /// Fails for an issue whose element was gone when read, with the audit's description, the
+    /// app's tree, and a screenshot.
     @MainActor
     private func failGone(_ issue: XCUIAccessibilityAuditIssue, in app: XCUIApplication) {
         XCTFail(
-            "The audit flagged an element that was gone when read: \(issue.compactDescription) "
-                + "(audit type \(issue.auditType.rawValue)); \(issue.detailedDescription)",
+            "The audit flagged an element that was gone when read: "
+                + "\(issue.compactDescription); \(issue.detailedDescription)",
         )
         let tree = XCTAttachment(string: app.debugDescription)
         tree.name = "audit-gone-tree"
