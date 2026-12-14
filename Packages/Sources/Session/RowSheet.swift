@@ -33,7 +33,7 @@ public struct RowSheet: Identifiable {
 }
 
 /// A set opened on its own sheet, and the part it opens on: a tap on the reps opens Reps, on
-/// the weight Weight, on its label the first.
+/// the weight Weight, on its label the first row its sheet has.
 public struct SetOpening: Equatable, Sendable {
     public var set: PlannedSet
     public var part: PlanPart

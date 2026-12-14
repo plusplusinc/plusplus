@@ -115,7 +115,9 @@ public struct SetRest {
 /// countdown. There is no bar: Skip rest fills instead. "Rest" starts where the figures do, its
 /// capitals' tops at theirs, and the countdown stands a line lower than the figures, which the
 /// swap's fade and rise carry, the figures gone before it shows. The number row is as tall as the
-/// taller of its two states, so nothing below moves as they swap.
+/// taller of its two states, so nothing below moves as they swap. Where the sets are labeled
+/// (`SetLine`), what follows the set, "then rest 2:00", sits on a line under the figures'
+/// captions, in that unseen line's room, and goes with the figures.
 ///
 /// `swap` runs from 0, the set up, to 1, the rest up, on the row's animation, and each part's fade
 /// and rise is worked out from it, so the two swap as one move on its curve, the one going gone

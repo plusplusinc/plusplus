@@ -86,7 +86,8 @@ struct CaptionLine: Layout {
     }
 }
 
-/// The current exercise's caption line as `RowLabel` draws it: "Set 1 of 3" (`ProgressLine`), and
+/// The current exercise's caption line as `RowLabel` draws it at the accessibility sizes and for
+/// a set done a side at a time: "Set 1 of 3" (`ProgressLine`), and
 /// at its end "then rest 1:00" (`CaptionEndWords`), fitted by the lead without "done". While a
 /// list crossfades by identity, the caption as the screen has it now (`CaptionInPlace`) in place
 /// of its own.

@@ -1,6 +1,8 @@
 import SwiftUI
 
-/// Which set or round the current exercise is on, as its caption line shows it: "Set 2 of 3",
+/// Which set or round the current exercise is on, as its caption line shows it at the
+/// accessibility sizes and for a set done a side at a time (`SetLine` labels the sets otherwise):
+/// "Set 2 of 3",
 /// and while resting after that set, "Set 2 of 3 done".
 public struct SetPlace: Equatable {
     /// The word that names where it is: "Set", or "Round" in a superset.

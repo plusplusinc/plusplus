@@ -5,10 +5,14 @@ import SwiftUI
 /// words when `spokenDetail` is given.
 ///
 /// Given a `focus`, it is the current exercise of a workout: the name grows large, and the detail
-/// gives way to, top to bottom, its sets as a bar of segments (`SetSegments`), a caption line,
-/// "Set 1 of 3" (`ProgressLine`) and at its end what follows the set, "then rest 1:00" or "last
-/// set" (`CaptionLine`), the plan's figures, large, side by side (`CurrentFigures`, in `SetRoom`),
-/// and the exercise's equipment, the label growing to their height. Changed in an animation, the
+/// gives way to, top to bottom, its sets as a bar of segments, each labeled under it
+/// (`SetLine`), the set's own figures, large, side by side, with chevrons (`CurrentFigures`, in
+/// `SetRoom`), what follows the set under them, "then rest 1:00" or "last set", and the
+/// exercise's equipment, the label growing to their height. At the accessibility sizes, and for
+/// an exercise done a side at a time, the segments go unlabeled (`SetSegments`) over a caption
+/// line, "Set 1 of 3" (`ProgressLine`) with what follows at its end (`CaptionLine`), and the
+/// figures stand alone. A tap on a set or a figure opens the set's sheet (`setTargets()`), on
+/// any other part the row's own. Changed in an animation, the
 /// name scales between its two sizes (`GrowingName`), and the parts under it come in, and go, in
 /// turn (`SetMotion`).
 ///
