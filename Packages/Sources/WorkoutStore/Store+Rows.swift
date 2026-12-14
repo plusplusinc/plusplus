@@ -6,12 +6,18 @@ extension Store {
     /// read, never in `rows` since loading leaves it out, is kept rather than taken for one gone,
     /// as logged sets are (`writeSets`). It stays after the row it followed, or the nearest
     /// earlier one still kept, past the end of that row's superset so it never splits one; first,
-    /// with none. Returns how many rows the workout has stored.
+    /// with none. A new row whose exercise is not in the store is left out. Returns how many
+    /// rows the workout has stored.
     func writeRows(_ rows: [WorkoutExercise], of workout: StoredWorkout) throws -> Int {
         let old = (workout.exercises ?? []).sorted { $0.position < $1.position }
         let kept = Set(rows.map(\.id))
-        // Looked up only when a stored row is missing from `rows`, as most saves have none.
-        let list = old.allSatisfy { kept.contains($0.id) } ? nil : try exercises()
+        // Row ids are unique in the app's own writes; keyed leniently against a store that isn't.
+        let byID = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // Looked up only when a stored row is missing from `rows` or one of `rows` is new, as
+        // most saves have neither.
+        let isUnchanged = old.allSatisfy { kept.contains($0.id) }
+            && rows.allSatisfy { byID[$0.id] != nil }
+        let list = isUnchanged ? nil : try exercises()
         // Each unreadable row under the id of the kept row it follows, nil for none.
         var unreadable: [UUID?: [StoredWorkoutExercise]] = [:]
         var lastKept: UUID?
@@ -24,12 +30,12 @@ extension Store {
                 modelContext.delete(row)
             }
         }
-        // Row ids are unique in the app's own writes; keyed leniently against a store that isn't.
-        let byID = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var ordered = unreadable[nil] ?? []
         var pending: [StoredWorkoutExercise] = []
         var lastSuperset: UUID?
-        for item in rows {
+        // A new row of an exercise no longer stored comes from a save sent just before its
+        // delete landed: stored, it would be a row nothing shows and no save removes.
+        for item in rows where byID[item.id] != nil || list?.exercise(id: item.exercise.id) != nil {
             if item.supersetID == nil || item.supersetID != lastSuperset {
                 ordered += pending
                 pending = []
