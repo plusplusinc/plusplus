@@ -152,8 +152,30 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
             guard let element = issue.element else {
                 return unnamedChrome && issue.auditType == .dynamicType
             }
-            return bar.contains(element.frame) || systemTexts.contains(element.label)
+            let frame = element.frame
+            // Only an empty frame is looked at again, so a passing audit costs no more reads.
+            if frame.isEmpty, !element.exists {
+                self.failGone(issue, in: app)
+                return true
+            }
+            return bar.contains(frame) || systemTexts.contains(element.label)
         }
+    }
+
+    /// Fails, in place of the audit's own message, for an issue whose element was gone by the
+    /// time it was read, with the audit's description, the app's tree, and a screenshot, so the
+    /// failure says what the audit saw. Returning true from the filter after this keeps the
+    /// issue from failing twice.
+    @MainActor
+    private func failGone(_ issue: XCUIAccessibilityAuditIssue, in app: XCUIApplication) {
+        XCTFail(
+            "The audit flagged an element that was gone when read: \(issue.compactDescription) "
+                + "(audit type \(issue.auditType.rawValue)); \(issue.detailedDescription)",
+        )
+        let tree = XCTAttachment(string: app.debugDescription)
+        tree.name = "audit-gone-tree"
+        add(tree)
+        attach(named: "audit-gone")
     }
 
     /// Rows, a row's sheet with a stepper open, and the picker, with results and narrowed down
