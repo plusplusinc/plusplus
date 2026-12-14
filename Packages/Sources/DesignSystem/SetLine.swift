@@ -156,16 +156,30 @@ struct SetLineLayout: Layout {
         let count = subviews.count / 3
         guard count > 0 else { return }
         let column = max((bounds.width - gap * CGFloat(count - 1)) / CGFloat(count), 0)
-        let fits = { (index: Int) in subviews[index].sizeThatFits(.unspecified).width <= column }
-        let full = (0 ..< count).allSatisfy { fits($0 * 3) }
+        let shown = Self.shown(
+            widths: subviews.map { $0.sizeThatFits(.unspecified).width },
+            column: column,
+        )
         let none = ProposedViewSize(width: 0, height: nil)
         let room = ProposedViewSize(width: column, height: nil)
         for set in 0 ..< count {
             let origin = CGPoint(x: bounds.minX + CGFloat(set) * (column + gap), y: bounds.minY)
-            let chosen = [full, !full && fits(set * 3 + 1), fits(set * 3 + 2)]
             for part in 0 ..< 3 {
-                subviews[set * 3 + part].place(at: origin, proposal: chosen[part] ? room : none)
+                let index = set * 3 + part
+                subviews[index].place(at: origin, proposal: shown[index] ? room : none)
             }
+        }
+    }
+
+    /// Which of the labels' readings get room, from their widths, three a set (full, reps
+    /// alone, name), against a column's: every set's full numbers where all fit, else each
+    /// one's reps alone where it fits; a name where it fits.
+    static func shown(widths: [CGFloat], column: CGFloat) -> [Bool] {
+        let count = widths.count / 3
+        let fits = { (index: Int) in widths[index] <= column }
+        let full = (0 ..< count).allSatisfy { fits($0 * 3) }
+        return (0 ..< count).flatMap { set in
+            [full, !full && fits(set * 3 + 1), fits(set * 3 + 2)]
         }
     }
 }
