@@ -99,6 +99,13 @@ public struct WireTarget: Codable, Equatable, Sendable {
     }
 }
 
+extension SetNumbers {
+    /// The numbers a wire target and weight spell.
+    init(_ target: WireTarget, _ weight: WireWeight?) {
+        self.init(target: target.target, weight: weight?.weight)
+    }
+}
+
 public struct WireWeight: Codable, Equatable, Sendable {
     var amount: Double
     var unit: String
@@ -186,8 +193,8 @@ public struct WireLogged: Codable, Equatable, Sendable {
             exerciseName: exerciseName,
             round: planned.round,
             side: planned.side,
-            numbers: SetNumbers(target: target.target, weight: weight?.weight),
-            plannedNumbers: SetNumbers(target: plannedTarget.target, weight: plannedWeight?.weight),
+            numbers: SetNumbers(target, weight),
+            plannedNumbers: SetNumbers(plannedTarget, plannedWeight),
             loggedAt: loggedAt,
         )
         logged.clockWhenLogged = clockWhenLogged
@@ -297,7 +304,7 @@ public struct WireAction: Codable, Equatable, Sendable {
 
     /// `target` and `weight` as a set's numbers; nil with no `target`.
     private var numbers: SetNumbers? {
-        get { target.map { SetNumbers(target: $0.target, weight: weight?.weight) } }
+        get { target.map { SetNumbers($0, weight) } }
         set {
             target = newValue.map { WireTarget($0.target) }
             weight = newValue?.weight.map(WireWeight.init)

@@ -35,16 +35,17 @@ extension TimedSetTests {
         carry.plan.weight = Weight(50, .pounds)
         let live = Self.started(Workout(exercises: [carry]))
         let set = try #require(live.currentSet)
-        let done = SetNumbers(target: .time(seconds: 45), weight: Weight(40, .pounds))
-        // Counting from 10, logged early at 28: 18 s done.
-        let logged = try #require(live.handling(.did(.log(set, done: done)), at: Self.at(28)))
-        let stored = try #require(logged.workoutSession.sets.first)
-        #expect(stored.numbers == SetNumbers(
-            target: .time(seconds: 18),
-            weight: Weight(40, .pounds),
-        ))
-        #expect(stored.plannedNumbers == carry.plannedNumbers)
-        #expect(logged.workout == live.workout)
+        let expected = SetNumbers(target: .time(seconds: 18), weight: Weight(40, .pounds))
+        // Reps from a device still showing the row before a Customize: the count's time stands.
+        for target in [SetTarget.time(seconds: 45), .reps(10)] {
+            let done = SetNumbers(target: target, weight: Weight(40, .pounds))
+            // Counting from 10, logged early at 28: 18 s done.
+            let logged = try #require(live.handling(.did(.log(set, done: done)), at: Self.at(28)))
+            let stored = try #require(logged.workoutSession.sets.first)
+            #expect(stored.numbers == expected)
+            #expect(stored.plannedNumbers == carry.plannedNumbers)
+            #expect(logged.workout == live.workout)
+        }
     }
 
     @Test("Finish while paused mid-count logs the set where the pause stopped it")

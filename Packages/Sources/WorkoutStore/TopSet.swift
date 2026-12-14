@@ -9,8 +9,13 @@ public struct TopSet: Equatable, Sendable {
         self.numbers = numbers
     }
 
+    /// The weight in kilograms; zero for none.
+    private var kilograms: Double {
+        numbers.weight?.kilograms ?? 0
+    }
+
     static func isBelow(_ one: Self, _ other: Self) -> Bool {
-        let (oneWeight, otherWeight) = (one.numbers.kilograms, other.numbers.kilograms)
+        let (oneWeight, otherWeight) = (one.kilograms, other.kilograms)
         if abs(oneWeight - otherWeight) > Weight.sameMass {
             return oneWeight < otherWeight
         }
@@ -24,12 +29,12 @@ public struct TopSet: Equatable, Sendable {
         guard let earlier else { return .first }
         let (now, then) = (numbers, earlier.numbers)
         guard then.target.isTime == now.target.isTime else { return .changed }
-        let difference = now.kilograms - then.kilograms
+        let difference = kilograms - earlier.kilograms
         if abs(difference) > Weight.sameMass {
             // In the later set's unit, or the earlier's when the later has none.
             let unit = now.weight?.unit ?? then.weight?.unit ?? .pounds
-            let amount = abs(unit == .kilograms ? difference : difference / Weight
-                .kilogramsPerPound)
+            let perUnit = unit == .kilograms ? 1 : Weight.kilogramsPerPound
+            let amount = abs(difference / perUnit)
             let gain = Gain.weight(Weight((amount * 100).rounded() / 100, unit))
             return difference > 0 ? .up(gain) : .down(gain)
         }

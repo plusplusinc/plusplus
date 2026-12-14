@@ -27,9 +27,9 @@ extension LiveWorkout {
     /// The workout session with `action` applied at `date`; nil once discarded. Unchanged where
     /// the action no longer applies: a set already logged, a rest over, a pause while paused. So
     /// one heard twice changes nothing more, a change to a set's numbers included, except
-    /// `extendRest` and `extendCount`, which add,
-    /// and are applied once by their number (`LinkAction.seq`). Pause and resume are two
-    /// actions, never a toggle, which heard twice would undo itself.
+    /// `extendRest` and `extendCount`, which add, and are applied once by their number
+    /// (`LinkAction.seq`). Pause and resume are two actions, never a toggle, which heard twice
+    /// would undo itself.
     public func applying(_ action: WorkoutAction, at date: Date) -> WorkoutSession? {
         switch action {
         case let .log(set, done):

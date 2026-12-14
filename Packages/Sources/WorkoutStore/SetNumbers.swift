@@ -12,12 +12,6 @@ public struct SetNumbers: Equatable, Sendable {
         self.weight = weight
     }
 
-    /// The weight in kilograms, so two units compare; zero for none.
-    var kilograms: Double {
-        guard let weight else { return 0 }
-        return weight.unit == .kilograms ? weight.amount : weight.amount * Weight.kilogramsPerPound
-    }
-
     /// Whether these can stand for a set planned at `planned`: the same measure, reps or time,
     /// and a weight exactly where `planned` has one. The range is the stepper's to keep
     /// (`PlanLimits`): a timed set logged early can be done at 0 s.
@@ -27,8 +21,11 @@ public struct SetNumbers: Equatable, Sendable {
 
     /// Whether both have no weight, or the same mass in either unit.
     func hasSameWeight(as other: Self) -> Bool {
-        guard (weight == nil) == (other.weight == nil) else { return false }
-        return abs(kilograms - other.kilograms) <= Weight.sameMass
+        switch (weight, other.weight) {
+        case (nil, nil): true
+        case let (one?, another?): one.isSameMass(as: another)
+        default: false
+        }
     }
 }
 
@@ -38,6 +35,15 @@ extension Weight {
     /// Two masses closer than this, in kilograms, are the same: a unit's conversion never
     /// lands exactly.
     static let sameMass = 0.001
+
+    /// The mass in kilograms, so two units compare.
+    var kilograms: Double {
+        unit == .kilograms ? amount : amount * Self.kilogramsPerPound
+    }
+
+    func isSameMass(as other: Self) -> Bool {
+        abs(kilograms - other.kilograms) <= Self.sameMass
+    }
 }
 
 extension WorkoutExercise {

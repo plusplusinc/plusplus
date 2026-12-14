@@ -27,9 +27,9 @@ import Foundation
 ///   taking no log is the key's (`WorkoutPhase.takesLog`), not this rule's. `did(.beginCount)`
 ///   adopts a count for the current set when none earlier is held. `did(.pause)` and
 ///   `did(.resume)` keep the situation, as `did(.change)` does, changing a logged set's
-///   numbers. `edited` drops only a count whose set's measure flipped;
-///   the count due after it is begun by the screen. `did(.finish)` and `did(.discard)` lead to
-///   `notStarted`; `start` changes nothing.
+///   numbers. `edited` drops only a count whose set's measure flipped; the count due after it
+///   is begun by the screen. `did(.finish)` and `did(.discard)` lead to `notStarted`; `start`
+///   changes nothing.
 ///
 /// No event settles time first, so the phone and the Watch's replay of the same action store
 /// the same thing.

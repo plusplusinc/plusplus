@@ -7,28 +7,6 @@ extension LinkedWorkoutTests {
     static let fourAt40 = SetNumbers(target: .reps(4), weight: Weight(40, .pounds))
     static let threeAt40 = SetNumbers(target: .reps(3), weight: Weight(40, .pounds))
 
-    /// The sets with their fresh ids put aside: each device makes its own at a log.
-    static func withoutIDs(_ sets: [LoggedSet]?) -> [LoggedSet]? {
-        sets?.map { set in
-            var plain = LoggedSet(
-                id: UUID(uuid: UUID_NULL),
-                row: set.row,
-                exerciseID: set.exerciseID,
-                exerciseName: set.exerciseName,
-                round: set.round,
-                side: set.side,
-                numbers: set.numbers,
-                plannedNumbers: set.plannedNumbers,
-                loggedAt: set.loggedAt,
-            )
-            plain.clockWhenLogged = set.clockWhenLogged
-            plain.restAdjustment = set.restAdjustment
-            plain.restSkippedAt = set.restSkippedAt
-            plain.timeAdded = set.timeAdded
-            return plain
-        }
-    }
-
     @Test("A set logged at its own numbers on the wrist, then changed there, reads so on the phone")
     func wristLogsAndChanges() throws {
         let (live, now) = Self.onFirstSet
@@ -46,10 +24,8 @@ extension LinkedWorkoutTests {
             phone = try #require(phone.handling(.did(heard), at: action.at))
         }
         #expect(phone.workoutSession.sets.first?.numbers == Self.threeAt40)
-        #expect(
-            Self.withoutIDs(linked.live?.workoutSession.sets)
-                == Self.withoutIDs(phone.workoutSession.sets),
-        )
+        // Each device makes its own id at a log; every other field agrees.
+        #expect(SituationWalkTests.Walk.isSame(linked.live?.workoutSession, phone.workoutSession))
 
         linked.take(Self.state(phone, rev: 2, watchSeq: 2), for: session)
         #expect(linked.pending.isEmpty)

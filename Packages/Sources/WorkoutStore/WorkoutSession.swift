@@ -203,7 +203,8 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
 
     /// With logged `set` done at `numbers`, and nothing else changed: its id, place, plan's
     /// numbers, and times stay, so the rest after it does not move. Unchanged once finished,
-    /// for a set not logged, or for numbers that do not fit its plan (`SetNumbers.fits(_:)`).
+    /// for a set not logged, or for numbers that do not fit its plan (`SetNumbers.fits(_:)`). So
+    /// a change heard before its set's log does nothing: each device's actions arrive in order.
     public func changing(_ set: PlannedSet, to numbers: SetNumbers) -> Self {
         guard isInProgress,
               let index = sets.firstIndex(where: { $0.planned == set }),

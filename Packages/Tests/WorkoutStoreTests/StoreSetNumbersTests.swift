@@ -22,12 +22,7 @@ struct StoreSetNumbersTests {
 
     /// Bench, 3 × 10 at 35 lb, saved, and started at 10.
     private func started() async throws -> LiveWorkout {
-        let bench = try WorkoutExercise.builtIn("Barbell bench press") {
-            $0.sets = 3
-            $0.target = .reps(10)
-            $0.weight = Weight(35, .pounds)
-        }
-        let workout = Workout(name: "Upper", exercises: [bench])
+        let workout = try Workout(name: "Upper", exercises: [SetNumbersTests.benchRow()])
         try await relaunch().save(workout, at: Self.at(1))
         return LiveWorkout(
             workout: workout,
@@ -39,7 +34,7 @@ struct StoreSetNumbersTests {
         )
     }
 
-    private static let eightAt30 = SetNumbers(target: .reps(8), weight: Weight(30, .pounds))
+    private static let eightAt30 = SetNumbersTests.eightAt30
 
     @Test("A set logged at its own numbers reopens with them and with its plan's")
     func loggedReopens() async throws {

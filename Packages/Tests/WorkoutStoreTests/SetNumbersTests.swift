@@ -6,31 +6,26 @@ import Testing
 /// through the event both devices handle, never touching the row's plan.
 @Suite("A set's own numbers")
 struct SetNumbersTests {
-    static let start = Date(timeIntervalSinceReferenceDate: 1000)
-
     static func at(_ seconds: Double) -> Date {
-        start.addingTimeInterval(seconds)
+        WorkoutSituationTests.at(seconds)
     }
 
-    /// Bench, 3 × 10 at 35 lb, as Start begins it.
-    static func bench() throws -> LiveWorkout {
-        let row = try WorkoutExercise.builtIn("Barbell bench press") {
+    /// A row of bench, 3 × 10 at 35 lb.
+    static func benchRow() throws -> WorkoutExercise {
+        try WorkoutExercise.builtIn("Barbell bench press") {
             $0.sets = 3
             $0.target = .reps(10)
             $0.weight = Weight(35, .pounds)
         }
-        return live(Workout(exercises: [row]))
+    }
+
+    /// Bench, as Start begins it.
+    static func bench() throws -> LiveWorkout {
+        try live(Workout(exercises: [benchRow()]))
     }
 
     static func live(_ workout: Workout) -> LiveWorkout {
-        LiveWorkout(
-            workout: workout,
-            workoutSession: WorkoutSession(
-                workoutID: workout.id,
-                workoutName: "Test",
-                startedAt: start,
-            ),
-        )
+        WorkoutSituationTests.started(workout)
     }
 
     static func set(_ live: LiveWorkout, round: Int, side: Side? = nil) -> PlannedSet {

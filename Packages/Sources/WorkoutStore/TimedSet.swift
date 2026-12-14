@@ -267,10 +267,14 @@ extension LiveWorkout {
         let clock = workoutSession.clock(at: now)
         let timed = timedSet.flatMap { $0.set == set ? $0 : nil }
         let endClock = timed.flatMap { $0.isOver(atClock: clock) ? $0.endClock : nil }
+        // A count's time replaces `done`'s, so only its weight has to fit the plan.
+        let counted = timed == nil ? done : done.map {
+            SetNumbers(target: row.plan.target, weight: $0.weight)
+        }
         var logged = workoutSession.logging(
             set,
             of: row,
-            done: done,
+            done: counted,
             at: endClock.map(workoutSession.date(ofClock:)) ?? now,
         )
         guard logged.sets.count > workoutSession.sets.count else { return workoutSession }
