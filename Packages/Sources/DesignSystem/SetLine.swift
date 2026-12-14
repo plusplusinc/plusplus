@@ -57,7 +57,8 @@ struct SetLine: View {
         // caption line's rows.
         let marks = captionInPlace?.focus.sets ?? marks
         let labelsOnSet = captionInPlace?.isOnSet ?? isOnSet
-        VStack(alignment: .leading, spacing: Spacing.xs) {
+        // The caption line's gap under the bars, so the figures stand where they do under it.
+        VStack(alignment: .leading, spacing: Spacing.sm) {
             SetSegments(progress: progress, isOnSet: isOnSet)
             SetLineLayout(gap: Spacing.xs) {
                 ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in

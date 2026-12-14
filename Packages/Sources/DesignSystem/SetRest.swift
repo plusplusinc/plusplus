@@ -189,9 +189,10 @@ struct SetRoom: View, Animatable {
                     .coming(coming)
                 }
             }
-            if let under {
+            if let under, rest != nil || under.after != nil || !under.afterRoom.isEmpty {
                 // What follows the set, in the caption line's room under the countdown, which
-                // the rest's state keeps unseen, so the slot is one height in both.
+                // the rest's state keeps unseen, so the slot is one height in both, as on a row
+                // with the caption line. With no wait and no words, no room.
                 ZStack(alignment: .topLeading) {
                     Text(verbatim: " ")
                         .font(.ppFigureCaption)
@@ -199,7 +200,7 @@ struct SetRoom: View, Animatable {
                     CaptionEndWords(focus: under, isResting: rest?.isResting == true)
                         .going(going)
                 }
-                .padding(.top, Spacing.md)
+                .padding(.top, Spacing.sm)
             } else if rest != nil {
                 // Under every wait's countdown, a caption's line, unseen, so a timed exercise's
                 // slot stays one height as its rest gives way to its count.
