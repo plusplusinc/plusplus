@@ -16,6 +16,12 @@ public final class ScrollBeat {
     /// Where the list last reported reaching a scroll asked for. A scroll asked for there again,
     /// as a landing asked for each layout pass is, has already been reached.
     private var reachedY: CGFloat?
+    /// Whether the list has moved off `reachedY` by a scroll of its own, such as a status-bar
+    /// tap's, since reaching it.
+    private var hasLeftReached = false
+    /// The content's height as last reported, and whether that report changed it with no move.
+    private var contentHeight: CGFloat?
+    private var isResizing = false
 
     public init() { }
 
@@ -60,26 +66,43 @@ public final class ScrollBeat {
     }
 
     /// Whether the list rests on `y` or is on its way there: `position` was last scrolled to `y`
-    /// and the list has not yet reported getting there, or the list reports `y`. A scroll asked
-    /// for is reported a frame or more later, after the next layout may have moved what it was
-    /// aimed at. Once reported, only the report counts: a scroll the app did not ask for, such as
-    /// a status-bar tap's to the top, leaves `position` where it was and reports no phase.
+    /// and the list has not yet reported getting there, or got there and has not moved off it by
+    /// a scroll of its own; else the list reports `y`. A scroll asked for is reported a frame or
+    /// more later, after the next layout may have moved what it was aimed at. A scroll the app
+    /// did not ask for, such as a status-bar tap's to the top, leaves `position` where it was
+    /// and reports no phase, so once it moves the list off, only the report counts.
+    ///
+    /// A move as the content's height changes is not one of those: the scroll view keeps what
+    /// shows in place as its content resizes, in a report after the height's own, as when the
+    /// text size changes, each step of the accessibility audit's included. Counted as a scroll
+    /// away, it left a list landed on a row wherever the resize put it, whenever the move came
+    /// in before the row's new place.
     public func rests(on y: CGFloat, asked position: ScrollPosition) -> Bool {
         // A finger's scroll also clears `y` (iOS 27.2); the documented flag doesn't rely on it.
         guard !position.isPositionedByUser, let asked = position.y,
-              reachedY.map({ abs($0 - asked) >= 1 }) ?? true
+              !hasLeftReached || reachedY.map({ abs($0 - asked) >= 1 }) ?? true
         else {
             return abs(scrolledY - y) < 1
         }
         return abs(asked - y) < 1
     }
 
-    /// `position` is the scroll last asked for, which the list may have just reached.
-    public func listMoved(to scrolledY: CGFloat, asked position: ScrollPosition) {
-        self.scrolledY = scrolledY
+    /// The list reports how far it is scrolled and how tall its content is; `position` is the
+    /// scroll last asked for, which the list may have just reached.
+    public func listMoved(to extent: ScrollExtent, asked position: ScrollPosition) {
+        let moved = abs(extent.scrolledY - scrolledY) >= 1
+        let resized = contentHeight.map { abs($0 - extent.contentHeight) >= 1 } ?? false
+        scrolledY = extent.scrolledY
+        contentHeight = extent.contentHeight
         if let y = position.y, abs(scrolledY - y) < 1 {
             reachedY = y
+            hasLeftReached = false
+        } else if moved, !resized, !isResizing {
+            // Not resized in this report or the one before: a scroll of its own.
+            hasLeftReached = true
         }
+        // The scroll view's move for a height's change comes in the report after it, or none.
+        isResizing = resized && !moved
     }
 
     public func phaseChanged(to phase: ScrollPhase) {
