@@ -174,10 +174,11 @@ Agent record
 - builder, claude-opus-5-5, round 2: 30471 tokens, 33 tool uses, 3.9 min
 ```
 
-The role is a row above, a one-off by its agent's name, and the model is the row's: a `--model`
-that differs needs a `--note` saying why. Only the lead's row, which names no single model, and a plain
-`general-purpose` agent, which has none, take `--model`, the model the run was on; it is stored
-as its full id, so the tally groups an alias with the same model. Round 1 is the build, and each
+The role is a row above, a one-off by its agent's name, and the model is the one that served the
+run: `--transcript` reads it from `~/.claude/projects/*/*/subagents/agent-<id>.jsonl`, or
+`--model` passes it. One not the row's is recorded beside it, `claude-opus-5-5 (table
+claude-fable-5-2)`, and the tally counts the mismatch; given neither, the row's is taken, and
+the lead and `general-purpose` need one. Models are stored as full ids. Round 1 is the build, and each
 fix round after a verifier is the next. A resumed agent's notification counts its earlier runs'
 tokens but only this run's tool uses and time (measured 2026-11-11), so `--after <their token
 total>` keeps only this run's tokens. `scripts/agent-record.py post <pr> <line>...` adds the lines

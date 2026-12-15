@@ -109,21 +109,48 @@ elif args[:2] == ["pr", "view"]:
         self.assertEqual(run.stdout, "- builder, claude-opus-5-5, round 1: 117245 tokens, 23 tool uses, 3.1 min; "
                                      "stopped, no change\n")
 
-    def test_a_roles_model_is_the_tables_and_another_is_refused(self):
+    def transcript(self, *models, name="agent-a1.jsonl"):
+        """A subagent's transcript as Claude Code writes it: a user entry, then assistant entries."""
+        entries = [{"type": "user", "message": {"role": "user", "content": "the brief"}}]
+        entries += [{"type": "assistant", "message": {"model": m, "role": "assistant", "content": []}} for m in models]
+        path = self.folder / name
+        path.write_text("\n".join(json.dumps(e) for e in entries) + "\nnot json\n")
+        return str(path)
+
+    def test_a_served_model_that_is_the_tables_is_the_line_as_before(self):
         run = self.run_script("line", "builder", usage(1, 1, 1), "--model", "opus")
         self.assertEqual(run.stdout, "- builder, claude-opus-5-5, round 1: 1 tokens, 1 tool uses, 0.0 min\n")
-        run = self.run_script("line", "builder", usage(1, 1, 1), "--model", "claude-sonnet-5-5")
-        self.assertEqual(run.returncode, 1)
-        self.assertIn("builder runs on claude-opus-5-5, which the table sets", run.stderr)
-        self.assertIn("add --note saying why", run.stderr)
 
-    def test_a_run_that_fell_to_another_model_is_held_with_a_note_saying_why(self):
-        run = self.run_script("line", "planner", usage(243477, 49, 768000), "--model", "opus",
-                              "--note", "the table's model was at its usage limit")
-        self.assertEqual(run.stdout, "- planner, claude-opus-5-5, round 1: 243477 tokens, 49 tool uses, 12.8 min; "
-                                     "the table's model was at its usage limit\n")
+    def test_a_served_model_other_than_the_tables_names_both(self):
+        # #172's verifier, served by its builder's model since the lead's checkout predated #171.
+        run = self.run_script("line", "verifier", usage(98333, 25, 258000), "--model", "claude-opus-5-5",
+                              "--note", "the lead's checkout predated #171")
+        self.assertEqual(run.stdout, "- verifier, claude-opus-5-5 (table claude-fable-5-2), round 1: 98333 tokens, "
+                                     "25 tool uses, 4.3 min; the lead's checkout predated #171\n")
         run = self.run_script("line", "planner", usage(1, 1, 1), "--model", "opus", "--note", " ")
+        self.assertEqual(run.stdout, "- planner, claude-opus-5-5 (table claude-fable-5-2), round 1: 1 tokens, "
+                                     "1 tool uses, 0.0 min\n")
+
+    def test_the_served_model_is_read_from_the_transcript(self):
+        path = self.transcript("claude-opus-5-5", "<synthetic>", "claude-opus-5-5", "claude-fable-5-2")
+        run = self.run_script("line", "verifier", usage(1, 1, 1), "--transcript", path)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(run.stdout, "- verifier, claude-opus-5-5 (table claude-fable-5-2), round 1: 1 tokens, "
+                                     "1 tool uses, 0.0 min\n")
+        run = self.run_script("line", "lead", usage(1, 1, 1), "--transcript", self.transcript("claude-fable-5-2"))
+        self.assertEqual(run.stdout, "- lead, claude-fable-5-2, round 1: 1 tokens, 1 tool uses, 0.0 min\n")
+
+    def test_a_transcript_that_names_no_model_or_is_missing_says_what_to_pass(self):
+        for path in (self.transcript("<synthetic>"), str(self.folder / "agent-none.jsonl")):
+            run = self.run_script("line", "builder", usage(1, 1, 1), "--transcript", path)
+            self.assertEqual(run.returncode, 1)
+            self.assertIn(path, run.stderr)
+        self.assertIn("subagents/agent-<id>.jsonl", self.run_script(
+            "line", "builder", usage(1, 1, 1), "--transcript", self.transcript()).stderr)
+        run = self.run_script("line", "builder", usage(1, 1, 1), "--transcript", self.transcript("claude-opus-5-5"),
+                              "--model", "opus")
         self.assertEqual(run.returncode, 1)
+        self.assertIn("not both", run.stderr)
 
     def test_a_model_that_is_no_claude_model_says_so(self):
         run = self.run_script("line", "general-purpose", usage(1, 1, 1), "--model", "gpt")
@@ -133,7 +160,7 @@ elif args[:2] == ["pr", "view"]:
     def test_a_general_purpose_agent_needs_the_model_it_fell_to_stored_as_its_id(self):
         run = self.run_script("line", "general-purpose", usage(1, 1, 1))
         self.assertEqual(run.returncode, 1)
-        self.assertIn("pass --model", run.stderr)
+        self.assertIn("pass --transcript or --model", run.stderr)
         run = self.run_script("line", "general-purpose", usage(1, 1, 60000), "--model", "opus")
         self.assertEqual(run.stdout, "- general-purpose, claude-opus-5-5, round 1: 1 tokens, 1 tool uses, 1.0 min\n")
 
@@ -142,7 +169,7 @@ elif args[:2] == ["pr", "view"]:
         self.assertEqual(run.returncode, 1)
         self.assertIn('no role "mystery"', run.stderr)
         self.assertIn("builder", run.stderr)
-        self.assertIn("or general-purpose with --model", run.stderr)
+        self.assertIn("or general-purpose with --transcript or --model", run.stderr)
 
     def test_a_foreground_agents_usage_lines_are_read_too(self):
         tagged = self.run_script("line", "builder", usage(147497, 77, 996539))
@@ -220,6 +247,22 @@ elif args[:2] == ["pr", "view"]:
         self.assertIn("after=c0", calls[1]["args"])
         self.assertIn("4 merged", run.stdout)
         self.assertIn("This run cost 5 GraphQL points", run.stdout)
+
+    def test_the_tally_groups_by_the_served_model_and_counts_the_mismatch(self):
+        # #172 to #174's verifiers, served by claude-opus-5-5 while the table set claude-fable-5-2.
+        served = "- verifier, claude-opus-5-5 (table claude-fable-5-2), round 1: {} tokens, 25 tool uses, 4.0 min"
+        self.pages([[pr(n, [(f"Agent record\n{served.format(n)}", "OWNER")]) for n in (172, 173, 174)]
+                    + [pr(171, [(RECORD_171, "OWNER")])]])
+        run = self.run_script("tally", "2026-11-01")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        rows = {line.split()[0] + " " + line.split()[1]: line for line in run.stdout.splitlines() if "  " in line}
+        self.assertRegex(rows["verifier claude-opus-5-5"], r"3\s+3\s+173\s+4.0")
+        self.assertRegex(rows["verifier claude-fable-5-2"], r"1\s+1\s+132709\s+5.2")
+        self.assertIn("Served by a model other than the table's: 3 runs.\n"
+                      "verifier on claude-opus-5-5, table claude-fable-5-2: 3 runs (#172, #173, #174)\n", run.stdout)
+        self.pages([PRS])
+        (self.folder / "calls.log").unlink()
+        self.assertNotIn("other than the table's", self.run_script("tally", "2026-11-01").stdout)
 
     def test_with_no_record_the_tally_says_so_and_shows_no_numbers(self):
         self.pages([[pr(1), pr(2)]])
