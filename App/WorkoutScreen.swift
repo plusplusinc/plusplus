@@ -322,10 +322,10 @@ struct WorkoutScreen: View {
             settleWayBack()
         }
         .onScrollGeometryChange(for: Bool.self, of: Self.endIsInView(of:)) { isEndInView = $1 }
-        .onScrollGeometryChange(for: CGFloat.self, of: \.scrolledY) { old, new in
+        .onScrollGeometryChange(for: ScrollExtent.self, of: ScrollExtent.init) { old, new in
             scrollBeat.listMoved(to: new, asked: scrollPosition)
             // Back from past the top, where the key's role was held.
-            if old < 0, new >= 0 {
+            if old.scrolledY < 0, new.scrolledY >= 0 {
                 settleWayBack()
             }
         }
