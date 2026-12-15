@@ -126,7 +126,7 @@ public struct CaptionInPlace: Equatable {
     public init(focus: RowFocus, setRest: SetRest?) {
         self.focus = focus
         isResting = setRest?.isResting == true
-        isOnSet = setRest?.isOnSet ?? true
+        isOnSet = setRest?.isOnSet ?? focus.isOnSet
     }
 }
 

@@ -141,11 +141,11 @@ extension WorkoutScreen {
         guard let shown else { return [:] }
         let restingTo = phase.drawnRest.flatMap { $0.beat > .logged ? shown.currentSet?.row : nil }
         // A set marked done shows on its own row's bars, its last set too (`markedSet`).
-        let marked = markedSet.flatMap { set in live.map { (set.row, $0.workoutSession.sets) } }
+        let markedRow = markedSet?.row
         return workout.exercises.reduce(into: [:]) { bars, item in
-            let progress = marked.flatMap {
-                $0.0 == item.id ? workout.progress(of: item.id, logged: $0.1) : nil
-            } ?? shown.bars(of: item.id)
+            let progress = item.id == markedRow
+                ? live.map { workout.progress(of: item.id, logged: $0.workoutSession.sets) }
+                : shown.bars(of: item.id)
             guard let progress,
                   // Resting, the next exercise is a row like any other until it grows.
                   item.id != restingTo || progress.done > 0
@@ -204,15 +204,19 @@ extension WorkoutScreen {
         guard phase.log(set, leadingTo: step, rests: rests, moves: !reduceMotion, marks: marks)
         else { return }
         guard marks else { return playLogged(set, leadingTo: step) }
+        markDrawn = nil // So the same set, in a workout run again, turns as it did.
         // The bar and the label turn on a rest's swap, as a set's with a rest after it do.
         withAnimation(reduceMotion ? nil : SetMotion.restSwap) { markDrawn = set }
-        // Once drawn: on a later turn, the row left's parts leave showing the mark, the move's
-        // own hold before its shift letting it be seen. Into a rest, whose row closes from its
-        // start, and with Reduce Motion, whose crossfade starts at once, the mark holds as a set
-        // held on its exercise does (`SetMotion.heldRoll`).
+        // Once drawn, on a later turn, the move plays, its own hold before the shift showing the
+        // mark. Into a rest, whose row closes at once, and with Reduce Motion, whose crossfade
+        // starts at once, the mark holds as a set held on its exercise does.
         let hold = rests || reduceMotion ? SetMotion.heldRoll : 0
         sequence.run {
-            try await beat(until: ContinuousClock.now + .seconds(hold))
+            if hold > 0 {
+                try await beat(until: ContinuousClock.now + .seconds(hold))
+            } else {
+                try await laterTurn()
+            }
             guard phase.marked != nil else { return }
             playLogged(set, leadingTo: step)
         }
