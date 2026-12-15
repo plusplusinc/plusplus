@@ -179,7 +179,11 @@ extension WorkoutScreen {
     ///
     /// Within one exercise the set is held from showing (`heldSet`), the current node small and
     /// gray, for `SetMotion.heldRoll`, when the progress line and the bars roll on
-    /// (`rollHeldSet()`). Moving to another, one motion from the log (`SetMotion`): the parts
+    /// (`rollHeldSet()`). A superset member's set moving on is first marked done on its own
+    /// row, still current, its bar purple and its numbers in its name's place, as a rest after a
+    /// set turns them (`markedSet`); the move plays from the next turn, or into a rest, and with
+    /// Reduce Motion, after `SetMotion.heldRoll`. Moving to another, one motion from the log
+    /// (`SetMotion`): the parts
     /// under the current exercise's name go, bottom first, and on one curve its row shrinks back
     /// to a resting row as the next row grows into the current exercise and the list scrolls it
     /// up under the bar, so the rows below move up once, with the scroll. The node left is pulled
