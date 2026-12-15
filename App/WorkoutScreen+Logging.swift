@@ -218,12 +218,16 @@ extension WorkoutScreen {
     }
 
     /// Whether logging `set`, leading to `step`, first draws it done on its own row, which stays
-    /// current (`WorkoutPhase.marked`): a superset member's, moving on to another exercise or
-    /// into a rest, its row's line seen turning before the move, as the maintainer asked
-    /// (2026-12-15).
-    private func marksDone(_ set: PlannedSet, leadingTo step: LiveWorkout.Step) -> Bool {
-        guard case .nextExercise = step else { return false }
-        return workout.isInSuperset(set.row)
+    /// current (`WorkoutPhase.marked`): any set whose log moves on to another exercise, a
+    /// superset member's or an exercise's last, into a rest or not, its row's line seen turning
+    /// before the move. Without it an exercise's last set left green, and the maintainer found
+    /// the move sudden (2026-12-15).
+    private func marksDone(_: PlannedSet, leadingTo step: LiveWorkout.Step) -> Bool {
+        if case .nextExercise = step {
+            true
+        } else {
+            false
+        }
     }
 
     /// Plays what the log just entered leads to, as `play(_:leadingTo:)` describes; from a mark,
