@@ -11,7 +11,7 @@ the whole notification works too, and so do a foreground agent's `subagent_token
 <table's model>)], round <n>: <tokens> tokens, <tool uses> tool uses, <minutes> min[; <note>]`. The role is a row of
 docs/agent-tooling.md's "Models by task" (a one-off by its agent's name: lookup, repro, edit, reviewer). The model is
 the one that served the run: --transcript reads it from the agent's transcript
-(`~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl`, the `model` most of its assistant entries name),
+(`~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl`, the `model` its assistant entries name; two fail, asking for --model and --note),
 or --model passes it. When it differs from the row's, the line names the row's too, `(table <model>)`, and the tally
 counts the mismatch; given neither, a row's model is taken as served. A row with no single model (the lead) and a
 plain `general-purpose` agent, which has no row, need one of the two. A model is stored as its full id, an alias
@@ -49,7 +49,7 @@ import re
 import subprocess
 import sys
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -95,72 +95,69 @@ def usage(text):
 
 
 def canonical(model, rows, tool):
-    """A model's full id: an alias becomes the id the table pins for its family, if it pins one."""
+    """A model's full id: an alias becomes the id the table pins for its family, if it pins one, and a
+    dated id (`claude-opus-5-5-20261001`) loses its date, so both group with the table's."""
     family = tool.family(model)
     if family is None:
         raise ValueError(f"\"{model}\" is not a Claude model: pass an id like claude-opus-5-5, or an alias "
                          f"({', '.join(sorted(tool.ALIASES))})")
     if model not in tool.ALIASES:
-        return model
+        return re.sub(r"-\d{8}$", "", model)
     pinned = sorted({row["Model"] for row in rows.values()
                      if row["Model"] not in tool.ALIASES and tool.family(row["Model"]) == family})
     return pinned[0] if len(pinned) == 1 else model
 
 
-def served(path):
-    """The model that served a subagent, from its transcript: the one most of its assistant entries name."""
-    counts = defaultdict(int)
+def served(path, rows, tool):
+    """The model that served a subagent, from its transcript's assistant entries. One that fell to
+    another model partway names both, so the lead passes --model and --note instead."""
+    counts = Counter()
     try:
-        lines = Path(path).read_text(errors="replace").splitlines()
+        with open(path, errors="replace") as transcript:
+            for text in transcript:
+                if '"model"' not in text:  # most entries are the agent's tool results
+                    continue
+                try:
+                    entry = json.loads(text)
+                except ValueError:
+                    continue
+                message = entry.get("message") if isinstance(entry, dict) and entry.get("type") == "assistant" else None
+                model = message.get("model") if isinstance(message, dict) else None
+                if isinstance(model, str) and tool.family(model):  # not `<synthetic>`, Claude Code's own
+                    counts[canonical(model, rows, tool)] += 1
     except OSError as error:
         raise ValueError(f"can't read the transcript {path}: {error.strerror}") from None
-    for text in lines:
-        try:
-            entry = json.loads(text)
-        except ValueError:
-            continue
-        message = entry.get("message") if isinstance(entry, dict) and entry.get("type") == "assistant" else None
-        model = message.get("model") if isinstance(message, dict) else None
-        if isinstance(model, str) and model.startswith("claude-"):  # not `<synthetic>`, Claude Code's own
-            counts[model] += 1
     if not counts:
         raise ValueError(f"no assistant entry in {path} names a model: pass the agent's transcript, "
                          "~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl, or --model")
-    return max(sorted(counts), key=counts.get)
+    if len(counts) > 1:
+        raise ValueError(f"{path} was served by more than one model "
+                         f"({', '.join(f'{m}: {n} entries' for m, n in counts.most_common())}): pass --model, "
+                         "the one that served most of it, and --note naming the other")
+    return next(iter(counts))
 
 
 def line(role, text, model=None, round=1, after=0, note=None, transcript=None, root=ROOT):
     tool = models()
     rows = {row["Role"]: row for row in tool.table((Path(root) / tool.TABLE).read_text())}
-    if transcript and model:
-        raise ValueError("pass --transcript or --model, not both")
-    if transcript:
-        model = served(transcript)
-    table = None
-    if role == GENERAL:
-        if not model:
-            raise ValueError(f"a {GENERAL} agent has no row: pass --transcript or --model, the model it ran on")
-        model = canonical(model, rows, tool)
-    elif role not in rows:
+    if role != GENERAL and role not in rows:
         raise ValueError(f"no role \"{role}\" in {tool.TABLE}'s \"{tool.SECTION}\" table: pass one of "
                          f"{', '.join(rows)}, or {GENERAL} with --transcript or --model")
-    elif tool.family(rows[role]["Model"]) is None:
-        if not model:
-            raise ValueError(f"the table gives {role} no single model (\"{rows[role]['Model']}\"): pass --transcript "
-                             "or --model, the one it ran on")
-        model = canonical(model, rows, tool)
-    else:
-        table = canonical(rows[role]["Model"], rows, tool)
-        model = canonical(model, rows, tool) if model else table
+    if transcript and model:
+        raise ValueError("pass --transcript or --model, not both")
     tokens, tools, ms = usage(text)
     if after > tokens:
         raise ValueError(f"--after {after} is more than the run's {tokens} tokens")
     if round < 1:
         raise ValueError("--round starts at 1, the build")
-    note = f"; {' '.join(note.split())}" if note and note.strip() else ""
-    if table and table != model:
-        model = f"{model} (table {table})"
-    return f"- {role}, {model}, round {round}: {tokens - after} tokens, {tools} tool uses, {ms / 60000:.1f} min{note}"
+    # A row with one model is taken as served when neither is given; the lead's row and general-purpose name none.
+    table = canonical(rows[role]["Model"], rows, tool) if role in rows and tool.family(rows[role]["Model"]) else None
+    model = served(transcript, rows, tool) if transcript else canonical(model, rows, tool) if model else table
+    if not model:
+        raise ValueError(f"{role} has no single model in the table: pass --transcript or --model, the model it ran on")
+    note = " ".join((note or "").split())
+    return (f"- {role}, {model}{f' (table {table})' if table and table != model else ''}, round {round}: "
+            f"{tokens - after} tokens, {tools} tool uses, {ms / 60000:.1f} min{f'; {note}' if note else ''}")
 
 
 def post(pr, lines):
@@ -321,8 +318,8 @@ def tally(prs, since):
                    f"{row['minutes'] / n:>7.1f}  {quality}".rstrip())
     if mismatched:
         out += ["", f"Served by a model other than the table's: {sum(map(len, mismatched.values()))} runs."]
-        out += [f"{role} on {model}, table {table}: {len(found)} runs ({numbers(sorted(set(found)))})"
-                for (role, model, table), found in sorted(mismatched.items())]
+        out += [f"{role} on {model}, table {table}: {len(runs)} runs ({numbers(sorted(set(runs)))})"
+                for (role, model, table), runs in sorted(mismatched.items())]
     out += ["", "Per PR:"]
     for number, runs, found, fails, rounds in recorded:
         parts = [f"#{number}: {len(runs)} runs, {sum(int(r['tokens']) for r in runs)} tokens, "

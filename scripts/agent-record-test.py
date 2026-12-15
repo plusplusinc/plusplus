@@ -127,18 +127,26 @@ elif args[:2] == ["pr", "view"]:
                               "--note", "the lead's checkout predated #171")
         self.assertEqual(run.stdout, "- verifier, claude-opus-5-5 (table claude-fable-5-2), round 1: 98333 tokens, "
                                      "25 tool uses, 4.3 min; the lead's checkout predated #171\n")
-        run = self.run_script("line", "planner", usage(1, 1, 1), "--model", "opus", "--note", " ")
-        self.assertEqual(run.stdout, "- planner, claude-opus-5-5 (table claude-fable-5-2), round 1: 1 tokens, "
-                                     "1 tool uses, 0.0 min\n")
+
+    def test_a_blank_note_is_left_off(self):
+        run = self.run_script("line", "builder", usage(1, 1, 1), "--note", " ")
+        self.assertEqual(run.stdout, "- builder, claude-opus-5-5, round 1: 1 tokens, 1 tool uses, 0.0 min\n")
 
     def test_the_served_model_is_read_from_the_transcript(self):
-        path = self.transcript("claude-opus-5-5", "<synthetic>", "claude-opus-5-5", "claude-fable-5-2")
+        path = self.transcript("claude-opus-5-5", "<synthetic>", "claude-opus-5-5-20261001")
         run = self.run_script("line", "verifier", usage(1, 1, 1), "--transcript", path)
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(run.stdout, "- verifier, claude-opus-5-5 (table claude-fable-5-2), round 1: 1 tokens, "
                                      "1 tool uses, 0.0 min\n")
         run = self.run_script("line", "lead", usage(1, 1, 1), "--transcript", self.transcript("claude-fable-5-2"))
         self.assertEqual(run.stdout, "- lead, claude-fable-5-2, round 1: 1 tokens, 1 tool uses, 0.0 min\n")
+
+    def test_a_transcript_served_by_two_models_asks_for_model_and_note(self):
+        path = self.transcript("claude-fable-5-2", "claude-opus-5-5", "claude-opus-5-5")
+        run = self.run_script("line", "verifier", usage(1, 1, 1), "--transcript", path)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("claude-opus-5-5: 2 entries, claude-fable-5-2: 1 entries", run.stderr)
+        self.assertIn("pass --model", run.stderr)
 
     def test_a_transcript_that_names_no_model_or_is_missing_says_what_to_pass(self):
         for path in (self.transcript("<synthetic>"), str(self.folder / "agent-none.jsonl")):
