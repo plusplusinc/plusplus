@@ -181,8 +181,8 @@ extension WorkoutScreen {
     /// gray, for `SetMotion.heldRoll`, when the progress line and the bars roll on
     /// (`rollHeldSet()`). A superset member's set moving on is first marked done on its own
     /// row, still current, its bar purple and its numbers in its name's place, as a rest after a
-    /// set turns them (`markedSet`); the move plays from the next turn, or into a rest, and with
-    /// Reduce Motion, after `SetMotion.heldRoll`. Moving to another, one motion from the log
+    /// set turns them (`markedSet`); what it leads to plays after
+    /// `SetMotion.heldRoll`. Moving to another, one motion from the log
     /// (`SetMotion`): the parts
     /// under the current exercise's name go, bottom first, and on one curve its row shrinks back
     /// to a resting row as the next row grows into the current exercise and the list scrolls it
@@ -207,16 +207,11 @@ extension WorkoutScreen {
         markDrawn = nil // So the same set, in a workout run again, turns as it did.
         // The bar and the label turn on a rest's swap, as a set's with a rest after it do.
         withAnimation(reduceMotion ? nil : SetMotion.restSwap) { markDrawn = set }
-        // Once drawn, on a later turn, the move plays, its own hold before the shift showing the
-        // mark. Into a rest, whose row closes at once, and with Reduce Motion, whose crossfade
-        // starts at once, the mark holds as a set held on its exercise does.
-        let hold = rests || reduceMotion ? SetMotion.heldRoll : 0
+        // The mark holds as a set held on its exercise does, then what it leads to plays. With
+        // no hold before a move, whose own wait before the shift showed the mark for a third of
+        // a second, the maintainer found it too short on the phone (2026-12-15).
         sequence.run {
-            if hold > 0 {
-                try await beat(until: ContinuousClock.now + .seconds(hold))
-            } else {
-                try await laterTurn()
-            }
+            try await beat(until: ContinuousClock.now + .seconds(SetMotion.heldRoll))
             guard phase.marked != nil else { return }
             playLogged(set, leadingTo: step)
         }
