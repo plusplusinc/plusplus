@@ -40,20 +40,30 @@ struct CurrentExerciseSnapshotTests {
 
     private let next = Row(title: "Push-up", detail: ["3 × 10 reps"])
 
-    @Test("With equipment: reps and weight, each with what it counts")
+    /// Three sets at 10 × 25, the first logged at 8: labeled under their bars, the second named.
+    private static let labeled: [SetMark] = [
+        SetMark(full: "8×25", short: "8", name: "Set 1", state: .logged, opens: true),
+        SetMark(full: "10×25", short: "10", name: "Set 2", state: .current, opens: true),
+        SetMark(full: "10×25", short: "10", name: "Set 3", state: .toCome, opens: false),
+    ]
+
+    @Test("With equipment: each set labeled, the figures with chevrons, then rest under them")
     func withEquipment() {
+        var focus = RowFocus(
+            place: SetPlace(word: "Set", number: 2, total: 3),
+            equipment: ["Dumbbells", "Bench"],
+            figures: [
+                .init(number: "10", unit: "reps", opens: true),
+                .init(number: "25", unit: "lb/side", opens: true),
+            ],
+            spokenFigures: "10 reps, 25 pounds per side",
+        )
+        focus.after = "then rest 2:00"
+        focus.sets = Self.labeled
         let current = Row(
             title: "Dumbbell bench press",
             detail: ["3 × 10 reps", "25 lb/side"],
-            focus: RowFocus(
-                place: SetPlace(word: "Set", number: 1, total: 3),
-                equipment: ["Dumbbells", "Bench"],
-                figures: [
-                    .init(number: "10", unit: "reps"),
-                    .init(number: "25", unit: "lb/side"),
-                ],
-                spokenFigures: "10 reps, 25 pounds per side",
-            ),
+            focus: focus,
             bars: SetProgress(done: 1, total: 3, spoken: "1 of 3 sets done"),
         )
         assertThemedSnapshots(of: rail([current, next]), width: Self.width)

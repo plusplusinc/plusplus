@@ -67,6 +67,7 @@ extension LiveWorkout {
             handled.workoutSession = settlingTime(at: now)
         case let .edited(edited):
             handled.workoutSession = droppingCount(for: edited)
+            handled.workoutSession = handled.droppingOwnNumbers(for: edited)
             handled.workout = edited
         }
         return handled

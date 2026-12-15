@@ -17,6 +17,7 @@ extension WorkoutScreen {
         rowContent(item, current: currentID, on: shown?.currentSet, parts: parts)
             .environment(\.exerciseMoveWay, moveWay)
             .environment(\.restSkips, restSkips)
+            .environment(\.openSet, setOpener(for: item.id, current: currentID))
             .id(item.id)
             .topSpace(item.id == currentID ? Self.currentTopSpace : 0)
             // Only while it is read: as the list scrolls, every change redraws the screen.
@@ -55,7 +56,11 @@ extension WorkoutScreen {
     ) -> some View {
         LabelWithRest(
             label: rowElement(rowLabel(item, current: current, on: set, parts: parts), of: item.id)
-                .overlay(alignment: .bottom) { parts?.restBetween.map(\.spoken) },
+                // The row, then its sets and figures, then its rest, as VoiceOver reads them,
+                // in a container of their own, so the order holds against the other rows.
+                .setTargets()
+                .overlay(alignment: .bottom) { parts?.restBetween.map(\.spoken) }
+                .accessibilityElement(children: .contain),
             rest: parts?.restAfter ?? .closed,
             restAbove: parts?.restBefore ?? .closed,
             onRestHeight: { rowFrames.restHeights[item.id] = $0 },
@@ -81,6 +86,9 @@ extension WorkoutScreen {
                 supersetActions(id)
             }
             .accessibilityIdentifier("workout.exercise")
+            // Within the row's container, before its sets' buttons, which start inside its frame
+            // (`setTargets()`).
+            .accessibilitySortPriority(1)
     }
 
     /// While the list crossfades into or out of a rest between two sets, the current exercise's

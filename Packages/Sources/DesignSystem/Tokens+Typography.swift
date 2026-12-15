@@ -43,6 +43,9 @@ extension Font {
         design: .monospaced,
         weight: .medium,
     )
+    /// The current set's name in its exercise's line of sets, "Set 2": the system face, where
+    /// the other labels are numbers in SF Mono.
+    public static let ppSetName = Font.system(.subheadline, weight: .semibold)
     /// What a large figure counts, under it: "reps", "lb/side", "rest".
     public static let ppFigureCaption = Font.system(.body)
     /// A number on a key, such as +15 s's: SF Mono at the key's size and weight.

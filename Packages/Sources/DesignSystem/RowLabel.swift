@@ -5,10 +5,14 @@ import SwiftUI
 /// words when `spokenDetail` is given.
 ///
 /// Given a `focus`, it is the current exercise of a workout: the name grows large, and the detail
-/// gives way to, top to bottom, its sets as a bar of segments (`SetSegments`), a caption line,
-/// "Set 1 of 3" (`ProgressLine`) and at its end what follows the set, "then rest 1:00" or "last
-/// set" (`CaptionLine`), the plan's figures, large, side by side (`CurrentFigures`, in `SetRoom`),
-/// and the exercise's equipment, the label growing to their height. Changed in an animation, the
+/// gives way to, top to bottom, its sets as a bar of segments, each labeled under it
+/// (`SetLine`), the set's own figures, large, side by side, with chevrons (`CurrentFigures`, in
+/// `SetRoom`), what follows the set under them, "then rest 1:00" or "last set", and the
+/// exercise's equipment, the label growing to their height. At the accessibility sizes, and for
+/// an exercise done a side at a time, the segments go unlabeled (`SetSegments`) over a caption
+/// line, "Set 1 of 3" (`ProgressLine`) with what follows at its end (`CaptionLine`), and the
+/// figures stand alone. A tap on a set or a figure opens the set's sheet (`setTargets()`), on
+/// any other part the row's own. Changed in an animation, the
 /// name scales between its two sizes (`GrowingName`), and the parts under it come in, and go, in
 /// turn (`SetMotion`).
 ///
@@ -130,8 +134,12 @@ public struct RowLabel: View {
                         }
                     }
                     if let focus {
-                        SetRoom(figures: focus.figures, rest: setRest)
-                            .part(.figures)
+                        SetRoom(
+                            figures: focus.figures,
+                            rest: setRest,
+                            under: focus.showsSetLine(bars, size: dynamicTypeSize) ? focus : nil,
+                        )
+                        .part(.figures)
                     }
                     // One view whether next after a rest or current, so the equipment the next
                     // exercise shows through the rest stays as it becomes the current one's.
@@ -178,10 +186,18 @@ public struct RowLabel: View {
             }
             if let focus {
                 VStack(alignment: .leading, spacing: Spacing.sm) {
-                    if let bars {
-                        SetSegments(progress: bars, isOnSet: setRest?.isOnSet ?? true)
+                    if let bars, focus.showsSetLine(bars, size: dynamicTypeSize) {
+                        SetLine(
+                            progress: bars,
+                            marks: focus.sets,
+                            isOnSet: setRest?.isOnSet ?? true,
+                        )
+                    } else {
+                        if let bars {
+                            SetSegments(progress: bars, isOnSet: setRest?.isOnSet ?? true)
+                        }
+                        FocusCaption(focus: focus, isResting: setRest?.isResting == true)
                     }
-                    FocusCaption(focus: focus, isResting: setRest?.isResting == true)
                 }
                 .padding(.top, Spacing.sm)
                 .part(.progress)
@@ -290,6 +306,17 @@ public struct RowFocus: Equatable {
     /// Words the line's end keeps room for, unseen, in every state of the set: a timed set's
     /// time and its "then rest", so the line, and the figures under it, never move between them.
     public var afterRoom: [String] = []
+    /// Each of its sets as its line labels them (`SetLine`), where `showsSetLine` says the line
+    /// shows; none draws the caption line in its place.
+    public var sets: [SetMark] = []
+
+    /// Whether its sets read as a labeled line, with what follows the set under the figures,
+    /// rather than the caption line: at the default sizes, on an exercise not done a side at a
+    /// time.
+    func showsSetLine(_ bars: SetProgress?, size: DynamicTypeSize) -> Bool {
+        !sets.isEmpty && bars?.sidesDone == nil && bars != nil && !size.isAccessibilitySize
+    }
+
     public init(
         place: SetPlace,
         side: String? = nil,
@@ -310,10 +337,16 @@ public struct RowFocus: Equatable {
     public struct Figure: Hashable {
         public var number: String
         public var unit: String
+        /// Whether a tap on it opens the set's sheet, its chevrons beside it.
+        public var opens: Bool
+        /// Its button as VoiceOver reads it, where it opens: "10 reps".
+        public var spoken: String
 
-        public init(number: String, unit: String) {
+        public init(number: String, unit: String, opens: Bool = false, spoken: String = "") {
             self.number = number
             self.unit = unit
+            self.opens = opens
+            self.spoken = spoken
         }
     }
 }
