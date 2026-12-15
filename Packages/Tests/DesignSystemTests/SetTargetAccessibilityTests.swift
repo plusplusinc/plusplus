@@ -21,7 +21,6 @@ struct SetTargetAccessibilityTests {
         return SetMark(
             full: "\(reps)×35",
             short: "\(reps)",
-            name: "Set \(round)",
             state: state,
             opens: state != .toCome,
             spoken: "Set \(round), \(word), \(reps) reps, 35 pounds",

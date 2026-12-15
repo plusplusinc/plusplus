@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One set of the current exercise as its line labels it: its numbers in full, "10×35", and as
-/// reps alone, "10", its name, "Set 2", where it stands, and whether a tap on it opens it.
+/// reps alone, "10", where it stands, and whether a tap on it opens it.
 public struct SetMark: Equatable {
     public enum State: Equatable {
         case logged
@@ -11,7 +11,6 @@ public struct SetMark: Equatable {
 
     public var full: String
     public var short: String
-    public var name: String
     public var state: State
     /// Whether a tap on it opens its sheet: a logged set, or the one whose turn it is.
     public var opens: Bool
@@ -21,14 +20,12 @@ public struct SetMark: Equatable {
     public init(
         full: String,
         short: String,
-        name: String,
         state: State,
         opens: Bool,
         spoken: String = "",
     ) {
         self.full = full
         self.short = short
-        self.name = name
         self.state = state
         self.opens = opens
         self.spoken = spoken
@@ -36,19 +33,19 @@ public struct SetMark: Equatable {
 }
 
 /// The current exercise's sets as a labeled line: its bars (`SetSegments`) and, under each, its
-/// label. A logged set's label is its numbers as done, in `done` purple; a set to come, its
-/// numbers in `textTertiary`; the set it is on, while its bar is green, its name, "Set 2", in
-/// `textPrimary`, its numbers being the large figures below. Resting, or through "Start in", no
-/// bar is green and no label is a name. Every label reads its numbers in full where all of them
-/// fit their bars, else every one reads reps alone; a name that doesn't fit its bar shows
-/// nothing, the green bar alone marking the place (`SetLineLayout`). Name and numbers are both
-/// laid out and swap by fading, never legible together.
+/// label, the set's numbers in SF Mono, where they stay whatever the set's state. Only the
+/// color says the state: a logged set's numbers, as done, in `done` purple; the set it is on,
+/// while its bar is green, in `textPrimary`; any other, a set to come or the next set through a
+/// rest or "Start in", when no bar is green, in `textTertiary`. A change of state changes the
+/// label's color in place, on the transaction that turns its bar, as the bar's fill does; a
+/// set logged at other numbers than shown changes its text in the same `Text`. Every label
+/// reads its numbers in full where all of them fit their bars, else every one reads reps alone
+/// (`SetLineLayout`).
 struct SetLine: View {
     let progress: SetProgress
     let marks: [SetMark]
     let isOnSet: Bool
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.captionInPlace) private var captionInPlace
 
     var body: some View {
@@ -62,14 +59,9 @@ struct SetLine: View {
             SetSegments(progress: progress, isOnSet: isOnSet)
             SetLineLayout(gap: Spacing.xs) {
                 ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in
-                    let named = mark.state == .current && labelsOnSet
-                    // With Reduce Motion, name and numbers change at once.
-                    let numbersFade = reduceMotion ? nil : named ? Fade.out : Fade.inAfterOut
-                    let nameFade = reduceMotion ? nil : named ? Fade.inAfterOut : Fade.out
-                    numbers(mark.full, mark.state).fading(!named, on: numbersFade)
-                    numbers(mark.short, mark.state).fading(!named, on: numbersFade)
-                    candidate(Text(mark.name).font(.ppSetName).foregroundStyle(.pp(.textPrimary)))
-                        .fading(named, on: nameFade)
+                    let color = Self.color(of: mark.state, isOnSet: labelsOnSet)
+                    numbers(mark.full, color)
+                    numbers(mark.short, color)
                 }
             }
         }
@@ -89,18 +81,22 @@ struct SetLine: View {
         }
     }
 
-    private func numbers(_ text: String, _ state: SetMark.State) -> some View {
-        candidate(
-            Text(AttributedString.monoNumbers(text, font: .ppCurrentProgress))
-                .font(.ppCurrentProgress)
-                .foregroundStyle(.pp(state == .logged ? .done : .textTertiary)),
-        )
+    /// A label's color for its set's state: white only on the set it is on while its bar is
+    /// green, as `SetSegments` greens it.
+    static func color(of state: SetMark.State, isOnSet: Bool) -> ColorToken {
+        switch state {
+        case .logged: .done
+        case .current where isOnSet: .textPrimary
+        case .current, .toCome: .textTertiary
+        }
     }
 
     /// A way a label may read, at its own width where given room, cut to nothing where given
     /// none.
-    private func candidate(_ text: some View) -> some View {
-        text
+    private func numbers(_ text: String, _ color: ColorToken) -> some View {
+        Text(AttributedString.monoNumbers(text, font: .ppCurrentProgress))
+            .font(.ppCurrentProgress)
+            .foregroundStyle(.pp(color))
             .lineLimit(1)
             .fixedSize()
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
@@ -203,12 +199,12 @@ extension EnvironmentValues {
     @Entry public var openSet: SetOpener?
 }
 
-/// Lays out a set line's labels, three subviews a set (its numbers in full, as reps alone, its
-/// name), each set in its bar's column: `gap` apart, equal widths, as `SetSegments` draws
-/// them. It measures every label's own width against the column: the full numbers where all
-/// fit with room to spare before their neighbors (`labelGap`), else the reps alone; a name
-/// where it fits. What it doesn't draw it gives no room, where
-/// its clip leaves nothing. Decided in the pass that places them, from the text as laid out.
+/// Lays out a set line's labels, two subviews a set (its numbers in full, as reps alone), each
+/// set in its bar's column: `gap` apart, equal widths, as `SetSegments` draws them. It measures
+/// every label's own width against the column: the full numbers where all fit with room to
+/// spare before their neighbors (`labelGap`), else the reps alone where they fit. What it
+/// doesn't draw it gives no room, where its clip leaves nothing. Decided in the pass that
+/// places them, from the text as laid out.
 struct SetLineLayout: Layout {
     var gap: CGFloat
 
@@ -227,7 +223,7 @@ struct SetLineLayout: Layout {
         subviews: Subviews,
         cache _: inout (),
     ) {
-        let count = subviews.count / 3
+        let count = subviews.count / 2
         guard count > 0 else { return }
         let column = max((bounds.width - gap * CGFloat(count - 1)) / CGFloat(count), 0)
         let shown = Self.shown(
@@ -239,23 +235,22 @@ struct SetLineLayout: Layout {
         let room = ProposedViewSize(width: column, height: nil)
         for set in 0 ..< count {
             let origin = CGPoint(x: bounds.minX + CGFloat(set) * (column + gap), y: bounds.minY)
-            for part in 0 ..< 3 {
-                let index = set * 3 + part
+            for part in 0 ..< 2 {
+                let index = set * 2 + part
                 subviews[index].place(at: origin, proposal: shown[index] ? room : none)
             }
         }
     }
 
-    /// Which of the labels' readings get room, from their widths, three a set (full, reps
-    /// alone, name), against a column's, columns `gap` apart: every set's full numbers where
-    /// each leaves `labelGap` before the next column's start, else each one's reps alone where
-    /// it fits; a name where it fits.
+    /// Which of the labels' readings get room, from their widths, two a set (full, reps
+    /// alone), against a column's, columns `gap` apart: every set's full numbers where each
+    /// leaves `labelGap` before the next column's start, else each one's reps alone where it
+    /// fits.
     static func shown(widths: [CGFloat], column: CGFloat, gap: CGFloat) -> [Bool] {
-        let count = widths.count / 3
-        let fits = { (index: Int) in widths[index] <= column }
-        let full = (0 ..< count).allSatisfy { widths[$0 * 3] + labelGap <= column + gap }
+        let count = widths.count / 2
+        let full = (0 ..< count).allSatisfy { widths[$0 * 2] + labelGap <= column + gap }
         return (0 ..< count).flatMap { set in
-            [full, !full && fits(set * 3 + 1), fits(set * 3 + 2)]
+            [full, !full && widths[set * 2 + 1] <= column]
         }
     }
 }
@@ -267,7 +262,6 @@ struct SetLineLayout: Layout {
             SetMark(
                 full: "\(reps)×\(weight)",
                 short: "\(reps)",
-                name: "Set \(index + 1)",
                 state: index < done ? .logged : index == done ? .current : .toCome,
                 opens: index <= done,
             )

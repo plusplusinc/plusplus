@@ -35,7 +35,7 @@ extension WorkoutScreen {
             }
         }
         // A set marked done reads as logged on its own row, which stays current
-        // (`WorkoutPhase.marked`): its bar purple, its numbers in its name's place, no bar green.
+        // (`WorkoutPhase.marked`): its bar and label purple, no bar green.
         let marks = markedSet?.row == item.id
         focus.sets = setMarks(
             of: item,
@@ -70,7 +70,6 @@ extension WorkoutScreen {
             return SetMark(
                 full: label.full,
                 short: label.short,
-                name: name,
                 state: state,
                 opens: line.set != nil,
                 spoken: "\(name), \(stateWord), \(line.numbers.spoken(locale: locale))",
