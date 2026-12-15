@@ -75,10 +75,12 @@ extension WorkoutScreen {
     /// rest and the figures swap in their slot as the segment turns and the line rolls on.
     func startRest() {
         announceRest()
-        if phase.resting?.isWithinExercise == true {
+        // From a superset member's mark, the rest it leads to, which `show()` enters.
+        let resting = phase.leadsTo.resting
+        if resting?.isWithinExercise == true {
             return startRestBetweenSets()
         }
-        guard let rest = phase.resting, let live,
+        guard let rest = resting, let live,
               let row = restRow(of: rest, in: live.workoutSession)
         else { return }
         // Back up a superset's loop, the round's rest opens above its first member, maybe out of
@@ -158,7 +160,7 @@ extension WorkoutScreen {
     /// Tells VoiceOver a rest has started, and how long it is, "Rest, 1 minute": its focus stays
     /// on the key, which swaps for Skip rest and +15 s.
     private func announceRest() {
-        guard let resting else { return }
+        guard let resting = live?.rest() else { return }
         let length = RestBlock.spoken(Double(resting.length), locale: locale)
         AccessibilityNotification.Announcement(String(localized: "Rest, \(length)")).post()
     }
