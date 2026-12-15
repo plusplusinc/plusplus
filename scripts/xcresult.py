@@ -9,6 +9,9 @@
                                          reports only, and always exits 0
     scripts/xcresult.py package <log>    the package tests' time on macOS, from swift test's
                                          output, against its budget; always exits 0
+    scripts/xcresult.py scripts <folder> the scripts' own tests' count and time, from the logs
+                                         scripts/test.sh leaves there, against their budget;
+                                         always exits 0
 
 The budgets are defined here once; scripts/test.sh and scripts/ci-times.py print against them,
 and .claude/rules/testing.md's table repeats them. A run over budget is reported, never failed.
@@ -63,6 +66,9 @@ TARGETS = {
 # Targets whose tests, over their own budget on Xcode Cloud, are judged by their local time.
 READ_LOCALLY = {"DesignSystemTests"}
 PACKAGE = 10  # scripts/test.sh on macOS, both swift test runs' test time, locally
+# scripts/test.sh's script tests, from their start to the last group's end, locally, side by side
+# with the package's: 10.5 s on 2026-12-15, under a whole run's 15 s.
+SCRIPTS = 13
 # A run's start-to-finish time has no budget: in runs 317 and 318 about 250 s of it was Xcode
 # Cloud's own steps (machine start, clone, the hand-off to the simulator, collecting results),
 # and the last of those varied by 34 s between the two with nothing changed. The tests are
@@ -241,6 +247,33 @@ def package(log):
     return 0
 
 
+def script_test_count(text):
+    """The tests a group's log says ran: unittest's "Ran N tests", or doctest -v's "N passed and
+    M failed."
+
+    >>> script_test_count("...\\nRan 6 tests in 1.2s\\n\\nOK\\n")
+    6
+    >>> script_test_count("3 items passed all tests:\\n8 tests in 4 items.\\n7 passed and 1 failed.\\n")
+    8
+    """
+    ran = re.findall(r"^Ran (\d+) tests? in ", text, re.M)
+    passed = re.findall(r"^(\d+) passed and (\d+) failed\.", text, re.M)
+    return sum(map(int, ran)) + sum(int(p) + int(f) for p, f in passed)
+
+
+def scripts(folder):
+    # scripts/test.sh touches "started" first; each group's log is written as it ends.
+    folder = pathlib.Path(folder)
+    logs = [p for p in folder.iterdir() if p.suffix in (".log", ".failed")]
+    if not logs:
+        print("script tests: no group's log")
+        return 0
+    count = sum(script_test_count(p.read_text(errors="replace")) for p in logs)
+    seconds = max(p.stat().st_mtime for p in logs) - (folder / "started").stat().st_mtime
+    print(f"script tests {count} in {over(seconds, SCRIPTS)}")
+    return 0
+
+
 def times(bundle):
     data = load("test-results", "tests", bundle=bundle)
     if not data:
@@ -267,7 +300,7 @@ def times(bundle):
 
 
 if __name__ == "__main__":
-    commands = {"build": build, "tests": tests, "times": times, "package": package}
+    commands = {"build": build, "tests": tests, "times": times, "package": package, "scripts": scripts}
     if len(sys.argv) != 3 or sys.argv[1] not in commands:
         print(__doc__, file=sys.stderr)
         sys.exit(64)
