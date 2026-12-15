@@ -23,8 +23,8 @@ public enum WorkoutPhase: Equatable, Sendable {
     case timing(CountStage)
     /// A set logged that stays on its exercise, not yet shown: the line rolls on after a beat.
     case held(PlannedSet)
-    /// A superset member's set logged that moves the workout on to another exercise, or into a
-    /// rest: drawn done on its own row, which stays current, before what the log leads to plays
+    /// A set logged that moves the workout on to another exercise, or into a rest before one:
+    /// drawn done on its own row, which stays current, before what the log leads to plays
     /// (`leadsTo`), which `show()` goes on to.
     case marking(Marking)
     /// A set logged that moves the workout on to another exercise, with the pulse's motion.

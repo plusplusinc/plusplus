@@ -55,7 +55,7 @@ extension WorkoutScreen {
     /// Which way the move to another exercise under way goes along the rail, which sets the
     /// pulse's travel and when the shift starts.
     var moveWay: SetMotion.Way? {
-        // From a superset member's mark, the way of what it leads to: the parts leave as drawn
+        // From a mark, the way of what it leads to: the parts leave as drawn
         // in the mark, so they go on the move's delays, not at once.
         let phase = phase.leadsTo
         // Into a rest between exercises, the rows change from the tap, with no landing to wait
@@ -179,11 +179,12 @@ extension WorkoutScreen {
     ///
     /// Within one exercise the set is held from showing (`heldSet`), the current node small and
     /// gray, for `SetMotion.heldRoll`, when the progress line and the bars roll on
-    /// (`rollHeldSet()`). A superset member's set moving on is first marked done on its own
-    /// row, still current, its bar and its label turning from green and gray to purple, as a
-    /// rest after a set turns them (`markedSet`); what it leads to plays after
-    /// `SetMotion.heldRoll`. Moving to another, one motion from the log
-    /// (`SetMotion`): the parts
+    /// (`rollHeldSet()`). A set moving on to another exercise, or into the rest before one, a
+    /// superset member's or an exercise's last, is first marked done on its own row, still
+    /// current, its bar and its label turning from green and gray to purple, as a rest after a
+    /// set turns them (`markedSet`); what it leads to plays after `SetMotion.heldRoll`. The
+    /// workout's last set is not marked: its row closes from the log. Moving to another, one
+    /// motion from the log (`SetMotion`): the parts
     /// under the current exercise's name go, bottom first, and on one curve its row shrinks back
     /// to a resting row as the next row grows into the current exercise and the list scrolls it
     /// up under the bar, so the rows below move up once, with the scroll. The node left is pulled
@@ -196,7 +197,7 @@ extension WorkoutScreen {
     /// settles on its end and the key becomes Finish workout.
     func play(_ set: PlannedSet, leadingTo step: LiveWorkout.Step) {
         let rests = live?.rests(after: set, leadingTo: step) ?? false
-        let marks = marksDone(set, leadingTo: step)
+        let marks = marksDone(leadingTo: step)
         // In the tap's own transaction, as the stored log is: entered with animations disabled,
         // the last set's room went at once, the list jumping to its top. A mark too: entered on
         // a rest's swap, the move after it jumped.
@@ -217,12 +218,12 @@ extension WorkoutScreen {
         }
     }
 
-    /// Whether logging `set`, leading to `step`, first draws it done on its own row, which stays
-    /// current (`WorkoutPhase.marked`): any set whose log moves on to another exercise, a
-    /// superset member's or an exercise's last, into a rest or not, its row's line seen turning
-    /// before the move. Without it an exercise's last set left green, and the maintainer found
-    /// the move sudden (2026-12-15).
-    private func marksDone(_: PlannedSet, leadingTo step: LiveWorkout.Step) -> Bool {
+    /// Whether a log leading to `step` first draws its set done on its own row, which stays
+    /// current (`WorkoutPhase.marked`): any log that moves on to another exercise, a superset
+    /// member's or an exercise's last, into a rest or not, its row's line seen turning before
+    /// the move. Without it an exercise's last set left green, and the maintainer found the move
+    /// sudden (2026-12-15).
+    private func marksDone(leadingTo step: LiveWorkout.Step) -> Bool {
         if case .nextExercise = step {
             true
         } else {

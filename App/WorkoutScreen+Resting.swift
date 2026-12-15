@@ -75,7 +75,7 @@ extension WorkoutScreen {
     /// rest and the figures swap in their slot as the segment turns and the line rolls on.
     func startRest() {
         announceRest()
-        // From a superset member's mark, the rest it leads to, which `show()` enters.
+        // From a mark, the rest it leads to, which `show()` enters.
         let resting = phase.leadsTo.resting
         if resting?.isWithinExercise == true {
             return startRestBetweenSets()
