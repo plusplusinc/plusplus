@@ -11,15 +11,12 @@ extension WorkoutPhaseTests {
         let next = try #require(live.currentSet)
         #expect(next.row != logged.row)
         let count = SetCount(set: next, startClock: 40)
+        let other = SetCount(set: PlannedSet(row: logged.row, round: 2, side: nil), startClock: 40)
         var move = WorkoutPhase.Move(set: logged, way: .onward, beat: .logged)
         for beat in [WorkoutPhase.Move.Beat.logged, .shown, .landed, .shifting, .rolled] {
             move.beat = beat
             let phase = WorkoutPhase.movingOn(move)
             #expect(!phase.isCut(by: .beginCount(count), in: live), "At \(beat)")
-            let other = SetCount(
-                set: PlannedSet(row: logged.row, round: 2, side: nil),
-                startClock: 40,
-            )
             #expect(phase.isCut(by: .beginCount(other), in: live), "Another set's, at \(beat)")
             for action in [WorkoutAction.log(next), .extendCount(by: 15), .skipRest, .pause] {
                 #expect(phase.isCut(by: action, in: live), "\(action) at \(beat)")
