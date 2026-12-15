@@ -47,11 +47,10 @@ struct SetLineFitTests {
         #expect(shown == Self.repeated([false, false], 10))
     }
 
-    @Test("Only the set it is on, while its bar is green, reads white; logged purple; else gray")
+    @Test("A logged set's numbers read purple; the set it is on and those to come, gray")
     func colors() {
-        #expect(SetLine.color(of: .current, isOnSet: true) == .textPrimary)
-        #expect(SetLine.color(of: .current, isOnSet: false) == .textTertiary)
-        #expect(SetLine.color(of: .toCome, isOnSet: true) == .textTertiary)
-        #expect(SetLine.color(of: .logged, isOnSet: true) == .done)
+        #expect(SetLine.color(of: .logged) == .done)
+        #expect(SetLine.color(of: .current) == .textTertiary)
+        #expect(SetLine.color(of: .toCome) == .textTertiary)
     }
 }

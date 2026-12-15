@@ -115,18 +115,15 @@ struct FocusCaption: View {
 /// identity draws in its copy going out too (`FocusCaption`): with Reduce Motion, a rest's start
 /// and end crossfade the whole list, and the line changes in place in it, rather than the old
 /// words, "· Left", fading out over the new, "done"; at the default sizes, the labels under the
-/// bars, a name giving way to numbers in place. Only the line: the rest of the copy going
+/// bars, their numbers and colors changing in place. Only the line: the rest of the copy going
 /// out, VoiceOver's label included, keeps what it had as it fades.
 public struct CaptionInPlace: Equatable {
     var focus: RowFocus
     var isResting: Bool
-    /// Whether a bar is green, its set named on the labeled line (`SetLine`).
-    var isOnSet: Bool
 
     public init(focus: RowFocus, setRest: SetRest?) {
         self.focus = focus
         isResting = setRest?.isResting == true
-        isOnSet = setRest?.isOnSet ?? focus.isOnSet
     }
 }
 

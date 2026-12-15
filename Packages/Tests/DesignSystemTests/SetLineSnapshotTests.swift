@@ -6,9 +6,9 @@ import Testing
 @testable import DesignSystem
 
 /// The current exercise's labeled line, one specimen under another at the line's width on the
-/// workout screen: three sets, the first logged, the current one's numbers in white; five, one
-/// logged short; no weight; timed; six at 135 lb, where every label falls to reps alone; ten
-/// sets; and resting, with no green and no white. At AX5 the labels stay as measured: the
+/// workout screen: three sets, the first logged, the current one's bar green over gray numbers;
+/// five, one logged short; no weight; timed; six at 135 lb, where every label falls to reps
+/// alone; ten sets; and resting, with no green. At AX5 the labels stay as measured: the
 /// workout screen draws the caption line there instead (`RowLabel`).
 @MainActor
 @Suite("Set line")

@@ -180,7 +180,7 @@ extension WorkoutScreen {
     /// Within one exercise the set is held from showing (`heldSet`), the current node small and
     /// gray, for `SetMotion.heldRoll`, when the progress line and the bars roll on
     /// (`rollHeldSet()`). A superset member's set moving on is first marked done on its own
-    /// row, still current, its bar and its label turning from green and white to purple, as a
+    /// row, still current, its bar and its label turning from green and gray to purple, as a
     /// rest after a set turns them (`markedSet`); what it leads to plays after
     /// `SetMotion.heldRoll`. Moving to another, one motion from the log
     /// (`SetMotion`): the parts

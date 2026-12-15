@@ -34,9 +34,9 @@ public struct SetMark: Equatable {
 
 /// The current exercise's sets as a labeled line: its bars (`SetSegments`) and, under each, its
 /// label, the set's numbers in SF Mono, where they stay whatever the set's state. Only the
-/// color says the state: a logged set's numbers, as done, in `done` purple; the set it is on,
-/// while its bar is green, in `textPrimary`; any other, a set to come or the next set through a
-/// rest or "Start in", when no bar is green, in `textTertiary`. A change of state changes the
+/// color says the state: a logged set's numbers, as done, in `done` purple; any other, the set
+/// it is on included, in `textTertiary`, since its bar's green already says it is up and the
+/// large numbers beside say them in full (decided 2026-12-15). A change of state changes the
 /// label's color in place, on the transaction that turns its bar, as the bar's fill does; a
 /// set logged at other numbers than shown changes its text in the same `Text`. Every label
 /// reads its numbers in full where all of them fit their bars, else every one reads reps alone
@@ -53,13 +53,12 @@ struct SetLine: View {
         // they change in place (`CaptionInPlace`); the bars crossfade with the list, as on the
         // caption line's rows.
         let marks = captionInPlace?.focus.sets ?? marks
-        let labelsOnSet = captionInPlace?.isOnSet ?? isOnSet
         // The caption line's gap under the bars, so the figures stand where they do under it.
         VStack(alignment: .leading, spacing: Spacing.sm) {
             SetSegments(progress: progress, isOnSet: isOnSet)
             SetLineLayout(gap: Spacing.xs) {
                 ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in
-                    let color = Self.color(of: mark.state, isOnSet: labelsOnSet)
+                    let color = Self.color(of: mark.state)
                     numbers(mark.full, color)
                     numbers(mark.short, color)
                 }
@@ -81,12 +80,10 @@ struct SetLine: View {
         }
     }
 
-    /// A label's color for its set's state: white only on the set it is on while its bar is
-    /// green, as `SetSegments` greens it.
-    static func color(of state: SetMark.State, isOnSet: Bool) -> ColorToken {
+    /// A label's color for its set's state: purple once logged, else gray.
+    static func color(of state: SetMark.State) -> ColorToken {
         switch state {
         case .logged: .done
-        case .current where isOnSet: .textPrimary
         case .current, .toCome: .textTertiary
         }
     }

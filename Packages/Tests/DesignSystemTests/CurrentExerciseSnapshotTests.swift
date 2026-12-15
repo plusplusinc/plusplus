@@ -40,7 +40,7 @@ struct CurrentExerciseSnapshotTests {
 
     private let next = Row(title: "Push-up", detail: ["3 × 10 reps"])
 
-    /// Three sets at 10 × 25, the first logged at 8: labeled under their bars, the second in white.
+    /// Three sets at 10 × 25, the first logged at 8: labeled under their bars, the first in purple.
     private static let labeled: [SetMark] = [
         SetMark(full: "8×25", short: "8", state: .logged, opens: true),
         SetMark(full: "10×25", short: "10", state: .current, opens: true),
