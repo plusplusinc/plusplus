@@ -185,16 +185,13 @@ public struct RowLabel: View {
                 )
             }
             if let focus {
+                let isOnSet = setRest?.isOnSet ?? focus.isOnSet
                 VStack(alignment: .leading, spacing: Spacing.sm) {
                     if let bars, focus.showsSetLine(bars, size: dynamicTypeSize) {
-                        SetLine(
-                            progress: bars,
-                            marks: focus.sets,
-                            isOnSet: setRest?.isOnSet ?? true,
-                        )
+                        SetLine(progress: bars, marks: focus.sets, isOnSet: isOnSet)
                     } else {
                         if let bars {
-                            SetSegments(progress: bars, isOnSet: setRest?.isOnSet ?? true)
+                            SetSegments(progress: bars, isOnSet: isOnSet)
                         }
                         FocusCaption(focus: focus, isResting: setRest?.isResting == true)
                     }
@@ -309,6 +306,9 @@ public struct RowFocus: Equatable {
     /// Each of its sets as its line labels them (`SetLine`), where `showsSetLine` says the line
     /// shows; none draws the caption line in its place.
     public var sets: [SetMark] = []
+    /// Whether a bar is green, its set named: not once the set is logged and drawn done while
+    /// the exercise stays current, before the move on, as through a rest after it.
+    public var isOnSet = true
 
     /// Whether its sets read as a labeled line, with what follows the set under the figures,
     /// rather than the caption line: at the default sizes, on an exercise not done a side at a

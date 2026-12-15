@@ -22,6 +22,13 @@ extension WorkoutPhaseTests {
                 #expect(phase.isCut(by: action, in: live), "\(action) at \(beat)")
             }
         }
+        // Marked done on its own row ahead of the move, the set is judged as the move it leads to.
+        var marked = WorkoutPhase.running
+        marked.log(logged, leadingTo: live.step(logging: logged), moves: true)
+        #expect(marked.marked == logged)
+        #expect(!marked.isCut(by: .beginCount(count), in: live))
+        #expect(marked.isCut(by: .beginCount(other), in: live))
+        #expect(marked.isCut(by: .skipRest, in: live))
         // With no motion, and anywhere but a move, a count cuts what plays as every action does.
         for phase in [WorkoutPhase.fadingOn(logged, isShown: true), .running, .held(logged)] {
             #expect(phase.isCut(by: .beginCount(count), in: live), "\(phase)")

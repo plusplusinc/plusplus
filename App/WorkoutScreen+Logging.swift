@@ -55,6 +55,9 @@ extension WorkoutScreen {
     /// Which way the move to another exercise under way goes along the rail, which sets the
     /// pulse's travel and when the shift starts.
     var moveWay: SetMotion.Way? {
+        // From a mark, the way of what it leads to: the parts leave as drawn
+        // in the mark, so they go on the move's delays, not at once.
+        let phase = phase.leadsTo
         // Into a rest between exercises, the rows change from the tap, with no landing to wait
         // for (`SetMotion.aroundRest(_:)`), so the parts go at once, as after the last set.
         if phase.resting != nil {
@@ -137,8 +140,13 @@ extension WorkoutScreen {
     func rowBars(in shown: LiveWorkout?) -> [WorkoutExercise.ID: SetProgress] {
         guard let shown else { return [:] }
         let restingTo = phase.drawnRest.flatMap { $0.beat > .logged ? shown.currentSet?.row : nil }
+        // A set marked done shows on its own row's bars, its last set too (`markedSet`).
+        let markedRow = markedSet?.row
         return workout.exercises.reduce(into: [:]) { bars, item in
-            guard let progress = shown.bars(of: item.id),
+            let progress = item.id == markedRow
+                ? live.map { workout.progress(of: item.id, logged: $0.workoutSession.sets) }
+                : shown.bars(of: item.id)
+            guard let progress,
                   // Resting, the next exercise is a row like any other until it grows.
                   item.id != restingTo || progress.done > 0
             else { return }
@@ -171,10 +179,15 @@ extension WorkoutScreen {
     ///
     /// Within one exercise the set is held from showing (`heldSet`), the current node small and
     /// gray, for `SetMotion.heldRoll`, when the progress line and the bars roll on
-    /// (`rollHeldSet()`). Moving to another, one motion from the log (`SetMotion`): the parts
-    /// under the current exercise's name go, bottom first, and on one curve its row shrinks back
-    /// to a resting row as the next row grows into the current exercise and the list scrolls it
-    /// up under the bar, so the rows below move up once, with the scroll. The node left is pulled
+    /// (`rollHeldSet()`). A set moving on to another exercise, or into the rest before one, a
+    /// superset member's or an exercise's last, is first marked done on its own row, still
+    /// current, its bar and its label turning from green and gray to purple, as a rest after a
+    /// set turns them (`markedSet`, `WorkoutPhase.log`); what it leads to plays after
+    /// `SetMotion.heldRoll`. The workout's last set is not marked: its row closes from the log.
+    /// Moving to another, one motion (`SetMotion`): the parts under the current exercise's name
+    /// go, bottom first, and on one curve its row shrinks back to a resting row as the next row
+    /// grows into the current exercise and the list scrolls it up under the bar, so the rows
+    /// below move up once, with the scroll. The node left is pulled
     /// out first into a blob of green that runs along the rail to the next node and plops into
     /// it, with a light tick, the node lighting as it settles (`PulseShape`), on a still screen:
     /// down the rail and round a superset's loop alike, the current exercise's parts go and the
@@ -183,17 +196,33 @@ extension WorkoutScreen {
     /// run to 0 in the shift's transaction. After the last set, the row closes as the list
     /// settles on its end and the key becomes Finish workout.
     func play(_ set: PlannedSet, leadingTo step: LiveWorkout.Step) {
+        let rests = live?.rests(after: set, leadingTo: step) ?? false
         // In the tap's own transaction, as the stored log is: entered with animations disabled,
-        // the last set's room went at once, the list jumping to its top.
+        // the last set's room went at once, the list jumping to its top. A mark too: entered on
+        // a rest's swap, the move after it jumped.
         // Only from rest: the key takes a log only then, so a refused one has nothing to show.
-        guard phase.log(
-            set,
-            leadingTo: step,
-            rests: live?.rests(after: set, leadingTo: step) ?? false,
-            moves: !reduceMotion,
-        )
-        else { return }
-        if phase.resting != nil {
+        guard phase.log(set, leadingTo: step, rests: rests, moves: !reduceMotion) else { return }
+        guard phase.marked != nil else { return playLogged(set, leadingTo: step) }
+        // The bar and the label turn on a rest's swap, as a set's with a rest after it do. Told
+        // apart by its run: a reset to nil and back in the same turn, the same set marked in a
+        // workout run again matched at once and turned with no motion.
+        withAnimation(reduceMotion ? nil : SetMotion.restSwap) {
+            markDrawn = DrawnMark(set: set, run: session.workoutSession?.id)
+        }
+        // The mark holds as a set held on its exercise does, then what it leads to plays. With
+        // no hold before a move, whose own wait before the shift showed the mark for a third of
+        // a second, the maintainer found it too short on the phone (2026-12-15).
+        sequence.run {
+            try await beat(until: ContinuousClock.now + .seconds(SetMotion.heldRoll))
+            guard phase.marked != nil else { return }
+            playLogged(set, leadingTo: step)
+        }
+    }
+
+    /// Plays what the log just entered leads to, as `play(_:leadingTo:)` describes; from a mark,
+    /// what it leads to, which `show()` enters.
+    private func playLogged(_ set: PlannedSet, leadingTo step: LiveWorkout.Step) {
+        if phase.leadsTo.resting != nil {
             return startRest()
         }
         let next: PlannedSet?
@@ -330,32 +359,6 @@ extension WorkoutScreen {
         }
     }
 
-    /// Where the list lands `next`'s row under the bar once `leaving`, the current row, has
-    /// shrunk back: at the row's top, where its label lands just under the bar. A row above
-    /// stays where it is; one below rises by what `leaving` gives back, from its pitch now, top
-    /// to the next row's top, to its pitch at rest, measured from a copy of it at rest while it
-    /// was current (`notesRestingPitch(of:current:)`). Nil when either isn't known.
-    func landing(on next: WorkoutExercise.ID, leaving: WorkoutExercise.ID) -> CGFloat? {
-        guard let nextTop = rowFrames.tops[next], let leavingTop = rowFrames.tops[leaving]
-        else { return nil }
-        guard nextTop > leavingTop else { return max(nextTop, 0) }
-        guard let after = workout.neighbor(of: leaving, .below).flatMap({ rowFrames.tops[$0.id] }),
-              let resting = rowFrames.restingPitch[leaving]
-        else { return nil }
-        return max(nextTop - (after - leavingTop - resting), 0)
-    }
-
-    /// Where the list lands `next`'s row under the bar as a rest between exercises ends: up by the
-    /// rest closing under the row left, already a resting row, all it gives back. Nil when the
-    /// row isn't known.
-    func landing(
-        on next: WorkoutExercise.ID,
-        closingRestUnder leaving: WorkoutExercise.ID,
-    ) -> CGFloat? {
-        guard let nextTop = rowFrames.tops[next] else { return nil }
-        return max(nextTop - (rowFrames.restHeights[leaving] ?? 0), 0)
-    }
-
     /// Whether the key shows, Start or the workout's: with exercises, and not gone for Start's
     /// grow or a workout's end (`WorkoutPhase.keyGone`), and not while the set waits on its
     /// "Start in" or its 0:00 hold, where its room stays (`keyKeepsRoom`) and the set's key comes
@@ -382,16 +385,4 @@ extension WorkoutPhase.Move {
     var way: SetMotion.Way {
         SetMotion.Way(isBack: isBack)
     }
-}
-
-/// Where each row is in the list's content, and each row's height when last at rest, read as
-/// a move begins. Not observed: rows report as they lay out, and redrawing the screen for each
-/// would redraw it on every frame of a move.
-final class RowFrames {
-    var tops: [WorkoutExercise.ID: CGFloat] = [:]
-    /// Each row's pitch at rest, top to the next row's top, as it will rest once a set has moved
-    /// the workout off it: what it gives back as it shrinks.
-    var restingPitch: [WorkoutExercise.ID: CGFloat] = [:]
-    /// The height of the rest under each row, open or not.
-    var restHeights: [WorkoutExercise.ID: CGFloat] = [:]
 }

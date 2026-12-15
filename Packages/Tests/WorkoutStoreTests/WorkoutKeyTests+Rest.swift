@@ -6,8 +6,8 @@ import Testing
 /// after a superset's round, and which beats of the rest they change it in.
 extension WorkoutKeyTests {
     /// The phase after `set` was logged with a rest after it, leading to `step`, played on to
-    /// `beat` as the screen plays it: drawn, landed between exercises, settled, and, between
-    /// sets, returning.
+    /// `beat` as the screen plays it: past the mark between exercises (`leadsTo`), drawn, landed
+    /// between exercises, settled, and, between sets, returning.
     static func resting(
         _ set: PlannedSet,
         leadingTo step: LiveWorkout.Step,
@@ -15,6 +15,7 @@ extension WorkoutKeyTests {
     ) -> WorkoutPhase {
         var phase = WorkoutPhase.running
         phase.log(set, leadingTo: step, rests: true, moves: true)
+        phase = phase.leadsTo
         if beat >= .shown {
             phase.show()
         }

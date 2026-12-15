@@ -6,6 +6,20 @@ import WorkoutStore
 /// The current exercise's sets one by one: its line's labels, its figures at the set's own
 /// numbers, and the set's sheet a tap on either opens.
 extension WorkoutScreen {
+    /// The set the phase marks done on its own row, once drawn so (`markDrawn`): its own value,
+    /// set on a rest's swap after the phase, in the tap's plain transaction, has the mark.
+    var markedSet: PlannedSet? {
+        phase.marked.flatMap {
+            DrawnMark(set: $0, run: session.workoutSession?.id) == markDrawn ? $0 : nil
+        }
+    }
+
+    /// A set drawn marked done, and the workout run it was logged in.
+    struct DrawnMark: Equatable {
+        let set: PlannedSet
+        let run: WorkoutSession.ID?
+    }
+
     /// The current exercise on `set` at the set's own numbers (`LiveWorkout.numbers(of:)`), its
     /// reps and weight each opening the set's sheet, and its sets as its line labels them,
     /// `resting` while a rest between its sets has the figures' place.
@@ -28,7 +42,19 @@ extension WorkoutScreen {
                 )
             }
         }
-        focus.sets = setMarks(of: item, in: shown, inSuperset: inSuperset, resting: resting)
+        // A set marked done reads as logged on its own row, which stays current
+        // (`WorkoutPhase.marked`): its bar and label purple, no bar green.
+        let marks = markedSet?.row == item.id
+        focus.sets = setMarks(
+            of: item,
+            in: marks ? live : shown,
+            inSuperset: inSuperset,
+            resting: resting,
+        )
+        if marks {
+            focus.isOnSet = false
+            focus.place.isDone = true
+        }
         return focus
     }
 
@@ -52,7 +78,6 @@ extension WorkoutScreen {
             return SetMark(
                 full: label.full,
                 short: label.short,
-                name: name,
                 state: state,
                 opens: line.set != nil,
                 spoken: "\(name), \(stateWord), \(line.numbers.spoken(locale: locale))",

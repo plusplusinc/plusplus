@@ -69,9 +69,8 @@ struct WorkoutScreen: View {
     /// The workout's finishes, each popping a "++" off the key on two beats, an impact on each,
     /// held above the screen, which plays the impacts (`finishHaptics(_:)`).
     @Binding var finishBeats: FinishBeats
-    /// Whether the dialog asking how to end the workout shows.
+    /// Whether the dialog asking how to end the workout shows, and the alert asking to delete it.
     @State var isConfirmingEnd = false
-    /// Whether the alert asking to delete the workout shows.
     @State var isAskingToDeleteWorkout = false
     /// The scroll in Start's sequence, and how far the list is scrolled.
     @State var scrollBeat = ScrollBeat()
@@ -111,6 +110,8 @@ struct WorkoutScreen: View {
     /// After the last set, the room to land the current exercise, closing as its row does, the
     /// list's end held where it shows (`keepEndPinned(from:to:)`); its own value, not derived.
     @State var closingRoomTop: CGFloat?
+    /// A set logged moving on, drawn done while the phase marks it (`markedSet`).
+    @State var markDrawn: DrawnMark?
     /// The pulse that carries the workout from one exercise's node to the next one's.
     @State var railPulse: RailPulse<WorkoutExercise.ID>?
     /// Counts the moves landed on another exercise's node, each with a tick lighter than a log's.
