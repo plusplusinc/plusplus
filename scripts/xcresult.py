@@ -248,25 +248,24 @@ def package(log):
 
 
 def script_test_count(text):
-    """The tests a group's log says ran: unittest's "Ran N tests", or doctest -v's "N passed and
-    M failed."
+    """The tests a group's log says ran: unittest's "Ran N tests", or doctest -v's "N tests in M
+    items." (every Python's, where the line after it changed in 3.13).
 
     >>> script_test_count("...\\nRan 6 tests in 1.2s\\n\\nOK\\n")
     6
     >>> script_test_count("3 items passed all tests:\\n8 tests in 4 items.\\n7 passed and 1 failed.\\n")
     8
     """
-    ran = re.findall(r"^Ran (\d+) tests? in ", text, re.M)
-    passed = re.findall(r"^(\d+) passed and (\d+) failed\.", text, re.M)
-    return sum(map(int, ran)) + sum(int(p) + int(f) for p, f in passed)
+    found = re.findall(r"^(?:Ran (\d+) tests? in |(\d+) tests? in \d+ items?\.)", text, re.M)
+    return sum(int(ran or doctests) for ran, doctests in found)
 
 
 def scripts(folder):
     # scripts/test.sh touches "started" first; each group's log is written as it ends.
     folder = pathlib.Path(folder)
-    logs = [p for p in folder.iterdir() if p.suffix in (".log", ".failed")]
-    if not logs:
-        print("script tests: no group's log")
+    logs = [p for p in folder.glob("*") if p.suffix in (".log", ".failed")]
+    if not logs or not (folder / "started").exists():
+        print(f"script tests: no group's log in {folder}")
         return 0
     count = sum(script_test_count(p.read_text(errors="replace")) for p in logs)
     seconds = max(p.stat().st_mtime for p in logs) - (folder / "started").stat().st_mtime

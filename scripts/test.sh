@@ -25,17 +25,15 @@ failed() {
     exit "$1"
 }
 
-# The scripts' own tests, into $logs: every scripts/*-test.py (the night's steps and gates, the
-# PR check's revert guard, the models check, board.sh's readme, the agent records' tally, tidy's
-# choice of unused simulators, device.sh's and run.sh's arguments, the release tag's version)
-# and the doctests of the times' parsing and the conversation extract. Nothing else runs them,
-# CI included, and they need no simulator or network. One after another they took over a
-# minute, most of it the git and shell scripts each test starts, so each file's tests are dealt
-# into groups of about six that run side by side, a process a core, beside the package's tests.
-# A group's output is its log, <name>.log, or <name>.failed when it fails. Fails only when the
-# tests could not be listed or started, saying why in $logs/groups.
+# The scripts' own tests, every scripts/*-test.py and the doctests of xcresult.py and
+# conversations.py, into the folder given. Nothing else runs them, CI included, and they need no
+# simulator or network. One after another they took over a minute, most of it the git and shell
+# scripts each test starts, so each file's tests are dealt into groups of about six that run
+# side by side, a process a core. A group's output is its log, <name>.log, or <name>.failed when
+# it fails; a listing that fails leaves listing.failed. Fails only when xargs cannot run.
 script_tests() {
-    touch "$logs/started"
+    local folder=$1
+    touch "$folder/started"
     # A line a group: its log's name, then python3's arguments. The biggest files go first, so
     # the last groups to start are short.
     python3 -I -c '
@@ -43,8 +41,9 @@ import importlib.util, shlex, sys, unittest
 def ids(tests):
     for test in tests:
         yield from ids(test) if isinstance(test, unittest.TestSuite) else [test.id().split(".", 1)[1]]
+split = sys.argv.index("--")
 files = []
-for path in sys.argv[1:]:
+for path in sys.argv[1:split]:
     spec = importlib.util.spec_from_file_location("listed", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -53,13 +52,16 @@ for path, names in sorted(files, key=lambda f: -len(f[1])):
     name, groups = path.rsplit("/", 1)[-1], -(-len(names) // 6)
     for group in range(groups):
         print(shlex.quote(f"{name}.{group}"), shlex.quote(path), *names[group::groups])
-' "$ROOT"/scripts/*-test.py > "$logs/groups" 2>&1 || return 1
-    for module in xcresult conversations; do
-        printf '%s.py -m doctest -v %q\n' "$module" "$ROOT/scripts/$module.py" >> "$logs/groups"
-    done
-    LOGS="$logs" xargs -P "$(sysctl -n hw.ncpu)" -L 1 sh -c \
-        'log="$LOGS/$1"; shift; python3 -I "$@" > "$log.log" 2>&1 || mv "$log.log" "$log.failed"' sh \
-        < "$logs/groups"
+for path in sys.argv[split + 1:]:
+    print(shlex.quote(path.rsplit("/", 1)[-1]), "-m doctest -v", shlex.quote(path))
+' "$ROOT"/scripts/*-test.py -- "$ROOT/scripts/xcresult.py" "$ROOT/scripts/conversations.py" \
+        > "$folder/groups" 2> "$folder/listing.stderr" || {
+        mv "$folder/listing.stderr" "$folder/listing.failed"
+        return 0
+    }
+    LOGS="$folder" xargs -P "$(sysctl -n hw.ncpu)" -L 1 sh -c \
+        'out="$LOGS/$1"; shift; python3 -I "$@" > "$out.log" 2>&1 || mv "$out.log" "$out.failed"' sh \
+        < "$folder/groups"
 }
 
 case "$MODE" in
@@ -68,33 +70,27 @@ case "$MODE" in
             echo "fast runs the whole package; a test filter is for sim: scripts/test.sh sim ${ONLY[*]}" >&2
             exit 64
         fi
-        logs="$RESULTS/scripts"
-        rm -rf "$logs"
-        mkdir -p "$logs"
-        script_tests &
+        scripts="$RESULTS/scripts"
+        rm -rf "$scripts"
+        mkdir -p "$scripts"
+        script_tests "$scripts" &
         scripts_pid=$!
         log="$RESULTS/fast.log"
         status=0
         swift test --package-path "$PACKAGE" --disable-xctest --quiet 2>&1 | tee "$log" ||
             status=$?
         xcresult package "$log"
-        scripts_status=0
-        wait "$scripts_pid" || scripts_status=$?
-        [ "$status" -eq 0 ] || failed "$status"
-        if [ "$scripts_status" -ne 0 ]; then
-            cat "$logs/groups"
-            echo "listing or starting the script tests failed" >&2
-            failed 1
-        fi
-        xcresult scripts "$logs"
-        if compgen -G "$logs/*.failed" > /dev/null; then
-            for failure in "$logs"/*.failed; do
+        wait "$scripts_pid" || { echo "xargs could not run the script tests" >&2; status=1; }
+        xcresult scripts "$scripts"
+        if compgen -G "$scripts/*.failed" > /dev/null; then
+            for failure in "$scripts"/*.failed; do
                 echo "== ${failure##*/}"
                 cat "$failure"
             done
-            echo "script tests failed: the logs above, and every group's in $logs" >&2
-            failed 1
+            echo "script tests failed: the logs above, and every group's in $scripts" >&2
+            [ "$status" -ne 0 ] || status=1
         fi
+        [ "$status" -eq 0 ] || failed "$status"
         ;;
     sim)
         # zsh leaves an unquoted $VAR whole, so a list of filters can arrive as one argument
