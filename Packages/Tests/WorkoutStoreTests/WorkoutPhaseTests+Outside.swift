@@ -24,7 +24,7 @@ extension WorkoutPhaseTests {
         }
         // Marked done on its own row ahead of the move, the set is judged as the move it leads to.
         var marked = WorkoutPhase.running
-        marked.log(logged, leadingTo: live.step(logging: logged), moves: true, marks: true)
+        marked.log(logged, leadingTo: live.step(logging: logged), moves: true)
         #expect(marked.marked == logged)
         #expect(!marked.isCut(by: .beginCount(count), in: live))
         #expect(marked.isCut(by: .beginCount(other), in: live))

@@ -185,16 +185,13 @@ public struct RowLabel: View {
                 )
             }
             if let focus {
+                let isOnSet = setRest?.isOnSet ?? focus.isOnSet
                 VStack(alignment: .leading, spacing: Spacing.sm) {
                     if let bars, focus.showsSetLine(bars, size: dynamicTypeSize) {
-                        SetLine(
-                            progress: bars,
-                            marks: focus.sets,
-                            isOnSet: setRest?.isOnSet ?? focus.isOnSet,
-                        )
+                        SetLine(progress: bars, marks: focus.sets, isOnSet: isOnSet)
                     } else {
                         if let bars {
-                            SetSegments(progress: bars, isOnSet: setRest?.isOnSet ?? focus.isOnSet)
+                            SetSegments(progress: bars, isOnSet: isOnSet)
                         }
                         FocusCaption(focus: focus, isResting: setRest?.isResting == true)
                     }

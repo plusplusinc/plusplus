@@ -231,18 +231,20 @@ public enum WorkoutPhase: Equatable, Sendable {
 
     /// `set` was logged and stored, leading to `step`. Only at rest. `moves`: whether the screen
     /// plays motion; with none, a step to another exercise, or past the last set, is one fade.
-    /// `rests`: whether a rest runs before the step to another exercise. `marks`: whether the set
-    /// is first drawn done on its row, which stays current, until `show()` plays what it leads to.
+    /// `rests`: whether a rest runs before the step to another exercise. A step to another
+    /// exercise, a superset member's or an exercise's last set, into a rest or not, is first
+    /// marked (`marked`): the set drawn done on its row, which stays current, until `show()`
+    /// plays what it leads to. Without the mark an exercise's last set left green, and the
+    /// maintainer found the move sudden (2026-12-15).
     @discardableResult
     public mutating func log(
         _ set: PlannedSet,
         leadingTo step: LiveWorkout.Step,
         rests: Bool = false,
         moves: Bool,
-        marks: Bool = false,
     ) -> Bool {
         guard takesLog else { return false }
-        if marks {
+        if case .nextExercise = step {
             self = .marking(Marking(set: set, step: step, rests: rests, moves: moves))
         } else {
             enter(set, leadingTo: step, rests: rests, moves: moves)

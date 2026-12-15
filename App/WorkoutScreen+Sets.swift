@@ -9,7 +9,15 @@ extension WorkoutScreen {
     /// The set the phase marks done on its own row, once drawn so (`markDrawn`): its own value,
     /// set on a rest's swap after the phase, in the tap's plain transaction, has the mark.
     var markedSet: PlannedSet? {
-        phase.marked.flatMap { $0 == markDrawn ? $0 : nil }
+        phase.marked.flatMap {
+            DrawnMark(set: $0, run: session.workoutSession?.id) == markDrawn ? $0 : nil
+        }
+    }
+
+    /// A set drawn marked done, and the workout run it was logged in.
+    struct DrawnMark: Equatable {
+        let set: PlannedSet
+        let run: WorkoutSession.ID?
     }
 
     /// The current exercise on `set` at the set's own numbers (`LiveWorkout.numbers(of:)`), its

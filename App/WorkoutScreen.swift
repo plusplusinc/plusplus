@@ -111,7 +111,7 @@ struct WorkoutScreen: View {
     /// list's end held where it shows (`keepEndPinned(from:to:)`); its own value, not derived.
     @State var closingRoomTop: CGFloat?
     /// A set logged moving on, drawn done while the phase marks it (`markedSet`).
-    @State var markDrawn: PlannedSet?
+    @State var markDrawn: DrawnMark?
     /// The pulse that carries the workout from one exercise's node to the next one's.
     @State var railPulse: RailPulse<WorkoutExercise.ID>?
     /// Counts the moves landed on another exercise's node, each with a tick lighter than a log's.
