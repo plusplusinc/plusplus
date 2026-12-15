@@ -360,11 +360,14 @@ class Tidy(unittest.TestCase):
         self.git("-C", checkout, "add", "-A", "--", *files)
         self.git("-C", checkout, "commit", "--quiet", "-m", "change")
 
-    def agent(self, name, files, age=2 * DAY, executable=False):
-        """A worktree "agent-<name>" from main, its one commit `files`, last touched `age` ago."""
+    def agent(self, name, files, age=2 * DAY, executable=False, detach=False):
+        """A worktree "agent-<name>" from main, as Claude Code makes one, its one commit `files`,
+        last touched `age` ago."""
         path = self.worktree(f"agent-{name}")
-        self.git("worktree", "add", "--quiet", "-b", name, path)
+        self.git("worktree", "add", "--quiet", "-b", f"worktree-agent-{name}", path)
         self.commit(path, files, executable)
+        if detach:
+            self.git("-C", path, "checkout", "--quiet", "--detach")
         # Its files older still, and the index refreshed to match, or tidy's `git status` rewrites it.
         for top, _, files_there in os.walk(path):
             for file in files_there:
@@ -384,6 +387,8 @@ class Tidy(unittest.TestCase):
         self.agent("landed", landed)
         self.devices.append({"name": "PlusPlus agent-landed", "udid": "UDID-landed", "state": "Shutdown"})
         self.agent("fresh", landed, age=HOUR)
+        self.agent("detached", landed, detach=True)  # no branch keeps its commit, so it stays
+        self.agent("taken", {"a.txt": f"}}\n{long}"})
         self.agent("missing", {"a.txt": f"base\n}}\n{long}{extra}"})
         self.agent("twice", {"a.txt": f"base\n}}\n{long}{long}"})
         self.agent("brace", {"a.txt": "base\n}\n}\n"})
@@ -405,7 +410,8 @@ class Tidy(unittest.TestCase):
             "missing": "1 line(s) its commits add are not on origin/main, the first in a.txt: let missing = Workout()",
             "twice": "1 line(s) its commits add are not on origin/main, the first in a.txt: " + long.strip(),
             "brace": "its commits add no line of 20 characters or more, too few to tell their work is on origin/main",
-            "trim": "its commits only take out or reorder lines of a.txt, which lines on origin/main cannot show",
+            "taken": "1 line(s) its commits take out are still on origin/main, the first in a.txt: base",
+            "trim": "its commits add no non-blank line to a.txt, so lines on origin/main cannot show it landed",
             "new": "its commits change new.txt, which origin/main lacks",
             "binary": "its commits change the binary file art.bin, and origin/main has another",
             "mode": "its commits give a.txt mode 100755, and origin/main has 100644",
@@ -415,6 +421,7 @@ class Tidy(unittest.TestCase):
         self.assertNotIn("git branch -D", out)  # no merged PR holds its commit, so it stays
         self.assertNotIn("topic", out)
         self.assertNotIn("agent-fresh", out)
+        self.assertNotIn("agent-detached", out)
 
     def test_create_makes_an_extra_named_after_its_checkout_once(self):
         self.simulator("topic", 2 * HOUR)

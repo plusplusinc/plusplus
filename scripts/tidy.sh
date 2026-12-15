@@ -6,9 +6,10 @@
 # Finished means the branch tip is in origin/main, or is the head (or an ancestor of the head) of
 # a merged PR, or every one of its commits' patches is in a merged PR's head (the PR was rebased
 # on GitHub). Merges are squashed, so a merged branch's own commits never reach main and git
-# alone cannot tell it is done; the PR can. An agent's worktree, `agent-<id>`, untouched for a day
-# is finished too once every line its own commits add is on origin/main (see lines_on_main), and
-# named with the reason when it isn't; its branch stays, as no merged PR holds it. A worktree
+# alone cannot tell it is done; the PR can. An agent's worktree, `agent-<id>`, on a branch and
+# untouched for a day is finished too once its own commits' lines are on origin/main (see
+# lines_on_main), and named with the reason when they aren't; its branch stays, as no merged PR
+# holds it, so nothing committed is lost. A worktree
 # left detached at a commit not in main is finished once a merged PR's head, under any branch
 # name, contains its commit (a verifier's isolation worktree that Claude Code kept sits detached
 # at the PR's commit); one detached at a commit in main, such as a worktree of main added to
@@ -146,10 +147,11 @@ in_main() {
 # of 20 characters or more (a lone `}` is on main by chance). A changed file passes when main has
 # it with the tip's mode and, for text, has each non-blank line the commits add (one the tip
 # holds more often than the base) at least as often as the tip (a line added twice, present once,
-# fails), or, for a binary file, the tip's very blob; a file it deletes passes when main lacks it
-# too. A file main lacks, a submodule, or lines only taken out or reordered fail: a deletion
-# leaves no line to look for. A rename is a deletion and an addition, each checked. One Python
-# for all of them, as its start costs more than its git calls.
+# fails), and holds each line they take out no more often than the tip; or, for a binary file,
+# the tip's very blob. A file it deletes passes when main lacks it too. A file main lacks, a
+# submodule, or one the commits add no non-blank line to fails: a deletion alone leaves no line
+# to look for. A rename is a deletion and an addition, each checked. One Python for all of them,
+# as its start costs more than its git calls; any error keeps the worktree, with the error.
 lines_on_main() {
     python3 -I -c '
 import subprocess, sys
@@ -201,16 +203,26 @@ def why(tip):
         on = Counter(blobs[on_main[2]].splitlines())
         added = [line for line in after if line.strip() and after[line] > before[line]]
         if not added:
-            return f"its commits only take out or reorder lines of {name}, which lines on origin/main cannot show"
+            return f"its commits add no non-blank line to {name}, so lines on origin/main cannot show it landed"
         missing = [line for line in added if on[line] < after[line]]
         if missing:
             first = missing[0].strip().decode(errors="replace")[:60]
             return f"{len(missing)} line(s) its commits add are not on origin/main, the first in {name}: {first}"
+        kept = [line for line in before if line.strip() and before[line] > after[line] and on[line] > after[line]]
+        if kept:
+            first = kept[0].strip().decode(errors="replace")[:60]
+            return f"{len(kept)} line(s) its commits take out are still on origin/main, the first in {name}: {first}"
         evidence = evidence or any(len(line.strip()) >= 20 for line in added)
+    if not changes:
+        return "its commits add up to no change, so nothing shows their work is on origin/main"
     return "" if evidence else "its commits add no line of 20 characters or more, too few to tell their work is on origin/main"
 for line in sys.stdin:
     path, tip = line.rstrip("\n").rsplit("\t", 1)
-    print(f"{path}\t{why(tip)}")
+    try:
+        reason = why(tip)
+    except Exception as error:  # any surprise keeps the worktree, and says so
+        reason = f"comparing it with origin/main failed: {error!r}"[:200]
+    print(f"{path}\t{reason}")
 '
 }
 
@@ -300,15 +312,23 @@ left_branch() {
     return 0
 }
 
-# "<path>\t<why not>" for each agent's worktree untouched for a day with commits main lacks, from
-# lines_on_main. Only an agent's, `agent-<id>` from Claude Code's isolation: one a person's
-# session or the Claude app made goes when its PR merges, or its session is archived.
-LINES=$(git worktree list --porcelain | awk '/^worktree /{print substr($0,10)}' | while read -r path; do
+# "<path>\t<why not>" for each agent's worktree on a branch, untouched for a day, with commits
+# main lacks, from lines_on_main. Only an agent's, `agent-<id>` from Claude Code's isolation: one
+# a person's session or the Claude app made goes when its PR merges, or its session is archived.
+# Only one on a branch, which keeps its commits once the worktree goes; a detached one's would be
+# left to git's garbage collection.
+candidates=$(git worktree list --porcelain | awk '
+    /^worktree / { path = substr($0, 10) } /^branch / { print path }' | while read -r path; do
     if [[ "${path##*/}" == agent-* ]] && tip=$(git -C "$path" rev-parse HEAD) && ! in_main "$tip" &&
         [ "$(idle_seconds "$path")" -gt "$FRESH_SECONDS" ]; then
         printf '%s\t%s\n' "$path" "$tip"
     fi
-done | lines_on_main) || LINES=
+done)
+AGENT_LINES=
+if [ -n "$candidates" ] && ! AGENT_LINES=$(lines_on_main <<< "$candidates"); then
+    echo "tidy: could not compare agents' worktrees with origin/main; kept them all" >&2
+    AGENT_LINES=
+fi
 
 # Worktrees first: a branch cannot be deleted while one has it checked out. The removed ones are
 # kept in a list, so that a dry run, which removes nothing, still lists the branches they free.
@@ -317,21 +337,13 @@ while IFS=$'\t' read -r lock path branch; do
     [ "$path" = "$ROOT" ] && continue
     [ -z "$(git -C "$path" status --porcelain)" ] || continue
     tip=$(git -C "$path" rev-parse HEAD)
-    finished=no
+    prs=$([ -z "$branch" ] || awk -v b="$branch" '$1 == b { print "#" $3 }' <<< "$MERGED" | paste -sd, -)
+    # The agent's worktree's entry, "=" and why not, "=" alone when every line is on main.
+    entry=$(WORKTREE="$path" awk -F'\t' '$1 == ENVIRON["WORKTREE"] { print "=" $2; exit }' <<< "$AGENT_LINES")
     if { [ -n "$branch" ] && in_merged_pr "$branch" "$tip"; } ||
         { [ -z "$branch" ] && ! in_main "$tip" && in_any_merged_pr "$tip"; } ||
-        { in_main "$tip" && [ "$(idle_seconds "$path")" -gt "$FRESH_SECONDS" ]; }; then
-        finished=yes
-    elif entry=$(WORKTREE="$path" awk -F'\t' '$1 == ENVIRON["WORKTREE"] { print "=" $2; exit }' <<< "$LINES") &&
-        [ -n "$entry" ]; then
-        if [ "$entry" = "=" ]; then
-            finished=yes
-        elif [ -z "$branch" ] || ! awk -v b="$branch" '$1 == b { found = 1 } END { exit !found }' <<< "$MERGED"; then
-            echo "tidy: kept $path: ${entry#=}"
-            continue
-        fi
-    fi
-    if [ "$finished" = yes ]; then
+        { in_main "$tip" && [ "$(idle_seconds "$path")" -gt "$FRESH_SECONDS" ]; } ||
+        [ "$entry" = "=" ]; then
         # `git worktree remove` refuses a locked worktree, and under set -e its failure would end
         # the run before the simulators below are tidied.
         if [ "$lock" = locked ]; then
@@ -366,12 +378,13 @@ while IFS=$'\t' read -r lock path branch; do
         fi
         delete_simulator "$path" || true
         removed+=("$path")
-    elif [ -n "$branch" ] && prs=$(awk -v b="$branch" '$1 == b { print "#" $3 }' <<< "$MERGED" | paste -sd, -) &&
-        [ -n "$prs" ]; then
+    elif [ -n "$prs" ]; then
         # A conflict resolved while GitHub rebased the PR changes a patch, so nothing here can
         # prove the work landed. Say so rather than keep it silently.
         echo "tidy: kept $path: $prs merged, but its head lacks a patch from here;" \
             "compare them, then remove it by hand"
+    elif [ -n "$entry" ]; then
+        echo "tidy: kept $path: ${entry#=}"
     fi
 done < <(git worktree list --porcelain | awk '
     function emit() { if (path != "") print lock "\t" path "\t" branch; path = "" }
