@@ -348,6 +348,74 @@ class Tidy(unittest.TestCase):
         self.assertIn('tidy: shut down simulator "PlusPlus idle narrow", idle over 30m', out)
         self.assertEqual(acts, ["simctl shutdown UDID-idle-narrow", SWEEP])
 
+    def commit(self, checkout, files, executable=False):
+        """Writes `files`, a name's text or bytes, or None to delete it, and commits them."""
+        for name, text in files.items():
+            path = Path(checkout, name)
+            if text is None:
+                path.unlink()
+            else:
+                path.write_bytes(text) if isinstance(text, bytes) else path.write_text(text)
+                path.chmod(0o755 if executable else 0o644)
+        self.git("-C", checkout, "add", "-A", "--", *files)
+        self.git("-C", checkout, "commit", "--quiet", "-m", "change")
+
+    def agent(self, name, files, age=2 * DAY, executable=False):
+        """A worktree "agent-<name>" from main, its one commit `files`, last touched `age` ago."""
+        path = self.worktree(f"agent-{name}")
+        self.git("worktree", "add", "--quiet", "-b", name, path)
+        self.commit(path, files, executable)
+        # Its files older still, and the index refreshed to match, or tidy's `git status` rewrites it.
+        for top, _, files_there in os.walk(path):
+            for file in files_there:
+                os.utime(os.path.join(top, file), (time.time() - age - 60,) * 2)
+        self.git("-C", path, "status", "--porcelain")
+        for state in ("HEAD", "index", "logs/HEAD"):
+            os.utime(os.path.join(self.clone, ".git", "worktrees", f"agent-{name}", state), (time.time() - age,) * 2)
+        return path
+
+    def test_an_agent_worktree_goes_once_every_line_its_commits_add_is_on_main(self):
+        long, extra = 'let landed = Workout(name: "Upper body")\n', "let missing = Workout()\n"
+        self.commit(self.clone, {"a.txt": "base\n}\n", "b.txt": "a file renamed on both\n",
+                                 "gone.txt": "deleted on both\n", "art.bin": b"\0\1"})
+        self.git("push", "--quiet", "origin", "main")
+        landed = {"a.txt": f"base\n}}\n{long}}}\n", "b.txt": None, "c.txt": "a file renamed on both\n",
+                  "gone.txt": None}
+        self.agent("landed", landed)
+        self.devices.append({"name": "PlusPlus agent-landed", "udid": "UDID-landed", "state": "Shutdown"})
+        self.agent("fresh", landed, age=HOUR)
+        self.agent("missing", {"a.txt": f"base\n}}\n{long}{extra}"})
+        self.agent("twice", {"a.txt": f"base\n}}\n{long}{long}"})
+        self.agent("brace", {"a.txt": "base\n}\n}\n"})
+        self.agent("trim", {"a.txt": "}\n"})
+        self.agent("new", {"new.txt": long})
+        self.agent("binary", {"art.bin": b"\0\2"})
+        self.agent("mode", {"a.txt": "base\n}\n"}, executable=True)
+        topic = self.worktree("topic")  # a person's, so the rule leaves it to its PR
+        self.git("worktree", "add", "--quiet", "-b", "topic", topic)
+        self.commit(topic, landed)
+        self.commit(self.clone, {**landed, "a.txt": f"main's own line\nbase\n}}\n{long}}}\n"})
+        self.git("push", "--quiet", "origin", "main")
+
+        out, acts = self.tidy("--dry-run")
+        kept = {name: why for name, why in
+                (line.removeprefix(f"tidy: kept {self.worktree('agent-')}").split(": ", 1)
+                 for line in out.splitlines() if line.startswith(f"tidy: kept {self.worktree('agent-')}"))}
+        self.assertEqual(kept, {
+            "missing": "1 line(s) its commits add are not on origin/main, the first in a.txt: let missing = Workout()",
+            "twice": "1 line(s) its commits add are not on origin/main, the first in a.txt: " + long.strip(),
+            "brace": "its commits add no line of 20 characters or more, too few to tell their work is on origin/main",
+            "trim": "its commits only take out or reorder lines of a.txt, which lines on origin/main cannot show",
+            "new": "its commits change new.txt, which origin/main lacks",
+            "binary": "its commits change the binary file art.bin, and origin/main has another",
+            "mode": "its commits give a.txt mode 100755, and origin/main has 100644",
+        }, out)
+        self.assertIn(f"tidy: git worktree remove {self.worktree('agent-landed')}\n"
+                      'tidy: delete simulator "PlusPlus agent-landed"\n', out)
+        self.assertNotIn("git branch -D", out)  # no merged PR holds its commit, so it stays
+        self.assertNotIn("topic", out)
+        self.assertNotIn("agent-fresh", out)
+
     def test_create_makes_an_extra_named_after_its_checkout_once(self):
         self.simulator("topic", 2 * HOUR)
         out, acts = self.run_script("sim.sh", "create", "narrow", "iPhone 13 mini", checkout=self.worktree("topic"))

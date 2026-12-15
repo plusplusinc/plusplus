@@ -74,7 +74,7 @@ runs, nothing the hook accepts can fail later.
 
 A `SessionStart` hook runs `scripts/tidy.sh` in the background, logging
 to `.build/tidy.log`; from a worktree it runs the main checkout's copy. It removes worktrees and local branches whose work has landed: their tip is
-in `main` or in a merged PR. Merges are squashed, so git alone can't tell a branch is done.
+in `main` or in a merged PR, or, for an idle agent worktree, every added line is on `main`.
 Agents' worktrees with commits outlive the agent, and nothing else removes them. It keeps one that
 a running process (a Claude session, a shell) has as its working directory, and says so. It
 fetches over HTTPS with `gh`'s token, so a session with no SSH key can run it. It also keeps the
