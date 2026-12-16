@@ -184,7 +184,7 @@ extension WorkoutScreen {
         impact: WorkoutKey.Impact,
         leadingTo step: LiveWorkout.Step,
     ) {
-        if impact != .runOut, phase.timing == .counting {
+        if impact != .runOut, liveKey.countsAtRest {
             return logEarly(set, impact: impact, leadingTo: step)
         }
         switch impact {

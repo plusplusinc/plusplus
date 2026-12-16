@@ -168,7 +168,9 @@ extension WorkoutScreen {
             )
         }
         let length = shown.startInLength
-        guard let stage = drawnStage(in: shown), let timed = shown.timedSet else {
+        let standing = drawnStanding
+        let isStartIn = if case .countingIn = standing { true } else { false }
+        guard let timed = shown.timedSet, isStartIn || standing == .doing(timed) else {
             // On the way to the set, or ended on the way: "Start in", held at its full count.
             return SetRest(
                 isRunning: true,
@@ -183,20 +185,7 @@ extension WorkoutScreen {
         let clock = workoutSession.clock(at: countBeats.earlyLog ?? phase.drawnMoment)
         let holds = workoutSession.isPaused || phase.endingCount != nil
             || countBeats.earlyLog != nil
-        switch stage {
-        case .startIn:
-            return SetRest(
-                isRunning: true,
-                length: length,
-                // Reading 0:00 for its hold before the set begins.
-                ends: workoutSession.date(ofClock: timed.startClock - LiveWorkout.startInHold),
-                pausedLeft: holds
-                    ? max(0, timed.startIn(atClock: clock) - LiveWorkout.startInHold) : nil,
-                turns: true,
-                kind: .startIn(time: RestBlock.spoken(Double(timed.length), locale: locale)),
-                isPaused: workoutSession.isPaused,
-            )
-        case .counting:
+        guard isStartIn else {
             return SetRest(
                 isRunning: true,
                 length: timed.length,
@@ -207,18 +196,23 @@ extension WorkoutScreen {
                 isPaused: workoutSession.isPaused,
             )
         }
+        return SetRest(
+            isRunning: true,
+            length: length,
+            // Reading 0:00 for its hold before the set begins.
+            ends: workoutSession.date(ofClock: timed.startClock - LiveWorkout.startInHold),
+            pausedLeft: holds
+                ? max(0, timed.startIn(atClock: clock) - LiveWorkout.startInHold) : nil,
+            turns: true,
+            kind: .startIn(time: RestBlock.spoken(Double(timed.length), locale: locale)),
+            isPaused: workoutSession.isPaused,
+        )
     }
 
-    /// Where the current set's count stands as drawn: the phase's at rest on it, End's as it
-    /// found it, and out of a rest, the stored count's, which the rest's end began. A count
-    /// stored in its "Start in" draws as Start in where the phase says counting: an edit that
-    /// begins a set's count again settles the phase on it under the swap's animation, and the
-    /// running count's outgoing copy reads the new stored count, so it showed the full time
-    /// plus "Start in" as it faded (1:06 on a minute's plank made per side).
-    private func drawnStage(in shown: LiveWorkout) -> CountStage? {
-        let stored = shown.countStage(at: .now)
-        let drawn = phase.drawnCount ?? (phase.isLeavingRest ? stored ?? .counting : nil)
-        return drawn == .counting && stored == .startIn ? .startIn : drawn
+    /// Where the current set stands as drawn, Start's beats included, which the key leaves out
+    /// (`WorkoutKey.standing`).
+    private var drawnStanding: SetStanding? {
+        phase.standing(shown: shown, stored: live, at: phase.drawnMoment)
     }
 
     /// A reps set's "Start in" in the figures' slot, as a timed set's: running at rest on it or
@@ -229,7 +223,7 @@ extension WorkoutScreen {
               set.row == row.id, phase.loggedAndDrawn == nil
         else { return nil }
         let length = shown.startInLength
-        guard drawnStage(in: shown) == .startIn, let count = shown.setCount else {
+        guard case let .countingIn(count) = drawnStanding else {
             // Through all of Start, the beat between the landing and the key coming up, and the
             // crossfade with no motion, included: without them the set's figures showed for that
             // beat, then "Start in" came back.
@@ -257,14 +251,21 @@ extension WorkoutScreen {
         )
     }
 
-    /// What the count's watch waits on: the phase's count, a new count, +15 s, a
-    /// pause, or a resume starts it again. On a reps set, its "Start in" alone.
+    /// What the count's watch waits on, at rest on the set: "Start in"'s end while it runs, else
+    /// a timed set's own; a new count, +15 s, a pause, or a resume starts it again. On a reps
+    /// set, its "Start in" alone.
     var countWatch: CountWatch? {
-        guard let stage = phase.timing, let live, let count = live.setCount,
+        guard phase.isAtRest, let live, let count = live.setCount,
               let workoutSession = session.workoutSession
         else { return nil }
+        let waitsOnStart: Bool
+        switch liveKey.standing {
+        case .countingIn: waitsOnStart = true
+        case .doing(.some): waitsOnStart = false
+        default: return nil
+        }
         return CountWatch(
-            stage: stage,
+            waitsOnStart: waitsOnStart,
             set: count.set,
             startClock: count.startClock,
             endClock: live.timedSet?.endClock ?? count.startClock,
@@ -278,14 +279,14 @@ extension WorkoutScreen {
     /// point on the workout's: woken short of it, it sleeps on.
     func watchCount() async {
         guard let watch = countWatch, !watch.isPaused else { return }
-        let target = watch.stage == .startIn ? watch.startClock : watch.endClock
+        let target = watch.waitsOnStart ? watch.startClock : watch.endClock
         while let workoutSession = session.workoutSession {
             let left = target - workoutSession.clock(at: .now)
             guard left > 0 else { break }
             guard await (try? Task.sleep(for: .seconds(left), tolerance: .zero)) != nil
             else { return }
         }
-        guard watch.stage == .startIn else {
+        guard watch.waitsOnStart else {
             // Logged early in the count's last moment: that log stands.
             guard countBeats.earlyLog == nil else { return }
             return perform(liveKey.runOut)
@@ -334,7 +335,8 @@ struct CountBeats {
 }
 
 struct CountWatch: Equatable {
-    let stage: CountStage
+    /// Whether it waits on "Start in"'s end, else on the set's own.
+    let waitsOnStart: Bool
     let set: PlannedSet
     let startClock: Double
     let endClock: Double
