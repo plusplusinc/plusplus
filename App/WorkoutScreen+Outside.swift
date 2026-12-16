@@ -9,15 +9,17 @@ import WorkoutStore
 /// on its way to lets the move play, landing with the count begun (`WorkoutPhase.isCut(by:in:)`).
 /// Finish and Discard end as their taps do, Finish at the wrist's time.
 extension WorkoutScreen {
-    /// Plays the Watch's actions here from now on, and tells the session, as each edit is
-    /// stored, whether the screen is on its way to a set: then its landing begins the count
-    /// due, at full time from there, as with no edit.
-    func playOutside() {
-        session.playOutside(
-            as: screenID,
+    /// Shows the open workout from now on: plays the Watch's actions here; tells the session, as
+    /// each edit is stored, whether the screen is on its way to a set, whose landing then begins
+    /// the count due, at full time from there, as with no edit; and shows an exercise change's
+    /// edit as it is stored (`showStored(_:storing:)`).
+    func attach() {
+        session.attach(ShownScreen(
+            id: screenID,
             isOnTheWay: { !phase.isAtRest },
-            { perform(outside: $0, at: $1) },
-        )
+            show: { showStored($0, storing: $1) },
+            play: { perform(outside: $0, at: $1) },
+        ))
     }
 
     func perform(outside action: WorkoutAction, at date: Date) {

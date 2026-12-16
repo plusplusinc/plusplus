@@ -63,10 +63,8 @@ public final class AppSession {
     /// Called after every change to the workout or its session, at the write, with the session's
     /// write: how the Watch (`PhoneLink`) and the Live Activity (`followWorkout(_:)`) hear of it.
     @ObservationIgnored var onWorkoutChange: [(WorkoutSessionWrite?) -> Void] = []
-    /// The workout screen showing (`playOutside(as:isOnTheWay:_:)`): it plays the Watch's
-    /// actions as taps, and says whether it is on its way to a set, an edit meanwhile leaving
-    /// the count to its landing (`WorkoutEvent.edited`).
-    @ObservationIgnored var outsidePlayer: OutsidePlayer?
+    /// The workout screen showing the open workout (`attach(_:)`).
+    @ObservationIgnored var shownScreen: ShownScreen?
 
     /// The week planned on Week (`AppSession+Week.swift`), and its saves, each after the last.
     public internal(set) var weekPlan = WeekPlan()
@@ -138,9 +136,8 @@ public final class AppSession {
         send(.edited(workout, isOnTheWay: isScreenOnTheWay))
     }
 
-    /// Whether the workout screen showing is on its way to a set, now.
-    var isScreenOnTheWay: Bool {
-        outsidePlayer?.isOnTheWay() == true
+    private var isScreenOnTheWay: Bool {
+        shownScreen?.isOnTheWay() == true
     }
 
     /// Opens the drawer, unless one in progress keeps it shut or a row's sheet has been asked for.
@@ -365,7 +362,8 @@ extension AppSession {
     /// rows. The list takes `listing` only once the change is stored, so a refused or failed
     /// change shows nowhere, and a form on the exercise stays up while it saves. Refused while a
     /// switch is under way, and holds off Start and a switch while it runs. With no store,
-    /// nothing changes.
+    /// nothing changes. The workout screen showing stores the open workout's edit as it shows
+    /// it (`ShownScreen.show`), so it never draws the edit's count on the workout before it.
     func changeExercises(
         weightUnit: WeightUnit,
         storing change: (Store) async throws -> Void,
@@ -380,12 +378,15 @@ extension AppSession {
             exercises = listing(exercises)
             // Gone only if it was left with nothing: it reads as that, under its id. An edit
             // like any other, so a count whose set's measure it flips goes, and the one due
-            // after it begins, unless the screen is on its way to a set, as the edit is stored.
-            try await send(.edited(
-                store.workout(current.id, weightUnit: weightUnit)
-                    ?? Workout(id: current.id, name: current.name),
-                isOnTheWay: isScreenOnTheWay,
-            ))
+            // after it begins, unless the screen is on its way to a set as it is stored.
+            let edited = try await store.workout(current.id, weightUnit: weightUnit)
+                ?? Workout(id: current.id, name: current.name)
+            let storing = { self.send(.edited(edited, isOnTheWay: self.isScreenOnTheWay)) }
+            if let shownScreen {
+                shownScreen.show(edited, storing)
+            } else {
+                storing()
+            }
         } catch {
             Logger.session.error("The exercise change didn't save: \(error)")
         }

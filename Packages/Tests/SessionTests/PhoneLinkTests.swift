@@ -191,12 +191,12 @@ struct PhoneLinkTests {
         )
         let (old, new) = (UUID(), UUID())
         var played: [UUID] = []
-        session.playOutside(as: old) { _, _ in played.append(old) }
-        session.playOutside(as: new) { _, _ in played.append(new) }
-        session.stopPlayingOutside(as: old)
+        session.attach(ShownScreen(id: old) { _, _ in played.append(old) })
+        session.attach(ShownScreen(id: new) { _, _ in played.append(new) })
+        session.detachScreen(old)
         session.receive(.skipRest, at: .now)
         #expect(played == [new])
-        session.stopPlayingOutside(as: new)
+        session.detachScreen(new)
         session.receive(.skipRest, at: .now)
         #expect(played == [new])
     }

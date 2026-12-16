@@ -78,24 +78,34 @@ extension WorkoutScreen {
         return .now + Self.listChange + Self.addPause
     }
 
-    /// Takes up the session's workout once an exercise's change has reached the store: its rows
-    /// read the new settings, or, with a Delete, leave as a removed row does; with Reduce
-    /// Motion, the list crossfades to them gone. Not saved again: it is the stored workout. A
-    /// Delete can leave it empty: Start and the + go down after `footDelay`, as after the row's
-    /// own Remove.
+    /// Takes up the session's workout once an exercise's change has reached the store, if the
+    /// change's own write (`showStored(_:storing:)`) hasn't. A Delete can leave it empty: Start
+    /// and the + go down after `footDelay`, as after the row's own Remove.
     func showStoredWorkout(footDelay: Duration = .zero) {
-        let stored = session.current
-        guard stored != workout else { return }
-        let kept = Set(stored.exercises.map(\.id))
-        if reduceMotion, workout.exercises.contains(where: { !kept.contains($0.id) }) {
-            withAnimation(Self.crossfadeCurve) {
-                listChanges += 1
-                show(stored: stored)
-            }
-        } else {
-            withAnimation(.railChange) { show(stored: stored) }
-        }
+        showStored(session.current)
         settleFoot(after: footDelay)
+    }
+
+    /// Takes up `stored`, the workout as an exercise's change left it, and `storing`, the
+    /// session's write of it, in one update, the workout first: its rows read the new settings,
+    /// or, with a Delete, leave as a removed row does; with Reduce Motion, the list crossfades to
+    /// them gone. Not saved again: it is the stored workout. Written apart, the count the edit
+    /// begins was drawn for a moment on the workout before it: a reps set made per side showed
+    /// its figures in its "Start in".
+    func showStored(_ stored: Workout, storing: () -> Void = { }) {
+        guard stored != workout else { return storing() }
+        let kept = Set(stored.exercises.map(\.id))
+        let isCrossfade = reduceMotion
+            && workout.exercises.contains(where: { !kept.contains($0.id) })
+        withAnimation(isCrossfade ? Self.crossfadeCurve : .railChange) {
+            if isCrossfade {
+                listChanges += 1
+            }
+            settlingCount {
+                shownWorkout = stored
+                storing()
+            }
+        }
     }
 
     /// From back in Add exercise to its list having slid in under the form going.

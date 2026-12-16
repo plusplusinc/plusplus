@@ -10,10 +10,11 @@ import WorkoutStore
 struct WorkoutScreen: View {
     // What the `WorkoutScreen+` extensions read is internal, not private, so they can be apart.
 
-    /// The workout as drawn. Written only through `workout`, which saves each change.
-    @State private var shownWorkout: Workout
-    /// Whose the Watch's actions are, so a screen going leaves the next one's in place.
-    @State private var screenID = UUID()
+    /// The workout as drawn. Written only through `workout`, which saves each change, or as an
+    /// exercise's change stored it (`showStored(_:storing:)`).
+    @State var shownWorkout: Workout
+    /// Which screen the session hands to (`attach()`), so one going leaves the next attached.
+    @State var screenID = UUID()
     /// Saves every change, and opens the drawer.
     let session: AppSession
     let namer: WorkoutNamer
@@ -348,9 +349,9 @@ struct WorkoutScreen: View {
         } floating: {
             addButton
         }
-        .onAppear { playOutside() }
+        .onAppear { attach() }
         .onDisappear {
-            session.stopPlayingOutside(as: screenID)
+            session.detachScreen(screenID)
             stopSequence()
         }
         .modifier(AddExerciseOnArrival(session: session))
@@ -380,14 +381,6 @@ struct WorkoutScreen: View {
                 .id(opened.opening)
         }
         .toolbar { barItems }
-    }
-}
-
-extension WorkoutScreen {
-    /// Shows the workout as the store has it, not saving it again (`showStoredWorkout`), and
-    /// settles the count on it.
-    func show(stored: Workout) {
-        settlingCount { shownWorkout = stored }
     }
 }
 
