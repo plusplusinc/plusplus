@@ -22,6 +22,10 @@ public final class ScrollBeat {
     /// The content's height as last reported, and whether that report changed it with no move.
     private var contentHeight: CGFloat?
     private var isResizing = false
+    /// The furthest the list scrolls, as last reported.
+    private var endY: CGFloat?
+    /// Where a jump asked for with `jumped(to:)` goes, until the list reports moving.
+    private var landing: CGFloat?
 
     public init() { }
 
@@ -65,6 +69,20 @@ public final class ScrollBeat {
         }
     }
 
+    /// Notes a scroll just asked for, with no animation, to `y`: until the list reports moving,
+    /// or a finger or an animated scroll takes it, `isJumping`. What reads where a row is in the
+    /// passes between reads it from before the jump. A jump to where the list already is, as
+    /// far as it scrolls, is none.
+    public func jumped(to y: CGFloat) {
+        let target = min(max(y, 0), endY ?? y)
+        landing = abs(target - scrolledY) < 1 ? nil : target
+    }
+
+    /// Whether a jump asked for with `jumped(to:)` is still to be reported.
+    public var isJumping: Bool {
+        landing != nil
+    }
+
     /// Whether the list rests on `y` or is on its way there: `position` was last scrolled to `y`
     /// and the list has not yet reported getting there, or got there and has not moved off it by
     /// a scroll of its own; else the list reports `y`. A scroll asked for is reported a frame or
@@ -94,6 +112,10 @@ public final class ScrollBeat {
         let resized = contentHeight.map { abs($0 - extent.contentHeight) >= 1 } ?? false
         scrolledY = extent.scrolledY
         contentHeight = extent.contentHeight
+        endY = extent.endY
+        if moved {
+            landing = nil
+        }
         if let y = position.y, abs(scrolledY - y) < 1 {
             reachedY = y
             hasLeftReached = false
@@ -107,6 +129,9 @@ public final class ScrollBeat {
 
     public func phaseChanged(to phase: ScrollPhase) {
         self.phase = phase
+        if phase != .idle {
+            landing = nil
+        }
         if phase == .idle {
             finishWaiting()
         }

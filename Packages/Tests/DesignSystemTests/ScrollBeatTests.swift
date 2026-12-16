@@ -185,6 +185,28 @@ struct ScrollBeatTests {
         #expect(beat.rests(on: 0, asked: position))
     }
 
+    /// A jump lasts until the list reports a move, not a report that only resizes it; one to
+    /// where the list already is, as far as it scrolls, is none; and a finger ends one.
+    @Test("A jump holds until the list reports moving, and only one that moves the list")
+    func jumpHoldsUntilAMove() {
+        let beat = ScrollBeat()
+        let position = ScrollPosition()
+        beat.listMoved(to: 0, asked: position)
+        beat.jumped(to: 457)
+        #expect(beat.isJumping)
+        beat.listMoved(to: 0, contentHeight: 2100, asked: position)
+        #expect(beat.isJumping, "A resize is not the jump's report")
+        beat.listMoved(to: 457, contentHeight: 2100, asked: position)
+        #expect(!beat.isJumping)
+        // Past the end, 1500 here, the list stays where it is: no jump.
+        beat.listMoved(to: 1500, contentHeight: 2100, asked: position)
+        beat.jumped(to: 1800)
+        #expect(!beat.isJumping)
+        beat.jumped(to: 300)
+        beat.phaseChanged(to: .interacting)
+        #expect(!beat.isJumping, "A finger took the list")
+    }
+
     /// The grace is the next report's only: a scroll of its own reported later, past a report
     /// with no move, as a status-bar tap's after a row below grew, still leaves the landing.
     @Test("A resize long past does not excuse a later scroll away")

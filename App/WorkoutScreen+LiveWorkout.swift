@@ -313,11 +313,16 @@ extension WorkoutScreen {
 
     /// Back in a workout after a relaunch, opens the list on the current exercise, once it has
     /// its place in a list with a height. Wherever the row is: at the largest text sizes, the
-    /// equipment under the title can leave it below the screen.
+    /// equipment under the title can leave it below the screen. The key's way back settles once
+    /// the list reports the jump (`ScrollBeat.jumped(to:)`): settled from the place before it,
+    /// the key pointed back down to the row the list was landing on, for the frames until the
+    /// report, and at the largest sizes that key is taller, so the list's height changed again
+    /// in the same frame, which SwiftUI logs as an `OnScrollGeometryChange` fault.
     func openOnCurrentIfDue() {
-        guard opensOnCurrent, currentPlace?.isLaidOut == true else { return }
+        guard opensOnCurrent, let place = currentPlace, place.isLaidOut else { return }
         opensOnCurrent = false
         scrollToCurrent()
+        scrollBeat.jumped(to: place.landingY)
         settleWayBack()
     }
 
