@@ -159,31 +159,37 @@ struct AppSessionCountTests {
         #expect(second.workoutSession?.count?.startClock == 300 + lead)
     }
 
-    @Test("A set's measure flipped twice in a row drops its count at the save, stored")
+    @Test("""
+    A set's measure flipped twice in a row drops its count at the save and begins a fresh one, \
+    stored
+    """)
     func measureFlippedTwice() async throws {
         let workout = try Self.planks()
         let session = AppSession(workout: workout, store: relaunch(), namer: .muscleGroupsOnly)
         session.save(workout)
         session.start(on: workout.id, at: Self.at(0))
         session.beginCount(at: Self.at(0))
+        let begun = try #require(session.workoutSession?.count)
         var longer = workout
         longer.exercises[0].plan.target = .time(seconds: 45)
         session.save(longer)
-        #expect(session.workoutSession?.count != nil, "A time changed keeps the count")
+        #expect(session.workoutSession?.count == begun, "A time changed keeps the count")
         // Two saves with nothing between, as two edits in one frame: no reaction to either.
         var asReps = longer
         asReps.exercises[0].plan.target = .reps(10)
         session.save(asReps)
         session.save(longer)
-        #expect(session.workoutSession?.count == nil)
+        let fresh = try #require(session.workoutSession?.count)
+        #expect(fresh.startClock > begun.startClock, "The old count never resumes")
         await session.writesLanded()
         let relaunched = try await relaunch().launch(weightUnit: .pounds).workoutSession
-        #expect(relaunched?.count == nil)
-        session.beginCount(at: Self.at(20))
-        #expect(session.workoutSession?.count?.startClock == 20 + Self.lead)
+        #expect(relaunched?.count == fresh)
     }
 
-    @Test("Customize flipping a counted set to reps and back drops its count and logs nothing")
+    @Test("""
+    Customize flipping a counted set to reps and back drops its count for a fresh one each time, \
+    and logs nothing
+    """)
     func customizeFlipDropsCount() async throws {
         let workout = try Self.planks()
         let store = relaunch()
@@ -191,20 +197,23 @@ struct AppSessionCountTests {
         let session = AppSession(workout: workout, store: store, namer: .muscleGroupsOnly)
         session.start(on: workout.id, at: Self.at(0))
         session.beginCount(at: Self.at(0))
+        let begun = try #require(session.workoutSession?.count)
         let plank = workout.exercises[0].exercise
         var settings = plank.settings
         settings.measure = .reps
         await session.customize(plank.id, to: settings, weightUnit: .pounds)
         #expect(!session.current.exercises[0].plan.target.isTime)
-        #expect(session.workoutSession?.count == nil)
+        let asReps = try #require(session.workoutSession?.count)
+        #expect(asReps.startClock > begun.startClock)
         settings.measure = .time
         await session.customize(plank.id, to: settings, weightUnit: .pounds)
         #expect(session.current.exercises[0].plan.target.isTime)
-        #expect(session.workoutSession?.count == nil, "The old count never resumes")
+        let asTime = try #require(session.workoutSession?.count)
+        #expect(asTime.startClock > begun.startClock, "The old count never resumes")
         #expect(session.workoutSession?.sets.isEmpty == true)
         await session.writesLanded()
         let relaunched = try await relaunch().launch(weightUnit: .pounds).workoutSession
-        #expect(relaunched?.count == nil)
+        #expect(relaunched?.count == asTime)
         #expect(relaunched?.sets.isEmpty == true)
     }
 }

@@ -70,10 +70,110 @@ struct WorkoutEventTests {
         #expect(kept.workoutSession.count == count)
         #expect(kept.timedSet?.length == 40)
 
+        // Flipped mid-count: the count goes with its measure, and the set opens on a fresh
+        // "Start in" from the edit, as a set up does after any edit.
         var asReps = live.workout
         asReps.exercises[0].plan.target = .reps(10)
-        let dropped = try #require(live.handling(.edited(asReps), at: Self.start))
+        let midCount = live.workoutSession.date(ofClock: 2)
+        let dropped = try #require(live.handling(.edited(asReps), at: midCount))
         #expect(dropped.workout == asReps)
-        #expect(dropped.workoutSession.count == nil)
+        let fresh = try #require(dropped.setCount)
+        #expect(fresh != count)
+        #expect(dropped.situation(at: midCount) == .countingIn(fresh))
+    }
+
+    @Test("""
+    An edit up on a set begins the count due for the set it leaves current; coming up or \
+    resting, it begins none; one that changes neither stores nothing new
+    """)
+    func editBeginsCountDue() throws {
+        var push = try WorkoutExercise.builtIn("Push-up") { $0.sets = 2 }
+        push.setRest(20)
+        var plank = try WorkoutExercise.builtIn("Plank") { $0.sets = 2 }
+        plank.plan.target = .time(seconds: 20)
+        let fresh = Self.started(Workout(exercises: [push, plank]))
+        let landed = try #require(fresh.handling(.startLanded, at: Self.start))
+        // Up on the first push-up, its "Start in" over.
+        let up = landed.workoutSession.date(ofClock: 3)
+        guard case .doing = landed.situation(at: up) else {
+            Issue.record("not up on the push-up: \(landed.situation(at: up))")
+            return
+        }
+
+        // Its row deleted: the plank is current, its "Start in" from the edit.
+        var deleted = landed.workout
+        deleted.exercises.removeFirst()
+        let onPlank = try #require(landed.handling(.edited(deleted), at: up))
+        let plankCount = try #require(onPlank.setCount)
+        #expect(plankCount.set.row == plank.id)
+        #expect(onPlank.situation(at: up) == .countingIn(plankCount))
+
+        // Its row changed to a time: a "Start in" from the edit for the same set.
+        var timed = landed.workout
+        timed.exercises[0].plan.target = .time(seconds: 30)
+        let flipped = try #require(landed.handling(.edited(timed), at: up))
+        let flippedCount = try #require(flipped.setCount)
+        #expect(flippedCount.set == landed.currentSet)
+        #expect(flippedCount != landed.workoutSession.count)
+        #expect(flipped.situation(at: up) == .countingIn(flippedCount))
+
+        // A name, or another row's sets: nothing new stored.
+        var named = landed.workout
+        named.name = "Renamed"
+        named.exercises[1].plan.sets = 3
+        #expect(landed.handling(.edited(named), at: up)?.workoutSession == landed.workoutSession)
+
+        // Coming up, before Start's landing: the landing begins it.
+        var freshTimed = fresh.workout
+        freshTimed.exercises[0].plan.target = .time(seconds: 30)
+        #expect(fresh.handling(.edited(freshTimed), at: Self.start)?.workoutSession.count == nil)
+
+        // Resting before the next push-up: the rest's end begins it.
+        let first = try #require(landed.currentSet)
+        let resting = try #require(landed.handling(.did(.log(first)), at: up))
+        guard case .resting = resting.situation(at: up) else {
+            Issue.record("not resting: \(resting.situation(at: up))")
+            return
+        }
+        var restingTimed = resting.workout
+        restingTimed.exercises[0].plan.target = .time(seconds: 30)
+        #expect(resting.handling(.edited(restingTimed), at: up)?.workoutSession.count == nil)
+    }
+
+    @Test("""
+    Per side switched on and off mid-count: each edit leaves a count for the set now current \
+    and none for a set gone, and logs nothing
+    """)
+    func perSideMidCount() throws {
+        var plank = try WorkoutExercise.builtIn("Plank") { $0.sets = 2 }
+        plank.plan.target = .time(seconds: 20)
+        let live = try #require(Self.started(Workout(exercises: [plank]))
+            .handling(.startLanded, at: Self.start))
+        let midCount = live.workoutSession.date(ofClock: 4)
+        #expect(live.timedSet?.set.side == nil)
+
+        var settings = plank.exercise.settings
+        settings.isPerSide = true
+        let sided = Exercise(
+            builtIn: plank.exercise,
+            customized: Customization(
+                exerciseID: plank.exercise.id,
+                settings: settings,
+                changed: [.perSide],
+            ),
+        )
+        var perSide = live.workout
+        perSide.exercises[0] = WorkoutExercise(id: plank.id, exercise: sided, plan: plank.plan)
+        let on = try #require(live.handling(.edited(perSide), at: midCount))
+        let onCount = try #require(on.workoutSession.count)
+        #expect(onCount.set == on.currentSet)
+        #expect(onCount.set.side != nil)
+        #expect(on.workoutSession.sets.isEmpty)
+
+        let off = try #require(on.handling(.edited(live.workout), at: midCount))
+        let offCount = try #require(off.workoutSession.count)
+        #expect(offCount.set == off.currentSet)
+        #expect(offCount.set.side == nil)
+        #expect(off.workoutSession.sets.isEmpty)
     }
 }

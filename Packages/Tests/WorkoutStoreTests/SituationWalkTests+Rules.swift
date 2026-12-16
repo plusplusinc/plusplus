@@ -118,7 +118,10 @@ extension SituationWalkTests.Walk {
         case .did(.finish), .did(.discard):
             return [.notStarted]
         case .edited:
-            return next.union([.nothingToDo])
+            // Up on a set, or past the last, the edit begins the count due, so it leaves no
+            // set coming up.
+            let begins = [.countingIn, .doing, .allLogged, .nothingToDo].contains(before)
+            return next.union([.nothingToDo]).subtracting(begins ? [.comingUp] : [])
         }
     }
 

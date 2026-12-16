@@ -27,8 +27,11 @@ import Foundation
 ///   taking no log is the key's (`WorkoutPhase.takesLog`), not this rule's. `did(.beginCount)`
 ///   adopts a count for the current set when none earlier is held. `did(.pause)` and
 ///   `did(.resume)` keep the situation, as `did(.change)` does, changing a logged set's
-///   numbers. `edited` drops only a count whose set's measure flipped; the count due after it
-///   is begun by the screen. `did(.finish)` and `did(.discard)` lead to `notStarted`; `start`
+///   numbers. `edited` drops a count whose set's measure flipped; from `countingIn`, `doing`,
+///   `allLogged`, or `nothingToDo` it then begins the count due (`beginningCount(at:)`), so a
+///   set it leaves coming up leads to `countingIn` or `doing`; from `comingUp` or `resting`,
+///   the screen's arrival or the rest's end begins it. `did(.finish)` and `did(.discard)` lead to
+/// `notStarted`; `start`
 ///   changes nothing.
 ///
 /// No event settles time first, so the phone and the Watch's replay of the same action store
@@ -69,7 +72,21 @@ extension LiveWorkout {
             handled.workoutSession = droppingCount(for: edited)
             handled.workoutSession = handled.droppingOwnNumbers(for: edited)
             handled.workout = edited
+            if beginsCountOnEdit(at: now) {
+                handled.workoutSession = handled.beginningCount(at: now)
+            }
         }
         return handled
+    }
+
+    /// Whether an edit at `now` begins the count due after it: up on a set, or past the last,
+    /// the screen is at rest, so a set the edit makes current, or changes to reps or to a
+    /// time, opens on its "Start in" from the edit. Coming up to a set, or resting before one,
+    /// its count is the screen's arrival's, or the rest's end's, to begin.
+    private func beginsCountOnEdit(at now: Date) -> Bool {
+        switch situation(at: now) {
+        case .countingIn, .doing, .allLogged, .nothingToDo: true
+        case .notStarted, .comingUp, .resting: false
+        }
     }
 }

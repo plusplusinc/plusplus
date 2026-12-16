@@ -313,14 +313,13 @@ extension WorkoutScreen {
     }
 
     /// An edit at rest that made another set current, or changed the current set's measure:
-    /// the count goes with the set it was begun for, or, for a measure changed, as the edit was
-    /// saved (`AppSession.save(_:)`), and a set made current, or changed to reps or to a time,
-    /// opens on the "Start in" due before it from now, a timed one on "Start in" in any case, as
-    /// any with no rest before it. A time changed mid-count needs nothing here: the count's
+    /// the edit's own write dropped the count with the set it was begun for and began the one
+    /// due (`WorkoutEvent.edited`), a set made current, or changed to reps or to a time,
+    /// opening on the "Start in" due before it from the edit, a timed one on "Start in" in any
+    /// case; the phase takes its stage. A time changed mid-count needs nothing here: the count's
     /// length follows the row, its start kept, and its watch wakes to the new end.
     private func settleCountAfterEdit() {
         guard phase.isAtRest else { return }
-        session.beginCount()
         withAnimation(SetMotion.restSwap) {
             phase.settleCount(on: live?.countStage(at: .now))
         }
