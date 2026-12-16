@@ -173,12 +173,12 @@ public enum WorkoutPhase: Equatable, Sendable {
         step(from: .starting(.pressed), to: .starting(.fadingIn))
     }
 
-    /// Start is over: the workout's key comes up, at rest on the first set, timed (`count`, its
-    /// count begun as it lands) or not.
+    /// Start is over: the workout's key comes up, at rest on the first set, in `situation`, its
+    /// count begun as it lands.
     @discardableResult
-    public mutating func run(on count: CountStage?) -> Bool {
+    public mutating func run(in situation: WorkoutSituation) -> Bool {
         guard self == .starting(.landed) || self == .starting(.fadingIn) else { return false }
-        self = .atRest(on: count)
+        self = .atRest(in: situation)
         return true
     }
 
@@ -253,7 +253,7 @@ public enum WorkoutPhase: Equatable, Sendable {
     }
 
     /// The set logged is drawn: called inside the transaction that shows it; from a mark, in what
-    /// it leads to (`leadsTo`). A held set shows through `rollOn(on:)`.
+    /// it leads to (`leadsTo`). A held set shows through `rollOn(in:)`.
     @discardableResult
     public mutating func show() -> Bool {
         switch self {
@@ -294,15 +294,15 @@ public enum WorkoutPhase: Equatable, Sendable {
         advance(from: .shifting, to: .rolled)
     }
 
-    /// A move, a close, or a fade is over: back at rest, on a timed set (`count`, its count begun
-    /// as the move lands) or not.
+    /// A move, a close, or a fade is over: back at rest, in `situation`, its count begun as the
+    /// move lands.
     @discardableResult
-    public mutating func settle(on count: CountStage?) -> Bool {
+    public mutating func settle(in situation: WorkoutSituation) -> Bool {
         switch self {
         case let .movingOn(move) where move.hasRolled:
-            self = .atRest(on: count)
+            self = .atRest(in: situation)
         case .closing(_, true), .fadingOn(_, true, _):
-            self = .atRest(on: count)
+            self = .atRest(in: situation)
         default:
             return false
         }

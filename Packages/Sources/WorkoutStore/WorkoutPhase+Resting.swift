@@ -74,12 +74,12 @@ extension WorkoutPhase {
         }
     }
 
-    /// Within one exercise, the swap back is over: the next set is up, timed (`count`, begun as
-    /// the rest ended) or not.
+    /// Within one exercise, the swap back is over: the next set is up, in `situation`, its count
+    /// begun as the rest ended.
     @discardableResult
-    public mutating func settleReturn(on count: CountStage?) -> Bool {
+    public mutating func settleReturn(in situation: WorkoutSituation) -> Bool {
         guard case let .resting(rest) = self, rest.beat == .returning else { return false }
-        self = .atRest(on: count)
+        self = .atRest(in: situation)
         return true
     }
 

@@ -1,15 +1,26 @@
+import Foundation
+
 extension WorkoutPhase {
     /// At rest on a set: timed, at its count's `count`, or not, with none.
     static func atRest(on count: CountStage?) -> Self {
         count.map(timing) ?? .running
     }
 
+    /// At rest on the set `situation` is on: in its "Start in", a timed set counting, or up.
+    static func atRest(in situation: WorkoutSituation) -> Self {
+        switch situation {
+        case .countingIn: .timing(.startIn)
+        case .doing(_, .some): .timing(.counting)
+        default: .running
+        }
+    }
+
     /// A held set's beat is over: the line rolls on, and the workout is at rest on the next set,
-    /// timed (`count`, its count begun as it shows) or not.
+    /// in `situation`, its count begun as it shows.
     @discardableResult
-    public mutating func rollOn(on count: CountStage?) -> Bool {
+    public mutating func rollOn(in situation: WorkoutSituation) -> Bool {
         guard case .held = self else { return false }
-        self = .atRest(on: count)
+        self = .atRest(in: situation)
         return true
     }
 
@@ -22,13 +33,24 @@ extension WorkoutPhase {
         return true
     }
 
-    /// An edit under the screen at rest (a row added, deleted, moved, changed to reps or to a
-    /// time) made another set current, or took the count away: at rest on what the store says
-    /// now, `count`. Only at rest, never mid-sequence, whose own landing takes the count's stage.
+    /// After any write of `live` under the screen at rest: where an edit (a row added, deleted,
+    /// moved, changed to reps or to a time) began a count, in its "Start in", whose end the
+    /// count's watch draws; where it took the current set's count away, up. Otherwise
+    /// unchanged: a "Start in" just run out is its watch's to end, so a name typed then leaves
+    /// it be. Only at rest, never mid-sequence, whose own landing takes the count.
     @discardableResult
-    public mutating func settleCount(on count: CountStage?) -> Bool {
-        guard isAtRest, timing != count else { return false }
-        self = .atRest(on: count)
+    public mutating func settleCount(on live: LiveWorkout?, at now: Date) -> Bool {
+        guard isAtRest else { return false }
+        let settled: Self
+        if live?.setCount == nil {
+            settled = .running
+        } else if case .countingIn = live?.situation(at: now) {
+            settled = .timing(.startIn)
+        } else {
+            return false
+        }
+        guard settled != self else { return false }
+        self = settled
         return true
     }
 

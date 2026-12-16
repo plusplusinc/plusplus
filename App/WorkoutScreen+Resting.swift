@@ -192,14 +192,14 @@ extension WorkoutScreen {
                 beginCrossfade(scrollingTo: scrollBeat.scrolledY)
                 return sequence.run {
                     try await crossfade { phase.endRest() }
-                    phase.settleReturn(on: arrivingCount())
+                    phase.settleReturn(in: arrive())
                 }
             }
             withAnimation(SetMotion.restSwap) { phase.endRest() }
             return sequence.run {
                 try await beat(until: ContinuousClock.now + .seconds(SetMotion.roll))
                 withTransaction(\.disablesAnimations, true) {
-                    phase.settleReturn(on: arrivingCount())
+                    phase.settleReturn(in: arrive())
                 }
             }
         }

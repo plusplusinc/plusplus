@@ -31,20 +31,20 @@ import WorkoutStore
 /// all read. The count runs on the workout's clock (`TimedSet`), so a pause stops it, and a
 /// count that ran out while the app was away is logged at launch (`catchUp`).
 extension WorkoutScreen {
-    /// Begins the current set's count as the screen comes to rest on it, when it is timed and
-    /// has none, and says where it stands: what each transition that lands at rest is given.
-    /// `lead`, the seconds the slot takes to come in from here: "Start in" counts from then, so
-    /// its 0:05 shows a full second at full strength.
-    func arrivingCount(lead: Double = 0) -> CountStage? {
+    /// Begins the current set's count as the screen comes to rest on it, when one is due and
+    /// none is begun, and says the workout's situation then: what each transition that lands at
+    /// rest is given. `lead`, the seconds the slot takes to come in from here: "Start in" counts
+    /// from then, so its 0:05 shows a full second at full strength.
+    func arrive(lead: Double = 0) -> WorkoutSituation {
         session.beginCount(at: .now.addingTimeInterval(lead))
-        return live?.countStage(at: .now)
+        return live?.situation(at: .now) ?? .notStarted
     }
 
-    /// As `arrivingCount()`, for Start's landing on the first set: the workout's time holds at
-    /// 0:00 through its "Start in" and starts as the set begins, so the two tick together.
-    func startingCount() -> CountStage? {
+    /// As `arrive()`, for Start's landing on the first set: the workout's time holds at 0:00
+    /// through its "Start in" and starts as the set begins, so the two tick together.
+    func landStartCount() -> WorkoutSituation {
         session.landOnFirstSet()
-        return live?.countStage(at: .now)
+        return live?.situation(at: .now) ?? .notStarted
     }
 
     /// The key's fill: running while the set counts at rest or out of a rest; else full, as a
@@ -302,26 +302,21 @@ extension WorkoutScreen {
 
 extension WorkoutScreen {
     /// `write`, a write of the workout on screen, then, at rest, the phase settled on the count
-    /// where the write changed the set current, its measure, or the set counted: the edit's own
-    /// transition dropped the count with the set it was begun for and began the one due
-    /// (`WorkoutEvent.edited`), a set made current, or changed to reps or to a time, opening on
-    /// the "Start in" due before it from the edit, a timed one on "Start in" in any case.
-    /// Settled at the write, never from a reaction to it, which SwiftUI can skip for a second
-    /// change in one frame; and only for those, so a name typed as "Start in" ends leaves the
-    /// count's own start to its watch. A time changed mid-count needs nothing: the count's
-    /// length follows the row, its start kept, and its watch wakes to the new end.
+    /// (`WorkoutPhase.settleCount(on:at:)`): the edit's own transition dropped the count with
+    /// the set it was begun for and began the one due (`WorkoutEvent.edited`), a set made
+    /// current, or changed to reps or to a time, opening on the "Start in" due before it from
+    /// the edit, a timed one on "Start in" in any case. Settled at the write, never from a
+    /// reaction to it, which SwiftUI can skip for a second change in one frame; worked out on a
+    /// copy, so a write that changes nothing of it, as a name typed, opens no transaction. A
+    /// time changed mid-count needs nothing: the count's length follows the row, its start kept,
+    /// and its watch wakes to the new end.
     func settlingCount(after write: () -> Void) {
-        let before = countSubject
         write()
-        guard countSubject != before else { return }
+        var settled = phase
+        guard settled.settleCount(on: live, at: .now) else { return }
         withAnimation(SetMotion.restSwap) {
-            phase.settleCount(on: live?.countStage(at: .now))
+            phase = settled
         }
-    }
-
-    /// The set current and the set counted, and whether the current one is timed.
-    private var countSubject: (sets: [PlannedSet?], isTimed: Bool) {
-        ([live?.currentSet, live?.setCount?.set], live?.isOnTimedSet == true)
     }
 }
 

@@ -35,7 +35,7 @@ struct WorkoutPhaseTests {
         case .land: phase.land()
         case .shift: phase.shift()
         case .roll: phase.roll()
-        case .settle: phase.settle(on: nil)
+        case .settle: phase.settle(in: .doing(next, nil))
         }
     }
 
@@ -97,13 +97,13 @@ struct WorkoutPhaseTests {
         var shown = phase
         let showed = shown.show()
         #expect(!showed, "A held set rolls on, never shows as a move does")
-        let rolled = shown.rollOn(on: nil)
+        let rolled = shown.rollOn(in: .doing(Self.logged, nil))
         #expect(rolled)
         #expect(shown == .running)
         #expect(shown.held == nil)
         #expect(shown.hidden.isEmpty)
         var timed = phase
-        timed.rollOn(on: .startIn)
+        timed.rollOn(in: .countingIn(SetCount(set: Self.logged, startClock: 5)))
         #expect(timed == .timing(.startIn), "On a timed set, at rest on its Start in")
     }
 
@@ -168,7 +168,7 @@ struct WorkoutPhaseTests {
         #expect(phase == .closing(Self.logged, isShown: false))
         #expect(phase.isMovingOn)
         #expect(phase.hidden == [Self.logged])
-        let settledEarly = phase.settle(on: nil)
+        let settledEarly = phase.settle(in: .allLogged)
         #expect(!settledEarly, "Not before it shows")
         phase = Self.after([.show], from: phase)
         #expect(phase == .closing(Self.logged, isShown: true))
@@ -186,7 +186,7 @@ struct WorkoutPhaseTests {
         for (step, moves) in [(LiveWorkout.Step.last, true), (Self.down, false), (.last, false)] {
             var phase = Self.logging(step, moves: moves)
             let logged = phase
-            let settledEarly = phase.settle(on: nil)
+            let settledEarly = phase.settle(in: .doing(Self.next, nil))
             #expect(!settledEarly, "Not before it shows: \(logged)")
             #expect(phase == logged)
             phase = Self.after([.show], from: phase)
