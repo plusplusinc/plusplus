@@ -31,17 +31,19 @@ struct EditableTitleCaretTests {
         let field: TitleFieldView
 
         init(_ draft: String, width: CGFloat, at category: UIContentSizeCategory) throws {
-            let host = UIHostingController(rootView: EditableTitleContent(
-                draft: .constant(draft),
-                placeholder: "New workout",
-                shownPlaceholder: "New workout",
-                isEditing: true,
-                blinks: false,
-                accessibilityLabel: "Workout name",
-                accessibilityHint: "Renames the workout.",
+            let host = UIHostingController(
+                rootView: EditableTitleContent(
+                    draft: .constant(draft),
+                    placeholder: "New workout",
+                    shownPlaceholder: "New workout",
+                    isEditing: true,
+                    blinks: false,
+                    accessibilityLabel: "Workout name",
+                    accessibilityHint: "Renames the workout.",
+                )
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: width),
             )
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(width: width))
             host.safeAreaRegions = []
             window = .sceneless(hosting: host, at: category)
             window.layoutIfNeeded()
@@ -148,9 +150,11 @@ struct EditableTitleCaretTests {
             #expect(abs(cursor.minX - place.offset) <= 0.5, "\(label): x")
             // The character's rect reaches a point above its line, and CoreText's lines can be
             // a different height from the text system's where a fallback font joins the line.
-            let character = screen.rect(of: atEnd
-                ? string.rangeOfComposedCharacterSequence(at: location - 1)
-                : range)
+            let character = screen.rect(
+                of: atEnd
+                    ? string.rangeOfComposedCharacterSequence(at: location - 1)
+                    : range,
+            )
             let lineTop = cursor.minY - drop
             #expect(
                 lineTop >= character.minY - 0.01 && lineTop <= character.minY + 1.5,

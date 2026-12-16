@@ -167,8 +167,10 @@ struct SetPage: View {
         captionText
             .ppWatchFont(.caption)
             // "Set" and "Paused" show only as the bars and the gray; VoiceOver hears them here.
-            .accessibilityLabel(face.isQuiet
-                ? face.spokenCaption + ", " + String(localized: "Paused") : face.spokenCaption)
+            .accessibilityLabel(
+                face.isQuiet
+                    ? face.spokenCaption + ", " + String(localized: "Paused") : face.spokenCaption,
+            )
     }
 
     /// The caption as it shows: the place alone where the place and the plan don't fit on one
@@ -235,8 +237,9 @@ struct SetPage: View {
             .watchAnimation(WatchMotion.change, value: face.dot)
             // "next" with the name, as it reads over it beside the clock (`next`).
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(face
-                .isNext ? Text("next") + Text(verbatim: ", " + name) : Text(name))
+            .accessibilityLabel(
+                face.isNext ? Text("next") + Text(verbatim: ", " + name) : Text(name),
+            )
     }
 
     private var dotColor: Color {
