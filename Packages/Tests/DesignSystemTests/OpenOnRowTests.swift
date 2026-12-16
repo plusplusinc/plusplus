@@ -7,16 +7,15 @@ import Testing
 import UIKit
 
 /// A list opened on a row below the screen, as a relaunch into a workout opens on its current
-/// exercise: the row asks for the jump from its first place, and what points back to it reads
-/// `ScrollBeat.isJumping` first. Settled from the row's place before the list reports the jump,
-/// the way back pointed down to the row the list was landing on, and a bar under the list taller
-/// while it points back, as the workout's key is at the largest text sizes, changed the list's
-/// height in the same frame, which SwiftUI logged as an `OnScrollGeometryChange` fault.
+/// exercise (`WorkoutScreen.openOnCurrentIfDue()`, which says why): the row asks for the jump
+/// from its first place, what points back to it reads `ScrollBeat.isJumping` first, and a bar
+/// under the list is taller while it points back, as the workout's key is at the largest text
+/// sizes.
 @MainActor
 @Suite("Opening on a row")
 struct OpenOnRowTests {
     @Observable
-    final class List {
+    final class OpenedList {
         var position = ScrollPosition()
         var pointsBack = false
         @ObservationIgnored var hasOpened = false
@@ -58,7 +57,7 @@ struct OpenOnRowTests {
     }
 
     private struct Host: View {
-        @Bindable var list: List
+        @Bindable var list: OpenedList
 
         var body: some View {
             ScrollView {
@@ -91,9 +90,10 @@ struct OpenOnRowTests {
         "Opened on a row below the screen, nothing points back to it, and the list's height holds",
     )
     func openingHoldsTheWayBack() throws {
-        let list = List()
+        let list = OpenedList()
         let host = UIHostingController(rootView: Host(list: list))
         let window = UIWindow.sceneless(hosting: host, at: .large)
+        defer { window.isHidden = true }
         window.settle()
         let scroll = try #require(window.firstScrollView, "No scroll view hosted")
         let resting = scroll.contentOffset.y + scroll.adjustedContentInset.top

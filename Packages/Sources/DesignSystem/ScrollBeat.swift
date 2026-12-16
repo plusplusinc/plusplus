@@ -24,8 +24,8 @@ public final class ScrollBeat {
     private var isResizing = false
     /// The furthest the list scrolls, as last reported.
     private var endY: CGFloat?
-    /// Where a jump asked for with `jumped(to:)` goes, until the list reports moving.
-    private var landing: CGFloat?
+    /// Whether a jump asked for with `jumped(to:)` is still to be reported.
+    public private(set) var isJumping = false
 
     public init() { }
 
@@ -70,17 +70,11 @@ public final class ScrollBeat {
     }
 
     /// Notes a scroll just asked for, with no animation, to `y`: until the list reports moving,
-    /// or a finger or an animated scroll takes it, `isJumping`. What reads where a row is in the
-    /// passes between reads it from before the jump. A jump to where the list already is, as
-    /// far as it scrolls, is none.
+    /// or a finger or an animated scroll takes it, `isJumping`. Until then, a row's place is the
+    /// one from before the jump. A jump to where the list already is, as far as it scrolls, is
+    /// none.
     public func jumped(to y: CGFloat) {
-        let target = min(max(y, 0), endY ?? y)
-        landing = abs(target - scrolledY) < 1 ? nil : target
-    }
-
-    /// Whether a jump asked for with `jumped(to:)` is still to be reported.
-    public var isJumping: Bool {
-        landing != nil
+        isJumping = abs(min(y, endY ?? y) - scrolledY) >= 1
     }
 
     /// Whether the list rests on `y` or is on its way there: `position` was last scrolled to `y`
@@ -114,7 +108,7 @@ public final class ScrollBeat {
         contentHeight = extent.contentHeight
         endY = extent.endY
         if moved {
-            landing = nil
+            isJumping = false
         }
         if let y = position.y, abs(scrolledY - y) < 1 {
             reachedY = y
@@ -129,11 +123,10 @@ public final class ScrollBeat {
 
     public func phaseChanged(to phase: ScrollPhase) {
         self.phase = phase
-        if phase != .idle {
-            landing = nil
-        }
         if phase == .idle {
             finishWaiting()
+        } else {
+            isJumping = false
         }
     }
 

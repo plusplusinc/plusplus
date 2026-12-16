@@ -321,7 +321,7 @@ extension WorkoutScreen {
     func openOnCurrentIfDue() {
         guard opensOnCurrent, let place = currentPlace, place.isLaidOut else { return }
         opensOnCurrent = false
-        scrollToCurrent()
+        scrollPosition.scrollTo(y: place.landingY)
         scrollBeat.jumped(to: place.landingY)
         settleWayBack()
     }
