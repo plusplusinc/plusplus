@@ -28,7 +28,8 @@ POLL_SECONDS=${PR_CHECK_POLL_SECONDS:-60}
 # Below the workflow's timeout-minutes, so the check fails with a message rather than a kill.
 MINUTES=40
 # Xcode Cloud posts a pending status within a minute of the PR event; none by then means no run.
-START_MINUTES=${PR_CHECK_START_MINUTES:-10}
+# Three polls, not ten: whoever watches the PR hears of a run that never started while it is cheap.
+START_MINUTES=${PR_CHECK_START_MINUTES:-3}
 # How many commits back, along first parents, to look for a run that failed.
 EARLIER_COMMITS=5
 
