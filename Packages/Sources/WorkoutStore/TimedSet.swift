@@ -176,7 +176,7 @@ extension LiveWorkout {
     /// and the set opens on the "Start in" due before it from the edit
     /// (`beginningCount(at:)`). Decided as the edit is written, never from a
     /// reaction to it, which SwiftUI can skip for a second change in one frame.
-    public func droppingCount(for edited: Workout) -> WorkoutSession {
+    func droppingCount(for edited: Workout) -> WorkoutSession {
         guard let count = workoutSession.count,
               let before = workout.exercises.first(where: { $0.id == count.set.row }),
               let after = edited.exercises.first(where: { $0.id == count.set.row }),
@@ -194,7 +194,7 @@ extension LiveWorkout {
     /// Only a workout with nothing logged, never paused, no count yet, and under a second on
     /// its clock, so its time has shown only 0:00 and none of it is lost: any other, as one
     /// whose landing waited on the phone being unlocked, only begins its count.
-    public func landingStart(at now: Date) -> WorkoutSession {
+    func landingStart(at now: Date) -> WorkoutSession {
         guard workoutSession.isInProgress, workoutSession.sets.isEmpty, workoutSession.count == nil,
               workoutSession.pausedAt == nil, workoutSession.pausedSeconds == 0,
               workoutSession.clock(at: now) < 1
@@ -222,7 +222,7 @@ extension LiveWorkout {
     /// else opens on `startIn` from now; a reps set with none due begins nothing. Every "Start
     /// in" holds 0:00 for `startInHold` before the set begins. A count kept for no set goes. The
     /// rest of the workout is unchanged until the rest before the set moves on.
-    public func beginningCount(at now: Date) -> WorkoutSession {
+    func beginningCount(at now: Date) -> WorkoutSession {
         guard workoutSession.isInProgress, setCount == nil else { return workoutSession }
         var begun = workoutSession
         begun.count = nil
