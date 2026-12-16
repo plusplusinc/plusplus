@@ -300,7 +300,7 @@ extension SituationWalkTests {
                 fail("a screen opens on \(opened)")
             }
             let standing = shown.flatMap { opened.standing(shown: $0, stored: $0, at: now) }
-            if shown != nil, !Self.stands(standing, in: situation) {
+            if let shown, !Self.stands(standing, in: situation, opened: opened, on: shown) {
                 fail("a screen opens on \(opened) with its set \(String(describing: standing))")
             }
             // 4. and 5. Time settled; an event again at the same moment changes nothing more.

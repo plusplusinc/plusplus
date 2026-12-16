@@ -110,6 +110,22 @@ struct SetStandingTests {
         #expect(Self.standing(.running, live, at: 0) == .doing(nil))
     }
 
+    @Test("Up at rest on a reps set, a count whose start is still ahead is drawn in its Start in")
+    func repsStartAheadIsNeverUp() throws {
+        let workout = try Workout(exercises: [WorkoutExercise.builtIn("Push-up") { $0.sets = 2 }])
+        let workoutSession = WorkoutSession(
+            workoutID: workout.id,
+            workoutName: "Test",
+            startedAt: Self.start,
+        )
+        let begun = LiveWorkout(workout: workout, workoutSession: workoutSession)
+            .beginningCount(at: Self.start)
+        let live = LiveWorkout(workout: workout, workoutSession: begun)
+        let count = try #require(live.setCount)
+        #expect(Self.standing(.running, live, at: count.startClock - 1) == .countingIn(count))
+        #expect(Self.standing(.running, live, at: count.startClock + 1) == .doing(nil))
+    }
+
     @Test("Ended mid-count or mid-Start in, the set stands as End found it until the list leaves")
     func endedHoldsAsFound() throws {
         let live = try Self.live()
@@ -117,6 +133,8 @@ struct SetStandingTests {
         for (atRest, endedAt, expected) in [
             (WorkoutPhase.running, 15.0, SetStanding.doing(live.timedSet)),
             (.countingIn, 5, .countingIn(count)),
+            // Up in the phase with the count's start still ahead, as before an edit's settle.
+            (.running, 5, .countingIn(count)),
         ] {
             var phase = atRest
             let ended = phase.end(live.workoutSession, at: Self.at(endedAt))

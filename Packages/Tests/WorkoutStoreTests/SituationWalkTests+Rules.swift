@@ -143,15 +143,26 @@ extension SituationWalkTests.Walk {
 
     /// Whether a screen just opened draws its set where `situation` says: in "Start in" on the
     /// stored count, or up with the timed set's count, exactly there; never counting in a rest
-    /// or ahead of a count due. Opened at rest with a count due and none stored, or on the set
-    /// after a rest the screen draws none for, the set reads as up with no count, as it does
-    /// today, until the screen's arrival begins one.
-    static func stands(_ standing: SetStanding?, in situation: WorkoutSituation) -> Bool {
+    /// or ahead of a count due. Opened on `phase` in a rest or with a count due and none stored,
+    /// one answer each: on its rest, nothing of the set while the rest's keys show and "Start
+    /// in" held full once it is skipped; at rest on the set, a reps set up with no count, and a
+    /// timed one nowhere yet, so the key takes a log, until the screen's arrival begins a count.
+    static func stands(
+        _ standing: SetStanding?,
+        in situation: WorkoutSituation,
+        opened phase: WorkoutPhase,
+        on live: LiveWorkout,
+    ) -> Bool {
         switch situation {
-        case let .countingIn(count): standing == .countingIn(count)
-        case let .doing(_, timed): standing == .doing(timed)
-        case .resting, .comingUp: [nil, .comingUp, .doing(nil)].contains(standing)
-        case .notStarted, .allLogged, .nothingToDo: true
+        case let .countingIn(count): return standing == .countingIn(count)
+        case let .doing(_, timed): return standing == .doing(timed)
+        case .resting, .comingUp:
+            if phase.resting != nil {
+                let isSkipped = live.workoutSession.sets.last?.restSkippedAt != nil
+                return standing == (isSkipped ? .comingUp : nil)
+            }
+            return standing == (live.isOnTimedSet ? nil : .doing(nil))
+        case .notStarted, .allLogged, .nothingToDo: return true
         }
     }
 
