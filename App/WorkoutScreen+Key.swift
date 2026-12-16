@@ -203,14 +203,15 @@ extension WorkoutScreen {
     /// so the key doesn't change under a thumb about to tap it; once the finger lifts, it follows
     /// the row as the list coasts, swapping as the row crosses the line rather than once the list
     /// stops (about 0.95 s after a flick, with the swap's 0.45 s after that, the key lagged the
-    /// list). Not while moving
-    /// on, whose row passes through the edge, nor before a relaunch has opened on the current
-    /// exercise. Nor while the list rubber-bands past its top: a flick back to the top pulled
-    /// the current exercise mostly below the screen for a moment, and the key went from back
-    /// up, to Log set, to back down, to Log set within 0.2 s. Past the end, the rows only go
-    /// further the way they were going.
+    /// list). Not while moving on, whose row passes through the edge, nor before a relaunch has
+    /// opened on the current exercise and the list has reported landing there. Nor while the
+    /// list rubber-bands past its top: a flick back to the top pulled the current exercise mostly
+    /// below the screen for a moment, and the key went from back up, to Log set, to back down, to
+    /// Log set within 0.2 s. Past the end, the rows only go further the way they were going.
     func settleWayBack() {
-        guard !isMovingOn, !opensOnCurrent, !scrollBeat.isFingerOn, !scrollBeat.isPastTop else {
+        guard !isMovingOn, !opensOnCurrent, !scrollBeat.isJumping, !scrollBeat.isFingerOn,
+              !scrollBeat.isPastTop
+        else {
             return
         }
         let way: WorkoutKey.WayBack? = if let place = currentPlace, place.isScrolledAway,
