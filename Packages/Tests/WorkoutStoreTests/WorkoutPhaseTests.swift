@@ -241,4 +241,33 @@ struct WorkoutPhaseTests {
             }
         }
     }
+
+    @Test("At rest, the phase holds only Start in, which takes no log and ends once into up")
+    func countingInIsTheOneBeat() {
+        let count = SetCount(set: Self.next, startClock: 5)
+        let timed = TimedSet(set: Self.next, startClock: 5, length: 30, added: 0)
+        for (situation, expected) in [
+            (WorkoutSituation.countingIn(count), WorkoutPhase.countingIn),
+            (.doing(Self.next, timed), .running),
+            (.doing(Self.next, nil), .running),
+        ] {
+            var phase = Self.logging(Self.down, moves: false)
+            phase = Self.after([.show], from: phase)
+            phase.settle(in: situation)
+            #expect(phase == expected, "\(situation)")
+            #expect(phase.isAtRest)
+            #expect(phase.takesLog == (expected == .running), "\(situation)")
+        }
+        var phase = WorkoutPhase.countingIn
+        let started = phase.startCount()
+        #expect(started)
+        #expect(phase == .running)
+        let again = phase.startCount()
+        #expect(!again, "Once")
+        for other in Self.everyPhase {
+            var unchanged = other
+            let changed = unchanged.startCount()
+            #expect(!changed, "\(other)")
+        }
+    }
 }

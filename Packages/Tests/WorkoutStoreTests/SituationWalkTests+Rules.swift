@@ -141,6 +141,20 @@ extension SituationWalkTests.Walk {
         }
     }
 
+    /// Whether a screen just opened draws its set where `situation` says: in "Start in" on the
+    /// stored count, or up with the timed set's count, exactly there; never counting in a rest
+    /// or ahead of a count due. Opened at rest with a count due and none stored, or on the set
+    /// after a rest the screen draws none for, the set reads as up with no count, as it does
+    /// today, until the screen's arrival begins one.
+    static func stands(_ standing: SetStanding?, in situation: WorkoutSituation) -> Bool {
+        switch situation {
+        case let .countingIn(count): standing == .countingIn(count)
+        case let .doing(_, timed): standing == .doing(timed)
+        case .resting, .comingUp: [nil, .comingUp, .doing(nil)].contains(standing)
+        case .notStarted, .allLogged, .nothingToDo: true
+        }
+    }
+
     /// Whether the same event again at the same moment changes nothing more: all but the
     /// extends, which add, and those that end the workout or change its plan. A landing on a
     /// workout holding a count for a set no longer current, as after its rows were all

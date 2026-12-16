@@ -299,6 +299,10 @@ extension SituationWalkTests {
             if !Self.opens(opened, on: shown == nil ? .notStarted : situation) {
                 fail("a screen opens on \(opened)")
             }
+            let standing = shown.flatMap { opened.standing(shown: $0, stored: $0, at: now) }
+            if shown != nil, !Self.stands(standing, in: situation) {
+                fail("a screen opens on \(opened) with its set \(String(describing: standing))")
+            }
             // 4. and 5. Time settled; an event again at the same moment changes nothing more.
             if case let .doing(_, timed?) = situation, event == .timePassed,
                timed.isOver(atClock: after.workoutSession.clock(at: now))
