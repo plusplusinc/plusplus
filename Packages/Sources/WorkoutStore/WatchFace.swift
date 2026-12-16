@@ -173,7 +173,8 @@ extension LiveWorkout {
             let key = WatchFace.Key.logEarly(fill: Self.share(run: length - left, of: length))
             return setFace(set, locale: locale, middle: middle, key: key).counting(left)
         case let .doing(set, nil):
-            let figures = row(of: set)?.shownFigures(side: set.side, locale: locale) ?? []
+            let figures = row(of: set)?.at(numbers(of: set))
+                .shownFigures(side: set.side, locale: locale) ?? []
             let key = logText.map { WatchFace.Key.log($0) }
             return setFace(set, locale: locale, middle: .figures(figures), key: key)
         case let .resting(rest):

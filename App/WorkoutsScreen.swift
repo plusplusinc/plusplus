@@ -320,8 +320,9 @@ extension WorkoutsScreen {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(namer.listedName(of: workout))
-        .accessibilityValue([line?.spoken, summary?.spoken].compactMap(\.self)
-            .joined(separator: ", "))
+        .accessibilityValue(
+            [line?.spoken, summary?.spoken].compactMap(\.self).joined(separator: ", "),
+        )
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("workouts.row")
         // The system draws a swiped action inset from its row's end, so the row it swipes

@@ -20,16 +20,18 @@ struct ValueRulerTextSizeTests {
 
     @Test("A ruler keeps its value under its line through every text size, up and down")
     func keepsItsValueAsTheTextSizeChanges() throws {
-        let host = UIHostingController(rootView: ValueRuler(
-            value: Self.value,
-            range: Self.range,
-            tick: 5,
-            medium: 15,
-            major: 30,
-            spacing: Self.spacing,
-            onChange: { _ in },
+        let host = UIHostingController(
+            rootView: ValueRuler(
+                value: Self.value,
+                range: Self.range,
+                tick: 5,
+                medium: 15,
+                major: 30,
+                spacing: Self.spacing,
+                onChange: { _ in },
+            )
+            .frame(width: Self.width),
         )
-        .frame(width: Self.width))
         host.safeAreaRegions = []
         let window = UIWindow.sceneless(hosting: host, at: .large)
         window.settle()

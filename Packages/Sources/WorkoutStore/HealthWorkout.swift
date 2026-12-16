@@ -33,9 +33,11 @@ public enum HealthActivity: String, Equatable, Sendable {
     /// was done, not the workout's plan.
     public init(logged sets: [LoggedSet], in list: ExerciseList) {
         var rows: Set<WorkoutExercise.ID> = []
-        self.init(exercises: sets
-            .filter { rows.insert($0.row).inserted }
-            .compactMap { list.exercise(id: $0.exerciseID) })
+        self.init(
+            exercises: sets
+                .filter { rows.insert($0.row).inserted }
+                .compactMap { list.exercise(id: $0.exerciseID) },
+        )
     }
 }
 

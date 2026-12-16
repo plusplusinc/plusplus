@@ -25,6 +25,10 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     public var sets: [LoggedSet]
     /// The timed set whose turn has come, until it is logged; nil for none.
     public var count: SetCount?
+    /// The numbers the set whose turn it is will be logged at, where changed from its plan,
+    /// until it is logged (`LiveWorkout.numbers(of:)`); nil for none. Stored since V21, and sent
+    /// on the link.
+    public var ownNumbers: SetOwnNumbers?
     /// Its type in Apple Health, worked out at Finish from what was done then; nil while in
     /// progress, and for a workout finished before the store kept it (V14).
     public var healthActivity: HealthActivity?
@@ -43,9 +47,11 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
         endedAt: Date? = nil,
         sets: [LoggedSet] = [],
         count: SetCount? = nil,
+        ownNumbers: SetOwnNumbers? = nil,
         healthActivity: HealthActivity? = nil,
     ) {
         self.count = count
+        self.ownNumbers = ownNumbers
         self.id = id
         self.workoutID = workoutID
         self.workoutName = workoutName
@@ -198,6 +204,9 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
             loggedAt: now,
         ))
         logged.sets[logged.sets.count - 1].clockWhenLogged = logged.tick(before: now)
+        if logged.ownNumbers?.set == planned {
+            logged.ownNumbers = nil
+        }
         return logged
     }
 
@@ -227,6 +236,7 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
         var finished = resuming(at: now)
         finished.endedAt = now
         finished.count = nil
+        finished.ownNumbers = nil
         return finished
     }
 }

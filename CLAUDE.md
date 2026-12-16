@@ -126,7 +126,7 @@ The scripts are the single source of truth; the `/build`, `/test`, `/lint`, `/ru
 `/onward`, `/pr`, and `/retro` skills wrap them, and Xcode Cloud runs the same lint script.
 
 ```sh
-scripts/test.sh              # package and script tests on macOS, no simulator
+scripts/test.sh              # package and script tests on macOS, in seconds
 scripts/build.sh             # app for the simulator, compact diagnostics
 scripts/test.sh sim          # everything on the simulator, including snapshots
 scripts/run.sh [name]        # build, install, launch, screenshot to .build/screenshots/

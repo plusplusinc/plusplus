@@ -79,8 +79,10 @@ extension WorkoutExercise {
     /// The figures in words, for VoiceOver: "10 reps per side, 50 pounds"; with a `side`,
     /// "10 reps, 50 pounds".
     public func spokenFigures(side: Side? = nil, locale: Locale = .current) -> String {
-        var parts = [side == nil ? spokenValue(of: .target, locale: locale)
-            : plan.target.spokenText(locale: locale)]
+        var parts = [
+            side == nil ? spokenValue(of: .target, locale: locale)
+                : plan.target.spokenText(locale: locale),
+        ]
         if shownWeight != nil {
             parts.append(spokenValue(of: .weight, locale: locale))
         }

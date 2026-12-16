@@ -86,7 +86,8 @@ struct CaptionLine: Layout {
     }
 }
 
-/// The current exercise's caption line as `RowLabel` draws it: "Set 1 of 3" (`ProgressLine`), and
+/// The current exercise's caption line as `RowLabel` draws it at the accessibility sizes and for
+/// a set done a side at a time: "Set 1 of 3" (`ProgressLine`), and
 /// at its end "then rest 1:00" (`CaptionEndWords`), fitted by the lead without "done". While a
 /// list crossfades by identity, the caption as the screen has it now (`CaptionInPlace`) in place
 /// of its own.
@@ -113,7 +114,8 @@ struct FocusCaption: View {
 /// The current exercise's caption line as the screen has it now, which a list crossfading by
 /// identity draws in its copy going out too (`FocusCaption`): with Reduce Motion, a rest's start
 /// and end crossfade the whole list, and the line changes in place in it, rather than the old
-/// words, "· Left", fading out over the new, "done". Only the line: the rest of the copy going
+/// words, "· Left", fading out over the new, "done"; at the default sizes, the labels under the
+/// bars, their numbers and colors changing in place. Only the line: the rest of the copy going
 /// out, VoiceOver's label included, keeps what it had as it fades.
 public struct CaptionInPlace: Equatable {
     var focus: RowFocus

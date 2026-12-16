@@ -342,7 +342,9 @@ extension LiveWorkout {
         let total = item?.plan.sets ?? 0
         return WorkoutActivityState(
             line: item?.exercise.name ?? "",
-            figures: item.map { activityFigures(of: $0, side: set.side, locale: locale) } ?? [],
+            figures: item.map {
+                activityFigures(of: $0.at(numbers(of: set)), side: set.side, locale: locale)
+            } ?? [],
             bars: bars(of: set.row, upTo: set),
             place: total > 1 ? .init(
                 word: WorkoutExercise.progressWord(inSuperset: workout.isInSuperset(set.row)),
