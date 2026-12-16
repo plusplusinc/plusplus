@@ -210,10 +210,16 @@ extension WorkoutScreen {
     }
 
     /// Where the current set's count stands as drawn: the phase's at rest on it, End's as it
-    /// found it, and out of a rest, the stored count's, which the rest's end began.
+    /// found it, and out of a rest, the stored count's, which the rest's end began. A count
+    /// stored in its "Start in" is drawn in it, whatever the phase says: an edit begins the
+    /// set's new count as it is stored, and the phase settles on it only at the screen's write
+    /// (`settlingCount(after:)`), after Customize has read the saved workouts back, or in the
+    /// write's own animation; drawn as counting meanwhile, it showed its full time plus its
+    /// "Start in" for a moment.
     private func drawnStage(in shown: LiveWorkout) -> CountStage? {
-        phase.drawnCount
-            ?? (phase.isLeavingRest ? shown.countStage(at: .now) ?? .counting : nil)
+        let stored = shown.countStage(at: .now)
+        let drawn = phase.drawnCount ?? (phase.isLeavingRest ? stored ?? .counting : nil)
+        return drawn == .counting && stored == .startIn ? .startIn : drawn
     }
 
     /// A reps set's "Start in" in the figures' slot, as a timed set's: running at rest on it or

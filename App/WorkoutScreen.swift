@@ -348,7 +348,7 @@ struct WorkoutScreen: View {
         } floating: {
             addButton
         }
-        .onAppear { session.playOutside(as: screenID) { perform(outside: $0, at: $1) } }
+        .onAppear { playOutside() }
         .onDisappear {
             session.stopPlayingOutside(as: screenID)
             stopSequence()

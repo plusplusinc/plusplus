@@ -21,9 +21,14 @@ extension AppSession {
         onWorkoutChange.append { _ in follower() }
     }
 
-    /// A workout screen, `owner`, plays the Watch's actions from now on.
-    public func playOutside(as owner: UUID, _ play: @escaping (WorkoutAction, Date) -> Void) {
-        outsidePlayer = (owner, play)
+    /// A workout screen, `owner`, plays the Watch's actions from now on, and says whether it is
+    /// on its way to a set (`isOnTheWay`), read as each edit is stored.
+    public func playOutside(
+        as owner: UUID,
+        isOnTheWay: @escaping () -> Bool = { false },
+        _ play: @escaping (WorkoutAction, Date) -> Void,
+    ) {
+        outsidePlayer = OutsidePlayer(owner: owner, play: play, isOnTheWay: isOnTheWay)
     }
 
     /// `owner` stops playing them; unchanged if another screen took over since, as a screen
@@ -33,4 +38,11 @@ extension AppSession {
             outsidePlayer = nil
         }
     }
+}
+
+/// The workout screen showing, as `AppSession.playOutside(as:isOnTheWay:_:)` registered it.
+struct OutsidePlayer {
+    let owner: UUID
+    let play: (WorkoutAction, Date) -> Void
+    let isOnTheWay: () -> Bool
 }

@@ -63,8 +63,10 @@ public final class AppSession {
     /// Called after every change to the workout or its session, at the write, with the session's
     /// write: how the Watch (`PhoneLink`) and the Live Activity (`followWorkout(_:)`) hear of it.
     @ObservationIgnored var onWorkoutChange: [(WorkoutSessionWrite?) -> Void] = []
-    /// The workout screen playing the Watch's actions as taps (`playOutside(as:_:)`).
-    @ObservationIgnored var outsidePlayer: (owner: UUID, play: (WorkoutAction, Date) -> Void)?
+    /// The workout screen showing (`playOutside(as:isOnTheWay:_:)`): it plays the Watch's
+    /// actions as taps, and says whether it is on its way to a set, an edit meanwhile leaving
+    /// the count to its landing (`WorkoutEvent.edited`).
+    @ObservationIgnored var outsidePlayer: OutsidePlayer?
 
     /// The week planned on Week (`AppSession+Week.swift`), and its saves, each after the last.
     public internal(set) var weekPlan = WeekPlan()
@@ -130,10 +132,15 @@ public final class AppSession {
         saved.withOpen(current)
     }
 
-    /// Saves a change to the open workout, dropping a count whose set's measure it flips and
-    /// beginning the count due after it (`WorkoutEvent.edited`).
+    /// Saves a change to the open workout, dropping a count whose set's measure it flips and,
+    /// with the workout screen at rest, beginning the count due after it (`WorkoutEvent.edited`).
     public func save(_ workout: Workout) {
-        send(.edited(workout))
+        send(.edited(workout, isOnTheWay: isScreenOnTheWay))
+    }
+
+    /// Whether the workout screen showing is on its way to a set, now.
+    var isScreenOnTheWay: Bool {
+        outsidePlayer?.isOnTheWay() == true
     }
 
     /// Opens the drawer, unless one in progress keeps it shut or a row's sheet has been asked for.
@@ -373,10 +380,11 @@ extension AppSession {
             exercises = listing(exercises)
             // Gone only if it was left with nothing: it reads as that, under its id. An edit
             // like any other, so a count whose set's measure it flips goes, and the one due
-            // after it begins.
+            // after it begins, unless the screen is on its way to a set, as the edit is stored.
             try await send(.edited(
                 store.workout(current.id, weightUnit: weightUnit)
                     ?? Workout(id: current.id, name: current.name),
+                isOnTheWay: isScreenOnTheWay,
             ))
         } catch {
             Logger.session.error("The exercise change didn't save: \(error)")

@@ -203,6 +203,64 @@ struct WorkoutEventTests {
         #expect(offCount.set.side == nil)
         #expect(off.workoutSession.sets.isEmpty)
     }
+}
+
+extension WorkoutEventTests {
+    @Test("""
+    An edit on the screen's way to a set, as out of a rest, leaves the count it makes due to \
+    the landing, a full "Start in" from there
+    """)
+    func editOnTheWayLeavesCountToLanding() throws {
+        var plank = try WorkoutExercise.builtIn("Plank") { $0.sets = 1 }
+        plank.plan.target = .time(seconds: 20)
+        plank.setRest(10)
+        var side = try WorkoutExercise.builtIn("Plank") { $0.sets = 1 }
+        side.plan.target = .time(seconds: 20)
+        let landed = try #require(Self.started(Workout(exercises: [plank, side]))
+            .handling(.startLanded, at: Self.start))
+        let first = try #require(landed.timedSet)
+        // The plank runs out, its rest ends, and the rest's end begins the next count.
+        let ranOut = try #require(landed.handling(
+            .timePassed,
+            at: landed.workoutSession.date(ofClock: first.endClock),
+        ))
+        let rest = try #require(ranOut.rest())
+        let leave = ranOut.workoutSession.date(ofClock: rest.leaveClock)
+        let moving = try #require(ranOut.handling(.arrived, at: leave))
+        #expect(moving.setCount != nil)
+
+        // Per side switched on as the list moves, half a second out of the rest.
+        var settings = side.exercise.settings
+        settings.isPerSide = true
+        var perSide = moving.workout
+        perSide.exercises[1] = WorkoutExercise(
+            id: side.id,
+            exercise: Exercise(
+                builtIn: side.exercise,
+                customized: Customization(of: side.exercise, to: settings),
+            ),
+            plan: side.plan,
+        )
+        let edit = leave.addingTimeInterval(0.5)
+        let onTheWay = try #require(moving.handling(
+            .edited(perSide, isOnTheWay: true),
+            at: edit,
+        ))
+        #expect(onTheWay.setCount == nil)
+        let landing = leave.addingTimeInterval(1.5)
+        let arrived = try #require(onTheWay.handling(.arrived, at: landing))
+        let fromLanding = try #require(arrived.setCount)
+        #expect(fromLanding.set.side != nil)
+        let startIn = Double(arrived.workout.startIn(before: fromLanding.set))
+        #expect(startIn > 0)
+        #expect(fromLanding.startClock >= arrived.workoutSession.clock(at: landing) + startIn)
+
+        // At rest, the edit begins it itself, and the landing it never has keeps nothing back.
+        let atRest = try #require(moving.handling(.edited(perSide), at: edit))
+        let fromEdit = try #require(atRest.setCount)
+        #expect(fromEdit.set == fromLanding.set)
+        #expect(fromEdit.startClock < fromLanding.startClock)
+    }
 
     @Test("""
     A device catching up changes nothing in "Start in", mid-count, in a rest still running, or \
