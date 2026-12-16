@@ -145,7 +145,7 @@ project board.
   A change's shape is yours to read before it merges: the types, stored fields, and `@State`
   it adds. State added beside a model that could hold it goes back to the builder.
 - **After each agent hands back**, add its line to the PR's agent record with
-  `scripts/agent-record.py line` and
+  `scripts/agent-record.py line --transcript <its transcript>` and
   `post` (`docs/agent-tooling.md`, "Agent records"); lines from before the PR exists go with
   the first post.
 - **While one runs**, it says nothing until it ends, so every 15 minutes read where it
