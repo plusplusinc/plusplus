@@ -144,11 +144,13 @@ enum TimeText {
         locale: Locale,
     ) -> String {
         Duration.seconds(seconds)
-            .formatted(.units(
-                allowed: [.minutes, .seconds],
-                width: width,
-                zeroValueUnits: zeroValueUnits,
-            ).locale(locale))
+            .formatted(
+                .units(
+                    allowed: [.minutes, .seconds],
+                    width: width,
+                    zeroValueUnits: zeroValueUnits,
+                ).locale(locale),
+            )
             .replacing(" ", with: noBreakSpace)
     }
 

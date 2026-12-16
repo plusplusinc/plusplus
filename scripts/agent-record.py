@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
 """Each PR's record of its agents, and the tally of those records across merged PRs.
 
-    scripts/agent-record.py line <role> '<usage line>' [--model M] [--round N] [--after TOKENS] [--note TEXT]
+    scripts/agent-record.py line <role> '<usage line>' [--transcript PATH | --model M] [--round N] [--after TOKENS] [--note TEXT]
     scripts/agent-record.py post <pr> '<line>'...
     scripts/agent-record.py tally <since YYYY-MM-DD>
 
 `line` prints one record line for one agent run, from the usage line of its task notification
 (`<usage><subagent_tokens>…</subagent_tokens><tool_uses>…</tool_uses><duration_ms>…</duration_ms></usage>`;
-the whole notification works too, and so do a foreground agent's `subagent_tokens: N` lines): `- <role>, <model>, round <n>: <tokens> tokens, <tool uses>
-tool uses, <minutes> min[; <note>]`. The role is a row of docs/agent-tooling.md's "Models by task"
-(a one-off by its agent's name: lookup, repro, edit, reviewer), and the model is that row's: a
---model that differs is refused unless --note says why the run fell to it (a usage limit, say), and
-is then the model stored. Only a row with no single model (the lead) and a plain
-`general-purpose` agent, which has no row, take --model, the model the run was on (for
-general-purpose, the default it fell to). A model is stored as its full id, an alias turned into the
-id the table pins for its family, so the tally groups the two together. Round 1 is the build, and
+the whole notification works too, and so do a foreground agent's `subagent_tokens: N` lines): `- <role>, <model>[ (table
+<table's model>)], round <n>: <tokens> tokens, <tool uses> tool uses, <minutes> min[; <note>]`. The role is a row of
+docs/agent-tooling.md's "Models by task" (a one-off by its agent's name: lookup, repro, edit, reviewer). The model is
+the one that served the run: --transcript reads it from the agent's transcript
+(`~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl`, the `model` its assistant entries name; two fail, asking for --model and --note),
+or --model passes it. When it differs from the row's, the line names the row's too, `(table <model>)`, and the tally
+counts the mismatch; given neither, a row's model is taken as served. A row with no single model (the lead) and a
+plain `general-purpose` agent, which has no row, need one of the two. A model is stored as its full id, an alias
+turned into the id the table pins for its family, so the tally groups the two together. Round 1 is the build, and
 each fix round after a verifier is the next. A resumed agent's notification counts its earlier runs'
 tokens but only this run's tool uses and time (measured 2026-11-11: a builder reported 205129
 tokens, 126 tool uses, 1244020 ms, then, resumed, 235600 tokens, 33 tool uses, 236542 ms), so
@@ -30,10 +31,11 @@ what to post, since a verifier that ran before the PR existed, or stopped early,
 states, in one GraphQL request per 100 PRs (about 2 of the 5,000 points an hour each), and then,
 for the commits of recorded PRs whose checks read failed, their checks, in one more request per
 100 commits (about 1 point): a check cancelled by the next push is no failure. The run prints what
-it cost. It counts only comments by the repo's owner, members, or collaborators. Per role and model
-it prints runs, tokens and minutes per PR, and, for the builder, fix rounds and failed pushes per
+it cost. It counts only comments by the repo's owner, members, or collaborators. Per role and the
+model that served it, it prints runs, tokens and minutes per PR, and, for the builder, fix rounds and failed pushes per
 PR, and for the verifier, per PR, the problems it caught that the builder missed (its record's
-`new` lines but `test`) and the tests it added (`test, new`). A PR with no agent record is named
+`new` lines but `test`) and the tests it added (`test, new`), and then the runs a model other than
+the table's served, by role and model, with their PRs. A PR with no agent record is named
 as having none, never counted as zeros. It needs `gh`. At night, `scripts/nightly-tooling.py tally`
 calls the same fetch and tally and writes them to the night's folder for the retro and the setup
 review.
@@ -47,7 +49,7 @@ import re
 import subprocess
 import sys
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -58,7 +60,7 @@ TRUSTED = {"OWNER", "MEMBER", "COLLABORATOR"}
 ROLLUP_FAILED = {"FAILURE", "ERROR"}
 RUN_FAILED = {"FAILURE", "TIMED_OUT", "STARTUP_FAILURE"}  # a check run's conclusion; CANCELLED is none
 GH_LIMIT = 120  # seconds one GraphQL request may take, so a hung gh never holds the night's tally
-LINE = re.compile(r"^- (?P<role>[\w -]+?), (?P<model>[\w.\[\]-]+), round (?P<round>\d+): (?P<tokens>\d+) tokens, "
+LINE = re.compile(r"^- (?P<role>[\w -]+?), (?P<model>[\w.\[\]-]+)( \(table (?P<table>[\w.\[\]-]+)\))?, round (?P<round>\d+): (?P<tokens>\d+) tokens, "
                   r"(?P<tools>\d+) tool uses, (?P<minutes>\d+(\.\d)?) min(; (?P<note>.+))?$")
 FINDING = re.compile(r"^- (?P<kind>\w+), new:")
 QUERY = """query($q: String!, $after: String) {
@@ -93,47 +95,69 @@ def usage(text):
 
 
 def canonical(model, rows, tool):
-    """A model's full id: an alias becomes the id the table pins for its family, if it pins one."""
+    """A model's full id: an alias becomes the id the table pins for its family, if it pins one, and a
+    dated id (`claude-opus-5-5-20261001`) loses its date, so both group with the table's."""
     family = tool.family(model)
     if family is None:
         raise ValueError(f"\"{model}\" is not a Claude model: pass an id like claude-opus-5-5, or an alias "
                          f"({', '.join(sorted(tool.ALIASES))})")
     if model not in tool.ALIASES:
-        return model
+        return re.sub(r"-\d{8}$", "", model)
     pinned = sorted({row["Model"] for row in rows.values()
                      if row["Model"] not in tool.ALIASES and tool.family(row["Model"]) == family})
     return pinned[0] if len(pinned) == 1 else model
 
 
-def line(role, text, model=None, round=1, after=0, note=None, root=ROOT):
+def served(path, rows, tool):
+    """The model that served a subagent, from its transcript's assistant entries. One that fell to
+    another model partway names both, so the lead passes --model and --note instead."""
+    counts = Counter()
+    try:
+        with open(path, errors="replace") as transcript:
+            for text in transcript:
+                if '"model"' not in text:  # most entries are the agent's tool results
+                    continue
+                try:
+                    entry = json.loads(text)
+                except ValueError:
+                    continue
+                message = entry.get("message") if isinstance(entry, dict) and entry.get("type") == "assistant" else None
+                model = message.get("model") if isinstance(message, dict) else None
+                if isinstance(model, str) and tool.family(model):  # not `<synthetic>`, Claude Code's own
+                    counts[canonical(model, rows, tool)] += 1
+    except OSError as error:
+        raise ValueError(f"can't read the transcript {path}: {error.strerror}") from None
+    if not counts:
+        raise ValueError(f"no assistant entry in {path} names a model: pass the agent's transcript, "
+                         "~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl, or --model")
+    if len(counts) > 1:
+        raise ValueError(f"{path} was served by more than one model "
+                         f"({', '.join(f'{m}: {n} entries' for m, n in counts.most_common())}): pass --model, "
+                         "the one that served most of it, and --note naming the other")
+    return next(iter(counts))
+
+
+def line(role, text, model=None, round=1, after=0, note=None, transcript=None, root=ROOT):
     tool = models()
     rows = {row["Role"]: row for row in tool.table((Path(root) / tool.TABLE).read_text())}
-    if role == GENERAL:
-        if not model:
-            raise ValueError(f"a {GENERAL} agent has no row: pass --model, the default it fell to")
-        model = canonical(model, rows, tool)
-    elif role not in rows:
+    if role != GENERAL and role not in rows:
         raise ValueError(f"no role \"{role}\" in {tool.TABLE}'s \"{tool.SECTION}\" table: pass one of "
-                         f"{', '.join(rows)}, or {GENERAL} with --model")
-    elif tool.family(rows[role]["Model"]) is None:
-        if not model:
-            raise ValueError(f"the table gives {role} no single model (\"{rows[role]['Model']}\"): pass --model, "
-                             "the one it ran on")
-        model = canonical(model, rows, tool)
-    else:
-        table = canonical(rows[role]["Model"], rows, tool)
-        ran = canonical(model, rows, tool) if model else table
-        if ran != table and not (note or "").strip():
-            raise ValueError(f"{role} runs on {table}, which the table sets: for a run that fell to {ran}, "
-                             f"add --note saying why (a usage limit, say); to move the role, change the table's row")
-        model = ran
+                         f"{', '.join(rows)}, or {GENERAL} with --transcript or --model")
+    if transcript and model:
+        raise ValueError("pass --transcript or --model, not both")
     tokens, tools, ms = usage(text)
     if after > tokens:
         raise ValueError(f"--after {after} is more than the run's {tokens} tokens")
     if round < 1:
         raise ValueError("--round starts at 1, the build")
-    note = f"; {' '.join(note.split())}" if note else ""
-    return f"- {role}, {model}, round {round}: {tokens - after} tokens, {tools} tool uses, {ms / 60000:.1f} min{note}"
+    # A row with one model is taken as served when neither is given; the lead's row and general-purpose name none.
+    table = canonical(rows[role]["Model"], rows, tool) if role in rows and tool.family(rows[role]["Model"]) else None
+    model = served(transcript, rows, tool) if transcript else canonical(model, rows, tool) if model else table
+    if not model:
+        raise ValueError(f"{role} has no single model in the table: pass --transcript or --model, the model it ran on")
+    note = " ".join((note or "").split())
+    return (f"- {role}, {model}{f' (table {table})' if table and table != model else ''}, round {round}: "
+            f"{tokens - after} tokens, {tools} tool uses, {ms / 60000:.1f} min{f'; {note}' if note else ''}")
 
 
 def post(pr, lines):
@@ -248,6 +272,7 @@ def tally(prs, since):
     """The tally's text, from the PRs merged since the date."""
     recorded, missing, verified_only = [], [], []
     rows = defaultdict(lambda: {"runs": 0, "prs": [], "tokens": 0, "minutes": 0.0})
+    mismatched = defaultdict(list)  # (role, served, table): the PR of each such run
     for pr in sorted(prs, key=lambda p: p["number"]):
         runs, found, fails = records(pr)
         if not runs:
@@ -263,6 +288,8 @@ def tally(prs, since):
             row["runs"] += 1
             row["tokens"] += int(r["tokens"])
             row["minutes"] += float(r["minutes"])
+            if r["table"]:
+                mismatched[(r["role"], r["model"], r["table"])].append(pr["number"])
             if (pr["number"], rounds, fails, found) not in row["prs"]:
                 row["prs"].append((pr["number"], rounds, fails, found))
     out = [f"Agent records, PRs merged since {since}: {len(prs)} merged, {len(recorded)} with an agent record"
@@ -289,6 +316,10 @@ def tally(prs, since):
                        f"tests added {sum(f[1] for f in found) / len(found):.1f}") if found else "no verifier record to count"
         out.append(f"{role:<16} {model:<18} {row['runs']:>4} {n:>3} {row['tokens'] // n:>10} "
                    f"{row['minutes'] / n:>7.1f}  {quality}".rstrip())
+    if mismatched:
+        out += ["", f"Served by a model other than the table's: {sum(map(len, mismatched.values()))} runs."]
+        out += [f"{role} on {model}, table {table}: {len(runs)} runs ({numbers(sorted(set(runs)))})"
+                for (role, model, table), runs in sorted(mismatched.items())]
     out += ["", "Per PR:"]
     for number, runs, found, fails, rounds in recorded:
         parts = [f"#{number}: {len(runs)} runs, {sum(int(r['tokens']) for r in runs)} tokens, "
@@ -309,12 +340,14 @@ def main(argv):
     parser.add_argument("--round", type=int, default=1)
     parser.add_argument("--after", type=int, default=0)
     parser.add_argument("--note")
+    parser.add_argument("--transcript")
     opts, extra = parser.parse_known_args(argv)
     try:
         if extra:
             raise ValueError(f"unknown option {extra[0]}")
         if opts.command == "line" and len(opts.args) == 2:
-            print(line(*opts.args, model=opts.model, round=opts.round, after=opts.after, note=opts.note))
+            print(line(*opts.args, model=opts.model, round=opts.round, after=opts.after, note=opts.note,
+                       transcript=opts.transcript))
             return 0
         if opts.command == "post" and len(opts.args) >= 2 and opts.args[0].isdigit():
             missing = post(opts.args[0], opts.args[1:])

@@ -40,9 +40,11 @@ extension [Exercise] {
               first.isLetter
         else { return ExerciseSection.otherLetter }
         // One character: ß capitalizes to SS.
-        return String(String(first)
-            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-            .uppercased()
-            .prefix(1))
+        return String(
+            String(first)
+                .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+                .uppercased()
+                .prefix(1),
+        )
     }
 }

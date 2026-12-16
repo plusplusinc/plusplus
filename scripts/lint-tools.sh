@@ -17,7 +17,7 @@ set -euo pipefail
 
 #   <tool> <version> <sha256 of the asset> <release asset URL, {v} for the version>
 TOOLS=(
-    "swiftformat 0.64.7 e82e224325cbd3403fc7b68caf6c917926dc106de3af875fca4b87e3c4634038 https://github.com/nicklockwood/SwiftFormat/releases/download/{v}/swiftformat.zip"
+    "swiftformat 0.64.8 0e72c4bbd35c795723fcb1d9baf672eecac1a9569fed1bd8afc2f79f0c0ce67b https://github.com/nicklockwood/SwiftFormat/releases/download/{v}/swiftformat.zip"
     "swiftlint 0.65.1 c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0 https://github.com/realm/SwiftLint/releases/download/{v}/portable_swiftlint.zip"
 )
 
