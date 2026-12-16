@@ -141,6 +141,37 @@ struct WorkoutEventTests {
     }
 
     @Test("""
+    A set added after the last one logged opens on its "Start in" from the edit, or begins none \
+    while the last set's rest runs
+    """)
+    func addedAfterAllLogged() throws {
+        for rest in [0, 20] {
+            var plank = try WorkoutExercise.builtIn("Plank") { $0.sets = 1 }
+            plank.plan.target = .time(seconds: 20)
+            plank.setRest(rest)
+            let landed = try #require(Self.started(Workout(exercises: [plank]))
+                .handling(.startLanded, at: Self.start))
+            let only = try #require(landed.currentSet)
+            let done = landed.workoutSession.date(ofClock: 5)
+            let logged = try #require(landed.handling(.did(.log(only)), at: done))
+            #expect(logged.situation(at: done) == .allLogged)
+            var more = logged.workout
+            more.exercises[0].plan.sets = 2
+            let added = try #require(logged.handling(.edited(more), at: done))
+            if rest == 0 {
+                let count = try #require(added.setCount)
+                #expect(added.situation(at: done) == .countingIn(count))
+            } else {
+                #expect(added.workoutSession.count == nil)
+                guard case .resting = added.situation(at: done) else {
+                    Issue.record("not resting: \(added.situation(at: done))")
+                    continue
+                }
+            }
+        }
+    }
+
+    @Test("""
     Per side switched on and off mid-count: each edit leaves a count for the set now current \
     and none for a set gone, and logs nothing
     """)
@@ -156,11 +187,7 @@ struct WorkoutEventTests {
         settings.isPerSide = true
         let sided = Exercise(
             builtIn: plank.exercise,
-            customized: Customization(
-                exerciseID: plank.exercise.id,
-                settings: settings,
-                changed: [.perSide],
-            ),
+            customized: Customization(of: plank.exercise, to: settings),
         )
         var perSide = live.workout
         perSide.exercises[0] = WorkoutExercise(id: plank.id, exercise: sided, plan: plank.plan)

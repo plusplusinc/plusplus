@@ -295,34 +295,27 @@ extension WorkoutScreen {
 }
 
 extension WorkoutScreen {
-    /// `write`, a write of the workout on screen, then the count settled where it changed the
-    /// set current, its measure, or the set counted. Settled at the write, never from a reaction
-    /// to it, which SwiftUI can skip for a second change in one frame; and only for those, so a
-    /// name typed as "Start in" ends leaves the count's own start to its watch.
+    /// `write`, a write of the workout on screen, then, at rest, the phase settled on the count
+    /// where the write changed the set current, its measure, or the set counted: the edit's own
+    /// transition dropped the count with the set it was begun for and began the one due
+    /// (`WorkoutEvent.edited`), a set made current, or changed to reps or to a time, opening on
+    /// the "Start in" due before it from the edit, a timed one on "Start in" in any case.
+    /// Settled at the write, never from a reaction to it, which SwiftUI can skip for a second
+    /// change in one frame; and only for those, so a name typed as "Start in" ends leaves the
+    /// count's own start to its watch. A time changed mid-count needs nothing: the count's
+    /// length follows the row, its start kept, and its watch wakes to the new end.
     func settlingCount(after write: () -> Void) {
         let before = countSubject
         write()
-        if countSubject != before {
-            settleCountAfterEdit()
+        guard countSubject != before else { return }
+        withAnimation(SetMotion.restSwap) {
+            phase.settleCount(on: live?.countStage(at: .now))
         }
     }
 
     /// The set current and the set counted, and whether the current one is timed.
     private var countSubject: (sets: [PlannedSet?], isTimed: Bool) {
         ([live?.currentSet, live?.setCount?.set], live?.isOnTimedSet == true)
-    }
-
-    /// An edit at rest that made another set current, or changed the current set's measure:
-    /// the edit's own write dropped the count with the set it was begun for and began the one
-    /// due (`WorkoutEvent.edited`), a set made current, or changed to reps or to a time,
-    /// opening on the "Start in" due before it from the edit, a timed one on "Start in" in any
-    /// case; the phase takes its stage. A time changed mid-count needs nothing here: the count's
-    /// length follows the row, its start kept, and its watch wakes to the new end.
-    private func settleCountAfterEdit() {
-        guard phase.isAtRest else { return }
-        withAnimation(SetMotion.restSwap) {
-            phase.settleCount(on: live?.countStage(at: .now))
-        }
     }
 }
 

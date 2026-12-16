@@ -30,9 +30,8 @@ import Foundation
 ///   numbers. `edited` drops a count whose set's measure flipped; from `countingIn`, `doing`,
 ///   `allLogged`, or `nothingToDo` it then begins the count due (`beginningCount(at:)`), so a
 ///   set it leaves coming up leads to `countingIn` or `doing`; from `comingUp` or `resting`,
-///   the screen's arrival or the rest's end begins it. `did(.finish)` and `did(.discard)` lead to
-/// `notStarted`; `start`
-///   changes nothing.
+///   the screen's arrival or the rest's end begins it. `did(.finish)` and `did(.discard)` lead
+///   to `notStarted`; `start` changes nothing.
 ///
 /// No event settles time first, so the phone and the Watch's replay of the same action store
 /// the same thing.
@@ -77,6 +76,12 @@ extension LiveWorkout {
             }
         }
         return handled
+    }
+
+    /// The workout as a device catches up with time at `now`: time passing, then at rest on
+    /// the set, so a timed set run out is logged and the next count begun.
+    public func catchingUp(at now: Date) -> LiveWorkout? {
+        handling(.timePassed, at: now)?.handling(.arrived, at: now)
     }
 
     /// Whether an edit at `now` begins the count due after it: up on a set, or past the last,

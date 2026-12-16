@@ -24,11 +24,7 @@ extension AppSession {
     /// screen opening on it does: the two events' result stored as one change, so nothing that
     /// follows the store (the Watch, the Live Activity) hears the log without the count.
     public func catchUp(at now: Date = .now) {
-        guard let workoutSession,
-              let caught = live?.handling(.timePassed, at: now)?.handling(.arrived, at: now)?
-                  .workoutSession,
-              caught != workoutSession
-        else { return }
-        change(.save(caught))
+        guard let workoutSession, let live else { return }
+        store(live.catchingUp(at: now), over: workoutSession)
     }
 }

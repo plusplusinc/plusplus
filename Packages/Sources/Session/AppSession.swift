@@ -130,7 +130,8 @@ public final class AppSession {
         saved.withOpen(current)
     }
 
-    /// Saves a change to the open workout, dropping a count whose set's measure it flips.
+    /// Saves a change to the open workout, dropping a count whose set's measure it flips and
+    /// beginning the count due after it (`WorkoutEvent.edited`).
     public func save(_ workout: Workout) {
         send(.edited(workout))
     }
@@ -371,7 +372,8 @@ extension AppSession {
             try await change(store)
             exercises = listing(exercises)
             // Gone only if it was left with nothing: it reads as that, under its id. An edit
-            // like any other, so a count whose set's measure it flips goes.
+            // like any other, so a count whose set's measure it flips goes, and the one due
+            // after it begins.
             try await send(.edited(
                 store.workout(current.id, weightUnit: weightUnit)
                     ?? Workout(id: current.id, name: current.name),
