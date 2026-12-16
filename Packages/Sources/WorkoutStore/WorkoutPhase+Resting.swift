@@ -180,6 +180,7 @@ extension WorkoutPhase {
         switch self {
         case let .movingOn(move) where !move.hasRolled && !move.isFromRest: move.set
         case let .closing(set, _), let .fadingOn(set, _, false): set
+        case let .marking(marking): marking.set
         default: nil
         }
     }

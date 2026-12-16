@@ -68,8 +68,8 @@ public struct SetBars: View {
 
 /// The current exercise's sets as a bar of segments across its text column, one per set, of
 /// equal widths, `gap` apart: the sets done `done` purple, the set it is on green, as its node
-/// is, while `isOnSet`, and the sets to come the quiet track gray a rest's bar runs on
-/// (`borderStrong`). Resting between sets, no segment is green: the set just done has turned
+/// is, while `isOnSet`, and the sets to come the rail's gray, as the numbers under them are
+/// (`rail`). Resting between sets, no segment is green: the set just done has turned
 /// purple and the next is still to come. One view per segment, so a segment changing color
 /// changes its fill in place, on the change's animation. With many sets the segments narrow,
 /// the gaps kept.
@@ -116,7 +116,7 @@ struct SetSegments: View {
             return .done
         }
         let isCurrent = index == progress.done && side == progress.sidesDone ?? 0
-        return isOnSet && isCurrent ? .accent : .borderStrong
+        return isOnSet && isCurrent ? .accent : .rail
     }
 }
 

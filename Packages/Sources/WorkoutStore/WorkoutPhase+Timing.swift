@@ -69,6 +69,7 @@ extension WorkoutPhase {
     public var loggedAndDrawn: PlannedSet? {
         switch self {
         case let .held(set), let .closing(set, _), let .fadingOn(set, _, false): set
+        case let .marking(marking): marking.set
         case let .movingOn(move) where move.beat < .shifting && !move.isFromRest: move.set
         case let .resting(rest) where rest.beat == .logged: rest.set
         default: nil

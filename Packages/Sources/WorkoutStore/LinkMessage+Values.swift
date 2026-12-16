@@ -99,6 +99,13 @@ public struct WireTarget: Codable, Equatable, Sendable {
     }
 }
 
+extension SetNumbers {
+    /// The numbers a wire target and weight spell.
+    init(_ target: WireTarget, _ weight: WireWeight?) {
+        self.init(target: target.target, weight: weight?.weight)
+    }
+}
+
 public struct WireWeight: Codable, Equatable, Sendable {
     var amount: Double
     var unit: String
@@ -166,10 +173,10 @@ public struct WireLogged: Codable, Equatable, Sendable {
         set = WireSet(logged.planned)
         exerciseID = logged.exerciseID
         exerciseName = logged.exerciseName
-        target = WireTarget(logged.target)
-        weight = logged.weight.map(WireWeight.init)
-        plannedTarget = WireTarget(logged.plannedTarget)
-        plannedWeight = logged.plannedWeight.map(WireWeight.init)
+        target = WireTarget(logged.numbers.target)
+        weight = logged.numbers.weight.map(WireWeight.init)
+        plannedTarget = WireTarget(logged.plannedNumbers.target)
+        plannedWeight = logged.plannedNumbers.weight.map(WireWeight.init)
         loggedAt = logged.loggedAt
         clockWhenLogged = logged.clockWhenLogged
         restAdjustment = logged.restAdjustment
@@ -186,10 +193,8 @@ public struct WireLogged: Codable, Equatable, Sendable {
             exerciseName: exerciseName,
             round: planned.round,
             side: planned.side,
-            target: target.target,
-            weight: weight?.weight,
-            plannedTarget: plannedTarget.target,
-            plannedWeight: plannedWeight?.weight,
+            numbers: SetNumbers(target, weight),
+            plannedNumbers: SetNumbers(plannedTarget, plannedWeight),
             loggedAt: loggedAt,
         )
         logged.clockWhenLogged = clockWhenLogged
@@ -212,6 +217,10 @@ public struct WireSession: Codable, Equatable, Sendable {
     var endedAt: Date?
     var sets: [WireLogged]
     var count: WireCount?
+    /// The current set's own numbers (`WorkoutSession.ownNumbers`), left out when nil, so a
+    /// session with none encodes as before. A build without the field ignores it: its page shows
+    /// the plan's numbers, and its log, sent with no numbers, the phone logs at the set's own.
+    var own: WireOwn?
 
     init(_ session: WorkoutSession) {
         id = session.id
@@ -224,6 +233,7 @@ public struct WireSession: Codable, Equatable, Sendable {
         endedAt = session.endedAt
         sets = session.sets.map(WireLogged.init)
         count = session.count.map(WireCount.init)
+        own = session.ownNumbers.map(WireOwn.init)
     }
 
     public var session: WorkoutSession {
@@ -238,21 +248,50 @@ public struct WireSession: Codable, Equatable, Sendable {
             endedAt: endedAt,
             sets: sets.map(\.logged),
             count: count?.count,
+            ownNumbers: own?.own,
         )
     }
 }
 
-/// A `WorkoutAction` on the wire.
+/// A set's own numbers, as the current set holds them: each value left out where the set
+/// follows its plan's.
+public struct WireOwn: Codable, Equatable, Sendable {
+    var set: WireSet
+    var target: WireTarget?
+    var weight: WireWeight?
+
+    init(_ own: SetOwnNumbers) {
+        set = WireSet(own.set)
+        target = own.target.map(WireTarget.init)
+        weight = own.weight.map(WireWeight.init)
+    }
+
+    /// Nil where neither value is sent.
+    var own: SetOwnNumbers? {
+        let own = SetOwnNumbers(set: set.planned, target: target?.target, weight: weight?.weight)
+        return own.isEmpty ? nil : own
+    }
+}
+
+/// A `WorkoutAction` on the wire. Each field but `kind` is optional and left out when nil, so
+/// a field added later leaves what an older build sends, and reads, as it was.
 public struct WireAction: Codable, Equatable, Sendable {
     var kind: String
     var set: WireSet?
     var seconds: Int?
     var count: WireCount?
+    /// A set's numbers: a log's own, when it has them, and a change's.
+    var target: WireTarget?
+    var weight: WireWeight?
 
     init(_ action: WorkoutAction) {
         switch action {
-        case let .log(set): kind = "log"
+        case let .log(set, done): kind = "log"
             self.set = WireSet(set)
+            numbers = done
+        case let .change(set, to): kind = "change"
+            self.set = WireSet(set)
+            numbers = to
         case .skipRest: kind = "skipRest"
         case let .extendRest(seconds): kind = "extendRest"
             self.seconds = seconds
@@ -270,7 +309,13 @@ public struct WireAction: Codable, Equatable, Sendable {
     /// The action, or nil for a kind this build does not know.
     public var action: WorkoutAction? {
         switch kind {
-        case "log": set.map { .log($0.planned) }
+        case "log": set.map { .log($0.planned, done: numbers) }
+        case "change":
+            if let set, let numbers {
+                .change(set.planned, to: numbers)
+            } else {
+                nil
+            }
         case "skipRest": .skipRest
         case "extendRest": seconds.map { .extendRest(by: $0) }
         case "extendCount": seconds.map { .extendCount(by: $0) }
@@ -280,6 +325,15 @@ public struct WireAction: Codable, Equatable, Sendable {
         case "finish": .finish
         case "discard": .discard
         default: nil
+        }
+    }
+
+    /// `target` and `weight` as a set's numbers; nil with no `target`.
+    private var numbers: SetNumbers? {
+        get { target.map { SetNumbers($0, weight) } }
+        set {
+            target = newValue.map { WireTarget($0.target) }
+            weight = newValue?.weight.map(WireWeight.init)
         }
     }
 }

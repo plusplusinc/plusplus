@@ -25,6 +25,10 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     public var sets: [LoggedSet]
     /// The timed set whose turn has come, until it is logged; nil for none.
     public var count: SetCount?
+    /// The numbers the set whose turn it is will be logged at, where changed from its plan,
+    /// until it is logged (`LiveWorkout.numbers(of:)`); nil for none. Stored since V21, and sent
+    /// on the link.
+    public var ownNumbers: SetOwnNumbers?
     /// Its type in Apple Health, worked out at Finish from what was done then; nil while in
     /// progress, and for a workout finished before the store kept it (V14).
     public var healthActivity: HealthActivity?
@@ -43,9 +47,11 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
         endedAt: Date? = nil,
         sets: [LoggedSet] = [],
         count: SetCount? = nil,
+        ownNumbers: SetOwnNumbers? = nil,
         healthActivity: HealthActivity? = nil,
     ) {
         self.count = count
+        self.ownNumbers = ownNumbers
         self.id = id
         self.workoutID = workoutID
         self.workoutName = workoutName
@@ -173,26 +179,49 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
         return total == pausedSeconds ? nil : .timesNotKept
     }
 
-    /// With `planned` logged at `now`, at the numbers `row` plans now, done as planned.
-    public func logging(_ planned: PlannedSet, of row: WorkoutExercise, at now: Date) -> Self {
+    /// With `planned` logged at `now`, planned at the numbers `row` plans now, and done at
+    /// `done` where those fit the plan (`SetNumbers.fits(_:)`), else as planned: a log is never
+    /// dropped for its numbers.
+    public func logging(
+        _ planned: PlannedSet,
+        of row: WorkoutExercise,
+        done: SetNumbers? = nil,
+        at now: Date,
+    ) -> Self {
         // Once only: a log from a view built before the last one, or a second action, keeps one.
         guard !sets.contains(where: { $0.planned == planned }) else { return self }
         // The first set logged before the time has started: it starts at the log.
         var logged = startingClock(at: now)
+        let plan = row.plannedNumbers
         logged.sets.append(LoggedSet(
             row: row.id,
             exerciseID: row.exercise.id,
             exerciseName: row.exercise.name,
             round: planned.round,
             side: planned.side,
-            target: row.plan.target,
-            weight: row.shownWeight,
-            plannedTarget: row.plan.target,
-            plannedWeight: row.shownWeight,
+            numbers: done.flatMap { $0.fits(plan) ? $0 : nil } ?? plan,
+            plannedNumbers: plan,
             loggedAt: now,
         ))
         logged.sets[logged.sets.count - 1].clockWhenLogged = logged.tick(before: now)
+        if logged.ownNumbers?.set == planned {
+            logged.ownNumbers = nil
+        }
         return logged
+    }
+
+    /// With logged `set` done at `numbers`, and nothing else changed: its id, place, plan's
+    /// numbers, and times stay, so the rest after it does not move. Unchanged once finished,
+    /// for a set not logged, or for numbers that do not fit its plan (`SetNumbers.fits(_:)`). So
+    /// a change heard before its set's log does nothing: each device's actions arrive in order.
+    public func changing(_ set: PlannedSet, to numbers: SetNumbers) -> Self {
+        guard isInProgress,
+              let index = sets.firstIndex(where: { $0.planned == set }),
+              numbers.fits(sets[index].plannedNumbers)
+        else { return self }
+        var changed = self
+        changed.sets[index].numbers = numbers
+        return changed
     }
 
     /// Finished at `now`, a pause in progress counting as paused, with no count kept. A set
@@ -207,6 +236,7 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
         var finished = resuming(at: now)
         finished.endedAt = now
         finished.count = nil
+        finished.ownNumbers = nil
         return finished
     }
 }

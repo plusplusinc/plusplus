@@ -62,7 +62,7 @@ extension SituationWalkTests.Walk {
         guard var one, var other else { return one == nil && other == nil }
         let sameSets = one.sets.count == other.sets.count
             && zip(one.sets, other.sets).allSatisfy { first, second in
-                first.planned == second.planned && first.target == second.target
+                first.planned == second.planned && first.numbers == second.numbers
                     && first.loggedAt == second.loggedAt
                     && first.clockWhenLogged == second.clockWhenLogged
                     && first.timeAdded == second.timeAdded
@@ -98,7 +98,7 @@ extension SituationWalkTests.Walk {
         guard before != .notStarted else { return [.notStarted] }
         switch event {
         case .start, .did(.skipRest), .did(.extendRest), .did(.extendCount), .did(.pause),
-             .did(.resume):
+             .did(.resume), .did(.change):
             return [before]
         case .arrived, .startLanded:
             return before == .comingUp ? [.countingIn, .doing] : [before]
@@ -112,7 +112,7 @@ extension SituationWalkTests.Walk {
             // Of two counts for the set, the earlier start wins: one begun now ends a "Start in".
             let begins = [.comingUp, .countingIn].contains(before) && count.set == live.currentSet
             return begins ? [.doing, .countingIn] : [before]
-        case let .did(.log(set)):
+        case let .did(.log(set, _)):
             let isLogged = live.workoutSession.sets.contains { $0.planned == set }
             return isLogged ? [before] : next.subtracting([.countingIn])
         case .did(.finish), .did(.discard):

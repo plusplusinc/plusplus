@@ -362,6 +362,8 @@ class NightDigest(unittest.TestCase):
         self.assertEqual(calls[0], "disarm")
         self.assertEqual(calls[1][0], ("state", "PVTI_1"))
         self.assertIn("still In Progress", calls[1][1])
+        # The State names the branch as `close_merged` reads it.
+        self.assertEqual(nightly.left_branch("## State\n" + calls[1][1]), "night-card")
         self.assertIn("Parked: Card: the night's session ended before deciding on it", "\n".join(self.digest()))
 
     def test_begin_parks_a_card_the_night_before_left_open(self):
@@ -600,6 +602,25 @@ class CloseMerged(unittest.TestCase):
 
     def test_a_dry_run_moves_nothing(self):
         self.assertEqual(self.close({"150": "MERGED", "156": "MERGED"}, dry_run=True)[1], [])
+
+    def test_a_card_whose_session_ended_moves_once_its_branch_has_a_merged_pr(self):
+        # 2026-12-13: five cards stayed In Progress after a day session merged their PRs, since
+        # the State of a run that ended named no PR.
+        def left(item, branch):
+            return (item, "In Progress", "-", branch, "## State\n- The nightly run of 2026-11-28 ended while taking "
+                    f"this card, on `{branch}`, so it is still In Progress and its PR, if any, is as the card's run "
+                    "left it.\n")
+        cards = [left("PVTI_1", "night-a"), left("PVTI_2", "night-b")]
+        calls = []
+
+        def gh(*a):
+            self.assertEqual(a[:3] + a[4:6], ("pr", "list", "--head", "--state", "merged"))
+            return [{"number": 315}] if a[3] == "night-a" else []
+        stub(self, board_bodies=lambda rows: cards, gh_json=gh, board=lambda *a, stdin=None: calls.append(a))
+        closed, unchecked = nightly.close_merged([c[:4] for c in cards], False)
+        self.assertEqual((closed, unchecked), (["night-a, since #315 merged"], []))
+        self.assertEqual(calls, [("status", "PVTI_1", "Done")])
+        self.assertIsNone(nightly.left_branch("## State\n- Next: plan it.\n"))
 
 
 class UpdateCards(unittest.TestCase):

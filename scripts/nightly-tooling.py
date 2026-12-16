@@ -1111,6 +1111,21 @@ def left_pr(body):
     return int(match[1]) if match else None
 
 
+def left_branch(body):
+    """The branch of a card whose night's session ended while taking it, as the card's State
+    names it (`park_left_open`), else None: that run never learned its PR's number."""
+    match = re.search(r"ended while taking this card, on `([^`]+)`", section(body, "State"))
+    return match[1] if match else None
+
+
+def merged_pr(branch):
+    """The number of the merged PR from `branch`, else None."""
+    if not branch:
+        return None
+    found = gh_json("pr", "list", "--head", branch, "--state", "merged", "--json", "number")
+    return found[0]["number"] if found else None
+
+
 def board(*args, stdin=None):
     return sh(str(ROOT / "scripts/board.sh"), *args, stdin=stdin)
 
@@ -1460,10 +1475,12 @@ def park_left_open(folder, tonight, now):
         return None
     why = "the night's session ended before deciding on it"
     folder.update(phase["item"], decision="parked", why=why, where="its PR, if any, as the card's run left it")
+    # The branch, so `close_merged` can find the PR this run never learned the number of.
+    on = f", on `{phase['branch']}`" if phase.get("branch") else ""
     try:
         disarm(folder)
         board("state", phase["item"], stdin=f"- The nightly run of {folder.dir.name} ended while taking "
-              "this card, so it is still In Progress and its PR, if any, is as the card's run left it.\n"
+              f"this card{on}, so it is still In Progress and its PR, if any, is as the card's run left it.\n"
               "- Next: a daytime /onward reads the PR and the handoff in `.slices/`.\n")
     except FAILURES as error:
         tonight.note("unchecked", [f"parking \"{phase['title']}\", left open by a run that ended ({error})"])
@@ -1474,15 +1491,20 @@ def park_left_open(folder, tonight, now):
 
 
 def close_merged(rows, dry_run):
-    """Moves to Done each In Progress card of the board's rows whose PR a night parked or left
-    waiting and a day session has merged since, which nothing in that session does. Returns
-    (closed, unchecked)."""
+    """Moves to Done each In Progress card of the board's rows whose PR a night parked, left
+    waiting, or left as its session ended, and a day session has merged since, which nothing in
+    that session does. Returns (closed, unchecked)."""
     closed = []
     try:
         rows = [r for r in rows if r[1] == "In Progress" and r[2] == "-"]
         for item, _, _, title, body in board_bodies(rows):
             n = left_pr(body)
-            if not n or gh_json("pr", "view", str(n), "--json", "state")["state"] != "MERGED":
+            if n:
+                merged = gh_json("pr", "view", str(n), "--json", "state")["state"] == "MERGED"
+            else:
+                n = merged_pr(left_branch(body))
+                merged = n is not None
+            if not merged:
                 continue
             if not dry_run:
                 board("status", item, "Done")

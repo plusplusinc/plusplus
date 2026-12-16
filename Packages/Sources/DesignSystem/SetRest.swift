@@ -115,7 +115,10 @@ public struct SetRest {
 /// countdown. There is no bar: Skip rest fills instead. "Rest" starts where the figures do, its
 /// capitals' tops at theirs, and the countdown stands a line lower than the figures, which the
 /// swap's fade and rise carry, the figures gone before it shows. The number row is as tall as the
-/// taller of its two states, so nothing below moves as they swap.
+/// taller of its two states, so nothing below moves as they swap. Where the sets are labeled
+/// (`SetLine`), what follows the set, "then rest 2:00", sits on a line under the figures'
+/// captions, in that unseen line's room, and goes with the figures for a rest or "Start in";
+/// under a timed set's own count it stays, as it stays beside a reps set's figures.
 ///
 /// `swap` runs from 0, the set up, to 1, the rest up, on the row's animation, and each part's fade
 /// and rise is worked out from it, so the two swap as one move on its curve, the one going gone
@@ -123,6 +126,10 @@ public struct SetRest {
 struct SetRoom: View, Animatable {
     let figures: [RowFocus.Figure]
     let rest: SetRest?
+    /// Where the set's line labels its sets (`SetLine`), the set whose words follow it, "then
+    /// rest 2:00", "last set", on a line under the figures' units, going with them; nil where
+    /// the caption line says them.
+    let under: RowFocus?
     var swap: CGFloat
 
     @ScaledMetric(relativeTo: CurrentFigure.textStyle) private var size = CurrentFigure.size
@@ -131,9 +138,10 @@ struct SetRoom: View, Animatable {
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(figures: [RowFocus.Figure], rest: SetRest?) {
+    init(figures: [RowFocus.Figure], rest: SetRest?, under: RowFocus? = nil) {
         self.figures = figures
         self.rest = rest
+        self.under = under
         swap = rest?.isRunning == true ? 1 : 0
     }
 
@@ -148,7 +156,7 @@ struct SetRoom: View, Animatable {
         let block = rest?.block
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .topLeading) {
-                CurrentFigures(figures: figures)
+                CurrentFigures(figures: figures, takesTaps: rest?.isRunning != true)
                     .going(going)
                 if let rest, let block {
                     // "Rest" over the countdown, as over the rest between exercises: its line
@@ -182,7 +190,19 @@ struct SetRoom: View, Animatable {
                     .coming(coming)
                 }
             }
-            if rest != nil {
+            if let under, rest != nil || under.after != nil || !under.afterRoom.isEmpty {
+                // What follows the set, in the caption line's room under the countdown, which
+                // the rest's state keeps unseen, so the slot is one height in both, as on a row
+                // with the caption line. With no wait and no words, no room.
+                ZStack(alignment: .topLeading) {
+                    Text(verbatim: " ")
+                        .font(.ppFigureCaption)
+                        .accessibilityHidden(true)
+                    CaptionEndWords(focus: under, isResting: rest?.isResting == true)
+                        .going(Self.underGoing(going, rest: rest))
+                }
+                .padding(.top, Spacing.sm)
+            } else if rest != nil {
                 // Under every wait's countdown, a caption's line, unseen, so a timed exercise's
                 // slot stays one height as its rest gives way to its count.
                 Text(verbatim: " ")
@@ -208,6 +228,13 @@ struct SetRoom: View, Animatable {
                 identity: KindSwap(swap: 0, isComing: false),
             ),
         )
+    }
+
+    /// How far the words under the figures have gone, `going` being the figures': with them
+    /// under a rest and "Start in", never under a timed set's own count, which they follow as
+    /// they follow a reps set's figures ("then rest 0:06").
+    static func underGoing(_ going: CGFloat, rest: SetRest?) -> CGFloat {
+        rest?.kind == .count ? 0 : going
     }
 
     /// The word over the countdown: none over a timed set's own count.

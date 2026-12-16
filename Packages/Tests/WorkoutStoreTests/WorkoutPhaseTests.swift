@@ -14,7 +14,7 @@ struct WorkoutPhaseTests {
         to: next,
         way: .onward,
     )
-    private static let round = LiveWorkout.Step.nextExercise(
+    static let round = LiveWorkout.Step.nextExercise(
         to: PlannedSet(row: other, round: 2, side: nil),
         way: .backIntoLaterRound,
     )
@@ -49,10 +49,12 @@ struct WorkoutPhaseTests {
         return phase
     }
 
+    /// A log leading to `step`, past its mark where it has one (`leadsTo`), as the screen goes on
+    /// to it.
     static func logging(_ step: LiveWorkout.Step, moves: Bool = true) -> WorkoutPhase {
         var phase = WorkoutPhase.running
         phase.log(logged, leadingTo: step, moves: moves)
-        return phase
+        return phase.leadsTo
     }
 
     /// One of each phase, at every beat a sequence passes through.

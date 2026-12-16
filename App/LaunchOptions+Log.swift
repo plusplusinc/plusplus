@@ -124,10 +124,8 @@ private enum LogSeed {
                     exerciseName: exercise?.name ?? orphanName,
                     round: round,
                     side: set.side,
-                    target: set.target,
-                    weight: weight,
-                    plannedTarget: set.planned ?? set.target,
-                    plannedWeight: weight,
+                    numbers: SetNumbers(target: set.target, weight: weight),
+                    plannedNumbers: SetNumbers(target: set.planned ?? set.target, weight: weight),
                     loggedAt: start.addingTimeInterval(Double(sets.count + 1) * 60),
                 ))
             }

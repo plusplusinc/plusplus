@@ -111,12 +111,12 @@ struct StoreWorkoutSessionTests {
             let row = try #require(workout.exercises.first { $0.id == next.row })
             workoutSession = workoutSession.logging(next, of: row, at: Self.at(seconds))
         }
-        workoutSession.sets[0].weight = Weight(47.5, .kilograms)
+        workoutSession.sets[0].numbers.weight = Weight(47.5, .kilograms)
         try await relaunch().save(workoutSession)
         let launched = try #require(try await relaunch().launch(weightUnit: .pounds).workoutSession)
         #expect(launched == workoutSession)
         #expect(launched.sets.map(\.side) == [.left, .right, nil])
-        #expect(launched.sets[2].target == .time(seconds: 45))
+        #expect(launched.sets[2].numbers.target == .time(seconds: 45))
         #expect(workout.nextSet(after: launched.sets) == PlannedSet(
             row: rowing.id,
             round: 2,

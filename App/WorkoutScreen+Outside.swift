@@ -5,8 +5,9 @@ import WorkoutStore
 
 /// An action from the Watch, while the workout screen shows: stored as a tap's would be, and
 /// shown at once. A set logged on the wrist lands without its motion, settled to what the store
-/// holds; no motion is better than a wrong one. Finish and Discard end as their taps do, Finish
-/// at the wrist's time.
+/// holds; no motion is better than a wrong one. A count begun on the wrist for the set a move is
+/// on its way to lets the move play, landing with the count begun (`WorkoutPhase.isCut(by:in:)`).
+/// Finish and Discard end as their taps do, Finish at the wrist's time.
 extension WorkoutScreen {
     func perform(outside action: WorkoutAction, at date: Date) {
         switch action {
@@ -20,7 +21,9 @@ extension WorkoutScreen {
             }
         default:
             session.send(.did(action), at: date)
-            settleAtOnce()
+            if phase.isCut(by: action, in: live) {
+                settleAtOnce()
+            }
         }
     }
 }

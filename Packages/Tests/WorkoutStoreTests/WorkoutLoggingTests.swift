@@ -176,12 +176,15 @@ struct WorkoutLoggingTests {
         workoutSession = try logNext(workoutSession, workout)
         workout.exercises[0].plan.weight = Weight(145, .pounds)
         workoutSession = try logNext(workoutSession, workout)
-        #expect(workoutSession.sets.map(\.weight) == [Weight(135, .pounds), Weight(145, .pounds)])
-        #expect(workoutSession.sets.map(\.plannedWeight) == [
+        #expect(workoutSession.sets.map(\.numbers.weight) == [
             Weight(135, .pounds),
             Weight(145, .pounds),
         ])
-        #expect(workoutSession.sets.map(\.target) == [.reps(8), .reps(8)])
+        #expect(workoutSession.sets.map(\.plannedNumbers.weight) == [
+            Weight(135, .pounds),
+            Weight(145, .pounds),
+        ])
+        #expect(workoutSession.sets.map(\.numbers.target) == [.reps(8), .reps(8)])
         #expect(workoutSession.sets[0].exerciseID == row.exercise.id)
     }
 
@@ -190,7 +193,7 @@ struct WorkoutLoggingTests {
         let row = try WorkoutExercise.builtIn("Push-up")
         let workout = Workout(exercises: [row])
         let workoutSession = try logNext(workoutSession(workout), workout)
-        #expect(workoutSession.sets.first?.weight == nil)
-        #expect(workoutSession.sets.first?.plannedWeight == nil)
+        #expect(workoutSession.sets.first?.numbers.weight == nil)
+        #expect(workoutSession.sets.first?.plannedNumbers.weight == nil)
     }
 }

@@ -53,8 +53,8 @@ struct WorkoutDiffTests {
     @Test("First is the oldest in the window, latest the newest")
     func firstAndLatest() throws {
         let item = try #require(progress([bench(1, 150), bench(10, 140), bench(20, 135)]).first)
-        #expect(item.first.weight == Fixture.pounds(135))
-        #expect(item.latest.weight == Fixture.pounds(150))
+        #expect(item.first.numbers.weight == Fixture.pounds(135))
+        #expect(item.latest.numbers.weight == Fixture.pounds(150))
         #expect(item.change == .up(.weight(Fixture.pounds(15))))
     }
 

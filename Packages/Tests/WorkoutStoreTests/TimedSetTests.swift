@@ -80,8 +80,8 @@ struct TimedSetTests {
         let live = try Self.started(Self.workout(rest: 60))
         let after = try Self.logged(live, at: 45)
         let set = try #require(after.workoutSession.sets.first)
-        #expect(set.target == .time(seconds: 30))
-        #expect(set.plannedTarget == .time(seconds: 30))
+        #expect(set.numbers.target == .time(seconds: 30))
+        #expect(set.plannedNumbers.target == .time(seconds: 30))
         #expect(set.clockWhenLogged == 40)
         #expect(after.rest()?.startClock == 40)
         // The rest still runs: no count begins.
@@ -92,7 +92,7 @@ struct TimedSetTests {
     func earlyLog() throws {
         let live = try Self.started(Self.workout())
         let after = try Self.logged(live, at: 10 + 12.5)
-        #expect(after.workoutSession.sets.first?.target == .time(seconds: 12))
+        #expect(after.workoutSession.sets.first?.numbers.target == .time(seconds: 12))
         // The rest after it begins on the clock's whole second at the log, never ahead of it,
         // so it turns over with the workout's time.
         #expect(after.workoutSession.sets.first?.clockWhenLogged == 22)
@@ -110,7 +110,7 @@ struct TimedSetTests {
         #expect(extended.timedSet?.remaining(atClock: 30) == 25)
         #expect(extended.extendingCount(by: 15, at: Self.at(55)) == extended.workoutSession)
         let after = try Self.logged(extended, at: 55)
-        #expect(after.workoutSession.sets.first?.target == .time(seconds: 45))
+        #expect(after.workoutSession.sets.first?.numbers.target == .time(seconds: 45))
         #expect(after.workoutSession.sets.first?.timeAdded == 15)
         #expect(Self.landed(after, at: 56).timedSet?.length == 30)
     }
@@ -234,7 +234,7 @@ struct TimedSetTests {
         #expect(shorter.isOver(atClock: 15))
         let after = try Self.logged(live, at: 15)
         let set = try #require(after.workoutSession.sets.first)
-        #expect(set.target == .time(seconds: 3))
+        #expect(set.numbers.target == .time(seconds: 3))
         #expect(set.clockWhenLogged == 13)
     }
 

@@ -35,8 +35,7 @@ Output: a short report, a private digest, and one PR when there is something to 
   line when it is seen again. Only a finding no change in the repo can prevent
   (a session usage limit, an outage) is reported without a fix, and the body says why. The
   record of past findings is the bodies of earlier retro PRs:
-  `gh pr list --state all --search "Retro of in:title"` (without `--state all` only open PRs
-  are searched).
+  `gh pr list --state all --search "Retro of in:title"`.
 - **One retro per merge.** Before starting, check that no retro PR, open or merged, already
   names the PR number.
 
@@ -62,7 +61,8 @@ transcript; open one only around a moment, never whole. For each PR: `gh pr diff
 `gh pr view --comments` for commits, review threads, comments, and time to merge;
 `gh api repos/{owner}/{repo}/pulls/N/comments` for inline review; its Xcode Cloud runs and why any failed (`gh pr checks`, and
 `asc xcode-cloud doctor` with the App Store Connect key), and its last run's times against the
-budgets (`scripts/ci-times.py --run <number>`); its board card; its Friction line. And the last
+budgets (`scripts/ci-times.py --run <number>`); its board card, moved to Done when still
+In Progress with nothing left to build; its Friction line. And the last
 merged retro PR's body, for its fixes, and the ledger (below). And agent memory's prediction
 log: the digest counts its right guesses since the last retro, each miss rewrites the line of
 memory's note on how they judge that it proves wrong, and scored entries go.
@@ -191,8 +191,7 @@ finding and opens no PR:
 The digest also carries, as it is, the agents' tally over the PRs merged in the last 30 days:
 each role and model's cost per PR, the builder's fix rounds and failed pushes, and the problems
 the verifier caught and the tests it added, from the PRs' `Agent record` comments
-(`docs/agent-tooling.md`, "Agent records"), with the PRs that have none named as such. It is not
-a finding and opens no PR.
+(`docs/agent-tooling.md`, "Agent records"), with the PRs that have none named as such.
 
 At night, read it from `agent-tally.txt` in the newest `<main checkout>/.build/retro/20*/`,
 which the night writes first; never run the command then.

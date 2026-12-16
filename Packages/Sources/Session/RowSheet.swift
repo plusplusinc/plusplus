@@ -14,11 +14,41 @@ public struct RowSheet: Identifiable {
     /// the last one's state: on the form its Customize had pushed, the last exercise's name in
     /// it (measured on iOS 27, with the system's sheet slowed).
     public let opening = UUID()
+    /// A set of the row, opened on its own sheet from the current exercise's line or figures;
+    /// nil for the exercise's sheet. One value, so a set's sheet and the exercise's are never up
+    /// together, and every guard that keeps a row's sheet apart from the drawer holds for both.
+    public var set: SetOpening?
 
-    public init(id: WorkoutExercise.ID, opensCustomizing: Bool = false, namesIt: Bool = false) {
+    public init(
+        id: WorkoutExercise.ID,
+        opensCustomizing: Bool = false,
+        namesIt: Bool = false,
+        set: SetOpening? = nil,
+    ) {
         self.id = id
         self.opensCustomizing = opensCustomizing
         self.namesIt = namesIt
+        self.set = set
+    }
+}
+
+/// A set opened on its own sheet, and the part it opens on: a tap on the reps opens Reps, on
+/// the weight Weight, on its label the first row its sheet has.
+public struct SetOpening: Equatable, Sendable {
+    public var set: PlannedSet
+    public var part: PlanPart
+
+    public init(set: PlannedSet, part: PlanPart) {
+        self.set = set
+        self.part = part
+    }
+}
+
+extension AppSession {
+    /// Changes `set` to `numbers`: a logged set's numbers as done, or what the set whose turn it
+    /// is will be logged at (`WorkoutAction.change`). The row's plan stays.
+    public func change(_ set: PlannedSet, to numbers: SetNumbers, at now: Date = .now) {
+        send(.did(.change(set, to: numbers)), at: now)
     }
 }
 
