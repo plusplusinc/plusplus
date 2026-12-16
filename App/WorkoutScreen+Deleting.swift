@@ -78,22 +78,22 @@ extension WorkoutScreen {
         return .now + Self.listChange + Self.addPause
     }
 
-    /// Takes up the session's workout once an exercise's change has reached the store, if the
-    /// change's own write (`showStored(_:storing:)`) hasn't. A Delete can leave it empty: Start
-    /// and the + go down after `footDelay`, as after the row's own Remove.
+    /// Once an exercise's change has reached the store: settles Start and the +, which a Delete
+    /// can leave empty, after `footDelay`, as after the row's own Remove. The change's own write
+    /// (`showStored(_:storing:)`) has shown the workout; taken up here only when no screen was
+    /// attached as it was stored.
     func showStoredWorkout(footDelay: Duration = .zero) {
         showStored(session.current)
         settleFoot(after: footDelay)
     }
 
     /// Takes up `stored`, the workout as an exercise's change left it, and `storing`, the
-    /// session's write of it, in one update, the workout first: its rows read the new settings,
-    /// or, with a Delete, leave as a removed row does; with Reduce Motion, the list crossfades to
-    /// them gone. Not saved again: it is the stored workout. Written apart, the count the edit
-    /// begins was drawn for a moment on the workout before it: a reps set made per side showed
-    /// its figures in its "Start in".
+    /// session's write of it, in one update, so the count the edit begins is never drawn on the
+    /// workout before it: its rows read the new settings, or, with a Delete, leave as a removed
+    /// row does; with Reduce Motion, the list crossfades to them gone. Not saved again: it is
+    /// the stored workout.
     func showStored(_ stored: Workout, storing: () -> Void = { }) {
-        guard stored != workout else { return storing() }
+        guard stored != workout else { return settlingCount(after: storing) }
         let kept = Set(stored.exercises.map(\.id))
         let isCrossfade = reduceMotion
             && workout.exercises.contains(where: { !kept.contains($0.id) })

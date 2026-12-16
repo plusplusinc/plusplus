@@ -350,6 +350,7 @@ struct WorkoutScreen: View {
             addButton
         }
         .onAppear { attach() }
+        .onChange(of: reduceMotion) { attach() }
         .onDisappear {
             session.detachScreen(screenID)
             stopSequence()

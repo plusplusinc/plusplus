@@ -12,7 +12,8 @@ extension WorkoutScreen {
     /// Shows the open workout from now on: plays the Watch's actions here; tells the session, as
     /// each edit is stored, whether the screen is on its way to a set, whose landing then begins
     /// the count due, at full time from there, as with no edit; and shows an exercise change's
-    /// edit as it is stored (`showStored(_:storing:)`).
+    /// edit as it is stored (`showStored(_:storing:)`). Attached again as Reduce Motion changes:
+    /// the closures hold the screen's environment as it was.
     func attach() {
         session.attach(ShownScreen(
             id: screenID,
