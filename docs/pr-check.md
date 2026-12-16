@@ -80,7 +80,7 @@ asc xcode-cloud workflows update --id FE8B3BCC-1973-4533-BB66-4D047A8E3C22 --fil
 ```
 
 When the two disagree, a PR Xcode Cloud skips but the check treats as app code gets no status,
-and after 10 minutes with none the check fails, naming that and the other cause, GitHub's event
+and after 3 minutes with none the check fails, naming that and the other cause, GitHub's event
 never reaching Xcode Cloud (`/pr` says what to do), and an earlier commit's run when it failed.
 
 The files that decide the check, the list, `scripts/pr-check.sh`, and `.github/workflows/`, are

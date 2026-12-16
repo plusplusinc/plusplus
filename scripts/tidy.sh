@@ -6,13 +6,17 @@
 # Finished means the branch tip is in origin/main, or is the head (or an ancestor of the head) of
 # a merged PR, or every one of its commits' patches is in a merged PR's head (the PR was rebased
 # on GitHub). Merges are squashed, so a merged branch's own commits never reach main and git
-# alone cannot tell it is done; the PR can. A worktree left detached at a commit not in main is
-# finished once a merged PR's head, under any branch name, contains its commit (a verifier's
-# isolation worktree that Claude Code kept sits detached at the PR's commit); one detached at a
-# commit in main, such as a worktree of main added to compare with, goes by the day rule below,
-# since every recent main commit is in some merged PR's head. Kept: a worktree that is locked (a
-# live agent holds it), which tidy names in a line, a worktree with uncommitted changes, a branch
-# with commits no merged PR contains, and a worktree touched in the last day whose branch has no
+# alone cannot tell it is done; the PR can. An agent's worktree, `agent-<id>`, on a branch and
+# untouched for a day is finished too once its own commits' lines are on origin/main (see
+# lines_on_main), and named with the reason when they aren't; its branch stays, as no merged PR
+# holds it, so nothing committed is lost. A worktree
+# left detached at a commit not in main is finished once a merged PR's head, under any branch
+# name, contains its commit (a verifier's isolation worktree that Claude Code kept sits detached
+# at the PR's commit); one detached at a commit in main, such as a worktree of main added to
+# compare with, goes by the day rule below, since every recent main commit is in some merged PR's
+# head. Kept: a worktree that is locked (a live agent holds it), which tidy names in a line, a
+# worktree with uncommitted changes, a branch with commits no merged PR contains (but for the
+# agent's worktree above), and a worktree touched in the last day whose branch has no
 # merged PR (an agent's fresh worktree starts at main with nothing committed yet), and a worktree
 # that a running process has as its working directory, such as a Claude session started in it or a
 # shell in it, which tidy names in a line (on 2026-11-11 a verifier's tidy removed the live lead's
@@ -136,6 +140,92 @@ in_main() {
     git merge-base --is-ancestor "$1" origin/main
 }
 
+# For each "<path>\t<tip>" line it reads, whether the work the tip's own commits hold is on
+# origin/main line by line, though under other commits: a verifier's tests reach main inside the
+# builder's PR, so its worktree's commit is in no merged PR. Prints "<path>\t<why not>", with an
+# empty why when it is, which needs every file it changes to pass and at least one line it adds
+# of 20 characters or more (a lone `}` is on main by chance). A changed file passes when main has
+# it with the tip's mode and, for text, has each non-blank line the commits add (one the tip
+# holds more often than the base) at least as often as the tip (a line added twice, present once,
+# fails), and holds each line they take out no more often than the tip; or, for a binary file,
+# the tip's very blob. A file it deletes passes when main lacks it too. A file main lacks, a
+# submodule, or one the commits add no non-blank line to fails: a deletion alone leaves no line
+# to look for. A rename is a deletion and an addition, each checked. One Python for all of them,
+# as its start costs more than its git calls; any error keeps the worktree, with the error.
+lines_on_main() {
+    python3 -I -c '
+import subprocess, sys
+from collections import Counter
+def git(*args, stdin=None):
+    return subprocess.run(["git", "--literal-pathspecs", *args], input=stdin, capture_output=True, check=True).stdout
+# Four git calls in all: the base, what changed, those paths on main, and every blob at once.
+def why(tip):
+    try:
+        base = git("merge-base", tip, "origin/main").decode().strip()
+        fields = git("diff", "--no-renames", "--raw", "-z", "--no-abbrev", base, tip).split(b"\0")[:-1]
+        changes = [(meta.decode().split()[1:], path) for meta, path in zip(fields[0::2], fields[1::2])]
+        main = {}
+        if changes:
+            for entry in git("ls-tree", "-z", "origin/main", "--", *(path for _, path in changes)).split(b"\0")[:-1]:
+                info, path = entry.split(b"\t", 1)
+                main[path] = info.decode().split()
+        wanted = {sha for (_, old, new, _), _ in changes for sha in (old, new)} | {m[2] for m in main.values()}
+        out, blobs = git("cat-file", "--batch", stdin="".join(f"{sha}\n" for sha in wanted).encode()), {}
+        while out:
+            header, out = out.split(b"\n", 1)
+            sha, *kind_size = header.decode().split()
+            if len(kind_size) == 2:  # else "missing": the null sha, or a commit of a submodule
+                size = int(kind_size[1])
+                blobs[sha], out = out[:size], out[size + 1:]
+    except subprocess.CalledProcessError as error:
+        return f"git {error.cmd[2]} failed, so it could not be compared with origin/main"
+    evidence = False
+    for (mode, old, new, status), path in changes:
+        name, on_main = path.decode(errors="replace"), main.get(path)
+        if status == "D":
+            if on_main:
+                return f"its commits delete {name}, which origin/main still has"
+            continue
+        if not on_main:
+            return f"its commits change {name}, which origin/main lacks"
+        if "160000" in (mode, on_main[0]):
+            return f"its commits change the submodule {name}"
+        if on_main[0] != mode:
+            return f"its commits give {name} mode {mode}, and origin/main has {on_main[0]}"
+        if new == old:  # its mode alone changed, and main has that mode
+            continue
+        before, after = blobs.get(old, b""), blobs[new]
+        if b"\0" in before[:8000] + after[:8000]:  # binary, as git tells
+            if on_main[2] != new:
+                return f"its commits change the binary file {name}, and origin/main has another"
+            continue
+        before, after = Counter(before.splitlines()), Counter(after.splitlines())
+        on = Counter(blobs[on_main[2]].splitlines())
+        added = [line for line in after if line.strip() and after[line] > before[line]]
+        if not added:
+            return f"its commits add no non-blank line to {name}, so lines on origin/main cannot show it landed"
+        missing = [line for line in added if on[line] < after[line]]
+        if missing:
+            first = missing[0].strip().decode(errors="replace")[:60]
+            return f"{len(missing)} line(s) its commits add are not on origin/main, the first in {name}: {first}"
+        kept = [line for line in before if line.strip() and before[line] > after[line] and on[line] > after[line]]
+        if kept:
+            first = kept[0].strip().decode(errors="replace")[:60]
+            return f"{len(kept)} line(s) its commits take out are still on origin/main, the first in {name}: {first}"
+        evidence = evidence or any(len(line.strip()) >= 20 for line in added)
+    if not changes:
+        return "its commits add up to no change, so nothing shows their work is on origin/main"
+    return "" if evidence else "its commits add no line of 20 characters or more, too few to tell their work is on origin/main"
+for line in sys.stdin:
+    path, tip = line.rstrip("\n").rsplit("\t", 1)
+    try:
+        reason = why(tip)
+    except Exception as error:  # any surprise keeps the worktree, and says so
+        reason = f"comparing it with origin/main failed: {error!r}"[:200]
+    print(f"{path}\t{reason}")
+'
+}
+
 # Whether some merged PR's head contains this tip, whatever its branch: a worktree left detached at
 # a PR's commit, such as a verifier's own when Claude Code kept it, names no branch to look the PR
 # up by. Only heads already in this clone count; one git call answers for all of them.
@@ -222,6 +312,24 @@ left_branch() {
     return 0
 }
 
+# "<path>\t<why not>" for each agent's worktree on a branch, untouched for a day, with commits
+# main lacks, from lines_on_main. Only an agent's, `agent-<id>` from Claude Code's isolation: one
+# a person's session or the Claude app made goes when its PR merges, or its session is archived.
+# Only one on a branch, which keeps its commits once the worktree goes; a detached one's would be
+# left to git's garbage collection.
+candidates=$(git worktree list --porcelain | awk '
+    /^worktree / { path = substr($0, 10) } /^branch / { print path }' | while read -r path; do
+    if [[ "${path##*/}" == agent-* ]] && tip=$(git -C "$path" rev-parse HEAD) && ! in_main "$tip" &&
+        [ "$(idle_seconds "$path")" -gt "$FRESH_SECONDS" ]; then
+        printf '%s\t%s\n' "$path" "$tip"
+    fi
+done)
+AGENT_LINES=
+if [ -n "$candidates" ] && ! AGENT_LINES=$(lines_on_main <<< "$candidates"); then
+    echo "tidy: could not compare agents' worktrees with origin/main; kept them all" >&2
+    AGENT_LINES=
+fi
+
 # Worktrees first: a branch cannot be deleted while one has it checked out. The removed ones are
 # kept in a list, so that a dry run, which removes nothing, still lists the branches they free.
 removed=()
@@ -229,9 +337,13 @@ while IFS=$'\t' read -r lock path branch; do
     [ "$path" = "$ROOT" ] && continue
     [ -z "$(git -C "$path" status --porcelain)" ] || continue
     tip=$(git -C "$path" rev-parse HEAD)
+    prs=$([ -z "$branch" ] || awk -v b="$branch" '$1 == b { print "#" $3 }' <<< "$MERGED" | paste -sd, -)
+    # The agent's worktree's entry, "=" and why not, "=" alone when every line is on main.
+    entry=$(WORKTREE="$path" awk -F'\t' '$1 == ENVIRON["WORKTREE"] { print "=" $2; exit }' <<< "$AGENT_LINES")
     if { [ -n "$branch" ] && in_merged_pr "$branch" "$tip"; } ||
         { [ -z "$branch" ] && ! in_main "$tip" && in_any_merged_pr "$tip"; } ||
-        { in_main "$tip" && [ "$(idle_seconds "$path")" -gt "$FRESH_SECONDS" ]; }; then
+        { in_main "$tip" && [ "$(idle_seconds "$path")" -gt "$FRESH_SECONDS" ]; } ||
+        [ "$entry" = "=" ]; then
         # `git worktree remove` refuses a locked worktree, and under set -e its failure would end
         # the run before the simulators below are tidied.
         if [ "$lock" = locked ]; then
@@ -266,12 +378,13 @@ while IFS=$'\t' read -r lock path branch; do
         fi
         delete_simulator "$path" || true
         removed+=("$path")
-    elif [ -n "$branch" ] && prs=$(awk -v b="$branch" '$1 == b { print "#" $3 }' <<< "$MERGED" | paste -sd, -) &&
-        [ -n "$prs" ]; then
+    elif [ -n "$prs" ]; then
         # A conflict resolved while GitHub rebased the PR changes a patch, so nothing here can
         # prove the work landed. Say so rather than keep it silently.
         echo "tidy: kept $path: $prs merged, but its head lacks a patch from here;" \
             "compare them, then remove it by hand"
+    elif [ -n "$entry" ]; then
+        echo "tidy: kept $path: ${entry#=}"
     fi
 done < <(git worktree list --porcelain | awk '
     function emit() { if (path != "") print lock "\t" path "\t" branch; path = "" }
