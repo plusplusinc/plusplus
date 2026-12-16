@@ -249,15 +249,15 @@ struct TimedSetTests {
         #expect(!running.takesLog)
         var dropped = live
         dropped.workoutSession.count = nil
-        var timing = WorkoutPhase.timing(.counting)
-        let offCount = timing.settleCount(on: dropped, at: Self.at(12))
+        var countingIn = WorkoutPhase.countingIn
+        let offCount = countingIn.settleCount(on: dropped, at: Self.at(4))
         #expect(offCount, "The row changed to reps, its count gone")
-        #expect(timing.takesLog)
-        var justRunOut = WorkoutPhase.timing(.startIn)
+        #expect(countingIn.takesLog)
+        var justRunOut = WorkoutPhase.countingIn
         let runOut = justRunOut.settleCount(on: live, at: Self.at(12))
         #expect(!runOut, "A Start in just run out is its watch's to end")
         #expect(!justRunOut.takesLog)
-        var same = WorkoutPhase.timing(.startIn)
+        var same = WorkoutPhase.countingIn
         let unchanged = same.settleCount(on: live, at: Self.at(4))
         #expect(!unchanged)
         let set = try #require(live.currentSet)

@@ -15,7 +15,7 @@ extension WorkoutKeyTests {
             ),
             Row(
                 "Paused in a reps set's Start in: Continue, though no key shows while it runs",
-                on.key(logged: 0, phase: .timing(.startIn), paused: true),
+                on.key(logged: 0, phase: .countingIn, paused: true),
                 says: .continueWorkout,
                 taps: .continueWorkout,
             ),
@@ -53,7 +53,7 @@ extension WorkoutKeyTests {
     @Test("Paused, Continue shows where no key would: in Start in and a skipped rest's hold")
     func pausedKeyShows() throws {
         let on = try Seed()
-        let startIn = on.key(logged: 0, phase: .timing(.startIn), paused: true)
+        let startIn = on.key(logged: 0, phase: .countingIn, paused: true)
         #expect(!startIn.waitsToStart, "Start in")
         let rest = Self.resting(on.first, leadingTo: .nextSet, to: .settled)
         let held = on.key(logged: 1, phase: rest, paused: true, skipped: true)
@@ -68,7 +68,7 @@ extension WorkoutKeyTests {
         let on = try Seed()
         let rest = Self.resting(on.first, leadingTo: .nextSet, to: .settled)
         let moves: [String: (Bool) -> WorkoutKey] = [
-            "Start in": { on.key(logged: 0, phase: .timing(.startIn), paused: $0) },
+            "Start in": { on.key(logged: 0, phase: .countingIn, paused: $0) },
             "A skipped rest's hold": {
                 on.key(logged: 1, phase: rest, paused: $0, skipped: true)
             },

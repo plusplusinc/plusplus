@@ -8,7 +8,7 @@ import WorkoutStore
 /// (`Workout.startIn(before:)`); between two sets of one exercise, none. A rest before it
 /// runs first, and "Start in" counts from where the rest moved on (`endRest()`), a full 5 s,
 /// after a Skip rest too. With no rest before it, the exercise opens on it held at its full
-/// count, and the count starts as the screen comes to rest on the set (`arrivingCount()`). It
+/// count, and the count starts as the screen comes to rest on the set (`arrive(lead:)`). It
 /// reaches 0:00 and holds it a second (`LiveWorkout.startInHold`); as the hold ends and the set
 /// begins, the phone taps lightly. Nothing skips it (decided 2026-11-23): through it and its hold
 /// there is no key, the
@@ -26,9 +26,10 @@ import WorkoutStore
 /// tap on "Log early" mid-count logs the time done, the fill running on to full and the count
 /// holding where it stopped; +15 s adds to this set only. Finish mid-count logs the time done,
 /// as "Log early" then would; Finish during a timed set's "Start in" logs nothing for the set
-/// (`LiveWorkout.finishing(at:)`). Where the set is, at rest on it, is
-/// the phase's (`WorkoutPhase.timing`), which the key, the slot, the segment, and the watch
-/// all read. The count runs on the workout's clock (`TimedSet`), so a pause stops it, and a
+/// (`LiveWorkout.finishing(at:)`). Where the drawn set stands is one answer
+/// (`WorkoutPhase.standing(shown:stored:at:)`), which the key, the slot, the segment, and the
+/// watch all read; the phase holds only "Start in" until its watch ends it. The count runs on the
+/// workout's clock (`TimedSet`), so a pause stops it, and a
 /// count that ran out while the app was away is logged at launch (`catchUp`).
 extension WorkoutScreen {
     /// Begins the current set's count as the screen comes to rest on it, when one is due and
@@ -52,7 +53,7 @@ extension WorkoutScreen {
     /// swap.
     var keyFill: KeyFill {
         // Ended mid-count: the fill holds where End found it as the key goes.
-        if phase.endingCount == .counting, let shown, let timed = shown.timedSet {
+        if phase.endingTookOver == .up, let shown, let timed = shown.timedSet {
             return KeyFill(
                 length: Double(timed.length),
                 ends: .distantPast,
@@ -183,7 +184,7 @@ extension WorkoutScreen {
         // Held: paused; or ended, where End found it (`drawnMoment`), as the workout's time
         // holds; or logged early, where the tap stopped it, as its fill runs on.
         let clock = workoutSession.clock(at: countBeats.earlyLog ?? phase.drawnMoment)
-        let holds = workoutSession.isPaused || phase.endingCount != nil
+        let holds = workoutSession.isPaused || phase.endingTookOver != nil
             || countBeats.earlyLog != nil
         guard isStartIn else {
             return SetRest(
@@ -237,7 +238,7 @@ extension WorkoutScreen {
             )
         }
         let workoutSession = shown.workoutSession
-        let holds = workoutSession.isPaused || phase.endingCount != nil
+        let holds = workoutSession.isPaused || phase.endingTookOver != nil
         // Reading 0:00 for its hold before the set begins.
         let zero = count.startClock - LiveWorkout.startInHold
         return SetRest(
@@ -293,7 +294,7 @@ extension WorkoutScreen {
         }
         // "Start in" swaps for the count as the figures and a rest swap, the key with it.
         withAnimation(SetMotion.restSwap) {
-            if phase.startCount(isTimed: live?.isOnTimedSet ?? true) {
+            if phase.startCount() {
                 countBeats.starts += 1
             }
         }

@@ -51,6 +51,6 @@ extension WorkoutPhaseTests {
         let landed = try #require(heard.handling(.arrived, at: landing))
         #expect(landed.setCount == count)
         phase.settle(in: landed.situation(at: landing))
-        #expect(phase == .timing(.startIn))
+        #expect(phase == .countingIn)
     }
 }

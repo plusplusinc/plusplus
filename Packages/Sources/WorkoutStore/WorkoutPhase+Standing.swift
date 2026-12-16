@@ -30,18 +30,18 @@ extension WorkoutPhase {
         }
         guard let shown else { return nil }
         switch self {
-        case .timing(.startIn):
+        case .countingIn:
             return shown.setCount.map(SetStanding.countingIn) ?? .comingUp
-        case .timing(.counting), .running:
+        case .running:
             if let count = shown.setCount,
                count.startClock > shown.workoutSession.clock(at: moment)
             {
                 return .countingIn(count)
             }
             return .doing(shown.timedSet)
-        case let .ending(ending) where ending.count != nil:
+        case let .ending(ending) where ending.tookOver != nil:
             // As End found it, until the workout goes.
-            guard ending.count == .counting else {
+            guard ending.tookOver == .up else {
                 return shown.setCount.map(SetStanding.countingIn) ?? .comingUp
             }
             return .doing(shown.timedSet)

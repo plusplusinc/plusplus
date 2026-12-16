@@ -55,7 +55,7 @@ struct WorkoutKeyCountTests {
 
     @Test("During Start in no key shows, and no tap starts or logs the set")
     func startIn() throws {
-        let key = try Self.key(Self.live(), phase: .timing(.startIn))
+        let key = try Self.key(Self.live(), phase: .countingIn)
         #expect(key.waitsToStart)
         #expect(key.role == .count("Log early"), "The key that comes in as the set is up")
         #expect(key.tap == .nothing)
@@ -66,7 +66,7 @@ struct WorkoutKeyCountTests {
     @Test("While the set counts, the key is Log early, +15 s adds, and a tap logs")
     func counting() throws {
         let live = try Self.live()
-        let key = Self.key(live, phase: .timing(.counting))
+        let key = Self.key(live, phase: .running)
         #expect(key.role == .count("Log early"))
         #expect(key.countTap(by: 15) == .extendCount(by: 15))
         let set = try #require(live.currentSet)
@@ -80,15 +80,15 @@ struct WorkoutKeyCountTests {
         let set = try #require(live.currentSet)
         let row = try #require(live.currentExercise)
         let expected = WorkoutKey.Tap.log(set, of: row, impact: .runOut, leadingTo: .nextSet)
-        #expect(Self.key(live, phase: .timing(.counting)).runOut == expected)
-        #expect(Self.key(live, phase: .timing(.counting), isScrolledAway: true).runOut == expected)
+        #expect(Self.key(live, phase: .running).runOut == expected)
+        #expect(Self.key(live, phase: .running, isScrolledAway: true).runOut == expected)
         #expect(Self.key(live, phase: .held(set)).runOut == .nothing)
-        #expect(Self.key(live, phase: .timing(.startIn)).runOut == .nothing)
+        #expect(Self.key(live, phase: .countingIn).runOut == .nothing)
     }
 
     @Test("Paused in Start in, Continue shows and resumes; nothing starts, adds, or logs")
     func pausedStartIn() throws {
-        let key = try Self.key(Self.paused(Self.live()), phase: .timing(.startIn))
+        let key = try Self.key(Self.paused(Self.live()), phase: .countingIn)
         #expect(key.role == .continueWorkout)
         #expect(key.tap == .continueWorkout)
         #expect(!key.waitsToStart, "Continue shows, though no key shows while it runs")
@@ -99,7 +99,7 @@ struct WorkoutKeyCountTests {
 
     @Test("Paused mid-count, Continue in Log early's place; +15 s and the count's end do nothing")
     func pausedCounting() throws {
-        let key = try Self.key(Self.paused(Self.live()), phase: .timing(.counting))
+        let key = try Self.key(Self.paused(Self.live()), phase: .running)
         #expect(key.role == .continueWorkout)
         #expect(key.tap == .continueWorkout)
         #expect(!key.pauseMovesKey, "The key only changes kind")
@@ -131,7 +131,7 @@ struct WorkoutKeyCountTests {
         #expect(key.countTap(by: 15) == .nothing)
         #expect(!key.waitsToStart, "The set just logged keeps its key until the next shows")
         // Rolled on, the next set's "Start in" takes over, with no key.
-        let next = Self.key(logged, phase: .timing(.startIn))
+        let next = Self.key(logged, phase: .countingIn)
         #expect(next.drawnCount == .startIn)
         #expect(next.waitsToStart)
     }
@@ -161,7 +161,7 @@ struct WorkoutKeyCountTests {
         #expect(shifting.drawnCount == .startIn, "Then Start in, as the move begins")
         #expect(shifting.tap == .nothing, "Nothing while the move plays")
         // Landed, the next set's "Start in" has no key.
-        let landed = Self.key(live, phase: .timing(.startIn))
+        let landed = Self.key(live, phase: .countingIn)
         #expect(landed.waitsToStart)
     }
 
@@ -255,7 +255,7 @@ struct WorkoutKeyCountTests {
 
     /// The key End leaves on `live` at rest on `stage`, with the store holding no workout.
     private static func ended(_ live: LiveWorkout, on stage: CountStage) throws -> WorkoutKey {
-        var phase = WorkoutPhase.timing(stage)
+        var phase: WorkoutPhase = stage == .startIn ? .countingIn : .running
         let ended = phase.end(live.workoutSession, at: start.addingTimeInterval(15))
         try #require(ended, "End did not take the workout at rest on its count")
         return WorkoutKey(
@@ -283,7 +283,7 @@ struct WorkoutKeyCountTests {
         #expect(running.role == .log("Log set"))
         #expect(!running.waitsToStart)
         #expect(running.tap == .log(set, of: row, impact: .set, leadingTo: .nextSet))
-        let startIn = Self.key(live, phase: .timing(.startIn))
+        let startIn = Self.key(live, phase: .countingIn)
         #expect(startIn.waitsToStart)
         #expect(startIn.tap == .nothing)
     }

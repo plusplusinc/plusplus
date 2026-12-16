@@ -57,20 +57,18 @@ struct SetStandingTests {
     func startIn() throws {
         let live = try Self.live()
         let count = try #require(live.setCount)
-        #expect(Self.standing(.timing(.startIn), live, at: 4) == .countingIn(count))
+        #expect(Self.standing(.countingIn, live, at: 4) == .countingIn(count))
         var dropped = live
         dropped.workoutSession.count = nil
-        #expect(Self.standing(.timing(.startIn), dropped, at: 4) == .comingUp)
+        #expect(Self.standing(.countingIn, dropped, at: 4) == .comingUp)
     }
 
-    @Test("A count whose start is still ahead is never drawn as up, whatever the phase says")
+    @Test("Up at rest, a count whose start is still ahead is drawn in its Start in, never up")
     func startAheadIsNeverUp() throws {
         let live = try Self.live()
         let count = try #require(live.setCount)
-        for phase in [WorkoutPhase.timing(.counting), .running] {
-            #expect(Self.standing(phase, live, at: 4) == .countingIn(count), "\(phase)")
-            #expect(Self.standing(phase, live, at: 12) == .doing(live.timedSet), "\(phase)")
-        }
+        #expect(Self.standing(.running, live, at: 4) == .countingIn(count))
+        #expect(Self.standing(.running, live, at: 12) == .doing(live.timedSet))
     }
 
     @Test("On the way to a reps set with Start in due, Start in holds full; past it, up")
@@ -95,16 +93,16 @@ struct SetStandingTests {
     func endedHoldsAsFound() throws {
         let live = try Self.live()
         let count = try #require(live.setCount)
-        for (stage, endedAt, expected) in [
-            (CountStage.counting, 15.0, SetStanding.doing(live.timedSet)),
-            (.startIn, 5, .countingIn(count)),
+        for (atRest, endedAt, expected) in [
+            (WorkoutPhase.running, 15.0, SetStanding.doing(live.timedSet)),
+            (.countingIn, 5, .countingIn(count)),
         ] {
-            var phase = WorkoutPhase.timing(stage)
+            var phase = atRest
             let ended = phase.end(live.workoutSession, at: Self.at(endedAt))
             try #require(ended)
             for later in [endedAt, endedAt + 60] {
                 let standing = phase.standing(shown: live, stored: nil, at: Self.at(later))
-                #expect(standing == expected, "\(stage), \(later) s")
+                #expect(standing == expected, "\(atRest), \(later) s")
             }
         }
     }

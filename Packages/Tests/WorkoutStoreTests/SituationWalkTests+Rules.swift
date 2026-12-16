@@ -136,9 +136,8 @@ extension SituationWalkTests.Walk {
                 return shown.set == rest.after && shown.beat == .settled
             }
             return phase.isAtRest
-        case .countingIn: return phase == .timing(.startIn)
-        case .doing(_, .some): return phase == .timing(.counting)
-        case .doing(_, nil), .comingUp, .allLogged, .nothingToDo: return phase == .running
+        case .countingIn: return phase == .countingIn
+        case .doing, .comingUp, .allLogged, .nothingToDo: return phase == .running
         }
     }
 

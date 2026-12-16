@@ -57,7 +57,7 @@ extension TimedSetTests {
         // Reopened in the hold, the screen opens in the rest; after it, on "Start in".
         let inHold = WorkoutPhase(resuming: cut, at: Self.at(tap + 0.1))
         #expect(inHold.resting != nil)
-        #expect(WorkoutPhase(resuming: cut, at: Self.at(leave)) == .timing(.startIn))
+        #expect(WorkoutPhase(resuming: cut, at: Self.at(leave)) == .countingIn)
     }
 
     @Test("A skip's count begins where its rest moves on, at any tap, its last second included")

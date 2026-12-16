@@ -104,7 +104,7 @@ struct WorkoutPhaseTests {
         #expect(shown.hidden.isEmpty)
         var timed = phase
         timed.rollOn(in: .countingIn(SetCount(set: Self.logged, startClock: 5)))
-        #expect(timed == .timing(.startIn), "On a timed set, at rest on its Start in")
+        #expect(timed == .countingIn, "On a timed set, at rest on its Start in")
     }
 
     @Test("A move is hidden until shown, its node unlit until landed, its beats only in order")
