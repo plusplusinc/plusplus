@@ -203,4 +203,50 @@ struct WorkoutEventTests {
         #expect(offCount.set.side == nil)
         #expect(off.workoutSession.sets.isEmpty)
     }
+
+    @Test("""
+    A device catching up changes nothing in "Start in", mid-count, in a rest still running, or \
+    paused however long; past a rest's end it begins the next set's count, once
+    """)
+    func catchingUpChangesOnlyWhatIsDue() throws {
+        var plank = try WorkoutExercise.builtIn("Plank") { $0.sets = 2 }
+        plank.plan.target = .time(seconds: 20)
+        plank.setRest(20)
+        let landed = try #require(Self.started(Workout(exercises: [plank]))
+            .handling(.startLanded, at: Self.start))
+        let first = try #require(landed.currentSet)
+
+        let inStartIn = Self.start.addingTimeInterval(2)
+        guard case .countingIn = landed.situation(at: inStartIn) else {
+            Issue.record("not in Start in: \(landed.situation(at: inStartIn))")
+            return
+        }
+        #expect(landed.catchingUp(at: inStartIn) == landed)
+
+        let midCount = landed.workoutSession.date(ofClock: 10)
+        #expect(landed.catchingUp(at: midCount) == landed)
+
+        // Paused mid-count and left long past the count's end: nothing is logged.
+        let paused = try #require(landed.handling(.did(.pause), at: midCount))
+        #expect(paused.catchingUp(at: midCount.addingTimeInterval(300)) == paused)
+
+        // Logged early, its rest still running.
+        let resting = try #require(landed.handling(.did(.log(first)), at: midCount))
+        let inRest = midCount.addingTimeInterval(5)
+        guard case .resting = resting.situation(at: inRest) else {
+            Issue.record("not resting: \(resting.situation(at: inRest))")
+            return
+        }
+        #expect(resting.catchingUp(at: inRest) == resting)
+
+        // Back long after the rest ended: the next set's "Start in" from then, and a second
+        // catch-up at the same moment adds nothing.
+        let late = midCount.addingTimeInterval(60)
+        let caught = try #require(resting.catchingUp(at: late))
+        let next = try #require(caught.setCount)
+        #expect(next.set == caught.currentSet)
+        #expect(caught.situation(at: late) == .countingIn(next))
+        #expect(caught.workoutSession.sets.count == 1)
+        #expect(caught.catchingUp(at: late) == caught)
+    }
 }
