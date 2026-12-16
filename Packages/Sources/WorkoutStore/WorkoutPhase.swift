@@ -23,6 +23,10 @@ public enum WorkoutPhase: Equatable, Sendable {
     case timing(CountStage)
     /// A set logged that stays on its exercise, not yet shown: the line rolls on after a beat.
     case held(PlannedSet)
+    /// A set logged that moves the workout on to another exercise, or into a rest before one:
+    /// drawn done on its own row, which stays current, before what the log leads to plays
+    /// (`leadsTo`), which `show()` goes on to.
+    case marking(Marking)
     /// A set logged that moves the workout on to another exercise, with the pulse's motion.
     case movingOn(Move)
     /// The workout's last planned set, logged: its row closes. `isShown` once its motion has
@@ -191,6 +195,8 @@ public enum WorkoutPhase: Equatable, Sendable {
             nil
         case let .held(set), let .closing(set, false), let .fadingOn(set, false, _):
             set
+        case let .marking(marking):
+            marking.set
         case let .movingOn(move):
             move.beat < .shifting ? move.set : nil
         case let .resting(rest):
@@ -225,7 +231,11 @@ public enum WorkoutPhase: Equatable, Sendable {
 
     /// `set` was logged and stored, leading to `step`. Only at rest. `moves`: whether the screen
     /// plays motion; with none, a step to another exercise, or past the last set, is one fade.
-    /// `rests`: whether a rest runs before the step to another exercise.
+    /// `rests`: whether a rest runs before the step to another exercise. A step to another
+    /// exercise, a superset member's or an exercise's last set, into a rest or not, is first
+    /// marked (`marked`): the set drawn done on its row, which stays current, until `show()`
+    /// plays what it leads to. Without the mark an exercise's last set left green, and the
+    /// maintainer found the move sudden (2026-12-15).
     @discardableResult
     public mutating func log(
         _ set: PlannedSet,
@@ -234,40 +244,22 @@ public enum WorkoutPhase: Equatable, Sendable {
         moves: Bool,
     ) -> Bool {
         guard takesLog else { return false }
-        switch step {
-        // A rest between sets runs with no motion too, its swap at once.
-        case .nextSet where rests:
-            self = .resting(Resting(
-                set: set,
-                isBack: false,
-                isWithinExercise: true,
-                beat: .logged,
-            ))
-        case .nextSet:
-            self = .held(set)
-        // With no motion too: the rest crossfades in and out.
-        case let .nextExercise(_, way) where rests:
-            self = .resting(Resting(
-                set: set,
-                isBack: way.isBack,
-                isWithinExercise: false,
-                beat: .logged,
-            ))
-        case let .nextExercise(_, way) where moves:
-            self = .movingOn(Move(set: set, way: way, beat: .logged))
-        case .last where moves:
-            self = .closing(set, isShown: false)
-        case .nextExercise, .last:
-            self = .fadingOn(set, isShown: false)
+        if case .nextExercise = step {
+            self = .marking(Marking(set: set, step: step, rests: rests, moves: moves))
+        } else {
+            enter(set, leadingTo: step, rests: rests, moves: moves)
         }
         return true
     }
 
-    /// The set logged is drawn: called inside the transaction that shows it. A held set shows
-    /// through `rollOn(on:)`.
+    /// The set logged is drawn: called inside the transaction that shows it; from a mark, in what
+    /// it leads to (`leadsTo`). A held set shows through `rollOn(on:)`.
     @discardableResult
     public mutating func show() -> Bool {
         switch self {
+        case .marking:
+            self = leadsTo
+            return show()
         case var .movingOn(move) where move.beat == .logged:
             move.beat = .shown
             self = .movingOn(move)
@@ -351,6 +343,7 @@ public enum WorkoutPhase: Equatable, Sendable {
     public var hidden: [PlannedSet] {
         switch self {
         case let .held(set): [set]
+        case let .marking(marking): [marking.set]
         case let .movingOn(move) where move.beat == .logged: [move.set]
         case let .closing(set, false), let .fadingOn(set, false, _): [set]
         case let .resting(rest) where rest.beat == .logged: [rest.set]
@@ -362,7 +355,7 @@ public enum WorkoutPhase: Equatable, Sendable {
     /// Whether the workout moves on from a set logged: to another exercise, or past its last.
     public var isMovingOn: Bool {
         switch self {
-        case .movingOn, .closing, .fadingOn: true
+        case .marking, .movingOn, .closing, .fadingOn: true
         // Until its close is over: the rows change height under it.
         // Between two sets of one, no row changes height.
         case let .resting(rest): !rest.isWithinExercise && rest.beat < .settled

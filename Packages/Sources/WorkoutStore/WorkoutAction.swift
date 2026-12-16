@@ -5,12 +5,13 @@ import Foundation
 /// workout only through `LiveWorkout.handling(_:at:)`, whose taps (`WorkoutEvent.did`) are
 /// `applying(_:at:)`, so each runs one rule for it.
 public enum WorkoutAction: Equatable, Sendable {
-    /// Logs the set at `done`, where it fits the set's plan, else at its default numbers: today
-    /// the row's plan. A timed set whose count ran logs the time it ran, with `done`'s weight.
-    /// The row's plan stays as it is.
+    /// Logs the set at `done`, where it fits the set's plan, else at its default numbers
+    /// (`LiveWorkout.numbers(of:)`): its own where changed, else the row's plan. A timed set
+    /// whose count ran logs the time it ran, with `done`'s weight. The row's plan stays as it is.
     case log(PlannedSet, done: SetNumbers? = nil)
-    /// Changes what a logged set was done at, and nothing else: its plan's numbers, its place,
-    /// its times, and the row's plan stay.
+    /// Changes what a logged set was done at, or what the set whose turn it is will be logged
+    /// at, and nothing else: its plan's numbers, its place, its times, and the row's plan stay.
+    /// A change to any other set not logged changes nothing.
     case change(PlannedSet, to: SetNumbers)
     case skipRest
     case extendRest(by: Int)
@@ -37,7 +38,7 @@ extension LiveWorkout {
                 return workoutSession
             }
             return logging(set, of: row, done: done, at: date)
-        case let .change(set, numbers): return workoutSession.changing(set, to: numbers)
+        case let .change(set, numbers): return changing(set, to: numbers)
         case .skipRest: return skippingRest(at: date)
         case let .extendRest(seconds): return extendingRest(by: seconds, at: date)
         case let .extendCount(seconds): return extendingCount(by: seconds, at: date)

@@ -265,6 +265,7 @@ extension LiveWorkout {
         at now: Date,
     ) -> WorkoutSession {
         let clock = workoutSession.clock(at: now)
+        let done = done ?? numbers(of: set)
         let timed = timedSet.flatMap { $0.set == set ? $0 : nil }
         let endClock = timed.flatMap { $0.isOver(atClock: clock) ? $0.endClock : nil }
         // A count's time replaces `done`'s, so only its weight has to fit the plan.

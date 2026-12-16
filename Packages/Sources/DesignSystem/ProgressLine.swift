@@ -1,6 +1,8 @@
 import SwiftUI
 
-/// Which set or round the current exercise is on, as its caption line shows it: "Set 2 of 3",
+/// Which set or round the current exercise is on, as its caption line shows it at the
+/// accessibility sizes and for a set done a side at a time (`SetLine` labels the sets otherwise):
+/// "Set 2 of 3",
 /// and while resting after that set, "Set 2 of 3 done".
 public struct SetPlace: Equatable {
     /// The word that names where it is: "Set", or "Round" in a superset.
@@ -175,7 +177,7 @@ struct ProgressLine: View {
 
 /// How the words at the line's end come and go: out quickly, as a leaving part does, and in over
 /// the roll, once the word before them has gone.
-private enum Fade {
+enum Fade {
     static let out = Animation.easeOut(duration: SetMotion.leaveFade)
     static let `in` = Animation.easeOut(duration: SetMotion.roll)
     static let inAfterOut = `in`.delay(SetMotion.leaveFade)
@@ -184,7 +186,7 @@ private enum Fade {
 extension View {
     /// Shown while `isShown`, kept laid out; a change in a motion fades on `animation`, whatever
     /// the motion's curve, and one with no animation, at once.
-    fileprivate func fading(_ isShown: Bool, on animation: Animation?) -> some View {
+    func fading(_ isShown: Bool, on animation: Animation?) -> some View {
         opacity(isShown ? 1 : 0)
             .transaction(value: isShown) {
                 if $0.animation != nil {

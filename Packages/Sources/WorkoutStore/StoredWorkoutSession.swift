@@ -4,8 +4,8 @@ import SwiftData
 
 /// The stored shape of a time through a workout, `WorkoutSession`, and of its sets. The class
 /// names will be CloudKit record types once sync is on.
-typealias StoredWorkoutSession = StoreSchemaV15.StoredWorkoutSession
-typealias StoredLoggedSet = StoreSchemaV15.StoredLoggedSet
+typealias StoredWorkoutSession = StoreSchemaV21.StoredWorkoutSession
+typealias StoredLoggedSet = StoreSchemaV21.StoredLoggedSet
 
 extension StoredWorkoutSession {
     /// Writes every field, setting only those that differ, so an unchanged session stays clean.
@@ -22,6 +22,17 @@ extension StoredWorkoutSession {
         update(\.countSide, to: workoutSession.count?.set.side?.rawValue)
         update(\.countStartClock, to: workoutSession.count?.startClock)
         update(\.countAdded, to: workoutSession.count?.added ?? 0)
+        let own = workoutSession.ownNumbers
+        update(\.ownRowID, to: own?.set.row)
+        update(\.ownRound, to: own?.set.round)
+        update(\.ownSide, to: own?.set.side?.rawValue)
+        // Each value apart, nil where the set follows its plan's.
+        let ownTarget = own?.target
+            .map { StoredLoggedSet.fields(SetNumbers(target: $0, weight: nil)) }
+        update(\.ownReps, to: ownTarget?.reps)
+        update(\.ownSeconds, to: ownTarget?.seconds)
+        update(\.ownWeight, to: own?.weight?.amount)
+        update(\.ownWeightUnit, to: own?.weight?.unit.rawValue)
         // A stored pause list or type it couldn't read, as from a newer version, read as none
         // and is left as it is, as `healthWorkoutID` is, unless the workout now has its own.
         if !workoutSession.pauses.isEmpty || pauses != nil {
@@ -64,6 +75,24 @@ extension StoredWorkoutSession {
         return SetCount(set: set, startClock: countStartClock, added: countAdded)
     }
 
+    /// The set's own numbers, when their row, round, and reps, a time, or a weight are stored;
+    /// a weight in an unknown unit reads as none of the numbers.
+    private var ownNumbers: SetOwnNumbers? {
+        guard let ownRowID, let ownRound else { return nil }
+        let weight = StoredLoggedSet.storedWeight(ownWeight, ownWeightUnit)
+        guard (weight == nil) == (ownWeight == nil) else { return nil }
+        let own = SetOwnNumbers(
+            set: PlannedSet(
+                row: ownRowID,
+                round: ownRound,
+                side: ownSide.flatMap(Side.init(rawValue:)),
+            ),
+            target: StoredLoggedSet.storedTarget(ownReps, ownSeconds),
+            weight: weight,
+        )
+        return own.isEmpty ? nil : own
+    }
+
     /// The workout session, its sets in the order logged; a set it can't read is left out.
     var workoutSession: WorkoutSession {
         var workoutSession = WorkoutSession(
@@ -77,6 +106,7 @@ extension StoredWorkoutSession {
             endedAt: endedAt,
             sets: (sets ?? []).sorted { $0.position < $1.position }.compactMap(\.loggedSet),
             count: count,
+            ownNumbers: ownNumbers,
             healthActivity: healthActivity.flatMap(HealthActivity.init(rawValue:)),
         )
         workoutSession.healthWorkoutID = healthWorkoutID
@@ -111,14 +141,14 @@ extension StoredLoggedSet {
     }
 
     /// A set's reps or time and weight, as the stored fields hold them.
-    private struct Fields {
+    fileprivate struct Fields {
         var reps: Int?
         var seconds: Int?
         var weight: Double?
         var unit: String?
     }
 
-    private static func fields(_ numbers: SetNumbers) -> Fields {
+    fileprivate static func fields(_ numbers: SetNumbers) -> Fields {
         var fields = Fields(weight: numbers.weight?.amount, unit: numbers.weight?.unit.rawValue)
         switch numbers.target {
         case let .reps(count): fields.reps = count
@@ -163,11 +193,11 @@ extension StoredLoggedSet {
         return set
     }
 
-    private static func storedTarget(_ reps: Int?, _ seconds: Int?) -> SetTarget? {
+    fileprivate static func storedTarget(_ reps: Int?, _ seconds: Int?) -> SetTarget? {
         reps.map(SetTarget.reps) ?? seconds.map { .time(seconds: $0) }
     }
 
-    private static func storedWeight(_ amount: Double?, _ unit: String?) -> Weight? {
+    fileprivate static func storedWeight(_ amount: Double?, _ unit: String?) -> Weight? {
         guard let amount, let unit = unit.flatMap(WeightUnit.init(rawValue:)) else { return nil }
         return Weight(amount, unit)
     }

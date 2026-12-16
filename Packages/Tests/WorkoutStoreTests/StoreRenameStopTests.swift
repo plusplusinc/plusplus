@@ -60,8 +60,8 @@ struct StoreRenameStopTests {
         ))
         func movedSessions() throws -> [Int] {
             try [
-                sessions.fetchCount(FetchDescriptor<StoredWorkoutSession>()),
-                sessions.fetchCount(FetchDescriptor<StoredLoggedSet>()),
+                sessions.fetchCount(FetchDescriptor<StoreSchemaV15.StoredWorkoutSession>()),
+                sessions.fetchCount(FetchDescriptor<StoreSchemaV15.StoredLoggedSet>()),
             ]
         }
         try StoreMigrationPlan.moveSessions(in: sessions)
