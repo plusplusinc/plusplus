@@ -21,9 +21,14 @@ extension AppSession {
     }
 
     /// Logs a count that ran out while the app was away, then begins the next set's count, as a
-    /// screen opening on it does.
+    /// screen opening on it does: the two events' result stored as one change, so nothing that
+    /// follows the store (the Watch, the Live Activity) hears the log without the count.
     public func catchUp(at now: Date = .now) {
-        send(.timePassed, at: now)
-        send(.arrived, at: now)
+        guard let workoutSession,
+              let caught = live?.handling(.timePassed, at: now)?.handling(.arrived, at: now)?
+                  .workoutSession,
+              caught != workoutSession
+        else { return }
+        change(.save(caught))
     }
 }

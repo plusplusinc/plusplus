@@ -136,7 +136,10 @@ struct AppSessionCountTests {
         #expect(stored.first?.sets.map(\.numbers.target) == [.time(seconds: 18)])
     }
 
-    @Test("Reopened after the count would have ended, the set is logged at its full time")
+    @Test("""
+    Reopened after the count would have ended, the set is logged at its full time and the next \
+    count begun, in one stored change
+    """)
     func catchUpAtLaunch() async throws {
         let workout = try Self.planks()
         let first = AppSession(workout: workout, store: relaunch(), namer: .muscleGroupsOnly)
@@ -152,7 +155,10 @@ struct AppSessionCountTests {
             store: relaunch(),
             namer: .muscleGroupsOnly,
         )
+        var writes = 0
+        second.onWorkoutChange.append { _ in writes += 1 }
         second.catchUp(at: Self.at(300))
+        #expect(writes == 1, "The log and the next count are stored as one change")
         #expect(second.workoutSession?.sets.map(\.numbers.target) == [.time(seconds: 30)])
         let lead = Self.lead
         #expect(second.workoutSession?.sets.first?.clockWhenLogged == lead + 30)
