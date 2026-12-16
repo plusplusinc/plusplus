@@ -76,7 +76,10 @@ enum LosesASet: SchemaMigrationPlan {
 
     static var stages: [MigrationStage] {
         StoreRenamePlans.stages(afterLast: { context in
-            if let set = try context.fetch(FetchDescriptor<StoredLoggedSet>()).first {
+            // V17's shape, where the stage ends: V15's sets.
+            if let set = try context.fetch(FetchDescriptor<StoreSchemaV15.StoredLoggedSet>())
+                .first
+            {
                 context.delete(set)
                 try context.save()
             }

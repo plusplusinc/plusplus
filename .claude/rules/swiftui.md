@@ -12,7 +12,7 @@ Leaf views take plain values and closures so they preview and snapshot without a
   Green (`accent`) is what's
   active, and a value that went up: data, and the controls that make something
   (`makesSomething()`). Purple (`done`) is done: a finished exercise's node, the bars of
-  the sets logged, and a timed set's key filling as it counts (`KeyFill`); a set still to do is `toDo`, a filled gray. A resting row shows its
+  the sets logged, and a timed set's key filling as it counts (`KeyFill`); sets to do are `toDo` gray, the current row's `rail`. A resting row shows its
   bars only once started and until finished, at its detail line's trailing end.
   Blue (`railJoin`) marks something arriving: a row joining a rail, a superset a node's drag
   just made, and a generated name typing into the title, for the moment it arrives, then gives way to the thing's own color; nothing
@@ -59,7 +59,7 @@ of the types that draw it, with its timings in named constants. Read them first;
 with the feature.
 
 - Start, End, and the current exercise: `WorkoutScreen+LiveWorkout.swift`, `CurrentExercise.swift`,
-  `RowLabel.swift` (`RowFocus`, `CaptionLine`, `ProgressLine`), `GrowingName`, `RailStack`, `RailEntry` (a row joining a rail).
+  `RowLabel.swift` (`RowFocus`, `SetLine`, `CaptionLine`), `GrowingName`, `RailStack`, `RailEntry` (a row joining a rail).
   Their beats are `WorkoutPhase`'s `starting` and `ending`, on a log's `SequenceTask`; Start's scroll to the top waits on `ScrollBeat.settled(after:orWhen:)`.
 - The key at the bottom: `WorkoutKey`, `WorkoutScreen+Key.swift`,
   `PrimaryKeyButtonStyle.swift`, `PrimaryKeyBar.swift`. A finish: `WorkoutScreen+Ending.swift`, `FinishBurst`. The key's swap as its kind changes:
@@ -86,8 +86,8 @@ with the feature.
   `ExerciseForm`, `BarSearchField`, `FilterBar`, `ChipSheet`, `FilterButtonRow`, `CreateLabel` (both lists').
 - The title and a generated name typing in: `TitleTextView`, `EditableTitle+Typing.swift`,
   `SuggestionTiming`. The exercise sheet: `ValueRow`, `ValueRuler` (`RulerScale`), `TimePiece`,
-  `ExerciseSheet.swift`. The current exercise's large numbers: `CurrentFigures`, sized by
-  `CurrentFigure`.
+  `PlanValueRow`, `ExerciseSheet.swift`; a set's own, `SetSheet`. The current exercise's
+  large numbers: `CurrentFigures`, sized by `CurrentFigure`.
 - Settings: `SettingsSheet` (`AppearanceChoice`, `HealthChoice`), `SettingRow`, `AppearancePicture`, `PhoneScheme`,
   `Appearance`, `Look`, `Palette`, `sheetGround(filled:)`.
 

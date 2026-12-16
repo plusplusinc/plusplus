@@ -41,8 +41,9 @@ public final class WatchWorkout {
     private var listening: Task<Void, Never>?
     var resending: Task<Void, Never>?
     /// The set a count is due on, and when it came up: the Watch waits `countGrace` for the
-    /// phone's own count before beginning one.
-    private var dueSince: (set: PlannedSet, at: Date)?
+    /// phone's own count before beginning one. Its workout session's too, as a set is named by
+    /// its row and round, the same each time a workout runs.
+    private var dueSince: (due: DueCount, at: Date)?
     /// The last count's 0:00 played (`chime(_:at:)`), so it plays once: its workout session's
     /// too, as every workout's first "Start in" ends at the same clock.
     private var chimed: (session: UUID, clock: Double)?
@@ -236,8 +237,9 @@ public final class WatchWorkout {
         }
         let situation = live.situation(at: date)
         if case let .comingUp(set) = situation, !isAlone, isPhoneInReach {
-            if dueSince?.set != set {
-                dueSince = (set, date)
+            let due = DueCount(session: live.workoutSession.id, set: set)
+            if dueSince?.due != due {
+                dueSince = (due, date)
             }
             if let since = dueSince?.at, date.timeIntervalSince(since) < Self.countGrace {
                 clock = Task { [weak self] in
@@ -382,4 +384,10 @@ extension LiveWorkout {
         default: nil
         }
     }
+}
+
+/// A set whose count is due, in its workout session.
+private struct DueCount: Equatable {
+    let session: UUID
+    let set: PlannedSet
 }

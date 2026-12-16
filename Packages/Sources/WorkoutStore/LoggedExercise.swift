@@ -114,7 +114,7 @@ extension SetTarget {
         }
     }
 
-    var isTime: Bool {
+    public var isTime: Bool {
         if case .time = self {
             true
         } else {
