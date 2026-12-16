@@ -38,28 +38,42 @@ extension WorkoutPhase {
             {
                 return .countingIn(count)
             }
-            return .doing(shown.timedSet)
-        case let .ending(ending) where ending.tookOver != nil:
-            // As End found it, until the workout goes.
-            guard ending.tookOver == .up else {
-                return shown.setCount.map(SetStanding.countingIn) ?? .comingUp
-            }
-            return .doing(shown.timedSet)
+            return Self.up(on: shown)
+        // As End found it, until the workout goes.
+        case let .ending(ending) where ending.tookOver == .countingIn:
+            return shown.setCount.map(SetStanding.countingIn) ?? .comingUp
+        case let .ending(ending) where ending.tookOver == .up:
+            return Self.up(on: shown)
         default:
             return onTheWay(to: shown, stored: stored)
         }
+    }
+
+    /// Up at rest on `shown`'s set: a timed set's count, or a reps set's log. A timed set with
+    /// no count begun stands nowhere yet: until its arrival begins one, nothing of a count is
+    /// drawn, and the key takes a log.
+    private static func up(on shown: LiveWorkout) -> SetStanding? {
+        if let timed = shown.timedSet {
+            return .doing(timed)
+        }
+        return shown.isOnTimedSet ? nil : .doing(nil)
+    }
+
+    /// Whether Skip rest has cut `rest`, as the workout drawn stores it
+    /// (`LoggedSet.restSkippedAt`): `stored`, the one in progress, or the one End took.
+    func isSkipped(_ rest: Resting, stored: LiveWorkout?) -> Bool {
+        guard let last = (stored?.workoutSession ?? drawnWorkoutSession)?.sets.last
+        else { return false }
+        return last.planned == rest.set && last.restSkippedAt != nil
     }
 
     /// Off rest and not ended at rest: a rest drawn, out of a rest, or on the way to the set.
     private func onTheWay(to shown: LiveWorkout, stored: LiveWorkout?) -> SetStanding? {
         if let rest = drawnRest, rest.beat < .returning {
             // A skipped rest, holding its time, waits on the set.
-            let last = (stored?.workoutSession ?? drawnWorkoutSession)?.sets.last
-            let isSkipped = last?.planned == rest.set && last?.restSkippedAt != nil
-            return isSkipped ? .comingUp : nil
+            return isSkipped(rest, stored: stored) ? .comingUp : nil
         }
         guard let set = shown.currentSet else { return nil }
-        let isDue = shown.workout.startIn(before: set) > 0
         if isLeavingRest {
             // The count begun out of the rest: after time away it opens on a "Start in" from
             // then, where the plan has none (`beginningCount(at:)`).
@@ -67,7 +81,7 @@ extension WorkoutPhase {
                 return count.startClock > rest.leaveClock
                     ? .countingIn(count) : .doing(shown.timedSet)
             }
-            return isDue ? .comingUp : .doing(nil)
+            return shown.workout.startIn(before: set) > 0 ? .comingUp : .doing(nil)
         }
         guard isMovingOn || isOnWayIn else { return nil }
         return shown.isCountDue ? .comingUp : .doing(nil)

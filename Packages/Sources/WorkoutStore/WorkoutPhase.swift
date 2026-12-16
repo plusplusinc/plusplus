@@ -214,9 +214,12 @@ public enum WorkoutPhase: Equatable, Sendable {
         }
         var ending = Ending(workoutSession: workoutSession, date: date, hidden: hidden)
         ending.rest = resting.flatMap { $0.beat >= .shown ? $0 : nil }
+        // At rest, as the set is drawn: in "Start in" while the count's start is ahead.
+        let isCountAhead = workoutSession.count
+            .map { $0.startClock > workoutSession.clock(at: date) } ?? false
         ending.tookOver = switch self {
         case .countingIn: .countingIn
-        case .running: .up
+        case .running: isCountAhead ? .countingIn : .up
         default: nil
         }
         self = .ending(ending)

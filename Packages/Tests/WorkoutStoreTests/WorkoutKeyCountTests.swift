@@ -224,7 +224,7 @@ struct WorkoutKeyCountTests {
     }
 
     /// After End's choice the store holds no workout in progress, and the screen draws the one
-    /// End found until it goes, its key as it was: read from the phase's timing alone, the count's
+    /// End found until it goes, its key as it was: read from the stored workout alone, the count's
     /// keys turned to Log set under a finish's "++", and a "Start in" brought its key in.
     @Test("Ended mid-count or mid-Start in, the key stays as End found it until the workout goes")
     func endedMidCount() throws {

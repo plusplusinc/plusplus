@@ -36,15 +36,15 @@ public struct WorkoutKey: Sendable {
         self.phase = phase
         self.wayBack = wayBack
         self.isScrolledAway = isScrolledAway
+        standing = phase.isOnWayIn
+            ? nil : phase.standing(shown: shown, stored: stored, at: phase.drawnMoment)
     }
 
     /// Where the set drawn as current stands (`WorkoutPhase.standing(shown:stored:at:)`), at the
-    /// moment the screen's clock reads. Nil through Start's beats, whose key is gone until the
-    /// workout's comes up: read there, it sat waiting under Start's landing.
-    public var standing: SetStanding? {
-        guard !phase.isOnWayIn else { return nil }
-        return phase.standing(shown: shown, stored: stored, at: phase.drawnMoment)
-    }
+    /// moment the key is made, worked out once for its every reader. Nil through Start's beats,
+    /// whose key is gone until the workout's comes up: read there, it sat waiting under Start's
+    /// landing.
+    public let standing: SetStanding?
 
     /// The timed set's count as the key draws it, from where the set stands: a timed set just
     /// logged and still drawn, held full for its beat (held, as between a side plank's sides,
@@ -145,8 +145,8 @@ public struct WorkoutKey: Sendable {
         if let rest = phase.drawnRest, rest.beat < .returning {
             return true
         }
-        // Ended mid "Start in" on a reps set, as End found it: read from the stored workout
-        // alone, a finish's "++" brought its log key in under it.
+        // In "Start in", running or held full, ended in one included: read from the stored
+        // workout alone, a finish's "++" brought a reps set's log key in under it.
         switch standing {
         case .comingUp, .countingIn: return true
         default: return false
@@ -201,12 +201,8 @@ public struct WorkoutKey: Sendable {
         rest.beat < .returning && !isSkipped(rest)
     }
 
-    /// Whether Skip rest has cut `rest`, as the workout drawn stores it
-    /// (`LoggedSet.restSkippedAt`): the one in progress, or the one End took.
     private func isSkipped(_ rest: WorkoutPhase.Resting) -> Bool {
-        guard let last = (stored?.workoutSession ?? phase.drawnWorkoutSession)?.sets.last
-        else { return false }
-        return last.planned == rest.set && last.restSkippedAt != nil
+        phase.isSkipped(rest, stored: stored)
     }
 
     /// What a tap on the key does, as the workout is stored. Out of a workout, Start. After the

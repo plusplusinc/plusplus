@@ -71,6 +71,27 @@ struct SetStandingTests {
         #expect(Self.standing(.running, live, at: 12) == .doing(live.timedSet))
     }
 
+    @Test("At rest on a timed set with no count begun, nothing of a count is drawn; the key logs")
+    func timedWithNoCount() throws {
+        var live = try Self.live()
+        live.workoutSession.count = nil
+        for phase in [WorkoutPhase.running, Self.ended(.running, live)] {
+            #expect(Self.standing(phase, live, at: 4) == nil, "\(phase)")
+        }
+        let key = WorkoutKey(
+            stored: live, shown: live, phase: .running, wayBack: nil, isScrolledAway: false,
+        )
+        #expect(key.drawnCount == nil)
+        #expect(key.role == .log("Log set"))
+    }
+
+    /// `phase` with End taken over at 15 s on `live`.
+    private static func ended(_ phase: WorkoutPhase, _ live: LiveWorkout) -> WorkoutPhase {
+        var ended = phase
+        ended.end(live.workoutSession, at: at(15))
+        return ended
+    }
+
     @Test("On the way to a reps set with Start in due, Start in holds full; past it, up")
     func comingUp() throws {
         let workout = try Workout(exercises: [WorkoutExercise.builtIn("Push-up") { $0.sets = 2 }])

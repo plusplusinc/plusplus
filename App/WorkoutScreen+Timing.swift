@@ -33,19 +33,20 @@ import WorkoutStore
 /// count that ran out while the app was away is logged at launch (`catchUp`).
 extension WorkoutScreen {
     /// Begins the current set's count as the screen comes to rest on it, when one is due and
-    /// none is begun, and says the workout's situation then: what each transition that lands at
-    /// rest is given. `lead`, the seconds the slot takes to come in from here: "Start in" counts
+    /// none is begun, and says the situation it lands in (`LiveWorkout.landing(at:)`): what each
+    /// transition that lands at rest is given. `lead`, the seconds the slot takes to come in from
+    /// here: "Start in" counts
     /// from then, so its 0:05 shows a full second at full strength.
     func arrive(lead: Double = 0) -> WorkoutSituation {
         session.beginCount(at: .now.addingTimeInterval(lead))
-        return live?.situation(at: .now) ?? .notStarted
+        return live?.landing(at: .now) ?? .notStarted
     }
 
     /// As `arrive()`, for Start's landing on the first set: the workout's time holds at 0:00
     /// through its "Start in" and starts as the set begins, so the two tick together.
     func landStartCount() -> WorkoutSituation {
         session.landOnFirstSet()
-        return live?.situation(at: .now) ?? .notStarted
+        return live?.landing(at: .now) ?? .notStarted
     }
 
     /// The key's fill: running while the set counts at rest or out of a rest; else full, as a
@@ -259,12 +260,10 @@ extension WorkoutScreen {
         guard phase.isAtRest, let live, let count = live.setCount,
               let workoutSession = session.workoutSession
         else { return nil }
-        let waitsOnStart: Bool
-        switch liveKey.standing {
-        case .countingIn: waitsOnStart = true
-        case .doing(.some): waitsOnStart = false
-        default: return nil
-        }
+        // "Start in" is the phase's one beat, which the watch ends; up, a timed set's count
+        // ends itself.
+        let waitsOnStart = phase == .countingIn
+        guard waitsOnStart || live.timedSet != nil else { return nil }
         return CountWatch(
             waitsOnStart: waitsOnStart,
             set: count.set,

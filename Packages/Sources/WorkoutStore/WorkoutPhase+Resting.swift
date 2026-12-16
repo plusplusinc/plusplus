@@ -52,7 +52,7 @@ extension WorkoutPhase {
         case let .resting(rest):
             let step = live.hiding([rest.after]).step(logging: rest.after)
             guard live.rests(after: rest.after, leadingTo: step) else {
-                self = live.countStage(at: now) == .startIn ? .countingIn : .running
+                self = .atRest(in: live.landing(at: now))
                 return
             }
             var isBack = false
@@ -65,10 +65,8 @@ extension WorkoutPhase {
                 isWithinExercise: step == .nextSet,
                 beat: .settled,
             ))
-        case .countingIn:
-            self = .countingIn
-        case .doing, .comingUp, .allLogged, .nothingToDo:
-            self = .running
+        case let situation:
+            self = .atRest(in: situation)
         }
     }
 
