@@ -259,7 +259,7 @@ public final class WatchWorkout {
     /// played its end as it read 0:00 (`chime(_:at:)`); one cut short by a tap, Skip, plays
     /// nothing, as the person made it end.
     private func catchUp(_ live: LiveWorkout, at date: Date) {
-        let caught = live.handling(.timePassed, at: date)?.handling(.arrived, at: date) ?? live
+        let caught = live.catchingUp(at: date) ?? live
         var linked = linked ?? LinkedWorkout()
         if caught.workoutSession.sets.count > live.workoutSession.sets.count,
            let logged = caught.workoutSession.sets.last

@@ -117,8 +117,12 @@ extension SituationWalkTests.Walk {
             return isLogged ? [before] : next.subtracting([.countingIn])
         case .did(.finish), .did(.discard):
             return [.notStarted]
-        case .edited:
-            return next.union([.nothingToDo])
+        case let .edited(_, isOnTheWay):
+            // Up on a set, or past the last, with the screen at rest, the edit begins the count
+            // due, so it leaves no set coming up; on its way, the landing begins it.
+            let begins = !isOnTheWay
+                && [.countingIn, .doing, .allLogged, .nothingToDo].contains(before)
+            return next.union([.nothingToDo]).subtracting(begins ? [.comingUp] : [])
         }
     }
 

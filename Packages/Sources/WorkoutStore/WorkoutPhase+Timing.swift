@@ -24,7 +24,7 @@ extension WorkoutPhase {
 
     /// An edit under the screen at rest (a row added, deleted, moved, changed to reps or to a
     /// time) made another set current, or took the count away: at rest on what the store says
-    /// now, `count`. Only at rest, never mid-sequence, whose own landing begins the count.
+    /// now, `count`. Only at rest, never mid-sequence, whose own landing takes the count's stage.
     @discardableResult
     public mutating func settleCount(on count: CountStage?) -> Bool {
         guard isAtRest, timing != count else { return false }
