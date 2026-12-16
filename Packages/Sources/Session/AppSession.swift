@@ -157,7 +157,8 @@ public final class AppSession {
     public func openRowSheet(_ sheet: RowSheet) {
         guard !isDrawerOpen, !isDrawerHeld, canOpenSheet(of: sheet.id) else { return }
         if let rowSheet, rowSheet.id == sheet.id,
-           rowSheet.opensCustomizing == sheet.opensCustomizing
+           rowSheet.opensCustomizing == sheet.opensCustomizing,
+           rowSheet.set == sheet.set
         {
             return
         }
@@ -225,6 +226,10 @@ public final class AppSession {
         switch write {
         case let .save(changed): workoutSession = changed.isInProgress ? changed : nil
         case .discard: workoutSession = nil
+        }
+        // A set's sheet changes the workout in progress, so it goes with it.
+        if workoutSession == nil, rowSheet?.set != nil {
+            rowSheet = nil
         }
         workoutSessionWrites.yield(.write(write))
         onWorkoutChange.forEach { $0(write) }

@@ -10,23 +10,74 @@ import UIKit
 /// figure can't fit its half even shrunk a little, as at the accessibility sizes, they stack.
 struct CurrentFigures: View {
     let figures: [RowFocus.Figure]
+    /// Whether a figure that opens takes a tap: not while a wait has its place.
+    var takesTaps = true
 
     @ScaledMetric(relativeTo: CurrentFigure.textStyle) private var size = CurrentFigure.size
 
     var body: some View {
         FigureHalves(spacing: Spacing.md) {
-            ForEach(figures, id: \.self) { figure in
+            ForEach(Array(figures.enumerated()), id: \.offset) { index, figure in
                 FigureStack(caption: figure.unit) {
-                    Text(figure.number)
-                        .font(.system(size: size, weight: .bold, design: .monospaced))
-                        .foregroundStyle(.pp(.textPrimary))
-                        .lineLimit(1)
-                        .minimumScaleFactor(FigureHalves.leastScale)
-                        .figureBox(size: size)
-                        .modifier(BaselineMark())
+                    ChevronBeside(gap: Spacing.xs) {
+                        Text(figure.number)
+                            .font(.system(size: size, weight: .bold, design: .monospaced))
+                            .foregroundStyle(.pp(.textPrimary))
+                            .lineLimit(1)
+                            .minimumScaleFactor(FigureHalves.leastScale)
+                            .figureBox(size: size)
+                            .modifier(BaselineMark())
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: size * Self.chevronShare, weight: .semibold))
+                            .foregroundStyle(.pp(.rail))
+                            .opacity(figure.opens ? 1 : 0)
+                            .accessibilityHidden(true)
+                            .fixedSize()
+                            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                            .clipped()
+                    }
                 }
+                .setTarget(
+                    figure.opens && takesTaps ? .figure(index) : nil,
+                    spoken: figure.spoken,
+                    hint: String(localized: "Changes this set"),
+                )
             }
         }
+    }
+
+    /// The chevrons' type size against the digits': their glyph about half the digits' height.
+    static let chevronShare: CGFloat = 0.32
+}
+
+/// A large number with chevrons beside it, saying a tap changes it. The chevrons take no room
+/// of their own: the number is measured and placed as if alone, and the chevrons show only
+/// where they fit beside it in the room offered, so they give way before the number would
+/// shrink or the figures stack for them. Its subviews are the number, then the chevrons.
+struct ChevronBeside: Layout {
+    var gap: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        let number = subviews[0].sizeThatFits(proposal)
+        return CGSize(width: proposal.width ?? number.width, height: number.height)
+    }
+
+    func placeSubviews(
+        in bounds: CGRect,
+        proposal: ProposedViewSize,
+        subviews: Subviews,
+        cache _: inout (),
+    ) {
+        let offer = ProposedViewSize(width: bounds.width, height: proposal.height)
+        let number = subviews[0].sizeThatFits(offer)
+        subviews[0].place(at: bounds.origin, proposal: offer)
+        let chevron = subviews[1].sizeThatFits(.unspecified)
+        let fits = number.width + gap + chevron.width <= bounds.width
+        subviews[1].place(
+            at: CGPoint(x: bounds.minX + number.width + gap, y: bounds.minY + number.height / 2),
+            anchor: .leading,
+            proposal: ProposedViewSize(width: fits ? chevron.width : 0, height: nil),
+        )
     }
 }
 

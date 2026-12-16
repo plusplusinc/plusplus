@@ -117,13 +117,15 @@ struct SetNumbersTests {
         #expect(once.handling(change, at: Self.at(25)) == once)
     }
 
-    @Test("A change to a set not logged, to numbers not fitting it, or once finished does nothing")
+    /// Until this card, a change to any set not logged did nothing; the set whose turn it is now
+    /// holds it (`ownNumbersLog`), so only a set still to come is refused.
+    @Test("A change to a set to come, to numbers not fitting it, or once finished does nothing")
     func changeRefused() throws {
         let bench = try Self.bench()
         let live = try Self.logged(bench, [Self.set(bench, round: 1)])
         let first = Self.set(bench, round: 1)
         let refused: [WorkoutAction] = [
-            .change(Self.set(bench, round: 2), to: Self.eightAt30),
+            .change(Self.set(bench, round: 3), to: Self.eightAt30),
             .change(first, to: SetNumbers(target: .time(seconds: 30), weight: Weight(30, .pounds))),
             .change(first, to: SetNumbers(target: .reps(8), weight: nil)),
         ]
