@@ -14,15 +14,14 @@ import SwiftUI
 /// - **Hold**: nothing else moves until the landing has been seen: the pulse travels and plops on
 ///   a still screen, the current exercise's parts all still showing, for `landingHold` after it
 ///   lands, as its first squash has sprung back.
-/// - **Leave**: what the current exercise grew to show goes, bottom first, each part fading as it
-///   drops a few points: the equipment, then the numbers and the progress line, as the shift
-///   starts.
+/// - **Leave**: what the current exercise grew to show, the numbers and the progress line, goes
+///   as the shift starts, each part fading as it drops a few points.
 /// - **Shift** (to `shiftEnd(_:)`): the row shrinks back to a resting row as the next row grows
 ///   into the current exercise and the list scrolls it under the bar, down the rail (`Way.down`)
 ///   and back up a superset's loop (`Way.loop`) alike. Down the rail, what lies between and below
 ///   moves up once, never back down.
 /// - **Arrive**: the next row's parts come in top first as it has room for them, each fading as
-///   it rises a few points: the progress line, the numbers, the equipment.
+///   it rises a few points: the progress line, then the numbers.
 public enum SetMotion {
     /// Which way a move goes along the rail, which sets the pulse's route and travel.
     public enum Way: Sendable {
@@ -48,26 +47,14 @@ public enum SetMotion {
     public static let leaveFade = 0.09
     /// How far each part drops as it fades out.
     public static let leaveDrop: CGFloat = 6
-    /// How long after the part below it each part starts to go, bottom first.
-    public static let leaveStagger = 0.025
 
-    /// When `part` starts to go, from the log, on a move to another exercise `way`: as the shift
-    /// starts, bottom first.
-    static func leaveDelay(_ part: Part, way: Way) -> Double {
-        let start = moveShiftStart(way)
-        return switch part {
-        case .equipment: start
-        case .figures, .progress: start + leaveStagger
-        }
-    }
-
-    /// `part` going: on a move to another exercise `way`, held, then easing in as the shift
+    /// A part going: on a move to another exercise `way`, held, then easing in as the shift
     /// starts; with none, as the row closes from the log, into a rest or after the last set,
     /// all at once, easing out, so each is mostly gone before the row's bottom reaches it: eased
     /// in, bottom first, the numbers were cut off at half strength over "Rest" for three frames.
-    static func leaving(_ part: Part, way: Way?) -> Animation {
+    static func leaving(way: Way?) -> Animation {
         guard let way else { return .easeOut(duration: leaveFade) }
-        return .easeIn(duration: leaveFade).delay(leaveDelay(part, way: way))
+        return .easeIn(duration: leaveFade).delay(moveShiftStart(way))
     }
 
     // MARK: Shift
@@ -170,7 +157,7 @@ public enum SetMotion {
     /// were drawn one over the other for a few frames (2026-11-19).
     static func detailIn(way: Way?) -> Animation {
         .easeOut(duration: 0.15).delay(
-            way.map { leaveDelay(.progress, way: $0) + leaveFade } ?? 0.15,
+            way.map { moveShiftStart($0) + leaveFade } ?? 0.15,
         )
     }
 
@@ -198,22 +185,13 @@ public enum SetMotion {
     /// On a move to another exercise `way`, each comes in once the current exercise's parts,
     /// going as the shift starts, have gone, timed from the shift's start.
     public static func arriveDelay(_ part: Part, way: Way? = nil) -> Double {
-        guard let way else {
-            return switch part {
-            case .progress: 0.2
-            case .figures: 0.28
-            case .equipment: 0.36
-            }
-        }
         // Once the row's opening bottom, on the shift's curve, has passed each: at 0.18 s the
         // figures faded in cut off by it (2026-11-19).
-        return moveShiftStart(way) + {
-            switch part {
-            case .progress: 0.2
-            case .figures: 0.28
-            case .equipment: 0.36
-            }
-        }()
+        let delay = switch part {
+        case .progress: 0.2
+        case .figures: 0.28
+        }
+        return (way.map(moveShiftStart) ?? 0) + delay
     }
 
     /// At a superset round's end, when the round just done, which the first member shows as it
@@ -261,15 +239,14 @@ public enum SetMotion {
     /// The whole move, from the log to the shift's end, the next exercise's last part in
     /// place and the pulse's plop settled into the lit node.
     public static func move(_ way: Way) -> Double {
-        max(shiftEnd(way), arriveDelay(.equipment, way: way) + arriveFade, PulseShape.runEnd(way))
+        max(shiftEnd(way), arriveDelay(.figures, way: way) + arriveFade, PulseShape.runEnd(way))
     }
 
-    /// The current exercise's parts under its name, top to bottom, which leave and arrive in
-    /// turn.
+    /// The current exercise's parts under its name, top to bottom, which leave together and
+    /// arrive in turn.
     public enum Part: Sendable {
         case progress
         case figures
-        case equipment
     }
 
     /// Where along the travel, from 0 to 1, the pulse is a share `time` of the way through it. Down

@@ -6,8 +6,8 @@ import SwiftUI
 import Testing
 
 /// The current exercise of a workout on the rail, as the workout screen composes it: its node
-/// large and green, its name grown, which set it is on with its bars, its equipment, its plan's
-/// numbers large, the label as tall as they are, the next row under it. At AX5 the numbers' unit
+/// large and green, its name grown, which set it is on with its bars, its plan's numbers
+/// large, the label as tall as they are, the next row under it. At AX5 the numbers' unit
 /// goes under them, and nothing truncates.
 @Suite("Current exercise")
 struct CurrentExerciseSnapshotTests {
@@ -47,11 +47,10 @@ struct CurrentExerciseSnapshotTests {
         SetMark(full: "10×25", short: "10", state: .toCome, opens: false),
     ]
 
-    @Test("With equipment: each set labeled, the figures with chevrons, then rest under them")
-    func withEquipment() {
+    @Test("Each set labeled, the figures with chevrons, then rest under them")
+    func labeledSets() {
         var focus = RowFocus(
             place: SetPlace(word: "Set", number: 2, total: 3),
-            equipment: ["Dumbbells", "Bench"],
             figures: [
                 .init(number: "10", unit: "reps", opens: true),
                 .init(number: "25", unit: "lb/side", opens: true),
@@ -77,7 +76,6 @@ struct CurrentExerciseSnapshotTests {
             focus: RowFocus(
                 place: SetPlace(word: "Set", number: 1, total: 3),
                 side: "Right",
-                equipment: ["Dumbbells", "Bench"],
                 figures: [
                     .init(number: "10", unit: "reps"),
                     .init(number: "30", unit: "lb"),
@@ -89,7 +87,7 @@ struct CurrentExerciseSnapshotTests {
         assertThemedSnapshots(of: rail([current, next]), width: Self.width)
     }
 
-    @Test("Bodyweight: no equipment, a time per side")
+    @Test("Bodyweight: a time per side")
     func bodyweight() {
         let current = Row(
             title: "Kneeling hip flexor stretch",

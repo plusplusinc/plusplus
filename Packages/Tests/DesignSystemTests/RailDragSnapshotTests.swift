@@ -217,7 +217,6 @@ struct RailDragSnapshotTests {
             detail: ["3 × 30s"],
             focus: RowFocus(
                 place: SetPlace(word: "Set", number: 1, total: 3),
-                equipment: [],
                 figures: [.init(number: "30s", unit: "")],
                 spokenFigures: "30 seconds",
             ),

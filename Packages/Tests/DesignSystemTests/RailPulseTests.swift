@@ -221,24 +221,19 @@ struct RailPulseTests {
         let start = SetMotion.moveShiftStart(way)
         #expect(start > SetMotion.landing(way))
         #expect(abs(SetMotion.squash(at: start - SetMotion.landing(way))) < 0.25)
-        #expect(SetMotion.leaveDelay(.equipment, way: way) == start)
         #expect(SetMotion.detailOut(way: way) == .easeIn(duration: 0.06).delay(start))
-        // Bottom first out, every part gone before the first comes in, top first, by the end.
-        #expect(SetMotion.leaveDelay(.equipment, way: way)
-            < SetMotion.leaveDelay(.figures, way: way))
-        #expect(SetMotion.leaveDelay(.progress, way: way) + SetMotion.leaveFade
+        // Every part gone before the first comes in, top first, by the end.
+        #expect(start + SetMotion.leaveFade
             <= SetMotion.arriveDelay(.progress, way: way) + 1e-9)
         #expect(SetMotion.arriveDelay(.progress, way: way)
             < SetMotion.arriveDelay(.figures, way: way))
-        #expect(SetMotion.arriveDelay(.figures, way: way)
-            < SetMotion.arriveDelay(.equipment, way: way))
         #expect(abs(SetMotion.shiftEnd(way) - start - SetMotion.moveShift) < 1e-9)
         // A round's roll shows on the grown row, within the move.
         #expect(SetMotion.roundRoll(way) > SetMotion.arriveDelay(.progress, way: way))
         #expect(SetMotion.roundRoll(way) < SetMotion.move(way))
         // The move is over once the last part is in and the shift has stopped, not before.
         #expect(SetMotion.move(way)
-            >= SetMotion.arriveDelay(.equipment, way: way) + SetMotion.arriveFade - 1e-9)
+            >= SetMotion.arriveDelay(.figures, way: way) + SetMotion.arriveFade - 1e-9)
         #expect(SetMotion.move(way) >= SetMotion.shiftEnd(way))
     }
 }
