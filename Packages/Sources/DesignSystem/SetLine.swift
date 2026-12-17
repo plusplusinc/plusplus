@@ -102,10 +102,12 @@ struct SetLine: View {
 }
 
 /// What a tap on the current exercise opens: a set of its line, by its index there, or one of
-/// its large figures, by its index, for the set whose turn it is.
+/// its large figures, by its index, for the set whose turn it is, or its note, which opens the
+/// exercise's sheet with the note being written.
 public enum SetTargets: Equatable, Sendable {
     case set(Int)
     case figure(Int)
+    case note
 }
 
 /// A place on the current exercise that a tap opens, and what VoiceOver calls it and hints.
