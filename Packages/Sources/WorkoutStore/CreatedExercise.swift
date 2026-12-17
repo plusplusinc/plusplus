@@ -13,7 +13,8 @@ public enum Measure: String, CaseIterable, Sendable {
     }
 }
 
-/// An exercise someone made, as they set it: only the five settings the form asks for. Its load,
+/// An exercise someone made, as they set it: the five settings the form asks for, and its note. Its
+/// load,
 /// starting weight, plan, rest, and naming are derived (`Exercise(created:)`), so a later change
 /// to a derivation reaches exercises already made.
 public struct CreatedExercise: Identifiable, Equatable, Sendable {
@@ -27,6 +28,8 @@ public struct CreatedExercise: Identifiable, Equatable, Sendable {
     public var measure: Measure
     public var isPerSide: Bool
     public var createdAt: Date
+    /// `Exercise.note`: not one of its settings, so the form neither shows nor changes it.
+    public var note: String
 
     public init(
         id: String = Self.newID(),
@@ -36,6 +39,7 @@ public struct CreatedExercise: Identifiable, Equatable, Sendable {
         measure: Measure = .reps,
         isPerSide: Bool = false,
         createdAt: Date = .now,
+        note: String = "",
     ) {
         self.id = id
         self.name = name
@@ -44,6 +48,7 @@ public struct CreatedExercise: Identifiable, Equatable, Sendable {
         self.measure = measure
         self.isPerSide = isPerSide
         self.createdAt = createdAt
+        self.note = note
     }
 
     static let idPrefix = "created:"
@@ -87,6 +92,7 @@ extension Exercise {
             perSide: created.isPerSide,
             tags: .groupOnly,
             rests: RestKind(groups: created.muscleGroups),
+            note: created.note,
         )
     }
 
