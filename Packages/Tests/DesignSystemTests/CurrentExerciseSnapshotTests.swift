@@ -51,7 +51,6 @@ struct CurrentExerciseSnapshotTests {
     func withEquipment() {
         var focus = RowFocus(
             place: SetPlace(word: "Set", number: 2, total: 3),
-            equipment: ["Dumbbells", "Bench"],
             figures: [
                 .init(number: "10", unit: "reps", opens: true),
                 .init(number: "25", unit: "lb/side", opens: true),
@@ -77,7 +76,6 @@ struct CurrentExerciseSnapshotTests {
             focus: RowFocus(
                 place: SetPlace(word: "Set", number: 1, total: 3),
                 side: "Right",
-                equipment: ["Dumbbells", "Bench"],
                 figures: [
                     .init(number: "10", unit: "reps"),
                     .init(number: "30", unit: "lb"),

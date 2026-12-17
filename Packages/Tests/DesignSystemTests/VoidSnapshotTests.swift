@@ -32,7 +32,6 @@ struct VoidSnapshotTests {
             detail: ["3 × 10 reps", "25 lb/side"],
             focus: RowFocus(
                 place: SetPlace(word: "Set", number: 2, total: 3),
-                equipment: ["Dumbbells", "Bench"],
                 figures: [.init(number: "10", unit: "reps"), .init(number: "25", unit: "lb/side")],
                 spokenFigures: "10 reps, 25 pounds a side",
             ),

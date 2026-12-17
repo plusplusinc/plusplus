@@ -7,8 +7,9 @@ import SwiftUI
 /// Given a `focus`, it is the current exercise of a workout: the name grows large, and the detail
 /// gives way to, top to bottom, its sets as a bar of segments, each labeled under it
 /// (`SetLine`), the set's own figures, large, side by side, with chevrons (`CurrentFigures`, in
-/// `SetRoom`), what follows the set under them, "then rest 1:00" or "last set", and the
-/// exercise's equipment, the label growing to their height. At the accessibility sizes, and for
+/// `SetRoom`), and what follows the set under them, "then rest 1:00" or "last set", the label
+/// growing to their height. Its equipment is not here: the workout's header lists it, and the
+/// exercise's sheet shows its tags. At the accessibility sizes, and for
 /// an exercise done a side at a time, the segments go unlabeled (`SetSegments`) over a caption
 /// line, "Set 1 of 3" (`ProgressLine`) with what follows at its end (`CaptionLine`), and the
 /// figures stand alone. A tap on a set or a figure opens the set's sheet (`setTargets()`), on
@@ -17,9 +18,9 @@ import SwiftUI
 /// turn (`SetMotion`).
 ///
 /// A finished exercise (`isDone`) goes quiet: its name in `textSecondary`, its detail in
-/// `textTertiary`. The exercise next after a rest between two exercises (`nextUp`) grows a step
-/// for the rest's length, its name part of the way to the current exercise's size
-/// (`nextGrowth`), its equipment under its detail line.
+/// `textTertiary`. The exercise next after a rest between two exercises (`isNextUp`) grows a
+/// step for the rest's length, its name part of the way to the current exercise's size
+/// (`nextGrowth`).
 public struct RowLabel: View {
     private let title: String
     private let detail: [String]
@@ -31,8 +32,8 @@ public struct RowLabel: View {
     /// On the current exercise, the rest between its sets, which takes the figures' slot.
     private let setRest: SetRest?
     private let isDone: Bool
-    /// The equipment of the exercise next after the rest running, which grows a step.
-    private let nextUp: [String]?
+    /// Whether it is the exercise next after the rest running, which grows a step.
+    private let isNextUp: Bool
 
     /// How far the name of the exercise next after a rest grows toward the current exercise's
     /// size: about 22 pt from a row's 17 and the current exercise's 28, as in the drawing picked.
@@ -57,11 +58,11 @@ public struct RowLabel: View {
         bars: SetProgress? = nil,
         setRest: SetRest? = nil,
         isDone: Bool = false,
-        nextUp: [String]? = nil,
+        isNextUp: Bool = false,
     ) {
         self.setRest = setRest
         self.isDone = isDone
-        self.nextUp = nextUp
+        self.isNextUp = isNextUp
         self.title = title
         self.detail = detail
         self.spokenDetail = spokenDetail
@@ -82,7 +83,7 @@ public struct RowLabel: View {
     }
 
     /// The name stays where it is as the row grows: the label stands at its height from the start,
-    /// from its top, and the equipment and the numbers come in below the name inside it.
+    /// from its top, and the progress line and the numbers come in below the name inside it.
     private func content(_ detailText: String?) -> some View {
         StandingHeight(
             growth: focus == nil ? 0 : 1,
@@ -110,7 +111,7 @@ public struct RowLabel: View {
     }
 
     private func column(_ detailText: String?) -> some View {
-        let nameGrowth = focus != nil ? 1 : nextUp != nil ? Self.nextGrowth : 0
+        let nameGrowth = focus != nil ? 1 : isNextUp ? Self.nextGrowth : 0
         return VStack(alignment: .leading, spacing: Spacing.xxs) {
             GrowingName(
                 title: title,
@@ -140,14 +141,6 @@ public struct RowLabel: View {
                             under: focus.showsSetLine(bars, size: dynamicTypeSize) ? focus : nil,
                         )
                         .part(.figures)
-                    }
-                    // One view whether next after a rest or current, so the equipment the next
-                    // exercise shows through the rest stays as it becomes the current one's.
-                    let equipment = focus?.equipment ?? nextUp ?? []
-                    if !equipment.isEmpty {
-                        // Labels, not capsules: nothing here is tapped (decided 2026-12-03).
-                        Tags(equipment)
-                            .part(.equipment)
                     }
                 }
             }
@@ -179,7 +172,7 @@ public struct RowLabel: View {
                         ? SetMotion.detailIn(way: exerciseMoveWay)
                         // Out of a rest, the next exercise's line stays until the progress line
                         // comes in to take its place.
-                        : nextUp != nil ? SetMotion.detailOutOfRest
+                        : isNextUp ? SetMotion.detailOutOfRest
                         : SetMotion.detailOut(way: exerciseMoveWay),
                     value: showsDetail,
                 )
@@ -281,8 +274,6 @@ public struct RowFocus: Equatable {
     public var place: SetPlace
     /// The side the set works, "Left", for an exercise done one side at a time.
     public var side: String?
-    /// The exercise's own equipment, as labels (`Tags`); none for an exercise that needs none.
-    public var equipment: [String]
     public var figures: [Figure]
     /// The figures in words, for VoiceOver.
     public var spokenFigures: String
@@ -320,7 +311,6 @@ public struct RowFocus: Equatable {
     public init(
         place: SetPlace,
         side: String? = nil,
-        equipment: [String] = [],
         figures: [Figure],
         spokenFigures: String,
         after: String? = nil,
@@ -328,7 +318,6 @@ public struct RowFocus: Equatable {
         self.place = place
         self.after = after
         self.side = side
-        self.equipment = equipment
         self.figures = figures
         self.spokenFigures = spokenFigures
     }
@@ -365,7 +354,6 @@ public struct RowFocus: Equatable {
             detail: [],
             focus: RowFocus(
                 place: SetPlace(word: "Set", number: 1, total: 3),
-                equipment: ["Dumbbell", "Bench"],
                 figures: [
                     .init(number: "10", unit: "reps per side"),
                     .init(number: "50", unit: "lb"),

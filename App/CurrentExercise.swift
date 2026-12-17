@@ -94,7 +94,6 @@ extension WorkoutExercise {
         RowFocus(
             place: place(set: set.round, inSuperset: inSuperset, locale: locale),
             side: set.side?.text,
-            equipment: [exercise].equipment.map(\.name),
             figures: shownFigures(side: set.side, locale: locale)
                 .map { .init(number: $0.number, unit: $0.unit) },
             spokenFigures: spokenFigures(side: set.side, locale: locale),

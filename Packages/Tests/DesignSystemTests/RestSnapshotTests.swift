@@ -24,7 +24,7 @@ struct RestSnapshotTests {
         var bars: SetProgress?
         var setRest: SetRest?
         var isDone = false
-        var nextUp: [String]?
+        var isNextUp = false
         var rest = RestBlock(stage: .none, length: 0)
         var restAbove = RestBlock(stage: .none, length: 0)
     }
@@ -78,7 +78,7 @@ struct RestSnapshotTests {
                     bars: row.bars,
                     setRest: row.setRest,
                     isDone: row.isDone,
-                    nextUp: row.nextUp,
+                    isNextUp: row.isNextUp,
                 ),
                 rest: row.rest,
                 restAbove: row.restAbove,
@@ -104,7 +104,6 @@ struct RestSnapshotTests {
     ) -> RowFocus {
         RowFocus(
             place: SetPlace(word: "Set", number: set, total: 3, isDone: isDone),
-            equipment: ["Dumbbells", "Bench"],
             figures: figures,
             spokenFigures: "10 reps, 25 pounds per side",
             after: after,
@@ -150,7 +149,7 @@ struct RestSnapshotTests {
         let coming = Row(
             title: "Goblet squat",
             detail: ["3 × 10 reps", "35 lb"],
-            nextUp: ["Kettlebell"],
+            isNextUp: true,
         )
         return [done, coming, next]
     }
@@ -177,7 +176,7 @@ struct RestSnapshotTests {
             title: "Dumbbell bench press",
             detail: ["3 × 10 reps", "25 lb/side"],
             bars: SetProgress(done: 1, total: 3, spoken: "1 of 3 sets done"),
-            nextUp: ["Dumbbells", "Bench"],
+            isNextUp: true,
             restAbove: Self.open,
         )
         let second = Row(

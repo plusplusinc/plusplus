@@ -131,7 +131,7 @@ extension WorkoutScreen {
             bars: parts?.bars,
             setRest: parts?.restBetween,
             isDone: parts?.isDone ?? false,
-            nextUp: parts?.nextUp,
+            isNextUp: parts?.isNextUp ?? false,
         )
     }
 

@@ -40,12 +40,12 @@ enum WatchMotion {
     /// From the change to the last part in place on a move to another exercise.
     static let move = max(
         SetMotion.moveShift,
-        SetMotion.arriveDelay(.equipment) + SetMotion.arriveFade,
+        SetMotion.arriveDelay(.keys) + SetMotion.arriveFade,
     )
 
     /// When `part` starts to leave on a move: the key first, then the rest, bottom first.
     static func leaveDelay(_ part: SetMotion.Part) -> Double {
-        part == .equipment ? 0 : SetMotion.leaveStagger
+        part == .keys ? 0 : SetMotion.leaveStagger
     }
 }
 

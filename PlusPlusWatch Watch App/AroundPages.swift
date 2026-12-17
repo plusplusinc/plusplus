@@ -232,7 +232,7 @@ struct FinishedPage: View {
             }
         } keys: {
             WatchKey("Done", isPrimary: true, action: done)
-                .finishArrival(.equipment, trigger: finishes)
+                .finishArrival(.keys, trigger: finishes)
         }
         .onAppear {
             if plays {
