@@ -6,9 +6,11 @@ import SwiftUI
 /// One text field, at rest and while writing, so the words never move as writing starts. At rest
 /// with no note it reads "Add a note" in the tertiary gray beside a pencil; with one, the whole
 /// note in plain body text, secondary, as their words rather than a label. A tap writes, in the
-/// same place: the box's `accent` border, laid out clear at rest, shows, and under it a helper
-/// line, the same words always, opens its room and fades in. Return makes a new line; the sheet
-/// ends the writing and saves the text (`text` is its draft), so this view saves nothing itself.
+/// same place, as the exercise's name is written: no box, the words turning primary with a
+/// primary cursor, and under them a helper line, the same words always, opening its room and
+/// fading in. Return ends the writing, as it does the name's; the text wraps without one. The
+/// sheet saves the text as the writing ends (`text` is its draft), with nothing to confirm, so
+/// this view saves nothing itself.
 public struct NoteField: View {
     @Binding private var text: String
     private let isFocused: FocusState<Bool>.Binding
@@ -23,20 +25,25 @@ public struct NoteField: View {
 
     public var body: some View {
         let isWriting = isFocused.wrappedValue
+        // A vertical field takes Return as a newline; it ends the writing instead, the newline
+        // dropped, as the name's field does.
+        let endsOnReturn = Binding {
+            text
+        } set: { typed in
+            if typed.contains(where: \.isNewline) {
+                text = typed.filter { !$0.isNewline }
+                isFocused.wrappedValue = false
+            } else {
+                text = typed
+            }
+        }
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            TextField("Note", text: $text, prompt: Self.prompt, axis: .vertical)
+            TextField("Note", text: endsOnReturn, prompt: Self.prompt, axis: .vertical)
                 .font(.ppNote)
                 .foregroundStyle(.pp(isWriting ? .textPrimary : .textSecondary))
-                .tint(.pp(.accent))
+                .tint(.pp(.textPrimary))
+                .submitLabel(.done)
                 .focused(isFocused)
-                .padding(.horizontal, Spacing.sm)
-                .padding(.vertical, Spacing.sm)
-                .overlay {
-                    RoundedRectangle(cornerRadius: Radius.sm)
-                        .strokeBorder(Color.pp(.accent).opacity(isWriting ? 1 : 0))
-                }
-                // The words sit where the rows' labels start, the box's inset reaching past them.
-                .padding(.horizontal, -Spacing.sm)
             if isWriting {
                 Text(Self.helper)
                     .font(.ppCaption)

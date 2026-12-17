@@ -21,8 +21,9 @@ struct RoundSteps {
 
 /// A workout row's values, a `ValueRow` for each part its exercise has, under the exercise's
 /// equipment and its note (`NoteField`). Writing the note raises the sheet to full height,
-/// closes an open value row, and swaps More for a check, Done; the note saves as the writing
-/// ends, by the check, the close button, a tap on a value row, or the sheet going.
+/// and closes an open value row; the note saves as the writing ends, with nothing to confirm: by
+/// Return, a drag on the sheet's content, the close button, a tap on a value row, or the sheet
+/// going.
 /// A row's stepper opens one at a time. Changes apply as they're made. The More menu
 /// holds Customize…, which pushes the exercise's Customize form inside the sheet (its back
 /// chevron returns to the sheet, the change showing), and Remove. Each opening starts afresh,
@@ -90,6 +91,7 @@ struct ExerciseSheet<Customize: View>: View {
                     .padding(.horizontal, Spacing.md)
                     .padding(.vertical, Spacing.md)
                 }
+                .scrollDismissesKeyboard(.interactively)
                 .onScrollGeometryChange(for: CGFloat.self, of: \.endY) { _, overflow in
                     fit(overflow)
                 }
@@ -107,17 +109,8 @@ struct ExerciseSheet<Customize: View>: View {
                         dismiss()
                     }
                 }
-                // One item whose content swaps, never an item added or removed.
                 ToolbarItem(placement: .primaryAction) {
-                    if isWritingNote {
-                        // Green as the field it ends; the stock confirm draws system blue.
-                        Button("Done", systemImage: "checkmark", role: .confirm, action: endNote)
-                            .tint(.pp(.accent))
-                            .id("done")
-                    } else {
-                        moreMenu
-                            .id("more")
-                    }
+                    moreMenu
                 }
             }
         }
