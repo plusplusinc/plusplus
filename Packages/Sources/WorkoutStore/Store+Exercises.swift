@@ -26,20 +26,55 @@ extension Store {
                 named: name(of: shipped, customizedBy: stored.first),
                 renamedTo: customization.applied(to: shipped.settings).name,
             )
-            // One per built-in: any other sync left goes.
-            for extra in stored.dropFirst() {
-                modelContext.delete(extra)
-            }
             let target = stored.first ?? {
                 let new = StoredCustomization(exerciseID: id)
                 modelContext.insert(new)
                 return new
             }()
+            // One per built-in: any other sync left goes, its note kept on the one that stays.
+            if let note = Self.note(of: stored) {
+                target.update(\.note, to: note)
+            }
+            for extra in stored.dropFirst() {
+                modelContext.delete(extra)
+            }
             target.write(customization, at: .now)
         }
     }
 
-    /// Deletes the built-in `id`'s customization, so it reads as it shipped.
+    /// Stores `note` as the built-in `id`'s, beside its customization, which it leaves as it
+    /// is: a row is made for a note alone, and deleted once it holds neither. A created
+    /// exercise's note saves with it (`save(_ created:)`).
+    public func saveNote(_ note: String, ofBuiltIn id: String) throws {
+        guard Exercise.builtIn(id: id) != nil else { return }
+        let note = note.trimmedNote
+        let stored = try storedCustomizations(of: id)
+        guard let target = stored.first else {
+            guard !note.isEmpty else { return }
+            try saveOrRollback {
+                let new = StoredCustomization(exerciseID: id)
+                new.note = note
+                new.editedAt = .now
+                modelContext.insert(new)
+            }
+            return
+        }
+        try saveOrRollback {
+            // An older row sync left keeps its changes but not a note to show through.
+            for extra in stored.dropFirst() {
+                extra.update(\.note, to: "")
+            }
+            if note.isEmpty, target.changed.isEmpty {
+                modelContext.delete(target)
+            } else if target.note != note {
+                target.note = note
+                target.editedAt = .now
+            }
+        }
+    }
+
+    /// Sets the built-in `id`'s settings as it shipped, so it reads so; its note stays, on the
+    /// one row kept for it, and a row with no note is deleted.
     public func clearCustomizations(_ id: String) throws {
         let stored = try storedCustomizations(of: id)
         try saveOrRollback {
@@ -50,10 +85,22 @@ extension Store {
                     renamedTo: shipped.name,
                 )
             }
-            for customization in stored {
-                modelContext.delete(customization)
+            let note = Self.note(of: stored)
+            for (index, customization) in stored.enumerated() {
+                guard index == 0, let note else {
+                    modelContext.delete(customization)
+                    continue
+                }
+                customization.changed = ""
+                customization.note = note
+                customization.editedAt = .now
             }
         }
+    }
+
+    /// The note the latest edited of a built-in's rows holds, or nil for none.
+    private static func note(of stored: [StoredCustomization]) -> String? {
+        stored.lazy.map(\.note.trimmedNote).first { !$0.isEmpty }
     }
 
     /// The built-in `id`'s stored customizations, the latest edited first.
