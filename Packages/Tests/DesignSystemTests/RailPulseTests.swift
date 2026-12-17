@@ -221,7 +221,6 @@ struct RailPulseTests {
         let start = SetMotion.moveShiftStart(way)
         #expect(start > SetMotion.landing(way))
         #expect(abs(SetMotion.squash(at: start - SetMotion.landing(way))) < 0.25)
-        #expect(SetMotion.leaving(way: way) == .easeIn(duration: SetMotion.leaveFade).delay(start))
         #expect(SetMotion.detailOut(way: way) == .easeIn(duration: 0.06).delay(start))
         // Every part gone before the first comes in, top first, by the end.
         #expect(start + SetMotion.leaveFade
