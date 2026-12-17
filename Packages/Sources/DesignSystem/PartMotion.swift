@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension View {
-    /// One of the current exercise's parts under its name, coming in and going in turn
+    /// One of the current exercise's parts under its name, coming in in turn and going together
     /// (`SetMotion`): in, fading as it rises into place once the row has room; going, fading as
     /// it drops, as the row starts to close.
     func part(_ part: SetMotion.Part) -> some View {
@@ -36,7 +36,8 @@ private struct TopSpace: ViewModifier, Animatable {
     }
 }
 
-/// One of the current exercise's parts coming in and going in turn (`View.part(_:)`): going,
+/// One of the current exercise's parts coming in in turn and going together (`View.part(_:)`):
+/// going,
 /// faded before the row's bottom reaches it, never cut off by it or drawn over what is below.
 private struct PartMotion: ViewModifier {
     let part: SetMotion.Part

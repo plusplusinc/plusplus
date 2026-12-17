@@ -91,7 +91,7 @@ extension WorkoutScreen {
         }
         // On a set's first side the other side follows, so nothing is said at the line's end, but
         // the second side's words keep their room there: the line stacked on the second side
-        // alone, and the equipment below jumped down a line between the two. With this side
+        // alone, and what was below it jumped down a line between the two. With this side
         // logged: else the other led back to it, and a superset's member promised no rest.
         if let last = set.lastSide, let shown {
             focus.after = afterText(for: last, in: shown, after: [set])?.text
@@ -185,7 +185,7 @@ extension WorkoutScreen {
     /// set turns them (`markedSet`, `WorkoutPhase.log`); what it leads to plays after
     /// `SetMotion.heldRoll`. The workout's last set is not marked: its row closes from the log.
     /// Moving to another, one motion (`SetMotion`): the parts under the current exercise's name
-    /// go, bottom first, and on one curve its row shrinks back to a resting row as the next row
+    /// go together, and on one curve its row shrinks back to a resting row as the next row
     /// grows into the current exercise and the list scrolls it up under the bar, so the rows
     /// below move up once, with the scroll. The node left is pulled
     /// out first into a blob of green that runs along the rail to the next node and plops into

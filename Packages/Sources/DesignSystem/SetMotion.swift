@@ -47,9 +47,6 @@ public enum SetMotion {
     public static let leaveFade = 0.09
     /// How far each part drops as it fades out.
     public static let leaveDrop: CGFloat = 6
-    /// On the Watch, how long after its key the rest of its page starts to go
-    /// (`WatchMotion.leaveDelay(_:)`).
-    public static let leaveStagger = 0.025
 
     /// A part going: on a move to another exercise `way`, held, then easing in as the shift
     /// starts; with none, as the row closes from the log, into a rest or after the last set,
@@ -188,22 +185,13 @@ public enum SetMotion {
     /// On a move to another exercise `way`, each comes in once the current exercise's parts,
     /// going as the shift starts, have gone, timed from the shift's start.
     public static func arriveDelay(_ part: Part, way: Way? = nil) -> Double {
-        guard let way else {
-            return switch part {
-            case .progress: 0.2
-            case .figures: 0.28
-            case .keys: 0.36
-            }
-        }
         // Once the row's opening bottom, on the shift's curve, has passed each: at 0.18 s the
         // figures faded in cut off by it (2026-11-19).
-        return moveShiftStart(way) + {
-            switch part {
-            case .progress: 0.2
-            case .figures: 0.28
-            case .keys: 0.36
-            }
-        }()
+        let delay = switch part {
+        case .progress: 0.2
+        case .figures: 0.28
+        }
+        return (way.map(moveShiftStart) ?? 0) + delay
     }
 
     /// At a superset round's end, when the round just done, which the first member shows as it
@@ -254,13 +242,11 @@ public enum SetMotion {
         max(shiftEnd(way), arriveDelay(.figures, way: way) + arriveFade, PulseShape.runEnd(way))
     }
 
-    /// The current exercise's parts under its name, top to bottom, which leave and arrive in
-    /// turn.
+    /// The current exercise's parts under its name, top to bottom, which leave together and
+    /// arrive in turn.
     public enum Part: Sendable {
         case progress
         case figures
-        /// The Watch's key, at the bottom of its page; the phone's key is not the exercise's.
-        case keys
     }
 
     /// Where along the travel, from 0 to 1, the pulse is a share `time` of the way through it. Down

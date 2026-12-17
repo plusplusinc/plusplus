@@ -8,9 +8,8 @@ import SwiftUI
 /// gives way to, top to bottom, its sets as a bar of segments, each labeled under it
 /// (`SetLine`), the set's own figures, large, side by side, with chevrons (`CurrentFigures`, in
 /// `SetRoom`), and what follows the set under them, "then rest 1:00" or "last set", the label
-/// growing to their height. Its equipment is not here: the workout's header lists it, and the
-/// exercise's sheet shows its tags. At the accessibility sizes, and for
-/// an exercise done a side at a time, the segments go unlabeled (`SetSegments`) over a caption
+/// growing to their height. At the accessibility sizes, and for an exercise done a side at a
+/// time, the segments go unlabeled (`SetSegments`) over a caption
 /// line, "Set 1 of 3" (`ProgressLine`) with what follows at its end (`CaptionLine`), and the
 /// figures stand alone. A tap on a set or a figure opens the set's sheet (`setTargets()`), on
 /// any other part the row's own. Changed in an animation, the

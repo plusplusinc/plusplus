@@ -10,11 +10,11 @@ import WorkoutStore
 ///   key changes shape on that curve, a bar its color, the caption its words; the name, the
 ///   bars, and the caption stay where they are.
 /// - **To another exercise**: **leave**, the key then the rest of the page, bottom first, each
-///   fading as it drops (`SetMotion.leaveFade`, `leaveDrop`, `leaveStagger`); **shift**, the
+///   fading as it drops (`SetMotion.leaveFade`, `leaveDrop`; `leaveStagger`); **shift**, the
 ///   name moving up once out of its place as the next comes up into it from below, back down
 ///   up a superset's loop, on the phone's shift (`SetMotion.shiftCurve`); **arrive**, top first,
 ///   the bars and caption, the middle, then the key, each fading as it rises
-///   (`SetMotion.arriveDelay(_:way:)`, `arriveFade`, `arriveRise`). With no pulse to land, the
+///   (`arriveDelay(_:)`, `SetMotion.arriveFade`, `arriveRise`). With no pulse to land, the
 ///   shift starts at the change, as the phone's does once its pulse has landed.
 /// With Reduce Motion, parts fade in place, as on the phone. Wrist down, nothing moves, and the
 /// first frame after the wrist comes up is drawn settled. The look itself, a key's fill to its
@@ -40,12 +40,33 @@ enum WatchMotion {
     /// From the change to the last part in place on a move to another exercise.
     static let move = max(
         SetMotion.moveShift,
-        SetMotion.arriveDelay(.keys) + SetMotion.arriveFade,
+        arriveDelay(.keys) + SetMotion.arriveFade,
     )
 
+    /// How long after the key the rest of the page starts to go.
+    static let leaveStagger = 0.025
+
     /// When `part` starts to leave on a move: the key first, then the rest, bottom first.
-    static func leaveDelay(_ part: SetMotion.Part) -> Double {
-        part == .keys ? 0 : SetMotion.leaveStagger
+    static func leaveDelay(_ part: Part) -> Double {
+        part == .keys ? 0 : leaveStagger
+    }
+
+    /// When `part` starts to come in, from the change: the phone's parts at the phone's times,
+    /// then the key.
+    static func arriveDelay(_ part: Part) -> Double {
+        switch part {
+        case .progress: SetMotion.arriveDelay(.progress)
+        case .figures: SetMotion.arriveDelay(.figures)
+        case .keys: 0.36
+        }
+    }
+
+    /// The page's parts under its name, top to bottom: the phone's (`SetMotion.Part`), then the
+    /// key.
+    enum Part {
+        case progress
+        case figures
+        case keys
     }
 }
 
@@ -100,7 +121,7 @@ extension View {
 
     /// One of the exercise's parts under its name in a move: leaving bottom first, fading as it
     /// drops, and arriving top first, fading as it rises.
-    func watchPart(_ part: SetMotion.Part) -> some View {
+    func watchPart(_ part: WatchMotion.Part) -> some View {
         modifier(MovePart(part: part))
     }
 
@@ -124,7 +145,7 @@ extension View {
 
     /// One of the finished page's parts, hidden each time `trigger` goes up until the finish's
     /// burst and its rest are over, then arriving as an exercise's parts do, top first.
-    func finishArrival(_ part: SetMotion.Part, trigger: Int) -> some View {
+    func finishArrival(_ part: WatchMotion.Part, trigger: Int) -> some View {
         modifier(FinishArrival(part: part, trigger: trigger))
     }
 }
@@ -132,7 +153,7 @@ extension View {
 /// A finished page's part coming in after the burst. A keyframe animation rests at its initial
 /// value, here the part in place, so the page is drawn settled until a finish plays.
 private struct FinishArrival: ViewModifier {
-    let part: SetMotion.Part
+    let part: WatchMotion.Part
     let trigger: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isLuminanceReduced) private var isWristDown
@@ -150,7 +171,7 @@ private struct FinishArrival: ViewModifier {
                 .offset(y: reduceMotion ? 0 : (1 - shown) * SetMotion.arriveRise)
         } keyframes: { _ in
             MoveKeyframe(0)
-            LinearKeyframe(0, duration: Self.start + SetMotion.arriveDelay(part))
+            LinearKeyframe(0, duration: Self.start + WatchMotion.arriveDelay(part))
             LinearKeyframe(1, duration: SetMotion.arriveFade, timingCurve: .easeOut)
         }
     }
@@ -189,7 +210,7 @@ private struct MoveTransition: Transition {
 }
 
 private struct MovePart: ViewModifier {
-    let part: SetMotion.Part
+    let part: WatchMotion.Part
     @Environment(\.movePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -212,7 +233,7 @@ private struct MovePart: ViewModifier {
         if phase == .didDisappear {
             .easeIn(duration: SetMotion.leaveFade).delay(WatchMotion.leaveDelay(part))
         } else {
-            .easeOut(duration: SetMotion.arriveFade).delay(SetMotion.arriveDelay(part))
+            .easeOut(duration: SetMotion.arriveFade).delay(WatchMotion.arriveDelay(part))
         }
     }
 }
