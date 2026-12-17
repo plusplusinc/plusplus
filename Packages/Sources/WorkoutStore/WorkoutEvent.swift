@@ -27,9 +27,13 @@ import Foundation
 ///   taking no log is the key's (`WorkoutPhase.takesLog`), not this rule's. `did(.beginCount)`
 ///   adopts a count for the current set when none earlier is held. `did(.pause)` and
 ///   `did(.resume)` keep the situation, as `did(.change)` does, changing a logged set's
-///   numbers. `edited` drops only a count whose set's measure flipped; the count due after it
-///   is begun by the screen. `did(.finish)` and `did(.discard)` lead to `notStarted`; `start`
-///   changes nothing.
+///   numbers. `edited` drops a count whose set's measure flipped; from `countingIn`, `doing`,
+///   `allLogged`, or `nothingToDo`, with the screen at rest, it then begins the count due
+///   (`beginningCount(at:)`), so a set it leaves coming up leads to `countingIn` or `doing`;
+///   from `comingUp` or `resting`, or on the screen's way to a set (a move out of a rest
+///   included, whose situation is already the next set's), the screen's arrival or the rest's
+///   end begins it. `did(.finish)` and `did(.discard)` lead
+///   to `notStarted`; `start` changes nothing.
 ///
 /// No event settles time first, so the phone and the Watch's replay of the same action store
 /// the same thing.
@@ -44,8 +48,10 @@ public enum WorkoutEvent: Equatable, Sendable {
     case startLanded
     /// The clock reached, or passed, a deadline (`LiveWorkout.settlingTime(at:)`).
     case timePassed
-    /// The open workout changed under the run.
-    case edited(Workout)
+    /// The open workout changed under the run. `isOnTheWay`: the screen was not at rest on a
+    /// set (Start, a log's beats, a rest, a move, End), so what it lands on next begins the
+    /// count due, at full time from the landing, and the edit leaves it.
+    case edited(Workout, isOnTheWay: Bool = false)
 }
 
 extension LiveWorkout {
@@ -65,11 +71,31 @@ extension LiveWorkout {
             handled.workoutSession = landingStart(at: now)
         case .timePassed:
             handled.workoutSession = settlingTime(at: now)
-        case let .edited(edited):
+        case let .edited(edited, isOnTheWay):
             handled.workoutSession = droppingCount(for: edited)
             handled.workoutSession = handled.droppingOwnNumbers(for: edited)
             handled.workout = edited
+            if !isOnTheWay, beginsCountOnEdit(at: now) {
+                handled.workoutSession = handled.beginningCount(at: now)
+            }
         }
         return handled
+    }
+
+    /// The workout as a device catches up with time at `now`: time passing, then at rest on
+    /// the set, so a timed set run out is logged and the next count begun.
+    public func catchingUp(at now: Date) -> LiveWorkout? {
+        handling(.timePassed, at: now)?.handling(.arrived, at: now)
+    }
+
+    /// Whether an edit at `now` begins the count due after it: up on a set, or past the last,
+    /// the screen is at rest, so a set the edit makes current, or changes to reps or to a
+    /// time, opens on its "Start in" from the edit. Coming up to a set, or resting before one,
+    /// its count is the screen's arrival's, or the rest's end's, to begin.
+    private func beginsCountOnEdit(at now: Date) -> Bool {
+        switch situation(at: now) {
+        case .countingIn, .doing, .allLogged, .nothingToDo: true
+        case .notStarted, .comingUp, .resting: false
+        }
     }
 }

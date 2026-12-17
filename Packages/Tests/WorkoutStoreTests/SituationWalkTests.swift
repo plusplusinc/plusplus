@@ -230,7 +230,9 @@ extension SituationWalkTests {
             ]
             events += actions.map { (.did($0), nil) }
             if !state.isEdited {
-                events += edits(of: live).map { (.edited($0), nil) }
+                events += edits(of: live).flatMap { edited in
+                    [(.edited(edited), nil), (.edited(edited, isOnTheWay: true), nil)]
+                }
             }
             return events
         }
