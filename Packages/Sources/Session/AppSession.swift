@@ -73,7 +73,12 @@ public final class AppSession {
     public var now: () -> Date = { .now }
     /// The saved workouts, latest first, as of the last read, with each workout left since.
     var saved: [Workout] = []
-    var isSwitching = false
+    var isSwitching = false {
+        didSet { if !isSwitching { endSwitchWaits() } }
+    }
+
+    /// Writes waiting for the switch or exercise change under way to end (`afterSwitching()`).
+    @ObservationIgnored var switchEndWaiters: [CheckedContinuation<Void, Never>] = []
     /// How many times the workout showing or the list has changed, so a read that one overtook
     /// is dropped.
     @ObservationIgnored var switches = 0
@@ -163,7 +168,7 @@ public final class AppSession {
         guard !isDrawerOpen, !isDrawerHeld, canOpenSheet(of: sheet.id) else { return }
         if let rowSheet, rowSheet.id == sheet.id,
            rowSheet.opensCustomizing == sheet.opensCustomizing,
-           rowSheet.set == sheet.set
+           rowSheet.set == sheet.set, rowSheet.editsNote == sheet.editsNote
         {
             return
         }

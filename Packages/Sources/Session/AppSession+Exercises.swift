@@ -44,6 +44,46 @@ extension AppSession {
         )
     }
 
+    /// Saves `note` as the exercise `id`'s, its own words for every workout: a created one's
+    /// with its settings, a built-in's beside its customization. Every workout's rows of it read
+    /// it at once, a count or rest under way kept. Unlike a settings change it is never refused:
+    /// it waits for a switch or exercise change under way, then reads the exercise as that left
+    /// it, since a note dropped is the person's words lost.
+    public func setNote(_ note: String, of id: Exercise.ID, weightUnit: WeightUnit) async {
+        await afterSwitching()
+        let created = exercises.created(id: id).map { created in
+            var created = created
+            created.note = note
+            return created
+        }
+        await changeExercises(
+            weightUnit: weightUnit,
+            storing: { store in
+                if let created {
+                    try await store.save(created)
+                } else {
+                    try await store.saveNote(note, ofBuiltIn: id)
+                }
+            },
+            listing: { $0.noting(id, note) },
+        )
+    }
+
+    /// Returns once no switch or exercise change is under way, resumed as the last one ends,
+    /// never by polling. Another waiting may take the turn first, so it waits again then.
+    func afterSwitching() async {
+        while isSwitching {
+            await withCheckedContinuation { switchEndWaiters.append($0) }
+        }
+    }
+
+    /// Resumes every `afterSwitching()` waiting, as a switch or exercise change ends.
+    func endSwitchWaits() {
+        let waiting = switchEndWaiters
+        switchEndWaiters = []
+        waiting.forEach { $0.resume() }
+    }
+
     /// Puts the built-in `id` back as it shipped, in every workout that uses it; the rows keep
     /// their numbers.
     public func clearCustomizations(_ id: Exercise.ID, weightUnit: WeightUnit) async {
