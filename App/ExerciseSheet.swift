@@ -110,7 +110,9 @@ struct ExerciseSheet<Customize: View>: View {
                 // One item whose content swaps, never an item added or removed.
                 ToolbarItem(placement: .primaryAction) {
                     if isWritingNote {
+                        // Green as the field it ends; the stock confirm draws system blue.
                         Button("Done", systemImage: "checkmark", role: .confirm, action: endNote)
+                            .tint(.pp(.accent))
                             .id("done")
                     } else {
                         moreMenu
