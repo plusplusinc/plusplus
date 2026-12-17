@@ -2,7 +2,7 @@
 # The private project board, where briefs live. See the /brief skill.
 #
 #   scripts/board.sh list                              # every item, in board order: id, status, feature, title
-#   scripts/board.sh find <word>...                    # the items whose title or body holds every word, with the first lines that do
+#   scripts/board.sh find <word>...                    # the items whose title or body holds every word: titles first, then bodies with the first lines that do
 #   scripts/board.sh show <item-id>...                 # title, status, link, and body of each, in one request
 #   scripts/board.sh readme                            # the board's README: the design per feature
 #   scripts/board.sh readme <feature>                  # one feature's section, "## Feature: <feature>"
@@ -30,8 +30,8 @@
 # feature it only reads, printing that section to the next `## ` heading (the whole README runs
 # to hundreds of lines), and fails with the features' names when none matches. GitHub's item list
 # lags its writes: an item `add` just made, or a place `move` just set, can take minutes to
-# show in `list`, while `show <item-id>` reads the item at once. Neither is lost; check the
-# order again later rather than looking for a fault.
+# show in `list`, while `show <item-id>` reads the item at once. Neither is lost, and `move`
+# says where it placed the card; check the order again later rather than looking for a fault.
 #
 # Draft items keep the board private while the repo is public; `publish` converts one to an
 # issue when the /brief skill says so, keeping its place and status on the board. Trim the
@@ -268,14 +268,21 @@ case "$command" in
     find)
         [ $# -ge 1 ] || usage
         # A decision often sits in the body of a card whose title names something else, which
-        # `list` and a grep of it cannot find.
+        # `list` and a grep of it cannot find. The items whose title holds every word come first,
+        # one line each: they are the likeliest to be a card on the same thing, and a read cut
+        # short (`| head`) once hid one behind other cards' body lines, so a second card was
+        # written for it. Then the rest with their lines; in each group, Done items last.
         words=$(jq -cn '$ARGS.positional | map(ascii_downcase)' --args "$@")
-        found=$(pages true | jq -r --argjson words "$words" '
+        found=$(pages true | jq -rs --argjson words "$words" '
             def holds($word): ascii_downcase | contains($word);
-            (.content.title // "") as $title | (.content.body // "") as $body
-            | select(all($words[]; . as $word | ($title + "\n" + $body) | holds($word)))
+            map((.content.title // "") as $title | (.content.body // "") as $body
+                | select(all($words[]; . as $word | ($title + "\n" + $body) | holds($word)))
+                | {item: ., body: $body, titled: all($words[]; . as $word | $title | holds($word))})
+            | sort_by((if .titled then 0 else 2 end) + (if .item.status.name == "Done" then 1 else 0 end))[]
+            | .body as $body | .titled as $titled | .item
             | ('"$LINE"'),
-              ([$body | split("\n")[] | select(. as $line | any($words[]; . as $word | $line | holds($word)))]
+              (select($titled | not)
+                  | [$body | split("\n")[] | select(. as $line | any($words[]; . as $word | $line | holds($word)))]
                   | (.[0:3][] | "    " + (gsub("^\\s+|\\s+$"; "") | .[0:200])),
                     (select(length > 3) | "    (\(length - 3) more lines: show the item)"))')
         if [ -z "$found" ]; then
@@ -403,6 +410,13 @@ case "$command" in
         ;;
     move)
         [ $# -eq 2 ] || usage
+        case "$2" in
+            Maybe | Definitely | "In Progress" | Done)
+                echo "move places a card in the queue; to change its column:" \
+                    "scripts/board.sh status $1 \"$2\"" >&2
+                exit 64
+                ;;
+        esac
         after=null
         [ "$2" = top ] || after=$2
         project=$(project_id) || exit
@@ -413,6 +427,13 @@ case "$command" in
                 }
             }' \
             -f project="$project" -f item="$1" -F after="$after" > /dev/null
+        # GitHub took the place, or gql would have ended the script. Said, because a silent
+        # move left its caller asking the maintainer to check where the card sat.
+        if [ "$2" = top ]; then
+            echo "placed at the top of the board; \`list\` can take minutes to show it"
+        else
+            echo "placed after $2; \`list\` can take minutes to show it"
+        fi
         ;;
     feature)
         [ $# -eq 2 ] || usage
