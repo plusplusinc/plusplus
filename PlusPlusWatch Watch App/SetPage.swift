@@ -56,7 +56,7 @@ struct SetPage: View {
                 .watchPart(.figures)
         } keys: {
             SetPageKeys(key: face.key, tap: tap)
-                .watchPart(.equipment)
+                .watchPart(.keys)
         } besideClock: {
             next
         }

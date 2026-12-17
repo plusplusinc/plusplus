@@ -32,7 +32,6 @@ struct RailRowPitchTests {
                 VStack(alignment: .leading, spacing: 0) {
                     content(focus: RowFocus(
                         place: SetPlace(word: "Set", number: 1, total: 3),
-                        equipment: ["Dumbbells", "Bench"],
                         figures: [
                             .init(number: "10", unit: "reps"),
                             .init(number: "25", unit: "lb"),
