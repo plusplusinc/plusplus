@@ -20,7 +20,10 @@ struct RoundSteps {
 }
 
 /// A workout row's values, a `ValueRow` for each part its exercise has, under the exercise's
-/// equipment. A row's stepper opens one at a time. Changes apply as they're made. The More menu
+/// equipment and its note (`NoteField`). Writing the note raises the sheet to full height,
+/// closes an open value row, and swaps More for a check, Done; the note saves as the writing
+/// ends, by the check, the close button, a tap on a value row, or the sheet going.
+/// A row's stepper opens one at a time. Changes apply as they're made. The More menu
 /// holds Customize…, which pushes the exercise's Customize form inside the sheet (its back
 /// chevron returns to the sheet, the change showing), and Remove. Each opening starts afresh,
 /// on the row's values, even one asked for as the last sheet goes down; after Create, the new
@@ -41,8 +44,18 @@ struct ExerciseSheet<Customize: View>: View {
     let onRulerMotion: (RulerMotion) -> Void
     /// Whether it opens with Customize already pushed, as after Create.
     var opensCustomizing = false
+    /// Saves the note as written, trimmed; told only when it differs from the stored one.
+    let onNote: (String) -> Void
+    /// Whether it opens at full height with the note being written, as a tap on the note does.
+    var opensEditingNote = false
 
     @State private var isCustomizing = false
+    /// The note as written, shown in place of the stored one from the first keystroke until the
+    /// sheet goes, so the words never flash back while the save lands.
+    @State private var noteDraft: String?
+    /// The note last sent to `onNote`, so ending the writing twice saves once.
+    @State private var savedNote: String?
+    @FocusState private var isWritingNote: Bool
     @State private var open: SheetPart?
     @State private var detent = PresentationDetent.medium
     /// The height the sheet grew to, to fit a row as it opened; a detent from then on, so the
@@ -65,8 +78,10 @@ struct ExerciseSheet<Customize: View>: View {
                         let equipment = [item.exercise].equipment
                         if !equipment.isEmpty {
                             Tags(equipment.map(\.name))
-                                .padding(.bottom, Spacing.sm)
+                                .padding(.bottom, Spacing.xs)
                         }
+                        NoteField(text: noteText, isFocused: $isWritingNote)
+                            .padding(.bottom, Spacing.xs)
                         ForEach(parts, id: \.self) { part in
                             row(part) { toggle(part, scroller) }
                                 .id(part)
@@ -87,23 +102,34 @@ struct ExerciseSheet<Customize: View>: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .close) { dismiss() }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Menu("More", systemImage: "ellipsis") {
-                        Button("Customize…", systemImage: "slider.horizontal.3") {
-                            isCustomizing = true
-                        }
-                        Button("Remove", systemImage: "minus.circle", role: .destructive) {
-                            dismiss()
-                            onDelete()
-                        }
+                    Button(role: .close) {
+                        endNote()
+                        dismiss()
                     }
-                    .accessibilityIdentifier("exerciseSheet.more")
+                }
+                // One item whose content swaps, never an item added or removed.
+                ToolbarItem(placement: .primaryAction) {
+                    if isWritingNote {
+                        Button("Done", systemImage: "checkmark", role: .confirm, action: endNote)
+                            .id("done")
+                    } else {
+                        moreMenu
+                            .id("more")
+                    }
                 }
             }
         }
         .onAppear(perform: pushCustomizeIfOpening)
+        .onAppear(perform: writeNoteIfOpening)
+        .onDisappear(perform: endNote)
+        // A backstop only: every way out of writing saves at its own write.
+        .onChange(of: isWritingNote) { _, isWriting in
+            if isWriting {
+                startNote()
+            } else {
+                endNote()
+            }
+        }
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { sheetHeight = $0 }
         .presentationDetents(detents, selection: $detent)
         .presentationDragIndicator(.visible)
@@ -261,6 +287,7 @@ struct ExerciseSheet<Customize: View>: View {
     /// it takes to show the whole row, its keys below its edge included, so a row in view stays
     /// put.
     private func toggle(_ part: SheetPart, _ scroller: ScrollViewProxy) {
+        endNote()
         let opening = open != part
         growsToFit = opening && detent != .large
         withAnimation(.tapChange) {
@@ -282,6 +309,58 @@ extension ExerciseSheet {
             detents.insert(.height(fitted))
         }
         return detents
+    }
+
+    private var moreMenu: some View {
+        Menu("More", systemImage: "ellipsis") {
+            Button("Customize…", systemImage: "slider.horizontal.3") {
+                endNote()
+                isCustomizing = true
+            }
+            Button("Remove", systemImage: "minus.circle", role: .destructive) {
+                dismiss()
+                onDelete()
+            }
+        }
+        .accessibilityIdentifier("exerciseSheet.more")
+    }
+
+    /// The note field's text: the draft while there is one, else the stored note.
+    private var noteText: Binding<String> {
+        Binding {
+            noteDraft ?? item.exercise.note
+        } set: {
+            noteDraft = $0
+        }
+    }
+
+    /// As writing starts: the sheet rises to full height, and an open value row closes.
+    private func startNote() {
+        withAnimation(.tapChange) {
+            detent = .large
+            open = nil
+        }
+    }
+
+    /// Ends the writing and saves the note, trimmed, if it differs from the one stored or last
+    /// saved. Called from every way out, so it may run more than once; it saves once.
+    private func endNote() {
+        isWritingNote = false
+        guard let draft = noteDraft else { return }
+        let note = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        noteDraft = note
+        guard note != (savedNote ?? item.exercise.note) else { return }
+        savedNote = note
+        onNote(note)
+    }
+
+    /// After a tap on the note, the sheet rises at full height with it being written.
+    private func writeNoteIfOpening() {
+        guard opensEditingNote else { return }
+        withTransaction(\.disablesAnimations, true) {
+            detent = .large
+        }
+        isWritingNote = true
     }
 
     /// After Create, Customize is pushed before the sheet's first frame, so the sheet rises on

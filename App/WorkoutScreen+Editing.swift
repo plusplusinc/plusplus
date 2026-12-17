@@ -105,6 +105,18 @@ extension WorkoutScreen {
                     }
                 },
                 opensCustomizing: opened.opensCustomizing,
+                onNote: { note in
+                    let exercise = item.wrappedValue.exercise.id
+                    Task {
+                        await session.setNote(
+                            note,
+                            of: exercise,
+                            weightUnit: WeightUnit(region: locale),
+                        )
+                        showStoredWorkout()
+                    }
+                },
+                opensEditingNote: opened.editsNote,
             )
         }
     }

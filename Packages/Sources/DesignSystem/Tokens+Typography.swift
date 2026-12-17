@@ -45,6 +45,8 @@ extension Font {
     )
     /// What a large figure counts, under it: "reps", "lb/side", "rest".
     public static let ppFigureCaption = Font.system(.body)
+    /// An exercise's note, the person's own words: plain body text, unweighted.
+    public static let ppNote = Font.system(.body)
     /// A number on a key, such as +15 s's: SF Mono at the key's size and weight.
     public static let ppPrimaryKeyNumber = Font.system(
         .title3,
