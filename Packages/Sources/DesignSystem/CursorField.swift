@@ -7,10 +7,10 @@ import UIKit
 /// after the last one, blinking as the title's does, and no vertical bar. A selected range shows
 /// the system's highlight and handles instead. At rest no `_` shows.
 ///
-/// One line, scrolling sideways as a text field does, in `alignment`; or, with `wraps`, as many
-/// lines as the text takes, leading, in the title's own field (`TitleTextView`). Return ends the
-/// edit, on `returnKey`; a pasted line break becomes a space. Empty, it shows `placeholder` in
-/// the system's placeholder gray.
+/// One line, scrolling sideways as a text field does, leading or `trailing`; or, with `wraps`,
+/// as many lines as the text takes, leading, in the title's own field (`TitleTextView`). Return
+/// ends the edit, on `returnKey`; a pasted line break becomes a space. Empty, it shows
+/// `placeholder` in the system's placeholder gray, which VoiceOver reads as its label.
 ///
 /// The bar's search field (`BarSearchField`) and Customize's Name are written in it.
 public struct CursorField: View {
@@ -18,16 +18,15 @@ public struct CursorField: View {
     /// Nil where nothing takes focus, as in a snapshot, which `held` draws instead.
     private let focus: Binding<Bool>?
     private let placeholder: String
-    private var alignment: TextAlignment = .leading
-    private var wraps = false
-    private var returnKey: UIReturnKeyType = .done
-    private var capitalizes = true
-    private var selectsAllOnFocus = false
-    private var weight: UIFont.Weight = .regular
-    private let accessibilityLabel: String
+    private let trailing: Bool
+    private let wraps: Bool
+    private let returnKey: UIReturnKeyType
+    private let capitalizes: Bool
+    private let selectsAllFirst: Bool
+    private let weight: UIFont.Weight
     private let accessibilityIdentifier: String
     /// For a snapshot: whether it draws writing, the `_` held lit before `selection`.
-    private var held: (writing: Bool, selection: NSRange?)?
+    private let held: (writing: Bool, selection: NSRange?)?
 
     @ScaledMetric(relativeTo: .body) private var fontSize = Self.size
     @ScaledMetric(relativeTo: .body) private var drop = Self.cursorDrop
@@ -39,34 +38,34 @@ public struct CursorField: View {
     private static let cursorDrop: CGFloat = 3
 
     /// - Parameters:
-    ///   - capitalizes: Whether the keyboard starts sentences with a capital. A search matches
-    ///     either case, so a capital there only takes a Shift to undo.
-    ///   - selectsAllOnFocus: Whether taking focus selects the whole text, so typing replaces
-    ///     it, rather than putting the caret at the end. Read as focus arrives.
+    ///   - capitalizes: Whether the one-line keyboard starts sentences with a capital and
+    ///     corrects words. A search matches either case, so a capital there only takes a Shift
+    ///     to undo. Wrapped text always does.
+    ///   - selectsAllFirst: Whether the first edit selects the whole text, so typing replaces
+    ///     it; later ones start with the caret at the end.
     ///   - weight: The text's weight: medium in a bar, as the bar sets its items' text.
     public init(
         _ placeholder: String,
         text: Binding<String>,
         isFocused: Binding<Bool>,
-        alignment: TextAlignment = .leading,
+        trailing: Bool = false,
         wraps: Bool = false,
         returnKey: UIReturnKeyType = .done,
         capitalizes: Bool = true,
-        selectsAllOnFocus: Bool = false,
+        selectsAllFirst: Bool = false,
         weight: UIFont.Weight = .regular,
-        accessibilityLabel: String,
         accessibilityIdentifier: String,
     ) {
         _text = text
         focus = isFocused
+        held = nil
         self.placeholder = placeholder
-        self.alignment = alignment
+        self.trailing = trailing
         self.wraps = wraps
         self.returnKey = returnKey
         self.capitalizes = capitalizes
-        self.selectsAllOnFocus = selectsAllOnFocus
+        self.selectsAllFirst = selectsAllFirst
         self.weight = weight
-        self.accessibilityLabel = accessibilityLabel
         self.accessibilityIdentifier = accessibilityIdentifier
     }
 
@@ -76,7 +75,7 @@ public struct CursorField: View {
         text: String,
         writing: Bool,
         selection: NSRange? = nil,
-        alignment: TextAlignment = .leading,
+        trailing: Bool = false,
         wraps: Bool = false,
         weight: UIFont.Weight = .regular,
     ) {
@@ -84,27 +83,23 @@ public struct CursorField: View {
         focus = nil
         held = (writing, selection)
         self.placeholder = placeholder
-        self.alignment = alignment
+        self.trailing = trailing
         self.wraps = wraps
+        returnKey = .done
+        capitalizes = true
+        selectsAllFirst = false
         self.weight = weight
-        accessibilityLabel = placeholder
         accessibilityIdentifier = ""
     }
 
-    private var isFocused: Bool {
-        held?.writing ?? focus?.wrappedValue ?? false
-    }
-
-    private var font: UIFont {
-        .systemFont(ofSize: fontSize, weight: weight)
-    }
-
     public var body: some View {
+        let isEditing = held?.writing ?? focus?.wrappedValue ?? false
+        let font = UIFont.systemFont(ofSize: fontSize, weight: weight)
         if wraps {
             TitleTextView(
                 draft: $text,
                 isFocused: focus,
-                isEditing: isFocused,
+                isEditing: isEditing,
                 selection: held?.selection,
                 font: font,
                 textColor: .pp(.textPrimary),
@@ -117,29 +112,28 @@ public struct CursorField: View {
                 ),
                 placeholderOpacity: 1,
                 cursorColor: .pp(.textPrimary),
-                cursorOpacity: isFocused ? 1 : 0,
+                cursorOpacity: isEditing ? 1 : 0,
                 blinks: held == nil,
-                accessibilityLabel: accessibilityLabel,
+                accessibilityLabel: placeholder,
                 accessibilityHint: "",
                 accessibilityPlaceholder: "",
                 accessibilityIdentifier: accessibilityIdentifier,
-                selectsAllOnBegin: selectsAllOnFocus,
+                selectsAllFirst: selectsAllFirst,
             )
         } else {
             OneLineCursorField(
                 text: $text,
                 isFocused: focus,
-                isEditing: isFocused,
+                isEditing: isEditing,
                 selection: held?.selection,
                 placeholder: placeholder,
                 font: font,
                 drop: drop,
-                alignment: alignment == .trailing ? .right : alignment == .center ? .center : .left,
+                alignment: trailing ? .right : .left,
                 returnKey: returnKey,
                 capitalizes: capitalizes,
-                selectsAllOnFocus: selectsAllOnFocus,
+                selectsAllFirst: selectsAllFirst,
                 blinks: held == nil,
-                accessibilityLabel: accessibilityLabel,
                 accessibilityIdentifier: accessibilityIdentifier,
             )
         }
@@ -162,9 +156,8 @@ struct OneLineCursorField: UIViewRepresentable {
     let alignment: NSTextAlignment
     let returnKey: UIReturnKeyType
     let capitalizes: Bool
-    let selectsAllOnFocus: Bool
+    let selectsAllFirst: Bool
     let blinks: Bool
-    let accessibilityLabel: String
     let accessibilityIdentifier: String
 
     func makeCoordinator() -> Coordinator {
@@ -185,9 +178,9 @@ struct OneLineCursorField: UIViewRepresentable {
     }
 
     func updateUIView(_ view: CursorFieldView, context: Context) {
-        context.coordinator.parent = self
-        let environment = context.environment
-        let color = Color.pp(.textPrimary).uiColor(in: environment)
+        let coordinator = context.coordinator
+        coordinator.parent = self
+        let color = Color.pp(.textPrimary).uiColor(in: context.environment)
         if view.font != font {
             view.font = font
             view.invalidateIntrinsicContentSize()
@@ -195,15 +188,28 @@ struct OneLineCursorField: UIViewRepresentable {
         if view.textColor?.cgColor != color.cgColor {
             view.textColor = color
         }
-        if view.text != text, view.markedTextRange == nil {
+        // As in the title's field (`TitleTextView.updateUIView`): while editing, a draft at a
+        // text the field has held in this edit is behind its typing, and is passed over.
+        if !isEditing {
+            coordinator.held = []
+        }
+        let shown = view.text ?? ""
+        if shown != text, !coordinator.held.contains(text), view.markedTextRange == nil {
+            if isEditing {
+                coordinator.held.formUnion([shown, text])
+            }
             view.text = text
         }
-        view.placeholder = placeholder
-        view.textAlignment = alignment
+        if view.placeholder != placeholder {
+            view.placeholder = placeholder
+            view.accessibilityLabel = placeholder
+        }
+        if view.textAlignment != alignment {
+            view.textAlignment = alignment
+        }
         view.returnKeyType = returnKey
         view.autocapitalizationType = capitalizes ? .sentences : .none
         view.autocorrectionType = capitalizes ? .default : .no
-        view.accessibilityLabel = accessibilityLabel
         view.accessibilityIdentifier = accessibilityIdentifier
 
         view.cursorView.font = font
@@ -211,12 +217,16 @@ struct OneLineCursorField: UIViewRepresentable {
         view.drop = drop
         view.blinks = blinks
         view.forcedSelection = selection
-        view.isEditingLook = isEditing
+        if view.isEditingLook != isEditing {
+            // Its `didSet` brings the `_` up to date.
+            view.isEditingLook = isEditing
+        } else {
+            view.updateCursor(restartsBlink: false)
+        }
 
         if let isFocused, isFocused.wrappedValue != view.isFirstResponder {
-            context.coordinator.followFocus(of: view)
+            FieldEditing.followFocus(of: view) { [coordinator] in coordinator.parent.isFocused }
         }
-        view.updateCursor(restartsBlink: false)
     }
 
     func sizeThatFits(
@@ -224,64 +234,41 @@ struct OneLineCursorField: UIViewRepresentable {
         uiView view: CursorFieldView,
         context _: Context,
     ) -> CGSize? {
-        let height = view.intrinsicContentSize.height
-        return CGSize(width: proposal.width ?? view.intrinsicContentSize.width, height: height)
+        let size = view.intrinsicContentSize
+        return CGSize(width: proposal.width ?? size.width, height: size.height)
     }
 
     @MainActor
     final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: OneLineCursorField
+        /// The texts the field has held in this edit: what a draft behind its typing can still
+        /// read as. Empty at rest.
+        var held: Set<String> = []
+        /// Whether an edit has begun, for `selectsAllFirst`.
+        private var hasBegun = false
 
         init(_ parent: OneLineCursorField) {
             self.parent = parent
         }
 
-        /// Gives the field focus, or takes it away, as the binding says, once SwiftUI's update
-        /// has ended, as the title's field does (`TitleTextView.Coordinator.followFocus`).
-        func followFocus(of view: CursorFieldView) {
-            DispatchQueue.main.async { [self, weak view] in
-                guard let view, let isFocused = parent.isFocused,
-                      isFocused.wrappedValue != view.isFirstResponder
-                else { return }
-                if isFocused.wrappedValue {
-                    if !view.becomeFirstResponder() {
-                        isFocused.wrappedValue = false
-                    }
-                } else {
-                    _ = view.resignFirstResponder()
-                }
-            }
-        }
-
         @objc func changed(_ field: UITextField) {
             let typed = field.text ?? ""
+            if parent.isEditing {
+                held.formUnion([parent.text, typed])
+            }
             if parent.text != typed {
                 parent.text = typed
             }
         }
 
-        /// Return ends the edit; a pasted line break becomes a space, as in the title.
         func textField(
             _ textField: UITextField,
             shouldChangeCharactersIn range: NSRange,
             replacementString string: String,
         ) -> Bool {
-            let edit = EditableTitle.newlineEdit(string)
-            guard edit.insert != string || edit.endsEditing else { return true }
-            if !edit.insert.isEmpty || range.length > 0,
-               let start = textField.position(
-                   from: textField.beginningOfDocument,
-                   offset: range.location,
-               ),
-               let end = textField.position(from: start, offset: range.length),
-               let textRange = textField.textRange(from: start, to: end)
-            {
-                textField.replace(textRange, withText: edit.insert)
+            FieldEditing.shouldChange(textField, in: range, to: string) {
+                changed(textField)
             }
-            if edit.endsEditing {
-                textField.resignFirstResponder()
-            }
-            return false
         }
 
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {
@@ -294,12 +281,18 @@ struct OneLineCursorField: UIViewRepresentable {
         }
 
         func textFieldDidBeginEditing(_ textField: UITextField) {
-            if parent.selectsAllOnFocus {
-                textField.selectedTextRange = textField.textRange(
-                    from: textField.beginningOfDocument,
-                    to: textField.endOfDocument,
-                )
+            if parent.selectsAllFirst, !hasBegun {
+                // After UIKit has placed its own caret as the edit begins, which would replace a
+                // selection made here.
+                DispatchQueue.main.async { [weak textField] in
+                    guard let textField, textField.isFirstResponder else { return }
+                    textField.selectedTextRange = textField.textRange(
+                        from: textField.beginningOfDocument,
+                        to: textField.endOfDocument,
+                    )
+                }
             }
+            hasBegun = true
             if let isFocused = parent.isFocused, !isFocused.wrappedValue {
                 isFocused.wrappedValue = true
             }
@@ -311,5 +304,40 @@ struct OneLineCursorField: UIViewRepresentable {
             }
         }
     }
+}
+
+/// Holds the text and focus a screen would, for the preview.
+private struct CursorFieldPreview: View {
+    @State var text: String
+    var trailing = false
+    @State private var isFocused = false
+
+    var body: some View {
+        CursorField(
+            "Name",
+            text: $text,
+            isFocused: $isFocused,
+            trailing: trailing,
+            accessibilityIdentifier: "preview",
+        )
+        .padding(Spacing.md)
+        .background(Color.pp(.surface))
+    }
+}
+
+#Preview {
+    VStack(spacing: Spacing.lg) {
+        CursorFieldPreview(text: "")
+        CursorFieldPreview(text: "Ring row", trailing: true)
+        CursorField(
+            "Search",
+            text: "bench",
+            writing: true,
+            selection: NSRange(location: 2, length: 0),
+        )
+    }
+    .padding(Spacing.md)
+    .frame(maxHeight: .infinity, alignment: .top)
+    .background(Color.pp(.background))
 }
 #endif

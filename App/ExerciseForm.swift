@@ -52,9 +52,8 @@ struct ExerciseForm: View {
     @State private var isAskingToDelete = false
     @State private var isAskingToClear = false
     @State private var isNameFocused = false
-    /// Whether an edit of the name has ended: until then, one beginning selects the whole name,
-    /// as the form opens to be named.
-    @State private var hasSelectedName = false
+    /// Whether the form has focused the name as it opened, so it doesn't again on coming back.
+    @State private var hasFocusedName = false
     /// Opens with the name focused and selected, so typing replaces it.
     private let focusesName: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -178,16 +177,14 @@ struct ExerciseForm: View {
         .onChange(of: isNameFocused) { _, isFocused in
             if !isFocused {
                 endNameEdit()
-                // The first edit, which selected the whole name as it began, is over; later
-                // ones start at the end. Not as focus is asked for: the field takes it after.
-                hasSelectedName = true
             }
         }
         // Going back, or pushing a list, ends the edit too, focus or not.
         .onDisappear { endNameEdit() }
         .onAppear {
             // Once: back from a checklist, the name stays as it was left.
-            if focusesName, !hasSelectedName {
+            if focusesName, !hasFocusedName {
+                hasFocusedName = true
                 isNameFocused = true
             }
         }
@@ -296,16 +293,13 @@ struct ExerciseForm: View {
     /// the editing rather than starting a line, and a pasted line break becomes a space
     /// (`CursorField`).
     private var nameField: some View {
-        let wraps = typeSize.isAccessibilitySize
-        return CursorField(
+        CursorField(
             "Name",
             text: $name,
             isFocused: $isNameFocused,
-            alignment: wraps ? .leading : .trailing,
-            wraps: wraps,
-            // Once, as the form opens to be named.
-            selectsAllOnFocus: focusesName && !hasSelectedName,
-            accessibilityLabel: "Name",
+            trailing: true,
+            wraps: typeSize.isAccessibilitySize,
+            selectsAllFirst: focusesName,
             accessibilityIdentifier: "customize.name",
         )
     }

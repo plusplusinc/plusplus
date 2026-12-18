@@ -45,9 +45,9 @@ struct TitleTextView: UIViewRepresentable {
     let accessibilityPlaceholder: String
     /// What a UI test finds the field by; nil for none.
     var accessibilityIdentifier: String?
-    /// Whether an edit starts with the whole text selected, so typing replaces it, rather than
-    /// with the caret at the end.
-    var selectsAllOnBegin = false
+    /// Whether the first edit starts with the whole text selected, so typing replaces it; later
+    /// ones, and every one without it, start with the caret at the end.
+    var selectsAllFirst = false
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -196,31 +196,16 @@ struct TitleTextView: UIViewRepresentable {
         var held: Set<String> = []
         /// What the placeholder was last drawn from.
         var placeholderLook: PlaceholderLook?
+        /// Whether an edit has begun, for `selectsAllFirst`.
+        var hasBegun = false
 
         init(_ parent: TitleTextView) {
             self.parent = parent
         }
 
-        /// Gives the field focus, or takes it away, as the binding says, once SwiftUI's update
-        /// has ended. Never inside it: on its way along the responder chain UIKit asks the
-        /// hosting view whether it can take focus, SwiftUI answers from the graph it is still
-        /// updating, and AttributeGraph logs a dependency cycle, as a tap below a short title
-        /// and a touch outside an edited one each did. Read when it runs, so a binding that
-        /// changes back meanwhile changes nothing; a field that can't take focus then, gone from
-        /// its window, sets the binding back, so the title doesn't keep its editing look.
+        /// `FieldEditing.followFocus`, from the binding as it is when it runs.
         func followFocus(of view: TitleFieldView) {
-            DispatchQueue.main.async { [self, weak view] in
-                guard let view, let isFocused = parent.isFocused,
-                      isFocused.wrappedValue != view.isFirstResponder
-                else { return }
-                if isFocused.wrappedValue {
-                    if !view.becomeFirstResponder() {
-                        isFocused.wrappedValue = false
-                    }
-                } else {
-                    _ = view.resignFirstResponder()
-                }
-            }
+            FieldEditing.followFocus(of: view) { [self] in parent.isFocused }
         }
 
         func textView(
@@ -228,23 +213,9 @@ struct TitleTextView: UIViewRepresentable {
             shouldChangeTextIn range: NSRange,
             replacementText text: String,
         ) -> Bool {
-            let edit = EditableTitle.newlineEdit(text)
-            guard edit.insert != text || edit.endsEditing else { return true }
-            if !edit.insert.isEmpty || range.length > 0,
-               let start = textView.position(
-                   from: textView.beginningOfDocument,
-                   offset: range.location,
-               ),
-               let end = textView.position(from: start, offset: range.length),
-               let textRange = textView.textRange(from: start, to: end)
-            {
-                textView.replace(textRange, withText: edit.insert)
+            FieldEditing.shouldChange(textView, in: range, to: text) {
                 textViewDidChange(textView)
             }
-            if edit.endsEditing {
-                textView.resignFirstResponder()
-            }
-            return false
         }
 
         func textViewDidChange(_ textView: UITextView) {
@@ -266,10 +237,12 @@ struct TitleTextView: UIViewRepresentable {
         }
 
         func textViewDidBeginEditing(_ textView: UITextView) {
-            // Editing starts at the end of the name, or with all of it selected.
+            // Editing starts at the end of the name, or the first time with all of it selected.
             let end = textView.endOfDocument
+            let selectsAll = parent.selectsAllFirst && !hasBegun
+            hasBegun = true
             textView.selectedTextRange = textView.textRange(
-                from: parent.selectsAllOnBegin ? textView.beginningOfDocument : end,
+                from: selectsAll ? textView.beginningOfDocument : end,
                 to: end,
             )
             if let isFocused = parent.isFocused, !isFocused.wrappedValue {

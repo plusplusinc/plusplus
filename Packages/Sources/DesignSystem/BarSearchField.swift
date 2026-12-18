@@ -184,7 +184,6 @@ public struct BarSearchField<Leading: View>: View {
                 returnKey: .search,
                 capitalizes: false,
                 weight: .medium,
-                accessibilityLabel: prompt,
                 accessibilityIdentifier: "barSearch.field",
             )
         }
