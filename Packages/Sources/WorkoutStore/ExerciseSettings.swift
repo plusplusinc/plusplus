@@ -32,7 +32,7 @@ public struct ExerciseSettings: Equatable, Sendable {
 extension ExerciseSettings {
     /// What differs from `original`, in the form's order: "Renamed from Barbell bench press",
     /// each group and piece of equipment added or removed ("Arms added", "Bench removed"),
-    /// "Kind set to Stretch", "Timed" or "In reps", and "Per side" or "Not per side". Empty
+    /// "Kind set to Mobility", "Timed" or "In reps", and "Per side" or "Not per side". Empty
     /// when nothing differs.
     public func changes(from original: Self) -> [String] {
         var changes: [String] = []

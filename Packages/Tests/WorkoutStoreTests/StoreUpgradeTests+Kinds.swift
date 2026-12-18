@@ -92,7 +92,7 @@ extension StoreUpgradeTests {
 
         // A kind set on each survives a relaunch, and changes nothing else.
         var stretch = created
-        stretch.kind = .stretch
+        stretch.kind = .mobility
         try await store.save(stretch)
         var conditioning = bench.settings
         conditioning.kind = .conditioning
@@ -100,7 +100,7 @@ extension StoreUpgradeTests {
         try await store.save(Customization(of: shipped, to: conditioning))
         let reopened = try await Self.current(at: url).exercises()
         #expect(reopened.created(id: createdID) == stretch)
-        #expect(reopened.exercise(id: createdID)?.kind == .stretch)
+        #expect(reopened.exercise(id: createdID)?.kind == .mobility)
         #expect(reopened.exercise(id: Self.benchID)?.settings == conditioning)
         #expect(reopened.exercise(id: Self.benchID)?.note == "Elbows tucked")
     }

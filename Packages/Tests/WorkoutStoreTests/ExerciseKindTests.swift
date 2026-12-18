@@ -20,9 +20,9 @@ struct ExerciseKindTests {
     }
 
     private static let stretches = [
-        created("Couch stretch", [.legs], .stretch),
-        created("Frog stretch", [.legs], .stretch),
-        created("Ninety-ninety", [.legs], .stretch),
+        created("Couch stretch", [.legs], .mobility),
+        created("Frog stretch", [.legs], .mobility),
+        created("Ninety-ninety", [.legs], .mobility),
     ]
 
     @Test("A created exercise reads Strength unless set otherwise, and reads the kind it is set to")
@@ -33,7 +33,7 @@ struct ExerciseKindTests {
             let exercise = Self.created("Made up", [.back], kind)
             #expect(exercise.kind == kind)
             #expect(exercise.settings.kind == kind)
-            #expect(exercise.isStretch == (kind == .stretch))
+            #expect(exercise.isStretch == (kind == .mobility))
         }
     }
 
@@ -41,7 +41,7 @@ struct ExerciseKindTests {
     func createdStretchRests() throws {
         let builtIn = try Exercise.builtIn(named: "Hamstring stretch")
         for target in [SetTarget.time(seconds: 30), .reps(10)] {
-            let stretch = Self.created("Couch stretch", [.legs], .stretch)
+            let stretch = Self.created("Couch stretch", [.legs], .mobility)
             #expect(stretch.defaultRest(for: target) == builtIn.defaultRest(for: target))
             #expect(stretch.defaultRest(for: target) == 0)
         }
@@ -50,12 +50,12 @@ struct ExerciseKindTests {
             == Self.created("Sled push", [.legs], .strength).defaultRest(for: .reps(10)))
     }
 
-    @Test("A workout of created stretches reads Stretching, is Flexibility, and is named for it")
+    @Test("A workout of created stretches reads Mobility, is Flexibility, and is named for it")
     func workoutOfCreatedStretches() {
         let workout = Workout(exercises: Self.stretches.map {
             WorkoutExercise(exercise: $0, weightUnit: .pounds)
         })
-        #expect(workout.summary?.kind.workoutWord == "Stretching")
+        #expect(workout.summary?.kind.name == "Mobility")
         #expect(HealthActivity(exercises: Self.stretches) == .flexibility)
         #expect(WorkoutFocus(of: Self.stretches) == .mobility(.lowerBody))
         let conditioning = [
@@ -67,11 +67,11 @@ struct ExerciseKindTests {
 
     @Test("A created stretch of no group, or of groups in two regions, stretches the whole body")
     func wholeBodyStretch() {
-        let stretch = Self.created("Corpse pose", [], .stretch)
+        let stretch = Self.created("Corpse pose", [], .mobility)
         #expect(WorkoutFocus(of: [stretch]) == .mobility(.wholeBody))
-        let both = Self.created("Lunge and reach", [.legs, .chest], .stretch)
+        let both = Self.created("Lunge and reach", [.legs, .chest], .mobility)
         #expect(WorkoutFocus(of: [both]) == .mobility(.wholeBody))
-        let upper = Self.created("Doorway stretch", [.chest, .shoulders], .stretch)
+        let upper = Self.created("Doorway stretch", [.chest, .shoulders], .mobility)
         #expect(WorkoutFocus(of: [upper]) == .mobility(.upperBody))
     }
 
@@ -79,12 +79,12 @@ struct ExerciseKindTests {
     func filterListsCreatedByKind() {
         let list = ExerciseList(
             created: [
-                CreatedExercise(name: "Couch stretch", muscleGroups: [.legs], kind: .stretch),
+                CreatedExercise(name: "Couch stretch", muscleGroups: [.legs], kind: .mobility),
                 CreatedExercise(name: "Sled push", muscleGroups: [.legs], kind: .conditioning),
             ],
             customizations: [],
         )
-        let stretches = list.filtered(by: ExerciseFilter(kind: .stretch), matching: "")
+        let stretches = list.filtered(by: ExerciseFilter(kind: .mobility), matching: "")
         #expect(stretches.matches.map(\.name).contains("Couch stretch"))
         #expect(!stretches.matches.map(\.name).contains("Sled push"))
         let strength = list.filtered(by: ExerciseFilter(kind: .strength), matching: "")
@@ -115,10 +115,25 @@ struct ExerciseKindTests {
         settings.name = "Board hold"
         let renamed = Exercise(builtIn: board, customized: Customization(of: board, to: settings))
         #expect(renamed.tags.kind == .balance)
-        settings.kind = .stretch
+        settings.kind = .mobility
         let stretch = Exercise(builtIn: board, customized: Customization(of: board, to: settings))
         #expect(stretch.isStretch)
         #expect(stretch.defaultRest(for: .time(seconds: 30)) == 0)
+    }
+
+    @Test("Mobility is stored as \"stretch\", the string stores written before its rename hold")
+    func mobilityStoredAsStretch() throws {
+        let stored = StoredExercise(id: CreatedExercise.newID())
+        stored.name = "Couch stretch"
+        stored.muscleGroups = "legs"
+        stored.kind = "stretch"
+        var read = try #require(stored.created)
+        #expect(read.kind == .mobility)
+        read.kind = .strength
+        stored.write(read)
+        read.kind = .mobility
+        stored.write(read)
+        #expect(stored.kind == "stretch")
     }
 
     @Test("A stored kind this build doesn't know reads Strength, or, customized, as shipped")
@@ -145,7 +160,7 @@ struct ExerciseKindTests {
         customized.kind = "yoga"
         let customization = customized.customization
         #expect(customization.changed == [.name])
-        #expect(Exercise(builtIn: stretch, customized: customization).kind == .stretch)
+        #expect(Exercise(builtIn: stretch, customized: customization).kind == .mobility)
         customized.write(customization, at: .now)
         #expect(customized.kind == "yoga")
     }

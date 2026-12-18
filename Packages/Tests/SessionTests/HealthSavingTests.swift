@@ -47,7 +47,7 @@ struct HealthSavingTests {
         "A finish of created exercises, paused twice, hands Health their kind's type and pauses",
         arguments: [
             (ExerciseKind.strength, HealthActivity.functionalStrength),
-            (.stretch, .flexibility),
+            (.mobility, .flexibility),
         ],
     )
     func finishCreatedPaused(kind: ExerciseKind, activity: HealthActivity) async throws {

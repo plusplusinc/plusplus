@@ -3,7 +3,7 @@ import SwiftUI
 import WorkoutStore
 
 /// Customize's section for what kind of exercise it is and how its sets go: Kind (Strength,
-/// Stretch, or Conditioning) and Measure, each a menu reading its value in secondary text, then
+/// Mobility, or Conditioning) and Measure, each a menu reading its value in secondary text, then
 /// Per side. Each saves as it changes, through the bindings `ExerciseForm` hands it.
 struct ExerciseFormKindSection: View {
     @Binding var kind: ExerciseKind
@@ -33,7 +33,7 @@ struct ExerciseFormKindSection: View {
 }
 
 #Preview {
-    @Previewable @State var kind = ExerciseKind.stretch
+    @Previewable @State var kind = ExerciseKind.mobility
     @Previewable @State var measure = Measure.time
     @Previewable @State var isPerSide = true
     Form {

@@ -45,17 +45,17 @@ struct ExerciseFilterTests {
 
     @Test("Kind shows one kind; the balance exercise is Strength")
     func kind() {
-        let stretches = list.filtered(by: ExerciseFilter(kind: .stretch), matching: "").matches
+        let stretches = list.filtered(by: ExerciseFilter(kind: .mobility), matching: "").matches
         #expect(!stretches.isEmpty)
-        #expect(stretches.allSatisfy { $0.kind == .stretch })
+        #expect(stretches.allSatisfy { $0.kind == .mobility })
         #expect(names(ExerciseFilter(kind: .strength)).contains("Balance board hold"))
     }
 
     @Test("Picking the chosen kind again clears it; picking another replaces it")
     func toggleKind() {
         var filter = ExerciseFilter()
-        filter.toggle(.stretch)
-        #expect(filter.kind == .stretch)
+        filter.toggle(.mobility)
+        #expect(filter.kind == .mobility)
         filter.toggle(.strength)
         #expect(filter.kind == .strength)
         filter.toggle(.strength)
@@ -81,7 +81,7 @@ struct ExerciseFilterTests {
 
     @Test("Every filter and the search must hold together")
     func together() {
-        let filter = ExerciseFilter(muscleGroups: [.back, .chest], kind: .stretch)
+        let filter = ExerciseFilter(muscleGroups: [.back, .chest], kind: .mobility)
         let shown = names(filter)
         #expect(shown.contains("Cat-cow"))
         #expect(!shown.contains("Pull-up"))
@@ -95,7 +95,7 @@ struct ExerciseFilterTests {
         #expect(ExerciseFilter().muscleLabel == nil)
         #expect(ExerciseFilter(muscleGroups: [.back, .chest]).muscleLabel == "Chest, Back")
         #expect(ExerciseFilter(muscleGroups: [.back, .chest, .core]).muscleLabel == "3 muscles")
-        #expect(ExerciseFilter(kind: .stretch).kindLabel == "Stretch")
+        #expect(ExerciseFilter(kind: .mobility).kindLabel == "Mobility")
         let two = ExerciseFilter(equipment: [.piece(.bench), .piece(.dumbbells)])
         #expect(two.equipmentLabel == "Dumbbells, Bench")
         let three = ExerciseFilter(equipment: [.piece(.bench), .none, .piece(.dumbbells)])
@@ -154,7 +154,7 @@ struct ExerciseFilterTests {
 
     @Test("Create carries the chosen kind, Strength with none, which its line doesn't read")
     func carriedKind() {
-        #expect(ExerciseFilter(kind: .stretch).carriedKind == .stretch)
+        #expect(ExerciseFilter(kind: .mobility).carriedKind == .mobility)
         #expect(ExerciseFilter(muscleGroups: [.legs]).carriedKind == .strength)
     }
 
@@ -167,7 +167,7 @@ struct ExerciseFilterTests {
         ).carriedLine == "Chest, Back, Dumbbells, Bench")
         #expect(ExerciseFilter(muscleGroups: [.chest], equipment: [.none])
             .carriedLine == "Chest, Bodyweight")
-        #expect(ExerciseFilter(kind: .stretch).carriedLine == nil)
+        #expect(ExerciseFilter(kind: .mobility).carriedLine == nil)
         // No equipment beside a piece carries only the piece, so the line names only the piece.
         let both = ExerciseFilter(equipment: [.none, .piece(.band)])
         #expect(both.carriedEquipment == [.band])

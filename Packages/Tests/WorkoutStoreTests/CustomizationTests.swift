@@ -134,7 +134,7 @@ struct CustomizationTests {
         settings.muscleGroups = [.arms]
         settings.equipment = [.dumbbells, .bench]
         settings.measure = .time
-        settings.kind = .stretch
+        settings.kind = .mobility
         settings.isPerSide = true
         #expect(settings.changes(from: original) == [
             "Renamed from Barbell bench press",
@@ -142,7 +142,7 @@ struct CustomizationTests {
             "Arms added",
             "Dumbbells added",
             "Barbell removed",
-            "Kind set to Stretch",
+            "Kind set to Mobility",
             "Timed",
             "Per side",
         ])

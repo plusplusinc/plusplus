@@ -2,22 +2,15 @@
 /// The one balance exercise reads Strength. Raw values are stored.
 public enum ExerciseKind: String, CaseIterable, Sendable {
     case strength
-    case stretch
+    /// Stored as "stretch", its name when V23 first wrote it: a store written before the
+    /// rename already holds that string, and a new raw value would read it as Strength.
+    case mobility = "stretch"
     case conditioning
 
     public var name: String {
         switch self {
         case .strength: "Strength"
-        case .stretch: "Stretch"
-        case .conditioning: "Conditioning"
-        }
-    }
-
-    /// The kind as a workout's row reads it: "Stretching" where the menu reads "Stretch".
-    public var workoutWord: String {
-        switch self {
-        case .strength: "Strength"
-        case .stretch: "Stretching"
+        case .mobility: "Mobility"
         case .conditioning: "Conditioning"
         }
     }
@@ -30,7 +23,7 @@ extension ExerciseKind {
     var tag: ExerciseTags.Kind {
         switch self {
         case .strength: .strength
-        case .stretch: .stretch
+        case .mobility: .stretch
         case .conditioning: .conditioning
         }
     }
@@ -40,7 +33,7 @@ extension Exercise {
     public var kind: ExerciseKind {
         switch tags.kind {
         case .strength, .balance: .strength
-        case .stretch: .stretch
+        case .stretch: .mobility
         case .conditioning: .conditioning
         }
     }
@@ -54,13 +47,13 @@ extension Exercise {
 extension [Exercise] {
     /// The kind most of these are, each counted once per place in the list, the rule a
     /// workout's row and the type Apple Health gets for it both read. A tie goes Strength,
-    /// Conditioning, Stretching; none is Strength.
+    /// Conditioning, Mobility; none is Strength.
     public var kind: ExerciseKind {
         var kinds: [ExerciseKind: Int] = [:]
         for exercise in self {
             kinds[exercise.kind, default: 0] += 1
         }
-        let order: [ExerciseKind] = [.strength, .conditioning, .stretch]
+        let order: [ExerciseKind] = [.strength, .conditioning, .mobility]
         return order.enumerated()
             .max { (kinds[$0.element] ?? 0, -$0.offset) < (kinds[$1.element] ?? 0, -$1.offset) }?
             .element ?? .strength
