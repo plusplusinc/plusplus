@@ -29,7 +29,7 @@ struct CursorFieldSnapshotTests {
     @Test("Search, empty: the _ under the placeholder's first letter, no bar")
     func emptySearch() {
         assertThemedSnapshots(
-            of: row(CursorField("Search", text: "", writing: true)),
+            of: row(CursorField("Search", text: "", writing: true, weight: .medium)),
             width: Self.width,
             includingLight: true,
         )
@@ -43,6 +43,7 @@ struct CursorFieldSnapshotTests {
                 text: "bench",
                 writing: true,
                 selection: NSRange(location: 2, length: 0),
+                weight: .medium,
             )),
             width: Self.width,
             includingLight: true,

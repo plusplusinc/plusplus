@@ -23,6 +23,7 @@ public struct CursorField: View {
     private var returnKey: UIReturnKeyType = .done
     private var capitalizes = true
     private var selectsAllOnFocus = false
+    private var weight: UIFont.Weight = .regular
     private let accessibilityLabel: String
     private let accessibilityIdentifier: String
     /// For a snapshot: whether it draws writing, the `_` held lit before `selection`.
@@ -42,6 +43,7 @@ public struct CursorField: View {
     ///     either case, so a capital there only takes a Shift to undo.
     ///   - selectsAllOnFocus: Whether taking focus selects the whole text, so typing replaces
     ///     it, rather than putting the caret at the end. Read as focus arrives.
+    ///   - weight: The text's weight: medium in a bar, as the bar sets its items' text.
     public init(
         _ placeholder: String,
         text: Binding<String>,
@@ -51,6 +53,7 @@ public struct CursorField: View {
         returnKey: UIReturnKeyType = .done,
         capitalizes: Bool = true,
         selectsAllOnFocus: Bool = false,
+        weight: UIFont.Weight = .regular,
         accessibilityLabel: String,
         accessibilityIdentifier: String,
     ) {
@@ -62,6 +65,7 @@ public struct CursorField: View {
         self.returnKey = returnKey
         self.capitalizes = capitalizes
         self.selectsAllOnFocus = selectsAllOnFocus
+        self.weight = weight
         self.accessibilityLabel = accessibilityLabel
         self.accessibilityIdentifier = accessibilityIdentifier
     }
@@ -74,6 +78,7 @@ public struct CursorField: View {
         selection: NSRange? = nil,
         alignment: TextAlignment = .leading,
         wraps: Bool = false,
+        weight: UIFont.Weight = .regular,
     ) {
         _text = .constant(text)
         focus = nil
@@ -81,6 +86,7 @@ public struct CursorField: View {
         self.placeholder = placeholder
         self.alignment = alignment
         self.wraps = wraps
+        self.weight = weight
         accessibilityLabel = placeholder
         accessibilityIdentifier = ""
     }
@@ -90,7 +96,7 @@ public struct CursorField: View {
     }
 
     private var font: UIFont {
-        .systemFont(ofSize: fontSize)
+        .systemFont(ofSize: fontSize, weight: weight)
     }
 
     public var body: some View {
