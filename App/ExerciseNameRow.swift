@@ -11,17 +11,15 @@ struct ExerciseNameRow: View {
     @Binding var selection: TextSelection?
     var isFocused: FocusState<Bool>.Binding
 
-    @State private var rowWidth: CGFloat = .infinity
-    @State private var labelWidth: CGFloat = 0
-    @State private var nameWidth: CGFloat = 0
+    /// Whether the label and the name on one line are wider than the row.
+    @State private var overflows = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var wraps: Bool {
-        typeSize.isAccessibilitySize || labelWidth + Spacing.md + nameWidth > rowWidth
+        typeSize.isAccessibilitySize || overflows
     }
 
     var body: some View {
-        let wraps = wraps
         let layout = wraps
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xs))
             : AnyLayout(HStackLayout(spacing: Spacing.md))
@@ -30,22 +28,27 @@ struct ExerciseNameRow: View {
             Text("Name")
                 .fixedSize()
                 .accessibilityHidden(true)
-                .onGeometryChange(for: CGFloat.self, of: \.size.width) { labelWidth = $0 }
-            field(wraps: wraps)
+            field
                 .frame(maxWidth: .infinity, alignment: wraps ? .leading : .trailing)
         }
-        .onGeometryChange(for: CGFloat.self, of: \.size.width) { rowWidth = $0 }
         .background(alignment: .leading) {
-            Text(name.isEmpty ? "Name" : name)
+            GeometryReader { row in
+                HStack(spacing: Spacing.md) {
+                    Text("Name")
+                    Text(name.isEmpty ? "Name" : name)
+                }
                 .fixedSize()
                 .hidden()
-                .onGeometryChange(for: CGFloat.self, of: \.size.width) { nameWidth = $0 }
+                .onGeometryChange(for: Bool.self) { $0.size.width > row.size.width } action: {
+                    overflows = $0
+                }
+            }
         }
     }
 
     /// Vertical in both layouts, so switching between them never swaps the text view out from
     /// under the keyboard.
-    private func field(wraps: Bool) -> some View {
+    private var field: some View {
         let oneLine = Binding {
             name
         } set: { typed in

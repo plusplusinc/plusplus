@@ -86,13 +86,11 @@ struct ExerciseSheet<Customize: View>: View {
                 customize()
             }
             .toolbar {
-                // A long name wraps to a second line rather than cutting off after a few words.
+                // A long name wraps to a second line, its two lines about the same length,
+                // rather than cutting off after a few words.
                 ToolbarItem(placement: .principal) {
-                    Text(item.exercise.name)
-                        .font(.headline)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+                    BalancedText(item.exercise.name, lineLimit: 2)
+                        .font(.ppBarTitle)
                         .accessibilityAddTraits(.isHeader)
                 }
                 ToolbarItem(placement: .cancellationAction) {
