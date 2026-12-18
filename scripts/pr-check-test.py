@@ -18,6 +18,9 @@ import unittest
 from pathlib import Path
 
 CHECK = Path(__file__).resolve().with_name("pr-check.sh")
+LIST = CHECK.parent.parent / ".github" / "no-code-paths"
+GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
 ROW = "struct RailRow {\n    let dot = Dot()\n    var body: some View { dot }\n}\n"
 LANDED = "struct RailRow {\n    let dot = Dot()\n    var body: some View { dot.fixed() }\n}\n"
 
@@ -47,9 +50,7 @@ class Reverts(unittest.TestCase):
         self.dir.cleanup()
 
     def git(self, *args):
-        env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
-               "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
-        return subprocess.run(["git", *args], cwd=self.repo, env=env, capture_output=True, text=True,
+        return subprocess.run(["git", *args], cwd=self.repo, env={**os.environ, **GIT_ENV}, capture_output=True, text=True,
                               check=True).stdout.strip()
 
     def write(self, name, content):
@@ -288,7 +289,7 @@ class NoCodeList(unittest.TestCase):
     no build runs never starts an Xcode Cloud run by being forgotten (#137's pr-media.sh did)."""
 
     def test_every_script_is_listed_or_named_as_not(self):
-        lines = (CHECK.parent.parent / ".github" / "no-code-paths").read_text().splitlines()
+        lines = LIST.read_text().splitlines()
         entries = {line.strip() for line in lines if line.strip() and not line.startswith("#")}
         comments = " ".join(line for line in lines if line.startswith("#"))
         for script in sorted(CHECK.parent.iterdir()):
@@ -302,20 +303,21 @@ class NoCodeList(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             repo = Path(folder)
             (repo / ".github").mkdir()
-            shutil.copy(CHECK.parent.parent / ".github" / "no-code-paths", repo / ".github")
-            env = {**os.environ, "PR_CHECK_BASE": "HEAD", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
-                   "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+            shutil.copy(LIST, repo / ".github")
+            env = {**os.environ, **GIT_ENV, "PR_CHECK_BASE": "HEAD"}
             for args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "List"]):
-                subprocess.run(["git", *args], cwd=repo, env=env, check=True)
+                subprocess.run(["git", *args], cwd=repo, env=env, check=True, capture_output=True)
 
             def check(*args, paths=""):
-                return subprocess.run(["bash", str(CHECK), *args], cwd=repo, env=env, input=paths,
-                                      capture_output=True, text=True, check=True).stdout.strip()
+                result = subprocess.run(["bash", str(CHECK), *args], cwd=repo, env=env, input=paths,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                return result.stdout.strip()
 
             tests = "scripts/models-test.py\nscripts/board-test.py\nscripts/agent-record-test.py\n"
             self.assertEqual(check("classify", paths=tests), "docs")
-            self.assertEqual(check("classify", paths=tests + "scripts/agent-record.py\n"),
-                             "app: scripts/agent-record.py")
+            # The check's own script is app code whatever the list says.
+            self.assertEqual(check("classify", paths=tests + "scripts/pr-check.sh\n"), "app: scripts/pr-check.sh")
             matchers = json.loads(check("xcode-cloud"))["matchers"]
             for path in tests.split():
                 self.assertIn({"directory": "scripts", "fileName": path.removeprefix("scripts/")}, matchers)
