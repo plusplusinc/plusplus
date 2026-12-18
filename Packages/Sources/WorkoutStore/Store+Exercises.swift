@@ -46,13 +46,14 @@ extension Store {
     /// is: a row is made for a note alone, and deleted once it holds neither. A created
     /// exercise's note saves with it (`save(_ created:)`).
     public func saveNote(_ note: String, ofBuiltIn id: String) throws {
-        guard Exercise.builtIn(id: id) != nil else { return }
+        guard let shipped = Exercise.builtIn(id: id) else { return }
         let note = note.trimmedNote
         let stored = try storedCustomizations(of: id)
         guard let target = stored.first else {
             guard !note.isEmpty else { return }
             try saveOrRollback {
                 let new = StoredCustomization(exerciseID: id)
+                new.write(Customization(unchanged: shipped), at: .now)
                 new.note = note
                 new.editedAt = .now
                 modelContext.insert(new)
@@ -77,8 +78,9 @@ extension Store {
     /// one row kept for it, and a row with no note is deleted.
     public func clearCustomizations(_ id: String) throws {
         let stored = try storedCustomizations(of: id)
+        let shipped = Exercise.builtIn(id: id)
         try saveOrRollback {
-            if let shipped = Exercise.builtIn(id: id) {
+            if let shipped {
                 try keepLoggedNames(
                     of: id,
                     named: name(of: shipped, customizedBy: stored.first),
@@ -91,7 +93,11 @@ extension Store {
                 modelContext.delete(extra)
             }
             if let note, let kept = stored.first {
-                kept.changed = ""
+                if let shipped {
+                    kept.write(Customization(unchanged: shipped), at: .now)
+                } else {
+                    kept.changed = ""
+                }
                 kept.note = note
                 kept.editedAt = .now
             }

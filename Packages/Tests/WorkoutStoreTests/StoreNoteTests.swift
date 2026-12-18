@@ -84,6 +84,39 @@ struct StoreNoteTests {
         #expect(try storedRows().isEmpty)
     }
 
+    @Test("A note on an untouched timed, per-side built-in stores its own settings")
+    func noteOnlyRowHoldsShippedSettings() async throws {
+        let plank = try #require(Exercise.builtIn(id: "side-plank"))
+        #expect(plank.settings.measure == .time && plank.isPerSide)
+        try await relaunch().saveNote("Hips high", ofBuiltIn: plank.id)
+        let row = try #require(try storedRows().first)
+        #expect(row.changed.isEmpty)
+        #expect(row.customization.settings == plank.settings)
+        let list = try await relaunch().exercises()
+        #expect(list.customization(id: plank.id) == nil)
+        #expect(list.exercise(id: plank.id)?.settings == plank.settings)
+
+        // Customized afterward, only the name changes; the rest stays the plank's.
+        var settings = plank.settings
+        settings.name = "Copenhagen plank"
+        try await relaunch().save(Customization(of: plank, to: settings))
+        let read = try #require(try await relaunch().exercises().exercise(id: plank.id))
+        #expect(read.settings == settings)
+        #expect(read.note == "Hips high")
+        #expect(try storedRows().first?.changed == Customization.Setting.name.rawValue)
+    }
+
+    @Test("Clear customizations keeps a note's row holding the built-in's own settings")
+    func clearHoldsShippedSettings() async throws {
+        let bench = try #require(Exercise.builtIn(id: Self.benchID))
+        try await relaunch().save(Self.customization())
+        try await relaunch().saveNote("Seat on 4", ofBuiltIn: Self.benchID)
+        try await relaunch().clearCustomizations(Self.benchID)
+        let row = try #require(try storedRows().first)
+        #expect(row.changed.isEmpty)
+        #expect(row.customization.settings == bench.settings)
+    }
+
     @Test("A note saved empty leaves nothing for a plain built-in; a customized one keeps its row")
     func emptyNote() async throws {
         try await relaunch().saveNote("Seat on 4", ofBuiltIn: Self.benchID)

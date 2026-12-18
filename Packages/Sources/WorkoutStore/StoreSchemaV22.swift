@@ -44,7 +44,8 @@ enum StoreSchemaV22: VersionedSchema {
     }
 
     /// A built-in's customization, as V10's, with its note: a row may hold a note and nothing
-    /// changed, which reads as no customization.
+    /// changed, which reads as no customization and holds the built-in's settings as it
+    /// shipped (`Customization(unchanged:)`).
     @Model
     final class StoredCustomization {
         /// The built-in's slug.
