@@ -4,6 +4,8 @@
     scripts/xcresult.py build <bundle>   one line per error and warning, 1-based line numbers
     scripts/xcresult.py tests <bundle>   one-line totals plus each failure's message; exits 1
                                          when no tests ran or there is no summary
+    scripts/xcresult.py failed <bundle>  one line naming the tests that failed, or nothing when
+                                         none did or there is no summary; always exits 0
     scripts/xcresult.py times <bundle>   each test bundle's time against its local budget, each
                                          UI test's, and any DesignSystem test over its own;
                                          reports only, and always exits 0
@@ -226,6 +228,43 @@ def tests(bundle):
     return 0
 
 
+def failed_line(identifiers, count=0):
+    """Which tests failed, on one line, each named once and the first four by name. `count` is
+    the summary's own, for a bundle that lists fewer failures than it counts.
+
+    >>> failed_line(["A/one()", "A/one()", "B/two()"])
+    '2 tests failed: A/one(), B/two()'
+    >>> failed_line(["A/one()"])
+    '1 test failed: A/one()'
+    >>> failed_line(["A/1()", "A/2()", "A/3()", "A/4()", "A/5()", "A/6()"])
+    '6 tests failed: A/1(), A/2(), A/3(), A/4(), and 2 more'
+    >>> failed_line(["A/one()"], count=3)
+    '3 tests failed: A/one(), and 2 more'
+    >>> failed_line([])
+    ''
+    """
+    names = list(dict.fromkeys(identifiers))
+    total = max(len(names), count)
+    if not names:
+        return ""
+    shown = names[:4]
+    more = [f"and {total - len(shown)} more"] if total > len(shown) else []
+    return f"{total} test{'' if total == 1 else 's'} failed: {', '.join(shown + more)}"
+
+
+def failed(bundle):
+    """The verdict line's names (scripts/test.sh): read through `tail`, a failed run's times list
+    every test that ran, and two runs that fail for different tests look the same."""
+    s = load("test-results", "summary", bundle=bundle) or {}
+    line = failed_line(
+        [f.get("testIdentifierString") or f.get("testName") or "?" for f in s.get("testFailures") or []],
+        s.get("failedTests") or 0,
+    )
+    if line:
+        print(line)
+    return 0
+
+
 def case_seconds(node, parallel):
     # A parameterized test's own duration is the mean of its cases. Run one at a time, its cost
     # is their sum; in parallel, its longest case's.
@@ -299,7 +338,7 @@ def times(bundle):
 
 
 if __name__ == "__main__":
-    commands = {"build": build, "tests": tests, "times": times, "package": package, "scripts": scripts}
+    commands = {"build": build, "tests": tests, "failed": failed, "times": times, "package": package, "scripts": scripts}
     if len(sys.argv) != 3 or sys.argv[1] not in commands:
         print(__doc__, file=sys.stderr)
         sys.exit(64)
