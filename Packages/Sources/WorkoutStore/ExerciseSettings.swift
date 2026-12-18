@@ -1,12 +1,14 @@
 import Foundation
 
-/// The five settings Customize sets, the same for a built-in and a created exercise: its name,
-/// the muscle groups it works, the equipment it uses, how a set is measured, and whether each
-/// side is its own set. Everything else an exercise has is derived from them, or shipped.
+/// The six settings Customize sets, the same for a built-in and a created exercise: its name,
+/// the muscle groups it works, the equipment it uses, its kind, how a set is measured, and
+/// whether each side is its own set. Everything else an exercise has is derived from them, or
+/// shipped.
 public struct ExerciseSettings: Equatable, Sendable {
     public var name: String
     public var muscleGroups: Set<MuscleGroup>
     public var equipment: Set<Equipment>
+    public var kind: ExerciseKind
     public var measure: Measure
     public var isPerSide: Bool
 
@@ -14,12 +16,14 @@ public struct ExerciseSettings: Equatable, Sendable {
         name: String,
         muscleGroups: Set<MuscleGroup>,
         equipment: Set<Equipment> = [],
+        kind: ExerciseKind = .strength,
         measure: Measure = .reps,
         isPerSide: Bool = false,
     ) {
         self.name = name
         self.muscleGroups = muscleGroups
         self.equipment = equipment
+        self.kind = kind
         self.measure = measure
         self.isPerSide = isPerSide
     }
@@ -28,7 +32,8 @@ public struct ExerciseSettings: Equatable, Sendable {
 extension ExerciseSettings {
     /// What differs from `original`, in the form's order: "Renamed from Barbell bench press",
     /// each group and piece of equipment added or removed ("Arms added", "Bench removed"),
-    /// "Timed" or "In reps", and "Per side" or "Not per side". Empty when nothing differs.
+    /// "Kind set to Stretch", "Timed" or "In reps", and "Per side" or "Not per side". Empty
+    /// when nothing differs.
     public func changes(from original: Self) -> [String] {
         var changes: [String] = []
         if name != original.name {
@@ -36,6 +41,9 @@ extension ExerciseSettings {
         }
         changes += Self.changes(of: muscleGroups, from: original.muscleGroups)
         changes += Self.changes(of: equipment, from: original.equipment)
+        if kind != original.kind {
+            changes.append("Kind set to \(kind.name)")
+        }
         if measure != original.measure {
             changes.append(measure == .time ? "Timed" : "In reps")
         }
@@ -60,13 +68,14 @@ extension ExerciseSettings {
 }
 
 extension CreatedExercise {
-    /// Its five settings, read and written over its own stored ones.
+    /// Its six settings, read and written over its own stored ones.
     public var settings: ExerciseSettings {
         get {
             ExerciseSettings(
                 name: name,
                 muscleGroups: muscleGroups,
                 equipment: equipment,
+                kind: kind,
                 measure: measure,
                 isPerSide: isPerSide,
             )
@@ -75,6 +84,7 @@ extension CreatedExercise {
             name = newValue.name
             muscleGroups = newValue.muscleGroups
             equipment = newValue.equipment
+            kind = newValue.kind
             measure = newValue.measure
             isPerSide = newValue.isPerSide
         }

@@ -1,11 +1,11 @@
 import Foundation
 
-typealias StoredCustomization = StoreSchemaV22.StoredCustomization
+typealias StoredCustomization = StoreSchemaV23.StoredCustomization
 
 extension StoredCustomization {
     /// The customization as set. A setting this build can't read, from a newer version (an
-    /// unknown measure, or muscle groups or equipment none of which it knows), reads as shipped;
-    /// an unknown group or piece of equipment beside known ones is left out of its set.
+    /// unknown kind or measure, or muscle groups or equipment none of which it knows), reads as
+    /// shipped; an unknown group or piece of equipment beside known ones is left out of its set.
     var customization: Customization {
         var changed = Set<Customization.Setting>(stored: changed)
         let groups = Set<MuscleGroup>(stored: muscleGroups)
@@ -15,6 +15,10 @@ extension StoredCustomization {
         let equipment = Set<Equipment>(stored: equipment)
         if equipment.isEmpty != self.equipment.isEmpty {
             changed.remove(.equipment)
+        }
+        let kind = ExerciseKind(rawValue: kind)
+        if kind == nil {
+            changed.remove(.kind)
         }
         let measure = Measure(rawValue: measure)
         if measure == nil {
@@ -26,6 +30,7 @@ extension StoredCustomization {
                 name: name,
                 muscleGroups: groups,
                 equipment: equipment,
+                kind: kind ?? .strength,
                 measure: measure ?? .reps,
                 isPerSide: isPerSide,
             ),
@@ -36,14 +41,19 @@ extension StoredCustomization {
     /// Sets only the fields that changed, so an unchanged customization stays clean.
     func write(_ customization: Customization, at date: Date) {
         let settings = customization.settings
-        let before = (changed, name, muscleGroups, equipment, measure, isPerSide)
+        // Six strings and a flag: past a tuple's six, which `==` stops at.
+        var fields: ([String], Bool) {
+            ([changed, name, muscleGroups, equipment, kind, measure], isPerSide)
+        }
+        let before = fields
         update(\.changed, to: customization.changed.stored)
         update(\.name, to: settings.name)
         update(\.muscleGroups, to: settings.muscleGroups.stored)
         update(\.equipment, to: settings.equipment.stored)
+        update(\.kind, to: settings.kind.rawValue)
         update(\.measure, to: settings.measure.rawValue)
         update(\.isPerSide, to: settings.isPerSide)
-        if before != (changed, name, muscleGroups, equipment, measure, isPerSide) {
+        if before != fields {
             editedAt = date
         }
     }

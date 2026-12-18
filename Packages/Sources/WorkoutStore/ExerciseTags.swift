@@ -72,6 +72,20 @@ struct ExerciseTags: Equatable, Sendable {
     }
 }
 
+extension ExerciseTags {
+    /// These tags as an exercise of `kind` has them, everything else kept.
+    func with(_ kind: Kind) -> Self {
+        Self(
+            movement,
+            primary,
+            secondary,
+            kind,
+            singleJoint: singleJoint,
+            nearMax: nearMax,
+        )
+    }
+}
+
 extension Exercise {
     /// A stretch or mobility drill rather than strength work, so a workout of them is named for
     /// what it is.

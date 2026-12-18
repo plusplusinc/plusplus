@@ -106,12 +106,25 @@ enum WorkoutFocus: Equatable {
 }
 
 extension Exercise {
-    /// Where a stretch is felt, from the muscles it works first.
+    /// Where a stretch is felt, from the muscles it works first, or, for one known only by its
+    /// groups (one someone created), from those; the whole body with neither.
     fileprivate var stretchRegion: WorkoutFocus.StretchRegion {
-        let regions = tags.primary.map(\.region)
+        let regions = tags.primary.isEmpty
+            ? muscleGroups.map(\.region) : tags.primary.map(\.region)
+        guard !regions.isEmpty else { return .wholeBody }
         return WorkoutFocus.StretchRegion.allCases.max { first, second in
             regions.count { $0 == first } < regions.count { $0 == second }
         } ?? .wholeBody
+    }
+}
+
+extension MuscleGroup {
+    fileprivate var region: WorkoutFocus.StretchRegion {
+        switch self {
+        case .chest, .shoulders, .arms: .upperBody
+        case .back, .core: .back
+        case .legs: .lowerBody
+        }
     }
 }
 

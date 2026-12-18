@@ -89,7 +89,8 @@ public struct Exercise: Identifiable, Equatable, Sendable {
         equipment.line
     }
 
-    /// Its five settings as Customize shows them, its measure read from its plan's target.
+    /// Its six settings as Customize shows them, its kind read from its tags and its measure
+    /// from its plan's target.
     public var settings: ExerciseSettings {
         let measure: Measure = switch plan.target {
         case .reps: .reps
@@ -99,6 +100,7 @@ public struct Exercise: Identifiable, Equatable, Sendable {
             name: name,
             muscleGroups: muscleGroups,
             equipment: equipment,
+            kind: kind,
             measure: measure,
             isPerSide: isPerSide,
         )
@@ -107,13 +109,13 @@ public struct Exercise: Identifiable, Equatable, Sendable {
 
 extension Exercise {
     /// A built-in as someone customized it: each setting theirs where they changed it, else as
-    /// shipped. It keeps the shipped tags and rest kind, so a workout still names it for its
-    /// movement and its automatic rest stays by its kind of lift whatever its groups (equipment
-    /// changed to none still rests one step shorter, as any bodyweight built-in does). Its load
-    /// and start are the shipped ones until Per side or the piece that holds the weight changes
-    /// (adding a bench changes neither), then derived as a created exercise's are; its plan is the
-    /// shipped one until its measure changes, then a
-    /// created exercise's for that measure.
+    /// shipped. It keeps the shipped tags, their kind too until its kind changes (so a balance
+    /// built-in stays balance), and its rest kind, so a workout still names it for its movement
+    /// and its automatic rest stays by its kind of lift whatever its groups (equipment changed to
+    /// none still rests one step shorter, as any bodyweight built-in does). Its load and start
+    /// are the shipped ones until Per side or the piece that holds the weight changes (adding a
+    /// bench changes neither), then derived as a created exercise's are; its plan is the shipped
+    /// one until its measure changes, then a created exercise's for that measure.
     init(builtIn shipped: Exercise, customized customization: Customization) {
         let original = shipped.settings
         let settings = customization.applied(to: original)
@@ -133,7 +135,8 @@ extension Exercise {
             load: load,
             startsAt: startsAt,
             perSide: settings.isPerSide,
-            tags: shipped.tags,
+            tags: settings.kind == original.kind
+                ? shipped.tags : shipped.tags.with(settings.kind.tag),
             rests: shipped.restKind,
         )
     }

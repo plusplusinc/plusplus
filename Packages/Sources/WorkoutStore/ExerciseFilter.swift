@@ -1,6 +1,6 @@
-/// What kind of exercise one is, as Add exercise's Kind filter offers it. The one balance
-/// exercise reads Strength; a created exercise, which has no kind to set yet, reads Strength too.
-public enum ExerciseKind: CaseIterable, Sendable {
+/// What kind of exercise one is, as Add exercise's Kind filter offers it and Customize sets it.
+/// The one balance exercise reads Strength. Raw values are stored.
+public enum ExerciseKind: String, CaseIterable, Sendable {
     case strength
     case stretch
     case conditioning
@@ -19,6 +19,19 @@ public enum ExerciseKind: CaseIterable, Sendable {
         case .strength: "Strength"
         case .stretch: "Stretching"
         case .conditioning: "Conditioning"
+        }
+    }
+}
+
+extension ExerciseKind {
+    /// The tag a kind set in Customize gives an exercise, which everything reading its kind
+    /// reads (rest, naming, the Kind filter, Apple Health's type). Strength is plain strength:
+    /// a built-in's balance tag stays only while its kind is unchanged.
+    var tag: ExerciseTags.Kind {
+        switch self {
+        case .strength: .strength
+        case .stretch: .stretch
+        case .conditioning: .conditioning
         }
     }
 }

@@ -2,17 +2,17 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// Customize, an exercise's five settings, and no more, pushed from a workout row's Customize…
+/// Customize, an exercise's six settings, and no more, pushed from a workout row's Customize…
 /// in its sheet (the sheet a created exercise's row opens on after Create), or from Customize…
 /// in a row's hold menu in Add exercise. Name, not focused, since the next thing to set is the
 /// muscle groups; Muscle groups and Equipment, each one row reading what is checked ("Back,
 /// shoulders"; None and Bodyweight for none) that opens its full list to check any number on
-/// (`Checklist`); Measure; and Per side. All checked groups are equal; none is needed. Everything
-/// else (its weight, plan, rest, and naming) is derived (`Exercise(created:)`), or for a built-in
-/// shipped (`Exercise(builtIn:customized:)`).
+/// (`Checklist`); Kind, Measure, and Per side (`ExerciseFormKindSection`). All checked groups are
+/// equal; none is needed. Everything else (its weight, plan, rest, and naming) is derived
+/// (`Exercise(created:)`), or for a built-in shipped (`Exercise(builtIn:customized:)`).
 ///
 /// It opens with the exercise as set, under the system back chevron, with no Cancel and no
-/// Save: Muscle groups, Equipment, Measure, and Per side save as each changes, and the name
+/// Save: Muscle groups, Equipment, Kind, Measure, and Per side save as each changes, and the name
 /// as its edit ends (Return, a tap elsewhere, or going back), never per keystroke. A name that
 /// can't be saved (empty, or another exercise's) goes back to the stored one as its edit ends.
 /// Below the settings, Used in reads how many workouts have a row of it and opens their names
@@ -153,17 +153,11 @@ struct ExerciseForm: View {
                 }
             }
             .listRowBackground(Color.pp(.surface))
-            Section {
-                Picker("Measure", selection: saving(\.measure)) {
-                    ForEach(Measure.allCases, id: \.self) { measure in
-                        Text(measure.name).tag(measure)
-                    }
-                }
-                .pickerStyle(.menu)
-                .tint(Color.pp(.textSecondary))
-                Toggle("Per side", isOn: saving(\.isPerSide))
-            }
-            .listRowBackground(Color.pp(.surface))
+            ExerciseFormKindSection(
+                kind: saving(\.kind),
+                measure: saving(\.measure),
+                isPerSide: saving(\.isPerSide),
+            )
             usedInSection
             switch ending {
             case let .delete(usedByOpen, onDelete):
