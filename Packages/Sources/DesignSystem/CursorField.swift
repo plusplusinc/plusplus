@@ -188,16 +188,9 @@ struct OneLineCursorField: UIViewRepresentable {
         if view.textColor?.cgColor != color.cgColor {
             view.textColor = color
         }
-        // As in the title's field (`TitleTextView.updateUIView`): while editing, a draft at a
-        // text the field has held in this edit is behind its typing, and is passed over.
-        if !isEditing {
-            coordinator.held = []
-        }
-        let shown = view.text ?? ""
-        if shown != text, !coordinator.held.contains(text), view.markedTextRange == nil {
-            if isEditing {
-                coordinator.held.formUnion([shown, text])
-            }
+        // Never over text being composed. Unlike the title's field, no draft is passed over
+        // while editing: a search empties its field on purpose mid-edit, to a text it held.
+        if view.text != text, view.markedTextRange == nil {
             view.text = text
         }
         if view.placeholder != placeholder {
@@ -241,9 +234,6 @@ struct OneLineCursorField: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: OneLineCursorField
-        /// The texts the field has held in this edit: what a draft behind its typing can still
-        /// read as. Empty at rest.
-        var held: Set<String> = []
         /// Whether an edit has begun, for `selectsAllFirst`.
         private var hasBegun = false
 
@@ -253,9 +243,6 @@ struct OneLineCursorField: UIViewRepresentable {
 
         @objc func changed(_ field: UITextField) {
             let typed = field.text ?? ""
-            if parent.isEditing {
-                held.formUnion([parent.text, typed])
-            }
             if parent.text != typed {
                 parent.text = typed
             }
