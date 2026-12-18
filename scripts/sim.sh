@@ -18,6 +18,10 @@
 #   scripts/sim.sh list                     # booted worktree simulators: worktree, idle time
 #   scripts/sim.sh create <label> <device>  # an extra simulator of this checkout's, for another
 #                                           # device; prints its name, for PLUSPLUS_SIMULATOR
+#   scripts/sim.sh compare [run.sh args]    # scripts/run.sh on origin/main, then on this checkout's
+#                                           # commit; prints <name>.main.png's path, then <name>.png's
+#   scripts/sim.sh subagent-stop            # the SubagentStop hook: a builder's, verifier's, or
+#                                           # repro's checkout gets `shutdown`; reads the hook's JSON
 #
 # Appearance, content size, and the keyboard are simulator settings, so they survive relaunches
 # and reboots: whatever the last session left behind is what the next screenshot or UI test
@@ -117,15 +121,66 @@ motion() {
             }'
 }
 
+# Captures main beside this checkout's commit on its own simulator: checks origin/main out here,
+# detached, runs main's scripts/run.sh, keeps its screenshot as <name>.main.png, then checks the
+# branch (or the detached commit) out again, on failure too, and runs run.sh there. No second
+# worktree or simulator, so nothing is left to remove, and a detached HEAD's unpushed commits
+# stay reachable. Uncommitted changes would ride along to main, so it refuses them.
+#
+#   compare [run.sh args]
+compare() {
+    cd "$ROOT"
+    if ! git diff --quiet HEAD --; then
+        echo "compare checks main out here and back: commit the changes first" >&2
+        exit 1
+    fi
+    git fetch --quiet origin main || echo "could not fetch origin main; comparing with the copy here" >&2
+    local shot main_shot
+    COMPARE_BACK=$(git symbolic-ref --quiet --short HEAD) || COMPARE_BACK=$(git rev-parse HEAD)
+    trap 'git checkout --quiet "$COMPARE_BACK"' EXIT
+    git checkout --quiet --detach origin/main
+    shot=$(scripts/run.sh "$@" | tee /dev/stderr | tail -n 1)
+    main_shot="${shot%.png}.main.png"
+    mv "$shot" "$main_shot"
+    git checkout --quiet "$COMPARE_BACK"
+    trap - EXIT
+    shot=$(scripts/run.sh "$@" | tee /dev/stderr | tail -n 1)
+    printf '%s\n%s\n' "$main_shot" "$shot"
+}
+
+# The SubagentStop hook's command (.claude/settings.json): when a builder, verifier, or repro
+# stops, passed or failed, shuts down the simulator of the checkout it worked in, the hook's cwd,
+# through that checkout's own `shutdown`, which reaches nothing else. Any other agent's stop
+# leaves the simulator alone, since a builder may still be using it. Never fails the hook.
+subagent_stop() {
+    local dir root
+    dir=$(python3 -I -c '
+import json, sys
+event = json.load(sys.stdin)
+if event.get("agent_type") in ("builder", "verifier", "repro"):
+    print(event.get("cwd", ""))
+') || return 0
+    [ -n "$dir" ] && root=$(git -C "$dir" rev-parse --show-toplevel 2> /dev/null) || return 0
+    [ -x "$root/scripts/sim.sh" ] || return 0
+    env -u PLUSPLUS_SIMULATOR "$root/scripts/sim.sh" shutdown || true
+}
+
 # Every command but these uses the simulator, which counts as use for its idle time.
 case "${1:-}" in
-    motion | shutdown | list | "") ;;
+    motion | shutdown | list | compare | subagent-stop | "") ;;
     *) mark_simulator_used ;;
 esac
 
 case "${1:-}" in
     shutdown)
         shutdown_own_simulator
+        ;;
+    compare)
+        shift
+        compare "$@"
+        ;;
+    subagent-stop)
+        subagent_stop
         ;;
     create)
         if [ $# -ne 3 ] || ! is_own_simulator; then
@@ -208,7 +263,7 @@ case "${1:-}" in
             --predicate "process == \"$SCHEME\" AND (subsystem == \"$SUBSYSTEM\" OR messageType >= 16)"
         ;;
     *)
-        sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+        sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
         exit 64
         ;;
 esac
