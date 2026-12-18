@@ -21,10 +21,10 @@ Where you work depends on how your lead started you. Read `pwd` first and match 
 - **The card's worktree.** At night, with no isolation, your shell starts in the lead's own
   worktree, on the card's branch. Work in it, on its branch, as the builder did.
 
-If `pwd` matches neither, stop and say so to the lead. "Your worktree" below is
-the one you work in.
+If `pwd` matches neither, stop and say so to the lead.
 
-1. Note the time, then build and launch with your worktree's `scripts/run.sh <name>`.
+1. Note the time, then build and launch with your worktree's `scripts/run.sh <name>`. Never
+   touch another checkout's simulator.
    `scripts/sim.sh compare <name>` captures `main` beside the branch. Make another device's
    simulator with `scripts/sim.sh create`.
 2. Check each criterion on the running app with `/run`: `scripts/sim.sh shots` and

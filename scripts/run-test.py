@@ -214,13 +214,16 @@ class Checkout(unittest.TestCase):
         self.assertEqual(self.git("symbolic-ref", "--short", "HEAD"), "topic")
         self.assertEqual(self.git("status", "--porcelain"), "")
 
-    def test_compare_refuses_uncommitted_changes_and_runs_nothing(self):
-        (self.repo / "scripts" / "run.sh").write_text("#!/bin/bash\nexit 1\n")
-        result = self.sim("compare")
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("commit the changes first", result.stderr)
-        self.assertEqual(self.git("symbolic-ref", "--short", "HEAD"), "topic")
-        self.assertFalse((self.repo / ".build/screenshots").exists())
+    def test_compare_refuses_uncommitted_changes_untracked_files_too_and_runs_nothing(self):
+        for path, text in (("scripts/run.sh", "#!/bin/bash\nexit 1\n"), ("NewView.swift", "")):
+            with self.subTest(path):
+                self.git("checkout", "-q", "--", ".")
+                (self.repo / path).write_text(text)
+                result = self.sim("compare")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("commit the changes first", result.stderr)
+                self.assertEqual(self.git("symbolic-ref", "--short", "HEAD"), "topic")
+                self.assertFalse((self.repo / ".build/screenshots").exists())
 
     def stop(self, agent_type, cwd):
         event = {"hook_event_name": "SubagentStop", "agent_type": agent_type, "cwd": str(cwd)}

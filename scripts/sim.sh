@@ -20,7 +20,7 @@
 #                                           # device; prints its name, for PLUSPLUS_SIMULATOR
 #   scripts/sim.sh compare [run.sh args]    # scripts/run.sh on origin/main, then on this checkout's
 #                                           # commit; prints <name>.main.png's path, then <name>.png's
-#   scripts/sim.sh subagent-stop            # the SubagentStop hook: a builder's, verifier's, or
+#   scripts/sim.sh subagent-stop            # for a SubagentStop hook: a builder's, verifier's, or
 #                                           # repro's checkout gets `shutdown`; reads the hook's JSON
 #
 # Appearance, content size, and the keyboard are simulator settings, so they survive relaunches
@@ -125,32 +125,37 @@ motion() {
 # detached, runs main's scripts/run.sh, keeps its screenshot as <name>.main.png, then checks the
 # branch (or the detached commit) out again, on failure too, and runs run.sh there. No second
 # worktree or simulator, so nothing is left to remove, and a detached HEAD's unpushed commits
-# stay reachable. Uncommitted changes would ride along to main, so it refuses them.
+# stay reachable. Uncommitted changes, untracked files included (App/ builds every file in it),
+# would ride along to main, so it refuses them. A kill skips the way back, so it prints it first.
 #
 #   compare [run.sh args]
 compare() {
     cd "$ROOT"
-    if ! git diff --quiet HEAD --; then
+    if [ -n "$(git status --porcelain)" ]; then
         echo "compare checks main out here and back: commit the changes first" >&2
         exit 1
     fi
     git fetch --quiet origin main || echo "could not fetch origin main; comparing with the copy here" >&2
     local shot main_shot
     COMPARE_BACK=$(git symbolic-ref --quiet --short HEAD) || COMPARE_BACK=$(git rev-parse HEAD)
-    trap 'git checkout --quiet "$COMPARE_BACK"' EXIT
+    echo "checking out origin/main here; if this stops early, return with: git checkout $COMPARE_BACK" >&2
+    trap 'git checkout --quiet "$COMPARE_BACK" || echo "could not return; run: git checkout $COMPARE_BACK" >&2' EXIT
     git checkout --quiet --detach origin/main
     shot=$(scripts/run.sh "$@" | tee /dev/stderr | tail -n 1)
     main_shot="${shot%.png}.main.png"
     mv "$shot" "$main_shot"
-    git checkout --quiet "$COMPARE_BACK"
     trap - EXIT
+    git checkout --quiet "$COMPARE_BACK" || {
+        echo "could not return; run: git checkout $COMPARE_BACK" >&2
+        exit 1
+    }
     shot=$(scripts/run.sh "$@" | tee /dev/stderr | tail -n 1)
     printf '%s\n%s\n' "$main_shot" "$shot"
 }
 
-# The SubagentStop hook's command (.claude/settings.json): when a builder, verifier, or repro
-# stops, passed or failed, shuts down the simulator of the checkout it worked in, the hook's cwd,
-# through that checkout's own `shutdown`, which reaches nothing else. Any other agent's stop
+# The command for a SubagentStop hook, once .claude/settings.json has one: when a builder,
+# verifier, or repro stops, passed or failed, shuts down the simulator of the checkout in the
+# hook's cwd, through that checkout's own `shutdown`, which reaches nothing else. Any other agent's stop
 # leaves the simulator alone, since a builder may still be using it. Never fails the hook.
 subagent_stop() {
     local dir root

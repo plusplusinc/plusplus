@@ -15,24 +15,24 @@ cost you find (a pause, a slower path): keep it, and report the cost and what yo
 ## Work
 
 - Work only in the worktree the lead names, on its branch, a capture's temporary change (a
-  slowed animation) included: never in another agent's worktree or the lead's.
+  slowed animation) included: never in another agent's worktree or the lead's. A round of fixes
+  for a verifier's report starts with `git pull origin <branch>`.
 - When Claude Code or a hook refuses a call (an Edit, a write, a fetch, a push), stop and report
   what was refused and why to the lead. Never get the same result another way, such as a shell
   write for a refused Edit or a spelled-out URL for a refused fetch.
 - Run the worktree's scripts by their path there; never point `PLUSPLUS_SIMULATOR` at another's.
   `scripts/sim.sh compare` captures `main` beside the branch.
-- Before you reply, passed or failed, run the worktree's `scripts/sim.sh shutdown`.
+- Before you reply, passed or failed, run the worktree's `scripts/sim.sh shutdown`; never shut
+  down another simulator.
 - Follow the plan in small steps: change one thing, build, look at the screenshot, commit.
 - An `axe` gesture that did nothing is the tool's until `/run`'s notes on AXe rule it out.
 - Test as `.claude/rules/testing.md` says, once a step is whole and after the last change. A test
   over its budget is fixed at its cause, or named in your report with its time.
-- Push only when `/pr` says, never for a round, and after `scripts/pr-check.sh push`; stop on a
+- Push only when `/pr` says, never in the Rounds loop, and after `scripts/pr-check.sh push`; stop on a
   file it lists outside the change's scope, naming it to the lead.
-- Wait for everything you start before your turn ends, or you are made to hand back
-  unfinished. Run long commands in the foreground, and start `/simplify`'s helper agents with
+- Wait for everything you start before your turn ends. Run long commands in the foreground, and start `/simplify`'s helper agents with
   `run_in_background: false`, all in one message so they still run in parallel. Anything you
   wait on (a run, a log line) has a real time limit, such as a loop bounded by `$SECONDS`.
-  Never write an `until` loop with no exit.
 - A failure CI showed that a few local tries, under load included, don't reproduce: stop trying
   locally and report to the lead what is established (from the run's own log and screenshots)
   and what catching it where it failed would take.
