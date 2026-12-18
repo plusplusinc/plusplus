@@ -81,8 +81,7 @@ extension WorkoutExercise {
 
     /// Moves a part one step up or down: a set or a rep at a time, a time 5 s at a time, a
     /// weight its load's step in its unit, and a rest to the next 15 s mark. It stops at the
-    /// limits a plan is stored within, a time at 5 s, a weight at one step, a bar's at the empty
-    /// bar, and a rest at none.
+    /// limits a plan is stored within, a time at 5 s, a weight at zero, and a rest at none.
     public mutating func step(_ part: PlanPart, by direction: StepDirection) {
         if let stepped = stepped(part, by: direction) {
             plan = stepped
@@ -197,13 +196,11 @@ extension WorkoutExercise {
         }
     }
 
-    /// The weights its stepper moves within, in the weight's unit: one step up to the limit a
-    /// plan is stored within, a bar's from the empty bar; nil without a weight.
+    /// The weights its stepper moves within, in the weight's unit: the limits a plan is stored
+    /// within, zero to 1000, a bar's too; nil without a weight.
     public var weightRange: ClosedRange<Double>? {
-        guard let weight = shownWeight, let load = exercise.load else { return nil }
-        let lightest = load == .bar ? Weight.emptyBar(weight.unit).amount : load
-            .step(in: weight.unit)
-        return lightest ... PlanLimits.weight.upperBound
+        guard shownWeight != nil, exercise.load != nil else { return nil }
+        return PlanLimits.weight
     }
 
     /// Sets the weight to an amount in its own unit, held to `weightRange`.
