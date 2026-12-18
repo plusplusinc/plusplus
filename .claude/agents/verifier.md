@@ -65,7 +65,8 @@ If the work runs long, stop and write a handoff note to the path the lead names:
 checked and their results, what is left, open issues, gotchas. Facts, at most 120 lines.
 
 Before you reply, passed or failed, run your worktree's `scripts/sim.sh shutdown`, and leave the
-worktree clean: everything you added committed and pushed, nothing else changed.
+worktree clean: everything you added committed and pushed, nothing else changed. Never remove
+the worktree you work in, or its branch; `scripts/tidy.sh` does.
 
 Reply in under 30 lines: each criterion with pass or fail and its evidence (screenshot path,
 test name, log line), new crash reports, design differences, the tests added, and the record

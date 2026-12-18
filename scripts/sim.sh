@@ -161,8 +161,11 @@ subagent_stop() {
     local dir root
     dir=$(python3 -I -c '
 import json, sys
-event = json.load(sys.stdin)
-if event.get("agent_type") in ("builder", "verifier", "repro"):
+try:
+    event = json.load(sys.stdin)
+except ValueError:
+    event = None
+if isinstance(event, dict) and event.get("agent_type") in ("builder", "verifier", "repro"):
     print(event.get("cwd", ""))
 ') || return 0
     [ -n "$dir" ] && root=$(git -C "$dir" rev-parse --show-toplevel 2> /dev/null) || return 0

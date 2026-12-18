@@ -235,9 +235,14 @@ class Checkout(unittest.TestCase):
     def test_a_builders_stop_shuts_down_its_checkouts_simulator_and_no_other(self):
         self.assertEqual(self.stop("builder", self.repo / "scripts"), ["simctl shutdown OWN"])
 
-    def test_another_agents_stop_or_a_cwd_outside_a_checkout_shuts_down_nothing(self):
+    def test_another_agents_stop_a_cwd_outside_a_checkout_or_no_event_shuts_down_nothing(self):
         self.assertEqual(self.stop("reviewer", self.repo), [])
         self.assertEqual(self.stop("verifier", self.dir.name), [])
+        for stdin in ("not json", "[1]"):
+            with self.subTest(stdin):
+                result = self.sim("subagent-stop", stdin=stdin)
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+        self.assertNotIn("shutdown", self.calls.read_text())
 
 
 if __name__ == "__main__":
