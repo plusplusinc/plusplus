@@ -43,6 +43,11 @@ struct TitleTextView: UIViewRepresentable {
     let accessibilityHint: String
     /// What VoiceOver reads as the value of an empty field.
     let accessibilityPlaceholder: String
+    /// What a UI test finds the field by; nil for none.
+    var accessibilityIdentifier: String?
+    /// Whether an edit starts with the whole text selected, so typing replaces it, rather than
+    /// with the caret at the end.
+    var selectsAllOnBegin = false
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -107,6 +112,9 @@ struct TitleTextView: UIViewRepresentable {
         view.accessibilityLabel = accessibilityLabel
         view.accessibilityHint = accessibilityHint
         view.accessibilityPlaceholder = accessibilityPlaceholder
+        if let accessibilityIdentifier {
+            view.accessibilityIdentifier = accessibilityIdentifier
+        }
 
         if let isFocused, isFocused.wrappedValue != view.isFirstResponder {
             context.coordinator.followFocus(of: view)
@@ -258,9 +266,12 @@ struct TitleTextView: UIViewRepresentable {
         }
 
         func textViewDidBeginEditing(_ textView: UITextView) {
-            // Editing starts at the end of the name.
+            // Editing starts at the end of the name, or with all of it selected.
             let end = textView.endOfDocument
-            textView.selectedTextRange = textView.textRange(from: end, to: end)
+            textView.selectedTextRange = textView.textRange(
+                from: parent.selectsAllOnBegin ? textView.beginningOfDocument : end,
+                to: end,
+            )
             if let isFocused = parent.isFocused, !isFocused.wrappedValue {
                 isFocused.wrappedValue = true
             }
@@ -283,7 +294,7 @@ struct PlaceholderLook: Equatable {
 }
 
 extension Color {
-    fileprivate func uiColor(in environment: EnvironmentValues) -> UIColor {
+    func uiColor(in environment: EnvironmentValues) -> UIColor {
         UIColor(cgColor: resolve(in: environment).cgColor)
     }
 }

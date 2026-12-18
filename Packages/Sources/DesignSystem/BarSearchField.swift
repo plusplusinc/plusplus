@@ -35,7 +35,7 @@ import SwiftUI
 /// half a second later, with or without an `isPresented` binding. Its in-bar search hid Back.
 public struct BarSearchField<Leading: View>: View {
     @Binding var text: String
-    let prompt: LocalizedStringKey
+    let prompt: String
     /// The item's width, the bar's between its margins.
     let width: CGFloat
     /// The bar's inline title, drawn here for the field to cover; nil when the bar shows its own.
@@ -52,7 +52,7 @@ public struct BarSearchField<Leading: View>: View {
     public init(
         text: Binding<String>,
         isOpen: Binding<Bool>,
-        prompt: LocalizedStringKey,
+        prompt: String,
         width: CGFloat,
         title: LocalizedStringKey? = nil,
         titleCenterX: CGFloat = 0,
@@ -79,7 +79,7 @@ public struct BarSearchField<Leading: View>: View {
     @State private var itemMidX: CGFloat = 0
     @State private var titleWidth: CGFloat = 0
     @Environment(\.displayScale) private var displayScale
-    @FocusState private var isFocused: Bool
+    @State private var isFocused = false
     /// Set by the tap that opens the field, for it to take focus as it appears; not when it
     /// appears again as the host comes back from a pushed screen, keyboard down.
     @State private var focusesOnAppear = false
@@ -116,9 +116,6 @@ public struct BarSearchField<Leading: View>: View {
             }
         }
         .background { coveredTitle }
-        // The caret in green, as the list's own controls; the bar is hosted apart from the list
-        // and does not take its tint.
-        .tint(.pp(.accent))
         .onChange(of: isFocused) { _, focused in
             if !focused, text.isEmpty, isOpen {
                 collapse()
@@ -175,15 +172,17 @@ public struct BarSearchField<Leading: View>: View {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.pp(.textSecondary))
                 .accessibilityShown(false)
-            TextField(prompt, text: $text)
-                .focused($isFocused)
-                .submitLabel(.search)
-                // As the system's search field: a search matches either case, and a capital
-                // at the start only takes a Shift to undo.
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .accessibilityLabel(Text(prompt))
-                .accessibilityIdentifier("barSearch.field")
+            // As the system's search field: a search matches either case, and a capital at the
+            // start only takes a Shift to undo.
+            CursorField(
+                prompt,
+                text: $text,
+                isFocused: $isFocused,
+                returnKey: .search,
+                capitalizes: false,
+                accessibilityLabel: prompt,
+                accessibilityIdentifier: "barSearch.field",
+            )
         }
         .padding(.horizontal, Spacing.md)
         .frame(width: fieldWidth + meetingReach, height: height, alignment: .leading)

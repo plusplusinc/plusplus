@@ -51,9 +51,8 @@ struct ExerciseForm: View {
     @State private var isDeleting = false
     @State private var isAskingToDelete = false
     @State private var isAskingToClear = false
-    @FocusState private var isNameFocused: Bool
-    /// The name's selection, set only to select the whole name as the form opens to be named.
-    @State private var nameSelection: TextSelection?
+    @State private var isNameFocused = false
+    /// Whether the name has been selected whole, once, as the form opened to be named.
     @State private var hasSelectedName = false
     /// Opens with the name focused and selected, so typing replaces it.
     private let focusesName: Bool
@@ -178,11 +177,10 @@ struct ExerciseForm: View {
         .onChange(of: isNameFocused) { _, isFocused in
             if !isFocused {
                 endNameEdit()
-            } else if focusesName, !hasSelectedName {
-                // Once the field has focus: a selection set before it took focus gave way to
-                // the caret at the end.
+            } else if focusesName {
+                // The field selected the whole name as it took focus; later edits start at the
+                // end.
                 hasSelectedName = true
-                nameSelection = TextSelection(range: name.startIndex ..< name.endIndex)
             }
         }
         // Going back, or pushing a list, ends the edit too, focus or not.
@@ -295,31 +293,21 @@ struct ExerciseForm: View {
 
     /// One line, trailing, at the usual sizes. At the accessibility sizes the label sits above
     /// the value, and one line would cut a typed name short, so it wraps, leading. Return ends
-    /// the editing rather than starting a line.
+    /// the editing rather than starting a line, and a pasted line break becomes a space
+    /// (`CursorField`).
     private var nameField: some View {
         let wraps = typeSize.isAccessibilitySize
-        let oneLine = Binding {
-            name
-        } set: { typed in
-            if typed.contains(where: \.isNewline) {
-                name = typed.filter { !$0.isNewline }
-                isNameFocused = false
-            } else {
-                name = typed
-            }
-        }
-        return TextField(
+        return CursorField(
             "Name",
-            text: oneLine,
-            selection: $nameSelection,
-            axis: wraps ? .vertical : .horizontal,
+            text: $name,
+            isFocused: $isNameFocused,
+            alignment: wraps ? .leading : .trailing,
+            wraps: wraps,
+            // Once, as the form opens to be named.
+            selectsAllOnFocus: focusesName && !hasSelectedName,
+            accessibilityLabel: "Name",
+            accessibilityIdentifier: "customize.name",
         )
-        .multilineTextAlignment(wraps ? .leading : .trailing)
-        .submitLabel(.done)
-        .focused($isNameFocused)
-        // A field that wraps takes no label from its title.
-        .accessibilityLabel("Name")
-        .accessibilityIdentifier("customize.name")
     }
 }
 

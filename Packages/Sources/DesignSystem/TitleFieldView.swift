@@ -38,9 +38,6 @@ final class TitleFieldView: UITextView, UIEditMenuInteractionDelegate {
     var blinks = true
     var accessibilityPlaceholder = ""
 
-    private static let blinkInterval: CFTimeInterval = 0.53
-    private static let blinkKey = "blink"
-
     init() {
         super.init(frame: .zero, textContainer: nil)
         Self.configure(self)
@@ -51,13 +48,6 @@ final class TitleFieldView: UITextView, UIEditMenuInteractionDelegate {
         placeholderView.isAccessibilityElement = false
         placeholderView.accessibilityElementsHidden = true
         insertSubview(placeholderView, at: 0)
-
-        // Placed and stretched from its top leading corner, which lands where the text's
-        // characters do: a center can fall between pixels and draw the `_` a pixel off.
-        cursorView.layer.anchorPoint = .zero
-        cursorView.isUserInteractionEnabled = false
-        cursorView.isAccessibilityElement = false
-        cursorView.accessibilityElementsHidden = true
         addSubview(cursorView)
         // The `_` hangs past the trailing edge after a full line, and below the last line.
         clipsToBounds = false
@@ -186,20 +176,7 @@ final class TitleFieldView: UITextView, UIEditMenuInteractionDelegate {
         let isRange = isFirstResponder && selectedRange.length > 0
         tintColor = isRange ? nil : .clear
         placeCursor()
-        let layer = cursorView.layer
-        guard isEditingLook, blinks, !isRange else {
-            layer.removeAnimation(forKey: Self.blinkKey)
-            return
-        }
-        guard restartsBlink || layer.animation(forKey: Self.blinkKey) == nil else { return }
-        // Discrete: lit for the first half of each cycle, dark for the second, no fade.
-        let blink = CAKeyframeAnimation(keyPath: "opacity")
-        blink.values = [1, 0]
-        blink.keyTimes = [0, 0.5, 1]
-        blink.calculationMode = .discrete
-        blink.duration = Self.blinkInterval * 2
-        blink.repeatCount = .infinity
-        layer.add(blink, forKey: Self.blinkKey)
+        cursorView.blink(isEditingLook && blinks && !isRange, restarts: restartsBlink)
     }
 
     /// Under the character typing will push along, as wide as it is drawn, or one cell after
@@ -224,67 +201,10 @@ final class TitleFieldView: UITextView, UIEditMenuInteractionDelegate {
             return
         }
         cursorView.isHidden = false
-        // The width follows the caret at once, never animated with whatever layout is moving.
-        UIView.performWithoutAnimation {
-            cursorView.transform = .identity
-            // The `_` is one SF Mono cell, the width of every character the font has.
-            cursorView.sizeToFit()
-            let width = isEditingLook && !isEmptyDraft ? place.width : 0
-            let scale = max(1, width / cursorView.bounds.width)
-            cursorView.transform = CGAffineTransform(scaleX: scale, y: 1)
-            cursorView.layer.position = CGPoint(x: place.minX, y: place.minY + drop)
-        }
-    }
-}
-
-/// The `_`, drawn as the text is, at a fractional place when that is where the character is:
-/// a label rounds its size and its text's place to whole pixels, a third of a point off.
-final class CursorMark: UIView {
-    var font = ScreenTitle.uiFont(ofSize: ScreenTitle.size) {
-        didSet {
-            if font != oldValue {
-                setNeedsDisplay()
-            }
-        }
-    }
-
-    var textColor = UIColor.label {
-        didSet {
-            if textColor != oldValue {
-                setNeedsDisplay()
-            }
-        }
-    }
-
-    private var mark: NSAttributedString {
-        NSAttributedString(string: "_", attributes: [.font: font, .foregroundColor: textColor])
-    }
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        isOpaque = false
-        backgroundColor = .clear
-        contentMode = .redraw
-    }
-
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    /// One cell of the font, the `_`'s own size, rounded up to whole pixels, so the `_` is drawn
-    /// at its size rather than stretched to fit a bitmap a fraction of a pixel wider.
-    override func sizeThatFits(_: CGSize) -> CGSize {
-        let scale = max(traitCollection.displayScale, 1)
-        let cell = mark.size()
-        return CGSize(
-            width: (cell.width * scale).rounded(.up) / scale,
-            height: (cell.height * scale).rounded(.up) / scale,
+        cursorView.place(
+            at: CGPoint(x: place.minX, y: place.minY + drop),
+            width: isEditingLook && !isEmptyDraft ? place.width : 0,
         )
-    }
-
-    override func draw(_: CGRect) {
-        mark.draw(at: .zero)
     }
 }
 
