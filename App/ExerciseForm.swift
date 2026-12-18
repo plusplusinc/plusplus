@@ -52,7 +52,8 @@ struct ExerciseForm: View {
     @State private var isAskingToDelete = false
     @State private var isAskingToClear = false
     @State private var isNameFocused = false
-    /// Whether the name has been selected whole, once, as the form opened to be named.
+    /// Whether an edit of the name has ended: until then, one beginning selects the whole name,
+    /// as the form opens to be named.
     @State private var hasSelectedName = false
     /// Opens with the name focused and selected, so typing replaces it.
     private let focusesName: Bool
@@ -177,9 +178,8 @@ struct ExerciseForm: View {
         .onChange(of: isNameFocused) { _, isFocused in
             if !isFocused {
                 endNameEdit()
-            } else if focusesName {
-                // The field selected the whole name as it took focus; later edits start at the
-                // end.
+                // The first edit, which selected the whole name as it began, is over; later
+                // ones start at the end. Not as focus is asked for: the field takes it after.
                 hasSelectedName = true
             }
         }

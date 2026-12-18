@@ -84,16 +84,19 @@ final class CursorFieldView: UITextField {
         default: area.minX
         }
         // Once focused, the field editor scrolls a long text; its own caret says where the
-        // character is then.
+        // character is then, in the text input view's coordinates.
         if isFirstResponder,
            let here = position(from: beginningOfDocument, offset: location)
         {
-            let leading = caretRect(for: here).minX
+            func caretX(_ position: UITextPosition) -> CGFloat {
+                convert(caretRect(for: position), from: textInputView).minX
+            }
+            let leading = caretX(here)
             let next = location < string.length
                 ? string.rangeOfComposedCharacterSequence(at: location).upperBound
                 : location
             let trailing = position(from: beginningOfDocument, offset: next)
-                .map { caretRect(for: $0).minX } ?? leading
+                .map(caretX) ?? leading
             return CGRect(x: leading, y: top, width: trailing - leading, height: font.lineHeight)
         }
         let before = string.substring(to: min(location, string.length))
