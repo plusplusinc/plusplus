@@ -16,7 +16,10 @@ import SwiftUI
 /// draft), with nothing to confirm, so this view saves nothing itself.
 public struct NoteField: View {
     @Binding private var text: String
-    @Binding private var isFocused: Bool
+    /// Nil where nothing takes focus, as in a snapshot, which `held` draws instead.
+    private let focus: Binding<Bool>?
+    /// For a snapshot: whether it draws writing, the `_` held lit before `selection`.
+    private var held: (writing: Bool, selection: NSRange?)?
 
     /// The helper line under the field while writing.
     static let helper = "Shows on this exercise in every workout."
@@ -33,7 +36,18 @@ public struct NoteField: View {
 
     public init(text: Binding<String>, isFocused: Binding<Bool>) {
         _text = text
-        _isFocused = isFocused
+        focus = isFocused
+    }
+
+    /// Drawn from plain values: writing or at rest, with no focus to take.
+    init(text: String, writing: Bool, selection: NSRange? = nil) {
+        _text = .constant(text)
+        focus = nil
+        held = (writing, selection)
+    }
+
+    private var isFocused: Bool {
+        held?.writing ?? focus?.wrappedValue ?? false
     }
 
     public var body: some View {
@@ -51,7 +65,7 @@ public struct NoteField: View {
         .valueRowFill()
         // A tap anywhere on the card writes, as one on the words does.
         .contentShape(.rect(cornerRadius: ValueRowFill.cornerRadius))
-        .onTapGesture { isFocused = true }
+        .onTapGesture { focus?.wrappedValue = true }
         .animation(.tapChange, value: isFocused)
     }
 
@@ -59,8 +73,9 @@ public struct NoteField: View {
         #if os(iOS)
         TitleTextView(
             draft: $text,
-            isFocused: $isFocused,
+            isFocused: focus,
             isEditing: isFocused,
+            selection: held?.selection,
             font: .systemFont(ofSize: fontSize),
             textColor: .pp(isFocused ? .textPrimary : .textSecondary),
             returnKey: .default,
@@ -71,7 +86,7 @@ public struct NoteField: View {
             placeholderOpacity: 1,
             cursorColor: .pp(.textPrimary),
             cursorOpacity: isFocused ? 1 : 0,
-            blinks: true,
+            blinks: held == nil,
             accessibilityLabel: "Note",
             accessibilityHint: Self.helper,
             accessibilityPlaceholder: Self.placeholder,
