@@ -6,12 +6,11 @@ import SwiftUI
 ///
 /// Given a `focus`, it is the current exercise of a workout: the name grows large, its note, if
 /// any, shows whole under it, a tap on it opening the exercise's sheet with the note being
-/// written, and the detail gives way to, top to bottom, its sets as a bar of segments, each labeled
-/// under it
-/// (`SetLine`), the set's own figures, large, side by side, with chevrons (`CurrentFigures`, in
-/// `SetRoom`), and what follows the set under them, "then rest 1:00" or "last set", the label
-/// growing to their height. At the accessibility sizes, and for an exercise done a side at a
-/// time, the segments go unlabeled (`SetSegments`) over a caption
+/// written, and the detail gives way to, top to bottom, its sets as a bar of segments, each
+/// labeled under it (`SetLine`), the set's own figures, large, side by side, with chevrons
+/// (`CurrentFigures`, in `SetRoom`), and what follows the set under them, "then rest 1:00" or
+/// "last set", the label growing to their height. At the accessibility sizes, and for an
+/// exercise done a side at a time, the segments go unlabeled (`SetSegments`) over a caption
 /// line, "Set 1 of 3" (`ProgressLine`) with what follows at its end (`CaptionLine`), and the
 /// figures stand alone. A tap on a set or a figure opens the set's sheet (`setTargets()`), on
 /// any other part the row's own. Changed in an animation, the
@@ -286,7 +285,7 @@ private nonisolated struct BottomClip: Shape {
     }
 }
 
-/// A row grown into the current exercise of a workout.
+/// A row grown into the current exercise of a workout: its note, its set, its figures.
 public struct RowFocus: Equatable {
     /// Which set it is on: "Set 1 of 3", and "done" after it while resting.
     public var place: SetPlace

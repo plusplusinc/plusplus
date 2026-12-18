@@ -1,8 +1,9 @@
 import SwiftUI
 
 extension View {
-    /// One of the current exercise's parts under its name, coming in in turn and going together
-    /// (`SetMotion`): in, fading as it rises into place once the row has room; going, fading as
+    /// One of the current exercise's parts under its name, its note, progress line, or figures,
+    /// coming in in turn and going together (`SetMotion`): in, fading as it rises into place once
+    /// the row has room; going, fading as
     /// it drops, as the row starts to close.
     func part(_ part: SetMotion.Part) -> some View {
         modifier(PartMotion(part: part))
