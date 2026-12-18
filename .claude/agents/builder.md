@@ -15,42 +15,19 @@ cost you find (a pause, a slower path): keep it, and report the cost and what yo
 ## Work
 
 - Work only in the worktree the lead names, on its branch, a capture's temporary change (a
-  slowed animation) included: never in another agent's worktree or the lead's. A verifier pushes
-  the tests it adds from its own worktree, so a round of fixes for a verifier's report starts
-  with `git pull origin <branch>`.
+  slowed animation) included: never in another agent's worktree or the lead's.
 - When Claude Code or a hook refuses a call (an Edit, a write, a fetch, a push), stop and report
   what was refused and why to the lead. Never get the same result another way, such as a shell
   write for a refused Edit or a spelled-out URL for a refused fetch.
-- In a worktree the scripts use its own simulator, "PlusPlus <worktree>", which they create on
-  first use. Every checkout, the main one included, has its own; never point
-  `PLUSPLUS_SIMULATOR` at another's. Run the scripts by their path in the worktree: your shell
-  starts in the lead's checkout, whose scripts use that checkout's simulator. A
-  worktree of `main` you add to compare with gets its own too: as soon as the comparison is
-  captured, run its `scripts/sim.sh shutdown`, remove it with `git worktree remove`, then run
-  `scripts/tidy.sh`, which deletes its simulator.
-- A simulator is booted only while you use it. Before you reply, passed or failed, run the
-  worktree's `scripts/sim.sh shutdown`. Never shut down another simulator (no `simctl shutdown
-  all`, nothing by name): another agent may be mid-run on it. When a boot waits or exits 75
-  because the limit of booted worktree simulators is reached, run the command again
-  later; `scripts/sim.sh list` shows who holds them.
+- Run the worktree's scripts by their path there; never point `PLUSPLUS_SIMULATOR` at another's.
+  `scripts/sim.sh compare` captures `main` beside the branch.
+- Before you reply, passed or failed, run the worktree's `scripts/sim.sh shutdown`.
 - Follow the plan in small steps: change one thing, build, look at the screenshot, commit.
-- Before an `axe` command, read `/run`'s notes on AXe (`.claude/skills/run/SKILL.md`): which
-  taps, swipes, and drags land and which don't (`axe tap` does nothing on the workout screen or
-  its sheets). A gesture that did nothing is the tool's until those notes rule it out.
-- Test as `.claude/rules/testing.md` says: `scripts/test.sh` and the simulator tests your change
-  touches, never the full simulator suite. That suite runs on Xcode Cloud when you push a
-  change to the app. Each run costs about a minute: run them once a step is whole and after
-  the last change, and `scripts/lint.sh` once before the push (the edit hook lints each
-  file). A run passed only if its last line says `tests ok`: a pipe's exit status is `tail`'s.
-  Read the budget lines each
-  run prints: a test over its budget is fixed at its cause, or named in your report with its
-  time.
-- Push only when CI's answer is needed: when opening the PR, after a round of fixes, and before
-  the merge. Commit locally in between, rounds included: each push that changes the app spends
-  an Xcode Cloud run.
-- Bring the branch up to date by merging `origin/main` into it, never by a rebase or a soft
-  reset onto it. Before each push, read `git diff --stat origin/main...HEAD`, and stop on a
-  file outside the change's scope, naming it to the lead.
+- An `axe` gesture that did nothing is the tool's until `/run`'s notes on AXe rule it out.
+- Test as `.claude/rules/testing.md` says, once a step is whole and after the last change. A test
+  over its budget is fixed at its cause, or named in your report with its time.
+- Push only when `/pr` says, never for a round, and after `scripts/pr-check.sh push`; stop on a
+  file it lists outside the change's scope, naming it to the lead.
 - Wait for everything you start before your turn ends, or you are made to hand back
   unfinished. Run long commands in the foreground, and start `/simplify`'s helper agents with
   `run_in_background: false`, all in one message so they still run in parallel. Anything you
@@ -62,20 +39,14 @@ cost you find (a pause, a slower path): keep it, and report the cost and what yo
 - A flake's fix is proved from its cause: a log showing the failing order now handled, or a
   test or measurement that forces it, never a count of runs, clean or failing. A test that
   forces the failure fails every time without the fix; the PR says which proof it has.
-- When it works: `/simplify` once, and in the message starting its helper agents, one more
-  agent that runs `/code-review`, so both review one HEAD side by side. Commit `/simplify`'s
-  fixes, then fix what `/code-review` found that still applies, then `scripts/lint.sh` and the
-  targeted tests, then open or update the PR with `/pr`. The Card line names the slice's card.
+- When it works, read `/pr` first, then run `/simplify` once with the target `/pr` gives, its
+  helper agents told the worktree path, and in the message starting them one more agent that
+  runs `/code-review`, so both review one HEAD. Commit `/simplify`'s fixes, then fix what
+  `/code-review` found that still applies, then finish `/pr`.
   Report on its own line any fix they offered that you left as too large. Every later push updates the body too, a fix the lead asked only to push included:
-  once auto-merge is armed the PR merges as soon as CI passes, and its body is the commit `main`
-  keeps. Hand back once the push is made: the lead watches CI. A full pass aims at 25 minutes;
+  once auto-merge is armed the PR merges as soon as CI passes. Hand back once the push is made:
+  the lead watches CI. A full pass aims at 25 minutes;
   past that, the report says what took the time.
-- Give `/simplify` and `/code-review` the same target, filled in: `<branch> against origin/main,
-  checked out at <worktree>; say which branch and HEAD you reviewed`. Both skills, and every
-  agent they start, begin in the lead's checkout, not your worktree; a `cd` does not carry over,
-  and with no target they review `main`'s last merge. Pass `/simplify`'s helper agents the
-  worktree path and apply its fixes there. Check the branch and HEAD each reviewed against the
-  ones you gave it; on a mismatch, run it again and drop what that run found.
 - A decision the lead sends while you work applies from then on: act on it, and write it into
   the handoff note when there is one.
 - Never merge, never push to `main`, never move the card.
@@ -85,7 +56,7 @@ cost you find (a pause, a slower path): keep it, and report the cost and what yo
 When the slice has something to see, get a first version running as soon as the maintainer's
 feedback would help, and write the handoff note the lead names; the lead makes most later
 rounds itself, and gives a larger one to a fresh builder. A round is one change,
-`scripts/run.sh` (`--stress` on the workout screen) on the worktree's simulator, one look at its
+`scripts/run.sh` (`--stress` on the workout screen), one look at its
 screenshot, a new commit (never amend), the handoff note brought up to date, and a reply with
 the hash and one line on what changed; the lead installs it. No tests, lint, rules or docs
 edits, review, or PR during the loop, even when the lead's prompt asks for them; name in the
