@@ -2,23 +2,6 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// A superset's rest after each round, read and stepped through the workout, since every member
-/// holds it.
-struct RoundSteps {
-    let value: () -> (text: String, spoken: String)
-    /// The rest in seconds, which its digits roll up or down by.
-    let seconds: () -> Double
-    let canStep: (StepDirection) -> Bool
-    let step: (StepDirection) -> Void
-    /// Sets it by hand to a number of seconds, as its ruler is dragged; Auto goes off.
-    let set: (Int) -> Void
-    /// Whether its rest is derived from the members, and a switch to set that.
-    let isAuto: Binding<Bool>
-    /// What a rest set by hand stays put through, by the members' sets: "reps", "the time", or
-    /// "reps or time".
-    let change: String
-}
-
 /// A workout row's values, a `ValueRow` for each part its exercise has, under the exercise's
 /// equipment and its note (`NoteField`). Writing the note raises the sheet to full height,
 /// and closes an open value row; the note saves as the writing ends, with nothing to confirm: by
