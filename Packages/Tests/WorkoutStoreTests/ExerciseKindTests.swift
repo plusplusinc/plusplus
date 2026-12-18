@@ -65,10 +65,14 @@ struct ExerciseKindTests {
         #expect(HealthActivity(exercises: conditioning) == .highIntensityIntervals)
     }
 
-    @Test("A created stretch with no muscle group stretches the whole body")
-    func groupLessStretch() {
+    @Test("A created stretch of no group, or of groups in two regions, stretches the whole body")
+    func wholeBodyStretch() {
         let stretch = Self.created("Corpse pose", [], .stretch)
         #expect(WorkoutFocus(of: [stretch]) == .mobility(.wholeBody))
+        let both = Self.created("Lunge and reach", [.legs, .chest], .stretch)
+        #expect(WorkoutFocus(of: [both]) == .mobility(.wholeBody))
+        let upper = Self.created("Doorway stretch", [.chest, .shoulders], .stretch)
+        #expect(WorkoutFocus(of: [upper]) == .mobility(.upperBody))
     }
 
     @Test("Add exercise's Kind filter lists created exercises under the kind they are set to")
@@ -123,7 +127,15 @@ struct ExerciseKindTests {
         created.name = "From the future"
         created.muscleGroups = "back"
         created.kind = "yoga"
-        #expect(try #require(created.created).kind == .strength)
+        var read = try #require(created.created)
+        #expect(read.kind == .strength)
+        // A save of another setting keeps the kind as the newer version wrote it.
+        read.name = "Renamed"
+        created.write(read)
+        #expect(created.kind == "yoga")
+        read.kind = .conditioning
+        created.write(read)
+        #expect(created.kind == "conditioning")
 
         let stretch = try Exercise.builtIn(named: "Hamstring stretch")
         let customized = StoredCustomization(exerciseID: stretch.id)
@@ -134,5 +146,7 @@ struct ExerciseKindTests {
         let customization = customized.customization
         #expect(customization.changed == [.name])
         #expect(Exercise(builtIn: stretch, customized: customization).kind == .stretch)
+        customized.write(customization, at: .now)
+        #expect(customized.kind == "yoga")
     }
 }

@@ -93,7 +93,7 @@ extension Exercise {
             load: load,
             startsAt: startsAt,
             perSide: created.isPerSide,
-            tags: ExerciseTags.groupOnly.with(created.kind.tag),
+            tags: ExerciseTags(nil, [], [], created.kind.tag),
             rests: RestKind(groups: created.muscleGroups),
             note: created.note,
         )

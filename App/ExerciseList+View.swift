@@ -283,8 +283,8 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     /// Create: with something typed, Create "…" makes an exercise of that name; with nothing
     /// typed, under a filter, "Create exercise" makes one named
     /// `ExerciseList.unnamedExerciseName`, whose Customize opens with the name to type over.
-    /// Either way it starts with the filter's groups and equipment (`ExerciseFilter.carried…`),
-    /// which the row's detail line shows.
+    /// Either way it starts with the filter's groups, equipment, and kind
+    /// (`ExerciseFilter.carried…`); the row's detail line shows the groups and equipment.
     private func createRow(isFirst: Bool) -> some View {
         let typed = ExerciseList.createdName(from: query)
         let needsName = typed.isEmpty
@@ -296,6 +296,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                 name: needsName ? exercises.unusedName(ExerciseList.unnamedExerciseName) : typed,
                 muscleGroups: filter.carriedGroups,
                 equipment: filter.carriedEquipment,
+                kind: filter.carriedKind,
             )
             Task {
                 await onCreate(created, needsName)

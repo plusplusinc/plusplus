@@ -152,7 +152,13 @@ struct ExerciseFilterTests {
         #expect(filtered.alsoNeeds.isEmpty)
     }
 
-    @Test("Create carries the groups, then the equipment, bodyweight alone by name, never the kind")
+    @Test("Create carries the chosen kind, Strength with none, which its line doesn't read")
+    func carriedKind() {
+        #expect(ExerciseFilter(kind: .stretch).carriedKind == .stretch)
+        #expect(ExerciseFilter(muscleGroups: [.legs]).carriedKind == .strength)
+    }
+
+    @Test("Create's line reads the groups, then the equipment, bodyweight alone by name")
     func carriedLine() {
         #expect(ExerciseFilter(
             muscleGroups: [.back, .chest],

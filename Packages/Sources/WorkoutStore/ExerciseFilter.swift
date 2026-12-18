@@ -207,9 +207,15 @@ extension ExerciseFilter {
         })
     }
 
+    /// The kind Create gives the exercise it makes: the chosen one, so it stays in the list it
+    /// was made from; Strength with none.
+    public var carriedKind: ExerciseKind {
+        kind ?? .strength
+    }
+
     /// What Create carries, as its row's detail line reads it: the chosen groups in body order,
     /// then the pieces it carries in display order ("Chest, Dumbbells"), or "Bodyweight" where
-    /// No equipment is the only one chosen. Kind is never carried, so nil when only Kind is on.
+    /// No equipment is the only one chosen. The kind isn't read, so nil when only Kind is on.
     public var carriedLine: String? {
         let groups = MuscleGroup.allCases.filter(muscleGroups.contains).map(\.name)
         let pieces = Equipment.allCases.filter(carriedEquipment.contains).map(\.name)

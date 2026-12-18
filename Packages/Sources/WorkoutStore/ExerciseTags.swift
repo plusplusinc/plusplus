@@ -7,7 +7,8 @@ struct ExerciseTags: Equatable, Sendable {
     let primary: Set<Muscle>
     /// What it works along the way.
     let secondary: Set<Muscle>
-    let kind: Kind
+    /// Settable, so a kind chosen in Customize replaces it and nothing else.
+    var kind: Kind
     /// Moves one joint (a curl, a fly, a pull-apart), so it rests like an isolation lift, while
     /// its movement still names Push and Pull days.
     let singleJoint: Bool
@@ -69,20 +70,6 @@ struct ExerciseTags: Equatable, Sendable {
         case balance
         /// Work for the heart and lungs as much as the muscles.
         case conditioning
-    }
-}
-
-extension ExerciseTags {
-    /// These tags as an exercise of `kind` has them, everything else kept.
-    func with(_ kind: Kind) -> Self {
-        Self(
-            movement,
-            primary,
-            secondary,
-            kind,
-            singleJoint: singleJoint,
-            nearMax: nearMax,
-        )
     }
 }
 

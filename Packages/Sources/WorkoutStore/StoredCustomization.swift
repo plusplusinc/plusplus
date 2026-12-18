@@ -38,22 +38,22 @@ extension StoredCustomization {
         )
     }
 
-    /// Sets only the fields that changed, so an unchanged customization stays clean.
+    /// Sets only the fields that changed, so an unchanged customization stays clean. A kind
+    /// this build can't read stays as a newer version stored it until a kind is chosen here.
     func write(_ customization: Customization, at date: Date) {
         let settings = customization.settings
-        // Six strings and a flag: past a tuple's six, which `==` stops at.
-        var fields: ([String], Bool) {
-            ([changed, name, muscleGroups, equipment, kind, measure], isPerSide)
-        }
-        let before = fields
-        update(\.changed, to: customization.changed.stored)
-        update(\.name, to: settings.name)
-        update(\.muscleGroups, to: settings.muscleGroups.stored)
-        update(\.equipment, to: settings.equipment.stored)
-        update(\.kind, to: settings.kind.rawValue)
-        update(\.measure, to: settings.measure.rawValue)
-        update(\.isPerSide, to: settings.isPerSide)
-        if before != fields {
+        let keepsKind = ExerciseKind(rawValue: kind) == nil && !customization.changed
+            .contains(.kind)
+        let writes = [
+            update(\.changed, to: customization.changed.stored),
+            update(\.name, to: settings.name),
+            update(\.muscleGroups, to: settings.muscleGroups.stored),
+            update(\.equipment, to: settings.equipment.stored),
+            !keepsKind && update(\.kind, to: settings.kind.rawValue),
+            update(\.measure, to: settings.measure.rawValue),
+            update(\.isPerSide, to: settings.isPerSide),
+        ]
+        if writes.contains(true) {
             editedAt = date
         }
     }

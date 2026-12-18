@@ -111,8 +111,9 @@ extension Exercise {
     /// A built-in as someone customized it: each setting theirs where they changed it, else as
     /// shipped. It keeps the shipped tags, their kind too until its kind changes (so a balance
     /// built-in stays balance), and its rest kind, so a workout still names it for its movement
-    /// and its automatic rest stays by its kind of lift whatever its groups (equipment changed to
-    /// none still rests one step shorter, as any bodyweight built-in does). Its load and start
+    /// and its automatic rest stays by its kind of lift whatever its groups, unless it is set to
+    /// Stretch, which rests none (equipment changed to none still rests one step shorter, as any
+    /// bodyweight built-in does). Its load and start
     /// are the shipped ones until Per side or the piece that holds the weight changes (adding a
     /// bench changes neither), then derived as a created exercise's are; its plan is the shipped
     /// one until its measure changes, then a created exercise's for that measure.
@@ -125,6 +126,10 @@ extension Exercise {
         let (load, startsAt) = keepsLoad
             ? (shipped.load, shipped.startsAt)
             : Self.derivedLoad(equipment: settings.equipment, isPerSide: settings.isPerSide)
+        var tags = shipped.tags
+        if settings.kind != original.kind {
+            tags.kind = settings.kind.tag
+        }
         self.init(
             id: shipped.id,
             name: settings.name,
@@ -135,8 +140,7 @@ extension Exercise {
             load: load,
             startsAt: startsAt,
             perSide: settings.isPerSide,
-            tags: settings.kind == original.kind
-                ? shipped.tags : shipped.tags.with(settings.kind.tag),
+            tags: tags,
             rests: shipped.restKind,
         )
     }

@@ -19,7 +19,6 @@ struct ExerciseFormKindSection: View {
             }
             .pickerStyle(.menu)
             .tint(Color.pp(.textSecondary))
-            .accessibilityIdentifier("customize.kind")
             Picker("Measure", selection: $measure) {
                 ForEach(Measure.allCases, id: \.self) { measure in
                     Text(measure.name).tag(measure)
