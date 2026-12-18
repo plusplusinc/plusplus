@@ -100,7 +100,7 @@ public struct NoteField: View {
     }
 }
 
-/// Holds the draft and focus a sheet would, for the preview and snapshots.
+/// Holds the draft and focus a sheet would, for the preview.
 struct NoteFieldPreview: View {
     @State var text: String
     var startsWriting = false

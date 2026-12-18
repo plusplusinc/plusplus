@@ -239,13 +239,8 @@ public actor Store {
             sortBy: [SortDescriptor(\.editedAt, order: .reverse)],
         ))
         // Two rows for one built-in, as sync could leave: the latest edited note counts.
-        var notes: [String: String] = [:]
-        for stored in customizations where notes[stored.exerciseID] == nil {
-            let note = stored.note.trimmedNote
-            if !note.isEmpty {
-                notes[stored.exerciseID] = note
-            }
-        }
+        let notes = Dictionary(grouping: customizations, by: \.exerciseID)
+            .compactMapValues(Self.note(of:))
         return try ExerciseList(
             created: modelContext.fetch(FetchDescriptor<StoredExercise>()).compactMap(\.created),
             // A row kept only for its note changes nothing, so it never hides an older one that

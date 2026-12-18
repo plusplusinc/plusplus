@@ -98,4 +98,28 @@ struct AppSessionNoteTests {
         #expect(read.note == "Seat on 4")
         #expect(session.current.exercises[1].exercise == read)
     }
+
+    /// As when Customize… opens on a note just written: the note saves as the form pushes, and
+    /// the setting saved straight after was dropped while the note held the turn.
+    @Test("A setting changed while a note is landing is stored, after it")
+    func changeWaitsForNote() async throws {
+        let workout = try Self.workout()
+        let store = relaunch()
+        try await store.save(workout, at: Self.at(0))
+        let session = AppSession(workout: workout, store: store, namer: .muscleGroupsOnly)
+        let bench = workout.exercises[1].exercise
+        var settings = bench.settings
+        settings.name = "Flat dumbbell press"
+        let note = Task {
+            await session.setNote("Seat on 4", of: bench.id, weightUnit: .pounds)
+        }
+        let customize = Task {
+            await session.customize(bench.id, to: settings, weightUnit: .pounds)
+        }
+        await note.value
+        await customize.value
+        let read = try #require(try await relaunch().exercises().exercise(id: bench.id))
+        #expect(read.name == "Flat dumbbell press")
+        #expect(read.note == "Seat on 4")
+    }
 }

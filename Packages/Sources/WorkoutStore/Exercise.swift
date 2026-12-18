@@ -142,7 +142,7 @@ extension Exercise {
 extension String {
     /// The text as a note is kept: whitespace and new lines off both ends, so a note of nothing
     /// else is no note at all. Every write and read of a note goes through it.
-    var trimmedNote: String {
+    public var trimmedNote: String {
         trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

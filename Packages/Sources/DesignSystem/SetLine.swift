@@ -157,12 +157,18 @@ private struct SetTargetButtons: ViewModifier {
                 GeometryReader { proxy in
                     ForEach(Array(spots.enumerated()), id: \.offset) { _, spot in
                         let rect = proxy[spot.bounds]
+                        let height = max(rect.height, Touch.minimum)
                         Button { openSet(spot.target) } label: {
                             Color.clear.contentShape(.rect)
                         }
                         .buttonStyle(.plain)
-                        .frame(width: rect.width, height: max(rect.height, Touch.minimum))
-                        .position(x: rect.midX, y: rect.midY)
+                        .frame(width: rect.width, height: height)
+                        // The note grows only down, toward the sets' targets drawn over it:
+                        // grown up, it took taps on the name, which open the plain sheet.
+                        .position(
+                            x: rect.midX,
+                            y: spot.target == .note ? rect.minY + height / 2 : rect.midY,
+                        )
                         .accessibilityLabel(spot.spoken)
                         .accessibilityHint(spot.hint ?? "")
                     }

@@ -84,7 +84,7 @@ struct ExerciseSheet<Customize: View>: View {
                                 .padding(.bottom, Spacing.xs)
                         }
                         // A card in the rows' stack, as far from the first as they are apart.
-                        NoteField(text: noteText, isFocused: $isWritingNote)
+                        NoteField(text: noteText, isFocused: writingNote)
                         ForEach(parts, id: \.self) { part in
                             row(part) { toggle(part, scroller) }
                                 .id(part)
@@ -119,14 +119,6 @@ struct ExerciseSheet<Customize: View>: View {
         .onAppear(perform: pushCustomizeIfOpening)
         .onAppear(perform: writeNoteIfOpening)
         .onDisappear(perform: endNote)
-        // A backstop only: every way out of writing saves at its own write.
-        .onChange(of: isWritingNote) { _, isWriting in
-            if isWriting {
-                startNote()
-            } else {
-                endNote()
-            }
-        }
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { sheetHeight = $0 }
         .presentationDetents(detents, selection: $detent)
         .presentationDragIndicator(.visible)
@@ -315,6 +307,7 @@ extension ExerciseSheet {
                 isCustomizing = true
             }
             Button("Remove", systemImage: "minus.circle", role: .destructive) {
+                endNote()
                 dismiss()
                 onDelete()
             }
@@ -331,9 +324,17 @@ extension ExerciseSheet {
         }
     }
 
+    /// Whether the note is being written, started and ended at the write, by a tap, Return, or
+    /// a drag on the content alike: an `onChange` can skip a second change in one frame, and a
+    /// skipped end would leave the words unsaved until the sheet goes.
+    private var writingNote: Binding<Bool> {
+        Binding { isWritingNote } set: { $0 ? startNote() : endNote() }
+    }
+
     /// As writing starts: the sheet rises to full height, and an open value row closes.
     private func startNote() {
         withAnimation(.tapChange) {
+            isWritingNote = true
             detent = .large
             open = nil
         }
@@ -347,7 +348,7 @@ extension ExerciseSheet {
             isWritingNote = false
         }
         guard let draft = noteDraft else { return }
-        let note = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let note = draft.trimmedNote
         noteDraft = note
         guard note != (savedNote ?? item.exercise.note) else { return }
         savedNote = note

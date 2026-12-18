@@ -86,20 +86,20 @@ extension Store {
                 )
             }
             let note = Self.note(of: stored)
-            for (index, customization) in stored.enumerated() {
-                guard index == 0, let note else {
-                    modelContext.delete(customization)
-                    continue
-                }
-                customization.changed = ""
-                customization.note = note
-                customization.editedAt = .now
+            // The latest row stays for the note, if there is one; every other goes.
+            for extra in stored.dropFirst(note == nil ? 0 : 1) {
+                modelContext.delete(extra)
+            }
+            if let note, let kept = stored.first {
+                kept.changed = ""
+                kept.note = note
+                kept.editedAt = .now
             }
         }
     }
 
-    /// The note the latest edited of a built-in's rows holds, or nil for none.
-    private static func note(of stored: [StoredCustomization]) -> String? {
+    /// The note the latest edited of a built-in's rows, in that order, holds, or nil for none.
+    static func note(of stored: [StoredCustomization]) -> String? {
         stored.lazy.map(\.note.trimmedNote).first { !$0.isEmpty }
     }
 

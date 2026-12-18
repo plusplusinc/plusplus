@@ -13,10 +13,9 @@ public enum Measure: String, CaseIterable, Sendable {
     }
 }
 
-/// An exercise someone made, as they set it: the five settings the form asks for, and its note. Its
-/// load,
-/// starting weight, plan, rest, and naming are derived (`Exercise(created:)`), so a later change
-/// to a derivation reaches exercises already made.
+/// An exercise someone made, as they set it: the five settings the form asks for, and its note.
+/// Its load, starting weight, plan, rest, and naming are derived (`Exercise(created:)`), so a
+/// later change to a derivation reaches exercises already made.
 public struct CreatedExercise: Identifiable, Equatable, Sendable {
     /// "created:" and a UUID, made once, never from the name, so it can't collide with a
     /// built-in slug (letters, digits, and hyphens) or another device's exercise.
