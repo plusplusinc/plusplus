@@ -29,15 +29,19 @@ enum FieldEditing {
     }
 
     /// Whether UIKit should make an edit of `range` to `text` itself. Return alone ends the edit;
-    /// a line break inside pasted text becomes a space, which is written here, `changed` then
-    /// telling the field's owner, since UIKit reports no change it didn't make.
+    /// a line break inside pasted text becomes a space, or with `dropsLineBreaks` is dropped and
+    /// ends the edit, which is written here, `changed` then telling the field's owner, since
+    /// UIKit reports no change it didn't make.
     static func shouldChange(
         _ field: some UIResponder & UITextInput,
         in range: NSRange,
         to text: String,
+        dropsLineBreaks: Bool = false,
         changed: () -> Void,
     ) -> Bool {
-        let edit = EditableTitle.newlineEdit(text)
+        let edit = dropsLineBreaks && text.contains(where: \.isNewline)
+            ? (insert: text.filter { !$0.isNewline }, endsEditing: true)
+            : EditableTitle.newlineEdit(text)
         guard edit.insert != text || edit.endsEditing else { return true }
         if !edit.insert.isEmpty || range.length > 0,
            let start = field.position(from: field.beginningOfDocument, offset: range.location),

@@ -5,13 +5,13 @@ import SwiftUI
 /// trailing, while the name fits beside it. A longer name, or any at the accessibility sizes,
 /// goes under the label, leading, and wraps, measured from a hidden copy of the name. One field
 /// either way, so typing across the line keeps the keyboard up. It draws the app's `_` cursor
-/// (`CursorField`); Return ends the editing rather than starting a line, and a pasted line break
-/// becomes a space.
+/// (`CursorField`); Return ends the editing rather than starting a line, as a pasted line break
+/// does, dropped.
 struct ExerciseNameRow: View {
     @Binding var name: String
     @Binding var isFocused: Bool
-    /// Whether the first edit selects the whole name, so typing replaces it.
-    let selectsAllFirst: Bool
+    /// Whether an edit starts with the whole name selected, so typing replaces it.
+    let selectsAll: Bool
 
     /// The label and the name on one line, and the row they have: either can change alone.
     @State private var lineWidth: CGFloat = 0
@@ -39,7 +39,7 @@ struct ExerciseNameRow: View {
                 isFocused: $isFocused,
                 trailing: !wraps,
                 wraps: true,
-                selectsAllFirst: selectsAllFirst,
+                selectsAll: selectsAll,
                 accessibilityIdentifier: "customize.name",
             )
             .frame(maxWidth: .infinity)
@@ -61,6 +61,6 @@ struct ExerciseNameRow: View {
     @Previewable @State var name = "Prone incline external rotation & press"
     @Previewable @State var isFocused = false
     Form {
-        ExerciseNameRow(name: $name, isFocused: $isFocused, selectsAllFirst: false)
+        ExerciseNameRow(name: $name, isFocused: $isFocused, selectsAll: false)
     }
 }

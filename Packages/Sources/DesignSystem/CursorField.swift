@@ -7,9 +7,10 @@ import UIKit
 /// after the last one, blinking as the title's does, and no vertical bar. A selected range shows
 /// the system's highlight and handles instead. At rest no `_` shows.
 ///
-/// One line, leading, scrolling sideways as a text field does; or, with `wraps`, as many lines
-/// as the text takes, leading or `trailing`, in the title's own field (`TitleTextView`). Return
-/// ends the edit, on `returnKey`; a pasted line break becomes a space. Empty, it shows
+/// One line, leading, scrolling sideways as a text field does; Return ends the edit, on
+/// `returnKey`, and a pasted line break becomes a space. Or, with `wraps`, as many lines as the
+/// text takes, leading or `trailing`, in the title's own field (`TitleTextView`), placing the
+/// caret where tapped; a line break, typed or pasted, is dropped and ends the edit. Empty, it shows
 /// `placeholder` in the system's placeholder gray, which VoiceOver reads as its label.
 ///
 /// The bar's search field (`BarSearchField`) and Customize's Name (`ExerciseNameRow`) are
@@ -23,7 +24,7 @@ public struct CursorField: View {
     private let wraps: Bool
     private let returnKey: UIReturnKeyType
     private let capitalizes: Bool
-    private let selectsAllFirst: Bool
+    private let selectsAll: Bool
     private let weight: UIFont.Weight
     private let accessibilityIdentifier: String
     /// For a snapshot: whether it draws writing, the `_` held lit before `selection`.
@@ -42,8 +43,8 @@ public struct CursorField: View {
     ///   - capitalizes: Whether the one-line keyboard starts sentences with a capital and
     ///     corrects words. A search matches either case, so a capital there only takes a Shift
     ///     to undo. Wrapped text always does.
-    ///   - selectsAllFirst: Whether the first edit selects the whole text, so typing replaces
-    ///     it; later ones start with the caret at the end.
+    ///   - selectsAll: Whether a wrapped field's edit starts with the whole text selected, so
+    ///     typing replaces it.
     ///   - weight: The text's weight: medium in a bar, as the bar sets its items' text.
     public init(
         _ placeholder: String,
@@ -53,7 +54,7 @@ public struct CursorField: View {
         wraps: Bool = false,
         returnKey: UIReturnKeyType = .done,
         capitalizes: Bool = true,
-        selectsAllFirst: Bool = false,
+        selectsAll: Bool = false,
         weight: UIFont.Weight = .regular,
         accessibilityIdentifier: String,
     ) {
@@ -65,7 +66,7 @@ public struct CursorField: View {
         self.wraps = wraps
         self.returnKey = returnKey
         self.capitalizes = capitalizes
-        self.selectsAllFirst = selectsAllFirst
+        self.selectsAll = selectsAll
         self.weight = weight
         self.accessibilityIdentifier = accessibilityIdentifier
     }
@@ -88,7 +89,7 @@ public struct CursorField: View {
         self.wraps = wraps
         returnKey = .done
         capitalizes = true
-        selectsAllFirst = false
+        selectsAll = false
         self.weight = weight
         accessibilityIdentifier = ""
     }
@@ -119,8 +120,11 @@ public struct CursorField: View {
                 accessibilityHint: "",
                 accessibilityPlaceholder: "",
                 accessibilityIdentifier: accessibilityIdentifier,
-                selectsAllFirst: selectsAllFirst,
+                selectsAll: selectsAll,
                 alignment: trailing ? .right : .natural,
+                dropsLineBreaks: true,
+                passesOverHeldDrafts: false,
+                placesCaretAtTouch: true,
             )
         } else {
             OneLineCursorField(
@@ -133,7 +137,6 @@ public struct CursorField: View {
                 drop: drop,
                 returnKey: returnKey,
                 capitalizes: capitalizes,
-                selectsAllFirst: selectsAllFirst,
                 blinks: held == nil,
                 accessibilityIdentifier: accessibilityIdentifier,
             )
@@ -156,7 +159,6 @@ struct OneLineCursorField: UIViewRepresentable {
     let drop: CGFloat
     let returnKey: UIReturnKeyType
     let capitalizes: Bool
-    let selectsAllFirst: Bool
     let blinks: Bool
     let accessibilityIdentifier: String
 
@@ -231,8 +233,6 @@ struct OneLineCursorField: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: OneLineCursorField
-        /// Whether an edit has begun, for `selectsAllFirst`.
-        private var hasBegun = false
 
         init(_ parent: OneLineCursorField) {
             self.parent = parent
@@ -265,18 +265,6 @@ struct OneLineCursorField: UIViewRepresentable {
         }
 
         func textFieldDidBeginEditing(_ textField: UITextField) {
-            if parent.selectsAllFirst, !hasBegun {
-                // After UIKit has placed its own caret as the edit begins, which would replace a
-                // selection made here.
-                DispatchQueue.main.async { [weak textField] in
-                    guard let textField, textField.isFirstResponder else { return }
-                    textField.selectedTextRange = textField.textRange(
-                        from: textField.beginningOfDocument,
-                        to: textField.endOfDocument,
-                    )
-                }
-            }
-            hasBegun = true
             if let isFocused = parent.isFocused, !isFocused.wrappedValue {
                 isFocused.wrappedValue = true
             }

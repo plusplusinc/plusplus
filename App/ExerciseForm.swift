@@ -55,6 +55,9 @@ struct ExerciseForm: View {
     @State private var isNameFocused = false
     /// Whether the form has focused the name as it opened, so it doesn't again on coming back.
     @State private var hasFocusedName = false
+    /// Whether the first edit, which selects the whole name, has ended: once, for the form's
+    /// life, even if the list makes the row again.
+    @State private var hasSelectedName = false
     /// Opens with the name focused and selected, so typing replaces it.
     private let focusesName: Bool
 
@@ -124,7 +127,7 @@ struct ExerciseForm: View {
                 ExerciseNameRow(
                     name: $name,
                     isFocused: $isNameFocused,
-                    selectsAllFirst: focusesName,
+                    selectsAll: focusesName && !hasSelectedName,
                 )
             }
             .listRowBackground(Color.pp(.surface))
@@ -175,6 +178,7 @@ struct ExerciseForm: View {
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: isNameFocused) { _, isFocused in
             if !isFocused {
+                hasSelectedName = true
                 endNameEdit()
             }
         }

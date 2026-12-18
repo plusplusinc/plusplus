@@ -37,6 +37,9 @@ final class TitleFieldView: UITextView, UIEditMenuInteractionDelegate {
 
     var blinks = true
     var accessibilityPlaceholder = ""
+    /// Whether UIKit's own touches start an edit: the caret under a tap, the magnifier on a long
+    /// press. Off, as for the title, `focusTap` and `focusPress` start it at the end.
+    var placesCaretAtTouch = false
 
     init() {
         super.init(frame: .zero, textContainer: nil)
@@ -71,11 +74,27 @@ final class TitleFieldView: UITextView, UIEditMenuInteractionDelegate {
     /// text and the clipboard.
     private lazy var editMenu = UIEditMenuInteraction(delegate: self)
 
+    /// The magnifier a long press shows with `placesCaretAtTouch`, while it moves the caret.
+    private var loupe: UITextLoupeSession?
+
     @objc private func focus() {
         _ = becomeFirstResponder()
+        if placesCaretAtTouch {
+            placeCaret(at: focusTap.location(in: self))
+        }
+    }
+
+    /// With `placesCaretAtTouch`, the caret under the finger, once the edit has begun at the end.
+    private func placeCaret(at point: CGPoint) {
+        guard isFirstResponder, let here = closestPosition(to: point) else { return }
+        selectedTextRange = textRange(from: here, to: here)
     }
 
     @objc private func focusWithMenu(_ press: UILongPressGestureRecognizer) {
+        if placesCaretAtTouch {
+            magnify(press)
+            return
+        }
         guard press.state == .began else { return }
         focus()
         guard isFirstResponder, let caret = selectedTextRange?.end else { return }
@@ -84,6 +103,25 @@ final class TitleFieldView: UITextView, UIEditMenuInteractionDelegate {
             identifier: nil,
             sourcePoint: CGPoint(x: rect.midX, y: rect.midY),
         ))
+    }
+
+    /// A long press with `placesCaretAtTouch`, as in a text field: the edit begins, and the
+    /// caret follows the finger under the magnifier until it lifts.
+    private func magnify(_ press: UILongPressGestureRecognizer) {
+        let point = press.location(in: self)
+        switch press.state {
+        case .began:
+            _ = becomeFirstResponder()
+            placeCaret(at: point)
+            loupe = UITextLoupeSession.begin(at: point, fromSelectionWidgetView: nil, in: self)
+        case .changed:
+            placeCaret(at: point)
+            let caret = selectedTextRange.map { caretRect(for: $0.end) } ?? .null
+            loupe?.move(to: point, withCaretRect: caret, trackingCaret: true)
+        default:
+            loupe?.invalidate()
+            loupe = nil
+        }
     }
 
     /// Hides the menu a long press showed, as the caret moves or the edit ends: it is not the

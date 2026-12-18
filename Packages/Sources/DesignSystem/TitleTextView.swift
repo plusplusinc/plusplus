@@ -45,11 +45,19 @@ struct TitleTextView: UIViewRepresentable {
     let accessibilityPlaceholder: String
     /// What a UI test finds the field by; nil for none.
     var accessibilityIdentifier: String?
-    /// Whether the first edit starts with the whole text selected, so typing replaces it; later
-    /// ones, and every one without it, start with the caret at the end.
-    var selectsAllFirst = false
+    /// Whether an edit starts with the whole text selected, so typing replaces it; without it,
+    /// with the caret at the end.
+    var selectsAll = false
     /// Where the lines sit: leading, or trailing (`.right`) for a short name beside its label.
     var alignment: NSTextAlignment = .natural
+    /// Whether a pasted line break is dropped and ends the edit, rather than becoming a space.
+    var dropsLineBreaks = false
+    /// Whether a draft the field held earlier in this edit is passed over, as the title's is
+    /// (below). Off, every draft that differs from the text is written, as a form's Clear needs.
+    var passesOverHeldDrafts = true
+    /// Whether a first tap places the caret under the finger and a long press shows the
+    /// magnifier, as a text field's do, rather than starting at the end as the title does.
+    var placesCaretAtTouch = false
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -89,7 +97,8 @@ struct TitleTextView: UIViewRepresentable {
         if !isEditing {
             coordinator.held = []
         }
-        if view.text != draft, !coordinator.held.contains(draft), view.markedTextRange == nil {
+        let passesOver = passesOverHeldDrafts && coordinator.held.contains(draft)
+        if view.text != draft, !passesOver, view.markedTextRange == nil {
             if isEditing {
                 coordinator.held.formUnion([view.text, draft])
             }
@@ -97,8 +106,8 @@ struct TitleTextView: UIViewRepresentable {
             resized = true
         }
 
-        // Written only when it changes, as the font is.
-        if view.textAlignment != alignment {
+        // Written only when it changes, as the font is, and never over text being composed.
+        if view.textAlignment != alignment, view.markedTextRange == nil {
             view.textAlignment = alignment
             view.placeholderView.textAlignment = alignment
             view.setNeedsLayout()
@@ -117,6 +126,7 @@ struct TitleTextView: UIViewRepresentable {
         view.drop = drop
         view.isEditingLook = isEditing
         view.blinks = blinks
+        view.placesCaretAtTouch = placesCaretAtTouch
 
         view.accessibilityLabel = accessibilityLabel
         view.accessibilityHint = accessibilityHint
@@ -205,8 +215,6 @@ struct TitleTextView: UIViewRepresentable {
         var held: Set<String> = []
         /// What the placeholder was last drawn from.
         var placeholderLook: PlaceholderLook?
-        /// Whether an edit has begun, for `selectsAllFirst`.
-        var hasBegun = false
 
         init(_ parent: TitleTextView) {
             self.parent = parent
@@ -222,7 +230,12 @@ struct TitleTextView: UIViewRepresentable {
             shouldChangeTextIn range: NSRange,
             replacementText text: String,
         ) -> Bool {
-            FieldEditing.shouldChange(textView, in: range, to: text) {
+            FieldEditing.shouldChange(
+                textView,
+                in: range,
+                to: text,
+                dropsLineBreaks: parent.dropsLineBreaks,
+            ) {
                 textViewDidChange(textView)
             }
         }
@@ -246,12 +259,11 @@ struct TitleTextView: UIViewRepresentable {
         }
 
         func textViewDidBeginEditing(_ textView: UITextView) {
-            // Editing starts at the end of the name, or the first time with all of it selected.
+            // Editing starts with all of the text selected, or the caret at the end, which a
+            // touch then moves under the finger with `placesCaretAtTouch`.
             let end = textView.endOfDocument
-            let selectsAll = parent.selectsAllFirst && !hasBegun
-            hasBegun = true
             textView.selectedTextRange = textView.textRange(
-                from: selectsAll ? textView.beginningOfDocument : end,
+                from: parent.selectsAll ? textView.beginningOfDocument : end,
                 to: end,
             )
             if let isFocused = parent.isFocused, !isFocused.wrappedValue {
