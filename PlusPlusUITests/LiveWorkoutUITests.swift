@@ -33,6 +33,7 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
         pauseAndResume(in: app)
         aSetChangesAlone(in: app)
         let renamed = try editsStayOn(in: app, title: title)
+        aNoteSavesWithNoReturn(in: app)
         XCTContext.runActivity(named: "The drawer is locked") { _ in
             XCTAssertFalse(app.buttons["Menu"].exists, "++ shows in a workout")
             app.edgeSwipe()
