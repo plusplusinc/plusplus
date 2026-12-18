@@ -2,23 +2,6 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// A superset's rest after each round, read and stepped through the workout, since every member
-/// holds it.
-struct RoundSteps {
-    let value: () -> (text: String, spoken: String)
-    /// The rest in seconds, which its digits roll up or down by.
-    let seconds: () -> Double
-    let canStep: (StepDirection) -> Bool
-    let step: (StepDirection) -> Void
-    /// Sets it by hand to a number of seconds, as its ruler is dragged; Auto goes off.
-    let set: (Int) -> Void
-    /// Whether its rest is derived from the members, and a switch to set that.
-    let isAuto: Binding<Bool>
-    /// What a rest set by hand stays put through, by the members' sets: "reps", "the time", or
-    /// "reps or time".
-    let change: String
-}
-
 /// A workout row's values, a `ValueRow` for each part its exercise has, under the exercise's
 /// equipment and its note (`NoteField`). Writing the note raises the sheet to full height,
 /// and closes an open value row; the note saves as the writing ends, with nothing to confirm: by
@@ -105,6 +88,15 @@ struct ExerciseSheet<Customize: View>: View {
                 customize()
             }
             .toolbar {
+                // A long name wraps to a second line, its two lines about the same length,
+                // rather than cutting off after a few words. The bar caps its size, as it does
+                // the system's title, and a long press shows it large.
+                ToolbarItem(placement: .principal) {
+                    BalancedText(item.exercise.name, lineLimit: 2)
+                        .font(.ppBarTitle)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityShowsLargeContentViewer()
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button(role: .close) {
                         endNote()

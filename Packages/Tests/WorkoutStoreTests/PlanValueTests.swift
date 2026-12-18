@@ -68,19 +68,19 @@ struct PlanValueTests {
         #expect(try stepped("Barbell row") == Weight(22.5, .kilograms))
     }
 
-    @Test("Steps stop at the stored limits, a time at 5 s, a weight at a step, a bar empty")
+    @Test("Steps stop at the stored limits, a time at 5 s, a weight at zero, a bar's too")
     func limits() throws {
         var low = try Self.row("Goblet squat") {
             $0.sets = 1
             $0.target = .reps(1)
-            $0.weight = Weight(5, .pounds)
+            $0.weight = Weight(0, .pounds)
         }
         for part in low.exercise.planParts {
             #expect(!low.canStep(part, by: .down))
             #expect(low.canStep(part, by: .up))
             low.step(part, by: .down)
         }
-        #expect(low.plan == ExercisePlan(sets: 1, target: .reps(1), weight: Weight(5, .pounds)))
+        #expect(low.plan == ExercisePlan(sets: 1, target: .reps(1), weight: Weight(0, .pounds)))
 
         var high = try Self.row("Goblet squat") {
             $0.sets = 99
@@ -108,10 +108,10 @@ struct PlanValueTests {
         plank.step(.target, by: .up)
         #expect(plank.plan.target == .time(seconds: 5999))
 
-        var bar = try Self.row("Barbell row")
-        #expect(!bar.canStep(.weight, by: .down))
+        var bar = try Self.row("Barbell row") { $0.weight = Weight(5, .pounds) }
         bar.step(.weight, by: .down)
-        #expect(bar.plan.weight == Weight(45, .pounds))
+        #expect(bar.plan.weight == Weight(0, .pounds))
+        #expect(!bar.canStep(.weight, by: .down))
     }
 
     @Test("A stepper's ends are values a plan can be stored with")
