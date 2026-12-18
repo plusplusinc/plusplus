@@ -43,7 +43,7 @@ struct NoteFieldSnapshotTests {
         )
     }
 
-    @Test("Writing: the label, the words primary, the _ after them, no helper line")
+    @Test("Writing: the label, the words primary, the _ after them")
     func writing() {
         let end = NSRange(location: (Self.long as NSString).length, length: 0)
         assertThemedSnapshots(

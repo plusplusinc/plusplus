@@ -4,7 +4,8 @@ import SwiftUI
 /// the exercise in every workout.
 ///
 /// One text field on the same rounded fill and inset as the value rows beneath it (`ValueRow`),
-/// at rest and while writing, so the words never move as writing starts. At rest with no note it
+/// at rest and while writing, so a note's words never move as writing starts; an empty note's
+/// "Add a note" moves down as the label comes in over it. At rest with no note it
 /// reads "Add a note" in the tertiary gray beside a pencil, and nothing else; with one, a "Note"
 /// label in the value rows' label style (`ValueRow`) over the whole note in plain body text,
 /// secondary, its line breaks and empty lines as written. A tap anywhere on the card writes, in
@@ -87,7 +88,6 @@ public struct NoteField: View {
             selection: held?.selection,
             font: .systemFont(ofSize: fontSize),
             textColor: .pp(isFocused ? .textPrimary : .textSecondary),
-            returnKey: .default,
             keepsLineBreaks: true,
             drop: drop,
             placeholder: Self.placeholder,

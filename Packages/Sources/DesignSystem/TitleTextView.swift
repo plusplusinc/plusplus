@@ -25,10 +25,9 @@ struct TitleTextView: UIViewRepresentable {
     /// The text's font, and the `_`'s.
     let font: UIFont
     let textColor: Color
-    /// The keyboard's return key: the title's `.done`, the note's plain one.
-    let returnKey: UIReturnKeyType
-    /// Whether Return and a pasted line break go into the text, as the note's do. Otherwise, as
-    /// the title's, Return ends the edit and a pasted line break becomes a space.
+    /// Whether Return, the keyboard's plain return key, and a pasted line break go into the
+    /// text, as the note's do. Otherwise, as the title's, Return is Done and ends the edit, and a
+    /// pasted line break becomes a space.
     var keepsLineBreaks = false
     /// How far the `_` sits below the top of its line's own underscore.
     let drop: CGFloat
@@ -55,7 +54,7 @@ struct TitleTextView: UIViewRepresentable {
     func makeUIView(context: Context) -> TitleFieldView {
         let view = TitleFieldView()
         view.delegate = context.coordinator
-        view.returnKeyType = returnKey
+        view.returnKeyType = keepsLineBreaks ? .default : .done
         view.autocapitalizationType = .sentences
         view.setContentHuggingPriority(.required, for: .vertical)
         return view

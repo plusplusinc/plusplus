@@ -79,13 +79,12 @@ struct ExerciseSheet<Customize: View>: View {
                 .scrollDismissesKeyboard(.interactively)
                 // A tap on the sheet where nothing else takes it (the equipment, the room
                 // between and below the cards) ends the writing; the note's card and the value
-                // rows take their own taps first.
+                // rows take their own taps first. Not the title's touch-down
+                // (`onTouchDownOutsideTitle`): it spares only the text, so a touch on the card's
+                // inset would end the writing and the card's tap start it again, and it would end
+                // on a drag's first touch rather than as the drag takes the keyboard down.
                 .contentShape(.rect)
-                .onTapGesture {
-                    if isWritingNote {
-                        endNote()
-                    }
-                }
+                .onTapGesture(perform: endNote)
                 .onScrollGeometryChange(for: CGFloat.self, of: \.endY) { _, overflow in
                     fit(overflow)
                 }

@@ -58,7 +58,7 @@ extension LiveWorkoutUITests {
     /// empty line, is kept, its lines with it, when the writing ends by Close and by a tap on a
     /// value row. What only the running app shows: the sheet's own ways out reach the save with
     /// the keyboard still up, and the real keyboard's Return makes a line.
-    func aNoteSavesWithNoReturn(in app: XCUIApplication) {
+    func aNoteKeepsItsLines(in app: XCUIApplication) {
         XCTContext.runActivity(named: "A note is kept when Close or a value row ends it") { _ in
             let note = app.textViews["Note"]
             let keyboard = app.keyboards.element
