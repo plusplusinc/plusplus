@@ -56,7 +56,9 @@ struct ExerciseSheet<Customize: View>: View {
     @State private var noteDraft: String?
     /// The note last sent to `onNote`, so ending the writing twice saves once.
     @State private var savedNote: String?
-    @FocusState private var isWritingNote: Bool
+    /// The note's field is the title's UIKit text view, which follows a binding, not a
+    /// `FocusState`.
+    @State private var isWritingNote = false
     @State private var open: SheetPart?
     @State private var detent = PresentationDetent.medium
     /// The height the sheet grew to, to fit a row as it opened; a detent from then on, so the

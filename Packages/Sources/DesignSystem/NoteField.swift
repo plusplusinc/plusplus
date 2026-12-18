@@ -7,46 +7,39 @@ import SwiftUI
 /// at rest and while writing, so the words never move as writing starts. At rest with no note it
 /// reads "Add a note" in the tertiary gray beside a pencil; with one, the whole note in plain
 /// body text, secondary, as their words rather than a label. A tap anywhere on the card writes,
-/// in place: no outline, the words turning primary with the system's caret in primary, and under
-/// them, inside the card, a helper line, the same words always, opening its room and fading in.
-/// Return ends the writing, on the keyboard's plain return key; the text wraps without one. The
-/// sheet saves the text as the writing ends (`text` is its draft), with nothing to confirm, so
-/// this view saves nothing itself.
+/// in place, as the workout's title is written: no outline, the words turning primary, and the
+/// title's `_` in primary under the character typing pushes along, in the note's own font, on
+/// whichever wrapped line it is (`TitleTextView`); at rest no `_` shows. Under the words, inside
+/// the card, a helper line, the same words always, opens its room and fades in while writing.
+/// Return ends the writing, on the keyboard's plain return key; the text wraps without one, and a
+/// pasted line break becomes a space. The sheet saves the text as the writing ends (`text` is its
+/// draft), with nothing to confirm, so this view saves nothing itself.
 public struct NoteField: View {
     @Binding private var text: String
-    private let isFocused: FocusState<Bool>.Binding
+    @Binding private var isFocused: Bool
 
     /// The helper line under the field while writing.
     static let helper = "Shows on this exercise in every workout."
+    static let placeholder = "Add a note"
 
-    public init(text: Binding<String>, isFocused: FocusState<Bool>.Binding) {
+    @ScaledMetric(relativeTo: .body) private var fontSize = Self.size
+    @ScaledMetric(relativeTo: .body) private var drop = Self.cursorDrop
+
+    /// `ppNote`'s size, the body style's, which the `_` and the text are drawn at.
+    private static let size: CGFloat = 17
+    /// The title's `ScreenTitle.cursorDrop` in proportion to the note's size: just past the
+    /// tails of g, p, and y.
+    private static let cursorDrop: CGFloat = 3
+
+    public init(text: Binding<String>, isFocused: Binding<Bool>) {
         _text = text
-        self.isFocused = isFocused
+        _isFocused = isFocused
     }
 
     public var body: some View {
-        let isWriting = isFocused.wrappedValue
-        // A vertical field takes Return as a newline; it ends the writing instead, the newline
-        // dropped, as the name's field does.
-        let endsOnReturn = Binding {
-            text
-        } set: { typed in
-            if typed.contains(where: \.isNewline) {
-                text = typed.filter { !$0.isNewline }
-                isFocused.wrappedValue = false
-            } else {
-                text = typed
-            }
-        }
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            // No submit label: iOS 27 draws `.done` as a blue check; the plain return key ends
-            // the writing all the same.
-            TextField("Note", text: endsOnReturn, prompt: Self.prompt, axis: .vertical)
-                .font(.ppNote)
-                .foregroundStyle(.pp(isWriting ? .textPrimary : .textSecondary))
-                .tint(.pp(.textPrimary))
-                .focused(isFocused)
-            if isWriting {
+            field
+            if isFocused {
                 Text(Self.helper)
                     .font(.ppCaption)
                     .foregroundStyle(.pp(.textTertiary))
@@ -58,13 +51,36 @@ public struct NoteField: View {
         .valueRowFill()
         // A tap anywhere on the card writes, as one on the words does.
         .contentShape(.rect(cornerRadius: ValueRowFill.cornerRadius))
-        .onTapGesture { isFocused.wrappedValue = true }
-        .animation(.tapChange, value: isWriting)
+        .onTapGesture { isFocused = true }
+        .animation(.tapChange, value: isFocused)
     }
 
-    private static var prompt: Text {
-        Text("\(Image(systemName: "pencil")) Add a note")
-            .foregroundStyle(.pp(.textTertiary))
+    private var field: some View {
+        #if os(iOS)
+        TitleTextView(
+            draft: $text,
+            isFocused: $isFocused,
+            isEditing: isFocused,
+            font: .systemFont(ofSize: fontSize),
+            textColor: .pp(isFocused ? .textPrimary : .textSecondary),
+            returnKey: .default,
+            drop: drop,
+            placeholder: Self.placeholder,
+            placeholderColors: Array(repeating: .pp(.textTertiary), count: Self.placeholder.count),
+            placeholderSymbol: "pencil",
+            placeholderOpacity: 1,
+            cursorColor: .pp(.textPrimary),
+            cursorOpacity: isFocused ? 1 : 0,
+            blinks: true,
+            accessibilityLabel: "Note",
+            accessibilityHint: Self.helper,
+            accessibilityPlaceholder: Self.placeholder,
+        )
+        #else
+        Text(verbatim: text.isEmpty ? Self.placeholder : text)
+            .font(.ppNote)
+            .foregroundStyle(.pp(text.isEmpty ? .textTertiary : .textSecondary))
+        #endif
     }
 }
 
@@ -72,7 +88,7 @@ public struct NoteField: View {
 struct NoteFieldPreview: View {
     @State var text: String
     var startsWriting = false
-    @FocusState private var isFocused: Bool
+    @State private var isFocused = false
 
     var body: some View {
         NoteField(text: $text, isFocused: $isFocused)
