@@ -88,15 +88,14 @@ final class CursorFieldView: UITextField {
             return CGRect(x: leading, y: top, width: trailing - leading, height: font.lineHeight)
         }
         // Without focus, which a snapshot draws writing in, there is no field editor: measured
-        // from where the unscrolled text starts in its alignment.
+        // from the leading edge, where the unscrolled text starts.
         let attributes: [NSAttributedString.Key: Any] = [.font: font]
         func width(to end: Int) -> CGFloat {
             string.substring(to: end).size(withAttributes: attributes).width
         }
-        let start = textAlignment == .right ? area.maxX - width(to: string.length) : area.minX
         let before = width(to: min(location, string.length))
         return CGRect(
-            x: start + before,
+            x: area.minX + before,
             y: top,
             width: width(to: next) - before,
             height: font.lineHeight,

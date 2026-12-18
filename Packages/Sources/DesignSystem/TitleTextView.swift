@@ -48,6 +48,8 @@ struct TitleTextView: UIViewRepresentable {
     /// Whether the first edit starts with the whole text selected, so typing replaces it; later
     /// ones, and every one without it, start with the caret at the end.
     var selectsAllFirst = false
+    /// Where the lines sit: leading, or trailing (`.right`) for a short name beside its label.
+    var alignment: NSTextAlignment = .natural
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -93,6 +95,13 @@ struct TitleTextView: UIViewRepresentable {
             }
             view.text = draft
             resized = true
+        }
+
+        // Written only when it changes, as the font is.
+        if view.textAlignment != alignment {
+            view.textAlignment = alignment
+            view.placeholderView.textAlignment = alignment
+            view.setNeedsLayout()
         }
 
         let shownPlaceholder = view.placeholderView.text

@@ -38,7 +38,7 @@ final nonisolated class RowDragUITests: XCTestCase {
             // Landed at the list's end, clear of the +, before its sheet covers it.
             XCTAssertEqual(app.exerciseRowLabels.last, "Zq, 3 sets of 10 reps")
             XCTAssertTrue(app.lastRowClearsAddExercise(), "The created row landed out of view")
-            let name = app.textFields["customize.name"]
+            let name = app.textViews["customize.name"]
             XCTAssertTrue(app.createdSheetOpens(), "The created row's sheet isn't on Customize")
             app.swipeSheetDown(titled: "Customize")
             XCTAssertTrue(name.disappears(), "A swipe down left the sheet up")

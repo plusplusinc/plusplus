@@ -180,6 +180,17 @@ struct StorePlanTests {
             .weight)
     }
 
+    @Test("A weight stored at zero reads as zero, not the default")
+    func zeroWeight() async throws {
+        try await storedRow("Barbell row") { row in
+            row.weight = 0
+            row.weightUnit = "lb"
+        }
+        let plan = try #require(try await relaunch().launch(weightUnit: .pounds).workout?.exercises
+            .first?.plan)
+        #expect(plan.weight == Weight(0, .pounds))
+    }
+
     @Test("A weight stored on an exercise with no load is not shown")
     func noLoadNoWeight() async throws {
         try await storedRow("Push-up") { row in

@@ -22,7 +22,7 @@ extension WorkoutDrawerUITests {
             XCTAssertTrue(customize.appears(), "The More menu offers no Customize…")
             XCTAssertTrue(app.buttons["Remove"].exists, "The More menu offers no Remove")
             customize.tap()
-            let name = app.textFields["customize.name"]
+            let name = app.textViews["customize.name"]
             XCTAssertTrue(name.appears(), "Customize… opened no form")
             XCTAssertEqual(
                 name.value as? String,
@@ -30,7 +30,7 @@ extension WorkoutDrawerUITests {
                 "A built-in's form doesn't open with its name",
             )
             // Clear is below the sheet's fold, out of the tree until the form scrolls to it.
-            let form = app.collectionViews.containing(.textField, identifier: "customize.name")
+            let form = app.collectionViews.containing(.textView, identifier: "customize.name")
             form.firstMatch.swipeUp()
             XCTAssertTrue(clear.appears(), "A built-in's form doesn't end in Clear customizations")
             XCTAssertFalse(clear.isEnabled, "Clear customizations is enabled with nothing changed")
@@ -69,7 +69,7 @@ extension WorkoutDrawerUITests {
     /// created one's menu, which adds Delete, is `RowDragUITests`', on the exercise its Create
     /// made.
     func builtInHoldMenuCustomizes(in app: XCUIApplication) {
-        let name = app.textFields["customize.name"]
+        let name = app.textViews["customize.name"]
         let customize = app.buttons["Customize…"]
         let count = app.exerciseRows.count
         XCTContext.runActivity(named: "A built-in's hold menu offers Customize… alone") { _ in
@@ -118,7 +118,7 @@ extension WorkoutDrawerUITests {
             let customize = app.buttons["Customize…"]
             XCTAssertTrue(customize.appears(), "Holding the row opened no menu")
             customize.tap()
-            let name = app.textFields["customize.name"]
+            let name = app.textViews["customize.name"]
             XCTAssertTrue(name.appears(), "Customize… opened no form")
             let delete = app.buttons["Delete exercise"]
             XCTAssertTrue(delete.appears(), "The form has no Delete exercise")
@@ -151,7 +151,7 @@ extension WorkoutDrawerUITests {
             let create = app.buttons["picker.create"]
             XCTAssertTrue(create.appears(), "The search offered no Create")
             create.tap()
-            let name = app.textFields["customize.name"]
+            let name = app.textViews["customize.name"]
             XCTAssertTrue(app.createdSheetOpens(), "The created row's sheet isn't on Customize")
             XCTAssertEqual(app.exerciseRows.count, count + 1, "Create added no row")
             app.swipeSheetDown(titled: "Customize")

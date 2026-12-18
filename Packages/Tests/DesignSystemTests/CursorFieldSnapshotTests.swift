@@ -54,7 +54,7 @@ struct CursorFieldSnapshotTests {
     func trailingName() {
         assertThemedSnapshots(
             of: row(
-                CursorField("Name", text: "Ring row", writing: true, trailing: true),
+                CursorField("Name", text: "Ring row", writing: true, trailing: true, wraps: true),
                 label: "Name",
             ),
             width: Self.width,

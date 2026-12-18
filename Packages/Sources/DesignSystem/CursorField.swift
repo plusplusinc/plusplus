@@ -7,12 +7,13 @@ import UIKit
 /// after the last one, blinking as the title's does, and no vertical bar. A selected range shows
 /// the system's highlight and handles instead. At rest no `_` shows.
 ///
-/// One line, scrolling sideways as a text field does, leading or `trailing`; or, with `wraps`,
-/// as many lines as the text takes, leading, in the title's own field (`TitleTextView`). Return
+/// One line, leading, scrolling sideways as a text field does; or, with `wraps`, as many lines
+/// as the text takes, leading or `trailing`, in the title's own field (`TitleTextView`). Return
 /// ends the edit, on `returnKey`; a pasted line break becomes a space. Empty, it shows
 /// `placeholder` in the system's placeholder gray, which VoiceOver reads as its label.
 ///
-/// The bar's search field (`BarSearchField`) and Customize's Name are written in it.
+/// The bar's search field (`BarSearchField`) and Customize's Name (`ExerciseNameRow`) are
+/// written in it.
 public struct CursorField: View {
     @Binding private var text: String
     /// Nil where nothing takes focus, as in a snapshot, which `held` draws instead.
@@ -119,6 +120,7 @@ public struct CursorField: View {
                 accessibilityPlaceholder: "",
                 accessibilityIdentifier: accessibilityIdentifier,
                 selectsAllFirst: selectsAllFirst,
+                alignment: trailing ? .right : .natural,
             )
         } else {
             OneLineCursorField(
@@ -129,7 +131,6 @@ public struct CursorField: View {
                 placeholder: placeholder,
                 font: font,
                 drop: drop,
-                alignment: trailing ? .right : .left,
                 returnKey: returnKey,
                 capitalizes: capitalizes,
                 selectsAllFirst: selectsAllFirst,
@@ -153,7 +154,6 @@ struct OneLineCursorField: UIViewRepresentable {
     let placeholder: String
     let font: UIFont
     let drop: CGFloat
-    let alignment: NSTextAlignment
     let returnKey: UIReturnKeyType
     let capitalizes: Bool
     let selectsAllFirst: Bool
@@ -196,9 +196,6 @@ struct OneLineCursorField: UIViewRepresentable {
         if view.placeholder != placeholder {
             view.placeholder = placeholder
             view.accessibilityLabel = placeholder
-        }
-        if view.textAlignment != alignment {
-            view.textAlignment = alignment
         }
         view.returnKeyType = returnKey
         view.autocapitalizationType = capitalizes ? .sentences : .none

@@ -54,7 +54,7 @@ extension WorkoutAutosaveUITests {
                     count + 1,
                     "Create added no row",
                 )
-                let name = app.textFields["customize.name"]
+                let name = app.textViews["customize.name"]
                 XCTAssertTrue(app.createdSheetOpens(), "The created row's sheet isn't on Customize")
                 XCTAssertEqual(name.value as? String, "Ring row with rotation")
                 XCTAssertFalse(app.buttons["Save"].exists, "Customize has a Save")
@@ -96,10 +96,10 @@ extension WorkoutAutosaveUITests {
             XCTAssertTrue(create.appears(), "The search offered no Create")
             create.tap()
             XCTAssertEqual(app.exerciseCount(becoming: 1), 1, "Create added no row")
-            let name = app.textFields["customize.name"]
+            let name = app.textViews["customize.name"]
             XCTAssertTrue(app.createdSheetOpens(), "The created row's sheet isn't on Customize")
             // Below the half sheet's fold, out of the tree until the form scrolls to it.
-            app.collectionViews.containing(.textField, identifier: "customize.name").firstMatch
+            app.collectionViews.containing(.textView, identifier: "customize.name").firstMatch
                 .swipeUp()
             let delete = app.buttons["Delete exercise"]
             XCTAssertTrue(delete.settles(), "Delete exercise kept moving")
