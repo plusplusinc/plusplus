@@ -11,12 +11,13 @@ struct ExerciseNameRow: View {
     @Binding var selection: TextSelection?
     var isFocused: FocusState<Bool>.Binding
 
-    /// Whether the label and the name on one line are wider than the row.
-    @State private var overflows = false
+    /// The label and the name on one line, and the row they have: either can change alone.
+    @State private var lineWidth: CGFloat = 0
+    @State private var rowWidth: CGFloat = .infinity
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var wraps: Bool {
-        typeSize.isAccessibilitySize || overflows
+        typeSize.isAccessibilitySize || lineWidth > rowWidth
     }
 
     var body: some View {
@@ -31,18 +32,15 @@ struct ExerciseNameRow: View {
             field
                 .frame(maxWidth: .infinity, alignment: wraps ? .leading : .trailing)
         }
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { rowWidth = $0 }
         .background(alignment: .leading) {
-            GeometryReader { row in
-                HStack(spacing: Spacing.md) {
-                    Text("Name")
-                    Text(name.isEmpty ? "Name" : name)
-                }
-                .fixedSize()
-                .hidden()
-                .onGeometryChange(for: Bool.self) { $0.size.width > row.size.width } action: {
-                    overflows = $0
-                }
+            HStack(spacing: Spacing.md) {
+                Text("Name")
+                Text(name.isEmpty ? "Name" : name)
             }
+            .fixedSize()
+            .hidden()
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { lineWidth = $0 }
         }
     }
 
@@ -74,7 +72,6 @@ struct ExerciseNameRow: View {
     @Previewable @State var selection: TextSelection?
     @Previewable @FocusState var isFocused: Bool
     Form {
-        ExerciseNameRow(name: .constant("Squat"), selection: $selection, isFocused: $isFocused)
         ExerciseNameRow(name: $name, selection: $selection, isFocused: $isFocused)
     }
 }
