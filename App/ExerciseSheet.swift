@@ -87,11 +87,13 @@ struct ExerciseSheet<Customize: View>: View {
             }
             .toolbar {
                 // A long name wraps to a second line, its two lines about the same length,
-                // rather than cutting off after a few words.
+                // rather than cutting off after a few words. The bar caps its size, as it does
+                // the system's title, and a long press shows it large.
                 ToolbarItem(placement: .principal) {
                     BalancedText(item.exercise.name, lineLimit: 2)
                         .font(.ppBarTitle)
                         .accessibilityAddTraits(.isHeader)
+                        .accessibilityShowsLargeContentViewer()
                 }
                 ToolbarItem(placement: .cancellationAction) {
                     Button(role: .close) { dismiss() }
