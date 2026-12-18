@@ -199,7 +199,7 @@ extension WorkoutExercise {
     /// The weights its stepper moves within, in the weight's unit: the limits a plan is stored
     /// within, zero to 1000, a bar's too; nil without a weight.
     public var weightRange: ClosedRange<Double>? {
-        guard shownWeight != nil, exercise.load != nil else { return nil }
+        guard shownWeight != nil else { return nil }
         return PlanLimits.weight
     }
 
