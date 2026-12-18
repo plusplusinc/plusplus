@@ -4,9 +4,10 @@ import XCTest
 extension LiveWorkoutUITests {
     /// On Pull-up, set 1 logged and set 2 current: a tap on the logged set opens its own sheet; a
     /// tap on the reps opens set 2's, whose − steps that set alone; a tap on the name still
-    /// opens the exercise's, its plan unchanged. What only the running app arbitrates: the sets'
-    /// buttons over the row's own tap, in the scroll view, raising system sheets. The numbers
-    /// and words are the package's (`SetNumbersTests`, `LineTests`).
+    /// opens the exercise's, its plan unchanged, where a note written shows under the name. What
+    /// only the running app arbitrates: the sets' buttons over the row's own tap, in the scroll
+    /// view, raising system sheets, and the real keyboard. The numbers and words are the
+    /// package's (`SetNumbersTests`, `LineTests`), the note's storing `StoreNoteTests`'.
     func aSetChangesAlone(in app: XCUIApplication) {
         XCTContext
             .runActivity(named: "A set changes in its own sheet; the name opens the plan's") { _ in
@@ -36,8 +37,18 @@ extension LiveWorkoutUITests {
                 )
                 let reps = app.buttons["Reps"]
                 XCTAssertEqual(reps.value as? String, "6 reps", "The set's change reached the plan")
+                // The note, written on the real keyboard; Return ends the writing and saves it.
+                let note = app.textViews["Note"]
+                note.tap()
+                XCTAssertTrue(app.keyboards.element.appears(), "A tap on the note wrote nothing")
+                note.typeText("Seat on 4\n")
+                XCTAssertTrue(app.keyboards.element.disappears(), "Return left the note writing")
                 app.buttons["Close"].tap()
                 XCTAssertTrue(reps.disappears(), "Close left the exercise's sheet up")
+                XCTAssertTrue(
+                    app.buttons["Note, Seat on 4"].appears(),
+                    "The note is not under the current exercise's name",
+                )
             }
     }
 }
