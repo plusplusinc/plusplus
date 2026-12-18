@@ -14,14 +14,14 @@ import SwiftUI
 /// - **Hold**: nothing else moves until the landing has been seen: the pulse travels and plops on
 ///   a still screen, the current exercise's parts all still showing, for `landingHold` after it
 ///   lands, as its first squash has sprung back.
-/// - **Leave**: what the current exercise grew to show, the numbers and the progress line, goes
-///   as the shift starts, each part fading as it drops a few points.
+/// - **Leave**: what the current exercise grew to show, its note, the numbers, and the progress
+///   line, goes as the shift starts, each part fading as it drops a few points.
 /// - **Shift** (to `shiftEnd(_:)`): the row shrinks back to a resting row as the next row grows
 ///   into the current exercise and the list scrolls it under the bar, down the rail (`Way.down`)
 ///   and back up a superset's loop (`Way.loop`) alike. Down the rail, what lies between and below
 ///   moves up once, never back down.
 /// - **Arrive**: the next row's parts come in top first as it has room for them, each fading as
-///   it rises a few points: the progress line, then the numbers.
+///   it rises a few points: the note and the progress line, then the numbers.
 public enum SetMotion {
     /// Which way a move goes along the rail, which sets the pulse's route and travel.
     public enum Way: Sendable {
@@ -188,7 +188,8 @@ public enum SetMotion {
         // Once the row's opening bottom, on the shift's curve, has passed each: at 0.18 s the
         // figures faded in cut off by it (2026-11-19).
         let delay = switch part {
-        case .progress: 0.2
+        // The note, above the progress line, comes in with it.
+        case .note, .progress: 0.2
         case .figures: 0.28
         }
         return (way.map(moveShiftStart) ?? 0) + delay
@@ -245,6 +246,8 @@ public enum SetMotion {
     /// The current exercise's parts under its name, top to bottom, which leave together and
     /// arrive in turn.
     public enum Part: Sendable {
+        /// The exercise's note, directly under the name, so it rides the name's growing height.
+        case note
         case progress
         case figures
     }

@@ -27,6 +27,9 @@ public struct Exercise: Identifiable, Equatable, Sendable {
     let tags: ExerciseTags
     /// How it rests: from its tags for a built-in, from its group for one known only by that.
     let restKind: RestKind
+    /// The person's own cues for it, the same in every workout; empty for none. Not one of its
+    /// settings: Customize doesn't set it, and Clear customizations leaves it.
+    public private(set) var note = ""
 
     init(
         id: String,
@@ -39,6 +42,7 @@ public struct Exercise: Identifiable, Equatable, Sendable {
         perSide isPerSide: Bool = false,
         tags: ExerciseTags,
         rests restKind: RestKind? = nil,
+        note: String = "",
     ) {
         self.id = id
         self.name = name
@@ -50,6 +54,7 @@ public struct Exercise: Identifiable, Equatable, Sendable {
         self.isPerSide = isPerSide
         self.tags = tags
         self.restKind = restKind ?? RestKind(tags: tags)
+        self.note = note.trimmedNote
     }
 
     /// The values a new row starts with, a weight in `unit` included for an exercise that holds
@@ -69,6 +74,13 @@ public struct Exercise: Identifiable, Equatable, Sendable {
         case .bar: .emptyBar(unit)
         case let .some(load): startsAt?.weight(in: unit) ?? Weight(load.step(in: unit), unit)
         }
+    }
+
+    /// This exercise with `note` as its note, trimmed (`String.trimmedNote`).
+    func noted(_ note: String) -> Self {
+        var noted = self
+        noted.note = note.trimmedNote
+        return noted
     }
 
     /// The equipment as a line of text in display order, "Dumbbells, bench", or nil for
@@ -124,6 +136,14 @@ extension Exercise {
             tags: shipped.tags,
             rests: shipped.restKind,
         )
+    }
+}
+
+extension String {
+    /// The text as a note is kept: whitespace and new lines off both ends, so a note of nothing
+    /// else is no note at all. Every write and read of a note goes through it.
+    public var trimmedNote: String {
+        trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 

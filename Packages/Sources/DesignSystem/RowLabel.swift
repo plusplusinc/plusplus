@@ -4,12 +4,13 @@ import SwiftUI
 /// all, not an empty one. VoiceOver reads it as one element, "name, detail", with the detail in
 /// words when `spokenDetail` is given.
 ///
-/// Given a `focus`, it is the current exercise of a workout: the name grows large, and the detail
-/// gives way to, top to bottom, its sets as a bar of segments, each labeled under it
-/// (`SetLine`), the set's own figures, large, side by side, with chevrons (`CurrentFigures`, in
-/// `SetRoom`), and what follows the set under them, "then rest 1:00" or "last set", the label
-/// growing to their height. At the accessibility sizes, and for an exercise done a side at a
-/// time, the segments go unlabeled (`SetSegments`) over a caption
+/// Given a `focus`, it is the current exercise of a workout: the name grows large, its note, if
+/// any, shows whole under it, a tap on it opening the exercise's sheet with the note being
+/// written, and the detail gives way to, top to bottom, its sets as a bar of segments, each
+/// labeled under it (`SetLine`), the set's own figures, large, side by side, with chevrons
+/// (`CurrentFigures`, in `SetRoom`), and what follows the set under them, "then rest 1:00" or
+/// "last set", the label growing to their height. At the accessibility sizes, and for an
+/// exercise done a side at a time, the segments go unlabeled (`SetSegments`) over a caption
 /// line, "Set 1 of 3" (`ProgressLine`) with what follows at its end (`CaptionLine`), and the
 /// figures stand alone. A tap on a set or a figure opens the set's sheet (`setTargets()`), on
 /// any other part the row's own. Changed in an animation, the
@@ -117,6 +118,23 @@ public struct RowLabel: View {
                 growth: nameGrowth,
                 color: isDone ? .textSecondary : .textPrimary,
             )
+            // Only the current exercise's, whole, wrapped by the system; with none, the column
+            // is as it was before notes.
+            if let note = focus?.note {
+                Text(note)
+                    .font(.ppNote)
+                    .foregroundStyle(.pp(.textSecondary))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // With the stack's spacing, the drawing's 4 pt under the name.
+                    .padding(.top, Spacing.xxs)
+                    .setTarget(
+                        .note,
+                        spoken: String(localized: "Note, \(note)"),
+                        hint: String(localized: "Edits this exercise's note"),
+                    )
+                    .part(.note)
+            }
             // Out of a workout, a row with no detail has nothing under its name, not even
             // spacing.
             if detailText != nil || focus != nil {
@@ -267,7 +285,7 @@ private nonisolated struct BottomClip: Shape {
     }
 }
 
-/// A row grown into the current exercise of a workout.
+/// A row grown into the current exercise of a workout: its note, its set, its figures.
 public struct RowFocus: Equatable {
     /// Which set it is on: "Set 1 of 3", and "done" after it while resting.
     public var place: SetPlace
@@ -281,6 +299,8 @@ public struct RowFocus: Equatable {
     public var after: String?
     /// `after` in words, for VoiceOver, "then rest 1 minute": a clock time read as one.
     public var spokenAfter: String?
+    /// The exercise's note, the person's own cues, shown whole under the name; nil for none.
+    public var note: String?
     /// Whether the side shows: not while resting after the set, when "done" takes its place;
     /// unseen, it keeps its room, so the caption line keeps the height a side gives it.
     public var showsSide: Bool {
