@@ -77,6 +77,9 @@ public final class PhoneLink {
         }
         let current = session.workoutSession
         if let running, current?.id != running.id {
+            // The hello was for this workout: left running, its next round would find none
+            // and send an end for another session, perhaps ahead of this one's.
+            hello?.cancel()
             sendEnd(end(of: running.id), for: running.id)
         }
         running = current
@@ -126,8 +129,8 @@ public final class PhoneLink {
         }
     }
 
-    /// Hello once a second until the Watch answers: a send in the instant of the hand-over is
-    /// lost (the link test, 2026-11-27).
+    /// Hello once a second until the Watch answers or the workout ends: a send in the instant of
+    /// the hand-over is lost (the link test, 2026-11-27).
     private func sayHello() {
         hello?.cancel()
         hello = Task { [weak self] in
