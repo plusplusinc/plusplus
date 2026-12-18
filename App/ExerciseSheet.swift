@@ -56,11 +56,11 @@ struct ExerciseSheet<Customize: View>: View {
     @State private var noteDraft: String?
     /// The note last sent to `onNote`, so ending the writing twice saves once.
     @State private var savedNote: String?
-    /// The note's field is the title's UIKit text view, which follows a binding, not a
-    /// `FocusState`.
-    @State private var isWritingNote = false
+    /// `shown` once changed; nil reads as it opened, so the first layout is already final: set
+    /// from `onAppear`, the sheet laid out twice in its first frame, an `OnScrollGeometryChange`
+    /// fault.
+    @State private var changed: Shown?
     @State private var open: SheetPart?
-    @State private var detent = PresentationDetent.medium
     /// The height the sheet grew to, to fit a row as it opened; a detent from then on, so the
     /// sheet stays there while it's open.
     @State private var fitted: CGFloat?
@@ -117,10 +117,9 @@ struct ExerciseSheet<Customize: View>: View {
             }
         }
         .onAppear(perform: pushCustomizeIfOpening)
-        .onAppear(perform: writeNoteIfOpening)
         .onDisappear(perform: endNote)
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { sheetHeight = $0 }
-        .presentationDetents(detents, selection: $detent)
+        .presentationDetents(detents, selection: Binding { detent } set: { detent = $0 })
         .presentationDragIndicator(.visible)
         .sheetGround()
     }
@@ -292,6 +291,41 @@ struct ExerciseSheet<Customize: View>: View {
 }
 
 extension ExerciseSheet {
+    /// Whether the note is being written, and the sheet's height.
+    private struct Shown {
+        var isWritingNote: Bool
+        var detent: PresentationDetent
+    }
+
+    /// As changed, else as it opened: after a tap on the note, at full height with the note
+    /// being written.
+    private var shown: Shown {
+        changed ?? Shown(
+            isWritingNote: opensEditingNote,
+            detent: opensEditingNote ? .large : .medium,
+        )
+    }
+
+    /// The note's field is the title's UIKit text view, which follows a binding, not a
+    /// `FocusState`.
+    private var isWritingNote: Bool {
+        get { shown.isWritingNote }
+        nonmutating set {
+            var shown = shown
+            shown.isWritingNote = newValue
+            changed = shown
+        }
+    }
+
+    private var detent: PresentationDetent {
+        get { shown.detent }
+        nonmutating set {
+            var shown = shown
+            shown.detent = newValue
+            changed = shown
+        }
+    }
+
     private var detents: Set<PresentationDetent> {
         var detents: Set<PresentationDetent> = [.medium, .large]
         if let fitted {
@@ -353,15 +387,6 @@ extension ExerciseSheet {
         guard note != (savedNote ?? item.exercise.note) else { return }
         savedNote = note
         onNote(note)
-    }
-
-    /// After a tap on the note, the sheet rises at full height with it being written.
-    private func writeNoteIfOpening() {
-        guard opensEditingNote else { return }
-        withTransaction(\.disablesAnimations, true) {
-            detent = .large
-        }
-        isWritingNote = true
     }
 
     /// After Create, Customize is pushed before the sheet's first frame, so the sheet rises on
