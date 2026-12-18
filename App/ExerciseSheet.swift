@@ -81,8 +81,8 @@ struct ExerciseSheet<Customize: View>: View {
                             Tags(equipment.map(\.name))
                                 .padding(.bottom, Spacing.xs)
                         }
+                        // A card in the rows' stack, as far from the first as they are apart.
                         NoteField(text: noteText, isFocused: $isWritingNote)
-                            .padding(.bottom, Spacing.xs)
                         ForEach(parts, id: \.self) { part in
                             row(part) { toggle(part, scroller) }
                                 .id(part)

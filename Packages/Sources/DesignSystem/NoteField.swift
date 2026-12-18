@@ -3,12 +3,13 @@ import SwiftUI
 /// An exercise's note at the top of its sheet: the person's own words, written once and shown on
 /// the exercise in every workout.
 ///
-/// One text field, at rest and while writing, so the words never move as writing starts. At rest
-/// with no note it reads "Add a note" in the tertiary gray beside a pencil; with one, the whole
-/// note in plain body text, secondary, as their words rather than a label. A tap writes, in the
-/// same place, as the exercise's name is written: no box, the words turning primary with a
-/// primary cursor, and under them a helper line, the same words always, opening its room and
-/// fading in. Return ends the writing, as it does the name's; the text wraps without one. The
+/// One text field on the same rounded fill and inset as the value rows beneath it (`ValueRow`),
+/// at rest and while writing, so the words never move as writing starts. At rest with no note it
+/// reads "Add a note" in the tertiary gray beside a pencil; with one, the whole note in plain
+/// body text, secondary, as their words rather than a label. A tap anywhere on the card writes,
+/// in place: no outline, the words turning primary with the system's caret in primary, and under
+/// them, inside the card, a helper line, the same words always, opening its room and fading in.
+/// Return ends the writing, on the keyboard's plain return key; the text wraps without one. The
 /// sheet saves the text as the writing ends (`text` is its draft), with nothing to confirm, so
 /// this view saves nothing itself.
 public struct NoteField: View {
@@ -38,11 +39,12 @@ public struct NoteField: View {
             }
         }
         VStack(alignment: .leading, spacing: Spacing.xs) {
+            // No submit label: iOS 27 draws `.done` as a blue check; the plain return key ends
+            // the writing all the same.
             TextField("Note", text: endsOnReturn, prompt: Self.prompt, axis: .vertical)
                 .font(.ppNote)
                 .foregroundStyle(.pp(isWriting ? .textPrimary : .textSecondary))
                 .tint(.pp(.textPrimary))
-                .submitLabel(.done)
                 .focused(isFocused)
             if isWriting {
                 Text(Self.helper)
@@ -51,6 +53,12 @@ public struct NoteField: View {
                     .transition(.opacity)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(ValueRowFill.inset)
+        .valueRowFill()
+        // A tap anywhere on the card writes, as one on the words does.
+        .contentShape(.rect(cornerRadius: ValueRowFill.cornerRadius))
+        .onTapGesture { isFocused.wrappedValue = true }
         .animation(.tapChange, value: isWriting)
     }
 
