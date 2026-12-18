@@ -16,19 +16,19 @@ struct RulerValueTests {
         try WorkoutExercise.builtIn(name, edit)
     }
 
-    @Test("A weight's range is its stepper's: one step, or the empty bar, up to 1000; none without")
+    @Test("A weight's range is its stepper's: zero, a bar's too, up to 1000; none without")
     func weightRange() throws {
-        #expect(try Self.row("Biceps curl").weightRange == 5 ... 1000)
-        #expect(try Self.row("Barbell row").weightRange == 45 ... 1000)
+        #expect(try Self.row("Biceps curl").weightRange == 0 ... 1000)
+        #expect(try Self.row("Barbell row").weightRange == 0 ... 1000)
         let kilograms = try WorkoutExercise(
             exercise: Exercise.builtIn(named: "Barbell row"),
             weightUnit: .kilograms,
         )
-        #expect(kilograms.weightRange == 20 ... 1000)
+        #expect(kilograms.weightRange == 0 ... 1000)
         #expect(try Self.row("Push-up").weightRange == nil)
     }
 
-    @Test("A created exercise's weight goes down to one step, as a built-in's, and no lower")
+    @Test("A created exercise's weight goes down to zero, as a built-in's, and no lower")
     func createdWeightFloor() throws {
         let created = CreatedExercise(
             name: "Prone external rotation",
@@ -38,14 +38,14 @@ struct RulerValueTests {
         )
         var row = WorkoutExercise(exercise: Exercise(created: created), weightUnit: .pounds)
         #expect(try row.weightRange == Self.row("Biceps curl").weightRange)
-        // From its start, − reaches the floor, 5 lb, and stops there.
+        // From its start, − reaches the floor, 0 lb, and stops there.
         while row.canStep(.weight, by: .down) {
             row.step(.weight, by: .down)
         }
-        #expect(row.plan.weight == Weight(5, .pounds))
+        #expect(row.plan.weight == Weight(0, .pounds))
         // The ruler, dragged past its end, holds there too.
-        row.setWeight(0)
-        #expect(row.plan.weight == Weight(5, .pounds))
+        row.setWeight(-5)
+        #expect(row.plan.weight == Weight(0, .pounds))
     }
 
     @Test("Setting a weight takes any amount in its range, held to its ends")
@@ -53,8 +53,8 @@ struct RulerValueTests {
         var curl = try Self.row("Biceps curl")
         curl.setWeight(27.5)
         #expect(curl.plan.weight == Weight(27.5, .pounds))
-        curl.setWeight(1)
-        #expect(curl.plan.weight == Weight(5, .pounds))
+        curl.setWeight(-1)
+        #expect(curl.plan.weight == Weight(0, .pounds))
         curl.setWeight(5000)
         #expect(curl.plan.weight == Weight(1000, .pounds))
         var pushUp = try Self.row("Push-up")

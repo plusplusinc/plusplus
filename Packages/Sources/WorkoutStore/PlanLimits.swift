@@ -5,8 +5,9 @@ enum PlanLimits {
     static let reps = 1 ... 999
     /// A timed set's time, in seconds: up to 99:59.
     static let seconds = 1 ... 5999
-    /// In the weight's own unit, ending on a value every step lands on: 5 lb, 2 kg, 2.5 kg.
-    static let weight = 1.0 ... 1000.0
+    /// In the weight's own unit, from none, ending on a value every step lands on: 5 lb, 2 kg,
+    /// 2.5 kg.
+    static let weight = 0.0 ... 1000.0
     /// A rest, in seconds: none to 10 min.
     static let rest = 0 ... 600
     /// A rest's step, a row's or a superset's.
