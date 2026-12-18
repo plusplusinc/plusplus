@@ -228,9 +228,18 @@ class Push(unittest.TestCase):
         self.git("push", "-q", "origin", "main", "tooling")
         self.git("fetch", "-q", "origin")
 
-    def push_check(self):
-        return subprocess.run(["bash", str(CHECK), "push"], cwd=self.repo, capture_output=True,
-                              text=True)
+    def push_check(self, *branch):
+        return subprocess.run(["bash", str(CHECK), "push", *branch], cwd=self.repo,
+                              capture_output=True, text=True)
+
+    def test_a_detached_head_names_its_branch_and_is_checked_against_it(self):
+        self.git("checkout", "-q", "--detach", "origin/main")
+        result = self.push_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("name the branch", result.stderr)
+        result = self.push_check("tooling")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("lacks commits that are on origin/tooling", result.stderr)
 
     def test_a_branch_brought_up_to_date_by_a_merge_passes_listing_its_files(self):
         self.git("merge", "-q", "--no-edit", "origin/main")

@@ -11,7 +11,8 @@
 #   scripts/pr-check.sh reverts <base> <head> # fails if head's diff undoes a recent commit on base
 #   scripts/pr-check.sh body < body          # fails if a PR body lacks its Card, Verified, Friction
 #                                            # PR_AUTHOR=dependabot[bot]: passes, the bot's own body
-#   scripts/pr-check.sh push                 # before a push: fails if HEAD drops the branch's pushed
+#   scripts/pr-check.sh push [branch]        # before a push of HEAD to the branch (by default the
+#                                            # one checked out): fails if HEAD drops its pushed
 #                                            # commits or reverts main; lists the PR's files
 #
 # Needs `gh` signed in (GH_TOKEN in CI). Polls about once a minute. Run it inside a checkout.
@@ -36,7 +37,7 @@ START_MINUTES=${PR_CHECK_START_MINUTES:-3}
 EARLIER_COMMITS=5
 
 usage() {
-    sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
@@ -279,14 +280,18 @@ of it, says so in a commit message: \"This rewrites commit <sha>\"."
     echo "reverts nothing main added in its last $REVERT_WINDOW commits"
 }
 
-# What a push of the branch would publish, checked before it: every commit already on
+# What a push of HEAD to the branch would publish, checked before it: every commit already on
 # origin/<branch> is still in HEAD (a rebase, reset, or amend of a pushed branch drops them, a
 # verifier's tests among them, and its push needs a force push agents are denied), nothing main
 # added recently is undone (reverts), and the files the PR would change are listed last, for
-# whoever pushes to check against the change's scope.
+# whoever pushes to check against the change's scope. A detached HEAD, a verifier's, names the
+# branch.
+#
+#   push_check [branch]
 push_check() {
-    local branch
-    branch=$(git -C "$ROOT" symbolic-ref --quiet --short HEAD) || fail "push checks a branch: check one out"
+    local branch=${1:-}
+    [ -n "$branch" ] || branch=$(git -C "$ROOT" symbolic-ref --quiet --short HEAD) ||
+        fail "HEAD is detached: name the branch the push goes to, scripts/pr-check.sh push <branch>"
     git -C "$ROOT" fetch --quiet origin main "$branch" 2> /dev/null ||
         git -C "$ROOT" fetch --quiet origin main ||
         echo "could not fetch origin; checking against the copies here" >&2
@@ -375,6 +380,6 @@ case "${1:-}" in
     xcode-cloud) require_base; xcode_cloud_rule ;;
     reverts) [ "$#" -eq 3 ] || usage; reverts "$2" "$3" ;;
     body) [ "$#" -eq 1 ] || usage; body ;;
-    push) [ "$#" -eq 1 ] || usage; push_check ;;
+    push) [ "$#" -le 2 ] || usage; push_check "${2:-}" ;;
     *) usage ;;
 esac
