@@ -99,9 +99,14 @@ extension WorkoutScreen {
     /// (`heldSet`), its figures and label are that set's, not the next one's.
     private func openSet(_ target: SetTargets, of id: WorkoutExercise.ID) {
         guard !isMovingOn, let shown else { return }
-        let set: PlannedSet? = switch target {
-        case let .set(index): shown.line(of: id).dropFirst(index).first?.set
-        case .figure: shown.currentSet.flatMap { $0.row == id ? $0 : nil }
+        let set: PlannedSet?
+        switch target {
+        case let .set(index): set = shown.line(of: id).dropFirst(index).first?.set
+        case .figure: set = shown.currentSet.flatMap { $0.row == id ? $0 : nil }
+        case .note:
+            // Not a set's: the exercise's own sheet, its note being written.
+            session.openRowSheet(RowSheet(id: id, editsNote: true))
+            return
         }
         guard let set else { return }
         let parts = shown.sheetParts(of: set)

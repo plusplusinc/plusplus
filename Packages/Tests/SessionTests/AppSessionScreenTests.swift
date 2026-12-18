@@ -183,6 +183,9 @@ struct AppSessionScreenTests {
         // A double tap, the sheet still rising.
         session.openRowSheet(RowSheet(id: row))
         #expect(session.rowSheet?.opening == first)
+        // A tap on the note asks for something else: it replaces the open ask.
+        session.openRowSheet(RowSheet(id: row, editsNote: true))
+        #expect(session.rowSheet?.editsNote == true)
         session.closeRowSheet()
         session.openRowSheet(RowSheet(id: row))
         let second = try #require(session.rowSheet).opening
