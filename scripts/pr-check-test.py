@@ -9,6 +9,7 @@ The replay is #136's case: a branch cut from main, main gaining a commit meanwhi
 of Swift and a snapshot), and the branch squashed with `git reset --soft` onto the newer main, so
 its stale copies undo that commit.
 """
+import json
 import os
 import shutil
 import subprocess
@@ -295,6 +296,29 @@ class NoCodeList(unittest.TestCase):
             named = "scripts/" + script.name in comments
             self.assertTrue(listed or named, f"scripts/{script.name} is neither on .github/no-code-paths "
                             "nor named there as not listed: list it if no build or test reads it")
+
+    def test_a_pr_touching_only_the_script_tests_routes_as_docs(self):
+        # The list as this checkout has it, committed where `classify` and `xcode-cloud` read it.
+        with tempfile.TemporaryDirectory() as folder:
+            repo = Path(folder)
+            (repo / ".github").mkdir()
+            shutil.copy(CHECK.parent.parent / ".github" / "no-code-paths", repo / ".github")
+            env = {**os.environ, "PR_CHECK_BASE": "HEAD", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+                   "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+            for args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "List"]):
+                subprocess.run(["git", *args], cwd=repo, env=env, check=True)
+
+            def check(*args, paths=""):
+                return subprocess.run(["bash", str(CHECK), *args], cwd=repo, env=env, input=paths,
+                                      capture_output=True, text=True, check=True).stdout.strip()
+
+            tests = "scripts/models-test.py\nscripts/board-test.py\nscripts/agent-record-test.py\n"
+            self.assertEqual(check("classify", paths=tests), "docs")
+            self.assertEqual(check("classify", paths=tests + "scripts/agent-record.py\n"),
+                             "app: scripts/agent-record.py")
+            matchers = json.loads(check("xcode-cloud"))["matchers"]
+            for path in tests.split():
+                self.assertIn({"directory": "scripts", "fileName": path.removeprefix("scripts/")}, matchers)
 
 
 if __name__ == "__main__":
