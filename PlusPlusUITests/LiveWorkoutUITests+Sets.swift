@@ -37,12 +37,14 @@ extension LiveWorkoutUITests {
                 )
                 let reps = app.buttons["Reps"]
                 XCTAssertEqual(reps.value as? String, "6 reps", "The set's change reached the plan")
-                // The note, written on the real keyboard; Return ends the writing and saves it.
+                // The note, written on the real keyboard; Return starts a new line and keeps
+                // writing, and Close saves it with the line it left trimmed.
                 let note = app.textViews["Note"]
                 note.tap()
                 XCTAssertTrue(app.keyboards.element.appears(), "A tap on the note wrote nothing")
                 note.typeText("Seat on 4\n")
-                XCTAssertTrue(app.keyboards.element.disappears(), "Return left the note writing")
+                XCTAssertEqual(note.value(becoming: "Seat on 4\n"), "Seat on 4\n")
+                XCTAssertTrue(app.keyboards.element.exists, "Return ended the writing")
                 app.buttons["Close"].tap()
                 XCTAssertTrue(reps.disappears(), "Close left the exercise's sheet up")
                 XCTAssertTrue(
@@ -52,28 +54,29 @@ extension LiveWorkoutUITests {
             }
     }
 
-    /// On Pull-up, its note "Seat on 4" under its name: words added in the sheet are kept when
-    /// the writing ends with no Return, by Close and by a tap on a value row. What only the
-    /// running app shows: the sheet's own ways out reach the save with the keyboard still up;
-    /// `aSetChangesAlone` ends its writing with Return before it closes.
+    /// On Pull-up, its note "Seat on 4" under its name: a paragraph added in the sheet, after an
+    /// empty line, is kept, its lines with it, when the writing ends by Close and by a tap on a
+    /// value row. What only the running app shows: the sheet's own ways out reach the save with
+    /// the keyboard still up, and the real keyboard's Return makes a line.
     func aNoteSavesWithNoReturn(in app: XCUIApplication) {
         XCTContext.runActivity(named: "A note is kept when Close or a value row ends it") { _ in
             let note = app.textViews["Note"]
             let keyboard = app.keyboards.element
             app.buttons["Note, Seat on 4"].tap()
             XCTAssertTrue(keyboard.appears(), "A tap on the note wrote nothing")
-            note.typeText(" low")
-            XCTAssertEqual(note.value(becoming: "Seat on 4 low"), "Seat on 4 low")
+            // An empty line, then a second paragraph.
+            note.typeText("\n\nlow")
+            XCTAssertEqual(note.value(becoming: "Seat on 4\n\nlow"), "Seat on 4\n\nlow")
             app.buttons["Close"].tap()
             XCTAssertTrue(note.disappears(), "Close left the exercise's sheet up")
-            let closed = app.buttons["Note, Seat on 4 low"]
-            XCTAssertTrue(closed.appears(), "Close while writing dropped the words")
+            let closed = app.buttons["Note, Seat on 4\n\nlow"]
+            XCTAssertTrue(closed.appears(), "Close while writing dropped the words or the lines")
 
             XCTAssertTrue(closed.settles(), "The note under the name kept moving")
             closed.tap()
             XCTAssertTrue(keyboard.appears(), "A tap on the note wrote nothing")
             note.typeText("er")
-            XCTAssertEqual(note.value(becoming: "Seat on 4 lower"), "Seat on 4 lower")
+            XCTAssertEqual(note.value(becoming: "Seat on 4\n\nlower"), "Seat on 4\n\nlower")
             let reps = app.buttons["Reps"]
             reps.tap()
             XCTAssertTrue(keyboard.disappears(), "A tap on a value row left the note writing")
@@ -81,7 +84,7 @@ extension LiveWorkoutUITests {
             app.buttons["Close"].tap()
             XCTAssertTrue(reps.disappears(), "Close left the exercise's sheet up")
             XCTAssertTrue(
-                app.buttons["Note, Seat on 4 lower"].appears(),
+                app.buttons["Note, Seat on 4\n\nlower"].appears(),
                 "A tap on a value row while writing dropped the words",
             )
         }

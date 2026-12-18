@@ -5,15 +5,16 @@ import SwiftUI
 ///
 /// One text field on the same rounded fill and inset as the value rows beneath it (`ValueRow`),
 /// at rest and while writing, so the words never move as writing starts. At rest with no note it
-/// reads "Add a note" in the tertiary gray beside a pencil; with one, the whole note in plain
-/// body text, secondary, as their words rather than a label. A tap anywhere on the card writes,
-/// in place, as the workout's title is written: no outline, the words turning primary, and the
-/// title's `_` in primary under the character typing pushes along, in the note's own font, on
-/// whichever wrapped line it is (`TitleTextView`); at rest no `_` shows. Under the words, inside
-/// the card, a helper line, the same words always, opens its room and fades in while writing.
-/// Return ends the writing, on the keyboard's plain return key; the text wraps without one, and a
-/// pasted line break becomes a space. The sheet saves the text as the writing ends (`text` is its
-/// draft), with nothing to confirm, so this view saves nothing itself.
+/// reads "Add a note" in the tertiary gray beside a pencil, and nothing else; with one, a "Note"
+/// label in the value rows' label style (`ValueRow`) over the whole note in plain body text,
+/// secondary, its line breaks and empty lines as written. A tap anywhere on the card writes, in
+/// place, as the workout's title is written: no outline, the words turning primary, the label
+/// fading in over an empty note, and the title's `_` in primary under the character typing
+/// pushes along, in the note's own font, on whichever line it is (`TitleTextView`); at rest no
+/// `_` shows. Return starts a new line, as in Notes, and a pasted line break stays; the writing
+/// ends when something else takes the touch, which the sheet arranges. The sheet saves the text
+/// as the writing ends (`text` is its draft), with nothing to confirm, so this view saves
+/// nothing itself.
 public struct NoteField: View {
     @Binding private var text: String
     /// Nil where nothing takes focus, as in a snapshot, which `held` draws instead.
@@ -21,8 +22,7 @@ public struct NoteField: View {
     /// For a snapshot: whether it draws writing, the `_` held lit before `selection`.
     private var held: (writing: Bool, selection: NSRange?)?
 
-    /// The helper line under the field while writing.
-    static let helper = "Shows on this exercise in every workout."
+    static let label = "Note"
     static let placeholder = "Add a note"
 
     @ScaledMetric(relativeTo: .body) private var fontSize = Self.size
@@ -36,7 +36,7 @@ public struct NoteField: View {
 
     public init(text: Binding<String>, isFocused: Binding<Bool>) {
         _text = text
-        // Animated where it is written, so the helper's room opens and closes with the rows
+        // Animated where it is written, so the label's room opens and closes with the rows
         // below following; an animation on the card alone moved only the card, and they jumped.
         focus = isFocused.animation(.tapChange)
     }
@@ -52,15 +52,23 @@ public struct NoteField: View {
         held?.writing ?? focus?.wrappedValue ?? false
     }
 
+    /// Once there are words, or while writing: an empty card at rest reads "Add a note" alone.
+    private var showsLabel: Bool {
+        isFocused || !text.isEmpty
+    }
+
     public var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-            field
-            if isFocused {
-                Text(Self.helper)
-                    .font(.ppCaption)
-                    .foregroundStyle(.pp(.textTertiary))
+        // As far apart as a value row's label and the note under it.
+        VStack(alignment: .leading, spacing: Spacing.xxs) {
+            if showsLabel {
+                // The field itself is named "Note" to VoiceOver.
+                Text(Self.label)
+                    .font(.ppRowTitle)
+                    .foregroundStyle(.pp(.textPrimary))
+                    .accessibilityHidden(true)
                     .transition(.opacity)
             }
+            field
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(ValueRowFill.inset)
@@ -80,6 +88,7 @@ public struct NoteField: View {
             font: .systemFont(ofSize: fontSize),
             textColor: .pp(isFocused ? .textPrimary : .textSecondary),
             returnKey: .default,
+            keepsLineBreaks: true,
             drop: drop,
             placeholder: Self.placeholder,
             placeholderColors: Array(repeating: .pp(.textTertiary), count: Self.placeholder.count),
@@ -88,8 +97,8 @@ public struct NoteField: View {
             cursorColor: .pp(.textPrimary),
             cursorOpacity: isFocused ? 1 : 0,
             blinks: held == nil,
-            accessibilityLabel: "Note",
-            accessibilityHint: Self.helper,
+            accessibilityLabel: Self.label,
+            accessibilityHint: "",
             accessibilityPlaceholder: Self.placeholder,
         )
         #else
@@ -115,7 +124,7 @@ struct NoteFieldPreview: View {
 #Preview {
     VStack(alignment: .leading, spacing: Spacing.lg) {
         NoteFieldPreview(text: "")
-        NoteFieldPreview(text: "Seat on 4, elbows tucked, pause two seconds at the bottom")
+        NoteFieldPreview(text: "Seat on 4, elbows tucked\nPause two seconds at the bottom")
         NoteFieldPreview(text: "Left knee goes lighter", startsWriting: true)
     }
     .padding(Spacing.md)

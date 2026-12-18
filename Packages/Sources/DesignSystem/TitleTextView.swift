@@ -7,7 +7,8 @@ import UIKit
 /// UIKit rather than SwiftUI's `TextField`, for two things the text system knows and SwiftUI
 /// does not say: where each character is drawn, which places the `_` under the one after the
 /// caret, however wide it is; and Return, which arrives here as a change the field can
-/// refuse, so a newline never reaches the draft and never adds a line for a moment.
+/// refuse, so a newline never reaches the title's draft and never adds a line for a moment. The
+/// note (`keepsLineBreaks`) takes Return and pasted line breaks as they come.
 ///
 /// One text view, never swapped, sized in `sizeThatFits` from its own layout: what it shows,
 /// the draft or the placeholder, at the width offered. Focus changes nothing that sizes it.
@@ -26,6 +27,9 @@ struct TitleTextView: UIViewRepresentable {
     let textColor: Color
     /// The keyboard's return key: the title's `.done`, the note's plain one.
     let returnKey: UIReturnKeyType
+    /// Whether Return and a pasted line break go into the text, as the note's do. Otherwise, as
+    /// the title's, Return ends the edit and a pasted line break becomes a space.
+    var keepsLineBreaks = false
     /// How far the `_` sits below the top of its line's own underscore.
     let drop: CGFloat
     /// What an empty field shows, as drawn, with a color for each character.
@@ -220,6 +224,7 @@ struct TitleTextView: UIViewRepresentable {
             shouldChangeTextIn range: NSRange,
             replacementText text: String,
         ) -> Bool {
+            guard !parent.keepsLineBreaks else { return true }
             let edit = EditableTitle.newlineEdit(text)
             guard edit.insert != text || edit.endsEditing else { return true }
             if !edit.insert.isEmpty || range.length > 0,

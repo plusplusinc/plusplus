@@ -2,28 +2,11 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// A superset's rest after each round, read and stepped through the workout, since every member
-/// holds it.
-struct RoundSteps {
-    let value: () -> (text: String, spoken: String)
-    /// The rest in seconds, which its digits roll up or down by.
-    let seconds: () -> Double
-    let canStep: (StepDirection) -> Bool
-    let step: (StepDirection) -> Void
-    /// Sets it by hand to a number of seconds, as its ruler is dragged; Auto goes off.
-    let set: (Int) -> Void
-    /// Whether its rest is derived from the members, and a switch to set that.
-    let isAuto: Binding<Bool>
-    /// What a rest set by hand stays put through, by the members' sets: "reps", "the time", or
-    /// "reps or time".
-    let change: String
-}
-
 /// A workout row's values, a `ValueRow` for each part its exercise has, under the exercise's
 /// equipment and its note (`NoteField`). Writing the note raises the sheet to full height,
-/// and closes an open value row; the note saves as the writing ends, with nothing to confirm: by
-/// Return, a drag on the sheet's content, the close button, a tap on a value row, or the sheet
-/// going.
+/// and closes an open value row; Return starts a new line in it. The note saves, trimmed, as the
+/// writing ends, with nothing to confirm: by a tap on the sheet outside the note, a drag on the
+/// sheet's content, the close button, a tap on a value row, or the sheet going.
 /// A row's stepper opens one at a time. Changes apply as they're made. The More menu
 /// holds Customize…, which pushes the exercise's Customize form inside the sheet (its back
 /// chevron returns to the sheet, the change showing), and Remove. Each opening starts afresh,
@@ -94,6 +77,15 @@ struct ExerciseSheet<Customize: View>: View {
                     .padding(.vertical, Spacing.md)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                // A tap on the sheet where nothing else takes it (the equipment, the room
+                // between and below the cards) ends the writing; the note's card and the value
+                // rows take their own taps first.
+                .contentShape(.rect)
+                .onTapGesture {
+                    if isWritingNote {
+                        endNote()
+                    }
+                }
                 .onScrollGeometryChange(for: CGFloat.self, of: \.endY) { _, overflow in
                     fit(overflow)
                 }
@@ -358,8 +350,8 @@ extension ExerciseSheet {
         }
     }
 
-    /// Whether the note is being written, started and ended at the write, by a tap, Return, or
-    /// a drag on the content alike: an `onChange` can skip a second change in one frame, and a
+    /// Whether the note is being written, started and ended at the write, by a tap or a drag on
+    /// the content alike: an `onChange` can skip a second change in one frame, and a
     /// skipped end would leave the words unsaved until the sheet goes.
     private var writingNote: Binding<Bool> {
         Binding { isWritingNote } set: { $0 ? startNote() : endNote() }
@@ -377,7 +369,7 @@ extension ExerciseSheet {
     /// Ends the writing and saves the note, trimmed, if it differs from the one stored or last
     /// saved. Called from every way out, so it may run more than once; it saves once.
     private func endNote() {
-        // Animated, as the note's own writes are, so the rows below follow its helper going.
+        // Animated, as the note's own writes are, so the rows below follow its label going.
         withAnimation(.tapChange) {
             isWritingNote = false
         }

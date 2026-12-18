@@ -11,8 +11,13 @@ import Testing
 @Suite("Note field")
 struct NoteFieldSnapshotTests {
     private static let width: CGFloat = 390
-    private static let long =
-        "Seat on 4, elbows tucked, pause two seconds at the bottom; left knee goes lighter"
+    /// Two lines, an empty line, and a paragraph that wraps.
+    private static let long = """
+    Seat on 4, elbows tucked
+    Pause two seconds at the bottom
+
+    Left knee goes lighter; keep the weight off it until it settles
+    """
 
     private func sheet(_ field: NoteField) -> some View {
         field
@@ -20,7 +25,7 @@ struct NoteFieldSnapshotTests {
             .background(Color.pp(.background))
     }
 
-    @Test("No note: a gray Add a note with a pencil")
+    @Test("No note: a gray Add a note with a pencil, and no label")
     func empty() {
         assertThemedSnapshots(
             of: sheet(NoteField(text: "", writing: false)),
@@ -29,7 +34,7 @@ struct NoteFieldSnapshotTests {
         )
     }
 
-    @Test("A note at rest, whole, with no _")
+    @Test("A note at rest: the Note label over the whole note, its lines kept, with no _")
     func atRest() {
         assertThemedSnapshots(
             of: sheet(NoteField(text: Self.long, writing: false)),
@@ -38,7 +43,7 @@ struct NoteFieldSnapshotTests {
         )
     }
 
-    @Test("Writing: the words primary, the _ after them, the helper line inside the card")
+    @Test("Writing: the label, the words primary, the _ after them, no helper line")
     func writing() {
         let end = NSRange(location: (Self.long as NSString).length, length: 0)
         assertThemedSnapshots(
