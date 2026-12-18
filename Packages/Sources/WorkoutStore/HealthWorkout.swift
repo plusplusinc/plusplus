@@ -9,7 +9,7 @@ public enum HealthActivity: String, Equatable, Sendable {
     case functionalStrength
     /// Mostly conditioning exercises.
     case highIntensityIntervals
-    /// Mostly stretches.
+    /// Mostly mobility exercises.
     case flexibility
 
     /// The type for a workout of `exercises`, by their kind (`[Exercise].kind`); for strength,
@@ -18,7 +18,7 @@ public enum HealthActivity: String, Equatable, Sendable {
     /// are no exercises at all.
     init(exercises: [Exercise]) {
         switch exercises.kind {
-        case .stretch: self = .flexibility
+        case .mobility: self = .flexibility
         case .conditioning: self = .highIntensityIntervals
         case .strength:
             let strength = exercises.filter { $0.kind == .strength }

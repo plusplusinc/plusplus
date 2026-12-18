@@ -13,7 +13,7 @@ public enum Measure: String, CaseIterable, Sendable {
     }
 }
 
-/// An exercise someone made, as they set it: the five settings the form asks for, and its note.
+/// An exercise someone made, as they set it: the six settings the form asks for, and its note.
 /// Its load, starting weight, plan, rest, and naming are derived (`Exercise(created:)`), so a
 /// later change to a derivation reaches exercises already made.
 public struct CreatedExercise: Identifiable, Equatable, Sendable {
@@ -24,6 +24,8 @@ public struct CreatedExercise: Identifiable, Equatable, Sendable {
     /// Every group checked, all equal; none at all is allowed, and rests as single-joint.
     public var muscleGroups: Set<MuscleGroup>
     public var equipment: Set<Equipment>
+    /// Strength for one made before kinds could be set.
+    public var kind: ExerciseKind
     public var measure: Measure
     public var isPerSide: Bool
     public var createdAt: Date
@@ -35,6 +37,7 @@ public struct CreatedExercise: Identifiable, Equatable, Sendable {
         name: String,
         muscleGroups: Set<MuscleGroup>,
         equipment: Set<Equipment> = [],
+        kind: ExerciseKind = .strength,
         measure: Measure = .reps,
         isPerSide: Bool = false,
         createdAt: Date = .now,
@@ -44,6 +47,7 @@ public struct CreatedExercise: Identifiable, Equatable, Sendable {
         self.name = name
         self.muscleGroups = muscleGroups
         self.equipment = equipment
+        self.kind = kind
         self.measure = measure
         self.isPerSide = isPerSide
         self.createdAt = createdAt
@@ -73,8 +77,8 @@ extension Exercise {
     /// The definition a created exercise works as, the same the built-ins have. It holds a
     /// weight by the first of barbell (a bar), dumbbells (one when per side, else a pair),
     /// kettlebell, and medicine ball (one) it uses, starting where the lightest built-in of that
-    /// piece starts; 3 × 10 reps or 3 × 30 s; rests as the longest-resting of its groups; and is
-    /// named by its groups alone, every one of them.
+    /// piece starts; 3 × 10 reps or 3 × 30 s; rests as the longest-resting of its groups, or not
+    /// at all as a stretch; and is named by its kind and its groups alone, every one of them.
     public init(created: CreatedExercise) {
         let (load, startsAt) = Self.derivedLoad(
             equipment: created.equipment,
@@ -89,7 +93,7 @@ extension Exercise {
             load: load,
             startsAt: startsAt,
             perSide: created.isPerSide,
-            tags: .groupOnly,
+            tags: ExerciseTags(nil, [], [], created.kind.tag),
             rests: RestKind(groups: created.muscleGroups),
             note: created.note,
         )

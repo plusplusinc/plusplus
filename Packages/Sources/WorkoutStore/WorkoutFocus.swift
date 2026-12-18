@@ -106,24 +106,32 @@ enum WorkoutFocus: Equatable {
 }
 
 extension Exercise {
-    /// Where a stretch is felt, from the muscles it works first.
+    /// Where a stretch is felt, from the muscles it works first. One known only by its groups
+    /// (one someone created), all equal, is felt in their one region, else the whole body, as it
+    /// is with no group at all.
     fileprivate var stretchRegion: WorkoutFocus.StretchRegion {
-        let regions = tags.primary.map(\.region)
+        guard !tags.primary.isEmpty else {
+            let regions = Set(muscleGroups.map(\.region))
+            return regions.count == 1 ? regions.first ?? .wholeBody : .wholeBody
+        }
+        let regions = tags.primary.map(\.group.region)
         return WorkoutFocus.StretchRegion.allCases.max { first, second in
             regions.count { $0 == first } < regions.count { $0 == second }
         } ?? .wholeBody
     }
 }
 
-extension ExerciseTags.Muscle {
+extension MuscleGroup {
     fileprivate var region: WorkoutFocus.StretchRegion {
         switch self {
-        case .chest, .frontDelts, .sideDelts, .rearDelts, .biceps, .triceps, .forearms: .upperBody
-        case .lats, .upperBack, .lowerBack, .abs, .obliques: .back
-        case .hipFlexors, .glutes, .quads, .hamstrings, .calves: .lowerBody
+        case .chest, .shoulders, .arms: .upperBody
+        case .back, .core: .back
+        case .legs: .lowerBody
         }
     }
+}
 
+extension ExerciseTags.Muscle {
     /// The finer words a name may use, and the muscles that make each one honest.
     fileprivate static let words: [String: Set<Self>] = [
         "biceps": [.biceps],
