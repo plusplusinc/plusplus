@@ -142,7 +142,7 @@ struct WorkoutSummaryTests {
         #expect(Set(summary.equipment).isSuperset(of: [.dumbbells, .kettlebell]))
         #expect(summary.equipment == Equipment.allCases.filter(summary.equipment.contains))
         let stretch = try #require(Workout(exercises: [.builtIn("Pigeon stretch")]).summary)
-        #expect(stretch.kind.workoutWord == "Stretching")
+        #expect(stretch.kind.name == "Mobility")
         #expect(stretch.equipment.isEmpty)
         #expect(Workout().summary == nil)
     }

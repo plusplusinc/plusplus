@@ -5,11 +5,12 @@ import Foundation
 /// built-in still reaches every setting nobody changed. Muscle groups and equipment are changed
 /// whole: if both someone and an update change one, theirs wins.
 public struct Customization: Equatable, Sendable {
-    /// One of the five settings, as a customization marks it changed. Raw values are stored.
+    /// One of the six settings, as a customization marks it changed. Raw values are stored.
     public enum Setting: String, NamedCase {
         case name
         case muscleGroups = "muscle-groups"
         case equipment
+        case kind
         case measure
         case perSide = "per-side"
 
@@ -18,6 +19,7 @@ public struct Customization: Equatable, Sendable {
             case .name: "Name"
             case .muscleGroups: "Muscle groups"
             case .equipment: "Equipment"
+            case .kind: "Kind"
             case .measure: "Measure"
             case .perSide: "Per side"
             }
@@ -50,6 +52,9 @@ public struct Customization: Equatable, Sendable {
         if settings.equipment != original.equipment {
             changed.insert(.equipment)
         }
+        if settings.kind != original.kind {
+            changed.insert(.kind)
+        }
         if settings.measure != original.measure {
             changed.insert(.measure)
         }
@@ -77,6 +82,7 @@ public struct Customization: Equatable, Sendable {
             muscleGroups: changed.contains(.muscleGroups)
                 ? settings.muscleGroups : original.muscleGroups,
             equipment: changed.contains(.equipment) ? settings.equipment : original.equipment,
+            kind: changed.contains(.kind) ? settings.kind : original.kind,
             measure: changed.contains(.measure) ? settings.measure : original.measure,
             isPerSide: changed.contains(.perSide) ? settings.isPerSide : original.isPerSide,
         )
