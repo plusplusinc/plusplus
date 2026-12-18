@@ -36,7 +36,9 @@ public struct NoteField: View {
 
     public init(text: Binding<String>, isFocused: Binding<Bool>) {
         _text = text
-        focus = isFocused
+        // Animated where it is written, so the helper's room opens and closes with the rows
+        // below following; an animation on the card alone moved only the card, and they jumped.
+        focus = isFocused.animation(.tapChange)
     }
 
     /// Drawn from plain values: writing or at rest, with no focus to take.
@@ -66,7 +68,6 @@ public struct NoteField: View {
         // A tap anywhere on the card writes, as one on the words does.
         .contentShape(.rect(cornerRadius: ValueRowFill.cornerRadius))
         .onTapGesture { focus?.wrappedValue = true }
-        .animation(.tapChange, value: isFocused)
     }
 
     private var field: some View {

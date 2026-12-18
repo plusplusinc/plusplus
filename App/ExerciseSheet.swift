@@ -342,7 +342,10 @@ extension ExerciseSheet {
     /// Ends the writing and saves the note, trimmed, if it differs from the one stored or last
     /// saved. Called from every way out, so it may run more than once; it saves once.
     private func endNote() {
-        isWritingNote = false
+        // Animated, as the note's own writes are, so the rows below follow its helper going.
+        withAnimation(.tapChange) {
+            isWritingNote = false
+        }
         guard let draft = noteDraft else { return }
         let note = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         noteDraft = note
