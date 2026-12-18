@@ -6,6 +6,22 @@ public enum StepKey: Sendable, Hashable {
     case increase
 }
 
+/// The rounded fill a `ValueRow` sits on, and the inset of everything in it; the note above a
+/// sheet's rows (`NoteField`) sits on the same, so the two read as one stack.
+enum ValueRowFill {
+    static let inset = Spacing.md
+    /// Tighter than concentric with the keys (inset + `Radius.key`), which made a closed row
+    /// read as a pill.
+    static let cornerRadius = Spacing.sm + Radius.key
+}
+
+extension View {
+    /// Puts the view on a `ValueRow`'s fill.
+    func valueRowFill() -> some View {
+        background(Color.pp(.surface), in: .rect(cornerRadius: ValueRowFill.cornerRadius))
+    }
+}
+
 /// A value under its label on a rounded fill, the label leading and the value trailing, with
 /// numbers in SF Mono, and an optional note under the label. Tapping anywhere on it opens a − / +
 /// stepper inside it, under the value, and tapping again closes it. A key that can't step is
@@ -45,17 +61,11 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
     /// keys, the accessory, and the room between them. Siblings, the keys here and a sheet's rows
     /// and chips, sit `Spacing.sm` apart.
     private static var inset: CGFloat {
-        Spacing.md
+        ValueRowFill.inset
     }
 
     private static var keyHeight: CGFloat {
         60
-    }
-
-    /// Tighter than concentric with the keys (inset + `Radius.key`), which made a closed row
-    /// read as a pill.
-    private static var cornerRadius: CGFloat {
-        Spacing.sm + Radius.key
     }
 
     /// `onStep` gets the key that stepped, each only while its `can` is true.
@@ -103,7 +113,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
                 header
                 region
             }
-            .background(Color.pp(.surface), in: .rect(cornerRadius: Self.cornerRadius))
+            .valueRowFill()
             if let footer {
                 // Inset to the label, in a grouped list's footer type, and shown only while open.
                 footer

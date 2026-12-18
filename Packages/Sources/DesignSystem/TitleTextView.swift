@@ -11,7 +11,8 @@ import UIKit
 ///
 /// One text view, never swapped, sized in `sizeThatFits` from its own layout: what it shows,
 /// the draft or the placeholder, at the width offered. Focus changes nothing that sizes it.
-/// Everything it draws arrives as plain values worked out in SwiftUI.
+/// Everything it draws arrives as plain values worked out in SwiftUI, so an exercise's note
+/// (`NoteField`) is written in it too, in its own font and colors.
 struct TitleTextView: UIViewRepresentable {
     @Binding var draft: String
     /// Nil where nothing takes focus, as in a snapshot.
@@ -20,12 +21,19 @@ struct TitleTextView: UIViewRepresentable {
     let isEditing: Bool
     /// A selection to force, for a snapshot; nil leaves it to the text view.
     var selection: NSRange?
-    let fontSize: CGFloat
+    /// The text's font, and the `_`'s.
+    let font: UIFont
+    let textColor: Color
+    /// The keyboard's return key: the title's `.done`, the note's plain one.
+    let returnKey: UIReturnKeyType
     /// How far the `_` sits below the top of its line's own underscore.
     let drop: CGFloat
     /// What an empty field shows, as drawn, with a color for each character.
     let placeholder: String
     let placeholderColors: [Color]
+    /// An SF Symbol drawn before the placeholder, a space between, in its first character's
+    /// color.
+    var placeholderSymbol: String?
     let placeholderOpacity: Double
     let cursorColor: Color
     let cursorOpacity: Double
@@ -43,7 +51,7 @@ struct TitleTextView: UIViewRepresentable {
     func makeUIView(context: Context) -> TitleFieldView {
         let view = TitleFieldView()
         view.delegate = context.coordinator
-        view.returnKeyType = .done
+        view.returnKeyType = returnKey
         view.autocapitalizationType = .sentences
         view.setContentHuggingPriority(.required, for: .vertical)
         return view
@@ -52,8 +60,7 @@ struct TitleTextView: UIViewRepresentable {
     func updateUIView(_ view: TitleFieldView, context: Context) {
         context.coordinator.parent = self
         let environment = context.environment
-        let font = ScreenTitle.uiFont(ofSize: fontSize)
-        let color = Color.pp(.textPrimary).uiColor(in: environment)
+        let color = textColor.uiColor(in: environment)
         // Only what changes the text's size asks SwiftUI to measure again: the cursor's color
         // and the breath change every frame while a suggestion arrives.
         var resized = view.font != font
@@ -118,30 +125,45 @@ struct TitleTextView: UIViewRepresentable {
     /// change is animated (the Reduce Motion crossfade, and the return to the placeholder).
     private func updatePlaceholder(of view: TitleFieldView, font: UIFont, context: Context) {
         let environment = context.environment
+        let colors = placeholderColors.map { $0.uiColor(in: environment) }
+        // Compared by what draws it: a symbol's attachment is a new object each time, so the
+        // drawn text itself never compares equal.
+        let look = PlaceholderLook(
+            text: placeholder,
+            colors: colors,
+            font: font,
+            symbol: placeholderSymbol,
+        )
+        guard look != context.coordinator.placeholderLook else { return }
+        context.coordinator.placeholderLook = look
         let drawn = NSMutableAttributedString()
-        for (character, characterColor) in zip(placeholder, placeholderColors) {
+        if let placeholderSymbol, let color = colors.first,
+           let image = UIImage(
+               systemName: placeholderSymbol,
+               withConfiguration: UIImage.SymbolConfiguration(font: font),
+           )?.withTintColor(color, renderingMode: .alwaysOriginal)
+        {
+            drawn.append(NSAttributedString(attachment: NSTextAttachment(image: image)))
+            drawn.append(NSAttributedString(string: " ", attributes: [.font: font]))
+        }
+        for (character, characterColor) in zip(placeholder, colors) {
             drawn.append(NSAttributedString(
                 string: String(character),
-                attributes: [
-                    .font: font,
-                    .foregroundColor: characterColor.uiColor(in: environment),
-                ],
+                attributes: [.font: font, .foregroundColor: characterColor],
             ))
         }
-        if view.placeholderView.attributedText != drawn {
-            if context.transaction.animation != nil,
-               view.placeholderView.attributedText.string != drawn.string
-            {
-                UIView.transition(
-                    with: view.placeholderView,
-                    duration: SuggestionTiming.crossfade,
-                    options: .transitionCrossDissolve,
-                ) {
-                    view.placeholderView.attributedText = drawn
-                }
-            } else {
+        if context.transaction.animation != nil,
+           view.placeholderView.attributedText.string != drawn.string
+        {
+            UIView.transition(
+                with: view.placeholderView,
+                duration: SuggestionTiming.crossfade,
+                options: .transitionCrossDissolve,
+            ) {
                 view.placeholderView.attributedText = drawn
             }
+        } else {
+            view.placeholderView.attributedText = drawn
         }
     }
 
@@ -164,6 +186,8 @@ struct TitleTextView: UIViewRepresentable {
         /// The texts the field has held in this edit: what a draft behind its typing can still
         /// read as. Empty at rest.
         var held: Set<String> = []
+        /// What the placeholder was last drawn from.
+        var placeholderLook: PlaceholderLook?
 
         init(_ parent: TitleTextView) {
             self.parent = parent
@@ -248,6 +272,14 @@ struct TitleTextView: UIViewRepresentable {
             }
         }
     }
+}
+
+/// What a placeholder is drawn from.
+struct PlaceholderLook: Equatable {
+    let text: String
+    let colors: [UIColor]
+    let font: UIFont
+    let symbol: String?
 }
 
 extension Color {

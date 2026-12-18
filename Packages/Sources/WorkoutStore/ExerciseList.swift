@@ -10,9 +10,17 @@ public struct ExerciseList: Equatable, Sendable {
     private let createdByID: [String: CreatedExercise]
     /// The built-ins someone customized, by slug, none of them empty.
     private let customizationsByID: [String: Customization]
+    /// The built-ins' notes, by slug, none of them empty. Apart from their customizations, so a
+    /// note alone never reads as one, and clearing them leaves it.
+    private let notesByID: [String: String]
 
-    /// With a customization for a slug no built-in has, or an empty one, read as none.
-    public init(created: [CreatedExercise], customizations: [Customization] = []) {
+    /// With a customization for a slug no built-in has, or an empty one, read as none, and a
+    /// note likewise.
+    public init(
+        created: [CreatedExercise],
+        customizations: [Customization] = [],
+        notes: [String: String] = [:],
+    ) {
         // Ids are unique in the app's own writes; keyed leniently against a store that isn't.
         self.init(
             createdByID: Dictionary(
@@ -24,18 +32,23 @@ public struct ExerciseList: Equatable, Sendable {
                 customizations.map { ($0.exerciseID, $0) },
                 uniquingKeysWith: { first, _ in first },
             ).filter { !$0.value.isEmpty && Exercise.builtIn(id: $0.key) != nil },
+            notesByID: notes.mapValues(\.trimmedNote)
+                .filter { !$0.value.isEmpty && Exercise.builtIn(id: $0.key) != nil },
         )
     }
 
     private init(
         createdByID: [String: CreatedExercise],
         customizationsByID: [String: Customization],
+        notesByID: [String: String],
     ) {
         self.createdByID = createdByID
         self.customizationsByID = customizationsByID
+        self.notesByID = notesByID
         let builtIns = Exercise.builtIn.map { shipped in
-            customizationsByID[shipped.id]
+            let exercise = customizationsByID[shipped.id]
                 .map { Exercise(builtIn: shipped, customized: $0) } ?? shipped
+            return notesByID[shipped.id].map(exercise.noted) ?? exercise
         }
         let unsorted = builtIns + createdByID.values.map(Exercise.init(created:))
         all = unsorted.sorted { one, other in
@@ -108,14 +121,22 @@ public struct ExerciseList: Equatable, Sendable {
     public func adding(_ created: CreatedExercise) -> Self {
         var createdByID = createdByID
         createdByID[created.id] = created
-        return Self(createdByID: createdByID, customizationsByID: customizationsByID)
+        return Self(
+            createdByID: createdByID,
+            customizationsByID: customizationsByID,
+            notesByID: notesByID,
+        )
     }
 
     /// The list without the created exercise `id`.
     public func removing(_ id: String) -> Self {
         var createdByID = createdByID
         createdByID[id] = nil
-        return Self(createdByID: createdByID, customizationsByID: customizationsByID)
+        return Self(
+            createdByID: createdByID,
+            customizationsByID: customizationsByID,
+            notesByID: notesByID,
+        )
     }
 
     /// The list with the exercise `id` set to `settings`: a created one's own, a built-in's as
@@ -129,13 +150,39 @@ public struct ExerciseList: Equatable, Sendable {
         var customizationsByID = customizationsByID
         let customization = Customization(of: shipped, to: settings)
         customizationsByID[id] = customization.isEmpty ? nil : customization
-        return Self(createdByID: createdByID, customizationsByID: customizationsByID)
+        return Self(
+            createdByID: createdByID,
+            customizationsByID: customizationsByID,
+            notesByID: notesByID,
+        )
     }
 
-    /// The list with the built-in `id` exactly as it shipped.
+    /// The list with `note`, trimmed, as the exercise `id`'s note: a created one's own, a
+    /// built-in's beside its customization, which it leaves as it is. Unchanged for an unknown id.
+    public func noting(_ id: String, _ note: String) -> Self {
+        if var created = created(id: id) {
+            created.note = note.trimmedNote
+            return adding(created)
+        }
+        guard original(id: id) != nil else { return self }
+        var notesByID = notesByID
+        let note = note.trimmedNote
+        notesByID[id] = note.isEmpty ? nil : note
+        return Self(
+            createdByID: createdByID,
+            customizationsByID: customizationsByID,
+            notesByID: notesByID,
+        )
+    }
+
+    /// The list with the built-in `id`'s settings exactly as it shipped; its note stays.
     public func clearingCustomizations(_ id: String) -> Self {
         var customizationsByID = customizationsByID
         customizationsByID[id] = nil
-        return Self(createdByID: createdByID, customizationsByID: customizationsByID)
+        return Self(
+            createdByID: createdByID,
+            customizationsByID: customizationsByID,
+            notesByID: notesByID,
+        )
     }
 }

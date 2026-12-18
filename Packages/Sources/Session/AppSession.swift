@@ -73,7 +73,12 @@ public final class AppSession {
     public var now: () -> Date = { .now }
     /// The saved workouts, latest first, as of the last read, with each workout left since.
     var saved: [Workout] = []
-    var isSwitching = false
+    var isSwitching = false {
+        didSet { if !isSwitching { endSwitchWaits() } }
+    }
+
+    /// Writes waiting for the switch or exercise change under way to end (`afterSwitching()`).
+    @ObservationIgnored var switchEndWaiters: [CheckedContinuation<Void, Never>] = []
     /// How many times the workout showing or the list has changed, so a read that one overtook
     /// is dropped.
     @ObservationIgnored var switches = 0
@@ -136,7 +141,7 @@ public final class AppSession {
         send(.edited(workout, isOnTheWay: isScreenOnTheWay))
     }
 
-    private var isScreenOnTheWay: Bool {
+    var isScreenOnTheWay: Bool {
         shownScreen?.isOnTheWay() == true
     }
 
@@ -163,7 +168,7 @@ public final class AppSession {
         guard !isDrawerOpen, !isDrawerHeld, canOpenSheet(of: sheet.id) else { return }
         if let rowSheet, rowSheet.id == sheet.id,
            rowSheet.opensCustomizing == sheet.opensCustomizing,
-           rowSheet.set == sheet.set
+           rowSheet.set == sheet.set, rowSheet.editsNote == sheet.editsNote
         {
             return
         }
@@ -353,43 +358,5 @@ public final class AppSession {
         opened = workout
         current = workout
         screen = shown
-    }
-}
-
-extension AppSession {
-    /// Lets every edit to the open workout land, then stores `change` to the exercises,
-    /// and reads the open workout and the saved ones back, so each shows what it did to their
-    /// rows. The list takes `listing` only once the change is stored, so a refused or failed
-    /// change shows nowhere, and a form on the exercise stays up while it saves. Refused while a
-    /// switch is under way, and holds off Start and a switch while it runs. With no store,
-    /// nothing changes. The workout screen showing stores the open workout's edit as it shows
-    /// it (`ShownScreen.show`), so it never draws the edit's count on the workout before it.
-    func changeExercises(
-        weightUnit: WeightUnit,
-        storing change: (Store) async throws -> Void,
-        listing: (ExerciseList) -> ExerciseList,
-    ) async {
-        guard !isSwitching, let store else { return }
-        isSwitching = true
-        defer { isSwitching = false }
-        await finishSaving()
-        do {
-            try await change(store)
-            exercises = listing(exercises)
-            // Gone only if it was left with nothing: it reads as that, under its id. An edit
-            // like any other, so a count whose set's measure it flips goes, and the one due
-            // after it begins, unless the screen is on its way to a set as it is stored.
-            let edited = try await store.workout(current.id, weightUnit: weightUnit)
-                ?? Workout(id: current.id, name: current.name)
-            let storing = { self.send(.edited(edited, isOnTheWay: self.isScreenOnTheWay)) }
-            if let shownScreen {
-                shownScreen.show(edited, storing)
-            } else {
-                storing()
-            }
-        } catch {
-            Logger.session.error("The exercise change didn't save: \(error)")
-        }
-        await refreshRecent(weightUnit: weightUnit)
     }
 }

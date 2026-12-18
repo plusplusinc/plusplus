@@ -54,7 +54,9 @@ struct EditableTitleContent: View {
             isFocused: isFocused,
             isEditing: isEditing,
             selection: selection,
-            fontSize: fontSize,
+            font: ScreenTitle.uiFont(ofSize: fontSize),
+            textColor: .pp(.textPrimary),
+            returnKey: .done,
             drop: drop,
             placeholder: String(shownPlaceholder.enumerated().map { standIns[$0] ?? $1 }),
             placeholderColors: (0 ..< shownPlaceholder.count).map { index in

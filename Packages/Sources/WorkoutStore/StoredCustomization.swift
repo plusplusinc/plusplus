@@ -1,6 +1,6 @@
 import Foundation
 
-typealias StoredCustomization = RoutineSchemaV10.StoredCustomization
+typealias StoredCustomization = StoreSchemaV22.StoredCustomization
 
 extension StoredCustomization {
     /// The customization as set. A setting this build can't read, from a newer version (an

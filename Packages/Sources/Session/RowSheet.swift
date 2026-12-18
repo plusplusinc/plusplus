@@ -18,17 +18,22 @@ public struct RowSheet: Identifiable {
     /// nil for the exercise's sheet. One value, so a set's sheet and the exercise's are never up
     /// together, and every guard that keeps a row's sheet apart from the drawer holds for both.
     public var set: SetOpening?
+    /// Whether the exercise's sheet opens at full height with its note being written, as a tap
+    /// on the note does.
+    public var editsNote: Bool
 
     public init(
         id: WorkoutExercise.ID,
         opensCustomizing: Bool = false,
         namesIt: Bool = false,
         set: SetOpening? = nil,
+        editsNote: Bool = false,
     ) {
         self.id = id
         self.opensCustomizing = opensCustomizing
         self.namesIt = namesIt
         self.set = set
+        self.editsNote = editsNote
     }
 }
 
