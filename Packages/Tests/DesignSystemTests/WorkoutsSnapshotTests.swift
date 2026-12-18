@@ -60,7 +60,7 @@ struct WorkoutsSnapshotTests {
                 ))
                 row("Morning stretch", .init(
                     length: "10 min",
-                    kind: "Stretching",
+                    kind: "Mobility",
                     equipment: [],
                     segments: [("Legs", 0.6), ("Back", 0.4)],
                     fill: 10.0 / 35,
@@ -99,7 +99,7 @@ struct WorkoutsSnapshotTests {
                 ))
                 row("Morning stretch", .init(
                     length: "10 min",
-                    kind: "Stretching",
+                    kind: "Mobility",
                     equipment: [],
                     segments: [("Legs", 0.6), ("Back", 0.4)],
                     fill: 10.0 / 75,

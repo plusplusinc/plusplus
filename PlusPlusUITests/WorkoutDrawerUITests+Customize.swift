@@ -4,8 +4,9 @@ import XCTest
 extension WorkoutDrawerUITests {
     /// A workout row's More menu offers Customize…, which pushes the exercise's Customize form
     /// inside the sheet: a built-in's opens with its name and ends in Clear customizations, not
-    /// Delete, disabled while nothing is changed. Arms checked, Clear asks first in a centered
-    /// alert, saying what changed; confirmed, the form reads as shipped; back comes to the sheet.
+    /// Delete, disabled while nothing is changed. Arms checked and Kind's menu set to
+    /// Conditioning, Clear asks first in a centered alert, saying what changed; confirmed, the
+    /// form reads as shipped; back comes to the sheet.
     /// What a customize or clear does to the workouts, and the question's wording, are the
     /// package's (`StoreBuiltInTests`, `AppSessionExerciseTests`,
     /// `CustomizationTests`); this holds the wire through the menu, the push, the checklist, and
@@ -45,6 +46,12 @@ extension WorkoutDrawerUITests {
             app.tapBack()
             let groups = app.buttons["Muscle groups, Chest, arms"]
             XCTAssertTrue(groups.appears(), "The form doesn't read the new group")
+            // Kind, a menu above Measure.
+            app.buttons["Kind, Strength"].tap()
+            let conditioning = app.buttons["Conditioning"]
+            XCTAssertTrue(conditioning.appears(), "Kind opened no menu")
+            conditioning.tap()
+            XCTAssertTrue(app.buttons["Kind, Conditioning"].appears(), "Kind doesn't read it")
             XCTAssertTrue(reading(clear.isEnabled, becoming: true, within: 2), "Clear stayed off")
             clear.tap()
             let message = app.answerAlert(
@@ -52,7 +59,12 @@ extension WorkoutDrawerUITests {
                 with: "Clear customizations",
             )
             XCTAssertTrue(message.contains("Arms added"), "The question doesn't say what changed")
+            XCTAssertTrue(
+                message.contains("Kind set to Conditioning"),
+                "The question doesn't name the kind",
+            )
             XCTAssertTrue(app.buttons["Muscle groups, Chest"].appears(), "Clear left Arms")
+            XCTAssertTrue(app.buttons["Kind, Strength"].appears(), "Clear left the kind")
             XCTAssertFalse(
                 reading(clear.isEnabled, becoming: false, within: 2),
                 "Clear customizations is enabled once cleared",
