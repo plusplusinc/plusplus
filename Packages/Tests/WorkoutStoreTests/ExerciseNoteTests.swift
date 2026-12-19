@@ -57,6 +57,15 @@ struct ExerciseNoteTests {
         #expect(removed == .builtIn)
     }
 
+    @Test("A note keeps its line breaks and empty lines, trimmed only at its ends")
+    func noteLines() {
+        let lines = "Seat on 4\nPause at the bottom\n\nLeft knee goes lighter"
+        #expect("\n \(lines) \n\n  \n".trimmedNote == lines)
+        #expect(" \n\n \t\n".trimmedNote.isEmpty)
+        let list = ExerciseList.builtIn.noting(Self.benchID, "\(lines)\n\n")
+        #expect(list.exercise(id: Self.benchID)?.note == lines)
+    }
+
     @Test("A note for an id no exercise has changes nothing")
     func unknownID() {
         #expect(ExerciseList.builtIn.noting("no-such-exercise", "Seat on 4") == .builtIn)

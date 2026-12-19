@@ -25,9 +25,9 @@ Leaf views take plain values and closures so they preview and snapshot without a
 - Let the system wrap text and measure what it laid out (a hidden copy, or the view's own
   layout); never work wraps or line counts out from character widths, which emoji, CJK, and
   glyphs SF Mono lacks break.
-- The one UIKit text view (`TitleTextView`) writes the title and a note, for what `TextField`
+- The one UIKit text view (`TitleTextView`) writes the title, for what `TextField`
   doesn't expose: sizing from its own layout, refusing Return before a newline lands, and
-  placing the title's `_` (other fields: the system caret).
+  placing its `_` (other fields: the system caret).
 - Prefer stock components for navigation, toolbars, and sheets; the system applies Liquid Glass
   there. Do not set `UIDesignRequiresCompatibility`.
 - Anything that shows and hides beside or above other content (a tag, a line, a control) keeps
@@ -86,7 +86,7 @@ with the feature.
   `ExerciseForm`, `BarSearchField`, `FilterBar`, `ChipSheet`, `FilterButtonRow`, `CreateLabel` (both lists').
 - The title and a generated name typing in: `TitleTextView`, `EditableTitle+Typing.swift`,
   `SuggestionTiming`. The exercise sheet: `ValueRow`, `ValueRuler` (`RulerScale`), `TimePiece`,
-  `PlanValueRow`, `ExerciseSheet.swift`; a set's own, `SetSheet`. The current exercise's
+  `PlanValueRow`, `ExerciseSheet.swift`, its note `NoteCard` and `NoteSheet`; a set's own, `SetSheet`. The current exercise's
   large numbers: `CurrentFigures`, sized by `CurrentFigure`.
 - Settings: `SettingsSheet` (`AppearanceChoice`, `HealthChoice`), `SettingRow`, `AppearancePicture`, `PhoneScheme`,
   `Appearance`, `Look`, `Palette`, `sheetGround(filled:)`.
