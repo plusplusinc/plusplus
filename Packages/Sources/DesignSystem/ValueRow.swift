@@ -7,7 +7,7 @@ public enum StepKey: Sendable, Hashable {
 }
 
 /// The rounded fill a `ValueRow` sits on, and the inset of everything in it; the note above a
-/// sheet's rows (`NoteField`) sits on the same, so the two read as one stack.
+/// sheet's rows (`NoteCard`) sits on the same, so the two read as one stack.
 enum ValueRowFill {
     static let inset = Spacing.md
     /// Tighter than concentric with the keys (inset + `Radius.key`), which made a closed row

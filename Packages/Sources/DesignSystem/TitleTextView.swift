@@ -7,13 +7,11 @@ import UIKit
 /// UIKit rather than SwiftUI's `TextField`, for two things the text system knows and SwiftUI
 /// does not say: where each character is drawn, which places the `_` under the one after the
 /// caret, however wide it is; and Return, which arrives here as a change the field can
-/// refuse, so a newline never reaches the title's draft and never adds a line for a moment. The
-/// note (`keepsLineBreaks`) takes Return and pasted line breaks as they come.
+/// refuse, so a newline never reaches the draft and never adds a line for a moment.
 ///
 /// One text view, never swapped, sized in `sizeThatFits` from its own layout: what it shows,
 /// the draft or the placeholder, at the width offered. Focus changes nothing that sizes it.
-/// Everything it draws arrives as plain values worked out in SwiftUI, so an exercise's note
-/// (`NoteField`) is written in it too, in its own font and colors.
+/// Everything it draws arrives as plain values worked out in SwiftUI.
 struct TitleTextView: UIViewRepresentable {
     @Binding var draft: String
     /// Nil where nothing takes focus, as in a snapshot.
@@ -25,18 +23,11 @@ struct TitleTextView: UIViewRepresentable {
     /// The text's font, and the `_`'s.
     let font: UIFont
     let textColor: Color
-    /// Whether Return, the keyboard's plain return key, and a pasted line break go into the
-    /// text, as the note's do. Otherwise, as the title's, Return is Done and ends the edit, and a
-    /// pasted line break becomes a space.
-    var keepsLineBreaks = false
     /// How far the `_` sits below the top of its line's own underscore.
     let drop: CGFloat
     /// What an empty field shows, as drawn, with a color for each character.
     let placeholder: String
     let placeholderColors: [Color]
-    /// An SF Symbol drawn before the placeholder, a space between, in its first character's
-    /// color.
-    var placeholderSymbol: String?
     let placeholderOpacity: Double
     let cursorColor: Color
     let cursorOpacity: Double
@@ -54,7 +45,7 @@ struct TitleTextView: UIViewRepresentable {
     func makeUIView(context: Context) -> TitleFieldView {
         let view = TitleFieldView()
         view.delegate = context.coordinator
-        view.returnKeyType = keepsLineBreaks ? .default : .done
+        view.returnKeyType = .done
         view.autocapitalizationType = .sentences
         view.setContentHuggingPriority(.required, for: .vertical)
         return view
@@ -129,26 +120,14 @@ struct TitleTextView: UIViewRepresentable {
     private func updatePlaceholder(of view: TitleFieldView, font: UIFont, context: Context) {
         let environment = context.environment
         let colors = placeholderColors.map { $0.uiColor(in: environment) }
-        // Compared by what draws it: a symbol's attachment is a new object each time, so the
-        // drawn text itself never compares equal.
         let look = PlaceholderLook(
             text: placeholder,
             colors: colors,
             font: font,
-            symbol: placeholderSymbol,
         )
         guard look != context.coordinator.placeholderLook else { return }
         context.coordinator.placeholderLook = look
         let drawn = NSMutableAttributedString()
-        if let placeholderSymbol, let color = colors.first,
-           let image = UIImage(
-               systemName: placeholderSymbol,
-               withConfiguration: UIImage.SymbolConfiguration(font: font),
-           )?.withTintColor(color, renderingMode: .alwaysOriginal)
-        {
-            drawn.append(NSAttributedString(attachment: NSTextAttachment(image: image)))
-            drawn.append(NSAttributedString(string: " ", attributes: [.font: font]))
-        }
         for (character, characterColor) in zip(placeholder, colors) {
             drawn.append(NSAttributedString(
                 string: String(character),
@@ -223,7 +202,6 @@ struct TitleTextView: UIViewRepresentable {
             shouldChangeTextIn range: NSRange,
             replacementText text: String,
         ) -> Bool {
-            guard !parent.keepsLineBreaks else { return true }
             let edit = EditableTitle.newlineEdit(text)
             guard edit.insert != text || edit.endsEditing else { return true }
             if !edit.insert.isEmpty || range.length > 0,
@@ -283,7 +261,6 @@ struct PlaceholderLook: Equatable {
     let text: String
     let colors: [UIColor]
     let font: UIFont
-    let symbol: String?
 }
 
 extension Color {
