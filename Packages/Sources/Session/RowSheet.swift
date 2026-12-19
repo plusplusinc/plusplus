@@ -58,29 +58,30 @@ extension AppSession {
 }
 
 extension AppSession {
-    /// Opens `sheet` once `hold` has passed, as a created row's does, if `wanted()` still says so
-    /// then. Nothing opens if the wait is cancelled, as when the screen that asked goes and its
-    /// task with it, or the app has left that screen or workout meanwhile: a workout popped off
-    /// the Workouts screen goes some 0.3 s after the pop, and a sheet set in between, with
-    /// nothing to show it, kept the drawer shut on the Workouts screen.
-    public func openRowSheet(
-        _ sheet: RowSheet,
-        after hold: Duration,
-        if wanted: () -> Bool,
-    ) async {
-        guard await stays(after: hold, if: wanted) else { return }
-        openRowSheet(sheet)
+    /// Waits out `hold` and says whether the app is still on the screen and workout it was on:
+    /// false if the wait was cancelled, as when the screen that waits goes and its task with it.
+    func stays(after hold: Duration) async -> Bool {
+        await holdEnd(after: hold) == .stayed
     }
 
-    /// Waits out `hold` and says whether `wanted()` still holds and the app is still on the
-    /// screen and workout it was on: false if the wait was cancelled, as when the screen that
-    /// waits goes and its task with it. `wanted()` is read first, so a change it makes counts.
-    func stays(after hold: Duration, if wanted: () -> Bool = { true }) async -> Bool {
+    /// Waits out `hold` and says how it ended: cancelled, or with the app still on the screen
+    /// and workout it was on, or off them. A workout popped off the Workouts screen goes some
+    /// 0.3 s after the pop, so its screen's task can outlive the pop: a sheet set in between,
+    /// with nothing to show it, kept the drawer shut on the Workouts screen. `read` runs at the
+    /// hold's end, before where the app is is compared, so a change it makes counts.
+    func holdEnd(after hold: Duration, reading read: () -> Void = { }) async -> HoldEnd {
         let screen = screen
         let workout = opened.id
         // A sleep that had already ended when it was cancelled resumes without throwing.
         guard await (try? Task.sleep(for: hold, tolerance: .zero)) != nil, !Task.isCancelled
-        else { return false }
-        return wanted() && self.screen == screen && opened.id == workout
+        else { return .cancelled }
+        read()
+        return self.screen == screen && opened.id == workout ? .stayed : .left
+    }
+
+    enum HoldEnd {
+        case cancelled
+        case stayed
+        case left
     }
 }
