@@ -8,8 +8,7 @@ import SwiftUI
 /// reads "Add a note" in the tertiary gray beside a pencil; with one, the whole note in plain
 /// body text, secondary, as their words rather than a label. A tap anywhere on the card writes,
 /// in place, as the workout's title is written: no outline, the words turning primary, and the
-/// title's `_` in primary under the character typing pushes along, in the note's own font, on
-/// whichever wrapped line it is (`TitleTextView`); at rest no `_` shows. Under the words, inside
+/// system's caret, as every field but the title has (`TitleTextView`). Under the words, inside
 /// the card, a helper line, the same words always, opens its room and fades in while writing.
 /// Return ends the writing, on the keyboard's plain return key; the text wraps without one, and a
 /// pasted line break becomes a space. The sheet saves the text as the writing ends (`text` is its
@@ -18,7 +17,7 @@ public struct NoteField: View {
     @Binding private var text: String
     /// Nil where nothing takes focus, as in a snapshot, which `held` draws instead.
     private let focus: Binding<Bool>?
-    /// For a snapshot: whether it draws writing, the `_` held lit before `selection`.
+    /// For a snapshot: whether it draws writing, with `selection`.
     private var held: (writing: Bool, selection: NSRange?)?
 
     /// The helper line under the field while writing.
@@ -26,13 +25,9 @@ public struct NoteField: View {
     static let placeholder = "Add a note"
 
     @ScaledMetric(relativeTo: .body) private var fontSize = Self.size
-    @ScaledMetric(relativeTo: .body) private var drop = Self.cursorDrop
 
-    /// `ppNote`'s size, the body style's, which the `_` and the text are drawn at.
+    /// `ppNote`'s size, the body style's, which the text is drawn at.
     private static let size: CGFloat = 17
-    /// The title's `ScreenTitle.cursorDrop` in proportion to the note's size: just past the
-    /// tails of g, p, and y.
-    private static let cursorDrop: CGFloat = 3
 
     public init(text: Binding<String>, isFocused: Binding<Bool>) {
         _text = text
@@ -80,14 +75,15 @@ public struct NoteField: View {
             font: .systemFont(ofSize: fontSize),
             textColor: .pp(isFocused ? .textPrimary : .textSecondary),
             returnKey: .default,
-            drop: drop,
+            drop: 0,
             placeholder: Self.placeholder,
             placeholderColors: Array(repeating: .pp(.textTertiary), count: Self.placeholder.count),
             placeholderSymbol: "pencil",
             placeholderOpacity: 1,
             cursorColor: .pp(.textPrimary),
-            cursorOpacity: isFocused ? 1 : 0,
-            blinks: held == nil,
+            cursorOpacity: 0,
+            blinks: false,
+            drawsMark: false,
             accessibilityLabel: "Note",
             accessibilityHint: Self.helper,
             accessibilityPlaceholder: Self.placeholder,
