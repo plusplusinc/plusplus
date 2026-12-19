@@ -3,11 +3,13 @@ import WorkoutStore
 
 /// An added exercise's way onto the workout screen, one step at a time: Add exercise's sheet
 /// going down, the scroll to the list's end, the rest before the row shows, its entry, and,
-/// after a Create, the hold before its own sheet rises; nil in `AppSession.addArrival` once
-/// done. The screen plays the beats on their deadlines (`WorkoutScreen.add(_:created:)`,
-/// `RailArrival.play`) and moves the step along (`AppSession.arrive(_:at:)`); what a tap does
-/// at each step is `response(to:in:)`'s table, which the hold's end reads for whatever is
-/// under way then (`AppSession.openCreatedSheet(_:after:isIdle:)`).
+/// after a Create, the hold before its own sheet rises. The screen plays the beats on their
+/// deadlines (`WorkoutScreen.add(_:created:)`, `RailArrival.play`) and moves the step along
+/// (`AppSession.arrive(_:at:)`). What a tap does at each step is `response(to:in:)`'s table,
+/// read where the app decides: a later add at its own start, for each add still coming in
+/// (`AppSession.beginAdd(of:created:)`); Start's room by the screen before the scroll to the
+/// end (`WorkoutScreen.reachEnd(added:arrival:)`); and the held column at the hold's end, for
+/// whatever is under way then (`AppSession.openCreatedSheet(_:after:isIdle:)`).
 public struct AddArrival: Identifiable, Equatable, Sendable {
     /// This add's own identity: a later add of the same exercise is another arrival.
     public let id: UUID
@@ -38,19 +40,20 @@ public struct AddArrival: Identifiable, Equatable, Sendable {
     public enum Step: CaseIterable, Sendable {
         /// Add exercise's sheet going down, the row's place taken at the rail's end.
         case pickerGoing
-        /// The list scrolling to its end, where the row will show.
+        /// The picker gone and the list not at its end: the scroll there due, then under way.
         case reachingEnd
         /// The list at rest at its end, before the row shows (`addPause`).
         case resting
         /// The row entering, taking no taps until it has landed.
         case entering
-        /// A created row landed, its sheet waiting out `createdHold`.
+        /// A created row landed, its sheet waiting out `createdHold`; no longer coming in.
         case held
     }
 
     /// What can come while an add is under way.
     public enum Tap: CaseIterable, Sendable {
-        /// Start pressed.
+        /// Start pressed: before the hold, its room under the list, out of sight, which a
+        /// move's room counts as too (`WorkoutScreen.makeRoomBelow()`).
         case start
         /// ++ tapped, or an edge swipe under way: the drawer asked for.
         case drawer
@@ -65,18 +68,18 @@ public struct AddArrival: Identifiable, Equatable, Sendable {
     }
 
     public enum Response: Sendable {
-        /// The arrival goes on as if nothing came.
+        /// The arrival goes on as if nothing came: the drawer, Back, and the sheets before the
+        /// hold, where no beat has a choice to make, and Start once the scroll is past.
         case carriesOn
         /// The row enters where the list is, with no scroll to the end: the end is then Start's
-        /// room under the list (`WorkoutScreen.reachEnd(added:arrival:)`).
+        /// room under the list. Pressed while the scroll runs, Start's room holds the list
+        /// where it is (`WorkoutScreen.makeRoomBelow()`).
         case entersWhereItIs
         /// The row enters with the later add's row, which takes over the beats, and a created
         /// row's sheet never rises.
         case entersWithLaterAdd
         /// The created row's sheet stays down: the tap came first.
         case keepsSheetDown
-        /// The arrival ends with its screen, whose task plays it.
-        case endsWithScreen
     }
 
     /// What `tap` does to an add at `step`. Each held entry is read at the hold's end, so what
@@ -84,12 +87,17 @@ public struct AddArrival: Identifiable, Equatable, Sendable {
     /// keeps a created row's sheet down too.
     public static func response(to tap: Tap, in step: Step) -> Response {
         switch (tap, step) {
-        case (.back, _): .endsWithScreen
         case (_, .held): .keepsSheetDown
         case (.start, .pickerGoing), (.start, .reachingEnd): .entersWhereItIs
         case (.add, .pickerGoing), (.add, .reachingEnd), (.add, .resting): .entersWithLaterAdd
         default: .carriesOn
         }
+    }
+
+    /// Whether the row enters where the list is at `step`, with Start's room under the list
+    /// (`isMakingRoom`) or not.
+    public static func entersWhereItIs(at step: Step, isMakingRoom: Bool) -> Bool {
+        isMakingRoom && response(to: .start, in: step) == .entersWhereItIs
     }
 
     /// Whether a created row's sheet rises at the hold's end, with `taps` under way then.
@@ -99,38 +107,44 @@ public struct AddArrival: Identifiable, Equatable, Sendable {
 }
 
 extension AppSession {
-    /// Starts an add of `row`, which takes over from any add still under way.
+    /// Starts an add of `row`. Each add still coming in meets it as the table says at its step:
+    /// one it takes over stops coming in, and one already entering carries on.
     public func beginAdd(of row: WorkoutExercise.ID, created: AddArrival.Created?) -> AddArrival {
+        arrivals.removeAll { AddArrival.response(to: .add, in: $0.step) == .entersWithLaterAdd }
         let arrival = AddArrival(row: row, created: created)
-        addArrival = arrival
+        arrivals.append(arrival)
         return arrival
     }
 
-    /// Whether `arrival` is still the add under way: a later add takes its place.
+    /// Whether `arrival` is still coming in: not landed, held, or taken over by a later add.
     public func isArriving(_ arrival: AddArrival) -> Bool {
-        addArrival?.id == arrival.id
+        arrivals.contains { $0.id == arrival.id }
     }
 
-    /// Moves `arrival` on to `step`, unless a later add has taken its place.
+    /// Moves `arrival` on to `step` while it is still coming in. Held, it has come in: its hold
+    /// is the screen's to wait out (`openCreatedSheet(_:after:isIdle:)`).
     public func arrive(_ arrival: AddArrival, at step: AddArrival.Step) {
-        guard isArriving(arrival) else { return }
-        addArrival?.step = step
+        guard let index = arrivals.firstIndex(where: { $0.id == arrival.id }) else { return }
+        if step == .held {
+            arrivals.remove(at: index)
+        } else {
+            arrivals[index].step = step
+        }
     }
 
-    /// Ends `arrival`, done, unless a later add has taken its place.
+    /// Ends `arrival`, landed, if it is still coming in.
     public func endArrival(_ arrival: AddArrival) {
-        guard isArriving(arrival) else { return }
-        addArrival = nil
+        arrivals.removeAll { $0.id == arrival.id }
     }
 
     /// After a Create, once `hold` has passed, opens the landed row's sheet on Customize, as a
     /// tap on the row brings it, unless the table's held step says something under way keeps
     /// it down (`AddArrival.response(to:in:)`): Start pressed since an idle Create (`isIdle()`
-    /// false), the app off this screen or workout, a later add still on its way in, Add
-    /// exercise's sheet, or another row's. The drawer open or held keeps it down at the one
-    /// door every row's sheet goes through (`openRowSheet(_:)`), as does a row that has gone.
-    /// Nothing opens if the wait is cancelled, as when the screen that asked goes and its task
-    /// with it. The arrival ends here, however the hold ends.
+    /// false), the drawer open or held, the app off this screen or workout, a later add still
+    /// coming in, Add exercise's sheet, or another row's. A row that has gone keeps it down at
+    /// the one door every row's sheet goes through (`openRowSheet(_:)`), which also refuses
+    /// it under the drawer. Nothing opens if the wait is cancelled, as when the screen that
+    /// asked goes and its task with it. The arrival ends here, however the hold ends.
     public func openCreatedSheet(
         _ arrival: AddArrival,
         after hold: Duration,
@@ -143,11 +157,10 @@ extension AppSession {
         guard end != .cancelled else { return }
         var taps = Set<AddArrival.Tap>()
         if isStarted { taps.insert(.start) }
+        if isDrawerOpen || isDrawerHeld { taps.insert(.drawer) }
         if end == .left { taps.insert(.back) }
-        // A later pick ends its arrival as it lands, and a later Create is held once landed.
-        if let later = addArrival, later.id != arrival.id, later.step != .held {
-            taps.insert(.add)
-        }
+        // A later pick stops coming in as it lands, and a later Create once it is held.
+        if arrivals.contains(where: { $0.id != arrival.id }) { taps.insert(.add) }
         if addExercise != nil { taps.insert(.addExercise) }
         if rowSheet != nil { taps.insert(.row) }
         guard AddArrival.sheetRises(under: taps) else { return }

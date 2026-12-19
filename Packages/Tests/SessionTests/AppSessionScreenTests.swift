@@ -176,7 +176,7 @@ struct AppSessionScreenTests {
         }
         #expect(session.rowSheet?.id == row)
         #expect(session.rowSheet?.opensCustomizing == true)
-        #expect(session.addArrival == nil, "The arrival ends with its sheet")
+        #expect(session.arrivals.isEmpty, "The arrival ends with its sheet")
     }
 
     @Test("A row's sheet opened again after closing is a new opening; the same ask keeps its own")

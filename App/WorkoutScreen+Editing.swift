@@ -205,7 +205,8 @@ extension WorkoutScreen {
         arriving = row.id
         entering = row.id
         // Under Start's room or a move's, the row enters where it is (`keepEndInView`).
-        endFollow = isMakingRoom ? nil : .waiting
+        endFollow = AddArrival.entersWhereItIs(at: .pickerGoing, isMakingRoom: isMakingRoom)
+            ? nil : .waiting
         // The row goes in with no space yet, so nothing moves; its fade, of a row that draws
         // nothing yet, starts the wait for the list's end a moment into the sheet's slide.
         withAnimation(.linear(duration: RailArrival.appendFade)) {
@@ -215,7 +216,7 @@ extension WorkoutScreen {
         // Beats on deadlines, not this animation's completion, which once never came, and the
         // row stayed arriving for good (`RailArrival`).
         Task {
-            // A later add takes over: this row enters with its row (`AddArrival.Response`).
+            // A later add can take over: this row enters with its row (`beginAdd(of:created:)`).
             await RailArrival.play(pausing: Self.addPause) {
                 session.isArriving(arrival)
             } reachEnd: {
@@ -258,13 +259,15 @@ extension WorkoutScreen {
     /// completion or its phase: the phase reported idle only about 0.3 s after the list had
     /// stopped, and the row waited on a still list.
     private func reachEnd(added: ContinuousClock.Instant, arrival: AddArrival) async {
-        guard !isMakingRoom else { return }
+        guard !AddArrival.entersWhereItIs(at: .pickerGoing, isMakingRoom: isMakingRoom)
+        else { return }
         endFollow = .ready
         guard !isEndInView else { return }
         try? await Task.sleep(until: added + Self.pickerGone, tolerance: .zero, clock: .continuous)
-        // Start pressed meanwhile: the row enters where it is.
-        guard !isMakingRoom else { return }
         session.arrive(arrival, at: .reachingEnd)
+        // Start pressed meanwhile: the row enters where it is.
+        guard !AddArrival.entersWhereItIs(at: .reachingEnd, isMakingRoom: isMakingRoom)
+        else { return }
         withAnimation(.scroll) {
             scrollPosition.scrollTo(edge: .bottom)
         }

@@ -32,13 +32,50 @@ struct AddArrivalTests {
         return (session, row.id)
     }
 
-    @Test("Back ends an add at every step, and in the hold every other tap keeps the sheet down")
-    func heldAndBackRows() {
-        for step in AddArrival.Step.allCases {
-            #expect(AddArrival.response(to: .back, in: step) == .endsWithScreen)
+    /// Every step and tap, as the table holds them: a change to any entry fails here, and the
+    /// tests below fail where the app reads it.
+    @Test("The table, every step and tap")
+    func table() {
+        let expected: [AddArrival.Tap: [AddArrival.Step: AddArrival.Response]] = [
+            .start: [
+                .pickerGoing: .entersWhereItIs, .reachingEnd: .entersWhereItIs,
+                .resting: .carriesOn, .entering: .carriesOn, .held: .keepsSheetDown,
+            ],
+            .add: [
+                .pickerGoing: .entersWithLaterAdd, .reachingEnd: .entersWithLaterAdd,
+                .resting: .entersWithLaterAdd, .entering: .carriesOn, .held: .keepsSheetDown,
+            ],
+        ]
+        for tap in AddArrival.Tap.allCases {
+            for step in AddArrival.Step.allCases {
+                let row = expected[tap] ?? [:]
+                let want = row[step] ?? (step == .held ? .keepsSheetDown : .carriesOn)
+                #expect(AddArrival.response(to: tap, in: step) == want, "\(tap) at \(step)")
+            }
         }
-        for tap in AddArrival.Tap.allCases where tap != .back {
-            #expect(AddArrival.response(to: tap, in: .held) == .keepsSheetDown, "\(tap)")
+    }
+
+    @Test("Start's room keeps the row where the list is before the scroll, and only then")
+    func startBeforeTheScroll() {
+        for step in AddArrival.Step.allCases {
+            let expected = AddArrival.response(to: .start, in: step) == .entersWhereItIs
+            #expect(AddArrival.entersWhereItIs(at: step, isMakingRoom: true) == expected, "\(step)")
+            #expect(!AddArrival.entersWhereItIs(at: step, isMakingRoom: false), "\(step)")
+        }
+    }
+
+    @Test("A later add takes over an add before its entry, and one entering carries on")
+    func laterAddAtEachStep() throws {
+        let (session, row) = try sessionWithRow()
+        let takenOver: [AddArrival.Step] = [.pickerGoing, .reachingEnd, .resting]
+        for step in AddArrival.Step.allCases where step != .held {
+            let first = session.beginAdd(of: row, created: nil)
+            session.arrive(first, at: step)
+            let later = session.beginAdd(of: row, created: nil)
+            #expect(session.isArriving(first) == !takenOver.contains(step), "\(step)")
+            #expect(session.isArriving(later))
+            session.endArrival(first)
+            session.endArrival(later)
         }
     }
 
@@ -50,8 +87,16 @@ struct AddArrivalTests {
         #expect(!session.isArriving(first))
         session.arrive(first, at: .entering)
         session.endArrival(first)
-        #expect(session.addArrival?.id == later.id)
-        #expect(session.addArrival?.step == .pickerGoing)
+        #expect(session.arrivals.map(\.id) == [later.id])
+        #expect(session.arrivals.first?.step == .pickerGoing)
+    }
+
+    @Test("A created row held for its sheet has come in: a later add doesn't take it over")
+    func heldHasComeIn() throws {
+        let (session, row) = try sessionWithRow()
+        let held = session.heldCreate(of: row)
+        #expect(!session.isArriving(held))
+        #expect(session.arrivals.isEmpty)
     }
 
     @Test("The created row's sheet rises at the hold's end, on Customize, its name to type over")
@@ -61,7 +106,7 @@ struct AddArrivalTests {
         #expect(session.rowSheet?.id == row)
         #expect(session.rowSheet?.opensCustomizing == true)
         #expect(session.rowSheet?.namesIt == true)
-        #expect(session.addArrival == nil)
+        #expect(session.arrivals.isEmpty)
     }
 
     @Test("++ tapped late in the hold keeps the sheet down, and the drawer stays open")
@@ -109,6 +154,7 @@ struct AddArrivalTests {
         session.arrive(later, at: .entering)
         await session.openCreatedSheet(first, after: .zero) { true }
         #expect(session.rowSheet == nil, "Rose with a later row still going in")
+        session.endArrival(later)
 
         let second = session.heldCreate(of: row)
         let landed = session.beginAdd(of: row, created: nil)
