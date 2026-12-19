@@ -189,11 +189,12 @@ final class TitleFieldView: UITextView, UIEditMenuInteractionDelegate {
     }
 
     /// The caret's color is clear while there is no range, so the `_` is the only cursor; a
-    /// range shows the system highlight. The `_` blinks, lit again from every move
-    /// (`restartsBlink`). Without `drawsMark`, the system's caret and no `_`.
+    /// range shows the system highlight, in the cursor's color. The `_` blinks, lit again from
+    /// every move (`restartsBlink`). Without `drawsMark`, the system's caret in the cursor's
+    /// color, and no `_`.
     func updateCursor(restartsBlink: Bool) {
         let isRange = isFirstResponder && selectedRange.length > 0
-        tintColor = isRange || !drawsMark ? nil : .clear
+        tintColor = drawsMark && !isRange ? .clear : cursorView.textColor
         placeCursor()
         let layer = cursorView.layer
         guard drawsMark, isEditingLook, blinks, !isRange else {

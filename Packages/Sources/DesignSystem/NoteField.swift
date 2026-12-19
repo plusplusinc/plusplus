@@ -8,7 +8,8 @@ import SwiftUI
 /// reads "Add a note" in the tertiary gray beside a pencil; with one, the whole note in plain
 /// body text, secondary, as their words rather than a label. A tap anywhere on the card writes,
 /// in place, as the workout's title is written: no outline, the words turning primary, and the
-/// system's caret, as every field but the title has (`TitleTextView`). Under the words, inside
+/// system's caret in primary, as every field but the title has (`TitleTextView`). Under the words,
+/// inside
 /// the card, a helper line, the same words always, opens its room and fades in while writing.
 /// Return ends the writing, on the keyboard's plain return key; the text wraps without one, and a
 /// pasted line break becomes a space. The sheet saves the text as the writing ends (`text` is its
