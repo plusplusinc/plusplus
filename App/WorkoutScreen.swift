@@ -37,7 +37,7 @@ struct WorkoutScreen: View {
     /// drawn there, lands on it; it ignores taps until it has landed.
     @State var entering: WorkoutExercise.ID?
     /// A created row landed, its sheet waiting out `createdHold` (`showCreated()`).
-    @State var createdWait: CreatedWait?
+    @State var createdWait: AddArrival?
     /// Whether the list's end, the room it leaves for the floating +, is fully in view.
     @State var isEndInView = true
     /// While an added row's place opens, the list's end stays put on screen: as the content grows
