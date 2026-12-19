@@ -102,13 +102,13 @@ extension TimedSetTests {
             WorkoutExercise.builtIn("Push-up") { $0.sets = 1 },
         ]))
         let hold = Self.lead - LiveWorkout.startInHold / 2
-        for (live, up) in [(plank, WorkoutPhase.timing(.counting)), (push, .running)] {
+        for live in [plank, push] {
             for second in [2, hold] {
-                #expect(WorkoutPhase(resuming: live, at: Self.at(second)) == .timing(.startIn))
+                #expect(WorkoutPhase(resuming: live, at: Self.at(second)) == .countingIn)
                 // Its count is kept, not begun again from the relaunch.
                 #expect(live.beginningCount(at: Self.at(second)) == live.workoutSession)
             }
-            #expect(WorkoutPhase(resuming: live, at: Self.at(Self.lead)) == up)
+            #expect(WorkoutPhase(resuming: live, at: Self.at(Self.lead)) == .running)
         }
         #expect(plank.timedSet?.startIn(atClock: 2) == Self.lead - 2)
     }

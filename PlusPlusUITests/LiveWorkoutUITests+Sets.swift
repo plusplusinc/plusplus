@@ -86,4 +86,31 @@ extension LiveWorkoutUITests {
             )
         }
     }
+
+    /// At rest on Pull-up's Log set, its measure switched to Time in Customize begins its count
+    /// in "Start in" under the sheet, and the key goes for it. What only the running app joins:
+    /// the form's write, the store's setter, and the screen's phase. The settle's rule is the
+    /// package's (`TimedSetTests.settleCount`), the session's side `AppSessionShownScreenTests`.
+    func anEditAtRestReachesThePhase(in app: XCUIApplication) {
+        XCTContext.runActivity(named: "Switched to Time at rest, the set opens on Start in") { _ in
+            XCTAssertEqual(app.workoutKey.label, "Log set", "Not at rest on a reps set")
+            let pullUp = app.exerciseRows.element(boundBy: 1)
+            pullUp.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.04)).tap()
+            let more = app.buttons["exerciseSheet.more"]
+            XCTAssertTrue(more.appears(), "The name opened no sheet")
+            more.tap()
+            app.buttons["Customize…"].tap()
+            let measure = app.buttons["Measure, Reps"]
+            XCTAssertTrue(measure.appears(), "Customize opened on no Measure")
+            measure.tap()
+            app.buttons["Time"].tap()
+            XCTAssertTrue(app.buttons["Measure, Time"].appears(), "Measure did not take Time")
+            app.tapBack()
+            app.buttons["Close"].tap()
+            let startIn = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label == %@", "Start in")).firstMatch
+            XCTAssertTrue(startIn.appears(), "The slot does not read Start in")
+            XCTAssertFalse(app.workoutKey.exists, "A key shows through the edit's Start in")
+        }
+    }
 }

@@ -36,41 +36,30 @@ public struct WorkoutKey: Sendable {
         self.phase = phase
         self.wayBack = wayBack
         self.isScrolledAway = isScrolledAway
+        standing = phase.isOnWayIn
+            ? nil : phase.standing(shown: shown, stored: stored, at: phase.drawnMoment)
     }
 
-    /// The timed set's count as the key draws it, from the phase, the count begun, and the plan:
-    /// "Start in" or the count, at rest on a timed set or ended on one
-    /// (`WorkoutPhase.drawnCount`); a timed set just logged and still drawn, held full for its
-    /// beat (held, as between a side plank's sides, moving on until the rows shift, or before its
-    /// rest shows), as a count, so the key swaps once, from it to what follows; out of a rest
-    /// onto a timed set, as the count's slot draws it: the count begun, "Start in" where it starts
-    /// after the rest's end, as after time away, else counting, and before one is begun, "Start
-    /// in" where the plan has one due; and on the way to a timed set with no rest before it
-    /// (Start, or a move once the rows shift), "Start in". Nil for a reps set, whose wait
-    /// `waitsToStart` says.
+    /// Where the set drawn as current stands (`WorkoutPhase.standing(shown:stored:at:)`), at the
+    /// moment the key is made, worked out once for its every reader. Nil through Start's beats,
+    /// whose key is gone until the workout's comes up: read there, it sat waiting under Start's
+    /// landing.
+    public let standing: SetStanding?
+
+    /// The timed set's count as the key draws it, from where the set stands: a timed set just
+    /// logged and still drawn, held full for its beat (held, as between a side plank's sides,
+    /// moving on until the rows shift, or before its rest shows), as a count, so the key swaps
+    /// once, from it to what follows; "Start in" while it runs or holds full, and the count once
+    /// up. Ended mid-count, the count's keys stay as End found them until the workout goes:
+    /// read from the stored workout alone, they turned to Log set under a finish's "++". Nil for
+    /// a reps set, whose wait `waitsToStart` says.
     public var drawnCount: CountStage? {
-        if let logged = phase.loggedAndDrawn {
-            return stored?.loggedCount(of: logged) == nil ? nil : .counting
+        switch standing {
+        case let .logged(count): count == nil ? nil : .counting
+        case .comingUp, .countingIn: shown?.isOnTimedSet == true ? .startIn : nil
+        case .doing: shown?.isOnTimedSet == true ? .counting : nil
+        case nil: nil
         }
-        guard let shown, shown.isOnTimedSet else { return nil }
-        // Ended mid-count, the count's keys stay as End found them until the workout goes: read
-        // from the phase's timing alone, they turned to Log set under a finish's "++".
-        if let stage = phase.drawnCount {
-            return stage
-        }
-        // A skipped rest, holding its time, waits on the set.
-        if let rest = phase.drawnRest, rest.beat < .returning, isSkipped(rest) {
-            return .startIn
-        }
-        guard phase.isMovingOn || phase.isLeavingRest else { return nil }
-        guard phase.isLeavingRest, let set = shown.currentSet else { return .startIn }
-        // The count begun out of the rest, as the count's slot draws it: after time away it opens
-        // on a "Start in" from then, where the plan has none (`beginningCount(at:)`), and read
-        // from the plan alone the key said "Log early" over it.
-        if let count = shown.setCount, let rest = shown.rest() {
-            return count.startClock > rest.leaveClock ? .startIn : .counting
-        }
-        return shown.workout.startIn(before: set) > 0 ? .startIn : .counting
     }
 
     /// Whether the key is Continue: the workout paused with a set still to do, ahead of every
@@ -146,7 +135,7 @@ public struct WorkoutKey: Sendable {
 
     /// Whether the key would wait to start if the workout ran, paused or not.
     private var runningWaits: Bool {
-        guard let shown, let set = shown.currentSet, phase.keySet == nil,
+        guard shown?.currentSet != nil, phase.keySet == nil,
               phase.loggedAndDrawn == nil
         else { return false }
         switch runningRole {
@@ -156,28 +145,30 @@ public struct WorkoutKey: Sendable {
         if let rest = phase.drawnRest, rest.beat < .returning {
             return true
         }
-        if shown.isOnTimedSet {
-            return drawnCount == .startIn
+        // In "Start in", running or held full, ended in one included: read from the stored
+        // workout alone, a finish's "++" brought a reps set's log key in under it.
+        switch standing {
+        case .comingUp, .countingIn: return true
+        default: return false
         }
-        // Ended mid "Start in", as End found it: read from the phase's timing alone, a finish's
-        // "++" brought the reps set's log key in under it.
-        if let stage = phase.drawnCount {
-            return stage == .startIn
-        }
-        guard phase.isMovingOn || phase.isLeavingRest else { return false }
-        return shown.workout.startIn(before: set) > 0
+    }
+
+    /// Whether the set counts at rest: what +15 s, the count's end, and "Log early" act on.
+    public var countsAtRest: Bool {
+        guard phase.isAtRest, case .doing(.some) = standing else { return false }
+        return true
     }
 
     /// What a tap on +15 s does: adds to the set counting, once it counts.
     public func countTap(by seconds: Int) -> Tap {
-        phase.timing == .counting && !continues ? .extendCount(by: seconds) : .nothing
+        countsAtRest && !continues ? .extendCount(by: seconds) : .nothing
     }
 
     /// What the count reaching zero does: logs the set, with the heavy tap, as a tap on the key
     /// would, whether or not the exercise is scrolled away or a sheet covers the key. Nothing
     /// unless the set counts at rest.
     public var runOut: Tap {
-        guard phase.timing == .counting, !continues, let stored,
+        guard countsAtRest, !continues, let stored,
               let current = stored.currentExercise,
               let set = stored.currentSet
         else { return .nothing }
@@ -210,12 +201,8 @@ public struct WorkoutKey: Sendable {
         rest.beat < .returning && !isSkipped(rest)
     }
 
-    /// Whether Skip rest has cut `rest`, as the workout drawn stores it
-    /// (`LoggedSet.restSkippedAt`): the one in progress, or the one End took.
     private func isSkipped(_ rest: WorkoutPhase.Resting) -> Bool {
-        guard let last = (stored?.workoutSession ?? phase.drawnWorkoutSession)?.sets.last
-        else { return false }
-        return last.planned == rest.set && last.restSkippedAt != nil
+        phase.isSkipped(rest, stored: stored)
     }
 
     /// What a tap on the key does, as the workout is stored. Out of a workout, Start. After the

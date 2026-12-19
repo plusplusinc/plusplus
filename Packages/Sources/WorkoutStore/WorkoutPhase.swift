@@ -14,13 +14,13 @@ public enum WorkoutPhase: Equatable, Sendable {
     case idle
     /// From Start's press until the workout's key has come up.
     case starting(StartBeat)
-    /// A workout, at rest: the key takes a log.
+    /// A workout, at rest on a set that is up: the key takes a log, a timed set's early while
+    /// its count runs, which the stored workout says (`standing(shown:stored:at:)`).
     case running
-    /// A workout at rest on a set's "Start in" count, reps or timed, then a timed set's own,
-    /// which the key logs early. The one value the key, the figures' slot, the set's segment, and
-    /// the count's watch
-    /// read, so they never disagree on where the set is.
-    case timing(CountStage)
+    /// A workout at rest on a set's "Start in", reps or timed: it is still drawn, until the
+    /// count's watch ends it inside its own animation (`startCount()`). A hold on the stored
+    /// count's answer, not a copy of it: the key takes no log.
+    case countingIn
     /// A set logged that stays on its exercise, not yet shown: the line rolls on after a beat.
     case held(PlannedSet)
     /// A set logged that moves the workout on to another exercise, or into a rest before one:
@@ -72,9 +72,18 @@ public enum WorkoutPhase: Equatable, Sendable {
         public internal(set) var drawsLiveWorkout = true
         /// The rest showing when End came, drawn until the workout goes (`drawnRest`).
         public internal(set) var rest: Resting?
-        /// The timed set's count showing when End came, drawn as it stood until the workout
-        /// goes: switched to the set's plan, the slot changed as it shrank.
-        public internal(set) var count: CountStage?
+        /// Where the set stood when End took over at rest on it, drawn so until the workout
+        /// goes: switched to the stored workout, the slot changed as it shrank. Nil where End
+        /// took over a phase not at rest.
+        public internal(set) var tookOver: AtRest?
+
+        /// At rest on a set, as End found it.
+        public enum AtRest: Equatable, Sendable {
+            /// In its "Start in".
+            case countingIn
+            /// Up: a timed set counting, or a reps set.
+            case up
+        }
 
         /// An ending's beats, in order.
         public enum Beat: Comparable, Sendable {
@@ -173,12 +182,12 @@ public enum WorkoutPhase: Equatable, Sendable {
         step(from: .starting(.pressed), to: .starting(.fadingIn))
     }
 
-    /// Start is over: the workout's key comes up, at rest on the first set, timed (`count`, its
-    /// count begun as it lands) or not.
+    /// Start is over: the workout's key comes up, at rest on the first set, in `situation`, its
+    /// count begun as it lands.
     @discardableResult
-    public mutating func run(on count: CountStage?) -> Bool {
+    public mutating func run(in situation: WorkoutSituation) -> Bool {
         guard self == .starting(.landed) || self == .starting(.fadingIn) else { return false }
-        self = .atRest(on: count)
+        self = .atRest(in: situation)
         return true
     }
 
@@ -191,7 +200,8 @@ public enum WorkoutPhase: Equatable, Sendable {
     public mutating func end(_ workoutSession: WorkoutSession, at date: Date = .now) -> Bool {
         guard canEnd else { return false }
         let hidden: PlannedSet? = switch self {
-        case .idle, .starting, .running, .timing, .closing(_, true), .fadingOn(_, true, _), .ending:
+        case .idle, .starting, .running, .countingIn, .closing(_, true), .fadingOn(_, true, _),
+             .ending:
             nil
         case let .held(set), let .closing(set, false), let .fadingOn(set, false, _):
             set
@@ -204,7 +214,14 @@ public enum WorkoutPhase: Equatable, Sendable {
         }
         var ending = Ending(workoutSession: workoutSession, date: date, hidden: hidden)
         ending.rest = resting.flatMap { $0.beat >= .shown ? $0 : nil }
-        ending.count = timing
+        // At rest, as the set is drawn: in "Start in" while the count's start is ahead.
+        let isCountAhead = workoutSession.count
+            .map { $0.startClock > workoutSession.clock(at: date) } ?? false
+        ending.tookOver = switch self {
+        case .countingIn: .countingIn
+        case .running: isCountAhead ? .countingIn : .up
+        default: nil
+        }
         self = .ending(ending)
         return true
     }
@@ -253,7 +270,7 @@ public enum WorkoutPhase: Equatable, Sendable {
     }
 
     /// The set logged is drawn: called inside the transaction that shows it; from a mark, in what
-    /// it leads to (`leadsTo`). A held set shows through `rollOn(on:)`.
+    /// it leads to (`leadsTo`). A held set shows through `rollOn(in:)`.
     @discardableResult
     public mutating func show() -> Bool {
         switch self {
@@ -294,15 +311,15 @@ public enum WorkoutPhase: Equatable, Sendable {
         advance(from: .shifting, to: .rolled)
     }
 
-    /// A move, a close, or a fade is over: back at rest, on a timed set (`count`, its count begun
-    /// as the move lands) or not.
+    /// A move, a close, or a fade is over: back at rest, in `situation`, its count begun as the
+    /// move lands.
     @discardableResult
-    public mutating func settle(on count: CountStage?) -> Bool {
+    public mutating func settle(in situation: WorkoutSituation) -> Bool {
         switch self {
         case let .movingOn(move) where move.hasRolled:
-            self = .atRest(on: count)
+            self = .atRest(in: situation)
         case .closing(_, true), .fadingOn(_, true, _):
-            self = .atRest(on: count)
+            self = .atRest(in: situation)
         default:
             return false
         }
@@ -359,7 +376,7 @@ public enum WorkoutPhase: Equatable, Sendable {
         // Until its close is over: the rows change height under it.
         // Between two sets of one, no row changes height.
         case let .resting(rest): !rest.isWithinExercise && rest.beat < .settled
-        case .idle, .starting, .running, .timing, .held, .ending: false
+        case .idle, .starting, .running, .countingIn, .held, .ending: false
         }
     }
 
@@ -374,14 +391,5 @@ public enum WorkoutPhase: Equatable, Sendable {
         case let .ending(ending) where ending.beat >= .keyLeaving: .givingUpRoom
         default: nil
         }
-    }
-
-    /// Whether the key takes a log: only at rest, never during "Start in", on a reps set or a
-    /// timed one, since the set hasn't begun (decided 2026-11-23). While a set is held, a second
-    /// tap in its beat, as a double tap would be, is dropped; while the workout moves on, the
-    /// stored workout is already past the set drawn as current, and a log taken then would land
-    /// on a set, or an exercise, not yet shown.
-    public var takesLog: Bool {
-        self == .running || timing == .counting
     }
 }
