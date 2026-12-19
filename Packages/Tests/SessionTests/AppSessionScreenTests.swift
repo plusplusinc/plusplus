@@ -171,8 +171,12 @@ struct AppSessionScreenTests {
     @Test("A created row's sheet waited for opens once the hold has passed")
     func rowSheetAfterHold() async throws {
         let (session, row) = try sessionWithRow()
-        await session.openRowSheet(RowSheet(id: row), after: .milliseconds(10)) { true }
+        await session.openCreatedSheet(session.heldCreate(of: row), after: .milliseconds(10)) {
+            true
+        }
         #expect(session.rowSheet?.id == row)
+        #expect(session.rowSheet?.opensCustomizing == true)
+        #expect(session.arrivals.isEmpty, "The arrival ends with its sheet")
     }
 
     @Test("A row's sheet opened again after closing is a new opening; the same ask keeps its own")
@@ -205,8 +209,9 @@ struct AppSessionScreenTests {
     @Test("A wait cancelled as its screen goes sets nothing")
     func cancelledWaitSetsNothing() async throws {
         let (session, row) = try sessionWithRow()
+        let arrival = session.heldCreate(of: row)
         let wait = Task {
-            await session.openRowSheet(RowSheet(id: row), after: .seconds(60)) { true }
+            await session.openCreatedSheet(arrival, after: .seconds(60)) { true }
         }
         wait.cancel()
         await wait.value
@@ -221,7 +226,7 @@ struct AppSessionScreenTests {
         let row = try #require(addingExercise(to: saved, in: session).exercises.first).id
         // The pushed screen goes only once its pop has played, after the pop itself; the pop
         // lands at the hold's end, as the wait's own conditions are read.
-        await session.openRowSheet(RowSheet(id: row), after: .milliseconds(10)) {
+        await session.openCreatedSheet(session.heldCreate(of: row), after: .milliseconds(10)) {
             session.popWorkout()
             return true
         }
