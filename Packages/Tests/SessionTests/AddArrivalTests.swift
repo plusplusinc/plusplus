@@ -4,12 +4,13 @@ import Testing
 @testable import WorkoutStore
 
 extension AppSession {
-    /// A Create's arrival of `row`, walked through its steps to the hold for its sheet.
+    /// A Create's arrival of `row`, walked through its steps and landed, held for its sheet.
     func heldCreate(of row: WorkoutExercise.ID, wasIdle: Bool = true) -> AddArrival {
         let arrival = beginAdd(of: row, created: .init(wasIdle: wasIdle, needsName: true))
-        for step in AddArrival.Step.allCases {
+        for step in AddArrival.Step.allCases where step != .held {
             arrive(arrival, at: step)
         }
+        endArrival(arrival)
         return arrival
     }
 }
@@ -32,47 +33,57 @@ struct AddArrivalTests {
         return (session, row.id)
     }
 
-    /// Every step and tap, as the table holds them: a change to any entry fails here, and the
-    /// tests below fail where the app reads it.
-    @Test("The table, every step and tap")
+    /// Every tap at every step, as the table holds it, nil where nothing in the app asks. The
+    /// tests below hold what the app does with each entry it reads.
+    @Test("The table, every tap at every step")
     func table() {
-        let expected: [AddArrival.Tap: [AddArrival.Step: AddArrival.Response]] = [
-            .start: [
-                .pickerGoing: .entersWhereItIs, .reachingEnd: .entersWhereItIs,
-                .resting: .carriesOn, .entering: .carriesOn, .held: .keepsSheetDown,
-            ],
+        // Steps in order: pickerGoing, reachingEnd, resting, entering, held.
+        let expected: [AddArrival.Tap: [AddArrival.Response?]] = [
+            .start: [.entersWhereItIs, .entersWhereItIs, nil, nil, .keepsSheetDown],
+            .drawer: [nil, nil, nil, nil, .keepsSheetDown],
+            .back: [nil, nil, nil, nil, .keepsSheetDown],
             .add: [
-                .pickerGoing: .entersWithLaterAdd, .reachingEnd: .entersWithLaterAdd,
-                .resting: .entersWithLaterAdd, .entering: .carriesOn, .held: .keepsSheetDown,
+                .entersWithLaterAdd, .entersWithLaterAdd, .entersWithLaterAdd, .carriesOn,
+                .keepsSheetDown,
             ],
+            .addExercise: [nil, nil, nil, nil, .keepsSheetDown],
+            .row: [nil, nil, nil, nil, .keepsSheetDown],
         ]
         for tap in AddArrival.Tap.allCases {
-            for step in AddArrival.Step.allCases {
-                let row = expected[tap] ?? [:]
-                let want = row[step] ?? (step == .held ? .keepsSheetDown : .carriesOn)
+            let row = expected[tap] ?? []
+            #expect(row.count == AddArrival.Step.allCases.count, "\(tap)")
+            for (step, want) in zip(AddArrival.Step.allCases, row) {
                 #expect(AddArrival.response(to: tap, in: step) == want, "\(tap) at \(step)")
             }
         }
     }
 
-    @Test("Start's room keeps the row where the list is before the scroll, and only then")
-    func startBeforeTheScroll() {
-        for step in AddArrival.Step.allCases {
-            let expected = AddArrival.response(to: .start, in: step) == .entersWhereItIs
-            #expect(AddArrival.entersWhereItIs(at: step, isMakingRoom: true) == expected, "\(step)")
-            #expect(!AddArrival.entersWhereItIs(at: step, isMakingRoom: false), "\(step)")
+    @Test("Under Start's room an add enters where the list is until its scroll, and only then")
+    func startBeforeTheScroll() throws {
+        let (session, row) = try sessionWithRow()
+        let whereItIs: [AddArrival.Step: Bool] = [
+            .pickerGoing: true, .reachingEnd: true, .resting: false, .entering: false,
+        ]
+        for (step, expected) in whereItIs {
+            let arrival = session.beginAdd(of: row, created: nil)
+            session.arrive(arrival, at: step)
+            #expect(session.entersWhereItIs(arrival, isMakingRoom: true) == expected, "\(step)")
+            #expect(!session.entersWhereItIs(arrival, isMakingRoom: false), "\(step)")
+            session.endArrival(arrival)
         }
     }
 
     @Test("A later add takes over an add before its entry, and one entering carries on")
     func laterAddAtEachStep() throws {
         let (session, row) = try sessionWithRow()
-        let takenOver: [AddArrival.Step] = [.pickerGoing, .reachingEnd, .resting]
-        for step in AddArrival.Step.allCases where step != .held {
+        let takenOver: [AddArrival.Step: Bool] = [
+            .pickerGoing: true, .reachingEnd: true, .resting: true, .entering: false,
+        ]
+        for (step, isTakenOver) in takenOver {
             let first = session.beginAdd(of: row, created: nil)
             session.arrive(first, at: step)
             let later = session.beginAdd(of: row, created: nil)
-            #expect(session.isArriving(first) == !takenOver.contains(step), "\(step)")
+            #expect(session.isArriving(first) == !isTakenOver, "\(step)")
             #expect(session.isArriving(later))
             session.endArrival(first)
             session.endArrival(later)
@@ -89,14 +100,6 @@ struct AddArrivalTests {
         session.endArrival(first)
         #expect(session.arrivals.map(\.id) == [later.id])
         #expect(session.arrivals.first?.step == .pickerGoing)
-    }
-
-    @Test("A created row held for its sheet has come in: a later add doesn't take it over")
-    func heldHasComeIn() throws {
-        let (session, row) = try sessionWithRow()
-        let held = session.heldCreate(of: row)
-        #expect(!session.isArriving(held))
-        #expect(session.arrivals.isEmpty)
     }
 
     @Test("The created row's sheet rises at the hold's end, on Customize, its name to type over")
