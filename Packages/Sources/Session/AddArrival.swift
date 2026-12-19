@@ -93,9 +93,8 @@ public struct AddArrival: Identifiable, Equatable, Sendable {
     }
 
     /// Whether a created row's sheet rises at the hold's end, with `taps` under way then.
-    func sheetRises(under taps: Set<Tap>) -> Bool {
-        created != nil && step == .held
-            && taps.allSatisfy { Self.response(to: $0, in: step) == .carriesOn }
+    static func sheetRises(under taps: Set<Tap>) -> Bool {
+        taps.allSatisfy { response(to: $0, in: .held) == .carriesOn }
     }
 }
 
@@ -127,31 +126,31 @@ extension AppSession {
     /// After a Create, once `hold` has passed, opens the landed row's sheet on Customize, as a
     /// tap on the row brings it, unless the table's held step says something under way keeps
     /// it down (`AddArrival.response(to:in:)`): Start pressed since an idle Create (`isIdle()`
-    /// false), the drawer open or held, the app off this screen or workout, a later add, Add
-    /// exercise's sheet, or another row's. That table is this path's whole guard, the drawer's
-    /// included. Nothing opens if the wait is cancelled, as when the screen that asked goes and
-    /// its task with it, or if the row has gone (`canOpenSheet(of:)`). The arrival ends here.
+    /// false), the app off this screen or workout, a later add still on its way in, Add
+    /// exercise's sheet, or another row's. The drawer open or held keeps it down at the one
+    /// door every row's sheet goes through (`openRowSheet(_:)`), as does a row that has gone.
+    /// Nothing opens if the wait is cancelled, as when the screen that asked goes and its task
+    /// with it. The arrival ends here, however the hold ends.
     public func openCreatedSheet(
         _ arrival: AddArrival,
         after hold: Duration,
         isIdle: () -> Bool,
     ) async {
+        defer { endArrival(arrival) }
         guard let created = arrival.created else { return }
         var isStarted = false
         let end = await holdEnd(after: hold) { isStarted = created.wasIdle && !isIdle() }
         guard end != .cancelled else { return }
-        defer { endArrival(arrival) }
         var taps = Set<AddArrival.Tap>()
         if isStarted { taps.insert(.start) }
-        if isDrawerOpen || isDrawerHeld { taps.insert(.drawer) }
         if end == .left { taps.insert(.back) }
-        if !isArriving(arrival) { taps.insert(.add) }
+        // A later pick ends its arrival as it lands, and a later Create is held once landed.
+        if let later = addArrival, later.id != arrival.id, later.step != .held {
+            taps.insert(.add)
+        }
         if addExercise != nil { taps.insert(.addExercise) }
         if rowSheet != nil { taps.insert(.row) }
-        // Called once the row has landed, so the hold is the step, whatever took its place.
-        var held = arrival
-        held.step = .held
-        guard held.sheetRises(under: taps), canOpenSheet(of: arrival.row) else { return }
-        rowSheet = RowSheet(id: arrival.row, opensCustomizing: true, namesIt: created.needsName)
+        guard AddArrival.sheetRises(under: taps) else { return }
+        openRowSheet(RowSheet(id: arrival.row, opensCustomizing: true, namesIt: created.needsName))
     }
 }

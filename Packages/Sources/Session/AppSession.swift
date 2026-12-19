@@ -19,11 +19,10 @@ public final class AppSession {
     /// `closeDrawer()`.
     public private(set) var isDrawerOpen = false
     /// The workout screen's open sheets, a row's and Add exercise, each through its open and close.
-    public internal(set) var rowSheet: RowSheet?
+    public private(set) var rowSheet: RowSheet?
     public internal(set) var addExercise: AddExerciseSheet?
     /// The latest add on its way onto the workout screen, nil once it is done (`AddArrival`).
-    /// Read only by the add's own beats, never by a view's body.
-    @ObservationIgnored public internal(set) var addArrival: AddArrival?
+    @ObservationIgnored var addArrival: AddArrival?
     /// What Add exercise is narrowed by in the open workout, kept from one opening to the next
     /// until cleared; a different workout starts with none (`show(_:on:)`), except one the
     /// Workouts list's Create workout row makes, which starts on its filters (`startNew(from:)`).

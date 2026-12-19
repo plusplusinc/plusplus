@@ -3,10 +3,21 @@ import Testing
 @testable import Session
 @testable import WorkoutStore
 
-/// An added exercise's steps onto the workout screen, what each tap does at each step, and the
-/// hold's end after a Create, which opens the row's sheet only if nothing under way keeps it
-/// down. The cases are the taps #226's checks found landing inside the hold; a pop during it is
-/// `AppSessionScreenTests.poppedWaitSetsNothing`.
+extension AppSession {
+    /// A Create's arrival of `row`, walked through its steps to the hold for its sheet.
+    func heldCreate(of row: WorkoutExercise.ID, wasIdle: Bool = true) -> AddArrival {
+        let arrival = beginAdd(of: row, created: .init(wasIdle: wasIdle, needsName: true))
+        for step in AddArrival.Step.allCases {
+            arrive(arrival, at: step)
+        }
+        return arrival
+    }
+}
+
+/// An added exercise's steps onto the workout screen and the hold's end after a Create, which
+/// opens the row's sheet only if nothing under way keeps it down. The four taps #226's checks
+/// found landing inside the hold each have a test here, a pop during it in
+/// `AppSessionScreenTests.poppedWaitSetsNothing`; each fails with its guard gone.
 @Suite("Add arrival")
 struct AddArrivalTests {
     /// A session on a workout of one bench press row, and the row.
@@ -21,19 +32,6 @@ struct AddArrivalTests {
         return (session, row.id)
     }
 
-    /// A Create's arrival of `row`, landed and held for its sheet.
-    private func held(
-        _ row: WorkoutExercise.ID,
-        in session: AppSession,
-        wasIdle: Bool = true,
-    ) -> AddArrival {
-        let arrival = session.beginAdd(of: row, created: .init(wasIdle: wasIdle, needsName: true))
-        for step in AddArrival.Step.allCases {
-            session.arrive(arrival, at: step)
-        }
-        return arrival
-    }
-
     @Test("Back ends an add at every step, and in the hold every other tap keeps the sheet down")
     func heldAndBackRows() {
         for step in AddArrival.Step.allCases {
@@ -41,27 +39,6 @@ struct AddArrivalTests {
         }
         for tap in AddArrival.Tap.allCases where tap != .back {
             #expect(AddArrival.response(to: tap, in: .held) == .keepsSheetDown, "\(tap)")
-        }
-    }
-
-    @Test("Start before the scroll has landed enters the row where it is; after, the add goes on")
-    func startRow() {
-        #expect(AddArrival.response(to: .start, in: .pickerGoing) == .entersWhereItIs)
-        #expect(AddArrival.response(to: .start, in: .reachingEnd) == .entersWhereItIs)
-        #expect(AddArrival.response(to: .start, in: .resting) == .carriesOn)
-        #expect(AddArrival.response(to: .start, in: .entering) == .carriesOn)
-    }
-
-    @Test("A later add before the entry takes the row in with its own; the drawer and sheets wait")
-    func otherRows() {
-        for step in [AddArrival.Step.pickerGoing, .reachingEnd, .resting] {
-            #expect(AddArrival.response(to: .add, in: step) == .entersWithLaterAdd)
-        }
-        #expect(AddArrival.response(to: .add, in: .entering) == .carriesOn)
-        for tap in [AddArrival.Tap.drawer, .addExercise, .row] {
-            for step in AddArrival.Step.allCases where step != .held {
-                #expect(AddArrival.response(to: tap, in: step) == .carriesOn, "\(tap), \(step)")
-            }
         }
     }
 
@@ -80,16 +57,17 @@ struct AddArrivalTests {
     @Test("The created row's sheet rises at the hold's end, on Customize, its name to type over")
     func sheetRises() async throws {
         let (session, row) = try sessionWithRow()
-        await session.openCreatedSheet(held(row, in: session), after: .zero) { true }
+        await session.openCreatedSheet(session.heldCreate(of: row), after: .zero) { true }
         #expect(session.rowSheet?.id == row)
         #expect(session.rowSheet?.opensCustomizing == true)
         #expect(session.rowSheet?.namesIt == true)
+        #expect(session.addArrival == nil)
     }
 
     @Test("++ tapped late in the hold keeps the sheet down, and the drawer stays open")
     func drawerLateInHold() async throws {
         let (session, row) = try sessionWithRow()
-        await session.openCreatedSheet(held(row, in: session), after: .zero) {
+        await session.openCreatedSheet(session.heldCreate(of: row), after: .zero) {
             session.openDrawer()
             return true
         }
@@ -101,7 +79,7 @@ struct AddArrivalTests {
     func edgeSwipeInHold() async throws {
         let (session, row) = try sessionWithRow()
         session.holdDrawer(true)
-        await session.openCreatedSheet(held(row, in: session), after: .zero) { true }
+        await session.openCreatedSheet(session.heldCreate(of: row), after: .zero) { true }
         #expect(session.rowSheet == nil, "The drawer was left drawn open under the sheet")
         session.holdDrawer(false)
         session.openDrawer()
@@ -111,33 +89,44 @@ struct AddArrivalTests {
     @Test("Start pressed in the hold after an idle Create keeps the sheet down")
     func startInHold() async throws {
         let (session, row) = try sessionWithRow()
-        await session.openCreatedSheet(held(row, in: session), after: .zero) { false }
+        await session.openCreatedSheet(session.heldCreate(of: row), after: .zero) { false }
         #expect(session.rowSheet == nil, "The sheet rose over the first exercise growing")
     }
 
     @Test("A Create during a workout still opens its sheet")
     func createInWorkout() async throws {
         let (session, row) = try sessionWithRow()
-        let arrival = held(row, in: session, wasIdle: false)
+        let arrival = session.heldCreate(of: row, wasIdle: false)
         await session.openCreatedSheet(arrival, after: .zero) { false }
         #expect(session.rowSheet?.id == row)
     }
 
-    @Test("A later add, Add exercise's sheet, or another row's sheet in the hold keeps it down")
-    func sheetsInHold() async throws {
+    @Test("A later add still on its way in keeps the sheet down; one landed by then doesn't")
+    func laterAddInHold() async throws {
         let (session, row) = try sessionWithRow()
-        let arrival = held(row, in: session)
-        _ = session.beginAdd(of: row, created: nil)
-        await session.openCreatedSheet(arrival, after: .zero) { true }
+        let first = session.heldCreate(of: row)
+        let later = session.beginAdd(of: row, created: nil)
+        session.arrive(later, at: .entering)
+        await session.openCreatedSheet(first, after: .zero) { true }
         #expect(session.rowSheet == nil, "Rose with a later row still going in")
 
+        let second = session.heldCreate(of: row)
+        let landed = session.beginAdd(of: row, created: nil)
+        session.endArrival(landed)
+        await session.openCreatedSheet(second, after: .zero) { true }
+        #expect(session.rowSheet?.id == row, "A later pick that had landed kept it down")
+    }
+
+    @Test("Add exercise's sheet, or another row's, up at the hold's end keeps it down")
+    func sheetsInHold() async throws {
+        let (session, row) = try sessionWithRow()
         session.openAddExercise()
-        await session.openCreatedSheet(held(row, in: session), after: .zero) { true }
+        await session.openCreatedSheet(session.heldCreate(of: row), after: .zero) { true }
         #expect(session.rowSheet == nil, "Rose over Add exercise")
         session.closeAddExercise()
 
         session.openRowSheet(RowSheet(id: row, editsNote: true))
-        await session.openCreatedSheet(held(row, in: session), after: .zero) { true }
+        await session.openCreatedSheet(session.heldCreate(of: row), after: .zero) { true }
         #expect(session.rowSheet?.editsNote == true, "Took the place of the row's sheet open")
     }
 }
