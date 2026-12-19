@@ -116,9 +116,9 @@ public struct BarSearchField<Leading: View>: View {
             }
         }
         .background { coveredTitle }
-        // The caret in green, as the list's own controls; the bar is hosted apart from the list
+        // The caret in the text's color, as every field's; the bar is hosted apart from the list
         // and does not take its tint.
-        .tint(.pp(.accent))
+        .tint(.pp(.textPrimary))
         .onChange(of: isFocused) { _, focused in
             if !focused, text.isEmpty, isOpen {
                 collapse()

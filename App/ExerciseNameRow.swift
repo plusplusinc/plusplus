@@ -60,6 +60,8 @@ struct ExerciseNameRow: View {
         return TextField("Name", text: oneLine, selection: $selection, axis: .vertical)
             .multilineTextAlignment(wraps ? .leading : .trailing)
             .submitLabel(.done)
+            // The caret in the text's color, as every field's.
+            .tint(.pp(.textPrimary))
             .focused(isFocused)
             // A field that wraps takes no label from its title.
             .accessibilityLabel("Name")
