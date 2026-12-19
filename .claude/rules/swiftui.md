@@ -25,9 +25,9 @@ Leaf views take plain values and closures so they preview and snapshot without a
 - Let the system wrap text and measure what it laid out (a hidden copy, or the view's own
   layout); never work wraps or line counts out from character widths, which emoji, CJK, and
   glyphs SF Mono lacks break.
-- The one UIKit text view is the title's (`TitleTextView`), for what `TextField` doesn't
-  expose: sizing from its own layout, refusing Return before a newline lands, and placing the
-  `_` from its line fragments.
+- The one UIKit text view (`TitleTextView`) writes the title and a note, for what `TextField`
+  doesn't expose: sizing from its own layout, refusing Return before a newline lands, and
+  placing the `_` from its line fragments.
 - Prefer stock components for navigation, toolbars, and sheets; the system applies Liquid Glass
   there. Do not set `UIDesignRequiresCompatibility`.
 - Anything that shows and hides beside or above other content (a tag, a line, a control) keeps

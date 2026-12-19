@@ -1,24 +1,30 @@
-/// What kind of exercise one is, as Add exercise's Kind filter offers it. The one balance
-/// exercise reads Strength; a created exercise, which has no kind to set yet, reads Strength too.
-public enum ExerciseKind: CaseIterable, Sendable {
+/// What kind of exercise one is, as Add exercise's Kind filter offers it and Customize sets it.
+/// The one balance exercise reads Strength. Raw values are stored.
+public enum ExerciseKind: String, CaseIterable, Sendable {
     case strength
-    case stretch
+    /// Stored as "stretch", its name when V23 first wrote it: a store written before the
+    /// rename already holds that string, and a new raw value would read it as Strength.
+    case mobility = "stretch"
     case conditioning
 
     public var name: String {
         switch self {
         case .strength: "Strength"
-        case .stretch: "Stretch"
+        case .mobility: "Mobility"
         case .conditioning: "Conditioning"
         }
     }
+}
 
-    /// The kind as a workout's row reads it: "Stretching" where the menu reads "Stretch".
-    public var workoutWord: String {
+extension ExerciseKind {
+    /// The tag a kind set in Customize gives an exercise, which everything reading its kind
+    /// reads (rest, naming, the Kind filter, Apple Health's type). Strength is plain strength:
+    /// a built-in's balance tag stays only while its kind is unchanged.
+    var tag: ExerciseTags.Kind {
         switch self {
-        case .strength: "Strength"
-        case .stretch: "Stretching"
-        case .conditioning: "Conditioning"
+        case .strength: .strength
+        case .mobility: .stretch
+        case .conditioning: .conditioning
         }
     }
 }
@@ -27,7 +33,7 @@ extension Exercise {
     public var kind: ExerciseKind {
         switch tags.kind {
         case .strength, .balance: .strength
-        case .stretch: .stretch
+        case .stretch: .mobility
         case .conditioning: .conditioning
         }
     }
@@ -41,13 +47,13 @@ extension Exercise {
 extension [Exercise] {
     /// The kind most of these are, each counted once per place in the list, the rule a
     /// workout's row and the type Apple Health gets for it both read. A tie goes Strength,
-    /// Conditioning, Stretching; none is Strength.
+    /// Conditioning, Mobility; none is Strength.
     public var kind: ExerciseKind {
         var kinds: [ExerciseKind: Int] = [:]
         for exercise in self {
             kinds[exercise.kind, default: 0] += 1
         }
-        let order: [ExerciseKind] = [.strength, .conditioning, .stretch]
+        let order: [ExerciseKind] = [.strength, .conditioning, .mobility]
         return order.enumerated()
             .max { (kinds[$0.element] ?? 0, -$0.offset) < (kinds[$1.element] ?? 0, -$1.offset) }?
             .element ?? .strength
@@ -194,9 +200,15 @@ extension ExerciseFilter {
         })
     }
 
+    /// The kind Create gives the exercise it makes: the chosen one, so it stays in the list it
+    /// was made from; Strength with none.
+    public var carriedKind: ExerciseKind {
+        kind ?? .strength
+    }
+
     /// What Create carries, as its row's detail line reads it: the chosen groups in body order,
     /// then the pieces it carries in display order ("Chest, Dumbbells"), or "Bodyweight" where
-    /// No equipment is the only one chosen. Kind is never carried, so nil when only Kind is on.
+    /// No equipment is the only one chosen. The kind isn't read, so nil when only Kind is on.
     public var carriedLine: String? {
         let groups = MuscleGroup.allCases.filter(muscleGroups.contains).map(\.name)
         let pieces = Equipment.allCases.filter(carriedEquipment.contains).map(\.name)

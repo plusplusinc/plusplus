@@ -40,11 +40,14 @@ struct SetTargetAccessibilityTests {
         return focus
     }()
 
-    private func exercise(_ type: DynamicTypeSize = .large) -> some View {
+    private func exercise(
+        _ type: DynamicTypeSize = .large,
+        focus: RowFocus = Self.focus,
+    ) -> some View {
         RowLabel(
             title: "Goblet squat",
             detail: ["3 × 10 reps · 35 lb"],
-            focus: Self.focus,
+            focus: focus,
             bars: SetProgress(done: 1, total: 3, spoken: "1 of 3 sets done"),
         )
         .accessibilityAddTraits(.isButton)
@@ -71,6 +74,21 @@ struct SetTargetAccessibilityTests {
         let read = try buttons(exercise())
         #expect(read.first?.hasPrefix("Goblet squat, Set 2 of 3") == true, "\(read)")
         #expect(Array(read.dropFirst()) == [
+            "Set 1, logged, 8 reps, 35 pounds",
+            "Set 2, current, 10 reps, 35 pounds",
+            "10 reps",
+            "35 pounds",
+        ])
+    }
+
+    @Test("The note is its own button after the row, read with its words, the sets' after it")
+    func note() throws {
+        var focus = Self.focus
+        focus.note = "Seat on 4"
+        let read = try buttons(exercise(focus: focus))
+        #expect(read.first?.hasPrefix("Goblet squat, Set 2 of 3") == true, "\(read)")
+        #expect(Array(read.dropFirst()) == [
+            "Note, Seat on 4",
             "Set 1, logged, 8 reps, 35 pounds",
             "Set 2, current, 10 reps, 35 pounds",
             "10 reps",

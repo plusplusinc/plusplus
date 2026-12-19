@@ -174,13 +174,16 @@ class Find(unittest.TestCase):
         self.folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.folder)
         project = {"number": 2, "owner": {"login": "plusplusinc"}}
-        nodes = [{"id": f"PVTI_{n}", "fullDatabaseId": n, "status": {"name": "Definitely"}, "feature": None,
+        nodes = [{"id": f"PVTI_{n}", "fullDatabaseId": n, "status": {"name": status}, "feature": None,
                   "project": project, "content": {"id": f"DI_{n}", "title": title, "body": body}}
-                 for n, (title, body) in enumerate([
-                     ("Show a length", "## Plan\n- Decided: Tags in gray words.\n- a\n"
+                 for n, (status, title, body) in enumerate([
+                     ("Definitely", "Show a length", "## Plan\n- Decided: Tags in gray words.\n- a\n"
                       "- tags b\n- tags c\n- tags d\n"),
-                     ("Tags you own", "## Plan\n- A list.\n"),
-                     ("Sync", "## Plan\n- iCloud.\n")], start=1)]
+                     ("Definitely", "Tags you own", "## Plan\n- A list of tags.\n"),
+                     ("Definitely", "Sync", "## Plan\n- iCloud.\n"),
+                     ("Done", "Pick a row", "## Plan\n- Under the tags.\n"),
+                     ("Done", "Filter by tags", "## Plan\n- Chips.\n"),
+                     ("Maybe", "Color the tags", "## Plan\n- Tints.\n")], start=1)]
         items = {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}
         response = {"data": {"organization": {"projectV2": {"items": items}}}}
         (self.folder / "response.json").write_text(json.dumps(response))
@@ -196,12 +199,20 @@ class Find(unittest.TestCase):
     def test_a_word_in_a_body_finds_the_card_with_its_first_three_lines(self):
         run = self.board("find", "tags")
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(run.stdout.splitlines(), [
+        self.assertEqual(run.stdout.splitlines()[3:], [
             "PVTI_1  Definitely\t-\tShow a length",
             "    - Decided: Tags in gray words.", "    - tags b", "    - tags c",
             "    (1 more lines: show the item)",
-            "PVTI_2  Definitely\t-\tTags you own"])
+            "PVTI_4  Done\t-\tPick a row", "    - Under the tags."])
         self.assertIn("bodies=true", (self.folder / "calls.log").read_text())
+
+    def test_cards_titled_with_the_words_come_first_one_line_each_done_ones_last(self):
+        # A read cut short still shows every card that may be the same idea: an open card
+        # titled "heart rate" once sat under other cards' body lines, past a `head -8`.
+        found = self.board("find", "tags").stdout.splitlines()
+        self.assertEqual(found[:3], ["PVTI_2  Definitely\t-\tTags you own",
+                                     "PVTI_6  Maybe\t-\tColor the tags",
+                                     "PVTI_5  Done\t-\tFilter by tags"])
 
     def test_every_word_has_to_be_there(self):
         found = self.board("find", "tags", "Gray Words").stdout.splitlines()
@@ -215,7 +226,7 @@ class Find(unittest.TestCase):
 
     def test_list_prints_titles_without_asking_for_bodies(self):
         run = self.board("list")
-        self.assertEqual(len(run.stdout.splitlines()), 3)
+        self.assertEqual(len(run.stdout.splitlines()), 6)
         self.assertIn("bodies=false", (self.folder / "calls.log").read_text())
 
 
@@ -249,6 +260,46 @@ class Status(unittest.TestCase):
         run = self.board("Done")
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(run.stdout, "")
+
+
+class Move(unittest.TestCase):
+    """`move` says where it placed the card, so its caller has no cause to ask anyone to check."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        response = {"data": {"organization": {"projectV2": {"id": "PVT_1"}}}}
+        (self.folder / "response.json").write_text(json.dumps(response))
+        gh = self.folder / "gh"
+        gh.write_text('#!/bin/bash\necho "$*" >> "$(dirname "$0")/calls.log"\n'
+                      'printf \'HTTP/2.0 200 OK\\r\\n\\r\\n\'\ncat "$(dirname "$0")/response.json"\n')
+        gh.chmod(0o755)
+
+    def board(self, *args):
+        env = dict(os.environ, PATH=f"{self.folder}:{os.environ['PATH']}")
+        return subprocess.run([str(BOARD), "move", "PVTI_1", *args], capture_output=True, text=True, env=env)
+
+    def moved(self):
+        log = self.folder / "calls.log"
+        return log.exists() and "updateProjectV2ItemPosition" in log.read_text()
+
+    def test_it_says_which_card_it_placed_the_card_after(self):
+        run = self.board("PVTI_2")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("placed after PVTI_2", run.stdout)
+        self.assertTrue(self.moved())
+
+    def test_top_says_the_top(self):
+        run = self.board("top")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("placed at the top", run.stdout)
+        self.assertTrue(self.moved())
+
+    def test_a_column_s_name_is_refused_with_the_status_command(self):
+        run = self.board("Done")
+        self.assertEqual(run.returncode, 64)
+        self.assertIn('scripts/board.sh status PVTI_1 "Done"', run.stderr)
+        self.assertFalse(self.moved())
 
 
 if __name__ == "__main__":

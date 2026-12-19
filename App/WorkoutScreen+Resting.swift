@@ -7,8 +7,8 @@ import WorkoutStore
 /// the set, "then rest 1:00" (`afterText(for:)`). The rest is a stop on the way: logging the last
 /// set plays a move to the next exercise with the rest as its destination (`RailStop.rest(in:)`),
 /// with a move's pulse (`SetMotion`): from the tap the row closes to a done row and the rest opens
-/// under it (`RestBlock`), the list staying where it is, as the next exercise grows a step and
-/// shows its equipment (`nextUp`), all still by the time the pulse, shooting down, reaches the
+/// under it (`RestBlock`), the list staying where it is, as the next exercise grows a step
+/// (`isNextUp`), all still by the time the pulse, shooting down, reaches the
 /// word "Rest", where it plops and wiggles (`SetMotion.aroundRest(_:)`), short of the next
 /// exercise's node. Through the rest the dot waits there, the current node's size and steady
 /// green, with nothing on the rail to mark the place (`restDotRow`). As the countdown reaches 0

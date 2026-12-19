@@ -1,9 +1,9 @@
 import SwiftUI
 
 extension View {
-    /// One of the current exercise's parts under its name, coming in and going in turn
-    /// (`SetMotion`): in, fading as it rises into place once the row has room; going, fading as
-    /// it drops, bottom first, as the row starts to close.
+    /// One of the current exercise's parts under its name, its note, progress line, or figures,
+    /// coming in in turn and going together (`SetMotion`): in, fading as it rises into place once
+    /// the row has room; going, fading as it drops, as the row starts to close.
     func part(_ part: SetMotion.Part) -> some View {
         modifier(PartMotion(part: part))
     }
@@ -17,7 +17,7 @@ extension View {
 
 extension EnvironmentValues {
     /// The way of a move to another exercise under way, whose shift holds until the pulse has
-    /// landed, so the current exercise's parts go later (`SetMotion.leaveDelay(_:way:)`) and the
+    /// landed, so the current exercise's parts go later (`SetMotion.leaving(way:)`) and the
     /// next one's come in later (`SetMotion.arriveDelay(_:way:)`). None after the last set.
     @Entry public var exerciseMoveWay: SetMotion.Way?
 }
@@ -36,7 +36,8 @@ private struct TopSpace: ViewModifier, Animatable {
     }
 }
 
-/// One of the current exercise's parts coming in and going in turn (`View.part(_:)`): going,
+/// One of the current exercise's parts coming in in turn and going together (`View.part(_:)`):
+/// going,
 /// faded before the row's bottom reaches it, never cut off by it or drawn over what is below.
 private struct PartMotion: ViewModifier {
     let part: SetMotion.Part
@@ -51,7 +52,7 @@ private struct PartMotion: ViewModifier {
                             .delay(SetMotion.arriveDelay(part, way: exerciseMoveWay)),
                     ),
                 removal: .opacity.combined(with: .offset(y: SetMotion.leaveDrop))
-                    .animation(SetMotion.leaving(part, way: exerciseMoveWay)),
+                    .animation(SetMotion.leaving(way: exerciseMoveWay)),
             ),
         )
     }

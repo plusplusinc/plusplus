@@ -127,7 +127,7 @@ extension WorkoutScreen {
         }
         // Resting between two exercises, the next one grows a step once the rest shows, and
         // stays grown through the move out of the rest until it opens: dropped as the rest
-        // ended, it shrank back and lost its equipment for a frame before growing again.
+        // ended, it shrank back for a frame before growing again.
         let isRestingBetween = phase.drawnRest.map { !$0.isWithinExercise && $0.beat >= .shown }
             ?? (phase.move?.isFromRest == true)
         let nextUp = isRestingBetween ? shown?.currentSet?.row : nil
@@ -139,7 +139,7 @@ extension WorkoutScreen {
                 restAfter: rest?.block(in: item.id, above: false) ?? .closed,
                 restBefore: rest?.block(in: item.id, above: true) ?? .closed,
                 isDone: finished.contains(item.id),
-                nextUp: item.id == nextUp ? [item.exercise].equipment.map(\.name) : nil,
+                isNextUp: item.id == nextUp,
                 after: item.id == current ? after : nil,
             )
         }

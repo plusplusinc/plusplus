@@ -19,7 +19,7 @@ extension AppSession {
     /// Saves an exercise's new settings: a created one's own, a built-in's as its customization,
     /// stored apart from the catalog. Every workout's rows of it read them at once, keeping
     /// their sets, reps or time, and weight. A created exercise's automatic rest follows its new
-    /// groups; a built-in's stays by its kind of lift.
+    /// groups; a built-in's stays by its kind of lift. Either set to Stretch rests none.
     public func customize(
         _ id: Exercise.ID,
         to settings: ExerciseSettings,
@@ -42,6 +42,40 @@ extension AppSession {
             },
             listing: { $0.customizing(id, to: settings) },
         )
+    }
+
+    /// Saves `note` as the exercise `id`'s, its own words for every workout: a created one's
+    /// with its settings, a built-in's beside its customization. Every workout's rows of it read
+    /// it at once, a count or rest under way kept. It waits for a change under way, then reads
+    /// the exercise as that left it.
+    public func setNote(_ note: String, of id: Exercise.ID, weightUnit: WeightUnit) async {
+        await changeExercises(
+            weightUnit: weightUnit,
+            storing: { store in
+                if var created = exercises.created(id: id) {
+                    created.note = note
+                    try await store.save(created)
+                } else {
+                    try await store.saveNote(note, ofBuiltIn: id)
+                }
+            },
+            listing: { $0.noting(id, note) },
+        )
+    }
+
+    /// Returns once no switch or exercise change is under way, resumed as the last one ends,
+    /// never by polling. Another waiting may take the turn first, so it waits again then.
+    func afterSwitching() async {
+        while isSwitching {
+            await withCheckedContinuation { switchEndWaiters.append($0) }
+        }
+    }
+
+    /// Resumes every `afterSwitching()` waiting, as a switch or exercise change ends.
+    func endSwitchWaits() {
+        let waiting = switchEndWaiters
+        switchEndWaiters = []
+        waiting.forEach { $0.resume() }
     }
 
     /// Puts the built-in `id` back as it shipped, in every workout that uses it; the rows keep
@@ -94,5 +128,44 @@ extension AppSession {
     /// The workouts with a row of `id`, the latest opened or edited first.
     public func workouts(using id: Exercise.ID) -> [Workout] {
         recent.filter { workout in workout.exercises.contains { $0.exercise.id == id } }
+    }
+
+    /// Lets every edit to the open workout land, then stores `change` to the exercises,
+    /// and reads the open workout and the saved ones back, so each shows what it did to their
+    /// rows. The list takes `listing` only once the change is stored, so a refused or failed
+    /// change shows nowhere, and a form on the exercise stays up while it saves. Waits for a
+    /// switch or exercise change under way rather than being dropped, since a change dropped is
+    /// the person's words or settings lost, and holds off Start and a switch while it runs. With
+    /// no store, nothing changes. The workout screen showing stores the open workout's edit as
+    /// it shows it (`ShownScreen.show`), so it never draws the edit's count on the workout
+    /// before it.
+    func changeExercises(
+        weightUnit: WeightUnit,
+        storing change: (Store) async throws -> Void,
+        listing: (ExerciseList) -> ExerciseList,
+    ) async {
+        await afterSwitching()
+        guard let store else { return }
+        isSwitching = true
+        defer { isSwitching = false }
+        await finishSaving()
+        do {
+            try await change(store)
+            exercises = listing(exercises)
+            // Gone only if it was left with nothing: it reads as that, under its id. An edit
+            // like any other, so a count whose set's measure it flips goes, and the one due
+            // after it begins, unless the screen is on its way to a set as it is stored.
+            let edited = try await store.workout(current.id, weightUnit: weightUnit)
+                ?? Workout(id: current.id, name: current.name)
+            let storing = { self.send(.edited(edited, isOnTheWay: self.isScreenOnTheWay)) }
+            if let shownScreen {
+                shownScreen.show(edited, storing)
+            } else {
+                storing()
+            }
+        } catch {
+            Logger.session.error("The exercise change didn't save: \(error)")
+        }
+        await refreshRecent(weightUnit: weightUnit)
     }
 }

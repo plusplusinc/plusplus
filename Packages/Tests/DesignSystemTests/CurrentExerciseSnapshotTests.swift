@@ -6,8 +6,8 @@ import SwiftUI
 import Testing
 
 /// The current exercise of a workout on the rail, as the workout screen composes it: its node
-/// large and green, its name grown, which set it is on with its bars, its equipment, its plan's
-/// numbers large, the label as tall as they are, the next row under it. At AX5 the numbers' unit
+/// large and green, its name grown, which set it is on with its bars, its plan's numbers
+/// large, the label as tall as they are, the next row under it. At AX5 the numbers' unit
 /// goes under them, and nothing truncates.
 @Suite("Current exercise")
 struct CurrentExerciseSnapshotTests {
@@ -47,11 +47,10 @@ struct CurrentExerciseSnapshotTests {
         SetMark(full: "10×25", short: "10", state: .toCome, opens: false),
     ]
 
-    @Test("With equipment: each set labeled, the figures with chevrons, then rest under them")
-    func withEquipment() {
+    /// The bench on its second set of three, labeled, then rest 2:00, with `note` under it.
+    private func bench(note: String? = nil) -> Row {
         var focus = RowFocus(
             place: SetPlace(word: "Set", number: 2, total: 3),
-            equipment: ["Dumbbells", "Bench"],
             figures: [
                 .init(number: "10", unit: "reps", opens: true),
                 .init(number: "25", unit: "lb/side", opens: true),
@@ -60,13 +59,41 @@ struct CurrentExerciseSnapshotTests {
         )
         focus.after = "then rest 2:00"
         focus.sets = Self.labeled
-        let current = Row(
+        focus.note = note
+        return Row(
             title: "Dumbbell bench press",
             detail: ["3 × 10 reps", "25 lb/side"],
             focus: focus,
             bars: SetProgress(done: 1, total: 3, spoken: "1 of 3 sets done"),
         )
-        assertThemedSnapshots(of: rail([current, next]), width: Self.width)
+    }
+
+    private static let shortNote = "Seat on 4"
+    private static let longNote =
+        "Seat on 4, elbows tucked, pause two seconds at the bottom; left knee goes lighter"
+
+    @Test("Each set labeled, the figures with chevrons, then rest under them")
+    func labeledSets() {
+        assertThemedSnapshots(of: rail([bench(), next]), width: Self.width)
+    }
+
+    @Test("A short note sits under the name, above the set line")
+    func shortNote() {
+        assertThemedSnapshots(
+            of: rail([bench(note: Self.shortNote), next]),
+            width: Self.width,
+            includingLight: true,
+        )
+    }
+
+    /// At AX5 nothing truncates and nothing overlaps.
+    @Test("A long note shows whole, on as many lines as it takes")
+    func longNote() {
+        assertThemedSnapshots(
+            of: rail([bench(note: Self.longNote), next]),
+            width: Self.width,
+            includingLight: true,
+        )
     }
 
     @Test("One side at a time: the side beside the set, each set a pair, the left done")
@@ -77,7 +104,6 @@ struct CurrentExerciseSnapshotTests {
             focus: RowFocus(
                 place: SetPlace(word: "Set", number: 1, total: 3),
                 side: "Right",
-                equipment: ["Dumbbells", "Bench"],
                 figures: [
                     .init(number: "10", unit: "reps"),
                     .init(number: "30", unit: "lb"),
@@ -89,7 +115,28 @@ struct CurrentExerciseSnapshotTests {
         assertThemedSnapshots(of: rail([current, next]), width: Self.width)
     }
 
-    @Test("Bodyweight: no equipment, a time per side")
+    @Test("A long note on an exercise done a side at a time, above its caption line")
+    func oneSideLongNote() {
+        var focus = RowFocus(
+            place: SetPlace(word: "Set", number: 1, total: 3),
+            side: "Right",
+            figures: [
+                .init(number: "10", unit: "reps"),
+                .init(number: "30", unit: "lb"),
+            ],
+            spokenFigures: "10 reps, 30 pounds",
+        )
+        focus.note = Self.longNote
+        let current = Row(
+            title: "Dumbbell row",
+            detail: ["3 × 10 reps per side", "30 lb"],
+            focus: focus,
+            bars: SetProgress(done: 0, total: 3, sidesDone: 1, spoken: "0 of 3 sets done"),
+        )
+        assertThemedSnapshots(of: rail([current, next]), width: Self.width)
+    }
+
+    @Test("Bodyweight: a time per side")
     func bodyweight() {
         let current = Row(
             title: "Kneeling hip flexor stretch",

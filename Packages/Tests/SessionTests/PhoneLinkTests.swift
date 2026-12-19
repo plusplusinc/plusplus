@@ -150,6 +150,27 @@ struct PhoneLinkTests {
         _ = link
     }
 
+    /// `comeForward()` queues a hello round on the main actor ahead of the finish's end, the
+    /// order a busy main actor gave Xcode Cloud's run 811: the round must send nothing.
+    @Test("A hello due as the phone finishes sends no end for another workout")
+    func helloAtFinish() async throws {
+        let workout = WatchFixture.benchWorkout
+        let session = AppSession(workout: workout, store: nil, namer: .muscleGroupsOnly)
+        let fake = FakeMirror()
+        let link = PhoneLink(session: session, mirror: fake.mirror, defaults: defaults)
+        let start = Date.now.addingTimeInterval(-30)
+        session.start(on: workout.id, at: start)
+        session.landOnFirstSet(at: start)
+        fake.watch.yield(.connected)
+        #expect(await eventually { fake.sent.withLock { $0 }.contains { $0.body == .hello } })
+        let running = try #require(session.workoutSession)
+        link.comeForward()
+        session.finish()
+        #expect(await eventually { !fake.ends().isEmpty })
+        #expect(fake.sent.withLock { $0 }.allSatisfy { $0.session == running.id })
+        _ = link
+    }
+
     @Test("A relaunched phone applies no Watch action twice, and its states still count")
     func relaunch() async throws {
         let workout = WatchFixture.benchWorkout

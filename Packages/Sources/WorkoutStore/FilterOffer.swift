@@ -12,7 +12,7 @@ public enum FilterChoice: Hashable, Sendable {
         + ExerciseKind.allCases.map(Self.kind)
         + EquipmentChoice.allCases.map(Self.equipment)
 
-    /// The choice's name as its filter shows it: "Back", "Stretch", "Dumbbells".
+    /// The choice's name as its filter shows it: "Back", "Mobility", "Dumbbells".
     public var name: String {
         switch self {
         case let .muscle(group): group.name
@@ -31,10 +31,15 @@ public enum FilterChoice: Hashable, Sendable {
         }
     }
 
-    /// The words that name the choice, folded: its name, and "bodyweight" for No equipment.
+    /// The words that name the choice, folded: its name, "bodyweight" for No equipment, and
+    /// "stretch" for Mobility, the word people search a stretch by.
     fileprivate var foldedNames: [String] {
         let own = FilterOffer.folded(name)
-        return self == .equipment(.none) ? [own, "bodyweight"] : [own]
+        switch self {
+        case .equipment(.none): return [own, "bodyweight"]
+        case .kind(.mobility): return [own, "stretch"]
+        default: return [own]
+        }
     }
 }
 
@@ -44,8 +49,9 @@ public enum FilterChoice: Hashable, Sendable {
 /// A run of typed words names a choice when, folded as search folds a name (case, diacritics,
 /// and everything but letters and digits ignored), it is the choice's whole name, singular or
 /// plural: "back", "leg" or "legs", "dumbbell", "pull up bar", "medicine balls"; "bodyweight"
-/// names No equipment. Part of a word names nothing ("bac"), and a choice already on is not
-/// offered. Search itself stays names only: an offer is a nudge to the filter, never a match.
+/// names No equipment, "stretch" Mobility. Part of a word names nothing ("bac"), and a choice
+/// already on is not offered. Search itself stays names only: an offer is a nudge to the
+/// filter, never a match.
 public struct FilterOffer: Hashable, Sendable {
     public let choice: FilterChoice
     /// The search text with the offer's words taken out, and the space beside them.

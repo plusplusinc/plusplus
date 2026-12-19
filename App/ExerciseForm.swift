@@ -2,17 +2,18 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// Customize, an exercise's five settings, and no more, pushed from a workout row's Customize…
+/// Customize, an exercise's six settings, and no more, pushed from a workout row's Customize…
 /// in its sheet (the sheet a created exercise's row opens on after Create), or from Customize…
-/// in a row's hold menu in Add exercise. Name, not focused, since the next thing to set is the
+/// in a row's hold menu in Add exercise. Name (`ExerciseNameRow`), not focused, since the next
+/// thing to set is the
 /// muscle groups; Muscle groups and Equipment, each one row reading what is checked ("Back,
 /// shoulders"; None and Bodyweight for none) that opens its full list to check any number on
-/// (`Checklist`); Measure; and Per side. All checked groups are equal; none is needed. Everything
-/// else (its weight, plan, rest, and naming) is derived (`Exercise(created:)`), or for a built-in
-/// shipped (`Exercise(builtIn:customized:)`).
+/// (`Checklist`); Kind, Measure, and Per side (`ExerciseFormKindSection`). All checked groups are
+/// equal; none is needed. Everything else (its weight, plan, rest, and naming) is derived
+/// (`Exercise(created:)`), or for a built-in shipped (`Exercise(builtIn:customized:)`).
 ///
 /// It opens with the exercise as set, under the system back chevron, with no Cancel and no
-/// Save: Muscle groups, Equipment, Measure, and Per side save as each changes, and the name
+/// Save: Muscle groups, Equipment, Kind, Measure, and Per side save as each changes, and the name
 /// as its edit ends (Return, a tap elsewhere, or going back), never per keystroke. A name that
 /// can't be saved (empty, or another exercise's) goes back to the stored one as its edit ends.
 /// Below the settings, Used in reads how many workouts have a row of it and opens their names
@@ -57,7 +58,6 @@ struct ExerciseForm: View {
     @State private var hasSelectedName = false
     /// Opens with the name focused and selected, so typing replaces it.
     private let focusesName: Bool
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(
         customizing id: Exercise.ID,
@@ -122,12 +122,7 @@ struct ExerciseForm: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent {
-                    nameField
-                } label: {
-                    // The field is labeled Name too; one VoiceOver stop reads both.
-                    Text("Name").accessibilityHidden(true)
-                }
+                ExerciseNameRow(name: $name, selection: $nameSelection, isFocused: $isNameFocused)
             }
             .listRowBackground(Color.pp(.surface))
             Section {
@@ -153,17 +148,11 @@ struct ExerciseForm: View {
                 }
             }
             .listRowBackground(Color.pp(.surface))
-            Section {
-                Picker("Measure", selection: saving(\.measure)) {
-                    ForEach(Measure.allCases, id: \.self) { measure in
-                        Text(measure.name).tag(measure)
-                    }
-                }
-                .pickerStyle(.menu)
-                .tint(Color.pp(.textSecondary))
-                Toggle("Per side", isOn: saving(\.isPerSide))
-            }
-            .listRowBackground(Color.pp(.surface))
+            ExerciseFormKindSection(
+                kind: saving(\.kind),
+                measure: saving(\.measure),
+                isPerSide: saving(\.isPerSide),
+            )
             usedInSection
             switch ending {
             case let .delete(usedByOpen, onDelete):
@@ -291,35 +280,6 @@ struct ExerciseForm: View {
 
     static func workoutCount(_ count: Int) -> String {
         count == 1 ? String(localized: "1 workout") : String(localized: "\(count) workouts")
-    }
-
-    /// One line, trailing, at the usual sizes. At the accessibility sizes the label sits above
-    /// the value, and one line would cut a typed name short, so it wraps, leading. Return ends
-    /// the editing rather than starting a line.
-    private var nameField: some View {
-        let wraps = typeSize.isAccessibilitySize
-        let oneLine = Binding {
-            name
-        } set: { typed in
-            if typed.contains(where: \.isNewline) {
-                name = typed.filter { !$0.isNewline }
-                isNameFocused = false
-            } else {
-                name = typed
-            }
-        }
-        return TextField(
-            "Name",
-            text: oneLine,
-            selection: $nameSelection,
-            axis: wraps ? .vertical : .horizontal,
-        )
-        .multilineTextAlignment(wraps ? .leading : .trailing)
-        .submitLabel(.done)
-        .focused($isNameFocused)
-        // A field that wraps takes no label from its title.
-        .accessibilityLabel("Name")
-        .accessibilityIdentifier("customize.name")
     }
 }
 

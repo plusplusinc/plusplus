@@ -19,7 +19,7 @@ time. Every `@Model` follows these from the start:
 
 `Store` is the one `@ModelActor`, opened by `Store.open` with its own schema, versioned: every
 stored shape shipped so far is a `VersionedSchema` (`RoutineSchemaV1` to `V14`, then
-`StoreSchemaV15` to `V21`), and `StoreMigrationPlan` runs a lightweight stage between each but
+`StoreSchemaV15` to `V23`), and `StoreMigrationPlan` runs a lightweight stage between each but
 the two moving rows to renamed models, since a plain rename drops them silently. Staged
 migration refuses a store whose shape matches none of the plan's versions, so a shipped version
 never changes: a stored change is a new version, a new stage, and a test that opens the last
@@ -44,9 +44,7 @@ joins it to the rows next to it with the same id; a workout is normalized as it 
 one; an actor's context never autosaves. An empty workout is deleted rather than stored, and
 every save marks the workout edited (`editedAt`), since a workout saves only when its name or
 rows changed. Opening a saved workout (`openWorkout`) marks it opened (`openedAt`), so an open
-is never taken for an edit. A workout's recency is the later of the two: `workoutsByRecency`
-sorts on it, a tie
-going by id.
+is never taken for an edit.
 
 `WorkoutSession`, stored as `StoredWorkoutSession`, holds its workout's id, not a relationship, and
 the workout's name as it was, so renaming or deleting the workout leaves it. It has no status:
@@ -62,5 +60,6 @@ Discard and Log's Delete delete it, its sets with it. Launch's order is `Store.l
 comment. V20's `StoredWeekPlan` holds Routine's days, order, ordering, draw;
 `WeekPlan` works out what is up.
 
-A row's `exerciseID` resolves through `ExerciseList`, the customized built-ins (V10) and V8's `StoredExercise`s; a row
+A row's `exerciseID` resolves through `ExerciseList`, the customized built-ins (V10) and V8's `StoredExercise`s, each
+with a `note` (V22) that Clear keeps and a `kind` (V23); a row
 it can't resolve is left out at load and kept by saves. `deleteExercise` removes its rows too.
