@@ -3,8 +3,9 @@ import XCTest
 extension WorkoutAutosaveUITests {
     /// The created exercise's row, as the workout reads it.
     static let ringRow = "Ring row with rotation, 3 sets of 10 reps"
-    /// Its Equipment row on Customize, Rings carried from the filter and Bench checked there.
-    static let ringEquipment = "Equipment, Bench, rings"
+    /// Its Equipment row on Customize, Rings carried from the filter, Bench checked there, and
+    /// Blocks created there, keeping its capital.
+    static let ringEquipment = "Equipment, Bench, rings, Blocks"
 
     /// A search with no exact name offers Create as the list's last row, and one with no match
     /// narrows the list down to it; with Back and Rings chosen in the filters' sheets, the row
@@ -62,7 +63,7 @@ extension WorkoutAutosaveUITests {
                 // Carried from the filters, with no tap here.
                 XCTAssertTrue(app.buttons["Muscle groups, Back"].exists, "Back wasn't carried")
                 // In view in the half sheet, and holds no weight, so the row reads no load.
-                check("Bench", in: app, from: "Equipment, Rings")
+                check("Bench", andCreate: "Blocks", in: app, from: "Equipment, Rings")
                 XCTAssertTrue(app.buttons[Self.ringEquipment].exists)
                 XCTAssertTrue(app.buttons["Measure, Reps"].exists, "Measure reads no value")
                 XCTAssertEqual(app.switches["Per side"].value as? String, "0")
@@ -146,9 +147,18 @@ extension WorkoutAutosaveUITests {
         XCTAssertTrue(clear.disappears(), "Clear left a filter on")
     }
 
-    /// Opens the row labeled `row`, checks `item` there, and comes back to the form.
+    /// Opens the row labeled `row`, checks `item` there, then creates a piece of equipment named
+    /// `created`: Create equipment opens search focused in the pushed screen's bar, the real
+    /// keyboard types into it, and its Return makes the piece and checks it. Then comes back to
+    /// the form. The list's rules and the session's writes are the package's
+    /// (`EquipmentListTests`, `AppSessionAddExerciseTests`).
     @MainActor
-    private func check(_ item: String, in app: XCUIApplication, from row: String) {
+    private func check(
+        _ item: String,
+        andCreate created: String,
+        in app: XCUIApplication,
+        from row: String,
+    ) {
         app.buttons[row].tap()
         let button = app.buttons[item]
         XCTAssertTrue(button.appears(), "\(row) opened no list")
@@ -156,6 +166,23 @@ extension WorkoutAutosaveUITests {
         XCTAssertTrue(
             reading(button.isSelected, becoming: true, within: 2),
             "\(item) does not read as selected",
+        )
+        // Below the half sheet's fold, past the nine built-ins.
+        button.swipeUp()
+        let create = app.buttons["checklist.create"]
+        XCTAssertTrue(create.appears(), "The list ends in no Create equipment")
+        create.tap()
+        XCTAssertEqual(
+            app.searchButton.label(becoming: "Close search"),
+            "Close search",
+            "Create equipment opened no search",
+        )
+        app.typeIntoSearch(created.lowercased() + "\n")
+        // The form's Equipment row reads the piece back once checked (`ringEquipment`).
+        XCTAssertEqual(
+            app.searchButton.label(becoming: "Search"),
+            "Search",
+            "Return left search open",
         )
         app.tapBack()
         XCTAssertTrue(button.disappears(), "Back left the list up")
