@@ -24,17 +24,3 @@ enum StoreSchemaV24: VersionedSchema {
         }
     }
 }
-
-typealias StoredEquipment = StoreSchemaV24.StoredEquipment
-
-extension StoredEquipment {
-    var created: CreatedEquipment {
-        CreatedEquipment(id: Equipment(rawValue: id), name: name, createdAt: createdAt)
-    }
-
-    /// Sets only the fields that changed, so an unchanged piece stays clean.
-    func write(_ created: CreatedEquipment) {
-        update(\.name, to: created.name)
-        update(\.createdAt, to: created.createdAt)
-    }
-}

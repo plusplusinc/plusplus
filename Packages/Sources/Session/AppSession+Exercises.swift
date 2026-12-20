@@ -13,7 +13,7 @@ extension AppSession {
         } catch {
             Logger.session.error("The created exercise didn't save: \(error)")
         }
-        return Exercise(created: created)
+        return Exercise(created: created, equipment: exercises.equipment)
     }
 
     /// Adds a piece of equipment named `name`, as Create names it
@@ -21,10 +21,13 @@ extension AppSession {
     /// stored, so an exercise save that checks it lands after it; nil, adding nothing, for a
     /// name that is empty or another piece's. A failed save is logged, and the piece stays
     /// usable this session.
-    public func createEquipment(named name: String) async -> Equipment? {
+    public func createEquipment(
+        named name: String,
+        property: EquipmentProperty? = nil,
+    ) async -> Equipment? {
         let name = EquipmentList.createdName(from: name)
         guard exercises.equipment.canName(name) else { return nil }
-        let created = CreatedEquipment(name: name)
+        let created = CreatedEquipment(name: name, property: property)
         exercises = exercises.addingEquipment(created)
         do {
             try await store?.save(created)
@@ -34,18 +37,28 @@ extension AppSession {
         return created.id
     }
 
-    /// Renames the created piece `id` to `name`, as Create names it, everywhere it is named;
-    /// nothing for a name that is empty or another piece's.
-    public func renameEquipment(_ id: Equipment, to name: String, weightUnit: WeightUnit) async {
+    /// Gives the created piece `id` the name `name`, as Create names it, and `property`,
+    /// everywhere it is named; nothing for a name that is empty or another piece's, or when
+    /// neither changes. Every workout's rows of an exercise using it read the change at once: a
+    /// weight to plan with weight on, none with it off; a row keeps a weight it stored.
+    public func editEquipment(
+        _ id: Equipment,
+        name: String,
+        property: EquipmentProperty?,
+        weightUnit: WeightUnit,
+    ) async {
         let name = EquipmentList.createdName(from: name)
-        guard var created = exercises.equipment.created(id),
-              exercises.equipment.canName(name, besides: id), created.name != name
+        guard let stored = exercises.equipment.created(id),
+              exercises.equipment.canName(name, besides: id)
         else { return }
-        created.name = name
+        var edited = stored
+        edited.name = name
+        edited.property = property
+        guard edited != stored else { return }
         await changeExercises(
             weightUnit: weightUnit,
-            storing: { try await $0.save(created) },
-            listing: { $0.renamingEquipment(id, to: name) },
+            storing: { try await $0.save(edited) },
+            listing: { $0.addingEquipment(edited) },
         )
     }
 

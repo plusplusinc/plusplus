@@ -144,13 +144,6 @@ public struct EquipmentList: Equatable, Sendable {
         return Self(createdByID: createdByID)
     }
 
-    /// The list with the piece `id` named `name`; unchanged for a piece it didn't create.
-    public func renaming(_ id: Equipment, to name: String) -> Self {
-        guard var created = createdByID[id] else { return self }
-        created.name = name
-        return adding(created)
-    }
-
     /// The list without the created piece `id`.
     public func removing(_ id: Equipment) -> Self {
         var createdByID = createdByID

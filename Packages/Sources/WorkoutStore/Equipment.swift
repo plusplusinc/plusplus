@@ -69,18 +69,39 @@ public struct Equipment: Hashable, Sendable, RawRepresentable {
     }
 }
 
-/// A piece of equipment someone created, as they named it. Built-ins have no such record: their
-/// names ship (`Equipment.shipped`).
+/// A piece of equipment someone created, as they named it, and what it has. Built-ins have no
+/// such record: their names ship (`Equipment.shipped`).
 public struct CreatedEquipment: Identifiable, Equatable, Sendable {
     public let id: Equipment
     public var name: String
     public var createdAt: Date
+    /// What the piece has, nil for nothing: with `.weight`, an exercise using it holds a weight
+    /// (`Equipment.loadPiece(of:in:)`).
+    public var property: EquipmentProperty?
 
-    public init(id: Equipment = .newID(), name: String, createdAt: Date = .now) {
+    public init(
+        id: Equipment = .newID(),
+        name: String,
+        createdAt: Date = .now,
+        property: EquipmentProperty? = nil,
+    ) {
         self.id = id
         self.name = name
         self.createdAt = createdAt
+        self.property = property
     }
+
+    /// Whether an exercise using it gets a weight to plan and log.
+    public var hasWeight: Bool {
+        property == .weight
+    }
+}
+
+/// What a piece someone created has. Stored as its raw value, so one a newer build writes reads
+/// here as none.
+public enum EquipmentProperty: String, Sendable {
+    /// It holds a weight, as a sandbag or a weight vest does.
+    case weight
 }
 
 extension Set<Equipment> {

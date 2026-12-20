@@ -53,4 +53,47 @@ extension StoreUpgradeTests {
         #expect(reopened.equipment.created(blocks.id) == blocks)
         #expect(reopened.exercise(id: createdID)?.equipment == [.bench, blocks.id])
     }
+
+    @Test("A V24 store opens under V25 with its pieces kept, holding nothing, and keeps a weight")
+    func upgradeBeforeProperties() async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appending(path: "StoreUpgrade-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "PlusPlus.store")
+        let sandbag = Equipment.newID()
+        let createdID = CreatedExercise.newID()
+        do {
+            let schema = Schema(versionedSchema: StoreSchemaV24.self)
+            let old = try ModelContainer(
+                for: schema,
+                configurations: ModelConfiguration(schema: schema, url: url),
+            )
+            let context = ModelContext(old)
+            let piece = StoreSchemaV24.StoredEquipment(id: sandbag.rawValue)
+            piece.name = "Sandbag"
+            piece.createdAt = Date(timeIntervalSince1970: 1)
+            context.insert(piece)
+            let created = StoreSchemaV23.StoredExercise(id: createdID)
+            created.name = "Sandbag carry"
+            created.equipment = sandbag.rawValue
+            context.insert(created)
+            try context.save()
+        }
+
+        let store = try Self.current(at: url)
+        let exercises = try await store.exercises()
+        let piece = try #require(exercises.equipment.created(sandbag))
+        #expect(piece.name == "Sandbag")
+        #expect(piece.property == nil)
+        #expect(exercises.exercise(id: createdID)?.equipment == [sandbag])
+        #expect(exercises.exercise(id: createdID)?.load == nil)
+
+        var weighted = piece
+        weighted.property = .weight
+        try await store.save(weighted)
+        let reopened = try await Self.current(at: url).exercises()
+        #expect(reopened.equipment.created(sandbag)?.property == .weight)
+        #expect(reopened.exercise(id: createdID)?.load == .single)
+    }
 }

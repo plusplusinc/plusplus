@@ -55,13 +55,19 @@ public struct ExerciseList: Equatable, Sendable {
         self.equipment = equipment
         let builtIns = Exercise.builtIn.map { shipped in
             let exercise = customizationsByID[shipped.id]
-                .map { Exercise(builtIn: shipped, customized: $0.keeping(equipment)) } ?? shipped
+                .map {
+                    Exercise(
+                        builtIn: shipped,
+                        customized: $0.keeping(equipment),
+                        equipment: equipment,
+                    )
+                } ?? shipped
             return notesByID[shipped.id].map(exercise.noted) ?? exercise
         }
         let created = createdByID.values.map { created in
             var known = created
             known.equipment = created.equipment.filter(equipment.contains)
-            return Exercise(created: known)
+            return Exercise(created: known, equipment: equipment)
         }
         let unsorted = builtIns + created
         all = unsorted.sorted { one, other in
@@ -229,14 +235,10 @@ extension ExerciseList {
         all.filter { $0.equipment.contains(piece) }
     }
 
-    /// The list with the piece `created` in it, or renamed to its name.
+    /// The list with the piece `created` in it, or in place of the one with its id, its name and
+    /// property, so its exercises hold a weight or don't by it.
     public func addingEquipment(_ created: CreatedEquipment) -> Self {
         with(equipment: equipment.adding(created))
-    }
-
-    /// The list with the created piece `id` named `name`.
-    public func renamingEquipment(_ id: Equipment, to name: String) -> Self {
-        with(equipment: equipment.renaming(id, to: name))
     }
 
     /// The list without the created piece `id`, taken off every exercise that used it, as the

@@ -216,9 +216,16 @@ struct AppSessionAddExerciseTests {
         #expect(session.exercises.exercise(id: bench.id)?.equipment.contains(blocks) == true)
         session.addExerciseFilter.equipment = [.piece(blocks), .piece(.bench)]
 
-        await session.renameEquipment(blocks, to: " yoga blocks", weightUnit: .pounds)
+        await session.editEquipment(
+            blocks,
+            name: " yoga blocks",
+            property: .weight,
+            weightUnit: .pounds,
+        )
         #expect(session.exercises.equipment.name(of: blocks) == "Yoga blocks")
-        #expect(try await store.exercises().equipment.name(of: blocks) == "Yoga blocks")
+        let stored = try await store.exercises().equipment.created(blocks)
+        #expect(stored?.name == "Yoga blocks")
+        #expect(stored?.property == .weight)
 
         #expect(await session.deleteEquipment(blocks, weightUnit: .pounds))
         #expect(!session.exercises.equipment.contains(blocks))
@@ -233,9 +240,10 @@ struct AppSessionAddExerciseTests {
         let blocks = try #require(await session.createEquipment(named: "Blocks"))
         let dowel = try #require(await session.createEquipment(named: "Dowel"))
 
-        await session.renameEquipment(dowel, to: "bench", weightUnit: .pounds)
-        await session.renameEquipment(dowel, to: " BLOCKS ", weightUnit: .pounds)
-        await session.renameEquipment(dowel, to: "  ", weightUnit: .pounds)
+        for name in ["bench", " BLOCKS ", "  "] {
+            await session.editEquipment(dowel, name: name, property: .weight, weightUnit: .pounds)
+        }
+        #expect(session.exercises.equipment.created(dowel)?.property == nil)
         #expect(session.exercises.equipment.name(of: dowel) == "Dowel")
         #expect(session.exercises.equipment.name(of: blocks) == "Blocks")
         let stored = try await store.exercises().equipment

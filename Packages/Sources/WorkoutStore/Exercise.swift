@@ -110,16 +110,25 @@ extension Exercise {
     /// bodyweight built-in does). Its load and start
     /// are the shipped ones until Per side or the piece that holds the weight changes (adding a
     /// bench changes neither), then derived as a created exercise's are; its plan is the shipped
-    /// one until its measure changes, then a created exercise's for that measure.
-    init(builtIn shipped: Exercise, customized customization: Customization) {
+    /// one until its measure changes, then a created exercise's for that measure. `equipment`
+    /// says which of someone's own pieces hold a weight.
+    init(
+        builtIn shipped: Exercise,
+        customized customization: Customization,
+        equipment list: EquipmentList = .builtIn,
+    ) {
         let original = shipped.settings
         let settings = customization.applied(to: original)
-        let keepsLoad = Equipment.loadPiece(of: settings.equipment)
-            == Equipment.loadPiece(of: original.equipment)
+        let keepsLoad = Equipment.loadPiece(of: settings.equipment, in: list)
+            == Equipment.loadPiece(of: original.equipment, in: list)
             && settings.isPerSide == original.isPerSide
         let (load, startsAt) = keepsLoad
             ? (shipped.load, shipped.startsAt)
-            : Self.derivedLoad(equipment: settings.equipment, isPerSide: settings.isPerSide)
+            : Self.derivedLoad(
+                equipment: settings.equipment,
+                isPerSide: settings.isPerSide,
+                in: list,
+            )
         var tags = shipped.tags
         if settings.kind != original.kind {
             tags.kind = settings.kind.tag
