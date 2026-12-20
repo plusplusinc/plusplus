@@ -68,9 +68,10 @@ extension Store {
         stored.write(plan)
     }
 
-    /// The workout the week plan has up now, until it is done, whatever was opened or edited
-    /// since; launch opens it. Marked opened at `now`, so the Workouts list puts it first and,
-    /// should the plan stop having it up, launch's own rule finds it. Nil with nothing up. A
+    /// The workout the week plan has next, up today or not, until it is done, whatever was
+    /// opened or edited since; launch opens it. Marked opened at `now`, so the Workouts list puts
+    /// it first and, should the plan stop having it next, launch's own rule finds it. Nil with
+    /// no days chosen or no workout in the order. A
     /// mark that doesn't save is logged, not thrown: the workout up still opens.
     func workoutUp(
         among workouts: [StoredWorkout],
@@ -81,7 +82,7 @@ extension Store {
         let finishes = try finishes()
         let plan = stored.weekPlan.keeping(Set(workouts.map(\.id)))
         guard let upNext = plan.upNext(finishes: finishes, now: now, calendar: calendar),
-              upNext.isUp,
+              upNext.upFrom != nil,
               let up = workouts.first(where: { $0.id == upNext.workoutID })
         else { return nil }
         do {

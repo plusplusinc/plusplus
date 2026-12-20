@@ -19,7 +19,7 @@ extension AppSession {
     /// Saves an exercise's new settings: a created one's own, a built-in's as its customization,
     /// stored apart from the catalog. Every workout's rows of it read them at once, keeping
     /// their sets, reps or time, and weight. A created exercise's automatic rest follows its new
-    /// groups; a built-in's stays by its kind of lift.
+    /// groups; a built-in's stays by its kind of lift. Either set to Stretch rests none.
     public func customize(
         _ id: Exercise.ID,
         to settings: ExerciseSettings,

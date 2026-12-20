@@ -136,8 +136,8 @@ struct AppSessionWeekTests {
         #expect(try await relaunch().weekPlan().order == [push.id, built.id])
     }
 
-    /// Launched on a Wednesday onto Push, the latest edited, with Pull up from Thursday; then
-    /// the next day, after `touch`.
+    /// Launched on a Wednesday onto Push, the latest edited, with no routine yet; a routine
+    /// then set with Pull up from Thursday; then the next day, after `touch`.
     private func newDayAfterLaunch(touch: (AppSession) -> Void) async throws -> AppSession {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
@@ -145,12 +145,12 @@ struct AppSessionWeekTests {
             year: 2026, month: 11, day: 25, hour: 9,
         )))
         try await relaunch().save(push, at: Date(timeIntervalSinceReferenceDate: 2))
-        let plan = WeekPlan(trainingDays: [5], order: [pull.id])
-        try await relaunch().save(plan)
         let launch = try await relaunch().launch(
             weightUnit: .pounds, now: wednesday, calendar: calendar,
         )
         #expect(launch.workout?.id == push.id)
+        let plan = WeekPlan(trainingDays: [5], order: [pull.id])
+        try await relaunch().save(plan)
         let session = AppSession(
             launch: launch,
             today: wednesday,

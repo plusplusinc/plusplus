@@ -19,7 +19,7 @@ time. Every `@Model` follows these from the start:
 
 `Store` is the one `@ModelActor`, opened by `Store.open` with its own schema, versioned: every
 stored shape shipped so far is a `VersionedSchema` (`RoutineSchemaV1` to `V14`, then
-`StoreSchemaV15` to `V22`), and `StoreMigrationPlan` runs a lightweight stage between each but
+`StoreSchemaV15` to `V23`), and `StoreMigrationPlan` runs a lightweight stage between each but
 the two moving rows to renamed models, since a plain rename drops them silently. Staged
 migration refuses a store whose shape matches none of the plan's versions, so a shipped version
 never changes: a stored change is a new version, a new stage, and a test that opens the last
@@ -61,5 +61,5 @@ comment. V20's `StoredWeekPlan` holds Routine's days, order, ordering, draw;
 `WeekPlan` works out what is up.
 
 A row's `exerciseID` resolves through `ExerciseList`, the customized built-ins (V10) and V8's `StoredExercise`s, each
-with a `note` since V22 that is no customization and that Clear keeps; a row
+with a `note` (V22) that Clear keeps and a `kind` (V23); a row
 it can't resolve is left out at load and kept by saves. `deleteExercise` removes its rows too.

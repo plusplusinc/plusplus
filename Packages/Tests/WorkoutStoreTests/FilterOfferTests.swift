@@ -14,7 +14,7 @@ struct FilterOfferTests {
     func wholeName() {
         #expect(choices("back") == [.muscle(.back)])
         #expect(choices("BACK") == [.muscle(.back)])
-        #expect(choices("stretch") == [.kind(.stretch)])
+        #expect(choices("mobility") == [.kind(.mobility)])
         #expect(choices("Back!") == [.muscle(.back)])
     }
 
@@ -24,8 +24,13 @@ struct FilterOfferTests {
         #expect(choices("legs") == [.muscle(.legs)])
         #expect(choices("dumbbell") == [.equipment(.piece(.dumbbells))])
         #expect(choices("dumbbells") == [.equipment(.piece(.dumbbells))])
-        #expect(choices("stretches") == [.kind(.stretch)])
         #expect(choices("kettlebells") == [.equipment(.piece(.kettlebell))])
+    }
+
+    @Test("Stretch, singular or plural, offers Mobility, the kind's name")
+    func stretchOffersMobility() {
+        #expect(choices("stretch") == [.kind(.mobility)])
+        #expect(choices("Stretches") == [.kind(.mobility)])
     }
 
     @Test("A name of several words offers its choice, however they are joined")
@@ -54,7 +59,7 @@ struct FilterOfferTests {
 
     @Test("A choice already on is not offered; a different kind is")
     func alreadyOn() {
-        let back = ExerciseFilter(muscleGroups: [.back], kind: .stretch)
+        let back = ExerciseFilter(muscleGroups: [.back], kind: .mobility)
         #expect(choices("back", back).isEmpty)
         #expect(choices("stretch", back).isEmpty)
         #expect(choices("legs", back) == [.muscle(.legs)])
@@ -95,10 +100,10 @@ struct FilterOfferTests {
     func turnOn() {
         var filter = ExerciseFilter(muscleGroups: [.back], kind: .strength)
         filter.turnOn(.muscle(.legs))
-        filter.turnOn(.kind(.stretch))
+        filter.turnOn(.kind(.mobility))
         filter.turnOn(.equipment(.none))
         #expect(filter.muscleGroups == [.back, .legs])
-        #expect(filter.kind == .stretch)
+        #expect(filter.kind == .mobility)
         #expect(filter.equipment == [.none])
         #expect(filter.muscleLabel == "Back, Legs")
     }

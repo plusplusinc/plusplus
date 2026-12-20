@@ -231,7 +231,7 @@ struct OfferButtons: Layout {
         FilterOfferLine(offers: [
             .init(title: "Medicine ball", filterName: "Equipment") { },
             .init(title: "Balance board", filterName: "Equipment") { },
-            .init(title: "Stretch", filterName: "Kind") { },
+            .init(title: "Mobility", filterName: "Kind") { },
         ])
     }
     .padding()

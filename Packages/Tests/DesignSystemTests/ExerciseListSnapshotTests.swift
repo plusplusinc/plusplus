@@ -88,7 +88,7 @@ struct ExerciseListSnapshotTests {
     @Test("The filter buttons with choices, light, after Clear's ×, a circle their height")
     func filtersOn() {
         assertThemedSnapshots(
-            of: filterRow([("Chest, Back", true), ("Stretch", true), ("Dumbbells, Bench", true)])
+            of: filterRow([("Chest, Back", true), ("Mobility", true), ("Dumbbells, Bench", true)])
                 .padding(.top, Spacing.sm)
                 .background(Color.pp(.background)),
             width: Self.screenWidth,
@@ -131,7 +131,7 @@ struct ExerciseListSnapshotTests {
             of: FilterOfferLine(offers: [
                 .init(title: "Medicine ball", filterName: "Equipment") { },
                 .init(title: "Balance board", filterName: "Equipment") { },
-                .init(title: "Stretch", filterName: "Kind") { },
+                .init(title: "Mobility", filterName: "Kind") { },
             ])
             .padding(Spacing.md)
             .background(Color.pp(.background)),
