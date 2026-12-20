@@ -40,8 +40,8 @@ public struct BarSearchField<Leading: View>: View {
     let width: CGFloat
     /// The bar's inline title, drawn here for the field to cover; nil when the bar shows its own.
     let title: LocalizedStringKey?
-    /// Where the title centers, the screen's middle, in global coordinates.
-    let titleCenterX: CGFloat
+    /// Room the bar keeps left of the item for its back button; the title centers half of it left.
+    let leadingRoom: CGFloat
     /// The bar's leading button, drawn at the item's leading edge for the field to take over. It
     /// brings its own glass (`BarGlassButtonStyle`).
     let leading: Leading
@@ -55,7 +55,7 @@ public struct BarSearchField<Leading: View>: View {
         prompt: LocalizedStringKey,
         width: CGFloat,
         title: LocalizedStringKey? = nil,
-        titleCenterX: CGFloat = 0,
+        leadingRoom: CGFloat = 0,
         onSubmit: @escaping () -> Void = { },
         @ViewBuilder leading: () -> Leading,
     ) {
@@ -64,7 +64,7 @@ public struct BarSearchField<Leading: View>: View {
         self.prompt = prompt
         self.width = width
         self.title = title
-        self.titleCenterX = titleCenterX
+        self.leadingRoom = leadingRoom
         self.onSubmit = onSubmit
         self.leading = leading()
     }
@@ -77,7 +77,7 @@ public struct BarSearchField<Leading: View>: View {
     @State private var meeting: Task<Void, Never>?
     @Namespace private var glass
     /// The item's middle in global coordinates, where the title is laid out; its offset moves it
-    /// to the screen's middle. Read from the item, not the title, which its own offset moves.
+    /// to the bar's middle. Read from the item, not the title, which its own offset moves.
     @State private var itemMidX: CGFloat = 0
     @State private var titleWidth: CGFloat = 0
     @Environment(\.displayScale) private var displayScale
@@ -170,10 +170,11 @@ public struct BarSearchField<Leading: View>: View {
         10
     }
 
-    /// From the item's middle to the screen's, with the title's leading edge on the pixel below,
-    /// as the bar places its own: rounded to the nearest, it sat a pixel to the right.
+    /// From the item's middle to the bar's, with the title's leading edge on the pixel below, as
+    /// the bar places its own: rounded to the nearest, it sat a pixel to the right. Not from the
+    /// screen's middle, which a push moves to its end at once: the title jumped onto Back.
     private var titleOffset: CGFloat {
-        let leading = titleCenterX - titleWidth / 2
+        let leading = itemMidX - leadingRoom / 2 - titleWidth / 2
         return (leading * displayScale).rounded(.down) / displayScale
             - (itemMidX - titleWidth / 2)
     }

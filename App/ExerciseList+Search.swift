@@ -22,8 +22,6 @@ struct SearchField<Leading: View>: ViewModifier {
 
     /// The screen's width, which the item spans but for the bar's margins.
     @State private var width: CGFloat = 0
-    /// The screen's middle in global coordinates, where a drawn title centers.
-    @State private var midX: CGFloat = 0
     /// Held here, not in the item: the bar reads its item's elements again only as the host's
     /// state changes (`BarSearchField`).
     @State private var isOpen = false
@@ -36,9 +34,6 @@ struct SearchField<Leading: View>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midX } action: {
-                midX = $0
-            }
             .toolbar(removing: .title)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -57,7 +52,7 @@ struct SearchField<Leading: View>: ViewModifier {
                         prompt: "Search",
                         width: width - 2 * Spacing.md - leadingRoom,
                         title: title,
-                        titleCenterX: midX,
+                        leadingRoom: leadingRoom,
                         onSubmit: onSubmit,
                     ) { leading }
                 }
