@@ -137,7 +137,7 @@ struct WorkoutFilterTests {
         #expect(!named.contains("Kettlebell"))
         let both = try Self.filtered(WorkoutFilter(equipment: [.piece(.dumbbells), .piece(.bench)]))
         #expect(both.matches.map(\.name) == ["Bench", "Rows"])
-        #expect(both.alsoNeeds.map(\.piece) == [.kettlebell, .barbell])
+        #expect(both.alsoNeeds.map(\.piece) == [.barbell, .kettlebell])
     }
 
     @Test("A workout that fails Muscle or Length is in no section")

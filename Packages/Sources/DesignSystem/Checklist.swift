@@ -2,7 +2,9 @@
 import SwiftUI
 
 /// A list pushed from one of New exercise's rows, Muscle groups or Equipment: every item, any
-/// number checked, a tap toggling one. Rows with their own marks rather than
+/// number checked, a tap toggling one. A plain list, its rows straight on the screen's
+/// background with no card around them, as Add exercise's are. Rows with their own marks rather
+/// than
 /// `List(selection:)`, which needs edit mode on iPhone. Every row ends in a circle: empty and
 /// gray while unchecked, so an untouched list already says any number can be checked, and
 /// filled green with a cut-out check once checked.
@@ -47,16 +49,16 @@ public struct Checklist<Item: Hashable>: View {
 
     public var body: some View {
         ScrollViewReader { proxy in
-            Form {
-                Section {
-                    ForEach(items, id: \.self) { item in
-                        row(item)
-                            .modifier(ChecklistHold(menu: menu?(item)))
-                    }
-                    create.map(createRow)
+            List {
+                ForEach(items, id: \.self) { item in
+                    row(item)
+                        .modifier(ChecklistHold(menu: menu?(item)))
+                        // No line over the first row, ruling off the title, as in Add exercise.
+                        .listRowSeparator(item == items.first ? .hidden : .automatic, edges: .top)
                 }
-                .listRowBackground(Color.pp(.surface))
+                create.map(createRow)
             }
+            .listStyle(.plain)
             // Once the item is in the list: a created item can reach `items` an update after
             // it is revealed, and a scroll to an id the list lacks does nothing.
             .onChange(of: revealed.flatMap { items.contains($0) ? $0 : nil }) { _, item in
@@ -82,8 +84,11 @@ public struct Checklist<Item: Hashable>: View {
                     .foregroundStyle(Color.pp(.textPrimary))
             }
         }
-        // The line above it starts at the row's edge, not at its words past the +.
+        // The line above it starts at the row's edge, not at its words past the +, as Add
+        // exercise's Create row's does; none under it, which would close the list.
         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+        .listRowBackground(Color.pp(.background))
+        .listRowSeparator(.hidden, edges: items.isEmpty ? .all : .bottom)
         .accessibilityIdentifier("checklist.create")
     }
 
@@ -115,6 +120,7 @@ public struct Checklist<Item: Hashable>: View {
                 .accessibilityHidden(true)
             }
         }
+        .listRowBackground(Color.pp(.background))
         .accessibilityAddTraits(isChecked ? .isSelected : [])
     }
 }
@@ -182,7 +188,7 @@ private struct ChecklistHold: ViewModifier {
     NavigationStack {
         Checklist(
             title: "Equipment",
-            items: ["Pull-up bar", "Rings", "Balance board", "Blocks", "Dowel"],
+            items: ["Balance board", "Blocks", "Dowel", "Pull-up bar", "Rings"],
             checked: $checked,
             create: ChecklistCreate(title: "Create equipment") { },
             menu: { item in

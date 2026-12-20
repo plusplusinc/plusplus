@@ -208,10 +208,10 @@ struct CreatedExerciseTests {
     func equipmentLine() {
         let list = EquipmentList.builtIn
         #expect(list.line(of: [Equipment.rings]) == "Rings")
-        #expect(list.line(of: [Equipment.bench, .dumbbells]) == "Dumbbells, bench")
+        #expect(list.line(of: [Equipment.bench, .dumbbells]) == "Bench, dumbbells")
         #expect(list.line(of: Set<Equipment>()) == nil)
         #expect(list.line(of: Self.exercise(.back, [.dumbbells, .bench]).equipment)
-            == "Dumbbells, bench")
+            == "Bench, dumbbells")
     }
 
     @Test("A superset with a created exercise shares a muscle by its group")

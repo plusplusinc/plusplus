@@ -26,7 +26,8 @@ public struct Equipment: Hashable, Sendable, RawRepresentable {
     public static let rings = Self(rawValue: "rings")
     public static let balanceBoard = Self(rawValue: "balance-board")
 
-    /// The pieces that ship, in display order, the order an exercise's equipment is listed in.
+    /// The pieces that ship, in the order an exercise's equipment is stored in (`Set.stored`);
+    /// lists show them by name (`EquipmentList`).
     public static let builtIn = shipped.map(\.piece)
 
     static let createdPrefix = "equipment:"
@@ -41,8 +42,8 @@ public struct Equipment: Hashable, Sendable, RawRepresentable {
         rawValue.hasPrefix(Self.createdPrefix)
     }
 
-    /// What the built-ins ship with: the name, the piece as "Also needs …" reads it, in display
-    /// order.
+    /// What the built-ins ship with: the name, the piece as "Also needs …" reads it, in the
+    /// order an exercise stores them.
     static let shipped: [Shipped] = [
         Shipped(.dumbbells, "Dumbbells", "dumbbells"),
         Shipped(.kettlebell, "Kettlebell", "a kettlebell"),
@@ -83,7 +84,7 @@ public struct CreatedEquipment: Identifiable, Equatable, Sendable {
 }
 
 extension Set<Equipment> {
-    /// Raw values joined by commas: the built-ins in display order, then created ones by raw
+    /// Raw values joined by commas: the built-ins in shipped order, then created ones by raw
     /// value, so an exercise using only built-ins stores what it always has. A string, not an
     /// array, which SwiftData would store, and CloudKit sync, as opaque bytes.
     var stored: String {

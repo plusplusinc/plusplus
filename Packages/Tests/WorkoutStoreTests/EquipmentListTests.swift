@@ -23,16 +23,25 @@ struct EquipmentListTests {
     )
     static let list = EquipmentList(created: [trx, blocks])
 
-    @Test("The built-ins come first in display order, then created pieces in the order made")
+    @Test("Built-ins and created pieces list together by name, whatever its case")
     func order() {
-        #expect(Self.list.all == Equipment.builtIn + [Self.blocks.id, Self.trx.id])
-        #expect(Self.list.choices.first == EquipmentChoice.none)
-        #expect(Self.list.choices.last == .piece(Self.trx.id))
+        let lower = CreatedEquipment(
+            id: Equipment(rawValue: "equipment:ab-wheel"),
+            name: "ab wheel",
+            createdAt: Date(timeIntervalSince1970: 3),
+        )
+        let list = Self.list.adding(lower)
+        #expect(list.all == [
+            lower.id, .balanceBoard, .band, .barbell, .bench, Self.blocks.id, .dumbbells,
+            .kettlebell, .medicineBall, .pullUpBar, .rings, Self.trx.id,
+        ])
+        #expect(list.choices.first == EquipmentChoice.none)
+        #expect(list.choices.last == .piece(Self.trx.id))
     }
 
     @Test("A line lowercases built-ins after the first and keeps a created name's capitals")
     func line() {
-        #expect(Self.list.line(of: [.bench, .dumbbells]) == "Dumbbells, bench")
+        #expect(Self.list.line(of: [.bench, .dumbbells]) == "Bench, dumbbells")
         #expect(Self.list.line(of: [Self.trx.id, .dumbbells]) == "Dumbbells, TRX")
         #expect(Self.list.line(of: [Self.blocks.id]) == "Blocks")
         // A piece the list doesn't have is left out.
@@ -56,7 +65,7 @@ struct EquipmentListTests {
         #expect(Self.list.matching("") == Self.list.all)
     }
 
-    @Test("A stored line keeps built-ins in display order, then created ids")
+    @Test("A stored line keeps built-ins in shipped order, then created ids")
     func stored() {
         let pieces: Set<Equipment> = [Self.trx.id, .bench, .dumbbells, Self.blocks.id]
         #expect(pieces.stored == "dumbbells,bench,equipment:blocks,equipment:trx")

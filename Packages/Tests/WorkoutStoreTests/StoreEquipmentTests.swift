@@ -35,7 +35,7 @@ struct StoreEquipmentTests {
         try await relaunch().save(Customization(of: shipped, to: settings))
 
         let exercises = try await relaunch().exercises()
-        #expect(exercises.equipment.all.last == blocks.id)
+        #expect(exercises.equipment.all.contains(blocks.id))
         #expect(exercises.equipment.name(of: blocks.id) == "Blocks")
         #expect(exercises.exercise(id: created.id)?.equipment == [blocks.id, .bench])
         #expect(exercises.exercise(id: Self.benchID)?.equipment.contains(blocks.id) == true)

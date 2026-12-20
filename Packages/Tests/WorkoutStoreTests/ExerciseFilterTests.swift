@@ -97,7 +97,7 @@ struct ExerciseFilterTests {
         #expect(ExerciseFilter(muscleGroups: [.back, .chest, .core]).muscleLabel == "3 muscles")
         #expect(ExerciseFilter(kind: .mobility).kindLabel == "Mobility")
         let two = ExerciseFilter(equipment: [.piece(.bench), .piece(.dumbbells)])
-        #expect(two.equipmentLabel(.builtIn) == "Dumbbells, Bench")
+        #expect(two.equipmentLabel(.builtIn) == "Bench, Dumbbells")
         let three = ExerciseFilter(equipment: [.piece(.bench), .none, .piece(.dumbbells)])
         #expect(three.equipmentLabel(.builtIn) == "No equipment +2")
     }
@@ -164,7 +164,7 @@ struct ExerciseFilterTests {
             muscleGroups: [.back, .chest],
             kind: .strength,
             equipment: [.piece(.bench), .piece(.dumbbells)],
-        ).carriedLine(.builtIn) == "Chest, Back, Dumbbells, Bench")
+        ).carriedLine(.builtIn) == "Chest, Back, Bench, Dumbbells")
         #expect(ExerciseFilter(muscleGroups: [.chest], equipment: [.none])
             .carriedLine(.builtIn) == "Chest, Bodyweight")
         #expect(ExerciseFilter(kind: .mobility).carriedLine(.builtIn) == nil)

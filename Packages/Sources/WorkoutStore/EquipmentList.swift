@@ -1,11 +1,11 @@
 import Foundation
 
-/// Every piece of equipment there is: the built-ins in display order, then the ones someone
-/// created, in the order they were made. The one place a piece gets its name and its place, so
+/// Every piece of equipment there is, the built-ins and the ones someone created together, in
+/// display order: alphabetical by name. The one place a piece gets its name and its place, so
 /// every line, filter, and checklist lists pieces in the same order.
 public struct EquipmentList: Equatable, Sendable {
-    /// The built-ins, then created pieces by when they were made; a tie by id, so the order is
-    /// stable if sync ever leaves two made at once.
+    /// Every piece by name, localized and case-insensitive; a tie by id, so the order is stable
+    /// if two pieces ever share a name.
     public let all: [Equipment]
     private let createdByID: [Equipment: CreatedEquipment]
 
@@ -20,7 +20,15 @@ public struct EquipmentList: Equatable, Sendable {
 
     private init(createdByID: [Equipment: CreatedEquipment]) {
         self.createdByID = createdByID
-        all = Equipment.builtIn + createdByID.values.sorted(by: Self.isEarlier).map(\.id)
+        let named = Equipment.shipped.map { ($0.piece, $0.name) }
+            + createdByID.values.map { ($0.id, $0.name) }
+        all = named.sorted { one, other in
+            switch one.1.localizedCaseInsensitiveCompare(other.1) {
+            case .orderedAscending: true
+            case .orderedDescending: false
+            case .orderedSame: one.0.rawValue < other.0.rawValue
+            }
+        }.map(\.0)
     }
 
     private static func isEarlier(_ one: CreatedEquipment, _ other: CreatedEquipment) -> Bool {
@@ -59,7 +67,7 @@ public struct EquipmentList: Equatable, Sendable {
         ordered(pieces).compactMap(name(of:))
     }
 
-    /// The pieces as a line of text in display order, "Dumbbells, bench", or nil for none: a
+    /// The pieces as a line of text in display order, "Bench, dumbbells", or nil for none: a
     /// built-in lowercased after the first, as a sentence reads it; one someone created keeps
     /// its own capitals ("Dumbbells, TRX").
     public func line(of pieces: some Sequence<Equipment>) -> String? {

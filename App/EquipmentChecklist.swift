@@ -2,10 +2,10 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// Customize's Equipment, pushed from its Equipment row: every piece, the built-ins and then
-/// the person's own in the order made, any number checked (`Checklist`), under the system's
-/// back button, with search in the bar's trailing edge (`SearchField`). The back button stays
-/// the system's so the back swipe keeps working; the field opens over the title.
+/// Customize's Equipment, pushed from its Equipment row: every piece, the built-ins and the
+/// person's own together by name (`EquipmentList`), any number checked (`Checklist`), under the
+/// system's back button, with search in the bar's trailing edge (`SearchField`). The back button
+/// stays the system's so the back swipe keeps working; the field opens over the title.
 ///
 /// The list ends in "Create equipment". With nothing typed it opens search, focused, the sheet
 /// going to full height; with a name typed that no piece has (by the exercises' folding), it

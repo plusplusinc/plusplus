@@ -65,8 +65,8 @@ struct ExerciseListSnapshotTests {
         )
     }
 
-    /// Customize's Equipment from Rings down: pieces of the person's own after the built-ins,
-    /// each with a hold menu, ending in the row that creates one.
+    /// Customize's Equipment from Medicine ball down: pieces of the person's own among the
+    /// built-ins by name, each with a hold menu, ending in the row that creates one.
     private func equipment(_ items: [String], checked: Set<String>, create: String) -> some View {
         NavigationStack {
             Checklist(
@@ -80,12 +80,12 @@ struct ExerciseListSnapshotTests {
         }
     }
 
-    @Test("Pieces of your own after the built-ins, then Create equipment, its line from the + on")
+    @Test("Rows on the background, no card, then Create equipment, its line from the row's edge")
     func checklistWithOwnPieces() {
         assertThemedSnapshots(
             of: equipment(
-                ["Rings", "Balance board", "Blocks", "Dowel"],
-                checked: ["Dowel"],
+                ["Medicine ball", "Pull-up bar", "Rings", "TRX"],
+                checked: ["TRX"],
                 create: "Create equipment",
             )
             // Room for Create equipment at AX5 too.
