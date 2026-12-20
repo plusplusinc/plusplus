@@ -19,7 +19,7 @@ time. Every `@Model` follows these from the start:
 
 `Store` is the one `@ModelActor`, opened by `Store.open` with its own schema, versioned: every
 stored shape shipped so far is a `VersionedSchema` (`RoutineSchemaV1` to `V14`, then
-`StoreSchemaV15` to `V23`), and `StoreMigrationPlan` runs a lightweight stage between each but
+`StoreSchemaV15` to `V24`), and `StoreMigrationPlan` runs a lightweight stage between each but
 the two moving rows to renamed models, since a plain rename drops them silently. Staged
 migration refuses a store whose shape matches none of the plan's versions, so a shipped version
 never changes: a stored change is a new version, a new stage, and a test that opens the last
@@ -27,8 +27,8 @@ shape, written on disk, under it (`StoreUpgradeTests`). Its `Stored…` models a
 `Workout`, a value, crosses the boundary, and the store diffs its rows by id rather than
 replacing them, so a row's identity, and later its sync record, is stable. A row carries its
 `position`, since a relationship is unordered, and its plan: `sets`, `reps` or `seconds` (apart,
-so a stored number never changes meaning if an exercise's measure does), and `weight` with
-`weightUnit`, the unit's raw string. Each is optional, and nil means never stored: a row saved
+so a number keeps its meaning if the measure changes), and `weight` with
+`weightUnit`, the unit's raw string. Each is optional; nil is never stored: a row saved
 before plans existed reads as its exercise's default, field by field, as does a value out of
 range or for the other measure; a weight never stored, or in an unknown unit, reads as the
 exercise's starting weight in the region's unit, which `launch` is given. A
@@ -41,10 +41,9 @@ with every rest automatic. Every save stores every row's plan, default or not, s
 the fields that changed, so an unchanged row stays clean. A row's `supersetID`, optional,
 joins it to the rows next to it with the same id; a workout is normalized as it loads
 (`normalizeSupersets()`). Writes save through `saveOrRollback(_:)`, which undoes a failed
-one; an actor's context never autosaves. An empty workout is deleted rather than stored, and
-every save marks the workout edited (`editedAt`), since a workout saves only when its name or
-rows changed. Opening a saved workout (`openWorkout`) marks it opened (`openedAt`), so an open
-is never taken for an edit.
+one; an actor's context never autosaves. An empty workout is deleted; every save
+marks it edited (`editedAt`), since a workout saves only when its name or
+rows changed. Opening a workout (`openWorkout`) marks it opened (`openedAt`), never edited.
 
 `WorkoutSession`, stored as `StoredWorkoutSession`, holds its workout's id, not a relationship, and
 the workout's name as it was, so renaming or deleting the workout leaves it. It has no status:
@@ -63,3 +62,5 @@ comment. V20's `StoredWeekPlan` holds Routine's days, order, ordering, draw;
 A row's `exerciseID` resolves through `ExerciseList`, the customized built-ins (V10) and V8's `StoredExercise`s, each
 with a `note` (V22) that Clear keeps and a `kind` (V23); a row
 it can't resolve is left out at load and kept by saves. `deleteExercise` removes its rows too.
+V24's `StoredEquipment`: the person's pieces, their ids after the built-ins' in an
+exercise's equipment.
