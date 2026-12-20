@@ -61,6 +61,25 @@ extension AppSessionDrawerWayTests {
         #expect(!clock.hasSleeper, "no beat is left to land on Log")
     }
 
+    /// As from the drawer's New or Week's order, where `workoutPushedMidWay` reads only the beats.
+    @Test(
+        "A workout opened at any step ends the trip and leaves no workout for Log",
+        arguments: DrawerTrip.Step.allCases,
+    )
+    func workoutOpened(at step: DrawerTrip.Step) async throws {
+        let session = try await finished(at: step)
+        let finished = session.current.id
+        let beats = session.trip?.beats
+        await session.startNew()
+        await beats?.value
+        #expect(session.screen == .pushedWorkout)
+        #expect(session.current.id != finished, "the new workout is up, not the finished one")
+        #expect(session.trip == nil)
+        #expect(session.justFinished == nil, "a later Log would leave it out, then bring it in")
+        #expect(!session.isHeldStill)
+        #expect(!clock.hasSleeper, "no beat is left to land on Log")
+    }
+
     @Test(
         "Back pops the workout and the trip still lands on Log; on Log it pops nothing",
         arguments: DrawerTrip.Step.allCases,
