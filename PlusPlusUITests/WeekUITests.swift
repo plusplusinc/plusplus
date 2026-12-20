@@ -22,11 +22,11 @@ final nonisolated class WeekUITests: XCTestCase {
         return app
     }
 
-    /// Wednesday, with Monday's Push done and Tuesday's Pull missed: launch opens Pull with its
+    /// Thursday, with Monday's Push done and Tuesday's Pull missed: launch opens Pull with its
     /// line, and Routine says the same, Pull on top and green, Push, done last, at the bottom.
     @MainActor
     func testLaunchAfterAMiss() {
-        let app = launch(on: "2026-11-25", done: "Push@2026-11-23")
+        let app = launch(on: "2026-11-26", done: "Push@2026-11-23")
         XCTAssertEqual(app.workoutTitle.value(becoming: "Pull"), "Pull")
         let line = app.buttons["workout.next"]
         XCTAssertTrue(line.appears(), "No line under the workout up")
