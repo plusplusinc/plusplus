@@ -226,4 +226,21 @@ struct AppSessionAddExerciseTests {
         #expect(session.addExerciseFilter.equipment == [.piece(.bench)])
         #expect(try await store.exercises().exercises(using: blocks).isEmpty)
     }
+
+    @Test("A rename to a built-in's name, another piece's, or nothing leaves the piece's name")
+    func renameRefusesATakenName() async throws {
+        let session = try sessionKeepingLegs()
+        let blocks = try #require(await session.createEquipment(named: "Blocks"))
+        let dowel = try #require(await session.createEquipment(named: "Dowel"))
+
+        await session.renameEquipment(dowel, to: "bench", weightUnit: .pounds)
+        await session.renameEquipment(dowel, to: " BLOCKS ", weightUnit: .pounds)
+        await session.renameEquipment(dowel, to: "  ", weightUnit: .pounds)
+        #expect(session.exercises.equipment.name(of: dowel) == "Dowel")
+        #expect(session.exercises.equipment.name(of: blocks) == "Blocks")
+        let stored = try await store.exercises().equipment
+        #expect(stored.name(of: dowel) == "Dowel")
+        #expect(stored.name(of: blocks) == "Blocks")
+        #expect(stored.name(of: .bench) == "Bench")
+    }
 }
