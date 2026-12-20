@@ -36,11 +36,13 @@ struct EquipmentChecklist: View {
 
     var body: some View {
         let typed = list.createName(for: query)
+        // A typed name a piece already has makes nothing: the row goes, and the piece shows.
+        let namesTaken = typed == nil && !EquipmentList.createdName(from: query).isEmpty
         Checklist(
             title: "Equipment",
             items: list.matching(query),
             checked: $checked,
-            create: ChecklistCreate(
+            create: namesTaken ? nil : ChecklistCreate(
                 title: typed.map { "Create \u{201C}\($0)\u{201D}" } ?? "Create equipment",
             ) { create(typed) },
             menu: { piece in
