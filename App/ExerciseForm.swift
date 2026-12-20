@@ -37,7 +37,7 @@ struct ExerciseForm: View {
     /// The exercise customized, which its name may stay the name of.
     let id: Exercise.ID
     let exercises: ExerciseList
-    /// The names of the workouts that use the exercise customized, latest first.
+    /// The names of the workouts that use the exercise customized, in alphabetical order.
     let usedIn: [String]
     /// Takes each change as it is made.
     let onSave: (ExerciseSettings) async -> Void
@@ -283,7 +283,7 @@ struct ExerciseForm: View {
     }
 }
 
-/// The workouts a created exercise is used in, by name, the latest opened or edited first,
+/// The workouts a created exercise is used in, by name, in alphabetical order,
 /// pushed from its Customize form's Used in. Names only: nothing here opens.
 struct UsedInList: View {
     let names: [String]
@@ -294,8 +294,6 @@ struct UsedInList: View {
                 ForEach(Array(names.enumerated()), id: \.offset) { _, name in
                     Text(name)
                 }
-            } footer: {
-                Text("Most recently used first.")
             }
             .listRowBackground(Color.pp(.surface))
         }

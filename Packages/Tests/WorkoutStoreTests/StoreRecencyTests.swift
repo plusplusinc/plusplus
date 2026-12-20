@@ -109,7 +109,7 @@ struct StoreRecencyTests {
         #expect(try await listed() == names.reversed())
     }
 
-    @Test("The open workout comes first, as it is now")
+    @Test("The open workout lists as it is now, and an empty one not at all")
     func withOpen() {
         let first = Self.workout("A")
         var second = Self.workout("B")
@@ -118,6 +118,13 @@ struct StoreRecencyTests {
         second.name = "B edited"
         #expect(stored.withOpen(second).map(\.name) == ["B edited", "A", "C"])
         #expect(stored.withOpen(Workout()).map(\.name) == ["A", "B", "C"])
+    }
+
+    @Test("Workouts list alphabetically, case aside and numbers by value")
+    func alphabetical() {
+        let workouts = ["upper body", "Day 10", "Arms", "Day 2"].map(Self.workout)
+        #expect(workouts.alphabetical(by: .muscleGroupsOnly).map(\.name)
+            == ["Arms", "Day 2", "Day 10", "upper body"])
     }
 
     @Test("A list holds the order it was drawn in, as the workouts change")
