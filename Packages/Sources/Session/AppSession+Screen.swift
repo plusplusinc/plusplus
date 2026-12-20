@@ -231,7 +231,8 @@ extension AppSession {
         }
     }
 
-    /// The beats of a drawer opened for a way through it (`show(_:after:throughDrawer:markWait:)`):
+    /// The beats of a drawer opened for a trip through it
+    /// (`show(_:after:throughDrawer:markWait:)`):
     /// when its slide has visibly arrived, and how long it is held open before the mark moves
     /// and after it lands.
     public struct DrawerOpening: Sendable {

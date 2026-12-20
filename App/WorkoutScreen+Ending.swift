@@ -23,8 +23,7 @@ extension WorkoutScreen {
     /// until Log replaces it (`end(holdingStill:_:)`). The way there is the session's trip to
     /// Log, one sequence from the "++" to Log bringing the workout in (`DrawerTrip`): until the
     /// drawer opens, no touch reaches the app (`windowTouchesOff(_:)`, `AppSession.isHeldStill`).
-    /// With VoiceOver, straight to Log, with no
-    /// burst, the two impacts still playing a beat apart.
+    /// With VoiceOver, straight to Log, with no burst, the two impacts still playing a beat apart.
     func finish() {
         finish(at: .now)
     }

@@ -5,12 +5,11 @@ import XCTest
 /// History; and keeps it: a relaunch then opens the Workouts list, where after Discard it
 /// reopens this one (`StoreWorkoutSessionTests` holds both launch rules and every saved field).
 /// Which set comes next is `WorkoutLoggingTests`', and how the row looks is
-/// `WorkoutRailSnapshotTests`'; this is the key's wire to finishing and to Log. On
-/// the way, it reads where Start leaves the list, which only the running app's scroll view
-/// shows: on a one-exercise workout, a break left it low in most runs; that a tap beside the
-/// low + through "Start in" opens nothing, which only the running app's hit testing shows; and
-/// that the exercise,
-/// held until it lifts and let go in place through its "Start in", stays there. Its own test,
+/// `WorkoutRailSnapshotTests`'; this is the key's wire to finishing and to Log. On the way, it
+/// reads that a tap beside the low + through "Start in" opens nothing, which only the running
+/// app's hit testing shows; that the exercise, held until it lifts and let go in place through
+/// its "Start in", stays there; and where Start leaves the list, which only the running app's
+/// scroll view shows: on a one-exercise workout, a break left it low in most runs. Its own test,
 /// since it launches with one exercise seeded and its own name. The exercise is a plank of one
 /// 3 s set (`-seedSets 1`, `-seedTime 3`), which counts down after its "Start in" and logs
 /// itself, with no tap on its key: long enough to read the counting key and where the list
@@ -54,7 +53,7 @@ final nonisolated class WorkoutFinishUITests: XCTestCase {
                     "A tap beside the + through \"Start in\" opened Add exercise",
                 )
             }
-        heldInPlaceStaysPut(row)
+        heldInPlaceStaysPut(row, in: app)
         XCTContext.runActivity(named: "Start leaves the list resting on the exercise") { _ in
             // Read once the workout's key is up, after the set's "Start in", which shows none: a
             // bottom inset that changed at the key's hand-off left this workout's list 52.7 pt
@@ -95,11 +94,12 @@ final nonisolated class WorkoutFinishUITests: XCTestCase {
     /// drop, which only the running app shows: on this list, shorter than the screen, the room a
     /// held row adds below it once left it shorter than the screen for a pass on the drop, and
     /// the list jumped to its top. Read against where the row was, not the bar, so it holds
-    /// wherever Start left it. Taken through "Start in", whose 5 s it ends well inside, so it
-    /// costs no wait of its own: the exercise is already the current one there, and the key's
-    /// room is kept, as through the count.
+    /// wherever Start left it. Taken through "Start in", which it ends inside with about 2 s to
+    /// spare on Xcode Cloud, so it costs no wait of its own: the exercise is already the current
+    /// one there, and the key's room is kept, as through the count. A hold that outlasts it
+    /// fails here by name, not as the count's checks after it.
     @MainActor
-    private func heldInPlaceStaysPut(_ row: XCUIElement) {
+    private func heldInPlaceStaysPut(_ row: XCUIElement, in app: XCUIApplication) {
         XCTContext.runActivity(named: "Held and let go in place, the exercise stays put") { _ in
             XCTAssertTrue(
                 settling(row.frame.minY, still: 0.25, within: 3),
@@ -113,6 +113,10 @@ final nonisolated class WorkoutFinishUITests: XCTestCase {
             )
             let moved = row.frame.minY - before
             XCTAssertLessThan(abs(moved), 1, "After the drop, the exercise moved \(moved) pt")
+            XCTAssertFalse(
+                app.workoutKey.exists,
+                "The hold outlasted \"Start in\": the key came up under it",
+            )
         }
     }
 }

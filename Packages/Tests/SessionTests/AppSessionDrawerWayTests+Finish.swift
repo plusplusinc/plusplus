@@ -55,13 +55,18 @@ extension AppSessionDrawerWayTests {
         await beats?.value
         #expect(session.screen == screen)
         #expect(!session.isDrawerOpen)
+        expectEndedForGood(session)
+    }
+
+    /// The trip over, its workout dropped, and nothing left to play.
+    private func expectEndedForGood(_ session: AppSession) {
         #expect(session.trip == nil)
         #expect(session.justFinished == nil, "a later Log would leave it out, then bring it in")
         #expect(!session.isHeldStill)
         #expect(!clock.hasSleeper, "no beat is left to land on Log")
     }
 
-    /// As from the drawer's New or Week's order, where `workoutPushedMidWay` reads only the beats.
+    /// As from the drawer's New, where `workoutPushedMidWay` reads only the beats.
     @Test(
         "A workout opened at any step ends the trip and leaves no workout for Log",
         arguments: DrawerTrip.Step.allCases,
@@ -74,10 +79,26 @@ extension AppSessionDrawerWayTests {
         await beats?.value
         #expect(session.screen == .pushedWorkout)
         #expect(session.current.id != finished, "the new workout is up, not the finished one")
-        #expect(session.trip == nil)
-        #expect(session.justFinished == nil, "a later Log would leave it out, then bring it in")
+        expectEndedForGood(session)
+    }
+
+    /// As VoiceOver's finish does, and Log's own row in the drawer.
+    @Test(
+        "Log at any step shows it at once and keeps the workout for it, the lead let go",
+        arguments: DrawerTrip.Step.allCases,
+    )
+    func logShown(at step: DrawerTrip.Step) async throws {
+        let session = try await finished(at: step)
+        let beats = session.trip?.beats
+        session.showLog()
+        await beats?.value
+        #expect(session.screen == .log)
+        #expect(!session.isDrawerOpen)
+        #expect(session.trip?.step == .awaitingLog)
+        #expect(session.justFinished != nil, "Log still brings the workout in")
         #expect(!session.isHeldStill)
-        #expect(!clock.hasSleeper, "no beat is left to land on Log")
+        #expect(!session.isDrawerLocked)
+        #expect(!clock.hasSleeper, "no beat is left to open or close the drawer")
     }
 
     @Test(
