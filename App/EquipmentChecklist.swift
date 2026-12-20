@@ -10,7 +10,8 @@ import WorkoutStore
 /// The list ends in "Create equipment". With nothing typed it opens search, focused, the sheet
 /// going to full height; with a name typed that no piece has (by the exercises' folding), it
 /// reads Create "Blocks", and it or the keyboard's Return makes the piece, checks it, and closes
-/// search. Holding a piece of the person's own offers Rename…, an alert with the name to edit
+/// search, the list scrolling the new piece into view. Holding a piece of the person's own offers
+/// Rename…, an alert with the name to edit
 /// (an empty or taken name leaves it), and Delete, which asks first, with how many exercises
 /// use it, when any does.
 struct EquipmentChecklist: View {
@@ -22,6 +23,8 @@ struct EquipmentChecklist: View {
     @State private var isSearchOpen = false
     /// A create under way, which a second tap meanwhile would repeat.
     @State private var isCreating = false
+    /// The piece last created, scrolled into view as search closes and the list fills back in.
+    @State private var revealed: Equipment?
     @State private var renaming: Equipment?
     @State private var newName = ""
     @State private var deleting: Equipment?
@@ -53,6 +56,7 @@ struct EquipmentChecklist: View {
                     }
                 }
             },
+            revealed: revealed,
             name: { list.name(of: $0) ?? "" },
         )
         .modifier(SearchField(
@@ -61,7 +65,12 @@ struct EquipmentChecklist: View {
             leading: EmptyView(),
             onOpen: expandSheet,
             leadingRoom: Touch.minimum + Spacing.sm,
-            isOpenByHost: $isSearchOpen,
+            // Opening search ends a reveal, so a search that hides the piece and brings it
+            // back doesn't scroll to it again.
+            isOpenByHost: Binding { isSearchOpen } set: { isOpen in
+                isSearchOpen = isOpen
+                if isOpen { revealed = nil }
+            },
             onSubmit: {
                 if let typed = list.createName(for: query) {
                     create(typed)
@@ -101,6 +110,7 @@ struct EquipmentChecklist: View {
     private func create(_ name: String?) {
         guard let name else {
             expandSheet()
+            revealed = nil
             withAnimation(.tapChange) { isSearchOpen = true }
             return
         }
@@ -109,6 +119,7 @@ struct EquipmentChecklist: View {
         Task {
             if let piece = await editing.create(name) {
                 checked.insert(piece)
+                revealed = piece
             }
             query = ""
             withAnimation(.tapChange) { isSearchOpen = false }

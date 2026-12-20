@@ -14,7 +14,10 @@ import SwiftUI
 /// words in the rows' own color and weight ("Create equipment", or Create "Blocks"), under a line
 /// that starts where the rows' words do, at the +, not past it. Given `menu`, holding an item that
 /// has one opens the system's context
-/// menu: Rename… and, in red, Delete. Muscle groups have neither, and draw as before.
+/// menu: Rename… and, in red, Delete. Muscle groups have neither, and draw as before. Given a
+/// `revealed` item, the list scrolls it to the middle, or as near as its ends allow, once it is in
+/// the list: an item just created, which would otherwise sit below the fold as search closes and
+/// the list fills back in from its top.
 public struct Checklist<Item: Hashable>: View {
     let title: String
     let items: [Item]
@@ -22,6 +25,7 @@ public struct Checklist<Item: Hashable>: View {
     let name: (Item) -> String
     let create: ChecklistCreate?
     let menu: ((Item) -> ChecklistMenu?)?
+    let revealed: Item?
 
     public init(
         title: String,
@@ -29,6 +33,7 @@ public struct Checklist<Item: Hashable>: View {
         checked: Binding<Set<Item>>,
         create: ChecklistCreate? = nil,
         menu: ((Item) -> ChecklistMenu?)? = nil,
+        revealed: Item? = nil,
         name: @escaping (Item) -> String,
     ) {
         self.title = title
@@ -36,19 +41,28 @@ public struct Checklist<Item: Hashable>: View {
         _checked = checked
         self.create = create
         self.menu = menu
+        self.revealed = revealed
         self.name = name
     }
 
     public var body: some View {
-        Form {
-            Section {
-                ForEach(items, id: \.self) { item in
-                    row(item)
-                        .modifier(ChecklistHold(menu: menu?(item)))
+        ScrollViewReader { proxy in
+            Form {
+                Section {
+                    ForEach(items, id: \.self) { item in
+                        row(item)
+                            .modifier(ChecklistHold(menu: menu?(item)))
+                    }
+                    create.map(createRow)
                 }
-                create.map(createRow)
+                .listRowBackground(Color.pp(.surface))
             }
-            .listRowBackground(Color.pp(.surface))
+            // Once the item is in the list: a created item can reach `items` an update after
+            // it is revealed, and a scroll to an id the list lacks does nothing.
+            .onChange(of: revealed.flatMap { items.contains($0) ? $0 : nil }) { _, item in
+                guard let item else { return }
+                withAnimation(.scroll) { proxy.scrollTo(item, anchor: .center) }
+            }
         }
         .sensoryFeedback(.picked, trigger: checked)
         .scrollContentBackground(.hidden)
