@@ -10,20 +10,20 @@ import XCTest
 /// shows: on a one-exercise workout, a break left it low in most runs; that a tap beside the
 /// low + through "Start in" opens nothing, which only the running app's hit testing shows; and
 /// that the exercise,
-/// held until it lifts and let go in place, stays there. Its own test, since it
-/// launches with one exercise seeded and its own name. The exercise is a plank of one 8 s set
-/// (`-seedSets 1`, `-seedTime 8`), which counts down after its "Start in" and logs itself, with
-/// no tap on its key: long enough for the drag to finish inside the count, never across its
-/// log. Only the running app has the count's watch on the real clock and its wire to
-/// the log, whose rules `TimedSetTests` holds. That one log reaches the workout's end; logs
-/// that stay on an exercise, tapped, are `LiveWorkoutUITests`'.
+/// held until it lifts and let go in place through its "Start in", stays there. Its own test,
+/// since it launches with one exercise seeded and its own name. The exercise is a plank of one
+/// 3 s set (`-seedSets 1`, `-seedTime 3`), which counts down after its "Start in" and logs
+/// itself, with no tap on its key: long enough to read the counting key and where the list
+/// rests inside the count, never across its log. Only the running app has the count's watch on
+/// the real clock and its wire to the log, whose rules `TimedSetTests` holds. That one log
+/// reaches the workout's end; logs that stay on an exercise, tapped, are `LiveWorkoutUITests`'.
 ///
 /// `nonisolated` because XCTestCase's initializers are; the test drives the UI on the main actor.
 final nonisolated class WorkoutFinishUITests: XCTestCase {
-    /// One set of 8 s.
+    /// One set of 3 s.
     /// With a Health never asked, so the finish brings Log's prompt to sync to it.
     private static let oneTimedSet = [
-        "-seedSets", "1", "-seedTime", "8", "-seedHealth", "notAsked",
+        "-seedSets", "1", "-seedTime", "3", "-seedHealth", "notAsked",
     ]
 
     @MainActor
@@ -36,22 +36,26 @@ final nonisolated class WorkoutFinishUITests: XCTestCase {
         // `LiveWorkoutUITests`): the bar draws its items itself, so only the running app shows
         // which one is there.
         let more = app.buttons["workout.more"]
+        XCTContext
+            .runActivity(named: "Start in shows no key; a tap beside the + opens nothing") { _ in
+                app.buttons["Start"].tap()
+                XCTAssertTrue(app.workoutTime.appears(), "Start began no workout")
+                XCTAssertTrue(more.disappears(), "••• stayed in the bar during a workout")
+                // Through the set's "Start in" there is no key, its room kept, and the + sits low
+                // in it: a tap in that room beside the +, below the one row, opened Add exercise
+                // as a tap below the last row does. Taken inside the wait for the key, so it
+                // costs nothing more.
+                XCTAssertFalse(app.workoutKey.exists, "A key showed through \"Start in\"")
+                let plus = app.buttons["Add exercise"].frame
+                app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
+                    .withOffset(CGVector(dx: plus.minX / 2, dy: plus.midY)).tap()
+                XCTAssertTrue(
+                    app.searchButton.staysAway(),
+                    "A tap beside the + through \"Start in\" opened Add exercise",
+                )
+            }
+        heldInPlaceStaysPut(row)
         XCTContext.runActivity(named: "Start leaves the list resting on the exercise") { _ in
-            app.buttons["Start"].tap()
-            XCTAssertTrue(app.workoutTime.appears(), "Start began no workout")
-            XCTAssertTrue(more.disappears(), "••• stayed in the bar during a workout")
-            // Through the set's "Start in" there is no key, its room kept, and the + sits low in
-            // it: a tap in that room beside the +, below the one row, opened Add exercise as a
-            // tap below the last row does. Taken inside the wait for the key, so it costs
-            // nothing more.
-            XCTAssertFalse(app.workoutKey.exists, "A key showed through \"Start in\"")
-            let plus = app.buttons["Add exercise"].frame
-            app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
-                .withOffset(CGVector(dx: plus.minX / 2, dy: plus.midY)).tap()
-            XCTAssertTrue(
-                app.searchButton.staysAway(),
-                "A tap beside the + through \"Start in\" opened Add exercise",
-            )
             // Read once the workout's key is up, after the set's "Start in", which shows none: a
             // bottom inset that changed at the key's hand-off left this workout's list 52.7 pt
             // low in most runs.
@@ -71,25 +75,10 @@ final nonisolated class WorkoutFinishUITests: XCTestCase {
             let low = row.frame.minY - bar - XCUIApplication.currentLabelDrop
             XCTAssertLessThan(abs(low), 1, "After Start, the list rests \(low) pt low")
         }
-        // Which slot a drop lands in is `RailDragTests`'; this is the scroll view's range across
-        // the drop, which only the running app shows: on this list, shorter than the screen, the
-        // room a held row adds below it once left it shorter than the screen for a pass on the
-        // drop, and the list jumped to its top. Read against where the row was, not the bar, so
-        // it holds wherever Start left it.
-        XCTContext.runActivity(named: "Held and let go in place, the exercise stays put") { _ in
-            let before = row.frame.minY
-            row.center.holdAndDrag(to: row.center)
-            XCTAssertTrue(
-                settling(row.frame.minY, still: 0.25, within: 3),
-                "After the drop, the list never came to rest",
-            )
-            let moved = row.frame.minY - before
-            XCTAssertLessThan(abs(moved), 1, "After the drop, the exercise moved \(moved) pt")
-        }
         XCTContext.runActivity(named: "A timed set counts down and logs itself, to Finish") { _ in
-            // What is left of its 8 s count, then the log's beats, with no tap.
+            // What is left of its 3 s count, its 0:00 hold, then the log's beats, with no tap.
             XCTAssertEqual(
-                reading(app.workoutKey.label, becoming: "Finish workout", within: 11),
+                reading(app.workoutKey.label, becoming: "Finish workout", within: 8),
                 "Finish workout",
                 "The key did not turn to Finish workout after the last set",
             )
@@ -100,5 +89,30 @@ final nonisolated class WorkoutFinishUITests: XCTestCase {
         }
         keyFinishGoesToLog(named: name, in: app)
         relaunchKeepsIt(named: name, title: title, in: app)
+    }
+
+    /// Which slot a drop lands in is `RailDragTests`'; this is the scroll view's range across the
+    /// drop, which only the running app shows: on this list, shorter than the screen, the room a
+    /// held row adds below it once left it shorter than the screen for a pass on the drop, and
+    /// the list jumped to its top. Read against where the row was, not the bar, so it holds
+    /// wherever Start left it. Taken through "Start in", whose 5 s it ends well inside, so it
+    /// costs no wait of its own: the exercise is already the current one there, and the key's
+    /// room is kept, as through the count.
+    @MainActor
+    private func heldInPlaceStaysPut(_ row: XCUIElement) {
+        XCTContext.runActivity(named: "Held and let go in place, the exercise stays put") { _ in
+            XCTAssertTrue(
+                settling(row.frame.minY, still: 0.25, within: 3),
+                "After Start, the list never came to rest for the hold",
+            )
+            let before = row.frame.minY
+            row.center.holdAndDrag(to: row.center)
+            XCTAssertTrue(
+                settling(row.frame.minY, still: 0.25, within: 3),
+                "After the drop, the list never came to rest",
+            )
+            let moved = row.frame.minY - before
+            XCTAssertLessThan(abs(moved), 1, "After the drop, the exercise moved \(moved) pt")
+        }
     }
 }
