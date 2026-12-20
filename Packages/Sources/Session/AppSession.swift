@@ -269,7 +269,7 @@ public final class AppSession {
             saved = read
             keepSavedInWeekPlan()
         } catch {
-            Logger.session.error("The recent workouts didn't load: \(error)")
+            Logger.session.error("The saved workouts didn't load: \(error)")
         }
     }
 

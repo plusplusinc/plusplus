@@ -8,15 +8,16 @@ extension [Workout] {
         return open.isEmpty ? rest : [open] + rest
     }
 
-    /// The workouts in alphabetical order of the name each shows (`WorkoutNamer.shownName`),
-    /// as Finder sorts, numbers by value; a tie by id, so the order is stable.
+    /// The workouts in alphabetical order of the name each is listed under
+    /// (`WorkoutNamer.listedName`), as Finder sorts, numbers by value; a tie by id, so the
+    /// order is stable.
     public func alphabetical(by namer: WorkoutNamer) -> [Workout] {
-        map { (workout: $0, name: namer.shownName(of: $0) ?? "") }
+        map { (workout: $0, name: namer.listedName(of: $0)) }
             .sorted { one, other in
                 switch one.name.localizedStandardCompare(other.name) {
                 case .orderedAscending: true
                 case .orderedDescending: false
-                case .orderedSame: one.workout.id.uuidString < other.workout.id.uuidString
+                case .orderedSame: one.workout.id < other.workout.id
                 }
             }
             .map(\.workout)

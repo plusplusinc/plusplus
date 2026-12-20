@@ -63,7 +63,7 @@ struct StoreRecencyTests {
         #expect(try await relaunch().launch(weightUnit: .pounds).workout?.name == "B")
     }
 
-    @Test("Launch opens the workout listed first, whatever ties")
+    @Test("Launch opens the most recent workout by the recency order, whatever ties")
     func launchMatchesList() async throws {
         let store = relaunch()
         for name in ["A", "B", "C", "D"] {
@@ -134,7 +134,7 @@ struct StoreRecencyTests {
         let third = Self.workout("C")
         let order = [first, second, third].map(\.id)
         second.name = "B edited"
-        // B was opened, so it is now first; the list keeps showing it where it was.
+        // B moved first since the order was taken; the list keeps showing it where it was.
         #expect([second, first, third].held(in: order).map(\.name) == ["A", "B edited", "C"])
         // One gone drops out, and the rest keep their places.
         #expect([third, first].held(in: order).map(\.name) == ["A", "C"])

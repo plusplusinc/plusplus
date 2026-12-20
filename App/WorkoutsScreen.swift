@@ -334,10 +334,3 @@ extension WorkoutsScreen {
         .workoutRowHold { askToDelete(workout) }
     }
 }
-
-extension WorkoutNamer {
-    /// A workout's name where workouts are listed: the name it shows, else New workout.
-    func listedName(of workout: Workout) -> String {
-        shownName(of: workout) ?? WorkoutScreen.defaultName
-    }
-}
