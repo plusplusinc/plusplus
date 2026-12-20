@@ -19,9 +19,11 @@ MODE="${1:-fast}"
 ONLY=("${@:2}")
 
 # The last line says how the run went, as "tests ok" does: piped into `tail`, a run's exit status
-# is `tail`'s, and the times printed after a failure would otherwise be the last thing read.
+# is `tail`'s, and the times printed after a failure would otherwise be the last thing read. A
+# simulator run's line names the tests that failed (`xcresult failed`): the times list every test
+# that ran, so two runs that fail for different tests read alike from their last lines.
 failed() {
-    echo "tests FAILED ($MODE), exit $1: see above"
+    echo "tests FAILED ($MODE), exit $1: ${2:+$2; }see above"
     exit "$1"
 }
 
@@ -125,7 +127,7 @@ case "$MODE" in
         # The summary also fails a run that executed no tests; xcodebuild's own failure wins.
         if ! xcresult tests "$RESULTS/test.xcresult" && [ "$status" -eq 0 ]; then status=1; fi
         xcresult times "$RESULTS/test.xcresult"
-        [ "$status" -eq 0 ] || failed "$status"
+        [ "$status" -eq 0 ] || failed "$status" "$(xcresult failed "$RESULTS/test.xcresult")"
         ;;
     *)
         echo "usage: scripts/test.sh [fast|sim] [only-testing-identifier...]" >&2
