@@ -16,7 +16,7 @@ import SwiftUI
 /// words in the rows' own color and weight ("Create equipment", or Create "Blocks"), under a line
 /// that starts where the rows' words do, at the +, not past it. Given `menu`, holding an item that
 /// has one opens the system's context
-/// menu: Rename… and, in red, Delete. Muscle groups have neither, and draw as before. Given a
+/// menu: Edit… and, in red, Delete. Muscle groups have neither, and draw as before. Given a
 /// `revealed` item, the list scrolls it to the middle, or as near as its ends allow, once it is in
 /// the list: an item just created, which would otherwise sit below the fold as search closes and
 /// the list fills back in from its top.
@@ -136,13 +136,13 @@ public struct ChecklistCreate {
     }
 }
 
-/// What holding a checklist's item offers: Rename… and Delete.
+/// What holding a checklist's item offers: Edit… and Delete.
 public struct ChecklistMenu {
-    let onRename: () -> Void
+    let onEdit: () -> Void
     let onDelete: () -> Void
 
-    public init(onRename: @escaping () -> Void, onDelete: @escaping () -> Void) {
-        self.onRename = onRename
+    public init(onEdit: @escaping () -> Void, onDelete: @escaping () -> Void) {
+        self.onEdit = onEdit
         self.onDelete = onDelete
     }
 }
@@ -155,7 +155,7 @@ private struct ChecklistHold: ViewModifier {
         if let menu {
             content.contextMenu {
                 Group {
-                    Button("Rename…", systemImage: "pencil", action: menu.onRename)
+                    Button("Edit…", systemImage: "pencil", action: menu.onEdit)
                     Button(
                         "Delete",
                         systemImage: "trash",
@@ -193,7 +193,7 @@ private struct ChecklistHold: ViewModifier {
             create: ChecklistCreate(title: "Create equipment") { },
             menu: { item in
                 ["Blocks", "Dowel"].contains(item)
-                    ? ChecklistMenu(onRename: { }, onDelete: { }) : nil
+                    ? ChecklistMenu(onEdit: { }, onDelete: { }) : nil
             },
             name: { $0 },
         )

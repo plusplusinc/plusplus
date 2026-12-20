@@ -37,9 +37,14 @@ struct CustomizeScreen: View {
                 },
                 ending: ending(weightUnit: weightUnit),
                 equipmentEditing: EquipmentEditing(
-                    create: { await session.createEquipment(named: $0) },
-                    rename: { piece, name in
-                        await session.renameEquipment(piece, to: name, weightUnit: weightUnit)
+                    create: { await session.createEquipment(named: $0, property: $1) },
+                    edit: { piece, name, property in
+                        await session.editEquipment(
+                            piece,
+                            name: name,
+                            property: property,
+                            weightUnit: weightUnit,
+                        )
                         onStored()
                     },
                     delete: { piece in

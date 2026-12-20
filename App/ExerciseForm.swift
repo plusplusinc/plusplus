@@ -125,14 +125,16 @@ struct ExerciseForm: View {
         return task
     }
 
-    /// `editing` with its rename and delete landing after any save still landing, as a save
+    /// `editing` with its edit and delete landing after any save still landing, as a save
     /// does. A delete takes the piece out of the form's own settings at once, unsaved (the store
     /// takes it off the exercise), so no save after it writes the piece back; a delete that
     /// fails puts it back.
     private func afterSaves(_ editing: EquipmentEditing) -> EquipmentEditing {
         EquipmentEditing(
             create: editing.create,
-            rename: { piece, name in afterLastSave { await editing.rename(piece, name) } },
+            edit: { piece, name, property in
+                afterLastSave { await editing.edit(piece, name, property) }
+            },
             delete: { piece in
                 let wasChecked = stored.equipment.remove(piece) != nil
                 let deleted = await afterLastSave { await editing.delete(piece) }.value

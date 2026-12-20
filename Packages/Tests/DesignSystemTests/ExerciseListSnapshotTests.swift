@@ -74,7 +74,7 @@ struct ExerciseListSnapshotTests {
                 items: items,
                 checked: .constant(checked),
                 create: ChecklistCreate(title: create) { },
-                menu: { _ in ChecklistMenu(onRename: { }, onDelete: { }) },
+                menu: { _ in ChecklistMenu(onEdit: { }, onDelete: { }) },
                 name: { $0 },
             )
         }
@@ -101,6 +101,18 @@ struct ExerciseListSnapshotTests {
             of: equipment([], checked: [], create: "Create \u{201C}Foam roller\u{201D}")
                 .frame(height: 240),
             width: Self.screenWidth,
+        )
+    }
+
+    @Test("New equipment's Properties: a heading, then Weight with its switch on, no line under")
+    func equipmentProperties() {
+        assertThemedSnapshots(
+            of: Form { EquipmentProperties(hasWeight: .constant(true)) }
+                .scrollContentBackground(.hidden)
+                .background(Color.pp(.background))
+                .frame(height: 260),
+            width: Self.screenWidth,
+            includingLight: true,
         )
     }
 

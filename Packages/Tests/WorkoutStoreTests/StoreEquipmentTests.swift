@@ -89,9 +89,7 @@ struct StoreEquipmentTests {
         #expect(rows.map(\.exerciseID) == [row.id])
     }
 
-    @Test(
-        "A piece's weight turned off and on again: a row keeps its weight, a new row starts at a step",
-    )
+    @Test("A piece's weight off and on again: a row keeps its weight; a new one starts at a step")
     func weightOffAndOn() async throws {
         var sandbag = CreatedEquipment(name: "Sandbag", property: .weight)
         let store = relaunch()

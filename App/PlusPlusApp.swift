@@ -44,9 +44,6 @@ struct PlusPlusApp: App {
         resetsStore = false
         #endif
         _look = State(initialValue: Look())
-        // An alert's field (Rename…) shows the same caret as every other field (#387).
-        UITextField.appearance(whenContainedInInstancesOf: [UIAlertController.self]).tintColor =
-            .pp(.textPrimary)
         // At launch, before anything else, so a mirrored session the Watch starts is never
         // missed (Apple's `workoutSessionMirroringStartHandler`).
         WorkoutMirror.listen()

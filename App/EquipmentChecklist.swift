@@ -7,13 +7,12 @@ import WorkoutStore
 /// system's back button, with search in the bar's trailing edge (`SearchField`). The back button
 /// stays the system's so the back swipe keeps working; the field opens over the title.
 ///
-/// The list ends in "Create equipment". With nothing typed it opens search, focused, the sheet
-/// going to full height; with a name typed that no piece has (by the exercises' folding), it
-/// reads Create "Blocks", and it or the keyboard's Return makes the piece, checks it, and closes
-/// search, the list scrolling the new piece into view. Holding a piece of the person's own offers
-/// Rename…, an alert with the name to edit
-/// (an empty or taken name leaves it), and Delete, which asks first, with how many exercises
-/// use it, when any does.
+/// The list ends in "Create equipment", which pushes New equipment (`EquipmentEditor`); with a
+/// name typed in search that no piece has (by the exercises' folding), it reads Create "Blocks",
+/// and it or the keyboard's Return pushes New equipment with that name. Its ✓ makes the piece,
+/// back on this list, checked, search cleared and closed, the list scrolling it into view.
+/// Holding a piece of the person's own offers Edit…, the same screen titled with its name, and
+/// Delete, which asks first, with how many exercises use it, when any does.
 struct EquipmentChecklist: View {
     let exercises: ExerciseList
     @Binding var checked: Set<Equipment>
@@ -21,12 +20,10 @@ struct EquipmentChecklist: View {
 
     @State private var query = ""
     @State private var isSearchOpen = false
-    /// A create under way, which a second tap meanwhile would repeat.
-    @State private var isCreating = false
     /// The piece last created, scrolled into view as search closes and the list fills back in.
     @State private var revealed: Equipment?
-    @State private var renaming: Equipment?
-    @State private var newName = ""
+    /// New equipment or Edit…, pushed.
+    @State private var editor: EquipmentEditor.Target?
     @State private var deleting: Equipment?
     @Environment(\.expandSheet) private var expandSheet
 
@@ -44,12 +41,11 @@ struct EquipmentChecklist: View {
             checked: $checked,
             create: namesTaken ? nil : ChecklistCreate(
                 title: typed.map { "Create \u{201C}\($0)\u{201D}" } ?? "Create equipment",
-            ) { create(typed) },
+            ) { createNew(named: typed ?? "") },
             menu: { piece in
                 guard piece.isCreated else { return nil }
                 return ChecklistMenu {
-                    newName = list.name(of: piece) ?? ""
-                    renaming = piece
+                    editor = EquipmentEditor.Target(piece: piece, name: list.name(of: piece) ?? "")
                 } onDelete: {
                     if usingCount(piece) == 0 {
                         Task { _ = await editing.delete(piece) }
@@ -75,23 +71,11 @@ struct EquipmentChecklist: View {
             },
             onSubmit: {
                 if let typed = list.createName(for: query) {
-                    create(typed)
+                    createNew(named: typed)
                 }
             },
         ))
-        .alert(
-            "Rename \(renaming.flatMap(list.name(of:)) ?? "")",
-            isPresented: Binding { renaming != nil } set: { if !$0 { renaming = nil } },
-        ) {
-            TextField("Name", text: $newName)
-            Button("Cancel", role: .cancel) { }
-            Button("Rename") {
-                if let renaming {
-                    let name = newName
-                    Task { await editing.rename(renaming, name) }
-                }
-            }
-        }
+        .navigationDestination(item: $editor, destination: editorScreen)
         .alert(
             "Delete \(deleting.flatMap(list.name(of:)) ?? "")?",
             isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } },
@@ -107,26 +91,35 @@ struct EquipmentChecklist: View {
         }
     }
 
-    /// With a name, makes the piece and checks it, then clears and closes search; with none,
-    /// opens search for one, focused, the sheet at full height.
-    private func create(_ name: String?) {
-        guard let name else {
-            expandSheet()
-            revealed = nil
-            withAnimation(.tapChange) { isSearchOpen = true }
-            return
-        }
-        guard !isCreating else { return }
-        isCreating = true
-        Task {
-            if let piece = await editing.create(name) {
-                checked.insert(piece)
-                revealed = piece
-            }
-            query = ""
-            withAnimation(.tapChange) { isSearchOpen = false }
-            isCreating = false
-        }
+    /// Pushes New equipment, the sheet at full height for the keyboard it opens with.
+    private func createNew(named name: String) {
+        expandSheet()
+        editor = EquipmentEditor.Target(piece: nil, name: name)
+    }
+
+    /// New equipment, or Edit… for the piece `target` names. Its ✓ goes back to the list at
+    /// once: a new piece is checked as it lands, search cleared and closed, and scrolled to.
+    private func editorScreen(_ target: EquipmentEditor.Target) -> some View {
+        let original = target.piece.flatMap(list.created)
+        return EquipmentEditor(
+            title: original?.name ?? String(localized: "New equipment"),
+            name: target.name,
+            original: original,
+            canName: { list.canName($0, besides: target.piece) },
+            onSave: { name, property in
+                editor = nil
+                Task {
+                    if let piece = target.piece {
+                        await editing.edit(piece, name, property)
+                    } else if let piece = await editing.create(name, property) {
+                        checked.insert(piece)
+                        revealed = piece
+                        query = ""
+                        isSearchOpen = false
+                    }
+                }
+            },
+        )
     }
 
     /// How many exercises use `piece`, this one counted while it is checked here, where its
@@ -145,14 +138,19 @@ struct EquipmentChecklist: View {
 }
 
 /// What Customize's Equipment does to the pieces themselves, through the session: create one
-/// (nil for an empty or taken name), rename one, delete one (false if it is still there).
+/// with a name and property (nil for an empty or taken name), edit one's, delete one (false if
+/// it is still there).
 struct EquipmentEditing {
-    let create: (String) async -> Equipment?
-    let rename: (Equipment, String) async -> Void
+    let create: (String, EquipmentProperty?) async -> Equipment?
+    let edit: (Equipment, String, EquipmentProperty?) async -> Void
     let delete: (Equipment) async -> Bool
 
     /// Changes nothing, for previews.
-    static let preview = Self(create: { _ in nil }, rename: { _, _ in }, delete: { _ in false })
+    static let preview = Self(
+        create: { _, _ in nil },
+        edit: { _, _, _ in },
+        delete: { _ in false },
+    )
 }
 
 extension EnvironmentValues {

@@ -5,7 +5,7 @@ extension WorkoutAutosaveUITests {
     static let ringRow = "Ring row with rotation, 3 sets of 10 reps"
     /// Its Equipment row on Customize, Rings carried from the filter, Bench checked there, and
     /// Blocks created there, keeping its capital.
-    static let ringEquipment = "Equipment, Bench, rings, Blocks"
+    static let ringEquipment = "Equipment, Bench, Blocks, rings"
 
     /// A search with no exact name offers Create as the list's last row, and one with no match
     /// narrows the list down to it; with Back and Rings chosen in the filters' sheets, the row
@@ -139,7 +139,7 @@ extension WorkoutAutosaveUITests {
         XCTAssertTrue(add.settles(), "The bench's button kept moving")
         add.tap()
         let equipment = app.buttons["Equipment"]
-        XCTAssertEqual(equipment.value(becoming: "Dumbbells, Bench"), "Dumbbells, Bench")
+        XCTAssertEqual(equipment.value(becoming: "Bench, Dumbbells"), "Bench, Dumbbells")
         XCTAssertTrue(add.disappears(), "The bench's section stayed with Bench chosen")
         let clear = app.buttons["Clear filters"]
         XCTAssertTrue(clear.settles(), "Clear kept moving")
@@ -148,9 +148,9 @@ extension WorkoutAutosaveUITests {
     }
 
     /// Opens the row labeled `row`, checks `item` there, then creates a piece of equipment named
-    /// `created`: Create equipment opens search focused in the pushed screen's bar, the real
-    /// keyboard types into it, and its Return makes the piece and checks it. Then comes back to
-    /// the form. The list's rules and the session's writes are the package's
+    /// `created`: Create equipment pushes New equipment with its name focused, the real
+    /// keyboard types into it, and its Return makes the piece, back on the list, checked. Then
+    /// comes back to the form. The list's rules and the session's writes are the package's
     /// (`EquipmentListTests`, `AppSessionAddExerciseTests`).
     @MainActor
     private func check(
@@ -179,17 +179,17 @@ extension WorkoutAutosaveUITests {
         let create = app.buttons["checklist.create"]
         XCTAssertTrue(create.appears(), "The list ends in no Create equipment")
         create.tap()
-        XCTAssertEqual(
-            app.searchButton.label(becoming: "Close search"),
-            "Close search",
-            "Create equipment opened no search",
-        )
-        app.typeIntoSearch(created.lowercased() + "\n")
-        // The form's Equipment row reads the piece back once checked (`ringEquipment`).
-        XCTAssertEqual(
-            app.searchButton.label(becoming: "Search"),
-            "Search",
-            "Return left search open",
+        // New equipment, its name focused with the keyboard up: typing lands there.
+        let name = app.textFields["equipment.name"]
+        XCTAssertTrue(name.appears(), "Create equipment pushed no New equipment")
+        app.typeText(created.lowercased() + "\n")
+        // Return made it and went back to the list, the piece checked there; the form's
+        // Equipment row reads it back (`ringEquipment`).
+        let piece = app.buttons[created]
+        XCTAssertTrue(piece.appears(), "Return left New equipment up")
+        XCTAssertTrue(
+            reading(piece.isSelected, becoming: true, within: 2),
+            "\(created) is not checked",
         )
         app.tapBack()
         XCTAssertTrue(button.disappears(), "Back left the list up")
