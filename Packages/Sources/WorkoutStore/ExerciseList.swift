@@ -130,6 +130,24 @@ public struct ExerciseList: Equatable, Sendable {
         customizationsByID[id]
     }
 
+    /// `settings` for the exercise `id`, with the pieces it has stored that this list doesn't
+    /// have put back: the list reads them as left out, and a save of what it reads would
+    /// otherwise drop them, as a piece made on another device that hasn't arrived yet. With
+    /// its equipment as the list read it, the stored pieces stand as they were.
+    public func keepingUnlisted(_ settings: ExerciseSettings, of id: String) -> ExerciseSettings {
+        let customized = customization(id: id).flatMap { customization in
+            customization.changed.contains(.equipment) ? customization.settings.equipment : nil
+        }
+        guard let stored = created(id: id)?.equipment ?? customized else { return settings }
+        var settings = settings
+        if settings.equipment == exercise(id: id)?.settings.equipment {
+            settings.equipment = stored
+        } else {
+            settings.equipment.formUnion(stored.filter { !equipment.contains($0) })
+        }
+        return settings
+    }
+
     /// The list with `created` in it at its place, or in place of the one with its id.
     public func adding(_ created: CreatedExercise) -> Self {
         var createdByID = createdByID

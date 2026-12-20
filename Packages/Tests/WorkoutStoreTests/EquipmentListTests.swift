@@ -108,6 +108,36 @@ struct EquipmentListTests {
         #expect(exercises.exercise(id: press.id)?.equipment == press.equipment)
     }
 
+    @Test("A save keeps the pieces the list lacks: as stored when unchanged, beside a change")
+    func savingKeepsUnknownPieces() throws {
+        let gone = Equipment(rawValue: "equipment:gone")
+        let created = CreatedExercise(
+            name: "Dowel pass-through",
+            muscleGroups: [.shoulders],
+            equipment: [gone, .band],
+        )
+        let press = try #require(Exercise.builtIn(id: "dumbbell-bench-press"))
+        var pressSettings = press.settings
+        pressSettings.equipment = [gone]
+        let exercises = ExerciseList(
+            created: [created],
+            customizations: [Customization(of: press, to: pressSettings)],
+            equipment: Self.list,
+        )
+        var read = try #require(exercises.exercise(id: created.id)).settings
+        read.muscleGroups = [.back]
+        #expect(exercises.keepingUnlisted(read, of: created.id).equipment == [gone, .band])
+        read.equipment = [.dumbbells]
+        #expect(exercises.keepingUnlisted(read, of: created.id).equipment == [gone, .dumbbells])
+        // Read as shipped, the built-in keeps its own pieces in place of the shipped ones.
+        var shipped = try #require(exercises.exercise(id: press.id)).settings
+        shipped.isPerSide.toggle()
+        #expect(exercises.keepingUnlisted(shipped, of: press.id).equipment == [gone])
+        // One never customized stays as given.
+        let squat = try #require(Exercise.builtIn(id: "goblet-squat"))
+        #expect(exercises.keepingUnlisted(squat.settings, of: squat.id) == squat.settings)
+    }
+
     @Test("Removing a piece takes it off every exercise, a customization left as shipped going")
     func removing() throws {
         let created = CreatedExercise(

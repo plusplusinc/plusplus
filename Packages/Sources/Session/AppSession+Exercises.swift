@@ -69,6 +69,7 @@ extension AppSession {
         to settings: ExerciseSettings,
         weightUnit: WeightUnit,
     ) async {
+        let settings = exercises.keepingUnlisted(settings, of: id)
         let created = exercises.created(id: id).map { created in
             var created = created
             created.settings = settings
