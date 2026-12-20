@@ -12,7 +12,8 @@ import SwiftUI
 ///
 /// Given `create`, the list ends in a row that makes a new item: a thin green + and the row's
 /// words in the rows' own color and weight ("Create equipment", or Create "Blocks"), under a line
-/// that runs edge to edge. Given `menu`, holding an item that has one opens the system's context
+/// that starts where the rows' words do, at the +, not past it. Given `menu`, holding an item that
+/// has one opens the system's context
 /// menu: Rename… and, in red, Delete. Muscle groups have neither, and draw as before.
 public struct Checklist<Item: Hashable>: View {
     let title: String
