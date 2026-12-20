@@ -148,9 +148,12 @@ extension WorkoutAutosaveUITests {
     }
 
     /// Opens the row labeled `row`, checks `item` there, then creates a piece of equipment named
-    /// `created`: Create equipment pushes New equipment with its name focused, the real
-    /// keyboard types into it, and its Return makes the piece, back on the list, checked. Then
-    /// comes back to the form. The list's rules and the session's writes are the package's
+    /// `created`: typed in the bar's search, lowercase, Create reads it capitalized and pushes
+    /// New equipment with it filled in and the keyboard down, and ✓ makes the piece, back on
+    /// the list, checked. Then comes back to the form. It runs the push from the open search,
+    /// where XCTest once lost track of UIKit's animations
+    /// (`LaunchOptions.turnsOffUIKitAnimations`). The list's rules and the session's writes are the
+    /// package's
     /// (`EquipmentListTests`, `AppSessionAddExerciseTests`).
     @MainActor
     private func check(
@@ -167,26 +170,36 @@ extension WorkoutAutosaveUITests {
             reading(button.isSelected, becoming: true, within: 2),
             "\(item) does not read as selected",
         )
-        // Below the half sheet's fold, past the nine built-ins. A slow drag up takes the sheet to
-        // full height, where it shows; XCTest's quick `swipeUp()` there moved nothing.
-        let start = button.center
+        // A name no piece has narrows the list to Create, which reads it.
+        app.search(for: created.lowercased())
+        let create = app.buttons["checklist.create"]
+        let offer = "Create \u{201C}\(created)\u{201D}"
+        XCTAssertEqual(create.label(becoming: offer), offer, "Search offers no Create")
+        // A drag up the list drops the keyboard, the search staying open on what's typed. Tapped
+        // with the keyboard up, Create's push lands inside the keyboard's own going down, which
+        // UIKit animates even with UIKit's animations off; now and then it reported three of
+        // those animations started and never stopped, and XCTest then waited out 60 s at every
+        // step. The app itself was idle, with nothing drawing.
+        let start = create.center
         start.press(
             forDuration: 0.05,
-            thenDragTo: start.withOffset(CGVector(dx: 0, dy: -250)),
+            thenDragTo: start.withOffset(CGVector(dx: 0, dy: -100)),
             withVelocity: .slow,
             thenHoldForDuration: 0,
         )
-        let create = app.buttons["checklist.create"]
-        XCTAssertTrue(create.appears(), "The list ends in no Create equipment")
+        XCTAssertTrue(app.keyboards.firstMatch.disappears(), "A drag left the keyboard up")
+        XCTAssertEqual(app.searchField.value as? String, created.lowercased())
         create.tap()
-        // New equipment, its name focused with the keyboard up: typing lands there.
+        // New equipment, the name brought from search, with the keyboard down for ✓.
         let name = app.textFields["equipment.name"]
-        XCTAssertTrue(name.appears(), "Create equipment pushed no New equipment")
-        app.typeText(created.lowercased() + "\n")
-        // Return made it and went back to the list, the piece checked there; the form's
-        // Equipment row reads it back (`ringEquipment`).
+        XCTAssertTrue(name.appears(), "Create pushed no New equipment")
+        XCTAssertEqual(name.value as? String, created)
+        XCTAssertTrue(app.keyboards.firstMatch.disappears(), "New equipment kept the keyboard up")
+        app.buttons["equipment.save"].tap()
+        // ✓ made it and went back to the list, the piece checked there; the form's Equipment
+        // row reads it back (`ringEquipment`).
         let piece = app.buttons[created]
-        XCTAssertTrue(piece.appears(), "Return left New equipment up")
+        XCTAssertTrue(piece.appears(), "✓ left New equipment up")
         XCTAssertTrue(
             reading(piece.isSelected, becoming: true, within: 2),
             "\(created) is not checked",

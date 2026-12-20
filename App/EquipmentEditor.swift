@@ -8,8 +8,9 @@ import WorkoutStore
 /// (`EquipmentProperties`). The system back button leads and leaves it unsaved; the ✓ trails, the
 /// app's green, dim until there is something to save: a name no other piece has (by the
 /// exercises' folding), and, editing, a change. A name another piece has shows "Already on the
-/// list" under the Name row, its room always laid out. New opens with the keyboard up on the
-/// name, Edit… with it down. ✓, or Return with something to save, hands the name, as Create
+/// list" under the Name row, its room always laid out. New from the plain row opens with the
+/// keyboard up on the empty name; from search, its name filled in, and Edit…, with it down. ✓, or
+/// Return with something to save, hands the name, as Create
 /// names it, and the property to `onSave`, which returns to the list.
 struct EquipmentEditor: View {
     /// What the screen is pushed for: a new piece, starting from a name typed in search, or one
@@ -33,7 +34,6 @@ struct EquipmentEditor: View {
     @State private var name: String
     @State private var hasWeight: Bool
     @State private var nameSelection: TextSelection?
-    @State private var hasSelectedName = false
     @State private var hasSaved = false
     @FocusState private var isNameFocused: Bool
 
@@ -101,18 +101,11 @@ struct EquipmentEditor: View {
                     .accessibilityIdentifier("equipment.save")
             }
         }
-        // A name brought from search opens selected, as Customize's new name does, once the
-        // field has focus (one set before gives way). Once, by a flag: the vertical field writes
-        // its own caret, after the first letter, into `nameSelection` as it is laid out, before
-        // focus lands, so the selection is never nil by then.
-        .onChange(of: isNameFocused) { _, isFocused in
-            if isFocused, original == nil, !hasSelectedName, !name.isEmpty {
-                hasSelectedName = true
-                nameSelection = TextSelection(range: name.startIndex ..< name.endIndex)
-            }
-        }
+        // Only an empty name opens focused, from the plain Create equipment row. A name brought
+        // from search is already what the person meant, so the keyboard stays down for ✓, as
+        // Create exercise from search and Edit… leave it.
         .onAppear {
-            if original == nil {
+            if original == nil, name.isEmpty {
                 isNameFocused = true
             }
         }
