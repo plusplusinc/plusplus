@@ -247,6 +247,9 @@ public actor Store {
             // does.
             customizations: customizations.filter { !$0.changed.isEmpty }.map(\.customization),
             notes: notes,
+            equipment: EquipmentList(
+                created: modelContext.fetch(FetchDescriptor<StoredEquipment>()).map(\.created),
+            ),
         )
     }
 
@@ -327,6 +330,9 @@ extension Store {
             }
             for customization in try modelContext.fetch(FetchDescriptor<StoredCustomization>()) {
                 modelContext.delete(customization)
+            }
+            for piece in try modelContext.fetch(FetchDescriptor<StoredEquipment>()) {
+                modelContext.delete(piece)
             }
             for workout in try modelContext.fetch(FetchDescriptor<StoredWorkout>()) {
                 modelContext.delete(workout)

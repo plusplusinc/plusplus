@@ -120,7 +120,7 @@ struct WorkoutFilterTests {
     }
 
     private static func filtered(_ filter: WorkoutFilter) throws -> FilteredWorkouts {
-        try filter.filtered(workouts(), summary: \.summary)
+        try filter.filtered(workouts(), equipment: .builtIn, summary: \.summary)
     }
 
     @Test("A workout one piece short goes under that piece, never also in the matches")
@@ -159,7 +159,7 @@ struct WorkoutFilterTests {
             switch item {
             case let .workout(workout): workout.name
             case .create: "+"
-            case let .needs(piece): "needs \(piece)"
+            case let .needs(piece): "needs \(piece.rawValue)"
             }
         }
     }

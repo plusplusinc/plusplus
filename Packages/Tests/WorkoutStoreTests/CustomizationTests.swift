@@ -127,16 +127,17 @@ struct CustomizationTests {
     func changesText() throws {
         let original = try Self.bench().settings
         var settings = original
-        #expect(settings.changes(from: original).isEmpty)
+        let list = EquipmentList.builtIn
+        #expect(settings.changes(from: original, equipment: list).isEmpty)
         settings.muscleGroups.insert(.arms)
-        #expect(settings.changes(from: original) == ["Arms added"])
+        #expect(settings.changes(from: original, equipment: list) == ["Arms added"])
         settings.name = "Bench press"
         settings.muscleGroups = [.arms]
         settings.equipment = [.dumbbells, .bench]
         settings.measure = .time
         settings.kind = .mobility
         settings.isPerSide = true
-        #expect(settings.changes(from: original) == [
+        #expect(settings.changes(from: original, equipment: list) == [
             "Renamed from Barbell bench press",
             "Chest removed",
             "Arms added",

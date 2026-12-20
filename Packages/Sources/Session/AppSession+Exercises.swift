@@ -16,6 +16,50 @@ extension AppSession {
         return Exercise(created: created)
     }
 
+    /// Adds a piece of equipment named `name`, as Create names it
+    /// (`EquipmentList.createdName(from:)`), to the list at once, and returns it once it is
+    /// stored, so an exercise save that checks it lands after it; nil, adding nothing, for a
+    /// name that is empty or another piece's. A failed save is logged, and the piece stays
+    /// usable this session.
+    public func createEquipment(named name: String) async -> Equipment? {
+        let name = EquipmentList.createdName(from: name)
+        guard exercises.equipment.canName(name) else { return nil }
+        let created = CreatedEquipment(name: name)
+        exercises = exercises.addingEquipment(created)
+        do {
+            try await store?.save(created)
+        } catch {
+            Logger.session.error("The created equipment didn't save: \(error)")
+        }
+        return created.id
+    }
+
+    /// Renames the created piece `id` to `name`, trimmed, everywhere it is named; nothing for a
+    /// name that is empty or another piece's.
+    public func renameEquipment(_ id: Equipment, to name: String, weightUnit: WeightUnit) async {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard var created = exercises.equipment.created(id),
+              exercises.equipment.canName(name, besides: id), created.name != name
+        else { return }
+        created.name = name
+        await changeExercises(
+            weightUnit: weightUnit,
+            storing: { try await $0.save(created) },
+            listing: { $0.renamingEquipment(id, to: name) },
+        )
+    }
+
+    /// Deletes the created piece `id`, taking it off every exercise that uses it, so every
+    /// workout's rows read without it, and off Add exercise's filter.
+    public func deleteEquipment(_ id: Equipment, weightUnit: WeightUnit) async {
+        await changeExercises(
+            weightUnit: weightUnit,
+            storing: { try await $0.deleteEquipment(id) },
+            listing: { $0.removingEquipment(id) },
+        )
+        addExerciseFilter = addExerciseFilter.pruned(to: exercises.equipment)
+    }
+
     /// Saves an exercise's new settings: a created one's own, a built-in's as its customization,
     /// stored apart from the catalog. Every workout's rows of it read them at once, keeping
     /// their sets, reps or time, and weight. A created exercise's automatic rest follows its new

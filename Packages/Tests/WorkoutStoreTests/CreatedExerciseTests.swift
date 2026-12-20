@@ -206,10 +206,12 @@ struct CreatedExerciseTests {
 
     @Test("Equipment reads as a line from a set, nothing for none")
     func equipmentLine() {
-        #expect(Set([Equipment.rings]).line == "Rings")
-        #expect(Set([Equipment.bench, .dumbbells]).line == "Dumbbells, bench")
-        #expect(Set<Equipment>().line == nil)
-        #expect(Self.exercise(.back, [.dumbbells, .bench]).equipmentLine == "Dumbbells, bench")
+        let list = EquipmentList.builtIn
+        #expect(list.line(of: [Equipment.rings]) == "Rings")
+        #expect(list.line(of: [Equipment.bench, .dumbbells]) == "Dumbbells, bench")
+        #expect(list.line(of: Set<Equipment>()) == nil)
+        #expect(list.line(of: Self.exercise(.back, [.dumbbells, .bench]).equipment)
+            == "Dumbbells, bench")
     }
 
     @Test("A superset with a created exercise shares a muscle by its group")

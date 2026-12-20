@@ -83,12 +83,6 @@ public struct Exercise: Identifiable, Equatable, Sendable {
         return noted
     }
 
-    /// The equipment as a line of text in display order, "Dumbbells, bench", or nil for
-    /// bodyweight, which shows no line at all.
-    public var equipmentLine: String? {
-        equipment.line
-    }
-
     /// Its six settings as Customize shows them, its kind read from its tags and its measure
     /// from its plan's target.
     public var settings: ExerciseSettings {
@@ -155,9 +149,10 @@ extension String {
 }
 
 extension [Exercise] {
-    /// Every piece of equipment these exercises use, once each, in display order.
-    public var equipment: [Equipment] {
-        Equipment.allCases.filter { piece in contains { $0.equipment.contains(piece) } }
+    /// Every piece of equipment these exercises use, once each; `EquipmentList` orders and names
+    /// them.
+    public var equipment: Set<Equipment> {
+        Set(flatMap(\.equipment))
     }
 
     /// The exercises whose names contain the query, in order, ignoring case, diacritics, and

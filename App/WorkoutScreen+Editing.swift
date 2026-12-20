@@ -81,6 +81,8 @@ extension WorkoutScreen {
         if let item = row(id) {
             ExerciseSheet(
                 item: item,
+                equipment: session.exercises.equipment
+                    .names(of: item.wrappedValue.exercise.equipment),
                 partners: workout.partnerNames(of: id),
                 parts: workout.sheetParts(of: id),
                 rounds: roundSteps(of: id),

@@ -139,12 +139,14 @@ struct ExerciseForm: View {
                 NavigationLink {
                     Checklist(
                         title: "Equipment",
-                        items: Equipment.allCases,
+                        items: exercises.equipment.all,
                         checked: saving(\.equipment),
-                        name: \.name,
-                    )
+                    ) { exercises.equipment.name(of: $0) ?? "" }
                 } label: {
-                    LabeledContent("Equipment", value: stored.equipment.line ?? "Bodyweight")
+                    LabeledContent(
+                        "Equipment",
+                        value: exercises.equipment.line(of: stored.equipment) ?? "Bodyweight",
+                    )
                 }
             }
             .listRowBackground(Color.pp(.surface))
@@ -228,7 +230,7 @@ struct ExerciseForm: View {
                     }
                 }
             } message: {
-                Text(Self.clearMessage(stored, from: original))
+                Text(Self.clearMessage(stored, from: original, equipment: exercises.equipment))
             }
         }
         .listRowBackground(Color.pp(.surface))
@@ -238,8 +240,10 @@ struct ExerciseForm: View {
     private static func clearMessage(
         _ stored: ExerciseSettings,
         from original: ExerciseSettings,
+        equipment: EquipmentList,
     ) -> String {
-        let changes = stored.changes(from: original).joined(separator: ", ")
+        let changes = stored.changes(from: original, equipment: equipment)
+            .joined(separator: ", ")
         return String(localized: "Changed from the original: \(changes).") + " "
             + String(localized: "Sets, reps, and weights in your workouts stay.")
     }

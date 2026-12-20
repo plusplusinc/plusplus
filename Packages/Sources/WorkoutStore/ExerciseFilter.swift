@@ -60,20 +60,14 @@ extension [Exercise] {
     }
 }
 
-/// One of the Equipment filter's choices: no equipment at all, or a piece. Declared in the
-/// filter's display order, No equipment first.
+/// One of the Equipment filter's choices: no equipment at all, or a piece. The list's order
+/// is its `EquipmentList.choices`, No equipment first.
 public enum EquipmentChoice: Hashable, Sendable {
     case none
     case piece(Equipment)
 
-    public static let allCases: [Self] = [.none] + Equipment.allCases.map(Self.piece)
-
-    public var name: String {
-        switch self {
-        case .none: "No equipment"
-        case let .piece(piece): piece.name
-        }
-    }
+    /// No equipment and the built-ins, as an offer to a filter names them (`FilterChoice`).
+    static let builtIn = EquipmentList.builtIn.choices
 }
 
 extension ExerciseTags.Muscle {
@@ -138,11 +132,25 @@ public struct ExerciseFilter: Hashable, Sendable {
     }
 
     /// The Equipment button's words while a choice is on, in display order: "Dumbbells, Bench"
-    /// for two, "Dumbbells +2" past two; nil while off.
-    public var equipmentLabel: String? {
-        Self.label(EquipmentChoice.allCases.filter(equipment.contains).map(\.name)) {
+    /// for two, "Dumbbells +2" past two; nil while off. Named and ordered by `list`.
+    public func equipmentLabel(_ list: EquipmentList) -> String? {
+        Self.label(list.choices.filter(equipment.contains).map(list.name(of:))) {
             "\($0[0]) +\($0.count - 1)"
         }
+    }
+
+    /// The filter without the pieces `list` no longer has, as after one is deleted: a chosen
+    /// piece no chip shows could never be turned off.
+    public func pruned(to list: EquipmentList) -> Self {
+        var pruned = self
+        pruned.equipment = equipment.filter { choice in
+            if case let .piece(piece) = choice {
+                list.contains(piece)
+            } else {
+                true
+            }
+        }
+        return pruned
     }
 
     private static func label(_ names: [String], past two: ([String]) -> String) -> String? {
@@ -209,9 +217,9 @@ extension ExerciseFilter {
     /// What Create carries, as its row's detail line reads it: the chosen groups in body order,
     /// then the pieces it carries in display order ("Chest, Dumbbells"), or "Bodyweight" where
     /// No equipment is the only one chosen. The kind isn't read, so nil when only Kind is on.
-    public var carriedLine: String? {
+    public func carriedLine(_ list: EquipmentList) -> String? {
         let groups = MuscleGroup.allCases.filter(muscleGroups.contains).map(\.name)
-        let pieces = Equipment.allCases.filter(carriedEquipment.contains).map(\.name)
+        let pieces = list.names(of: carriedEquipment)
         let kit = pieces.isEmpty && equipment.contains(.none) ? ["Bodyweight"] : pieces
         let names = groups + kit
         return names.isEmpty ? nil : names.joined(separator: ", ")
@@ -242,11 +250,12 @@ public struct NeedsSection<Item>: Identifiable {
     /// Among `candidates`, the items that pass every filter but equipment and fail it, each
     /// that uses a piece of `chosen` and misses exactly one goes in that piece's section, in
     /// `candidates`' order. Sections run by how many items each holds, most first, a tie in
-    /// display order. With no piece chosen (No equipment alone) there are none: nothing is
-    /// chosen to be one short of.
+    /// `list`'s order. With no piece chosen (No equipment alone) there are none: nothing is
+    /// chosen to be one short of. A piece `list` doesn't have heads no section.
     static func sections(
         of candidates: some Sequence<Item>,
         chosen: Set<Equipment>,
+        in list: EquipmentList,
         uses: (Item) -> Set<Equipment>,
     ) -> [Self] {
         var short: [Equipment: [Item]] = [:]
@@ -257,7 +266,7 @@ public struct NeedsSection<Item>: Identifiable {
                 short[piece, default: []].append(item)
             }
         }
-        let sections = Equipment.allCases.compactMap { piece in
+        let sections = list.all.compactMap { piece in
             short[piece].map { Self(piece: piece, items: $0) }
         }
         // A stable sort, so a tie keeps display order.
@@ -291,6 +300,7 @@ extension ExerciseList {
             alsoNeeds: NeedsSection.sections(
                 of: ordered.lazy.filter { !filter.passesEquipment($0) },
                 chosen: filter.carriedEquipment,
+                in: equipment,
                 uses: \.equipment,
             ),
         )
@@ -307,22 +317,5 @@ extension ExerciseList {
             number += 1
         }
         return "\(base) \(number)"
-    }
-}
-
-extension Equipment {
-    /// The piece as "Also needs …" reads it: "a bench", "dumbbells".
-    public var needed: String {
-        switch self {
-        case .dumbbells: "dumbbells"
-        case .kettlebell: "a kettlebell"
-        case .barbell: "a barbell"
-        case .medicineBall: "a medicine ball"
-        case .bench: "a bench"
-        case .band: "a band"
-        case .pullUpBar: "a pull-up bar"
-        case .rings: "rings"
-        case .balanceBoard: "a balance board"
-        }
     }
 }

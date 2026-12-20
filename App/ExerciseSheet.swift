@@ -13,6 +13,8 @@ import WorkoutStore
 /// row's sheet opens with that form already pushed.
 struct ExerciseSheet<Customize: View>: View {
     @Binding var item: WorkoutExercise
+    /// The names of the equipment the exercise uses, in display order.
+    let equipment: [String]
     /// The names of the exercises in a superset with it, which share its round count, or nil.
     let partners: String?
     /// The values it steps, in order (`Workout.sheetParts(of:)`).
@@ -58,9 +60,8 @@ struct ExerciseSheet<Customize: View>: View {
             ScrollViewReader { scroller in
                 ScrollView {
                     VStack(alignment: .leading, spacing: Spacing.sm) {
-                        let equipment = [item.exercise].equipment
                         if !equipment.isEmpty {
-                            Tags(equipment.map(\.name))
+                            Tags(equipment)
                                 .padding(.bottom, Spacing.xs)
                         }
                         // A card in the rows' stack, as far from the first as they are apart.

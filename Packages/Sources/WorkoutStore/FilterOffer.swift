@@ -8,16 +8,17 @@ public enum FilterChoice: Hashable, Sendable {
     case equipment(EquipmentChoice)
 
     /// Every choice, Muscle's, then Kind's, then Equipment's, each in its filter's order.
+    /// Equipment's are the built-ins: a piece someone created is never offered.
     static let allCases: [Self] = MuscleGroup.allCases.map(Self.muscle)
         + ExerciseKind.allCases.map(Self.kind)
-        + EquipmentChoice.allCases.map(Self.equipment)
+        + EquipmentChoice.builtIn.map(Self.equipment)
 
     /// The choice's name as its filter shows it: "Back", "Mobility", "Dumbbells".
     public var name: String {
         switch self {
         case let .muscle(group): group.name
         case let .kind(kind): kind.name
-        case let .equipment(choice): choice.name
+        case let .equipment(choice): EquipmentList.builtIn.name(of: choice)
         }
     }
 

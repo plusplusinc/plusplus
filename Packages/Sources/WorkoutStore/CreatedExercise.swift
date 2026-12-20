@@ -133,12 +133,13 @@ extension Equipment {
     }
 
     /// The lightest start a built-in held in this piece has, for a created exercise to start
-    /// at; nil for a bar, which starts empty, and for kit that holds no weight.
+    /// at; nil for a bar, which starts empty, and for kit that holds no weight, a piece someone
+    /// created among it.
     var lightStart: StartingWeight? {
         switch self {
         case .dumbbells, .medicineBall: StartingWeight(pounds: 10, kilograms: 4)
         case .kettlebell: StartingWeight(pounds: 20, kilograms: 8)
-        case .barbell, .bench, .band, .pullUpBar, .rings, .balanceBoard: nil
+        default: nil
         }
     }
 }

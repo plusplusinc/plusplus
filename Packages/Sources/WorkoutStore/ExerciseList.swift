@@ -13,6 +13,10 @@ public struct ExerciseList: Equatable, Sendable {
     /// The built-ins' notes, by slug, none of them empty. Apart from their customizations, so a
     /// note alone never reads as one, and clearing them leaves it.
     private let notesByID: [String: String]
+    /// Every piece of equipment, which names and orders what the exercises use. An exercise
+    /// leaves out a piece it isn't in (one deleted on another device, or a built-in from a newer
+    /// version); a customization of equipment none of which it has reads as shipped.
+    public let equipment: EquipmentList
 
     /// With a customization for a slug no built-in has, or an empty one, read as none, and a
     /// note likewise.
@@ -20,6 +24,7 @@ public struct ExerciseList: Equatable, Sendable {
         created: [CreatedExercise],
         customizations: [Customization] = [],
         notes: [String: String] = [:],
+        equipment: EquipmentList = .builtIn,
     ) {
         // Ids are unique in the app's own writes; keyed leniently against a store that isn't.
         self.init(
@@ -34,6 +39,7 @@ public struct ExerciseList: Equatable, Sendable {
             ).filter { !$0.value.isEmpty && Exercise.builtIn(id: $0.key) != nil },
             notesByID: notes.mapValues(\.trimmedNote)
                 .filter { !$0.value.isEmpty && Exercise.builtIn(id: $0.key) != nil },
+            equipment: equipment,
         )
     }
 
@@ -41,16 +47,23 @@ public struct ExerciseList: Equatable, Sendable {
         createdByID: [String: CreatedExercise],
         customizationsByID: [String: Customization],
         notesByID: [String: String],
+        equipment: EquipmentList,
     ) {
         self.createdByID = createdByID
         self.customizationsByID = customizationsByID
         self.notesByID = notesByID
+        self.equipment = equipment
         let builtIns = Exercise.builtIn.map { shipped in
             let exercise = customizationsByID[shipped.id]
-                .map { Exercise(builtIn: shipped, customized: $0) } ?? shipped
+                .map { Exercise(builtIn: shipped, customized: $0.keeping(equipment)) } ?? shipped
             return notesByID[shipped.id].map(exercise.noted) ?? exercise
         }
-        let unsorted = builtIns + createdByID.values.map(Exercise.init(created:))
+        let created = createdByID.values.map { created in
+            var known = created
+            known.equipment = created.equipment.filter(equipment.contains)
+            return Exercise(created: known)
+        }
+        let unsorted = builtIns + created
         all = unsorted.sorted { one, other in
             switch one.name.localizedStandardCompare(other.name) {
             case .orderedAscending: true
@@ -125,6 +138,7 @@ public struct ExerciseList: Equatable, Sendable {
             createdByID: createdByID,
             customizationsByID: customizationsByID,
             notesByID: notesByID,
+            equipment: equipment,
         )
     }
 
@@ -136,6 +150,7 @@ public struct ExerciseList: Equatable, Sendable {
             createdByID: createdByID,
             customizationsByID: customizationsByID,
             notesByID: notesByID,
+            equipment: equipment,
         )
     }
 
@@ -154,6 +169,7 @@ public struct ExerciseList: Equatable, Sendable {
             createdByID: createdByID,
             customizationsByID: customizationsByID,
             notesByID: notesByID,
+            equipment: equipment,
         )
     }
 
@@ -172,6 +188,7 @@ public struct ExerciseList: Equatable, Sendable {
             createdByID: createdByID,
             customizationsByID: customizationsByID,
             notesByID: notesByID,
+            equipment: equipment,
         )
     }
 
@@ -183,6 +200,87 @@ public struct ExerciseList: Equatable, Sendable {
             createdByID: createdByID,
             customizationsByID: customizationsByID,
             notesByID: notesByID,
+            equipment: equipment,
         )
+    }
+}
+
+extension ExerciseList {
+    /// The exercises that use `piece`, A to Z: those a delete of it changes.
+    public func exercises(using piece: Equipment) -> [Exercise] {
+        all.filter { $0.equipment.contains(piece) }
+    }
+
+    /// The list with the piece `created` in it, or renamed to its name.
+    public func addingEquipment(_ created: CreatedEquipment) -> Self {
+        with(equipment: equipment.adding(created))
+    }
+
+    /// The list with the created piece `id` named `name`.
+    public func renamingEquipment(_ id: Equipment, to name: String) -> Self {
+        with(equipment: equipment.renaming(id, to: name))
+    }
+
+    /// The list without the created piece `id`, taken off every exercise that used it, as the
+    /// store takes it off (`Store.deleteEquipment(_:)`): a built-in's customization left equal
+    /// to how it shipped changes nothing more.
+    public func removingEquipment(_ id: Equipment) -> Self {
+        var createdByID = createdByID
+        for (exerciseID, created) in createdByID where created.equipment.contains(id) {
+            createdByID[exerciseID]?.equipment.remove(id)
+        }
+        var customizationsByID = customizationsByID
+        for (exerciseID, customization) in customizationsByID {
+            customizationsByID[exerciseID] = customization.removing(id)
+        }
+        return Self(
+            createdByID: createdByID,
+            customizationsByID: customizationsByID,
+            notesByID: notesByID,
+            equipment: equipment.removing(id),
+        )
+    }
+
+    private func with(equipment: EquipmentList) -> Self {
+        Self(
+            createdByID: createdByID,
+            customizationsByID: customizationsByID,
+            notesByID: notesByID,
+            equipment: equipment,
+        )
+    }
+}
+
+extension Customization {
+    /// The customization with only the pieces `list` has: one whose changed equipment names
+    /// none of them, from a newer version or a piece deleted elsewhere, reads as shipped.
+    func keeping(_ list: EquipmentList) -> Self {
+        guard changed.contains(.equipment) else { return self }
+        var settings = settings
+        settings.equipment = settings.equipment.filter(list.contains)
+        var changed = changed
+        if settings.equipment.isEmpty, !self.settings.equipment.isEmpty {
+            changed.remove(.equipment)
+        }
+        return Self(exerciseID: exerciseID, settings: settings, changed: changed)
+    }
+
+    /// The customization with `piece` taken off its equipment, recomputed against how the
+    /// built-in shipped, so one left as shipped drops it from what changed; nil once nothing
+    /// is changed. Unchanged when it doesn't name the piece.
+    func removing(_ piece: Equipment) -> Self? {
+        guard settings.equipment.contains(piece) else { return self }
+        let removed: Self
+        if changed.contains(.equipment), let shipped = Exercise.builtIn(id: exerciseID) {
+            var settings = applied(to: shipped.settings)
+            settings.equipment.remove(piece)
+            removed = Self(of: shipped, to: settings)
+        } else {
+            // Equipment unchanged, so not read: the piece only goes from what is stored.
+            var settings = settings
+            settings.equipment.remove(piece)
+            removed = Self(exerciseID: exerciseID, settings: settings, changed: changed)
+        }
+        return removed.isEmpty ? nil : removed
     }
 }

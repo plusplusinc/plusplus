@@ -183,9 +183,14 @@ struct WeekScreen: View {
                                                 next: line?.next,
                                                 spokenNext: line?.spoken,
                                                 shape: summary.map {
-                                                    WorkoutRow.Shape($0, fill: $0.fill(of: fullBar))
+                                                    WorkoutRow.Shape(
+                                                        $0,
+                                                        fill: $0.fill(of: fullBar),
+                                                        equipment: session.exercises.equipment,
+                                                    )
                                                 },
-                                                spokenShape: summary?.spoken ?? "",
+                                                spokenShape: summary?
+                                                    .spoken(session.exercises.equipment) ?? "",
                                                 // The last row's line is Add workout's, fixed.
                                                 hasLine: workout.id != lastShown,
                                             ),
@@ -286,6 +291,7 @@ struct WeekScreen: View {
                 AddWorkoutSheet(
                     workouts: session.recent.filter { !session.weekPlan.order.contains($0.id) },
                     namer: namer,
+                    equipment: session.exercises.equipment,
                     onAdd: add,
                     onCreate: create,
                     onDelete: { await session.delete($0) },

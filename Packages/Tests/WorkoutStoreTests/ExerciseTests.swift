@@ -162,7 +162,7 @@ struct ExerciseTests {
 
     @Test("Every equipment has a display name")
     func equipmentNames() {
-        #expect(Equipment.allCases.map(\.name) == [
+        #expect(EquipmentList.builtIn.names(of: Equipment.builtIn) == [
             "Dumbbells", "Kettlebell", "Barbell", "Medicine ball", "Bench", "Band", "Pull-up bar",
             "Rings", "Balance board",
         ])
