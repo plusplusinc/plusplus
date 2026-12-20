@@ -98,6 +98,16 @@ nonisolated struct TokenColor: ShapeStyle, Hashable {
     }
 }
 
+#if os(iOS)
+extension UIColor {
+    /// A token's light and dark pair for UIKit that SwiftUI can't reach: an alert's text field
+    /// takes its caret from `UITextField`'s appearance, not `.tint`. Void is dark's here.
+    public static func pp(_ token: ColorToken) -> UIColor {
+        UIColor(named: token.rawValue, in: .module, compatibleWith: nil) ?? .label
+    }
+}
+#endif
+
 extension ShapeStyle where Self == Color {
     /// `.foregroundStyle(.pp(.textPrimary))`.
     public static func pp(_ token: ColorToken) -> Color {
