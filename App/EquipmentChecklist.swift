@@ -47,8 +47,8 @@ struct EquipmentChecklist: View {
                     newName = list.name(of: piece) ?? ""
                     renaming = piece
                 } onDelete: {
-                    if exercises.exercises(using: piece).isEmpty {
-                        Task { await editing.delete(piece) }
+                    if usingCount(piece) == 0 {
+                        Task { _ = await editing.delete(piece) }
                     } else {
                         deleting = piece
                     }
@@ -89,11 +89,11 @@ struct EquipmentChecklist: View {
             Button("Cancel", role: .cancel) { }
             Button("Delete", role: .destructive) {
                 if let deleting {
-                    Task { await editing.delete(deleting) }
+                    Task { _ = await editing.delete(deleting) }
                 }
             }
         } message: {
-            Text(Self.deleteMessage(deleting.map { exercises.exercises(using: $0).count } ?? 0))
+            Text(Self.deleteMessage(deleting.map(usingCount) ?? 0))
         }
     }
 
@@ -117,6 +117,13 @@ struct EquipmentChecklist: View {
         }
     }
 
+    /// How many exercises use `piece`, this one counted while it is checked here, where its
+    /// save may not have landed yet.
+    private func usingCount(_ piece: Equipment) -> Int {
+        let others = exercises.exercises(using: piece).count
+        return checked.contains(piece) ? max(others, 1) : others
+    }
+
     /// Delete's question under its title: the exercises it will be removed from, by count.
     static func deleteMessage(_ count: Int) -> String {
         count == 1
@@ -126,11 +133,14 @@ struct EquipmentChecklist: View {
 }
 
 /// What Customize's Equipment does to the pieces themselves, through the session: create one
-/// (nil for an empty or taken name), rename one, delete one.
+/// (nil for an empty or taken name), rename one, delete one (false if it is still there).
 struct EquipmentEditing {
     let create: (String) async -> Equipment?
     let rename: (Equipment, String) async -> Void
-    let delete: (Equipment) async -> Void
+    let delete: (Equipment) async -> Bool
+
+    /// Changes nothing, for previews.
+    static let preview = Self(create: { _ in nil }, rename: { _, _ in }, delete: { _ in false })
 }
 
 extension EnvironmentValues {

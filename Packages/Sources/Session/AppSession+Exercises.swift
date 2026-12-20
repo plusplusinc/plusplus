@@ -34,10 +34,10 @@ extension AppSession {
         return created.id
     }
 
-    /// Renames the created piece `id` to `name`, trimmed, everywhere it is named; nothing for a
-    /// name that is empty or another piece's.
+    /// Renames the created piece `id` to `name`, as Create names it, everywhere it is named;
+    /// nothing for a name that is empty or another piece's.
     public func renameEquipment(_ id: Equipment, to name: String, weightUnit: WeightUnit) async {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = EquipmentList.createdName(from: name)
         guard var created = exercises.equipment.created(id),
               exercises.equipment.canName(name, besides: id), created.name != name
         else { return }
@@ -50,14 +50,17 @@ extension AppSession {
     }
 
     /// Deletes the created piece `id`, taking it off every exercise that uses it, so every
-    /// workout's rows read without it, and off Add exercise's filter.
-    public func deleteEquipment(_ id: Equipment, weightUnit: WeightUnit) async {
+    /// workout's rows read without it, and off Add exercise's filter. Returns whether it is gone:
+    /// false when the store failed and the piece stays.
+    @discardableResult
+    public func deleteEquipment(_ id: Equipment, weightUnit: WeightUnit) async -> Bool {
         await changeExercises(
             weightUnit: weightUnit,
             storing: { try await $0.deleteEquipment(id) },
             listing: { $0.removingEquipment(id) },
         )
         addExerciseFilter = addExerciseFilter.pruned(to: exercises.equipment)
+        return !exercises.equipment.contains(id)
     }
 
     /// Saves an exercise's new settings: a created one's own, a built-in's as its customization,

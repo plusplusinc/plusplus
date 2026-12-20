@@ -43,8 +43,9 @@ struct CustomizeScreen: View {
                         onStored()
                     },
                     delete: { piece in
-                        await session.deleteEquipment(piece, weightUnit: weightUnit)
+                        let deleted = await session.deleteEquipment(piece, weightUnit: weightUnit)
                         onStored()
+                        return deleted
                     },
                 ),
                 focusesName: focusesName,

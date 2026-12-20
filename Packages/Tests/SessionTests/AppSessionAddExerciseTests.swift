@@ -202,7 +202,7 @@ struct AppSessionAddExerciseTests {
         #expect(session.addExerciseFilter.muscleGroups == [.legs])
     }
 
-    @Test("A created piece lists at once, renames everywhere, and its delete leaves no trace")
+    @Test("A created piece lists at once, renames as Create names, and deletes leaving no trace")
     func ownEquipment() async throws {
         let session = try sessionKeepingLegs()
         let blocks = try #require(await session.createEquipment(named: "blocks"))
@@ -216,11 +216,11 @@ struct AppSessionAddExerciseTests {
         #expect(session.exercises.exercise(id: bench.id)?.equipment.contains(blocks) == true)
         session.addExerciseFilter.equipment = [.piece(blocks), .piece(.bench)]
 
-        await session.renameEquipment(blocks, to: "Yoga blocks", weightUnit: .pounds)
+        await session.renameEquipment(blocks, to: " yoga blocks", weightUnit: .pounds)
         #expect(session.exercises.equipment.name(of: blocks) == "Yoga blocks")
         #expect(try await store.exercises().equipment.name(of: blocks) == "Yoga blocks")
 
-        await session.deleteEquipment(blocks, weightUnit: .pounds)
+        #expect(await session.deleteEquipment(blocks, weightUnit: .pounds))
         #expect(!session.exercises.equipment.contains(blocks))
         #expect(session.exercises.exercise(id: bench.id)?.equipment == bench.equipment)
         #expect(session.addExerciseFilter.equipment == [.piece(.bench)])

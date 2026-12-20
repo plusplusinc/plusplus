@@ -43,8 +43,8 @@ struct ExerciseForm: View {
     let onSave: (ExerciseSettings) async -> Void
     let ending: Ending
     /// Creating, renaming, and deleting pieces of equipment from the Equipment list
-    /// (`EquipmentChecklist`); nil for the plain list.
-    let equipmentEditing: EquipmentEditing?
+    /// (`EquipmentChecklist`).
+    let equipmentEditing: EquipmentEditing
 
     @State private var name: String
     /// The exercise as last saved, which every setting but the name reads: those save as they
@@ -69,7 +69,7 @@ struct ExerciseForm: View {
         usedIn: [String],
         onSave: @escaping (ExerciseSettings) async -> Void,
         ending: Ending,
-        equipmentEditing: EquipmentEditing? = nil,
+        equipmentEditing: EquipmentEditing,
         focusesName: Bool = false,
     ) {
         self.focusesName = focusesName
@@ -107,33 +107,39 @@ struct ExerciseForm: View {
         change(&exercise)
         guard exercise != stored else { return }
         stored = exercise
+        afterLastSave { await onSave(exercise) }
+    }
+
+    /// Runs `work` after any save still landing, as the next one to land, and returns it: the
+    /// session takes one exercise change at a time and drops one that comes in meanwhile.
+    @discardableResult
+    private func afterLastSave<Value: Sendable>(
+        _ work: @escaping () async -> Value,
+    ) -> Task<Value, Never> {
         let previous = lastSave
-        lastSave = Task {
+        let task = Task {
             await previous?.value
-            await onSave(exercise)
+            return await work()
         }
+        lastSave = Task { _ = await task.value }
+        return task
     }
 
     /// `editing` with its rename and delete landing after any save still landing, as a save
     /// does. A delete takes the piece out of the form's own settings at once, unsaved (the store
-    /// takes it off the exercise), so no save after it writes the piece back.
+    /// takes it off the exercise), so no save after it writes the piece back; a delete that
+    /// fails puts it back.
     private func afterSaves(_ editing: EquipmentEditing) -> EquipmentEditing {
         EquipmentEditing(
             create: editing.create,
-            rename: { piece, name in
-                let previous = lastSave
-                lastSave = Task {
-                    await previous?.value
-                    await editing.rename(piece, name)
-                }
-            },
+            rename: { piece, name in afterLastSave { await editing.rename(piece, name) } },
             delete: { piece in
-                stored.equipment.remove(piece)
-                let previous = lastSave
-                lastSave = Task {
-                    await previous?.value
-                    await editing.delete(piece)
+                let wasChecked = stored.equipment.remove(piece) != nil
+                let deleted = await afterLastSave { await editing.delete(piece) }.value
+                if !deleted, wasChecked {
+                    stored.equipment.insert(piece)
                 }
+                return deleted
             },
         )
     }
@@ -166,19 +172,11 @@ struct ExerciseForm: View {
                     LabeledContent("Muscle groups", value: stored.muscleGroups.line ?? "None")
                 }
                 NavigationLink {
-                    if let equipmentEditing {
-                        EquipmentChecklist(
-                            exercises: exercises,
-                            checked: saving(\.equipment),
-                            editing: afterSaves(equipmentEditing),
-                        )
-                    } else {
-                        Checklist(
-                            title: "Equipment",
-                            items: exercises.equipment.all,
-                            checked: saving(\.equipment),
-                        ) { exercises.equipment.name(of: $0) ?? "" }
-                    }
+                    EquipmentChecklist(
+                        exercises: exercises,
+                        checked: saving(\.equipment),
+                        editing: afterSaves(equipmentEditing),
+                    )
                 } label: {
                     LabeledContent(
                         "Equipment",
@@ -260,11 +258,7 @@ struct ExerciseForm: View {
                     // At once, so a change made while the clear lands builds on what shipped.
                     stored = original
                     name = original.name
-                    let previous = lastSave
-                    lastSave = Task {
-                        await previous?.value
-                        await onClear()
-                    }
+                    afterLastSave { await onClear() }
                 }
             } message: {
                 Text(Self.clearMessage(stored, from: original, equipment: exercises.equipment))
@@ -301,13 +295,7 @@ struct ExerciseForm: View {
                 Button("Cancel", role: .cancel) { }
                 Button("Delete exercise", role: .destructive) {
                     isDeleting = true
-                    // After any save still landing: the session takes one exercise change at
-                    // a time and drops one that comes in meanwhile.
-                    let previous = lastSave
-                    Task {
-                        await previous?.value
-                        await onDelete()
-                    }
+                    afterLastSave { await onDelete() }
                 }
             } message: {
                 Text(DeleteQuestion.message(
@@ -356,6 +344,7 @@ struct UsedInList: View {
             usedIn: ["PT day A", "Total body"],
             onSave: { _ in },
             ending: .delete(usedByOpenWorkout: true) { },
+            equipmentEditing: .preview,
         )
     }
 }
@@ -370,6 +359,7 @@ struct UsedInList: View {
             usedIn: ["Push day"],
             onSave: { _ in },
             ending: .clear(original: bench) { },
+            equipmentEditing: .preview,
         )
     }
 }
