@@ -11,6 +11,14 @@ struct SearchField<Leading: View>: ViewModifier {
     let title: LocalizedStringKey
     let leading: Leading
     let onOpen: () -> Void
+    /// Room the bar keeps at its leading edge for a button of its own, as the system's back
+    /// button on a pushed screen: the item spans the rest.
+    var leadingRoom: CGFloat = 0
+    /// Whether the field is open, for a host that opens or closes it itself, as Equipment's
+    /// Create row does; nil keeps it here.
+    var isOpenByHost: Binding<Bool>?
+    /// The field's Return.
+    var onSubmit: () -> Void = { }
 
     /// The screen's width, which the item spans but for the bar's margins.
     @State private var width: CGFloat = 0
@@ -34,17 +42,22 @@ struct SearchField<Leading: View>: ViewModifier {
                         // `BarSearchField` turns it inside the open's animation, so `onOpen`
                         // runs in that transaction, not after it, as an `onChange` would.
                         isOpen: Binding {
-                            isOpen
+                            isOpenByHost?.wrappedValue ?? isOpen
                         } set: { open in
-                            isOpen = open
+                            if let isOpenByHost {
+                                isOpenByHost.wrappedValue = open
+                            } else {
+                                isOpen = open
+                            }
                             if open {
                                 onOpen()
                             }
                         },
                         prompt: "Search",
-                        width: width - 2 * Spacing.md,
+                        width: width - 2 * Spacing.md - leadingRoom,
                         title: title,
                         titleCenterX: midX,
+                        onSubmit: onSubmit,
                     ) { leading }
                 }
                 .sharedBackgroundVisibility(.hidden)

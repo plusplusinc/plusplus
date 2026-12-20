@@ -36,6 +36,17 @@ struct CustomizeScreen: View {
                     onStored()
                 },
                 ending: ending(weightUnit: weightUnit),
+                equipmentEditing: EquipmentEditing(
+                    create: { await session.createEquipment(named: $0) },
+                    rename: { piece, name in
+                        await session.renameEquipment(piece, to: name, weightUnit: weightUnit)
+                        onStored()
+                    },
+                    delete: { piece in
+                        await session.deleteEquipment(piece, weightUnit: weightUnit)
+                        onStored()
+                    },
+                ),
                 focusesName: focusesName,
             )
             // The workouts Used in and Delete's question count, as stored now.

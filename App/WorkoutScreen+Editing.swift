@@ -166,6 +166,8 @@ extension WorkoutScreen {
             },
         )
         .id(opening.id)
+        // Search in a pushed Customize's Equipment list, as Add exercise's own search.
+        .environment(\.expandSheet) { pickerDetent = .large }
         // A fixed set: one worked out from `pickerDetent` was read from the opening before.
         .presentationDetents([.medium, .large], selection: $pickerDetent)
         .sheetGround(filled: false)

@@ -86,6 +86,8 @@ struct ExerciseSheet<Customize: View>: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $isCustomizing) {
                 customize()
+                    // Search in Customize's Equipment list takes the sheet to full height.
+                    .environment(\.expandSheet) { detent = .large }
             }
             .toolbar {
                 // A long name wraps to a second line, its two lines about the same length,

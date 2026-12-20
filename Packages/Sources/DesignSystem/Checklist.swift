@@ -9,21 +9,32 @@ import SwiftUI
 /// The two crossfade in the same spot on the tap's quick curve, so a row's text never moves. Each
 /// tap plays the system's selection tick. No note under the list: the
 /// screen's title says what it is.
+///
+/// Given `create`, the list ends in a row that makes a new item: a thin green + and the row's
+/// words in the rows' own color and weight ("Create equipment", or Create "Blocks"), under a line
+/// that runs edge to edge. Given `menu`, holding an item that has one opens the system's context
+/// menu: Rename… and, in red, Delete. Muscle groups have neither, and draw as before.
 public struct Checklist<Item: Hashable>: View {
     let title: String
     let items: [Item]
     @Binding var checked: Set<Item>
     let name: (Item) -> String
+    let create: ChecklistCreate?
+    let menu: ((Item) -> ChecklistMenu?)?
 
     public init(
         title: String,
         items: [Item],
         checked: Binding<Set<Item>>,
+        create: ChecklistCreate? = nil,
+        menu: ((Item) -> ChecklistMenu?)? = nil,
         name: @escaping (Item) -> String,
     ) {
         self.title = title
         self.items = items
         _checked = checked
+        self.create = create
+        self.menu = menu
         self.name = name
     }
 
@@ -31,35 +42,10 @@ public struct Checklist<Item: Hashable>: View {
         Form {
             Section {
                 ForEach(items, id: \.self) { item in
-                    let isChecked = checked.contains(item)
-                    Button {
-                        withAnimation(.tapChange) {
-                            if isChecked {
-                                checked.remove(item)
-                            } else {
-                                checked.insert(item)
-                            }
-                        }
-                    } label: {
-                        HStack {
-                            Text(name(item))
-                                .foregroundStyle(Color.pp(.textPrimary))
-                            Spacer()
-                            ZStack {
-                                Image(systemName: "circle")
-                                    .foregroundStyle(Color.pp(.textSecondary))
-                                    .opacity(isChecked ? 0 : 1)
-                                // The check is cut out of the fill, so the row shows through.
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(Color.pp(.accent))
-                                    .opacity(isChecked ? 1 : 0)
-                            }
-                            .font(.ppCheckMark)
-                            .accessibilityHidden(true)
-                        }
-                    }
-                    .accessibilityAddTraits(isChecked ? .isSelected : [])
+                    row(item)
+                        .modifier(ChecklistHold(menu: menu?(item)))
                 }
+                create.map(createRow)
             }
             .listRowBackground(Color.pp(.surface))
         }
@@ -68,6 +54,100 @@ public struct Checklist<Item: Hashable>: View {
         .background(Color.pp(.background))
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func createRow(_ create: ChecklistCreate) -> some View {
+        Button(action: create.action) {
+            HStack(spacing: Spacing.md) {
+                Image(systemName: "plus")
+                    .fontWeight(.light)
+                    .foregroundStyle(Color.pp(.accent))
+                    .accessibilityHidden(true)
+                Text(create.title)
+                    .foregroundStyle(Color.pp(.textPrimary))
+            }
+        }
+        // The line above it starts at the row's edge, not at its words past the +.
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+        .accessibilityIdentifier("checklist.create")
+    }
+
+    private func row(_ item: Item) -> some View {
+        let isChecked = checked.contains(item)
+        return Button {
+            withAnimation(.tapChange) {
+                if isChecked {
+                    checked.remove(item)
+                } else {
+                    checked.insert(item)
+                }
+            }
+        } label: {
+            HStack {
+                Text(name(item))
+                    .foregroundStyle(Color.pp(.textPrimary))
+                Spacer()
+                ZStack {
+                    Image(systemName: "circle")
+                        .foregroundStyle(Color.pp(.textSecondary))
+                        .opacity(isChecked ? 0 : 1)
+                    // The check is cut out of the fill, so the row shows through.
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(Color.pp(.accent))
+                        .opacity(isChecked ? 1 : 0)
+                }
+                .font(.ppCheckMark)
+                .accessibilityHidden(true)
+            }
+        }
+        .accessibilityAddTraits(isChecked ? .isSelected : [])
+    }
+}
+
+/// A checklist's last row, which makes a new item: its words and what it does.
+public struct ChecklistCreate {
+    let title: String
+    let action: () -> Void
+
+    public init(title: String, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
+}
+
+/// What holding a checklist's item offers: Rename… and Delete.
+public struct ChecklistMenu {
+    let onRename: () -> Void
+    let onDelete: () -> Void
+
+    public init(onRename: @escaping () -> Void, onDelete: @escaping () -> Void) {
+        self.onRename = onRename
+        self.onDelete = onDelete
+    }
+}
+
+/// The system's context menu on an item that has one; nothing on one that doesn't.
+private struct ChecklistHold: ViewModifier {
+    let menu: ChecklistMenu?
+
+    func body(content: Content) -> some View {
+        if let menu {
+            content.contextMenu {
+                Group {
+                    Button("Rename…", systemImage: "pencil", action: menu.onRename)
+                    Button(
+                        "Delete",
+                        systemImage: "trash",
+                        role: .destructive,
+                        action: menu.onDelete,
+                    )
+                }
+                // The system's colors, not the list's green, as Add exercise's hold menu.
+                .tint(nil)
+            }
+        } else {
+            content
+        }
     }
 }
 
@@ -79,6 +159,23 @@ public struct Checklist<Item: Hashable>: View {
             items: ["Chest", "Back", "Shoulders", "Arms", "Legs", "Core"],
             checked: $checked,
         ) { $0 }
+    }
+}
+
+#Preview("Equipment of your own") {
+    @Previewable @State var checked: Set = ["Dowel"]
+    NavigationStack {
+        Checklist(
+            title: "Equipment",
+            items: ["Pull-up bar", "Rings", "Balance board", "Blocks", "Dowel"],
+            checked: $checked,
+            create: ChecklistCreate(title: "Create equipment") { },
+            menu: { item in
+                ["Blocks", "Dowel"].contains(item)
+                    ? ChecklistMenu(onRename: { }, onDelete: { }) : nil
+            },
+            name: { $0 },
+        )
     }
 }
 #endif

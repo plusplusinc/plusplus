@@ -45,10 +45,10 @@ public struct BarSearchField<Leading: View>: View {
     /// The bar's leading button, drawn at the item's leading edge for the field to take over. It
     /// brings its own glass (`BarGlassButtonStyle`).
     let leading: Leading
+    let onSubmit: () -> Void
 
     /// `isOpen` is the host's: the bar reads its item's elements again only as the host's state
-    /// changes. Kept inside the item, the open field read as closed to VoiceOver and the UI
-    /// tests.
+    /// changes. Kept inside, the open field read as closed to VoiceOver and the UI tests.
     public init(
         text: Binding<String>,
         isOpen: Binding<Bool>,
@@ -56,6 +56,7 @@ public struct BarSearchField<Leading: View>: View {
         width: CGFloat,
         title: LocalizedStringKey? = nil,
         titleCenterX: CGFloat = 0,
+        onSubmit: @escaping () -> Void = { },
         @ViewBuilder leading: () -> Leading,
     ) {
         _text = text
@@ -64,6 +65,7 @@ public struct BarSearchField<Leading: View>: View {
         self.width = width
         self.title = title
         self.titleCenterX = titleCenterX
+        self.onSubmit = onSubmit
         self.leading = leading()
     }
 
@@ -124,6 +126,12 @@ public struct BarSearchField<Leading: View>: View {
                 collapse()
             }
         }
+        // Opened by the host, it takes focus too; back from a pushed screen `isOpen` is unchanged.
+        .onChange(of: isOpen) { _, open in
+            if open, !isFocused {
+                isFocused = true
+            }
+        }
     }
 
     /// Fades on the field's curve as the field stretches over it, and back as the field leaves it;
@@ -178,6 +186,7 @@ public struct BarSearchField<Leading: View>: View {
             TextField(prompt, text: $text)
                 .focused($isFocused)
                 .submitLabel(.search)
+                .onSubmit(onSubmit)
                 // As the system's search field: a search matches either case, and a capital
                 // at the start only takes a Shift to undo.
                 .textInputAutocapitalization(.never)

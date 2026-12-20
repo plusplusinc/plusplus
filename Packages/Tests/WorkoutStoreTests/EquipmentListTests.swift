@@ -87,7 +87,7 @@ struct EquipmentListTests {
     }
 
     @Test(
-        "Exercises leave out a piece the list doesn't have; equipment only of those reads as shipped",
+        "Exercises leave out a piece the list lacks; equipment only of those reads as shipped",
     )
     func unknownPieces() throws {
         let gone = Equipment(rawValue: "equipment:gone")

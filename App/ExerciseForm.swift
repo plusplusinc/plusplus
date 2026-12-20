@@ -42,6 +42,9 @@ struct ExerciseForm: View {
     /// Takes each change as it is made.
     let onSave: (ExerciseSettings) async -> Void
     let ending: Ending
+    /// Creating, renaming, and deleting pieces of equipment from the Equipment list
+    /// (`EquipmentChecklist`); nil for the plain list.
+    let equipmentEditing: EquipmentEditing?
 
     @State private var name: String
     /// The exercise as last saved, which every setting but the name reads: those save as they
@@ -66,9 +69,11 @@ struct ExerciseForm: View {
         usedIn: [String],
         onSave: @escaping (ExerciseSettings) async -> Void,
         ending: Ending,
+        equipmentEditing: EquipmentEditing? = nil,
         focusesName: Bool = false,
     ) {
         self.focusesName = focusesName
+        self.equipmentEditing = equipmentEditing
         self.id = id
         self.exercises = exercises
         self.usedIn = usedIn
@@ -109,6 +114,30 @@ struct ExerciseForm: View {
         }
     }
 
+    /// `editing` with its rename and delete landing after any save still landing, as a save
+    /// does. A delete takes the piece out of the form's own settings at once, unsaved (the store
+    /// takes it off the exercise), so no save after it writes the piece back.
+    private func afterSaves(_ editing: EquipmentEditing) -> EquipmentEditing {
+        EquipmentEditing(
+            create: editing.create,
+            rename: { piece, name in
+                let previous = lastSave
+                lastSave = Task {
+                    await previous?.value
+                    await editing.rename(piece, name)
+                }
+            },
+            delete: { piece in
+                stored.equipment.remove(piece)
+                let previous = lastSave
+                lastSave = Task {
+                    await previous?.value
+                    await editing.delete(piece)
+                }
+            },
+        )
+    }
+
     /// Saves the name as its edit ends, or puts the stored one back if it can't be saved.
     private func endNameEdit() {
         if CreatedExercise.canAdd(named: name, to: exercises, besides: id) {
@@ -137,11 +166,19 @@ struct ExerciseForm: View {
                     LabeledContent("Muscle groups", value: stored.muscleGroups.line ?? "None")
                 }
                 NavigationLink {
-                    Checklist(
-                        title: "Equipment",
-                        items: exercises.equipment.all,
-                        checked: saving(\.equipment),
-                    ) { exercises.equipment.name(of: $0) ?? "" }
+                    if let equipmentEditing {
+                        EquipmentChecklist(
+                            exercises: exercises,
+                            checked: saving(\.equipment),
+                            editing: afterSaves(equipmentEditing),
+                        )
+                    } else {
+                        Checklist(
+                            title: "Equipment",
+                            items: exercises.equipment.all,
+                            checked: saving(\.equipment),
+                        ) { exercises.equipment.name(of: $0) ?? "" }
+                    }
                 } label: {
                     LabeledContent(
                         "Equipment",

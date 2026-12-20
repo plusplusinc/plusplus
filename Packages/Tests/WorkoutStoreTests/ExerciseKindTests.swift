@@ -97,7 +97,10 @@ struct ExerciseKindTests {
         var settings = bench.settings
         settings.kind = .conditioning
         #expect(Customization(of: bench, to: settings).changed == [.kind])
-        #expect(settings.changes(from: bench.settings, equipment: .builtIn) == ["Kind set to Conditioning"])
+        #expect(
+            settings.changes(from: bench.settings, equipment: .builtIn)
+                == ["Kind set to Conditioning"],
+        )
         let list = ExerciseList.builtIn.customizing(bench.id, to: settings)
         let customized = try #require(list.exercise(id: bench.id))
         #expect(customized.kind == .conditioning)
