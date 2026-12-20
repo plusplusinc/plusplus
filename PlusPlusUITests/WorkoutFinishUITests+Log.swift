@@ -152,7 +152,11 @@ extension WorkoutFinishUITests {
                 arguments: ["-seedSets", "1", "-seedWorkout", "1"],
             )
             XCTAssertTrue(app.workoutKey.appears(), "The workout's key never came up")
-            XCTAssertEqual(app.workoutKey.label, "Finish workout", "The set wasn't logged")
+            XCTAssertEqual(
+                reading(app.workoutKey.label, becoming: "Finish workout", within: 5),
+                "Finish workout",
+                "The seeded set wasn't logged",
+            )
             app.openEndDialog(withSetsLogged: true)
             let finish = app.buttons
                 .matching(NSPredicate(

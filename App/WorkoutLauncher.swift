@@ -56,8 +56,8 @@ struct WorkoutLauncher: View {
                     LogScreen(session: session)
                 }
             }
-            // A finish's hold before its way to Log is still: no touch reaches the screen, its
-            // bar, or the drawer until the way opens the drawer.
+            // A finish's hold before its trip to Log is still: no touch reaches the screen, its
+            // bar, or the drawer until the trip opens the drawer.
             .windowTouchesOff(session.isHeldStill)
             .keepsScreenOn(session.workoutSession != nil)
             // A binding, so a finish redraws only the haptics, not this whole view.

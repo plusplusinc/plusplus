@@ -1,4 +1,3 @@
-import Foundation
 import WorkoutStore
 
 /// A trip to a place by way of the drawer (`AppSession.show(_:after:throughDrawer:markWait:)`),
@@ -16,19 +15,19 @@ import WorkoutStore
 /// - Workouts, or any other place shown: the trip ends there, and a finish's workout is left
 ///   for Log only where the app shows Log (`AppSession.endTrip(showing:)`): kept, a Log days
 ///   later left it out of History, then brought it in.
-/// - Back off a pushed workout: refused through the lead, which holds the screen still; after
-///   it, the pop goes ahead, and the trip still lands on its place.
-public struct DrawerTrip {
+/// - Back off a pushed workout: the pop goes ahead, and the trip still lands on its place;
+///   through the lead no touch reaches the app to ask.
+struct DrawerTrip {
     /// Where the trip goes.
-    public let place: AppSession.Showing
-    /// The workout a finish ended, which Log brings into History as it shows; nil for any other
-    /// trip.
-    public internal(set) var finished: WorkoutSession.ID?
-    public internal(set) var step: Step
+    let place: AppSession.Showing
+    /// The workout a finish ended, which Log brings into History as it shows; nil for a trip
+    /// anywhere else.
+    var finished: WorkoutSession.ID?
+    var step: Step
     /// The beats under way, one task on the session's clock; nil while Log is awaited.
     var beats: Task<Void, Never>?
 
-    public enum Step: CaseIterable, Sendable {
+    enum Step: CaseIterable {
         /// Before the drawer opens, as a finish's "++" and the rest after it: held still.
         case lead
         /// The drawer opening, or open already, its mark moving to the place, then closing over

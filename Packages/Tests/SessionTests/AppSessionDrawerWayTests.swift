@@ -8,13 +8,13 @@ import Testing
 /// on a stepped clock, and what ends it early. The durations are this test's own, not the app's.
 @Suite("Workout session: a place by way of the drawer")
 struct AppSessionDrawerWayTests {
-    private let clock = StepClock()
-    private let opening = AppSession.DrawerOpening(
+    let clock = StepClock()
+    let opening = AppSession.DrawerOpening(
         arrival: .seconds(1),
         holdBefore: .seconds(2),
         holdAfter: .seconds(3),
     )
-    private let markWait = Duration.seconds(4)
+    let markWait = Duration.seconds(4)
 
     /// A session showing Log, its beats on the stepped clock.
     private func session() -> AppSession {
@@ -147,11 +147,18 @@ struct AppSessionDrawerWayTests {
         #expect(session.trip?.beats == nil)
     }
 
-    private let lead = Duration.seconds(5)
+    let lead = Duration.seconds(5)
 
     /// A session that has just finished a workout pushed from the Workouts list, its beats on
     /// the stepped clock.
-    private func finishedSession() async throws -> AppSession {
+    func finishedSession() async throws -> AppSession {
+        let session = try await startedSession()
+        session.finish()
+        return session
+    }
+
+    /// The same, the workout still in progress.
+    func startedSession() async throws -> AppSession {
         let exercise = try #require(Exercise.builtIn(id: "barbell-bench-press"))
         let session = AppSession(workout: Workout(), store: nil, namer: .muscleGroupsOnly)
         session.beatClock = clock
@@ -161,7 +168,6 @@ struct AppSessionDrawerWayTests {
         workout.exercises = [WorkoutExercise(exercise: exercise, weightUnit: .pounds)]
         session.save(workout)
         session.start(on: workout.id)
-        session.finish()
         return session
     }
 

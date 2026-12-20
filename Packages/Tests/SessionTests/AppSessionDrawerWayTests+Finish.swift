@@ -5,34 +5,14 @@ import Testing
 @testable import Session
 @testable import WorkoutStore
 
-/// A finish's trip to Log (`DrawerTrip`), interrupted at each of its steps by Workouts, Back,
-/// the drawer asked for, or the drawer closed, on a workout pushed from the Workouts list. When
-/// each beat comes is `AppSessionDrawerWayTests`'. The durations are this test's own, not the
-/// app's.
-@Suite("Workout session: a finish's trip to Log, interrupted at each step")
-struct DrawerTripFinishTests {
-    private let clock = StepClock()
-    private let opening = AppSession.DrawerOpening(
-        arrival: .seconds(1),
-        holdBefore: .seconds(2),
-        holdAfter: .seconds(3),
-    )
-    private let markWait = Duration.seconds(4)
-    private let lead = Duration.seconds(5)
-
+/// A finish's trip to Log (`DrawerTrip`), interrupted at each of its steps by Workouts or
+/// another place, Back, the drawer asked for, or the drawer closed, on a workout pushed from the
+/// Workouts list.
+extension AppSessionDrawerWayTests {
     /// A session that has just finished a workout pushed from the Workouts list, its trip to
     /// Log played up to `step`: in its lead, with the drawer open, or landed on Log.
     private func finished(at step: DrawerTrip.Step) async throws -> AppSession {
-        let exercise = try #require(Exercise.builtIn(id: "barbell-bench-press"))
-        let session = AppSession(workout: Workout(), store: nil, namer: .muscleGroupsOnly)
-        session.beatClock = clock
-        session.showWorkouts()
-        await session.startNew()
-        var workout = session.current
-        workout.exercises = [WorkoutExercise(exercise: exercise, weightUnit: .pounds)]
-        session.save(workout)
-        session.start(on: workout.id)
-        session.finish()
+        let session = try await finishedSession()
         session.show(.log, after: lead, throughDrawer: opening, markWait: markWait)
         await clock.sleeper()
         if step != .lead {
@@ -50,15 +30,30 @@ struct DrawerTripFinishTests {
     }
 
     @Test(
-        "Workouts at any step shows Workouts, ends the trip, and leaves no workout for Log",
+        """
+        Workouts or Week at any step shows it, ends the trip, and leaves no workout for Log
+        """,
         arguments: DrawerTrip.Step.allCases,
     )
-    func workouts(at step: DrawerTrip.Step) async throws {
+    func elsewhere(at step: DrawerTrip.Step) async throws {
+        for (show, screen) in [
+            (AppSession.showWorkouts, AppSession.Screen.workouts),
+            (AppSession.showWeek, .week),
+        ] {
+            try await shows(screen, at: step, by: show)
+        }
+    }
+
+    private func shows(
+        _ screen: AppSession.Screen,
+        at step: DrawerTrip.Step,
+        by show: (AppSession) -> () -> Void,
+    ) async throws {
         let session = try await finished(at: step)
         let beats = session.trip?.beats
-        session.showWorkouts()
+        show(session)()
         await beats?.value
-        #expect(session.screen == .workouts)
+        #expect(session.screen == screen)
         #expect(!session.isDrawerOpen)
         #expect(session.trip == nil)
         #expect(session.justFinished == nil, "a later Log would leave it out, then bring it in")
@@ -67,19 +62,21 @@ struct DrawerTripFinishTests {
     }
 
     @Test(
-        "Back is refused through the lead; with the drawer open it pops, and the trip lands on Log",
+        "Back pops the workout and the trip still lands on Log; on Log it pops nothing",
         arguments: DrawerTrip.Step.allCases,
     )
     func back(at step: DrawerTrip.Step) async throws {
         let session = try await finished(at: step)
         session.popWorkout()
         switch step {
-        case .lead:
-            #expect(session.screen == .pushedWorkout, "the screen holds still")
-            #expect(session.isHeldStill)
-        case .drawer:
+        case .lead, .drawer:
             #expect(session.screen == .workouts)
+            #expect(session.trip?.step == step, "the trip goes on at its step")
             let beats = try #require(session.trip?.beats)
+            if step == .lead {
+                clock.advance(by: lead)
+                await clock.sleeper()
+            }
             clock.advance(by: .seconds(10))
             await beats.value
             #expect(session.screen == .log)
@@ -130,6 +127,20 @@ struct DrawerTripFinishTests {
             #expect(session.justFinished != nil, "Log still brings the workout in")
             #expect(!session.isHeldStill)
             #expect(!clock.hasSleeper, "no beat is left to open or close the drawer")
+        }
+    }
+
+    /// As when the Watch's Finish reaches the phone mid-trip.
+    @Test("A finish during a trip elsewhere leaves no workout for Log; during one to Log, it goes")
+    func finishMidTrip() async throws {
+        for place in [AppSession.Showing.workouts, .log] {
+            let session = try await startedSession()
+            session.show(place, after: lead, throughDrawer: opening, markWait: markWait)
+            session.finish()
+            #expect((session.justFinished != nil) == (place == .log))
+            session.closeDrawer()
+            #expect(session.showing == place)
+            #expect((session.justFinished != nil) == (place == .log))
         }
     }
 

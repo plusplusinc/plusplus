@@ -35,7 +35,7 @@ extension AppSession {
     }
 
     /// Through a trip's lead, as a finish's "++" and the rest after it, the screen holds still:
-    /// no touch reaches the app, the drawer is locked, and Back is refused, until the trip opens
+    /// no touch reaches the app and the drawer is locked, until the trip opens
     /// the drawer or whatever ends it ends the lead (`DrawerTrip`). Observed, and told of a
     /// change only as a lead starts or ends (`trip`).
     public var isHeldStill: Bool {
@@ -91,14 +91,15 @@ extension AppSession {
         if !isDrawerOpen {
             drawerMark = nil
         }
+        let hasLead = lead > .zero
         trip = DrawerTrip(
             place: place,
             finished: place == .log ? trip?.finished : nil,
-            step: lead > .zero ? .lead : .drawer,
+            step: hasLead ? .lead : .drawer,
         )
         let timing = TripTiming(opening: opening, markWait: markWait)
         var opened: TripBeats?
-        if lead == .zero {
+        if !hasLead {
             // At once, in the caller's turn, as a drawer row's tap moves the mark.
             opened = openTripDrawer(timing)
             guard opened != nil else { return }
@@ -182,7 +183,7 @@ extension AppSession {
         trip?.beats?.cancel()
         if place == .log, let finished = trip?.finished {
             trip = DrawerTrip(place: .log, finished: finished, step: .awaitingLog)
-        } else if trip != nil {
+        } else {
             trip = nil
         }
     }
@@ -203,11 +204,11 @@ extension AppSession {
     /// `startNewInWeek`. Add exercise goes with the workout, and so does New's ask to open it: a
     /// sheet set as a back swipe ends, with nothing left to show it, would otherwise come up over
     /// the next workout shown. Refused while a workout is in progress, which nothing leaves until
-    /// it ends, and through a finish's lead, which holds the screen still (`isHeldStill`): after
-    /// it, the pop goes ahead, and the trip still lands on Log. A workout left empty on Week leaves
-    /// its order (`leaveWeekIfEmpty()`).
+    /// it ends. Through a trip, the pop goes ahead, and the trip still lands on its place; through
+    /// its lead no touch reaches the app to ask (`isHeldStill`). A workout left empty on Week
+    /// leaves its order (`leaveWeekIfEmpty()`).
     public func popWorkout() {
-        guard workoutSession == nil, !isHeldStill else { return }
+        guard workoutSession == nil else { return }
         switch screen {
         case .pushedWorkout: screen = .workouts
         case .weekWorkout:
