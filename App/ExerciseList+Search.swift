@@ -28,6 +28,11 @@ struct SearchField<Leading: View>: ViewModifier {
     /// state changes (`BarSearchField`).
     @State private var isOpen = false
 
+    /// Whether the field is open: the host's when it holds it, else this modifier's own.
+    private var open: Binding<Bool> {
+        isOpenByHost ?? $isOpen
+    }
+
     func body(content: Content) -> some View {
         content
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
@@ -42,14 +47,10 @@ struct SearchField<Leading: View>: ViewModifier {
                         // `BarSearchField` turns it inside the open's animation, so `onOpen`
                         // runs in that transaction, not after it, as an `onChange` would.
                         isOpen: Binding {
-                            isOpenByHost?.wrappedValue ?? isOpen
-                        } set: { open in
-                            if let isOpenByHost {
-                                isOpenByHost.wrappedValue = open
-                            } else {
-                                isOpen = open
-                            }
-                            if open {
+                            open.wrappedValue
+                        } set: { isOpening in
+                            open.wrappedValue = isOpening
+                            if isOpening {
                                 onOpen()
                             }
                         },

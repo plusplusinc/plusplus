@@ -45,10 +45,9 @@ struct EquipmentListTests {
         #expect(Self.list.hasPiece(named: "pull up bar"))
         #expect(!Self.list.hasPiece(named: "Block"))
         #expect(!Self.list.hasPiece(named: "BLOCKS", besides: Self.blocks.id))
-        #expect(!Self.list.offersCreate(for: " "))
-        #expect(Self.list.offersCreate(for: "dowel"))
-        #expect(!Self.list.offersCreate(for: "Pull-up bar"))
-        #expect(EquipmentList.createdName(from: " dowel ") == "Dowel")
+        #expect(Self.list.createName(for: " ") == nil)
+        #expect(Self.list.createName(for: " dowel ") == "Dowel")
+        #expect(Self.list.createName(for: "Pull-up bar") == nil)
     }
 
     @Test("Search finds a created piece by part of its name")

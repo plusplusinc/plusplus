@@ -32,15 +32,14 @@ struct EquipmentChecklist: View {
     }
 
     var body: some View {
-        let typed = EquipmentList.createdName(from: query)
-        let offersCreate = list.offersCreate(for: query)
+        let typed = list.createName(for: query)
         Checklist(
             title: "Equipment",
             items: list.matching(query),
             checked: $checked,
             create: ChecklistCreate(
-                title: offersCreate ? "Create \u{201C}\(typed)\u{201D}" : "Create equipment",
-            ) { create(offersCreate ? typed : nil) },
+                title: typed.map { "Create \u{201C}\($0)\u{201D}" } ?? "Create equipment",
+            ) { create(typed) },
             menu: { piece in
                 guard piece.isCreated else { return nil }
                 return ChecklistMenu {
@@ -64,8 +63,8 @@ struct EquipmentChecklist: View {
             leadingRoom: Touch.minimum + Spacing.sm,
             isOpenByHost: $isSearchOpen,
             onSubmit: {
-                if list.offersCreate(for: query) {
-                    create(EquipmentList.createdName(from: query))
+                if let typed = list.createName(for: query) {
+                    create(typed)
                 }
             },
         ))

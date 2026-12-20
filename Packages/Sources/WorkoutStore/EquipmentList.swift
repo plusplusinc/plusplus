@@ -118,9 +118,10 @@ public struct EquipmentList: Equatable, Sendable {
             && !hasPiece(named: name, besides: id)
     }
 
-    /// Whether a search for `query` offers to create a piece of that name.
-    public func offersCreate(for query: String) -> Bool {
-        canName(query)
+    /// The name a search for `query` offers to create a piece of, as an exercise's
+    /// (`ExerciseList.createdName`); nil when nothing is typed or a piece has it.
+    public func createName(for query: String) -> String? {
+        canName(query) ? Self.createdName(from: query) : nil
     }
 
     /// The name Create gives a piece for `query`, as an exercise's (`ExerciseList.createdName`).
