@@ -32,7 +32,7 @@ struct AppSessionDrawerWayTests {
     func fromClosedDrawer() async throws {
         let session = session()
         session.show(.workouts, throughDrawer: opening, markWait: markWait)
-        let way = try #require(session.throughDrawer)
+        let way = try #require(session.trip?.beats)
         #expect(session.isDrawerOpen)
         #expect(session.drawerMark == nil)
         #expect(session.showing == .log)
@@ -64,7 +64,7 @@ struct AppSessionDrawerWayTests {
         let session = session()
         session.openDrawer()
         session.show(.workouts, throughDrawer: opening, markWait: markWait)
-        let way = try #require(session.throughDrawer)
+        let way = try #require(session.trip?.beats)
 
         await clock.sleeper()
         #expect(session.drawerMark == .workouts)
@@ -81,9 +81,9 @@ struct AppSessionDrawerWayTests {
         let session = session()
         session.openDrawer()
         session.show(.workouts, throughDrawer: opening, markWait: markWait)
-        let way = try #require(session.throughDrawer)
+        let way = try #require(session.trip?.beats)
         session.show(.log, throughDrawer: opening, markWait: markWait)
-        #expect(session.throughDrawer == way)
+        #expect(session.trip?.beats == way)
 
         await clock.sleeper()
         clock.advance(by: markWait)
@@ -95,7 +95,7 @@ struct AppSessionDrawerWayTests {
     func closeMidWay() async throws {
         let session = session()
         session.show(.workouts, throughDrawer: opening, markWait: markWait)
-        let way = try #require(session.throughDrawer)
+        let way = try #require(session.trip?.beats)
         await clock.sleeper()
 
         session.closeDrawer()
@@ -107,7 +107,7 @@ struct AppSessionDrawerWayTests {
 
         // The way is over, so a new one plays.
         session.show(.log, throughDrawer: opening, markWait: markWait)
-        #expect(session.throughDrawer != nil)
+        #expect(session.trip?.beats != nil)
     }
 
     @Test("Leaving the app mid-way lands on the place, closed; with no way under way, nothing")
@@ -119,7 +119,7 @@ struct AppSessionDrawerWayTests {
         session.closeDrawer()
 
         session.show(.workouts, throughDrawer: opening, markWait: markWait)
-        let way = try #require(session.throughDrawer)
+        let way = try #require(session.trip?.beats)
         await clock.sleeper()
         clock.advance(by: .seconds(3))
         await clock.sleeper()
@@ -133,7 +133,7 @@ struct AppSessionDrawerWayTests {
     func workoutPushedMidWay() async throws {
         let session = session()
         session.show(.workouts, throughDrawer: opening, markWait: markWait)
-        let way = try #require(session.throughDrawer)
+        let way = try #require(session.trip?.beats)
         await clock.sleeper()
 
         await session.startNew()
@@ -144,7 +144,7 @@ struct AppSessionDrawerWayTests {
         }
         await way.value
         #expect(session.screen == .pushedWorkout)
-        #expect(session.throughDrawer == nil)
+        #expect(session.trip?.beats == nil)
     }
 
     private let lead = Duration.seconds(5)
@@ -182,7 +182,7 @@ struct AppSessionDrawerWayTests {
         await clock.sleeper()
         #expect(session.isDrawerOpen)
         #expect(session.drawerMark == nil, "the drawer marks the workout showing, on Workouts")
-        let way = try #require(session.throughDrawer)
+        let way = try #require(session.trip?.beats)
         clock.advance(by: .seconds(3))
         await clock.sleeper()
         #expect(session.drawerMark == .log)
@@ -199,13 +199,13 @@ struct AppSessionDrawerWayTests {
         for end in [AppSession.closeDrawer, AppSession.finishThroughDrawer] {
             let session = try await finishedSession()
             session.show(.log, after: lead, throughDrawer: opening, markWait: markWait)
-            let wait = try #require(session.throughDrawer)
+            let wait = try #require(session.trip?.beats)
             await clock.sleeper()
             end(session)()
             await wait.value
             #expect(session.screen == .log)
             #expect(!session.isDrawerOpen)
-            #expect(session.throughDrawer == nil)
+            #expect(session.trip?.beats == nil)
             #expect(!clock.hasSleeper, "no beat is left to open the drawer")
             #expect(session.justFinished != nil, "Log still brings the workout in")
         }
@@ -238,7 +238,7 @@ struct AppSessionDrawerWayTests {
         for end in enders {
             let session = try await finishedSession()
             session.show(.log, after: lead, throughDrawer: opening, markWait: markWait)
-            let wait = try #require(session.throughDrawer)
+            let wait = try #require(session.trip?.beats)
             await clock.sleeper()
             end(session)
             await wait.value
@@ -262,7 +262,7 @@ struct AppSessionDrawerWayTests {
         session.show(.log, throughDrawer: opening, markWait: markWait)
         #expect(session.screen == .log)
         #expect(!session.isDrawerOpen)
-        #expect(session.throughDrawer == nil)
+        #expect(session.trip?.beats == nil)
         #expect(!clock.hasSleeper)
     }
 }

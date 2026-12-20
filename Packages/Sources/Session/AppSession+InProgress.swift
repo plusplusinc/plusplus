@@ -25,7 +25,14 @@ extension AppSession {
         // (`healthPrompt`); History leaves it out until it comes in (`justFinished`).
         log = log.map { WorkoutLog(workoutSessions: $0.workoutSessions + [finished]) }
         finishes += 1
-        justFinished = finished.id
+        // A trip under way carries it, so it waits for Log only if that trip lands there; with
+        // none, it waits for Log at once, as the screen's own trip there takes it up
+        // (`show(_:after:throughDrawer:markWait:)`).
+        if let trip, trip.isUnderWay {
+            self.trip?.finished = finished.id
+        } else {
+            trip = DrawerTrip(place: .log, finished: finished.id, step: .awaitingLog)
+        }
         deleteIfCleared()
         health.offerAtFinish()
         catchUpHealth()
