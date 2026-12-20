@@ -167,8 +167,15 @@ extension WorkoutAutosaveUITests {
             reading(button.isSelected, becoming: true, within: 2),
             "\(item) does not read as selected",
         )
-        // Below the half sheet's fold, past the nine built-ins.
-        button.swipeUp()
+        // Below the half sheet's fold, past the nine built-ins. A slow drag up takes the sheet to
+        // full height, where it shows; XCTest's quick `swipeUp()` there moved nothing.
+        let start = button.center
+        start.press(
+            forDuration: 0.05,
+            thenDragTo: start.withOffset(CGVector(dx: 0, dy: -250)),
+            withVelocity: .slow,
+            thenHoldForDuration: 0,
+        )
         let create = app.buttons["checklist.create"]
         XCTAssertTrue(create.appears(), "The list ends in no Create equipment")
         create.tap()
