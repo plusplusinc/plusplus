@@ -53,7 +53,7 @@ public actor Store {
                 ?? Workout(id: workoutSession.workoutID, name: workoutSession.workoutName)
             return .inProgress(workout, workoutSession)
         }
-        // Picked here, as the list sorts, so launch opens the workout the list puts first.
+        // Picked as `workoutsByRecency` sorts, so launch opens the workout it puts first.
         let workouts = try modelContext.fetch(FetchDescriptor<StoredWorkout>())
         guard let latest = workouts.min(by: Self.isMoreRecent(_:than:)) else { return .newWorkout }
         if let up = try workoutUp(among: workouts, now: now, calendar: calendar) {
@@ -184,8 +184,7 @@ public actor Store {
     }
 
     /// Marks the workout opened at `now` and returns it, or nil, storing nothing, if there is
-    /// no such workout. Opening counts as using: it moves the workout to the top of the recent
-    /// list, and a relaunch opens it.
+    /// no such workout. Opening counts as using: a relaunch opens it.
     public func openWorkout(
         _ id: Workout.ID,
         weightUnit: WeightUnit,
@@ -197,7 +196,8 @@ public actor Store {
     }
 
     /// Every saved workout, the latest opened or edited first; a tie by id, so the order is
-    /// stable. Sorted here: a sort descriptor can't take the later of two dates.
+    /// stable. Sorted here: a sort descriptor can't take the later of two dates. The lists
+    /// sort again, by name (`alphabetical(by:)`).
     public func workoutsByRecency(weightUnit: WeightUnit) throws -> [Workout] {
         let exercises = try exercises()
         return try modelContext.fetch(FetchDescriptor<StoredWorkout>())
@@ -247,6 +247,9 @@ public actor Store {
             // does.
             customizations: customizations.filter { !$0.changed.isEmpty }.map(\.customization),
             notes: notes,
+            equipment: EquipmentList(
+                created: modelContext.fetch(FetchDescriptor<StoredEquipment>()).map(\.created),
+            ),
         )
     }
 
@@ -268,7 +271,7 @@ public actor Store {
     }
 
     /// Recency, the later of a workout's last edit and last open; a tie by id, so the order is
-    /// stable and launch opens the workout listed first.
+    /// stable and launch opens the workout `workoutsByRecency` puts first.
     private static func isMoreRecent(_ one: StoredWorkout, than other: StoredWorkout) -> Bool {
         let (oneRecency, otherRecency) = (one.recency, other.recency)
         return oneRecency != otherRecency ? oneRecency > otherRecency : one.id < other.id
@@ -327,6 +330,9 @@ extension Store {
             }
             for customization in try modelContext.fetch(FetchDescriptor<StoredCustomization>()) {
                 modelContext.delete(customization)
+            }
+            for piece in try modelContext.fetch(FetchDescriptor<StoredEquipment>()) {
+                modelContext.delete(piece)
             }
             for workout in try modelContext.fetch(FetchDescriptor<StoredWorkout>()) {
                 modelContext.delete(workout)

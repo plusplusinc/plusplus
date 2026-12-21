@@ -137,7 +137,6 @@ struct WorkoutScreen: View {
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) var voiceOver
-    static let defaultName = String(localized: "New workout")
 
     /// Shows the workout the session opened. A switch to another gives a new screen.
     init(
@@ -233,7 +232,7 @@ struct WorkoutScreen: View {
                     EditableTitle(
                         text: Binding { workout.name } set: { workout.name = $0 },
                         isEditing: $isEditingTitle,
-                        placeholder: Self.defaultName,
+                        placeholder: WorkoutNamer.unnamed,
                         suggestion: generatedName,
                         accessibilityLabel: "Workout name",
                         accessibilityHint: "Renames the workout.",

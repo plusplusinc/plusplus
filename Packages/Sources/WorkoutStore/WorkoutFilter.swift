@@ -37,8 +37,15 @@ public struct WorkoutFilter: Hashable, Sendable {
     }
 
     /// The Equipment button's words, as Add exercise's: "Dumbbells +2"; nil while off.
-    public var equipmentLabel: String? {
-        ExerciseFilter(equipment: equipment).equipmentLabel
+    public func equipmentLabel(_ list: EquipmentList) -> String? {
+        ExerciseFilter(equipment: equipment).equipmentLabel(list)
+    }
+
+    /// The filter without the pieces `list` no longer has (`ExerciseFilter.pruned(to:)`).
+    public func pruned(to list: EquipmentList) -> Self {
+        var pruned = self
+        pruned.equipment = ExerciseFilter(equipment: equipment).pruned(to: list).equipment
+        return pruned
     }
 
     /// The Length button's words (`LengthRange.label`); nil while off.
@@ -78,9 +85,10 @@ public struct WorkoutFilter: Hashable, Sendable {
     /// among those that pass Muscle and Length (`NeedsSection`), inside a section in
     /// `workouts`' order. A workout is in the matches or in one section, never both. `summary`
     /// gives each workout's summary, so a list that has them already need not work them out
-    /// again.
+    /// again. Sections run in `list`'s order on a tie.
     public func filtered(
         _ workouts: [Workout],
+        equipment list: EquipmentList,
         summary: (Workout) -> WorkoutSummary?,
     ) -> FilteredWorkouts {
         var matches: [Workout] = []
@@ -90,11 +98,11 @@ public struct WorkoutFilter: Hashable, Sendable {
             if passes(summary) {
                 matches.append(workout)
             } else if let summary, passesAllButEquipment(summary) {
-                short.append((workout, Set(summary.equipment)))
+                short.append((workout, summary.equipment))
             }
         }
         let chosen = ExerciseFilter(equipment: equipment).carriedEquipment
-        let sections = NeedsSection.sections(of: short, chosen: chosen, uses: \.1)
+        let sections = NeedsSection.sections(of: short, chosen: chosen, in: list, uses: \.1)
         return FilteredWorkouts(
             matches: matches,
             alsoNeeds: sections.map { NeedsSection(piece: $0.piece, items: $0.items.map(\.0)) },

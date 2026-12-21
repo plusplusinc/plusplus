@@ -77,12 +77,15 @@ extension Exercise {
     /// The definition a created exercise works as, the same the built-ins have. It holds a
     /// weight by the first of barbell (a bar), dumbbells (one when per side, else a pair),
     /// kettlebell, and medicine ball (one) it uses, starting where the lightest built-in of that
-    /// piece starts; 3 × 10 reps or 3 × 30 s; rests as the longest-resting of its groups, or not
-    /// at all as a stretch; and is named by its kind and its groups alone, every one of them.
-    public init(created: CreatedExercise) {
+    /// piece starts, else by a piece of someone's own that has weight in `equipment` (one,
+    /// starting at a step); 3 × 10 reps or 3 × 30 s; rests as the longest-resting of its groups,
+    /// or not at all as a stretch; and is named by its kind and its groups alone, every one of
+    /// them.
+    public init(created: CreatedExercise, equipment list: EquipmentList = .builtIn) {
         let (load, startsAt) = Self.derivedLoad(
             equipment: created.equipment,
             isPerSide: created.isPerSide,
+            in: list,
         )
         self.init(
             id: created.id,
@@ -101,12 +104,14 @@ extension Exercise {
 
     /// What an exercise of this equipment holds and starts at, when nothing shipped says: by the
     /// first of barbell (a bar), dumbbells (one when per side, else a pair), kettlebell, and
-    /// medicine ball (one), from the lightest built-in of that piece; else no weight.
+    /// medicine ball (one), from the lightest built-in of that piece; else one from a step, by a
+    /// piece of someone's own with weight in `list`; else no weight.
     static func derivedLoad(
         equipment: Set<Equipment>,
         isPerSide: Bool,
+        in list: EquipmentList,
     ) -> (load: Load?, startsAt: StartingWeight?) {
-        switch Equipment.loadPiece(of: equipment) {
+        switch Equipment.loadPiece(of: equipment, in: list) {
         case .barbell: (.bar, nil)
         case .dumbbells: (isPerSide ? .single : .pair, Equipment.dumbbells.lightStart)
         case let .some(piece): (.single, piece.lightStart)
@@ -127,18 +132,21 @@ extension Exercise {
 
 extension Equipment {
     /// The piece that holds the weight: the first of barbell, dumbbells, kettlebell, and medicine
-    /// ball in `equipment`; nil for kit that holds none.
-    static func loadPiece(of equipment: Set<Equipment>) -> Equipment? {
+    /// ball in `equipment`, so a built-in wins; else the first, in `list`'s order, of someone's
+    /// own with weight; nil for kit that holds none.
+    static func loadPiece(of equipment: Set<Equipment>, in list: EquipmentList) -> Equipment? {
         [.barbell, .dumbbells, .kettlebell, .medicineBall].first(where: equipment.contains)
+            ?? list.ordered(equipment).first { list.created($0)?.hasWeight == true }
     }
 
     /// The lightest start a built-in held in this piece has, for a created exercise to start
-    /// at; nil for a bar, which starts empty, and for kit that holds no weight.
+    /// at; nil for a bar, which starts empty, and for kit that holds no weight, a piece someone
+    /// created among it.
     var lightStart: StartingWeight? {
         switch self {
         case .dumbbells, .medicineBall: StartingWeight(pounds: 10, kilograms: 4)
         case .kettlebell: StartingWeight(pounds: 20, kilograms: 8)
-        case .barbell, .bench, .band, .pullUpBar, .rings, .balanceBoard: nil
+        default: nil
         }
     }
 }

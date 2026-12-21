@@ -65,6 +65,57 @@ struct ExerciseListSnapshotTests {
         )
     }
 
+    /// Customize's Equipment from Medicine ball down: pieces of the person's own among the
+    /// built-ins by name, each with a hold menu, ending in the row that creates one.
+    private func equipment(_ items: [String], checked: Set<String>, create: String) -> some View {
+        NavigationStack {
+            Checklist(
+                title: "Equipment",
+                items: items,
+                checked: .constant(checked),
+                create: ChecklistCreate(title: create) { },
+                menu: { _ in ChecklistMenu(onEdit: { }, onDelete: { }) },
+                name: { $0 },
+            )
+        }
+    }
+
+    @Test("Rows on the background, no card, then Create equipment, its line from the row's edge")
+    func checklistWithOwnPieces() {
+        assertThemedSnapshots(
+            of: equipment(
+                ["Medicine ball", "Pull-up bar", "Rings", "TRX"],
+                checked: ["TRX"],
+                create: "Create equipment",
+            )
+            // Room for Create equipment at AX5 too.
+            .frame(height: 720),
+            width: Self.screenWidth,
+            includingLight: true,
+        )
+    }
+
+    @Test("The checklist narrowed to a name no piece has: Create \u{201C}Foam roller\u{201D} alone")
+    func checklistCreateTyped() {
+        assertThemedSnapshots(
+            of: equipment([], checked: [], create: "Create \u{201C}Foam roller\u{201D}")
+                .frame(height: 240),
+            width: Self.screenWidth,
+        )
+    }
+
+    @Test("New equipment's Properties: a heading, then Weight with its switch on, no line under")
+    func equipmentProperties() {
+        assertThemedSnapshots(
+            of: Form { EquipmentProperties(hasWeight: .constant(true)) }
+                .scrollContentBackground(.hidden)
+                .background(Color.pp(.background))
+                .frame(height: 260),
+            width: Self.screenWidth,
+            includingLight: true,
+        )
+    }
+
     /// The filter buttons in the row both bars share (`FilterButtonRow`), its room under them
     /// included: one line that scrolls sideways, led by Clear while a filter is on.
     private func filterRow(_ labels: [(String, Bool)]) -> some View {

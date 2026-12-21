@@ -13,7 +13,67 @@ extension AppSession {
         } catch {
             Logger.session.error("The created exercise didn't save: \(error)")
         }
-        return Exercise(created: created)
+        return Exercise(created: created, equipment: exercises.equipment)
+    }
+
+    /// Adds a piece of equipment named `name`, as Create names it
+    /// (`EquipmentList.createdName(from:)`), to the list at once, and returns it once it is
+    /// stored, so an exercise save that checks it lands after it; nil, adding nothing, for a
+    /// name that is empty or another piece's. A failed save is logged, and the piece stays
+    /// usable this session.
+    public func createEquipment(
+        named name: String,
+        property: EquipmentProperty? = nil,
+    ) async -> Equipment? {
+        let name = EquipmentList.createdName(from: name)
+        guard exercises.equipment.canName(name) else { return nil }
+        let created = CreatedEquipment(name: name, property: property)
+        exercises = exercises.addingEquipment(created)
+        do {
+            try await store?.save(created)
+        } catch {
+            Logger.session.error("The created equipment didn't save: \(error)")
+        }
+        return created.id
+    }
+
+    /// Gives the created piece `id` the name `name`, as Create names it, and `property`,
+    /// everywhere it is named; nothing for a name that is empty or another piece's, or when
+    /// neither changes. Every workout's rows of an exercise using it read the change at once: a
+    /// weight to plan with weight on, none with it off; a row keeps a weight it stored.
+    public func editEquipment(
+        _ id: Equipment,
+        name: String,
+        property: EquipmentProperty?,
+        weightUnit: WeightUnit,
+    ) async {
+        let name = EquipmentList.createdName(from: name)
+        guard let stored = exercises.equipment.created(id),
+              exercises.equipment.canName(name, besides: id)
+        else { return }
+        var edited = stored
+        edited.name = name
+        edited.property = property
+        guard edited != stored else { return }
+        await changeExercises(
+            weightUnit: weightUnit,
+            storing: { try await $0.save(edited) },
+            listing: { $0.addingEquipment(edited) },
+        )
+    }
+
+    /// Deletes the created piece `id`, taking it off every exercise that uses it, so every
+    /// workout's rows read without it, and off Add exercise's filter. Returns whether it is gone:
+    /// false when the store failed and the piece stays.
+    @discardableResult
+    public func deleteEquipment(_ id: Equipment, weightUnit: WeightUnit) async -> Bool {
+        await changeExercises(
+            weightUnit: weightUnit,
+            storing: { try await $0.deleteEquipment(id) },
+            listing: { $0.removingEquipment(id) },
+        )
+        addExerciseFilter = addExerciseFilter.pruned(to: exercises.equipment)
+        return !exercises.equipment.contains(id)
     }
 
     /// Saves an exercise's new settings: a created one's own, a built-in's as its customization,
@@ -25,6 +85,7 @@ extension AppSession {
         to settings: ExerciseSettings,
         weightUnit: WeightUnit,
     ) async {
+        let settings = exercises.keepingUnlisted(settings, of: id)
         let created = exercises.created(id: id).map { created in
             var created = created
             created.settings = settings
@@ -125,9 +186,9 @@ extension AppSession {
         current.exercises.contains { $0.exercise.id == id }
     }
 
-    /// The workouts with a row of `id`, the latest opened or edited first.
+    /// The workouts with a row of `id`, in alphabetical order.
     public func workouts(using id: Exercise.ID) -> [Workout] {
-        recent.filter { workout in workout.exercises.contains { $0.exercise.id == id } }
+        listed.filter { workout in workout.exercises.contains { $0.exercise.id == id } }
     }
 
     /// Lets every edit to the open workout land, then stores `change` to the exercises,

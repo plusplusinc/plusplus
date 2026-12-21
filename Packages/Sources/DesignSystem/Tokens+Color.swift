@@ -13,6 +13,9 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// `background` in every look.
     case accent = "ppAccent"
     case background = "ppBackground"
+    /// The navigation bar's own inline title, the system's label: black in light, white in
+    /// dark, for a copy drawn by hand to match it (`BarSearchField`'s title).
+    case barTitle = "ppBarTitle"
     /// Laid over the screen the drawer slides aside, deepening as the drawer opens.
     case dim = "ppDim"
     /// Purple: done. A finished exercise's node, and the bars of the sets done. Apart from
