@@ -3,11 +3,13 @@ import SwiftUI
 
 /// Search in a screen's navigation bar as `BarSearchField`, one trailing bar item holding the
 /// round search button that spans the bar between its margins while the field is open. A bar
-/// item hugs its content, so the item gets its width from the screen's. At rest the bar shows
-/// the screen's own inline title, and `leading` in a leading item of its own, so a push or a pop
-/// slides the title as on any screen; while the item spans the bar, the bar's title and leading
-/// item are taken away in the update the item's copies of them arrive in, and given back in the
-/// one they go in.
+/// item hugs its content, so the item gets its width from the screen's. With no `leading`, as a
+/// pushed screen beside the system's back button, the bar shows the screen's own inline title at
+/// rest, so a push or a pop slides it as on any screen; while the item spans the bar, the bar's
+/// title is taken away in the update the item's copy of it arrives in, and given back in the one
+/// it goes in. With a `leading` button, as a sheet's Close, the item spans the bar always,
+/// drawing the button and the title itself: a leading item of the bar's own beside it left no
+/// room for the open field, which reaching over it took no taps there.
 public struct BarSearch<Leading: View>: ViewModifier {
     @Binding var text: String
     let title: LocalizedStringKey
@@ -28,8 +30,6 @@ public struct BarSearch<Leading: View>: ViewModifier {
     /// state changes (`BarSearchField`).
     @State private var isOpen = false
     @State private var isSpanning: Bool
-    /// The leading item's width, which the spanning item leaves it.
-    @State private var leadingWidth: CGFloat = 0
 
     public init(
         text: Binding<String>,
@@ -79,8 +79,16 @@ public struct BarSearch<Leading: View>: ViewModifier {
         isOpenByHost ?? $isOpen
     }
 
+    /// Whether the item spans the bar always, drawing `leading` and the title.
+    private var spansAlways: Bool {
+        Leading.self != EmptyView.self
+    }
+
     private var spans: Bool {
-        BarSearchField<Leading>.spans(isOpen: open.wrappedValue, isSpanning: isSpanning)
+        spansAlways || BarSearchField<Leading>.spans(
+            isOpen: open.wrappedValue,
+            isSpanning: isSpanning,
+        )
     }
 
     public func body(content: Content) -> some View {
@@ -88,21 +96,6 @@ public struct BarSearch<Leading: View>: ViewModifier {
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
             .toolbar(removing: spans ? .title : nil)
             .toolbar {
-                if Leading.self != EmptyView.self {
-                    // Kept while the item spans the bar, its content gone: the bar takes a toolbar
-                    // item's coming and going as a change of its layout. It keeps its room, which
-                    // the spanning item leaves it (`coveredRoom`).
-                    ToolbarItem(placement: .topBarLeading) {
-                        leading
-                            .onGeometryChange(for: CGFloat.self, of: \.size.width) {
-                                leadingWidth = $0
-                            }
-                            .opacity(spans ? 0 : 1)
-                            .allowsHitTesting(!spans)
-                            .accessibilityShown(!spans)
-                    }
-                    .sharedBackgroundVisibility(.hidden)
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     BarSearchField(
                         text: $text,
@@ -116,12 +109,11 @@ public struct BarSearch<Leading: View>: ViewModifier {
                                 onOpen()
                             }
                         },
-                        isSpanning: $isSpanning,
+                        isSpanning: spansAlways ? .constant(true) : $isSpanning,
                         prompt: "Search",
                         width: width - 2 * Spacing.md - leadingRoom,
                         title: title,
                         leadingRoom: leadingRoom,
-                        coveredRoom: Leading.self == EmptyView.self ? 0 : leadingWidth + Spacing.lg,
                         onSubmit: onSubmit,
                     ) { leading }
                 }

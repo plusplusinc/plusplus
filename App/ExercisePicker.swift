@@ -56,7 +56,7 @@ struct ExercisePicker<Customize: View>: View {
                 onExpand: onExpand,
                 onCreate: onCreate,
             )
-            // The bar's own title at rest; the search draws a copy while open (`BarSearch`).
+            // Still the screen's title for VoiceOver; the bar shows the search's drawn copy.
             .navigationTitle("Add exercise")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(item: $customizing) { id in

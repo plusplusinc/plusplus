@@ -6,35 +6,45 @@ import Testing
 import UIKit
 @testable import DesignSystem
 
-/// `BarSearch` swaps the bar's own title and leading item for copies it draws, in one update with
-/// no motion, as the field starts to open and once it has closed. The copies must draw where and
-/// as the bar draws its own, or the swap shows as a jump. This hosts a bar in both states and
-/// compares what each drew in the bar's band, so an iOS that draws its inline title in another
-/// font, color, or place fails here, not on a phone. The bar's glass, which a layer render leaves
-/// out, and the motion around the swap are not compared.
+/// `BarSearch` draws a screen's title in place of the bar's own: on a pushed screen it swaps them,
+/// in one update with no motion, as the field starts to open and once it has closed; on a sheet's
+/// root, beside its Close, it draws it always, where any other sheet shows the bar's. The copy
+/// must draw where and as the bar draws its own, or the swap shows as a jump and the sheets
+/// differ. This compares what each drew in the bar's band, so an iOS that draws its inline title
+/// in another font, color, or place fails here, not on a phone. The bar's glass, which a layer
+/// render leaves out, and the motion around the swap are not compared.
 @Suite("Bar search title")
 struct BarSearchTitleTests {
-    /// A sheet's root, its Close in the bar, as Add exercise.
+    /// A sheet's root, its Close in the bar, as Add exercise; with `searches`, through the search,
+    /// else in the bar's own title and leading item, as a sheet with no search.
     private struct Root: View {
-        let spanning: Bool
+        let searches: Bool
 
         var body: some View {
             NavigationStack {
-                Color.pp(.background)
-                    .ignoresSafeArea()
-                    .navigationTitle("Add exercise")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .modifier(BarSearch(
+                if searches {
+                    screen.modifier(BarSearch(
                         text: .constant(""),
                         title: "Add exercise",
                         leading: GlassCloseButton("Close") { },
                         onOpen: { },
-                        leadingRoom: 0,
-                        isOpenByHost: nil,
-                        onSubmit: { },
-                        spanningAtRest: spanning,
                     ))
+                } else {
+                    screen.toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            GlassCloseButton("Close") { }
+                        }
+                        .sharedBackgroundVisibility(.hidden)
+                    }
+                }
             }
+        }
+
+        private var screen: some View {
+            Color.pp(.background)
+                .ignoresSafeArea()
+                .navigationTitle("Add exercise")
+                .navigationBarTitleDisplayMode(.inline)
         }
     }
 
@@ -68,13 +78,13 @@ struct BarSearchTitleTests {
     }
 
     @Test(
-        "A sheet root's drawn title and Close land on the bar's own, dark and light",
+        "A sheet root's drawn title and Close land where the bar draws its own, dark and light",
         arguments: [UIUserInterfaceStyle.dark, .light],
     )
     func rootCopiesMatchTheBar(style: UIUserInterfaceStyle) throws {
-        let rest = try Self.band(of: Root(spanning: false), style: style)
-        let spanning = try Self.band(of: Root(spanning: true), style: style)
-        try Self.expectSame(rest, spanning, style: style)
+        let bar = try Self.band(of: Root(searches: false), style: style)
+        let drawn = try Self.band(of: Root(searches: true), style: style)
+        try Self.expectSame(bar, drawn, style: style)
     }
 
     @Test(

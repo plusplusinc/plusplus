@@ -65,6 +65,15 @@ final nonisolated class RowDragUITests: XCTestCase {
             let row = app.pickerRows["Zq"]
             XCTAssertTrue(row.appears(), "The created exercise isn't in the list")
             XCTAssertTrue(row.settles(), "The created exercise's row kept moving")
+            // All of the open field takes taps, its leading end too, where Close was.
+            let keyboard = app.keyboards.element
+            row.swipeUp()
+            XCTAssertTrue(keyboard.disappears(), "A drag on the list left the keyboard up")
+            let field = app.searchField.frame
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: field.minX + 12, dy: field.midY))
+                .tap()
+            XCTAssertTrue(keyboard.appears(), "A tap at the field's leading end didn't focus it")
             row.holdForMenu()
             XCTAssertTrue(delete.appears(), "A created one's hold menu offers no Delete")
             XCTAssertTrue(

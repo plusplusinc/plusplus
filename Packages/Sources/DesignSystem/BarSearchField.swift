@@ -21,18 +21,20 @@ import SwiftUI
 /// absorbed into the field's as the field slid over it, read as the field covering the button
 /// rather than taking it over.
 ///
-/// Given a `title`, the item spans the bar only while the field is open and while it opens or
-/// closes (`spans`). At rest it holds the search button alone, so the bar shows its own inline
-/// title, and the host its own leading item, and a push or a pop slides the title as on any
-/// screen; a title drawn in the item only crossfaded in place, and a wide item made the bar drop
-/// its own title. Spanning, the item draws copies of both in their places, the title in the
-/// system's inline title font and color, and the host takes away the bar's in the same update,
-/// so nothing changes at the swap. The field stretches over the title's copy as it fades, and
-/// back off it as it returns, on the field's own curve: the bar's own title dropped out at once
-/// as the open field took its room and came back only after the close.
+/// Given a `title` and no leading button, as a pushed screen's beside the system's back button,
+/// the item spans the bar only while the field is open and while it opens or closes (`spans`).
+/// At rest it holds the search button alone, so the bar shows its own inline title, and a push
+/// or a pop slides it as on any screen; a title drawn in the item only crossfaded in place, and a
+/// wide item made the bar drop its own title. Spanning, the item draws a copy of the title in its
+/// place, in the system's inline title font and color, and the host takes away the bar's in the
+/// same update, so nothing changes at the swap. The field stretches over the copy as it fades,
+/// and back off it as it returns, on the field's own curve: the bar's own title dropped out at
+/// once as the open field took its room and came back only after the close. The open takes two
+/// updates: the item spans the bar in one, nothing moving, and the field opens in the next.
 ///
-/// The open takes two updates: the item spans the bar in one, nothing moving, and the field
-/// opens in the next, so the leading button's copy is there, drawn, for the field to morph from.
+/// With a leading button the item spans the bar always (`isSpanning` held true) and draws the
+/// title at rest too: the bar's own leading item beside a spanning one left no room, and the
+/// field reaching over it took no taps there.
 ///
 /// The system's top bar search does not do this on iPhone. Its round button
 /// (`.searchable(placement: .toolbar)`, `.searchToolbarBehavior(.minimize)` and a top trailing
@@ -50,11 +52,9 @@ public struct BarSearchField<Leading: View>: View {
     let title: LocalizedStringKey?
     /// Room the bar keeps left of the item for its back button; the title centers half of it left.
     let leadingRoom: CGFloat
-    /// Room the spanning item leaves the host's own leading item, hidden under the copy drawn
-    /// over it: spanning that too, the item didn't fit, and the bar put both in a More menu.
-    let coveredRoom: CGFloat
-    /// The bar's leading button, drawn at the item's leading edge for the field to take over. It
-    /// brings its own glass (`BarGlassButtonStyle`).
+    /// The bar's leading button, drawn at the item's leading edge for the field to take over, for
+    /// an item that spans the bar always (`isSpanning` held true). It brings its own glass
+    /// (`BarGlassButtonStyle`).
     let leading: Leading
     let onSubmit: () -> Void
 
@@ -70,11 +70,9 @@ public struct BarSearchField<Leading: View>: View {
         width: CGFloat,
         title: LocalizedStringKey? = nil,
         leadingRoom: CGFloat = 0,
-        coveredRoom: CGFloat = 0,
         onSubmit: @escaping () -> Void = { },
         @ViewBuilder leading: () -> Leading,
     ) {
-        self.coveredRoom = coveredRoom
         _text = text
         _isOpen = isOpen
         _isSpanning = isSpanning
@@ -120,12 +118,7 @@ public struct BarSearchField<Leading: View>: View {
                 if isOpen {
                     field
                 } else {
-                    // The host's own leading item shows it at rest; this copy, in its place, while
-                    // the item spans the bar. Out of the item's room, it took no taps.
                     leading
-                        .opacity(spans ? 1 : 0)
-                        .allowsHitTesting(spans)
-                        .accessibilityShown(spans)
                         .glassEffectID(GlassID.leading, in: glass)
                         .glassEffectTransition(glassTransition)
                     Spacer(minLength: 0)
@@ -145,7 +138,7 @@ public struct BarSearchField<Leading: View>: View {
         }
         .background { coveredTitle }
         // The item's room changes only in updates with no motion, at the swaps.
-        .frame(width: spans ? max(width - coveredRoom, height) : height, alignment: .trailing)
+        .frame(width: spans ? max(width, height) : height, alignment: .trailing)
         // The caret in the text's color, as every field's; the bar is hosted apart from the list
         // and does not take its tint.
         .tint(.pp(.textPrimary))
@@ -160,7 +153,7 @@ public struct BarSearchField<Leading: View>: View {
                 isFocused = true
             }
         }
-        // The open's second update: the item spans the bar, its copies drawn.
+        // The open's second update: the item spans the bar, the title's copy drawn.
         .onChange(of: isSpanning) { _, spanning in
             if spanning, opensNext {
                 opensNext = false
@@ -169,8 +162,8 @@ public struct BarSearchField<Leading: View>: View {
         }
     }
 
-    /// Whether the item spans the bar, drawing copies of the bar's title and leading item, which
-    /// the host takes away: while the field is open, and while it opens or closes.
+    /// Whether the item spans the bar, drawing a copy of the bar's title, which the host takes
+    /// away: while the field is open, and while it opens or closes.
     public static func spans(isOpen: Bool, isSpanning: Bool) -> Bool {
         isOpen || isSpanning
     }
@@ -358,8 +351,8 @@ public struct BarSearchField<Leading: View>: View {
         collapse()
     }
 
-    /// The item keeps spanning the bar through the close, and gives the bar back its title and
-    /// leading item once the close has run: timed from the close's start to its own duration,
+    /// The item keeps spanning the bar through the close, and gives the bar back its title once
+    /// the close has run: timed from the close's start to its own duration,
     /// not from `withAnimation`'s completion, which sometimes runs before the first frame.
     private func collapse() {
         meeting?.cancel()
