@@ -170,6 +170,21 @@ extension WorkoutAutosaveUITests {
             reading(button.isSelected, becoming: true, within: 2),
             "\(item) does not read as selected",
         )
+        // Search takes the half sheet to full height, and closing it, by its button here and by
+        // ✓ below, leaves the sheet there, as Add exercise's does.
+        let back = app.buttons["BackButton"]
+        let halfTop = back.frame.minY
+        app.searchButton.tap()
+        XCTAssertEqual(app.searchButton.label(becoming: "Close search"), "Close search")
+        let fullTop = reading(back.frame.minY, until: { $0 < halfTop }, within: 2)
+        XCTAssertLessThan(fullTop, halfTop, "Search left the sheet at half height")
+        // Open, the button's frame spans the field; its × is the 44 pt at the trailing end.
+        app.searchButton.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+            .withOffset(CGVector(dx: -22, dy: 0)).tap()
+        XCTAssertEqual(app.searchButton.label(becoming: "Search"), "Search")
+        XCTAssertTrue(app.keyboards.firstMatch.disappears(), "Closing search left the keyboard up")
+        XCTAssertTrue(back.settles(), "The sheet kept moving after search closed")
+        XCTAssertEqual(back.frame.minY, fullTop, "Closing search moved the sheet")
         // A name no piece has narrows the list to Create, which reads it.
         app.search(for: created.lowercased())
         let create = app.buttons["checklist.create"]
@@ -204,6 +219,8 @@ extension WorkoutAutosaveUITests {
             reading(piece.isSelected, becoming: true, within: 2),
             "\(created) is not checked",
         )
+        XCTAssertTrue(back.settles(), "The sheet kept moving after ✓")
+        XCTAssertEqual(back.frame.minY, fullTop, "✓ moved the sheet")
         app.tapBack()
         XCTAssertTrue(button.disappears(), "Back left the list up")
     }

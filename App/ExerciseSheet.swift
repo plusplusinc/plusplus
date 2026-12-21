@@ -86,8 +86,6 @@ struct ExerciseSheet<Customize: View>: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $isCustomizing) {
                 customize()
-                    // Search in Customize's Equipment list takes the sheet to full height.
-                    .environment(\.expandSheet) { detent = .large }
             }
             .toolbar {
                 // A long name wraps to a second line, its two lines about the same length,
@@ -107,6 +105,10 @@ struct ExerciseSheet<Customize: View>: View {
                 }
             }
         }
+        // Search in Customize's Equipment list takes the sheet to full height. Set on the stack,
+        // above every pushed screen: set on Customize, it never reached Equipment, which
+        // Customize pushes, and the sheet rose only with the keyboard and fell back with it.
+        .environment(\.expandSheet) { detent = .large }
         .onAppear(perform: pushCustomizeIfOpening)
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { sheetHeight = $0 }
         .sheet(isPresented: Binding { isWritingNote } set: { isWritingNote = $0 }) {
