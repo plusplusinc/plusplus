@@ -1,16 +1,33 @@
+import Foundation
+
 /// A kind an exercise has any number of, as a created exercise checks them off a list: its
-/// muscle groups and its equipment. Cases are declared in display order.
+/// muscle groups and its equipment.
 public protocol NamedCase: CaseIterable, Hashable, Sendable, RawRepresentable<String>
     where AllCases == [Self]
 {
     var name: String { get }
 }
 
+extension Sequence {
+    /// The elements in alphabetical order of `name`, as Finder sorts: case aside, numbers by
+    /// value. Swift's sort is stable, so a tie keeps its order.
+    func alphabetical(by name: (Element) -> String) -> [Element] {
+        sorted { name($0).localizedStandardCompare(name($1)) == .orderedAscending }
+    }
+}
+
+extension NamedCase {
+    /// Every case in alphabetical order of its name, as a list or a line shows them.
+    public static var alphabetical: [Self] {
+        allCases.alphabetical(by: \.name)
+    }
+}
+
 extension Set where Element: NamedCase {
-    /// The checked ones as a line of text in display order, "Back, shoulders", or nil
+    /// The checked ones as a line of text in alphabetical order, "Back, shoulders", or nil
     /// for none.
     public var line: String? {
-        let names = Element.allCases.filter(contains).map(\.name)
+        let names = Element.alphabetical.filter(contains).map(\.name)
         guard let first = names.first else { return nil }
         return ([first] + names.dropFirst().map { $0.lowercased() }).joined(separator: ", ")
     }

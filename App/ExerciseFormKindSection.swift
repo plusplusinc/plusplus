@@ -13,7 +13,7 @@ struct ExerciseFormKindSection: View {
     var body: some View {
         Section {
             Picker("Kind", selection: $kind) {
-                ForEach(ExerciseKind.allCases, id: \.self) { kind in
+                ForEach(ExerciseKind.alphabetical, id: \.self) { kind in
                     Text(kind.name).tag(kind)
                 }
             }

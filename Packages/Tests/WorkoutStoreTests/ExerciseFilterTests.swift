@@ -90,10 +90,10 @@ struct ExerciseFilterTests {
         #expect(!searched.contains("Child\u{2019}s pose"))
     }
 
-    @Test("A button reads its choices in display order, both for two, a count past two")
+    @Test("A button reads its choices alphabetically, both for two, a count past two")
     func labels() {
         #expect(ExerciseFilter().muscleLabel == nil)
-        #expect(ExerciseFilter(muscleGroups: [.back, .chest]).muscleLabel == "Chest, Back")
+        #expect(ExerciseFilter(muscleGroups: [.chest, .back]).muscleLabel == "Back, Chest")
         #expect(ExerciseFilter(muscleGroups: [.back, .chest, .core]).muscleLabel == "3 muscles")
         #expect(ExerciseFilter(kind: .mobility).kindLabel == "Mobility")
         let two = ExerciseFilter(equipment: [.piece(.bench), .piece(.dumbbells)])
@@ -164,7 +164,7 @@ struct ExerciseFilterTests {
             muscleGroups: [.back, .chest],
             kind: .strength,
             equipment: [.piece(.bench), .piece(.dumbbells)],
-        ).carriedLine(.builtIn) == "Chest, Back, Bench, Dumbbells")
+        ).carriedLine(.builtIn) == "Back, Chest, Bench, Dumbbells")
         #expect(ExerciseFilter(muscleGroups: [.chest], equipment: [.none])
             .carriedLine(.builtIn) == "Chest, Bodyweight")
         #expect(ExerciseFilter(kind: .mobility).carriedLine(.builtIn) == nil)

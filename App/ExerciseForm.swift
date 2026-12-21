@@ -166,7 +166,7 @@ struct ExerciseForm: View {
                 NavigationLink {
                     Checklist(
                         title: "Muscle groups",
-                        items: MuscleGroup.allCases,
+                        items: MuscleGroup.alphabetical,
                         checked: saving(\.muscleGroups),
                         name: \.name,
                     )
