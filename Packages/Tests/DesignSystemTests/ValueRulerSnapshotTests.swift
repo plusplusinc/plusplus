@@ -48,7 +48,8 @@ struct ValueRulerSnapshotTests {
 
     private static func row(
         _ label: String,
-        value: String,
+        value: RowValue,
+        spoken: String,
         number: Double,
         ruler: ValueRuler,
         isAutoRest: Bool = false,
@@ -61,7 +62,7 @@ struct ValueRulerSnapshotTests {
             number: number,
             tag: auto.map { "Auto" },
             showsTag: isAutoRest,
-            spokenValue: value,
+            spokenValue: spoken,
             isOpen: true,
             canDecrease: true,
             canIncrease: true,
@@ -90,18 +91,21 @@ struct ValueRulerSnapshotTests {
                 Self.row(
                     "Weight",
                     value: "27.5\u{00A0}lb/side",
+                    spoken: "27.5 pounds per side",
                     number: 27.5,
                     ruler: ValueRuler(value: 27.5, range: 5 ... 1000) { _ in },
                 )
                 Self.row(
                     "Time",
-                    value: "1m\u{00A0}0s per side",
+                    value: .time(minutes: "1", seconds: "0", words: "per side"),
+                    spoken: "1 minute per side",
                     number: 60,
                     ruler: Self.timeRuler(60, range: 5 ... 5995),
                 )
                 Self.row(
                     "Rest",
-                    value: "1m\u{00A0}30s",
+                    value: .time(minutes: "1", seconds: "30"),
+                    spoken: "1 minute, 30 seconds",
                     number: 90,
                     ruler: Self.timeRuler(90, range: 0 ... 600),
                     isAutoRest: true,

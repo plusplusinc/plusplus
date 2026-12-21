@@ -257,7 +257,7 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
     private func assertLastRowClearsAddAtTheEnd(in app: XCUIApplication) {
         let name = "At the end of a long list, the last row clears Add exercise's +"
         XCTContext.runActivity(named: name) { _ in
-            app.addExercise("Dumbbell bench press, Dumbbells, bench", searching: "bench")
+            app.addExercise("Dumbbell bench press, Bench, dumbbells", searching: "bench")
             XCTAssertTrue(app.lastRowClearsAddExercise(), "The add left the row under the +")
             attach(named: "rail-after-add-ax5")
             // The last row: the first, its plan making it taller, has its middle under the bar.

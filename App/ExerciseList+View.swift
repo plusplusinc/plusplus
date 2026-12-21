@@ -106,6 +106,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
             .safeAreaBar(edge: .top) {
                 FilterBar(
                     filter: announcedFilter,
+                    equipment: exercises.equipment,
                     onOpen: open,
                     offers: FilterOffer.offers(in: query, given: filter),
                     onTake: take,
@@ -127,14 +128,14 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                 case .equipment:
                     ChipSheet(
                         title: "Equipment",
-                        items: EquipmentChoice.allCases,
+                        items: exercises.equipment.choices,
                         chosen: announcedFilter.equipment,
-                        name: \.name,
+                        name: exercises.equipment.name(of:),
                         onDone: { choosing = nil },
                     )
                 }
             }
-            .modifier(SearchField(
+            .modifier(BarSearch(
                 text: $query,
                 title: barTitle,
                 leading: barLeading,
@@ -195,8 +196,8 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                         ForEach(section.items, content: row)
                     } header: {
                         NeedsHeader(
-                            needed: section.piece.needed,
-                            addTitle: section.piece.name,
+                            needed: exercises.equipment.needed(section.piece) ?? "",
+                            addTitle: exercises.equipment.name(of: section.piece) ?? "",
                         ) {
                             announcedFilter.wrappedValue.equipment.insert(.piece(section.piece))
                         }
@@ -260,7 +261,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
             dropKeyboard()
             onTap(exercise)
         } label: {
-            RowLabel(title: exercise.name, detail: exercise.equipmentLine)
+            RowLabel(title: exercise.name, detail: exercises.equipment.line(of: exercise.equipment))
         }
         .modifier(rowActions(exercise))
         .listRowBackground(Color.pp(.background))
@@ -305,7 +306,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         } label: {
             CreateLabel(
                 title: needsName ? "Create exercise" : "Create \u{201C}\(typed)\u{201D}",
-                detail: filter.carriedLine,
+                detail: filter.carriedLine(exercises.equipment),
             )
             // A list draws the separator from the row's first text, past the +; this one
             // starts at the row's edge, where a result row's does.
@@ -363,5 +364,6 @@ private struct LeavesUnderBar: ViewModifier {
             onCreate: { _, _ in },
         )
         .navigationTitle("Add exercise")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

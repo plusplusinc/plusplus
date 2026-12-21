@@ -7,8 +7,8 @@ public protocol NamedCase: CaseIterable, Hashable, Sendable, RawRepresentable<St
 }
 
 extension Set where Element: NamedCase {
-    /// The checked ones as a line of text in display order, "Dumbbells, bench" or "Back,
-    /// shoulders", or nil for none.
+    /// The checked ones as a line of text in display order, "Back, shoulders", or nil
+    /// for none.
     public var line: String? {
         let names = Element.allCases.filter(contains).map(\.name)
         guard let first = names.first else { return nil }
