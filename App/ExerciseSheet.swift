@@ -165,13 +165,17 @@ struct ExerciseSheet<Customize: View>: View {
                 label: "Rest",
                 note: note(on: part),
                 // While its ruler shows, both its units, as `PlanValueRow` says.
-                value: isOpen && rounds != nil
-                    ? WorkoutExercise.dialedTime(Int(number(of: part)), locale: locale)
-                    : rounds?.value().text ?? "",
+                value: rounds.map { rounds in
+                    RowValue(WorkoutExercise.restParts(
+                        Int(rounds.seconds()),
+                        dialed: isOpen,
+                        locale: locale,
+                    ))
+                } ?? "",
                 number: number(of: part),
                 tag: auto == nil ? nil : "Auto",
                 showsTag: auto?.wrappedValue == true,
-                spokenValue: rounds?.value().spoken ?? "",
+                spokenValue: rounds?.spoken() ?? "",
                 isOpen: isOpen,
                 canDecrease: rounds?.canStep(.down) ?? false,
                 canIncrease: rounds?.canStep(.up) ?? false,

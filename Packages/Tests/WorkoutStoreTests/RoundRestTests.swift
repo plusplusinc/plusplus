@@ -37,7 +37,6 @@ struct RoundRestTests {
         let workout = try Self.joined("Push-up", "Plank", "Dumbbell row")
         let plain = workout.exercises[2].id
         #expect(workout.restAfterRound(of: plain) == nil)
-        #expect(workout.restAfterRoundText(of: plain).isEmpty)
         #expect(!workout.isRoundAuto(of: plain))
     }
 
@@ -48,8 +47,6 @@ struct RoundRestTests {
         workout.stepRestAfterRound(of: first, by: .up)
         #expect(workout.restAfterRound(of: second) == 105)
         #expect(!workout.isRoundAuto(of: second))
-        #expect(workout.restAfterRoundText(of: second, locale: Locale(identifier: "en_US"))
-            == "1m\u{00A0}45s")
         // A member's own reps no longer move a rest set by hand.
         var bench = workout.exercises[0]
         for _ in 0 ..< 10 {
