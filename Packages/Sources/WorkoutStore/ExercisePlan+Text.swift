@@ -115,13 +115,88 @@ extension Weight {
     }
 }
 
+/// A time as a value writes it, in its parts: its units in order, then any words after them
+/// ("per side"), or words in place of a time ("None"). An open row rolls each unit on its own,
+/// kept by its `id`, so it takes these parts, never its text read back.
+public struct TimeParts: Sendable, Equatable {
+    /// A unit as the formatter wrote it: its number, "1", and its unit's text with what the
+    /// formatter put before the next unit, "m" and a no-break space. Its `id`, "minutes" or
+    /// "seconds", stays as the time changes shape ("55s" to "0m 55s").
+    public struct Unit: Sendable, Equatable {
+        public let id: String
+        public let number: String
+        public let unit: String
+    }
+
+    public let units: [Unit]
+    public let words: String?
+
+    /// "1m 35s", "1m 0s per side", "None": its units as written, a plain space before words.
+    public var text: String {
+        let time = units.map { $0.number + $0.unit }.joined()
+        guard let words else { return time }
+        return time.isEmpty ? words : time + " " + words
+    }
+
+    /// The same time with `words` after it.
+    func with(words: String?) -> Self {
+        Self(units: units, words: words)
+    }
+}
+
 /// A time as the system writes it, in minutes and seconds: a value at the narrow width, a
 /// sentence condensed, speech in full words.
 enum TimeText {
     /// "30s", "1m 35s", "2m", "60m" in en_US; "1min 35s" in de_DE. Its parts joined by no-break
     /// spaces, so a line never breaks inside a time.
     static func text(seconds: Int, locale: Locale) -> String {
-        formatted(seconds, width: .narrow, locale: locale)
+        parts(seconds: seconds, locale: locale).text
+    }
+
+    /// `text`'s time in its parts; with `bothUnits`, both units always, a zero one too: "0m 45s",
+    /// "1m 0s", "0m 0s"; "1min 0s" in de_DE. Each unit is what the
+    /// formatter marked as that duration field, its number what it marked as the value, so no
+    /// locale's spacing or unit words are guessed at.
+    static func parts(seconds: Int, bothUnits: Bool = false, locale: Locale) -> TimeParts {
+        let written = Duration.seconds(seconds).formatted(
+            .units(
+                allowed: [.minutes, .seconds],
+                width: .narrow,
+                zeroValueUnits: bothUnits ? .show(length: 1) : .hide,
+            )
+            .locale(locale)
+            .attributed,
+        )
+        var units: [TimeParts.Unit] = []
+        var number = ""
+        var unit = ""
+        var field: AttributeScopes.FoundationAttributes.DurationFieldAttribute.Field?
+        for run in written.runs {
+            let text = String(written[run.range].characters).replacing(" ", with: noBreakSpace)
+            if let runField = run.durationField, runField != field {
+                if let field {
+                    units.append(.init(id: id(of: field), number: number, unit: unit))
+                }
+                field = runField
+                number = ""
+                unit = ""
+            }
+            if run.measurement == .value {
+                number += text
+            } else {
+                unit += text
+            }
+        }
+        if let field {
+            units.append(.init(id: id(of: field), number: number, unit: unit))
+        }
+        return TimeParts(units: units, words: nil)
+    }
+
+    private static func id(
+        of field: AttributeScopes.FoundationAttributes.DurationFieldAttribute.Field,
+    ) -> String {
+        field == .minutes ? "minutes" : "seconds"
     }
 
     /// A time inside a sentence, at the condensed width: "45 sec", "1 min 35 sec", "0 sec";
@@ -130,27 +205,14 @@ enum TimeText {
         formatted(seconds, width: .condensedAbbreviated, locale: locale)
     }
 
-    /// The narrow width with both units always, a zero one too: "0m 45s", "1m 0s", "1m 5s",
-    /// "0m 0s"; "1min 0s" in de_DE. Joined by no-break spaces.
-    static func bothUnits(seconds: Int, locale: Locale) -> String {
-        formatted(seconds, width: .narrow, zeroValueUnits: .show(length: 1), locale: locale)
-    }
-
     /// Minutes and seconds at `width`, joined by no-break spaces.
     private static func formatted(
         _ seconds: Int,
         width: Duration.UnitsFormatStyle.UnitWidth,
-        zeroValueUnits: Duration.UnitsFormatStyle.ZeroValueUnitsDisplayStrategy = .hide,
         locale: Locale,
     ) -> String {
         Duration.seconds(seconds)
-            .formatted(
-                .units(
-                    allowed: [.minutes, .seconds],
-                    width: width,
-                    zeroValueUnits: zeroValueUnits,
-                ).locale(locale),
-            )
+            .formatted(.units(allowed: [.minutes, .seconds], width: width).locale(locale))
             .replacing(" ", with: noBreakSpace)
     }
 

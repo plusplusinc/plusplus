@@ -26,12 +26,7 @@ extension WorkoutScreen {
     func roundSteps(of id: WorkoutExercise.ID) -> RoundSteps? {
         guard workout.isInSuperset(id) else { return nil }
         return RoundSteps(
-            value: {
-                (
-                    workout.restAfterRoundText(of: id, locale: locale),
-                    workout.spokenRestAfterRound(of: id, locale: locale),
-                )
-            },
+            spoken: { workout.spokenRestAfterRound(of: id, locale: locale) },
             seconds: { Double(workout.restAfterRound(of: id) ?? 0) },
             canStep: { workout.canStepRestAfterRound(of: id, by: $0) },
             step: { workout.stepRestAfterRound(of: id, by: $0) },

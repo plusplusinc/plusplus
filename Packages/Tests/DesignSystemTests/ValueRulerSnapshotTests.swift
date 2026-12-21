@@ -17,6 +17,15 @@ struct ValueRulerSnapshotTests {
             .formatted(.units(allowed: [.minutes, .seconds], width: .narrow))
     }
 
+    /// A time's units as the store hands them over.
+    private static func minutes(_ number: String) -> TimePiece {
+        TimePiece(id: "minutes", number: number, unit: "m\u{00A0}")
+    }
+
+    private static func seconds(_ number: String) -> TimePiece {
+        TimePiece(id: "seconds", number: number, unit: "s")
+    }
+
     private static func timeRuler(_ seconds: Double, range: ClosedRange<Double>) -> ValueRuler {
         ValueRuler(
             value: seconds,
@@ -48,7 +57,7 @@ struct ValueRulerSnapshotTests {
 
     private static func row(
         _ label: String,
-        value: String,
+        value: RowValue,
         number: Double,
         ruler: ValueRuler,
         isAutoRest: Bool = false,
@@ -61,7 +70,7 @@ struct ValueRulerSnapshotTests {
             number: number,
             tag: auto.map { "Auto" },
             showsTag: isAutoRest,
-            spokenValue: value,
+            spokenValue: label,
             isOpen: true,
             canDecrease: true,
             canIncrease: true,
@@ -95,13 +104,13 @@ struct ValueRulerSnapshotTests {
                 )
                 Self.row(
                     "Time",
-                    value: "1m\u{00A0}0s per side",
+                    value: .time([Self.minutes("1"), Self.seconds("0")], words: "per side"),
                     number: 60,
                     ruler: Self.timeRuler(60, range: 5 ... 5995),
                 )
                 Self.row(
                     "Rest",
-                    value: "1m\u{00A0}30s",
+                    value: .time([Self.minutes("1"), Self.seconds("30")]),
                     number: 90,
                     ruler: Self.timeRuler(90, range: 0 ... 600),
                     isAutoRest: true,

@@ -1,39 +1,65 @@
-/// One unit of a time as a value row writes it, "1m" or "35s", identified by its unit so the
-/// same unit keeps its view as the time changes shape ("55s" to "0m 55s").
-struct TimePiece: Identifiable, Equatable {
-    let id: String
+/// A row's value: its text, and for a time, the pieces an open row rolls, handed over whole by
+/// whoever wrote the time, so the row never reads them back out of the text.
+public struct RowValue: Equatable, ExpressibleByStringInterpolation {
+    /// Nil for a value that isn't a time: a weight ("25.0 lb"), whose number stands apart from
+    /// its unit, or a count.
+    let pieces: [TimePiece]?
     let text: String
 
-    /// A word with no number ("None"), never beside another piece.
-    var isWord: Bool {
-        !text.contains(where: \.isNumber)
+    public init(_ text: String) {
+        pieces = nil
+        self.text = text
     }
 
-    /// A time's pieces, its units in order, then the words after them ("per side") as one piece,
-    /// every piece but the last carrying the space after it; a word with no number ("None") is
-    /// a piece of its own. Nil when the value isn't a time in this shape: a weight ("25.0 lb"),
-    /// whose number stands apart from its unit.
-    static func pieces(of value: String) -> [Self]? {
-        let words = value.split(whereSeparator: \.isWhitespace).map(String.init)
-        guard !words.isEmpty else { return nil }
-        if words.count == 1, !value.contains(where: \.isNumber) {
-            return [Self(id: value, text: value)]
+    public init(stringLiteral value: String) {
+        self.init(value)
+    }
+
+    /// A time: its units in order, each with its number and its unit's text, the separator
+    /// after it included ("1m\u{00A0}", "35s"), then any `words` after them ("per side"), or the
+    /// words alone ("None"). The last unit before words takes a no-break space, so the words
+    /// are a piece of their own.
+    public static func time(_ units: [TimePiece], words: String? = nil) -> Self {
+        var pieces = units
+        if let words {
+            if let last = pieces.popLast() {
+                pieces.append(TimePiece(
+                    id: last.id,
+                    number: last.number,
+                    unit: last.unit + noBreakSpace,
+                ))
+            }
+            pieces.append(TimePiece(id: words, number: "", unit: words))
         }
-        let units = Array(words.prefix { $0.first?.isNumber == true && $0.last?.isLetter == true })
-        let after = words.dropFirst(units.count)
-        guard !units.isEmpty, !after.contains(where: { $0.contains(where: \.isNumber) }) else {
-            return nil
-        }
-        var pieces = units.map { word in
-            let unit = String(word.drop { $0.isNumber || $0 == "." || $0 == "," })
-            return Self(id: unit, text: word)
-        }
-        if !after.isEmpty {
-            let words = after.joined(separator: " ")
-            pieces.append(Self(id: words, text: words))
-        }
-        return pieces.enumerated().map { index, piece in
-            index < pieces.count - 1 ? Self(id: piece.id, text: piece.text + noBreakSpace) : piece
-        }
+        return Self(pieces: pieces)
+    }
+
+    private init(pieces: [TimePiece]) {
+        self.pieces = pieces
+        text = pieces.map(\.text).joined()
+    }
+}
+
+/// One unit of a time as a value row writes it, "1m" or "35s", identified by its unit so the
+/// same unit keeps its view as the time changes shape ("55s" to "0m 55s"); or the words after
+/// a time ("per side"), or in place of one ("None").
+public struct TimePiece: Identifiable, Equatable, Sendable {
+    public let id: String
+    let number: String
+    let unit: String
+
+    public init(id: String, number: String, unit: String) {
+        self.id = id
+        self.number = number
+        self.unit = unit
+    }
+
+    var text: String {
+        number + unit
+    }
+
+    /// Words with no number ("None", "per side").
+    var isWord: Bool {
+        number.isEmpty
     }
 }

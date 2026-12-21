@@ -71,7 +71,34 @@ extension WorkoutExercise {
 
     /// "None", "30s", "2m 30s".
     static func restText(_ seconds: Int, locale: Locale) -> String {
-        seconds == 0 ? "None" : TimeText.text(seconds: seconds, locale: locale)
+        restParts(seconds, locale: locale).text
+    }
+
+    /// `restText` in its parts, "None" a word in place of a time.
+    public static func restParts(_ seconds: Int, locale: Locale = .current) -> TimeParts {
+        seconds == 0 ? TimeParts(units: [], words: "None")
+            : TimeText.parts(seconds: seconds, locale: locale)
+    }
+
+    /// A timed set's time or a rest in its parts, as `value(of:)` reads it, or with `dialed`,
+    /// as `dialedValue(of:)` does; nil for sets, reps, and a weight.
+    public func timeParts(
+        of part: PlanPart,
+        dialed: Bool,
+        locale: Locale = .current,
+    ) -> TimeParts? {
+        switch part {
+        case .target:
+            guard case let .time(seconds) = plan.target else { return nil }
+            let time = dialed ? Self.dialedTimeParts(seconds, locale: locale)
+                : TimeText.parts(seconds: seconds, locale: locale)
+            return time.with(words: exercise.isPerSide ? "per side" : nil)
+        case .rest:
+            return dialed ? Self.dialedTimeParts(rest, locale: locale)
+                : Self.restParts(rest, locale: locale)
+        case .sets, .weight:
+            return nil
+        }
     }
 
     /// "None", "30 seconds", "2 minutes, 30 seconds".
@@ -160,7 +187,12 @@ extension WorkoutExercise {
     /// A time as an open row reads it while a ruler sets it, both units always, "0m 45s",
     /// "1m 0s", "0m 0s", so its parts keep their place as it turns, as a weight keeps its ".0".
     public static func dialedTime(_ seconds: Int, locale: Locale = .current) -> String {
-        TimeText.bothUnits(seconds: seconds, locale: locale)
+        dialedTimeParts(seconds, locale: locale).text
+    }
+
+    /// `dialedTime` in its parts.
+    public static func dialedTimeParts(_ seconds: Int, locale: Locale = .current) -> TimeParts {
+        TimeText.parts(seconds: seconds, bothUnits: true, locale: locale)
     }
 
     /// A time as a ruler's label reads it, as a value does: "30s", "1m", "1m 30s".
