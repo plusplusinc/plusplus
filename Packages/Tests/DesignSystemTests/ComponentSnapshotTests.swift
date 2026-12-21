@@ -205,7 +205,7 @@ struct ComponentSnapshotTests {
                 ValueRow(
                     label: values[index].0,
                     note: index == 0 ? partner.map { "Shared with \($0)" } : nil,
-                    value: values[index].1,
+                    value: RowValue(values[index].1),
                     spokenValue: values[index].2,
                     isOpen: open == index,
                     canDecrease: true,
@@ -217,7 +217,7 @@ struct ComponentSnapshotTests {
             ValueRow(
                 label: "Rest",
                 note: partner.map { "After each round, shared with \($0)" } ?? "After each set",
-                value: rest,
+                value: RowValue(rest),
                 tag: "Auto",
                 showsTag: isAuto,
                 spokenValue: rest,

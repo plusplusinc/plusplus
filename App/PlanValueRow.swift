@@ -35,9 +35,7 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
         ValueRow(
             label: label ?? row.label(of: part),
             note: note,
-            value: isOpen && ruler != nil
-                ? row.dialedValue(of: part, locale: locale)
-                : row.value(of: part, locale: locale),
+            value: value(of: row, dialed: isOpen && ruler != nil),
             number: row.amount(of: part),
             tag: tag,
             showsTag: showsTag,
@@ -50,6 +48,17 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
             ruler: ruler?.onMotionChange(onRulerMotion),
             accessory: accessory,
             footer: footer,
+        )
+    }
+
+    /// A time or a rest in its parts, anything else as text; `dialed`, in its ruler's shape.
+    private func value(of row: WorkoutExercise, dialed: Bool) -> RowValue {
+        if let time = row.timeParts(of: part, dialed: dialed, locale: locale) {
+            return RowValue(time)
+        }
+        return RowValue(
+            dialed ? row.dialedValue(of: part, locale: locale)
+                : row.value(of: part, locale: locale),
         )
     }
 
@@ -98,6 +107,16 @@ extension PlanValueRow where Accessory == EmptyView, Footer == EmptyView {
             onRulerMotion: onRulerMotion,
             accessory: nil,
             footer: nil,
+        )
+    }
+}
+
+extension RowValue {
+    /// A time as the store wrote it, its parts handed to the row as they are.
+    init(_ time: TimeParts) {
+        self = .time(
+            time.units.map { TimePiece(id: $0.id, number: $0.number, unit: $0.unit) },
+            words: time.words,
         )
     }
 }
