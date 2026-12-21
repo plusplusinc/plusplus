@@ -63,7 +63,7 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
         workoutsDeleteWorkouts(in: app, title: title)
     }
 
-    /// The Workouts screen lists every workout, latest first; a row or + pushes a workout with a
+    /// The Workouts screen lists every workout, alphabetically; a row or + pushes a workout with a
     /// back chevron in place of ++, which the chevron or an edge swipe pops; the chevron keeps a
     /// name still being typed. Each key reaches the workout as typed, whichever way the screen
     /// goes, so the chevron, which ends no edit, shows it for the edge swipe too.
@@ -100,18 +100,18 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
             XCTAssertEqual(reading(app.workoutRowLabels, becoming: listed, within: 2), listed)
             attach(named: "workouts-screen")
         }
-        XCTContext.runActivity(named: "A row pushes its workout, and an edit moves it up") { _ in
+        XCTContext.runActivity(named: "A row pushes its workout, and an edit stays put") { _ in
             app.listedWorkout(named: "Chest").tap()
             XCTAssertEqual(title.value(becoming: "Chest"), "Chest", "The row pushed no workout")
             XCTAssertEqual(app.exerciseNames, ["Barbell bench press"])
             editTheFirstRow(in: app)
             app.tapBack()
             XCTAssertTrue(title.disappears(), "The chevron did not pop")
-            let listed = ["Chest", "Back"]
+            let listed = ["Back", "Chest"]
             XCTAssertEqual(
                 reading(app.workoutRowLabels, becoming: listed, within: 2),
                 listed,
-                "The edited one isn't first",
+                "The edit moved the workout out of alphabetical order",
             )
         }
         XCTContext.runActivity(named: "The chevron keeps a name still being typed") { _ in
@@ -120,7 +120,7 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
             typeName("Chest day", over: "Chest", in: app)
             app.tapBack()
             XCTAssertTrue(title.disappears(), "The chevron did not pop")
-            let renamed = ["Chest day", "Back"]
+            let renamed = ["Back", "Chest day"]
             XCTAssertEqual(reading(app.workoutRowLabels, becoming: renamed, within: 2), renamed)
             attach(named: "chevron-renamed")
         }
@@ -135,7 +135,7 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
     /// running app's.
     @MainActor
     private func workoutsFilter(in app: XCUIApplication) {
-        let all = ["Chest day", "Back"]
+        let all = ["Back", "Chest day"]
         let clear = app.buttons["Clear filters"]
         let done = app.buttons["Done"]
         XCTContext.runActivity(named: "Muscle narrows Workouts, and Clear brings them back") { _ in

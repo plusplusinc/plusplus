@@ -37,7 +37,7 @@ struct AppSessionLaunchTests {
         #expect(session.workoutSession == nil)
         #expect(!session.isDrawerOpen)
         await session.refreshRecent(weightUnit: .pounds)
-        #expect(session.recent.map(\.id) == [saved.id])
+        #expect(session.listed.map(\.id) == [saved.id])
     }
 
     @Test("From the list after a finish, the drawer marks Workouts")

@@ -190,7 +190,7 @@ struct WorkoutFilterTests {
     @Test("Labels and the count read the choice")
     func labels() {
         #expect(WorkoutFilter(muscleGroups: [.legs]).muscleLabel == "Legs")
-        #expect(WorkoutFilter(muscleGroups: [.back, .chest]).muscleLabel == "Chest, Back")
+        #expect(WorkoutFilter(muscleGroups: [.chest, .back]).muscleLabel == "Back, Chest")
         #expect(WorkoutFilter(length: LengthRange(lower: 25, upper: 45)).lengthLabel == "25–45 min")
         #expect(LengthRange.Preset.allCases.map(\.range.label) == [
             "≤ 20 min",

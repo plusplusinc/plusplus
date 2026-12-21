@@ -120,7 +120,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                 case .muscle:
                     ChipSheet(
                         title: "Muscle",
-                        items: MuscleGroup.allCases,
+                        items: MuscleGroup.alphabetical,
                         chosen: announcedFilter.muscleGroups,
                         name: \.name,
                         onDone: { choosing = nil },

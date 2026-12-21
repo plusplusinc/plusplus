@@ -14,6 +14,9 @@ public enum ExerciseKind: String, CaseIterable, Sendable {
         case .conditioning: "Conditioning"
         }
     }
+
+    /// Every kind in alphabetical order of its name, as a menu shows them.
+    public static let alphabetical = allCases.alphabetical(by: \.name)
 }
 
 extension ExerciseKind {
@@ -118,10 +121,10 @@ public struct ExerciseFilter: Hashable, Sendable {
         self.kind = self.kind == kind ? nil : kind
     }
 
-    /// The Muscle button's words while a group is chosen, in body order: "Chest, Back" for two,
-    /// "3 muscles" past two; nil while off.
+    /// The Muscle button's words while a group is chosen, in alphabetical order: "Back, Chest"
+    /// for two, "3 muscles" past two; nil while off.
     public var muscleLabel: String? {
-        Self.label(MuscleGroup.allCases.filter(muscleGroups.contains).map(\.name)) {
+        Self.label(MuscleGroup.alphabetical.filter(muscleGroups.contains).map(\.name)) {
             "\($0.count) muscles"
         }
     }
@@ -214,11 +217,12 @@ extension ExerciseFilter {
         kind ?? .strength
     }
 
-    /// What Create carries, as its row's detail line reads it: the chosen groups in body order,
-    /// then the pieces it carries in display order ("Chest, Dumbbells"), or "Bodyweight" where
-    /// No equipment is the only one chosen. The kind isn't read, so nil when only Kind is on.
+    /// What Create carries, as its row's detail line reads it: the chosen groups in alphabetical
+    /// order, then the pieces it carries in display order ("Chest, Dumbbells"), or "Bodyweight"
+    /// where No equipment is the only one chosen. The kind isn't read, so nil when only Kind is
+    /// on.
     public func carriedLine(_ list: EquipmentList) -> String? {
-        let groups = MuscleGroup.allCases.filter(muscleGroups.contains).map(\.name)
+        let groups = MuscleGroup.alphabetical.filter(muscleGroups.contains).map(\.name)
         let pieces = list.names(of: carriedEquipment)
         let kit = pieces.isEmpty && equipment.contains(.none) ? ["Bodyweight"] : pieces
         let names = groups + kit

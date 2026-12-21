@@ -113,7 +113,10 @@ extension WorkoutScreen {
         .accessibilityLabel("More")
         .accessibilityIdentifier("workout.more")
         .hiddenBehindDrawer()
-        .alert("Delete \(shownName ?? Self.defaultName)?", isPresented: $isAskingToDeleteWorkout) {
+        .alert(
+            "Delete \(shownName ?? WorkoutNamer.unnamed)?",
+            isPresented: $isAskingToDeleteWorkout,
+        ) {
             Button("Cancel", role: .cancel) { }
             Button("Delete", role: .destructive) {
                 let id = session.current.id
@@ -140,7 +143,7 @@ extension WorkoutScreen {
             // A name too long for the room between End and the time wraps to a second line,
             // its two lines about the same length, and shrinks only if two are not enough.
             BalancedText(
-                shownName ?? Self.defaultName,
+                shownName ?? WorkoutNamer.unnamed,
                 lineLimit: 2,
                 minimumScaleFactor: Self.smallTitleShrink,
             )

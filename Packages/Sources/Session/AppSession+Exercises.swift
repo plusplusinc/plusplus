@@ -186,9 +186,9 @@ extension AppSession {
         current.exercises.contains { $0.exercise.id == id }
     }
 
-    /// The workouts with a row of `id`, the latest opened or edited first.
+    /// The workouts with a row of `id`, in alphabetical order.
     public func workouts(using id: Exercise.ID) -> [Workout] {
-        recent.filter { workout in workout.exercises.contains { $0.exercise.id == id } }
+        listed.filter { workout in workout.exercises.contains { $0.exercise.id == id } }
     }
 
     /// Lets every edit to the open workout land, then stores `change` to the exercises,

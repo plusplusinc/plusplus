@@ -74,7 +74,7 @@ public final class AppSession {
     @ObservationIgnored var weekPlanSave: Task<Void, Never>?
     /// Today, for the week plan; a launch argument sets another day. `newDay()` redraws with it.
     public var now: () -> Date = { .now }
-    /// The saved workouts, latest first, as of the last read, with each workout left since.
+    /// The saved workouts as of the last read, with each workout left since.
     var saved: [Workout] = []
     var isSwitching = false {
         didSet { if !isSwitching { endSwitchWaits() } }
@@ -133,9 +133,10 @@ public final class AppSession {
         workoutSessionWrites = Self.startWritingWorkoutSessions(to: store)
     }
 
-    /// Every saved workout, latest first, with the open one first as it is now.
-    public var recent: [Workout] {
-        saved.withOpen(current)
+    /// Every saved workout, the open one as it is now, in alphabetical order of the names they
+    /// show.
+    public var listed: [Workout] {
+        saved.withOpen(current).alphabetical(by: namer)
     }
 
     /// Saves a change to the open workout, dropping a count whose set's measure it flips and,
@@ -268,7 +269,7 @@ public final class AppSession {
             saved = read
             keepSavedInWeekPlan()
         } catch {
-            Logger.session.error("The recent workouts didn't load: \(error)")
+            Logger.session.error("The saved workouts didn't load: \(error)")
         }
     }
 
@@ -349,7 +350,7 @@ public final class AppSession {
 
     func show(_ workout: Workout, on shown: Screen = .pushedWorkout) {
         // The workout left stays in the list at its place, before its last save reads back.
-        saved = recent
+        saved = saved.withOpen(current)
         // A workout put up mid-way ends the way, or its late close would land over it.
         endThroughDrawer()
         switches += 1

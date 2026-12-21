@@ -13,7 +13,7 @@ import WorkoutStore
 /// change one `.tapChange` move with its count told to VoiceOver; they start off at each
 /// opening. Typed words narrow it to the workouts whose names hold them.
 ///
-/// The rows are the saved workouts not in the order, most recently opened or edited first, each
+/// The rows are the saved workouts not in the order, in alphabetical order of their names, each
 /// drawn as a Workouts row is (`WorkoutRow`): name and length, then the muscles' bar, kind, and
 /// equipment, the bars scaled to the longest row shown, with a line under each. A tap adds the
 /// workout to the order's end and closes the sheet (`onAdd`). "Create workout" is the matches'

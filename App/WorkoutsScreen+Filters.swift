@@ -64,7 +64,7 @@ struct WorkoutsFilterSheet: View {
         case .muscle:
             ChipSheet(
                 title: "Muscle",
-                items: MuscleGroup.allCases,
+                items: MuscleGroup.alphabetical,
                 chosen: $filter.muscleGroups,
                 name: \.name,
                 onDone: onDone,

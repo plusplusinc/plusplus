@@ -45,7 +45,7 @@ struct AppSessionDeleteTests {
         session.showWorkouts()
         await session.refreshRecent(weightUnit: .pounds)
         await session.delete(lower.id)
-        #expect(session.recent.map(\.id) == [upper.id])
+        #expect(session.listed.map(\.id) == [upper.id])
         #expect(session.screen == .workouts)
         #expect(session.current == upper)
         await session.writesLanded()
@@ -72,7 +72,7 @@ struct AppSessionDeleteTests {
         #expect(session.current.isEmpty)
         #expect(session.opened == session.current)
         #expect(session.current.id != upper.id)
-        #expect(!session.recent.contains { $0.id == upper.id })
+        #expect(!session.listed.contains { $0.id == upper.id })
     }
 
     @Test("Deleting a pushed workout pops back to Workouts on a new, empty workout")

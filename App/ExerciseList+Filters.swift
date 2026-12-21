@@ -70,7 +70,7 @@ struct FilterBar: View {
     /// checked; picking it again clears it. It leaves Add exercise at the height it has.
     private var kindMenu: some View {
         Menu {
-            ForEach(ExerciseKind.allCases, id: \.self) { kind in
+            ForEach(ExerciseKind.alphabetical, id: \.self) { kind in
                 Toggle(kind.name, isOn: Binding {
                     filter.kind == kind
                 } set: { _ in

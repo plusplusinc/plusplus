@@ -247,7 +247,7 @@ extension LogScreen {
 
     /// A workout session's name as it was, New workout for an empty one.
     static func name(of workoutSession: WorkoutSession) -> String {
-        workoutSession.workoutName.isEmpty ? WorkoutScreen.defaultName : workoutSession.workoutName
+        workoutSession.workoutName.isEmpty ? WorkoutNamer.unnamed : workoutSession.workoutName
     }
 
     /// A gain in green; anything else in gray; nothing for a change of measure.

@@ -9,8 +9,8 @@ public enum FilterChoice: Hashable, Sendable {
 
     /// Every choice, Muscle's, then Kind's, then Equipment's, each in its filter's order.
     /// Equipment's are the built-ins: a piece someone created is never offered.
-    static let allCases: [Self] = MuscleGroup.allCases.map(Self.muscle)
-        + ExerciseKind.allCases.map(Self.kind)
+    static let allCases: [Self] = MuscleGroup.alphabetical.map(Self.muscle)
+        + ExerciseKind.alphabetical.map(Self.kind)
         + EquipmentChoice.builtIn.map(Self.equipment)
 
     /// The choice's name as its filter shows it: "Back", "Mobility", "Dumbbells".
