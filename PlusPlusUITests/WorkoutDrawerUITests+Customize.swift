@@ -44,7 +44,7 @@ extension WorkoutDrawerUITests {
             arms.tap()
             XCTAssertTrue(reading(arms.isSelected, becoming: true, within: 2), "Arms isn't checked")
             app.tapBack()
-            let groups = app.buttons["Muscle groups, Chest, arms"]
+            let groups = app.buttons["Muscle groups, Arms, chest"]
             XCTAssertTrue(groups.appears(), "The form doesn't read the new group")
             // Kind, a menu above Measure.
             app.buttons["Kind, Strength"].tap()
