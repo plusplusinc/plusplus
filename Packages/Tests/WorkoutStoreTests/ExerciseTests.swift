@@ -19,7 +19,7 @@ struct ExerciseTests {
         ("Barbell row", "Barbell"),
         ("Biceps curl", "Dumbbells"),
         ("Bodyweight squat", nil),
-        ("Bulgarian split squat", "Dumbbells, bench"),
+        ("Bulgarian split squat", "Bench, dumbbells"),
         ("Burpee", nil),
         ("Calf raise", "Dumbbells"),
         ("Calf stretch", nil),
@@ -31,8 +31,8 @@ struct ExerciseTests {
         ("Dead hang", "Pull-up bar"),
         ("Decline push-up", "Bench"),
         ("Doorway chest stretch", nil),
-        ("Dumbbell bench press", "Dumbbells, bench"),
-        ("Dumbbell row", "Dumbbells, bench"),
+        ("Dumbbell bench press", "Bench, dumbbells"),
+        ("Dumbbell row", "Bench, dumbbells"),
         ("Face pull", "Band"),
         ("Farmer\u{2019}s carry", "Dumbbells"),
         ("Forward arm circles", nil),
@@ -42,9 +42,9 @@ struct ExerciseTests {
         ("Hamstring stretch", nil),
         ("Hanging knee raise", "Pull-up bar"),
         ("Inchworm", nil),
-        ("Incline dumbbell press", "Dumbbells, bench"),
+        ("Incline dumbbell press", "Bench, dumbbells"),
         ("Incline push-up", "Bench"),
-        ("Incline reverse fly", "Dumbbells, bench"),
+        ("Incline reverse fly", "Bench, dumbbells"),
         ("Inverted row", "Rings"),
         ("Jumping jacks", nil),
         ("Kettlebell swing", "Kettlebell"),
@@ -63,7 +63,7 @@ struct ExerciseTests {
         ("Ring push-up", "Rings"),
         ("Romanian deadlift", "Dumbbells"),
         ("Side plank", nil),
-        ("Step-up", "Dumbbells, bench"),
+        ("Step-up", "Bench, dumbbells"),
         ("Thoracic rotation", nil),
         ("Triceps extension", "Dumbbells"),
         ("Turkish get-up", "Kettlebell"),
@@ -126,7 +126,7 @@ struct ExerciseTests {
     @Test(
         "Equipment lines follow the spec",
         arguments: [
-            ("Dumbbell bench press", "Dumbbells, bench"),
+            ("Dumbbell bench press", "Bench, dumbbells"),
             ("Barbell bench press", "Barbell, bench"),
             ("Goblet squat", "Kettlebell"),
             ("Dead hang", "Pull-up bar"),
@@ -138,7 +138,7 @@ struct ExerciseTests {
         #expect(try Exercise.builtIn(named: name).equipmentLine == line)
     }
 
-    @Test("An equipment line orders by equipment, capitalizing only the first")
+    @Test("An equipment line orders by name, capitalizing only the first")
     func lineOrder() {
         let tags = ExerciseTags(.push, [.chest])
         let plan = ExercisePlan(sets: 3, target: .reps(10))
@@ -149,7 +149,7 @@ struct ExerciseTests {
             equipment: [.bench, .dumbbells],
             plan: plan,
             tags: tags,
-        ).equipmentLine == "Dumbbells, bench")
+        ).equipmentLine == "Bench, dumbbells")
         #expect(Exercise(
             id: "b",
             name: "B",
@@ -157,14 +157,14 @@ struct ExerciseTests {
             equipment: [.rings, .band, .kettlebell],
             plan: plan,
             tags: tags,
-        ).equipmentLine == "Kettlebell, band, rings")
+        ).equipmentLine == "Band, kettlebell, rings")
     }
 
     @Test("Every equipment has a display name")
     func equipmentNames() {
-        #expect(Equipment.allCases.map(\.name) == [
-            "Dumbbells", "Kettlebell", "Barbell", "Medicine ball", "Bench", "Band", "Pull-up bar",
-            "Rings", "Balance board",
+        #expect(EquipmentList.builtIn.names(of: Equipment.builtIn) == [
+            "Balance board", "Band", "Barbell", "Bench", "Dumbbells", "Kettlebell", "Medicine ball",
+            "Pull-up bar", "Rings",
         ])
     }
 

@@ -42,6 +42,9 @@ struct ExerciseForm: View {
     /// Takes each change as it is made.
     let onSave: (ExerciseSettings) async -> Void
     let ending: Ending
+    /// Creating, renaming, and deleting pieces of equipment from the Equipment list
+    /// (`EquipmentChecklist`).
+    let equipmentEditing: EquipmentEditing
 
     @State private var name: String
     /// The exercise as last saved, which every setting but the name reads: those save as they
@@ -66,9 +69,11 @@ struct ExerciseForm: View {
         usedIn: [String],
         onSave: @escaping (ExerciseSettings) async -> Void,
         ending: Ending,
+        equipmentEditing: EquipmentEditing,
         focusesName: Bool = false,
     ) {
         self.focusesName = focusesName
+        self.equipmentEditing = equipmentEditing
         self.id = id
         self.exercises = exercises
         self.usedIn = usedIn
@@ -102,11 +107,43 @@ struct ExerciseForm: View {
         change(&exercise)
         guard exercise != stored else { return }
         stored = exercise
+        afterLastSave { await onSave(exercise) }
+    }
+
+    /// Runs `work` after any save still landing, as the next one to land, and returns it: the
+    /// session takes one exercise change at a time and drops one that comes in meanwhile.
+    @discardableResult
+    private func afterLastSave<Value: Sendable>(
+        _ work: @escaping () async -> Value,
+    ) -> Task<Value, Never> {
         let previous = lastSave
-        lastSave = Task {
+        let task = Task {
             await previous?.value
-            await onSave(exercise)
+            return await work()
         }
+        lastSave = Task { _ = await task.value }
+        return task
+    }
+
+    /// `editing` with its edit and delete landing after any save still landing, as a save
+    /// does. A delete takes the piece out of the form's own settings at once, unsaved (the store
+    /// takes it off the exercise), so no save after it writes the piece back; a delete that
+    /// fails puts it back.
+    private func afterSaves(_ editing: EquipmentEditing) -> EquipmentEditing {
+        EquipmentEditing(
+            create: editing.create,
+            edit: { piece, name, property in
+                afterLastSave { await editing.edit(piece, name, property) }
+            },
+            delete: { piece in
+                let wasChecked = stored.equipment.remove(piece) != nil
+                let deleted = await afterLastSave { await editing.delete(piece) }.value
+                if !deleted, wasChecked {
+                    stored.equipment.insert(piece)
+                }
+                return deleted
+            },
+        )
     }
 
     /// Saves the name as its edit ends, or puts the stored one back if it can't be saved.
@@ -137,14 +174,16 @@ struct ExerciseForm: View {
                     LabeledContent("Muscle groups", value: stored.muscleGroups.line ?? "None")
                 }
                 NavigationLink {
-                    Checklist(
-                        title: "Equipment",
-                        items: Equipment.allCases,
+                    EquipmentChecklist(
+                        exercises: exercises,
                         checked: saving(\.equipment),
-                        name: \.name,
+                        editing: afterSaves(equipmentEditing),
                     )
                 } label: {
-                    LabeledContent("Equipment", value: stored.equipment.line ?? "Bodyweight")
+                    LabeledContent(
+                        "Equipment",
+                        value: exercises.equipment.line(of: stored.equipment) ?? "Bodyweight",
+                    )
                 }
             }
             .listRowBackground(Color.pp(.surface))
@@ -221,14 +260,10 @@ struct ExerciseForm: View {
                     // At once, so a change made while the clear lands builds on what shipped.
                     stored = original
                     name = original.name
-                    let previous = lastSave
-                    lastSave = Task {
-                        await previous?.value
-                        await onClear()
-                    }
+                    afterLastSave { await onClear() }
                 }
             } message: {
-                Text(Self.clearMessage(stored, from: original))
+                Text(Self.clearMessage(stored, from: original, equipment: exercises.equipment))
             }
         }
         .listRowBackground(Color.pp(.surface))
@@ -238,8 +273,10 @@ struct ExerciseForm: View {
     private static func clearMessage(
         _ stored: ExerciseSettings,
         from original: ExerciseSettings,
+        equipment: EquipmentList,
     ) -> String {
-        let changes = stored.changes(from: original).joined(separator: ", ")
+        let changes = stored.changes(from: original, equipment: equipment)
+            .joined(separator: ", ")
         return String(localized: "Changed from the original: \(changes).") + " "
             + String(localized: "Sets, reps, and weights in your workouts stay.")
     }
@@ -260,13 +297,7 @@ struct ExerciseForm: View {
                 Button("Cancel", role: .cancel) { }
                 Button("Delete exercise", role: .destructive) {
                     isDeleting = true
-                    // After any save still landing: the session takes one exercise change at
-                    // a time and drops one that comes in meanwhile.
-                    let previous = lastSave
-                    Task {
-                        await previous?.value
-                        await onDelete()
-                    }
+                    afterLastSave { await onDelete() }
                 }
             } message: {
                 Text(DeleteQuestion.message(
@@ -315,6 +346,7 @@ struct UsedInList: View {
             usedIn: ["PT day A", "Total body"],
             onSave: { _ in },
             ending: .delete(usedByOpenWorkout: true) { },
+            equipmentEditing: .preview,
         )
     }
 }
@@ -329,6 +361,7 @@ struct UsedInList: View {
             usedIn: ["Push day"],
             onSave: { _ in },
             ending: .clear(original: bench) { },
+            equipmentEditing: .preview,
         )
     }
 }

@@ -120,7 +120,7 @@ struct WorkoutFilterTests {
     }
 
     private static func filtered(_ filter: WorkoutFilter) throws -> FilteredWorkouts {
-        try filter.filtered(workouts(), summary: \.summary)
+        try filter.filtered(workouts(), equipment: .builtIn, summary: \.summary)
     }
 
     @Test("A workout one piece short goes under that piece, never also in the matches")
@@ -137,7 +137,7 @@ struct WorkoutFilterTests {
         #expect(!named.contains("Kettlebell"))
         let both = try Self.filtered(WorkoutFilter(equipment: [.piece(.dumbbells), .piece(.bench)]))
         #expect(both.matches.map(\.name) == ["Bench", "Rows"])
-        #expect(both.alsoNeeds.map(\.piece) == [.kettlebell, .barbell])
+        #expect(both.alsoNeeds.map(\.piece) == [.barbell, .kettlebell])
     }
 
     @Test("A workout that fails Muscle or Length is in no section")
@@ -159,7 +159,7 @@ struct WorkoutFilterTests {
             switch item {
             case let .workout(workout): workout.name
             case .create: "+"
-            case let .needs(piece): "needs \(piece)"
+            case let .needs(piece): "needs \(piece.rawValue)"
             }
         }
     }

@@ -76,6 +76,8 @@ extension WorkoutScreen {
         if let item = row(id) {
             ExerciseSheet(
                 item: item,
+                equipment: session.exercises.equipment
+                    .names(of: item.wrappedValue.exercise.equipment),
                 partners: workout.partnerNames(of: id),
                 parts: workout.sheetParts(of: id),
                 rounds: roundSteps(of: id),
@@ -159,6 +161,8 @@ extension WorkoutScreen {
             },
         )
         .id(opening.id)
+        // Search in a pushed Customize's Equipment list, as Add exercise's own search.
+        .environment(\.expandSheet) { pickerDetent = .large }
         // A fixed set: one worked out from `pickerDetent` was read from the opening before.
         .presentationDetents([.medium, .large], selection: $pickerDetent)
         .sheetGround(filled: false)

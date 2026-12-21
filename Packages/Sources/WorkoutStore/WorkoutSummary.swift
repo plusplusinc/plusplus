@@ -8,8 +8,8 @@ public struct WorkoutSummary: Equatable, Sendable {
     /// body order. The shares sum to 1.
     public let muscles: [Muscle]
     public let kind: ExerciseKind
-    /// In display order, once each; none for a workout of bodyweight exercises alone.
-    public let equipment: [Equipment]
+    /// None for a workout of bodyweight exercises alone; `EquipmentList` orders and names them.
+    public let equipment: Set<Equipment>
 
     public struct Muscle: Equatable, Sendable {
         public let group: MuscleGroup

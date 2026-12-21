@@ -33,14 +33,21 @@ extension ExerciseSettings {
     /// What differs from `original`, in the form's order: "Renamed from Barbell bench press",
     /// each group and piece of equipment added or removed ("Arms added", "Bench removed"),
     /// "Kind set to Mobility", "Timed" or "In reps", and "Per side" or "Not per side". Empty
-    /// when nothing differs.
-    public func changes(from original: Self) -> [String] {
+    /// when nothing differs. Pieces are named and ordered by `list`.
+    public func changes(from original: Self, equipment list: EquipmentList) -> [String] {
         var changes: [String] = []
         if name != original.name {
             changes.append("Renamed from \(original.name)")
         }
         changes += Self.changes(of: muscleGroups, from: original.muscleGroups)
-        changes += Self.changes(of: equipment, from: original.equipment)
+        changes += list.all.compactMap { piece in
+            guard let name = list.name(of: piece) else { return nil }
+            return switch (equipment.contains(piece), original.equipment.contains(piece)) {
+            case (true, false): "\(name) added"
+            case (false, true): "\(name) removed"
+            default: nil
+            }
+        }
         if kind != original.kind {
             changes.append("Kind set to \(kind.name)")
         }

@@ -97,9 +97,9 @@ struct ExerciseFilterTests {
         #expect(ExerciseFilter(muscleGroups: [.back, .chest, .core]).muscleLabel == "3 muscles")
         #expect(ExerciseFilter(kind: .mobility).kindLabel == "Mobility")
         let two = ExerciseFilter(equipment: [.piece(.bench), .piece(.dumbbells)])
-        #expect(two.equipmentLabel == "Dumbbells, Bench")
+        #expect(two.equipmentLabel(.builtIn) == "Bench, Dumbbells")
         let three = ExerciseFilter(equipment: [.piece(.bench), .none, .piece(.dumbbells)])
-        #expect(three.equipmentLabel == "No equipment +2")
+        #expect(three.equipmentLabel(.builtIn) == "No equipment +2")
     }
 
     @Test("Every muscle belongs to the group it is worked under")
@@ -164,14 +164,14 @@ struct ExerciseFilterTests {
             muscleGroups: [.back, .chest],
             kind: .strength,
             equipment: [.piece(.bench), .piece(.dumbbells)],
-        ).carriedLine == "Chest, Back, Dumbbells, Bench")
+        ).carriedLine(.builtIn) == "Chest, Back, Bench, Dumbbells")
         #expect(ExerciseFilter(muscleGroups: [.chest], equipment: [.none])
-            .carriedLine == "Chest, Bodyweight")
-        #expect(ExerciseFilter(kind: .mobility).carriedLine == nil)
+            .carriedLine(.builtIn) == "Chest, Bodyweight")
+        #expect(ExerciseFilter(kind: .mobility).carriedLine(.builtIn) == nil)
         // No equipment beside a piece carries only the piece, so the line names only the piece.
         let both = ExerciseFilter(equipment: [.none, .piece(.band)])
         #expect(both.carriedEquipment == [.band])
-        #expect(both.carriedLine == "Band")
+        #expect(both.carriedLine(.builtIn) == "Band")
     }
 
     @Test("An unnamed exercise takes the first name no exercise has")
