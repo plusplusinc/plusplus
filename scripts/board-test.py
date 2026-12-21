@@ -230,6 +230,59 @@ class Find(unittest.TestCase):
         self.assertIn("bodies=false", (self.folder / "calls.log").read_text())
 
 
+class Add(unittest.TestCase):
+    """`add` looks before it writes: a title close to an open card's is not added until --new."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        nodes = [{"id": f"PVTI_{n}", "status": {"name": status}, "feature": None, "content": {"title": title}}
+                 for n, (status, title) in enumerate([
+                     ("Definitely", "Make the relaunch UI test's title typing pass on the Mac's simulator again"),
+                     ("Done", "Save a finished workout to Apple Health"),
+                     ("Maybe", "Keep more than one routine, with one active at a time")], start=1)]
+        items = {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}
+        # One answer serves all three requests: the list, the project's id, and the mutation.
+        response = {"data": {"organization": {"projectV2": {"id": "PVT_1", "items": items}},
+                             "addProjectV2DraftIssue": {"projectItem": {"id": "PVTI_new"}}}}
+        (self.folder / "response.json").write_text(json.dumps(response))
+        gh = self.folder / "gh"
+        gh.write_text('#!/bin/bash\necho "$*" >> "$(dirname "$0")/calls.log"\n'
+                      'printf \'HTTP/2.0 200 OK\\r\\n\\r\\n\'\ncat "$(dirname "$0")/response.json"\n')
+        gh.chmod(0o755)
+
+    def board(self, *args):
+        env = dict(os.environ, PATH=f"{self.folder}:{os.environ['PATH']}")
+        return subprocess.run([str(BOARD), "add", *args], input="## Problem\n", capture_output=True, text=True,
+                              env=env)
+
+    def wrote(self):
+        return "addProjectV2DraftIssue" in (self.folder / "calls.log").read_text()
+
+    def test_a_title_close_to_an_open_cards_is_not_added_and_names_that_card(self):
+        # The second card this once let through: the same failing test, in other words.
+        run = self.board("Make the title-typing relaunch test pass on this Mac's simulator, or find the letter")
+        self.assertEqual(run.returncode, 1)
+        self.assertEqual(run.stdout, "")
+        self.assertIn("PVTI_1  Definitely", run.stderr)
+        self.assertIn("add --new", run.stderr)
+        self.assertFalse(self.wrote())
+
+    def test_new_adds_it_anyway_without_reading_the_list(self):
+        run = self.board("--new", "Make the title-typing relaunch test pass on this Mac's simulator")
+        self.assertEqual((run.returncode, run.stdout), (0, "PVTI_new\n"), run.stderr)
+        self.assertNotIn("bodies=false", (self.folder / "calls.log").read_text())
+
+    def test_a_title_that_shares_a_few_common_words_is_added(self):
+        run = self.board("Keep more than one kit, and switch which one is active")
+        self.assertEqual((run.returncode, run.stdout), (0, "PVTI_new\n"), run.stderr)
+        self.assertTrue(self.wrote())
+
+    def test_a_title_close_to_a_done_cards_is_added(self):
+        run = self.board("Save a finished workout to Apple Health again")
+        self.assertEqual((run.returncode, run.stdout), (0, "PVTI_new\n"), run.stderr)
+
+
 class Status(unittest.TestCase):
     """`status` points a session that takes a card at /onward, and says nothing otherwise."""
 
