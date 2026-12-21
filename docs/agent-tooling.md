@@ -55,10 +55,10 @@ answers from a second counter with another `resetAt`, so compare only readings t
 `gh api rate_limit` disagrees with it: its top-level figures are the REST quota, and on
 2026-10-13 its `resources.graphql` showed 0 used while the GraphQL query showed 1,202.
 
-Every `board.sh` command costs a point or two, measured on 2026-10-13: `list` and `find` (per 100 items),
+A `board.sh` command costs a point or two (2026-10-13): `list` and `find` (per 100 items),
 `show`, and reading `readme` one each, and `show` with every id on the board is still one
-request (up to 100 ids); `add`, `body`, `title`, `state`, `status`, `move`, and `feature` two,
-a lookup and a mutation. Writing `readme` and `publish` make the same two requests and are not
+(up to 100 ids); `body`, `title`, `state`, `status`, `move`, and `feature` two,
+a lookup and a mutation; `add` three, with its list. Writing `readme` and `publish` make the same two and are not
 run to measure them, since one rewrites the README and the other makes a public issue. When the
 quota is spent, `board.sh` prints the reset time and exits; a retry would spend whatever comes
 back.
