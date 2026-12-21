@@ -166,12 +166,11 @@ struct ExerciseSheet<Customize: View>: View {
                 note: note(on: part),
                 // While its ruler shows, both its units, as `PlanValueRow` says.
                 value: rounds.map { rounds in
-                    let seconds = Int(rounds.seconds())
-                    return RowValue(
-                        isOpen
-                            ? WorkoutExercise.dialedTimeParts(seconds, locale: locale)
-                            : WorkoutExercise.restParts(seconds, locale: locale),
-                    )
+                    RowValue(WorkoutExercise.restParts(
+                        Int(rounds.seconds()),
+                        dialed: isOpen,
+                        locale: locale,
+                    ))
                 } ?? "",
                 number: number(of: part),
                 tag: auto == nil ? nil : "Auto",

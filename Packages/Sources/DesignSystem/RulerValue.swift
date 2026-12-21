@@ -150,18 +150,15 @@ struct PieceFlow: Layout {
 #Preview {
     VStack(alignment: .trailing, spacing: Spacing.md) {
         RulerValue(value: "27.5\u{00A0}lb/side", number: 27.5)
-        RulerValue(value: .time([minutes("0"), seconds("45")]), number: 45)
-        RulerValue(value: .time([minutes("1"), seconds("0")], words: "per side"), number: 60)
+        RulerValue(
+            value: .time([
+                TimePiece(id: "minutes", number: "0", unit: "m\u{00A0}"),
+                TimePiece(id: "seconds", number: "45", unit: "s"),
+            ]),
+            number: 45,
+        )
         RulerValue(value: .time([], words: "None"), number: 0)
     }
     .padding()
     .background(Color.pp(.background))
-}
-
-private func minutes(_ number: String) -> TimePiece {
-    TimePiece(id: "minutes", number: number, unit: "m\u{00A0}")
-}
-
-private func seconds(_ number: String) -> TimePiece {
-    TimePiece(id: "seconds", number: number, unit: "s")
 }

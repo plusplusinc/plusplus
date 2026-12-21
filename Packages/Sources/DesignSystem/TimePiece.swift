@@ -15,23 +15,11 @@ public struct RowValue: Equatable, ExpressibleByStringInterpolation {
         self.init(value)
     }
 
-    /// A time: its units in order, each with its number and its unit's text, the separator
-    /// after it included ("1m\u{00A0}", "35s"), then any `words` after them ("per side"), or the
-    /// words alone ("None"). The last unit before words takes a no-break space, so the words
-    /// are a piece of their own.
+    /// A time: its units in order, each with its number and its unit's text, the space after it
+    /// included ("1m\u{00A0}", "35s"), then any `words` after them ("per side"), a piece of
+    /// their own, or the words alone ("None").
     public static func time(_ units: [TimePiece], words: String? = nil) -> Self {
-        var pieces = units
-        if let words {
-            if let last = pieces.popLast() {
-                pieces.append(TimePiece(
-                    id: last.id,
-                    number: last.number,
-                    unit: last.unit + noBreakSpace,
-                ))
-            }
-            pieces.append(TimePiece(id: words, number: "", unit: words))
-        }
-        return Self(pieces: pieces)
+        Self(pieces: units + (words.map { [TimePiece(id: $0, number: "", unit: $0)] } ?? []))
     }
 
     private init(pieces: [TimePiece]) {

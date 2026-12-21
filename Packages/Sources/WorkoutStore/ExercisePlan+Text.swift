@@ -124,23 +124,26 @@ public struct TimeParts: Sendable, Equatable {
     /// "seconds", stays as the time changes shape ("55s" to "0m 55s").
     public struct Unit: Sendable, Equatable {
         public let id: String
-        public let number: String
-        public let unit: String
+        public internal(set) var number: String
+        public internal(set) var unit: String
     }
 
     public let units: [Unit]
     public let words: String?
 
-    /// "1m 35s", "1m 0s per side", "None": its units as written, a plain space before words.
+    /// "1m 35s", "1m 0s per side", "None": its units and words as written.
     public var text: String {
-        let time = units.map { $0.number + $0.unit }.joined()
-        guard let words else { return time }
-        return time.isEmpty ? words : time + " " + words
+        units.map { $0.number + $0.unit }.joined() + (words ?? "")
     }
 
-    /// The same time with `words` after it.
-    func with(words: String?) -> Self {
-        Self(units: units, words: words)
+    /// The same time with `words` after it, its last unit taking a no-break space before them,
+    /// so a row lays the words out as a piece of their own.
+    func with(words: String) -> Self {
+        var units = units
+        if !units.isEmpty {
+            units[units.count - 1].unit += noBreakSpace
+        }
+        return Self(units: units, words: words)
     }
 }
 
@@ -168,27 +171,25 @@ enum TimeText {
             .attributed,
         )
         var units: [TimeParts.Unit] = []
-        var number = ""
-        var unit = ""
+        // Anything a locale writes before its first unit leads that unit's number.
+        var leading = ""
         var field: AttributeScopes.FoundationAttributes.DurationFieldAttribute.Field?
         for run in written.runs {
             let text = String(written[run.range].characters).replacing(" ", with: noBreakSpace)
             if let runField = run.durationField, runField != field {
-                if let field {
-                    units.append(.init(id: id(of: field), number: number, unit: unit))
-                }
                 field = runField
-                number = ""
-                unit = ""
+                units.append(.init(id: id(of: runField), number: leading, unit: ""))
+                leading = ""
+            }
+            guard !units.isEmpty else {
+                leading += text
+                continue
             }
             if run.measurement == .value {
-                number += text
+                units[units.count - 1].number += text
             } else {
-                unit += text
+                units[units.count - 1].unit += text
             }
-        }
-        if let field {
-            units.append(.init(id: id(of: field), number: number, unit: unit))
         }
         return TimeParts(units: units, words: nil)
     }

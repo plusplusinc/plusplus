@@ -31,18 +31,20 @@ struct TimePartsTests {
         #expect(time.units.map(\.unit) == ["min\u{00A0}", "s"])
     }
 
-    @Test("A per-side time is its units, then its words")
+    @Test("A per-side time is its units, the last with a no-break space, then its words")
     func perSide() throws {
         let plank = try WorkoutExercise.builtIn("Side plank") { $0.target = .time(seconds: 60) }
         let time = try #require(plank.timeParts(of: .target, dialed: true, locale: Self.english))
         #expect(time.units.map(\.number) == ["1", "0"])
+        #expect(time.units.map(\.unit) == ["m\u{00A0}", "s\u{00A0}"])
         #expect(time.words == "per side")
-        #expect(time.text == "1m\u{00A0}0s per side")
+        #expect(time.text == "1m\u{00A0}0s\u{00A0}per side")
+        #expect(plank.value(of: .target, locale: Self.english) == "1m\u{00A0}per side")
     }
 
     @Test("No rest is a word in place of a time")
     func word() {
-        let none = WorkoutExercise.restParts(0, locale: Self.english)
+        let none = WorkoutExercise.restParts(0, dialed: false, locale: Self.english)
         #expect(none.units.isEmpty)
         #expect(none.text == "None")
     }
@@ -58,7 +60,8 @@ struct TimePartsTests {
 
     @Test("A time's parts read as the system's own text, in every locale's shape")
     func textIsTheFormatters() {
-        for locale in ["en_US", "de_DE", "ja_JP", "fr_FR"].map(Locale.init(identifier:)) {
+        let locales = ["en_US", "de_DE", "ja_JP", "fr_FR", "ar", "he_IL", "fa_IR", "ko_KR"]
+        for locale in locales.map(Locale.init(identifier:)) {
             for seconds in stride(from: 0, through: 600, by: 5) {
                 let system = Duration.seconds(seconds)
                     .formatted(

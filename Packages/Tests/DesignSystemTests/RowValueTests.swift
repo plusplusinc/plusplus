@@ -1,16 +1,14 @@
 import Testing
 @testable import DesignSystem
 
-/// How a row lays out the time it is handed: each unit a piece, words a piece of their own; and
-/// a value handed as text has no pieces.
+/// How a row takes the time it is handed: each unit a piece, words a piece of their own; and a
+/// value handed as text has no pieces.
 @Suite("Row values")
 struct RowValueTests {
-    private let minute = TimePiece(id: "minutes", number: "1", unit: "m\u{00A0}")
-    private let second = TimePiece(id: "seconds", number: "0", unit: "s")
-
-    @Test("A time's words are one piece, a word, after a no-break space")
+    @Test("A time's units and words are its pieces, the words a word")
     func words() throws {
-        let pieces = try #require(RowValue.time([minute, second], words: "per side").pieces)
+        let pieces = try #require(RowValue.time(minutes: "1", seconds: "0", words: "per side")
+            .pieces)
         #expect(pieces.map(\.id) == ["minutes", "seconds", "per side"])
         #expect(pieces.map(\.text) == ["1m\u{00A0}", "0s\u{00A0}", "per side"])
         #expect(pieces.map(\.isWord) == [false, false, true])
@@ -27,5 +25,19 @@ struct RowValueTests {
     func text() {
         #expect(RowValue("25.0\u{00A0}lb").pieces == nil)
         #expect(RowValue("25.0\u{00A0}lb").text == "25.0\u{00A0}lb")
+    }
+}
+
+extension RowValue {
+    /// A time in minutes and seconds as the store hands it over in en_US: "1m 30s", the last
+    /// unit taking a no-break space before any words.
+    static func time(minutes: String, seconds: String, words: String? = nil) -> Self {
+        .time(
+            [
+                TimePiece(id: "minutes", number: minutes, unit: "m\u{00A0}"),
+                TimePiece(id: "seconds", number: seconds, unit: words == nil ? "s" : "s\u{00A0}"),
+            ],
+            words: words,
+        )
     }
 }
