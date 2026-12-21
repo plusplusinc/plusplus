@@ -4,7 +4,7 @@ import WorkoutStore
 
 /// Customize's Equipment, pushed from its Equipment row: every piece, the built-ins and the
 /// person's own together by name (`EquipmentList`), any number checked (`Checklist`), under the
-/// system's back button, with search in the bar's trailing edge (`SearchField`). The back button
+/// system's back button, with search in the bar's trailing edge (`BarSearch`). The back button
 /// stays the system's so the back swipe keeps working; the field opens over the title.
 ///
 /// The list ends in "Create equipment", which pushes New equipment (`EquipmentEditor`); with a
@@ -57,7 +57,7 @@ struct EquipmentChecklist: View {
             revealed: revealed,
             name: { list.name(of: $0) ?? "" },
         )
-        .modifier(SearchField(
+        .modifier(BarSearch(
             text: $query,
             title: "Equipment",
             leading: EmptyView(),

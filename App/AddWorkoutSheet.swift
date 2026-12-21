@@ -3,8 +3,8 @@ import SwiftUI
 import WorkoutStore
 
 /// The sheet Routine's "Add workout" opens, made as Add exercise's is (`ExercisePicker`): on a
-/// stack of its own, its inline title and Close drawn by the bar's search (`SearchField`,
-/// `BarSearchField`), Close turning into the field as it opens and covering the title. Opening
+/// stack of its own, its Close and search in the bar (`BarSearch`, `BarSearchField`), Close
+/// turning into the field as it opens and covering the title. Opening
 /// search, or tapping a filter's button, takes the sheet to full height through `onExpand`, in
 /// the tap's own transaction. A swipe down closes it at any time.
 ///
@@ -71,13 +71,13 @@ struct AddWorkoutSheet: View {
                         choosing = nil
                     }
                 }
-                .modifier(SearchField(
+                .modifier(BarSearch(
                     text: $query,
                     title: "Add workout",
                     leading: GlassCloseButton("Close") { dismiss() },
                     onOpen: onExpand,
                 ))
-                // Still the screen's title for VoiceOver; the bar shows the search's drawn copy.
+                // The bar's own title at rest; the search draws a copy while open (`BarSearch`).
                 .navigationTitle("Add workout")
                 .navigationBarTitleDisplayMode(.inline)
         }

@@ -135,7 +135,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                     )
                 }
             }
-            .modifier(SearchField(
+            .modifier(BarSearch(
                 text: $query,
                 title: barTitle,
                 leading: barLeading,
@@ -364,5 +364,6 @@ private struct LeavesUnderBar: ViewModifier {
             onCreate: { _, _ in },
         )
         .navigationTitle("Add exercise")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
