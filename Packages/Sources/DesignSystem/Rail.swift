@@ -226,9 +226,11 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
                     link: shownLinks[item.id] ?? .solo,
                     flashes: flashes[item.id] ?? 0,
                     isLoopHidden: hiddenLoops.contains(item.id),
-                    isCurrent: item.id == current,
-                    isDone: done.contains(item.id),
-                    isSetHeld: isSetHeld && item.id == current,
+                    look: RailNodeLook(
+                        isCurrent: item.id == current,
+                        isSetHeld: isSetHeld,
+                        isDone: done.contains(item.id),
+                    ),
                     nodeBelow: below[item.id]?.node,
                     groupEndsBelow: below[item.id]?.ends ?? false,
                 )
