@@ -48,8 +48,8 @@ enum RailNodeLook: Equatable {
     /// A row whose sets are all done in a workout: its node is filled purple.
     case done
 
-    /// The look of a row on a rail whose workout is on `isCurrent`'s row, a set held there if
-    /// `isSetHeld`. The current row's look wins over done, as its node is drawn.
+    /// A row's look: current if the workout is on it, with a set held there if `isSetHeld`;
+    /// otherwise done or resting. Current wins over done, as the node was always drawn.
     init(isCurrent: Bool, isSetHeld: Bool, isDone: Bool) {
         self = if isCurrent {
             isSetHeld ? .setHeld : .current
@@ -100,6 +100,7 @@ private struct RailNode: View {
     var body: some View {
         let pop = RailEntry.pop(reduceMotion: reduceMotion)
         let landing = RailEntry.popStart(reduceMotion: reduceMotion)
+        // A raised card's node is in the color of the text, unless it is the current one.
         let (drawnSize, color): (CGFloat, ColorToken) = switch place.look {
         case .current, .setHeld: (currentSize, .accent)
         case .done: (size, place.isRaised ? .textPrimary : .done)

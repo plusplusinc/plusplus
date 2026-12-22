@@ -2,7 +2,7 @@ import Testing
 @testable import DesignSystem
 
 /// Which look a row's node takes from the rail's inputs: `Rail` takes `current`, `done`, and
-/// `isSetHeld` apart, and each row's node shows one of four looks.
+/// `isSetHeld` separately, and each row's node shows one of four looks.
 @Suite("Rail node look")
 struct RailNodeLookTests {
     @Test("The current row's node shows current, done or not, and a held set only there")
