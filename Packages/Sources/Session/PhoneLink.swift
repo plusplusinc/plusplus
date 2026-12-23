@@ -33,6 +33,9 @@ public final class PhoneLink {
     private var pendingState: Task<Void, Never>?
     private var hello: Task<Void, Never>?
     private var listening: Task<Void, Never>?
+    /// The workout sessions the Watch asked about while the log was still to come, each
+    /// answered with its end once the log is in (`answerAfterLog()`).
+    private var awaitingLog: Set<UUID> = []
 
     /// The least time between two states, so a burst of taps sends the newest only.
     static let stateSpacing = 0.15
@@ -50,6 +53,7 @@ public final class PhoneLink {
         rev = Int(now().timeIntervalSince1970 * 1000)
         running = session.workoutSession
         session.onWorkoutChange.append { [weak self] write in self?.workoutChanged(write) }
+        session.onLogSettled.append { [weak self] in self?.answerAfterLog() }
         let events = mirror.events
         listening = Task { [weak self] in
             for await event in events {
@@ -152,10 +156,12 @@ public final class PhoneLink {
             return
         }
         guard let running, message.session == running.id else {
-            // Until the log is read the phone can't tell a finish from a discard, so it says
-            // nothing: the Watch sends its held actions again each few seconds, and they get the
-            // true answer once the log is in. Its hello comes back only for the running one.
-            guard finished?.id == message.session || session?.awaitsLog != true else { return }
+            // Until the log is read the phone can't tell a finish from a discard, so the answer
+            // waits for it: a Watch holding nothing to send again asks only once.
+            guard finished?.id == message.session || session?.awaitsLog != true else {
+                awaitingLog.insert(message.session)
+                return
+            }
             send(.ended(end(of: message.session)), session: message.session)
             return
         }
@@ -175,6 +181,17 @@ public final class PhoneLink {
             sendStateSoon()
         case .state, .ended:
             break
+        }
+    }
+
+    /// The log has been read, or its read failed: each workout session the Watch asked about
+    /// meanwhile gets its end, as `receive(_:)` would have answered with the log in.
+    private func answerAfterLog() {
+        guard session?.awaitsLog != true else { return }
+        let asked = awaitingLog
+        awaitingLog = []
+        for id in asked where id != running?.id {
+            send(.ended(end(of: id)), session: id)
         }
     }
 
