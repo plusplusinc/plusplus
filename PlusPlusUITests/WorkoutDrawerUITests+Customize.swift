@@ -78,8 +78,9 @@ extension WorkoutDrawerUITests {
 
     /// A name typed in Customize, with the keyboard still up, is kept when the app is left and
     /// ended: Home ends no edit, so only the save as the app leaves keeps it. Clear then puts the
-    /// shipped name back for the steps after. That an emptied or taken name is never saved is
-    /// `endNameEdit`'s rule (`CreatedExerciseTests`); only the running app leaves the front.
+    /// shipped name back for the steps after. Which names can be saved is
+    /// `CreatedExercise.canAdd`'s rule (`CreatedExerciseTests`); only the running app leaves the
+    /// front.
     func customizedNameSurvivesLeaving(in app: XCUIApplication) {
         let name = app.textFields["customize.name"]
         let renamed = "Barbell bench press at home"

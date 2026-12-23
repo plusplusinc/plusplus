@@ -48,6 +48,9 @@ struct ExerciseForm: View {
     let equipmentEditing: EquipmentEditing
 
     @State private var name: String
+    /// The name the last edit of it ended on, which an edit ending on a name that can't be
+    /// saved goes back to: the stored name may be one half typed, saved as the app left.
+    @State private var endedName: String
     /// The exercise as last saved, which every setting but the name reads: those save as they
     /// change, and the name only as its edit ends.
     @State private var stored: ExerciseSettings
@@ -82,6 +85,7 @@ struct ExerciseForm: View {
         self.ending = ending
         _stored = State(initialValue: settings)
         _name = State(initialValue: settings.name)
+        _endedName = State(initialValue: settings.name)
     }
 
     private var trimmedName: String {
@@ -149,14 +153,14 @@ struct ExerciseForm: View {
         )
     }
 
-    /// Saves the name as its edit ends, or puts the stored one back if it can't be saved.
+    /// Saves the name as its edit ends, or puts back the one the last edit ended on if it can't
+    /// be saved, saving that again over one saved as the app left.
     private func endNameEdit() {
-        if CreatedExercise.canAdd(named: name, to: exercises, besides: id) {
-            name = trimmedName
-            save { $0.name = trimmedName }
-        } else {
-            name = stored.name
-        }
+        let ended = CreatedExercise.canAdd(named: name, to: exercises, besides: id)
+            ? trimmedName : endedName
+        name = ended
+        endedName = ended
+        save { $0.name = ended }
     }
 
     /// Saves the name being typed, if it can be saved, as the app starts to leave the front: the
@@ -279,6 +283,7 @@ struct ExerciseForm: View {
                     // At once, so a change made while the clear lands builds on what shipped.
                     stored = original
                     name = original.name
+                    endedName = original.name
                     afterLastSave { await onClear() }
                 }
             } message: {
