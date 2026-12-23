@@ -33,12 +33,11 @@ public struct WatchListRow: Equatable, Sendable, Identifiable {
 extension LiveWorkout {
     /// The left page at `now`.
     public func watchTimePage(at now: Date, locale: Locale = .current) -> WatchTimePage {
-        let doneCount = workoutSession.sets.count
-        let totalCount = workout.setOrder.count
+        let (doneCount, totalCount) = setsTally
         return WatchTimePage(
             name: workoutName,
             time: WorkoutSession.elapsedText(workoutSession.elapsed(at: now), locale: locale),
-            doneShare: totalCount > 0 ? min(1, Double(doneCount) / Double(totalCount)) : 0,
+            doneShare: totalCount > 0 ? Double(doneCount) / Double(totalCount) : 0,
             count: setsText(locale: locale),
             progress: spokenProgress(done: doneCount, total: totalCount, locale: locale),
             isPaused: workoutSession.isPaused,

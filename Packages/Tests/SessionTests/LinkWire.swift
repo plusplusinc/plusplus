@@ -35,6 +35,8 @@ final nonisolated class LinkWire: Sendable {
     let watchAppOpens = Mutex(0)
     /// What the phone sent that arrived.
     let fromPhone = Mutex<[LinkMessage]>([])
+    /// What the phone sent that failed, so a test can wait for a loss to have happened.
+    let lostFromPhone = Mutex<[LinkMessage]>([])
 
     /// The queued way (`WatchQueue`): what each side queued and the other has yet to take,
     /// delivered only when a test says, in order, however long after, and only to an app that
@@ -120,9 +122,15 @@ final nonisolated class LinkWire: Sendable {
             events: phone.withLock { $0.events },
             openWatchApp: { self.watchAppOpens.withLock { $0 += 1 } },
             send: { data in
+                let message = LinkMessage.decoded(from: data)
                 guard !self.isCut.withLock({ $0 }), !self.losesPhoneSends.withLock({ $0 })
-                else { throw MirrorError.unavailable }
-                if let message = LinkMessage.decoded(from: data) {
+                else {
+                    if let message {
+                        self.lostFromPhone.withLock { $0.append(message) }
+                    }
+                    throw MirrorError.unavailable
+                }
+                if let message {
                     self.fromPhone.withLock { $0.append(message) }
                 }
                 _ = self.watch.withLock { $0.feed.yield(.received(data)) }

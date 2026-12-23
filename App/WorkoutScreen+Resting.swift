@@ -46,9 +46,10 @@ import WorkoutStore
 /// (`LiveWorkout.extendingRest(by:at:)`, `skippingRest(at:)`), so a pause stops it, and a
 /// relaunch or a return from the background opens in it, drawn and settled, at the time left, or
 /// past its end on the next set (`WorkoutPhase(resuming:at:)`).
-/// VoiceOver hears "Rest" and its length as it starts (`announceRest()`), reads the countdown as
-/// its own element, with the time left, and the keys as "Skip rest", its value the time left,
-/// and "Plus 15 seconds". At its end the phone taps once, heavy (`restEnds`).
+/// VoiceOver hears "Rest" and its length at the log, "Rest, 1 minute", and the set up at its end
+/// (`announce(_:due:)`); its focus stays on the key, which swaps for Skip rest and +15 s. It reads
+/// the countdown as its own element, with the time left, and the keys as "Skip rest", its value
+/// the time left, and "Plus 15 seconds". At its end the phone taps once, heavy (`restEnds`).
 extension WorkoutScreen {
     /// Whether the screen rests between exercises.
     var isResting: Bool {
@@ -74,7 +75,6 @@ extension WorkoutScreen {
     /// the rest opens, on a close's curve. Between two sets of one exercise, from the tap, the
     /// rest and the figures swap in their slot as the segment turns and the line rolls on.
     func startRest() {
-        announceRest()
         // From a mark, the rest it leads to, which `show()` enters.
         let resting = phase.leadsTo.resting
         if resting?.isWithinExercise == true {
@@ -157,14 +157,6 @@ extension WorkoutScreen {
         }
     }
 
-    /// Tells VoiceOver a rest has started, and how long it is, "Rest, 1 minute": its focus stays
-    /// on the key, which swaps for Skip rest and +15 s.
-    private func announceRest() {
-        guard let resting = live?.rest() else { return }
-        let length = RestBlock.spoken(Double(resting.length), locale: locale)
-        AccessibilityNotification.Announcement(String(localized: "Rest, \(length)")).post()
-    }
-
     /// The row whose rest the dot waits at: from the pulse's landing there until the next one
     /// sets off from it.
     var restDotRow: WorkoutExercise.ID? {
@@ -174,10 +166,26 @@ extension WorkoutScreen {
         return restRow(of: rest, in: shown.workoutSession)
     }
 
+    /// Whether an exercise is in the finger (`RowHold`).
+    var isRowHeld: Bool {
+        rowHold.isHeld
+    }
+
+    /// An exercise held or let go: let go, the screen settles on what the Watch moved on to
+    /// meanwhile.
+    func noteHold(_ isHeld: Bool) {
+        let wasCut = rowHold.isCut && !isHeld
+        rowHold = RowHold(isHeld: isHeld, isCut: rowHold.isCut && isHeld)
+        if wasCut {
+            settleAtOnce()
+        }
+    }
+
     /// The rest is over: the move to the next exercise plays as one with no rest from its log,
-    /// its pulse setting off from the dot.
+    /// its pulse setting off from the dot. Not while an exercise is in the finger: the rest's
+    /// watch ends it once it is let go, however the hold ends.
     func endRest() {
-        guard let rest = phase.resting, let workoutSession = session.workoutSession,
+        guard !isRowHeld, let rest = phase.resting, let workoutSession = session.workoutSession,
               let next = live?.currentSet,
               resting.map({ workoutSession.clock(at: .now) >= $0.leaveClock }) ?? true
         else { return }
@@ -188,6 +196,7 @@ extension WorkoutScreen {
             // comes back in place with them, taking a log once they are up.
             guard rest.beat < .returning, !isCrossfading else { return }
             restEnds += 1
+            announce(.restEnded, due: resting?.leaveClock)
             guard !reduceMotion else {
                 beginCrossfade(scrollingTo: scrollBeat.scrolledY)
                 return sequence.run {
@@ -206,6 +215,7 @@ extension WorkoutScreen {
         // Not again while its fade waits for its turn to start.
         guard rest.beat == .settled, !isCrossfading else { return }
         restEnds += 1
+        announce(.restEnded, due: resting?.leaveClock)
         // From the rest's height, not the row's pitch at rest, which a relaunch into the rest never
         // measured (the list landed in a second motion). Before a superset's next round the rest
         // closes above
@@ -299,13 +309,15 @@ extension WorkoutScreen {
         )
     }
 
-    /// What the rest's watch waits on: +15 s, a skip, a pause, or a resume starts it again.
+    /// What the rest's watch waits on: +15 s, a skip, a pause, or a resume starts it again, as
+    /// does an exercise let go from the finger, which a rest's end waited for.
     var restWatch: RestWatch? {
         guard let resting, let workoutSession = session.workoutSession else { return nil }
         return RestWatch(
             endClock: resting.endClock,
             leaveClock: resting.leaveClock,
             isPaused: workoutSession.isPaused,
+            isRowHeld: isRowHeld,
         )
     }
 
@@ -333,4 +345,15 @@ struct RestWatch: Equatable {
     let endClock: Double
     let leaveClock: Double
     let isPaused: Bool
+    let isRowHeld: Bool
+}
+
+/// An exercise in the finger, lifted or held by its node (`RailHolding`): a rest's end waits
+/// until it is let go, as does the Watch's moving the screen on (`isCut`), so the list never
+/// moves on from a rest under the finger (decided 2026-12-23). A timed set running out still
+/// logs.
+struct RowHold: Equatable {
+    var isHeld = false
+    /// The Watch moved the workout on while it was held: the screen settles at the release.
+    var isCut = false
 }

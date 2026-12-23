@@ -263,8 +263,9 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
         done: SetNumbers? = nil,
         at now: Date,
     ) -> Self {
-        // Once only: a log from a view built before the last one, or a second action, keeps one.
-        guard !sets.contains(where: { $0.planned == planned }) else { return self }
+        // Once only: a log from a view built before the last one, or a second action, keeps one;
+        // as does a side of a set done with no side before Per side was turned on.
+        guard loggedSets(doing: planned).isEmpty else { return self }
         // The first set logged before the time has started: it starts at the log.
         var logged = startingClock(at: now)
         let plan = row.plannedNumbers(round: planned.round)

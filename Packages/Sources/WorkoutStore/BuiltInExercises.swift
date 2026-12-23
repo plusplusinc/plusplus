@@ -147,6 +147,18 @@ extension Exercise {
             plan: .init(sets: 3, target: .time(seconds: 30)),
             tags: .init(.hold, [.forearms, .lats], [.upperBack]),
         ),
+        // Back, as Dead hang is: the forearms grip, and the upper back is the other muscle it
+        // mostly works (decided 2026-12-23).
+        Self(
+            id: "farmers-carry",
+            name: "Farmer\u{2019}s carry",
+            muscleGroups: [.back],
+            equipment: [.dumbbells],
+            plan: .init(sets: 3, target: .time(seconds: 30)),
+            load: .pair,
+            startsAt: StartingWeight(pounds: 25, kilograms: 12),
+            tags: .init(.carry, [.forearms, .upperBack], [.abs, .obliques]),
+        ),
         Self(
             id: "childs-pose",
             name: "Child\u{2019}s pose",

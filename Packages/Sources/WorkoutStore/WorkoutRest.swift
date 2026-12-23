@@ -31,15 +31,30 @@ extension Workout {
     /// superset's members in one round; a superset's rest after each round where a round ends;
     /// else the row's own rest, to its next set or to another exercise alike. A superset member
     /// whose partners have run out of sets goes on alone with no rest between its sets, as the
-    /// screen promises before the log (`LiveWorkout.restLength(after:leadingTo:)`).
+    /// screen promises before the log (`LiveWorkout.restLength(after:leadingTo:)`); one a
+    /// reorder mid-round brings up twice, its partners' sets still to come, rests the round's
+    /// rest between the two (decided 2026-12-23).
     public func rest(after set: PlannedSet, before next: PlannedSet?) -> Int {
         guard let next, let row = exercises.first(where: { $0.id == set.row }) else { return 0 }
         if let round = restAfterRound(of: set.row) {
-            guard next.row != set.row else { return 0 }
+            guard next.row != set.row else {
+                return next.round == set.round ? 0 : restBetweenRounds(after: set) ?? 0
+            }
             let sameSuperset = exercises.first { $0.id == next.row }?.supersetID == row.supersetID
             return sameSuperset && next.round == set.round ? 0 : round
         }
         return next.row == set.row && next.round == set.round ? 0 : row.rest
+    }
+
+    /// The superset's rest after `set`, a member's last side, before the same member's next
+    /// round: while a partner still has a set in a later round, as when a reorder mid-round put
+    /// the member ahead of the partners it was behind; nil once they have all run out, or for a
+    /// plain row.
+    private func restBetweenRounds(after set: PlannedSet) -> Int? {
+        guard let round = restAfterRound(of: set.row),
+              partners(of: set.row).contains(where: { $0.plan.sets > set.round })
+        else { return nil }
+        return round
     }
 
     /// The rest between two sets of `id`, in seconds, where a screen runs one: none in a
@@ -53,12 +68,13 @@ extension Workout {
     }
 
     /// The rest between sets that follows `set`, where its row rests between them: none after a
-    /// side its other side follows.
+    /// side its other side follows. A superset member up again in its next round rests the
+    /// superset's rest while a partner has a set still to come (`rest(after:before:)`).
     public func restBetweenSets(after set: PlannedSet) -> Int? {
         guard let row = exercises.first(where: { $0.id == set.row }),
               set.side == row.sides.last
         else { return nil }
-        return restBetweenSets(of: set.row)
+        return restBetweenSets(of: set.row) ?? restBetweenRounds(after: set)
     }
 }
 

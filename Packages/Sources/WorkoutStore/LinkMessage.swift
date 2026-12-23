@@ -99,6 +99,7 @@ public struct LinkEnd: Codable, Equatable, Sendable {
     /// Finished and kept; false for discarded, or none running.
     public var finished: Bool
     public var name: String
+    /// The sets done, as Log counts them (`WorkoutSession.setsDone`).
     public var sets: Int
     public var elapsed: Double
     /// The highest Watch action the phone has applied to the finished workout, those the Watch
@@ -119,7 +120,7 @@ public struct LinkEnd: Codable, Equatable, Sendable {
     public init(_ session: WorkoutSession?, at date: Date, watchSeq: Int? = nil) {
         finished = session?.endedAt != nil
         name = session?.workoutName ?? ""
-        sets = session?.sets.count ?? 0
+        sets = session?.setsDone ?? 0
         elapsed = session.map { Double($0.elapsed(at: date).components.seconds) } ?? 0
         self.watchSeq = finished ? watchSeq : nil
     }

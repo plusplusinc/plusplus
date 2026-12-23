@@ -7,7 +7,7 @@ import WorkoutStore
 
 /// Opens where the app launches (`Store.Launch`) before showing it: the workout, so the title
 /// never shows New workout and then the saved name, or, after a finish, the Workouts list with
-/// its rows already read.
+/// its rows already read. A launch that can't read what was saved shows `UnreadScreen` instead.
 struct WorkoutLauncher: View {
     let store: Store?
     let namer: WorkoutNamer
@@ -24,6 +24,12 @@ struct WorkoutLauncher: View {
     /// Whether the app has been in the background since it was last active, so the Watch is
     /// asked for what it holds as it comes back.
     @State private var sceneReturn = SceneReturn()
+    /// The launch's tries: Try again raises it, which runs the launch again.
+    @State private var tries = 0
+    /// The try whose read last failed: while there is one, `UnreadScreen` shows in the workout's
+    /// place, and no session is made, so nothing writes, until a read succeeds. Try again starts
+    /// a try only once the last has failed, one at a time.
+    @State private var failedTry: Int?
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
 
@@ -104,8 +110,19 @@ struct WorkoutLauncher: View {
         } else {
             Color.pp(.background)
                 .ignoresSafeArea()
-                .task {
-                    let launch = await launch()
+                .overlay {
+                    if failedTry != nil {
+                        UnreadScreen {
+                            guard failedTry == tries else { return }
+                            tries += 1
+                        }
+                    }
+                }
+                .task(id: tries) {
+                    guard let launch = await launch() else {
+                        failedTry = tries
+                        return
+                    }
                     let session = await AppSession(
                         launch: launch,
                         today: now(),
@@ -187,10 +204,15 @@ struct WorkoutLauncher: View {
         }
     }
 
-    private func launch() async -> Store.Launch {
+    /// Nil when the read fails, so the app opens no workout beside one in progress it couldn't
+    /// read, and saves nothing over it.
+    private func launch() async -> Store.Launch? {
         guard let store else { return .newWorkout }
         do {
             #if DEBUG
+            if tries < LaunchOptions.failedLaunchReads {
+                throw LaunchOptions.FailedRead()
+            }
             if resetsStore {
                 try await LaunchOptions.resetStore(
                     store,
@@ -201,8 +223,8 @@ struct WorkoutLauncher: View {
             #endif
             return try await store.launch(weightUnit: WeightUnit(region: locale), now: now())
         } catch {
-            Logger.app.error("Opening a new workout: the saved one didn't load: \(error)")
-            return .newWorkout
+            Logger.app.error("Opening nothing: the launch read failed: \(error)")
+            return nil
         }
     }
 }
