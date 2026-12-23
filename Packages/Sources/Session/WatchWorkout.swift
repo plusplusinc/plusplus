@@ -4,8 +4,7 @@ import Observation
 import OSLog
 import WorkoutStore
 
-/// What the Watch plays on the wrist, named by what happened; the Watch app picks each one's
-/// feel.
+/// What the Watch plays on the wrist, named by what happened; the Watch app picks each feel.
 public enum WatchHaptic: Equatable, Sendable {
     case setLogged
     case restEnded
@@ -25,8 +24,7 @@ public final class WatchWorkout {
     public private(set) var isPhoneInReach = true
     /// The last workout's end, for the finished page, until Done.
     public private(set) var ended: LinkEnd?
-    /// The workout session's newest heart rate reading, shown while fresh
-    /// (`HeartRate.shown(at:)`).
+    /// The workout session's newest heart rate, shown while fresh (`HeartRate.shown(at:)`).
     public private(set) var heartRate: HeartRate?
 
     let mirror: WorkoutMirror
@@ -103,8 +101,10 @@ public final class WatchWorkout {
 
     /// The phone started a workout and brought the app up for it: begins the workout session
     /// that mirrors to the phone, and waits for the phone's first state (`awaitedStart`).
+    /// A Discard still held for the last workout goes: its end would end this one's session.
     public func start() async {
         ended = nil
+        linked = linked?.holdsDiscard == true ? nil : linked
         isAlone = false
         let start = UUID()
         awaitedStart = start
@@ -322,7 +322,7 @@ extension WatchWorkout {
             let before = live
             var linked = linked ?? LinkedWorkout()
             linked.take(state, for: message.session)
-            self.linked = linked.live == nil && !linked.isDiscarded ? nil : linked
+            self.linked = linked.live == nil && !linked.holdsDiscard ? nil : linked
             if live != nil { // No plan leaves none and Start waiting; a held Discard stays.
                 awaitedStart = nil
             }

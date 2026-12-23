@@ -101,6 +101,34 @@ extension WatchWorkoutTests {
         #expect(watch.linked == nil)
     }
 
+    @Test("A Discard the phone confirmed but did not carry out leaves the workout on the wrist")
+    func discardConfirmedNotDone() async throws {
+        let wire = Wire()
+        let watch = wire.watch()
+        let id = try await discardCrossedByState(wire, watch)
+        let (live, _) = WatchFixture.resting.live
+        var state = LinkState(rev: 3, watchSeq: 1, plan: live.workout, session: live.workoutSession)
+        try wire.phoneSends(.state(state), session: id)
+        #expect(try await wire.handledAll(session: id))
+        #expect(watch.linked == nil)
+        // As on main, the phone's next state brings it back.
+        state.rev = 4
+        try wire.phoneSends(.state(state), session: id)
+        #expect(await eventually { watch.live != nil })
+    }
+
+    @Test("The phone's next Start drops a Discard still held, whose end would end the new session")
+    func startDropsHeldDiscard() async throws {
+        let wire = Wire(sendsFail: true)
+        let watch = wire.watch()
+        _ = try await discardCrossedByState(wire, watch)
+        let start = Task { await watch.start() }
+        #expect(await eventually { watch.linked == nil })
+        try #require(await eventually { wire.timer.sleepers >= 1 })
+        wire.timer.advance(by: .seconds(WatchWorkout.startWait))
+        await start.value
+    }
+
     @Test("An end the phone sends again ends nothing more, nor brings the finished page back")
     func repeatedEnd() async throws {
         let wire = Wire()

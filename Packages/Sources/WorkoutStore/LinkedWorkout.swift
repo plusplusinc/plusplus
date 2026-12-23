@@ -18,6 +18,10 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
     public private(set) var ended: LinkEnd?
     /// Discarded on the wrist, before the phone heard.
     public private(set) var isDiscarded = false
+    /// Discarded on the wrist, and the phone has not confirmed it: kept until the phone's end.
+    public var holdsDiscard: Bool {
+        isDiscarded && pending.contains { $0.action.action == .discard }
+    }
 
     public init() { }
 
