@@ -30,6 +30,11 @@ public struct PlannedSet: Hashable, Sendable {
         return Self(row: row, round: round, side: last)
     }
 
+    /// The set as a whole, with no side: the key a left and right pair counts as one set by.
+    var wholeSet: Self {
+        Self(row: row, round: round, side: nil)
+    }
+
     /// The ways it can have been logged, each the sets that together do it: itself; a side, as
     /// the set logged with no side before its exercise was per side; a set with no side, as both
     /// its sides, logged before Per side was turned off. So turning Per side on or off
@@ -38,7 +43,7 @@ public struct PlannedSet: Hashable, Sendable {
         let other = if side == nil {
             Side.allCases.map { Self(row: row, round: round, side: $0) }
         } else {
-            [Self(row: row, round: round, side: nil)]
+            [wholeSet]
         }
         return [[self], other]
     }
@@ -51,6 +56,11 @@ public struct PlannedSet: Hashable, Sendable {
 }
 
 extension WorkoutSession {
+    /// How many sets it logged, as Log lists them: a row's set once, both its sides or one.
+    public var setsDone: Int {
+        Set(sets.map(\.planned.wholeSet)).count
+    }
+
     /// The sets logged that did `set` (`PlannedSet.loggedWays`): the one, or both sides of a set
     /// now planned with none, left first. Empty for a set not done.
     public func loggedSets(doing set: PlannedSet) -> [LoggedSet] {
