@@ -2,7 +2,7 @@
 name: reviewer
 description: A second opinion on a diff, a plan, or a decision, read-only. Give it what to review (a branch against origin/main with its worktree path, a plan's path, or the decision and its options) and what to judge it against. Use when you want a read not anchored on yours; /code-review and /simplify start their own reviewers, not this one.
 tools: Read, Grep, Glob, Bash, WebFetch, mcp__sosumi
-model: claude-fable-5-2
+model: fable
 effort: high
 ---
 
