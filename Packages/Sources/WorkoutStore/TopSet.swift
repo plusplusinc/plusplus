@@ -9,9 +9,8 @@ public struct TopSet: Equatable, Sendable {
         self.numbers = numbers
     }
 
-    /// The weight in kilograms; zero for none.
     private var kilograms: Double {
-        numbers.weight?.kilograms ?? 0
+        numbers.kilograms
     }
 
     static func isBelow(_ one: Self, _ other: Self) -> Bool {
@@ -44,6 +43,13 @@ public struct TopSet: Equatable, Sendable {
             ? .seconds(abs(amount))
             : .reps(abs(amount), withWeight: now.weight != nil)
         return amount > 0 ? .up(gain) : .down(gain)
+    }
+}
+
+extension SetNumbers {
+    /// The weight in kilograms; zero for none, so bodyweight to weighted is a gain.
+    var kilograms: Double {
+        weight?.kilograms ?? 0
     }
 }
 

@@ -4,7 +4,7 @@ import Foundation
 /// at a lower weight is up in reps alone. Equal or lower is not up, and nothing is up against no
 /// earlier set. No weight counts as zero, so bodyweight to weighted is up in weight, as a top set
 /// reads it (`TopSet`).
-public struct ValuesUp: OptionSet, Equatable, Sendable {
+public struct ValuesUp: OptionSet, Sendable {
     public let rawValue: Int
 
     public init(rawValue: Int) {
@@ -22,17 +22,11 @@ extension SetNumbers {
     public func valuesUp(from earlier: Self?) -> ValuesUp {
         guard let earlier else { return [] }
         var up: ValuesUp = []
-        let kilograms = (weight?.kilograms ?? 0) - (earlier.weight?.kilograms ?? 0)
-        if kilograms > Weight.sameMass {
+        if kilograms - earlier.kilograms > Weight.sameMass {
             up.insert(.weight)
         }
-        switch (target, earlier.target) {
-        case let (.reps(now), .reps(then)) where now > then:
-            up.insert(.reps)
-        case let (.time(now), .time(then)) where now > then:
-            up.insert(.time)
-        default:
-            break
+        if target.isTime == earlier.target.isTime, target.amount > earlier.target.amount {
+            up.insert(target.isTime ? .time : .reps)
         }
         return up
     }
@@ -54,9 +48,9 @@ extension LoggedExercise {
     /// exercise the time before, in the order of `rounds`; a round past `earlier`'s last has
     /// none up.
     public func valuesUp(from earlier: Self?) -> [[ValuesUp]] {
-        rounds.enumerated().map { place, round in
-            let rounds = earlier?.rounds ?? []
-            return round.valuesUp(from: place < rounds.count ? rounds[place] : nil)
+        let before = earlier?.rounds ?? []
+        return rounds.enumerated().map { place, round in
+            round.valuesUp(from: before.indices.contains(place) ? before[place] : nil)
         }
     }
 }

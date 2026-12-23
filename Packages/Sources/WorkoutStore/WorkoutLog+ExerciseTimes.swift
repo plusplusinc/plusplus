@@ -67,8 +67,9 @@ extension WorkoutLog {
         in workoutSession: WorkoutSession,
         list: ExerciseList,
     ) -> ExerciseTime? {
-        workoutSession.loggedExercises(in: list)
-            .first { $0.id == exerciseID }
-            .map { ExerciseTime(workoutSession, $0) }
+        // Its sets alone, so a lookup per exercise never regroups the rest of the workout.
+        var only = workoutSession
+        only.sets = workoutSession.sets.filter { $0.exerciseID == exerciseID }
+        return only.loggedExercises(in: list).first.map { ExerciseTime(workoutSession, $0) }
     }
 }
