@@ -268,4 +268,15 @@ struct WorkoutRestTests {
         #expect(live.rest() == nil)
         #expect(WorkoutPhase(resuming: live, at: Self.at(11)) == .running)
     }
+
+    @Test("A set's first side promises no rest; its last side does")
+    func noRestPromisedBetweenSides() throws {
+        var squat = try WorkoutExercise.builtIn("Bulgarian split squat") { $0.sets = 2 }
+        squat.setRest(60)
+        let live = TimedSetTests.begun(Workout(exercises: [squat]))
+        let left = PlannedSet(row: squat.id, round: 1, side: .left)
+        let right = PlannedSet(row: squat.id, round: 1, side: .right)
+        #expect(live.follower(of: left) == nil)
+        #expect(live.follower(of: right, after: [left]) == .rest(seconds: 60))
+    }
 }

@@ -244,4 +244,11 @@ struct WeekPlanTests {
         #expect(Week.upNext(morning, on: 26)?.workoutID == Week.pull)
         #expect(Week.upNext(morning, on: 26)?.isUp == false)
     }
+
+    @Test("A plan's Shuffle seed is given once, and kept through every later change")
+    func seedGivenOnce() {
+        var plan = Week.plan
+        plan.giveSeed(99)
+        #expect(plan.seed == Week.plan.seed)
+    }
 }

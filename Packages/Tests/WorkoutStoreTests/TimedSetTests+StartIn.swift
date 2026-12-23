@@ -152,4 +152,39 @@ extension TimedSetTests {
         countingIn.settleCount(on: live, from: SetCount(set: count.set, startClock: 99), at: up)
         #expect(countingIn == .running, "The edit put a count already running in its place")
     }
+
+    @Test("Reps turned to a time during the first Start in: the time still starts as it ends")
+    func editInFirstStartIn() throws {
+        let push = try WorkoutExercise.builtIn("Push-up") { $0.sets = 2 }
+        let workout = Workout(exercises: [push])
+        let made = LiveWorkout(workout: workout, workoutSession: WorkoutSession(
+            workoutID: workout.id,
+            workoutName: "Test",
+            startedAt: Self.at(0),
+        ))
+        let landed = try #require(made.handling(.startLanded, at: Self.at(0)))
+        var timed = workout
+        timed.exercises[0].plan.target = .time(seconds: 30)
+        let edited = try #require(landed.handling(.edited(timed), at: Self.at(3)))
+        #expect(edited.workoutSession.count?.startClock == 0)
+        let elapsed = edited.workoutSession.elapsed(at: Self.at(3 + Self.lead))
+        #expect(elapsed <= .seconds(1), "The time ran through Start in: \(elapsed)")
+    }
+
+    /// `timeStartsWithFirstSet`'s paused case lands at 10 s, where another check refuses it.
+    @Test("A landing under a second in, after a pause, leaves the start where it was")
+    func landingAfterPause() throws {
+        let workout = try Workout(exercises: [.builtIn("Push-up")])
+        let resumed = WorkoutSession(
+            workoutID: workout.id,
+            workoutName: "Test",
+            startedAt: Self.at(0),
+        )
+        .pausing(at: Self.at(0.3))
+        .resuming(at: Self.at(10))
+        let landed = LiveWorkout(workout: workout, workoutSession: resumed)
+            .landingStart(at: Self.at(10.2))
+        #expect(landed.startedAt == Self.at(0))
+        #expect(landed.pauses.allSatisfy { $0.start >= landed.startedAt })
+    }
 }
