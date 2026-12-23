@@ -98,7 +98,7 @@ public struct WorkoutRow: View {
         case up(String)
         /// A day to come, in gray: "Thursday", "Next Wednesday", "Wednesday, Dec 16".
         case coming(String)
-        /// In no routine's schedule, a step quieter.
+        /// In no routine's schedule, in the same gray.
         case notScheduled
         /// Finished today, in purple, as what's done is: "Done today".
         case doneToday
@@ -114,8 +114,7 @@ public struct WorkoutRow: View {
         var color: ColorToken {
             switch self {
             case .up: .accent
-            case .coming: .textSecondary
-            case .notScheduled: .textTertiary
+            case .coming, .notScheduled: .textSecondary
             case .doneToday: .done
             }
         }
