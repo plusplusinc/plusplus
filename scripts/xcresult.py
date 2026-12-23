@@ -45,28 +45,29 @@ LOCAL_RATIOS = {"PlusPlusUITests": 1.35}
 PER_UI_TEST = 50
 
 
+# The UI test target's files whose tests launch no app, so take milliseconds and earn no share of
+# the UI budget: WaitsTests.swift runs Waits.swift's loops over made-up reads.
+LAUNCHES_NOTHING = {"WaitsTests.swift"}
+
+
 def ui_test_count(folder=ROOT / "PlusPlusUITests"):
     """The UI tests, which a run's UI budget is counted from: the XCTest methods in the UI test
-    target's files that launch the app (`launch()` or a helper named for it, as Launch.swift's).
-    A file of tests that launch nothing, as WaitsTests.swift's over made-up reads, takes
-    milliseconds and earns no share.
+    target's sources, but for the files in LAUNCHES_NOTHING.
 
     >>> import tempfile
     >>> with tempfile.TemporaryDirectory() as d:
     ...     _ = (pathlib.Path(d) / "A.swift").write_text(
-    ...         "    func testOne() {\\n        app.launchSeeding([])\\n    }\\n"
-    ...         "    func testTwo() throws {}\\n    func helper() {}\\n")
-    ...     _ = (pathlib.Path(d) / "B.swift").write_text(
-    ...         "/// No app launches.\\n    func testLoop() {}\\n    func testLoopAgain() {}\\n")
+    ...         "    func testOne() {}\\n    func testTwo() throws {}\\n    func helper() {}\\n")
+    ...     _ = (pathlib.Path(d) / "WaitsTests.swift").write_text(
+    ...         "    func testLoop() {}\\n    func testLoopAgain() {}\\n")
     ...     ui_test_count(pathlib.Path(d))
     2
     """
-    count = 0
-    for path in folder.glob("*.swift"):
-        text = path.read_text()
-        if re.search(r"\blaunch\w*\(", text):
-            count += len(re.findall(r"^\s*func test\w*\(", text, re.M))
-    return count
+    return sum(
+        len(re.findall(r"^\s*func test\w*\(", p.read_text(), re.M))
+        for p in folder.glob("*.swift")
+        if p.name not in LAUNCHES_NOTHING
+    )
 
 
 # Per test target: (all its tests, any one of them or None, whether every test is listed).
