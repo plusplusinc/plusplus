@@ -205,16 +205,6 @@ extension Exercise {
             tags: .init(nil, [.abs, .obliques, .frontDelts], [.glutes, .quads]),
         ),
         Self(
-            id: "farmers-carry",
-            name: "Farmer\u{2019}s carry",
-            muscleGroups: [.core],
-            equipment: [.dumbbells],
-            plan: .init(sets: 3, target: .time(seconds: 30)),
-            load: .pair,
-            startsAt: StartingWeight(pounds: 25, kilograms: 12),
-            tags: .init(.carry, [.forearms, .upperBack], [.abs, .obliques]),
-        ),
-        Self(
             id: "walking-lunge",
             name: "Walking lunge",
             muscleGroups: [.legs],
