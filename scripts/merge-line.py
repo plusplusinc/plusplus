@@ -9,8 +9,8 @@ runs for nothing once that one merges. The PRs armed to merge (auto-merge on) ar
 from GitHub each time, so sessions share no file. The turn is the armed PR's whose auto-merge was
 turned on first (GitHub's `enabledAt`; the lower number on a tie), skipping an armed PR that can't
 merge (a draft, a conflict, a failed PR check). A PR waits unarmed while another holds the turn,
-so it can't merge past it. With nobody holding it, it arms, reads the line again, and keeps the
-turn only if it was first: two sessions starting at once both arm, both read the same two times,
+so it can't merge past it. With nobody holding it, it arms, waits five seconds, reads the line
+again, and keeps the turn only if it was first: two sessions starting at once both arm, both read the same two times,
 and the later one turns its auto-merge off and waits. Holding the turn, it updates its branch
 from main when behind and waits for GitHub to merge it. A docs-only PR, which starts no Xcode
 Cloud run, waits its turn too: merged past the one running, it sends that one back for another run.
@@ -40,6 +40,10 @@ import time
 from datetime import datetime, timezone
 
 POLL = float(os.environ.get("MERGE_LINE_POLL_SECONDS", "60"))  # a test sets it to 0
+# enabledAt has whole seconds, so two PRs armed in one second tie, and the tie goes to the lower
+# number, which may be the one armed second. Waiting this long after arming, before reading the
+# line again, lets every arming in that second show, so both sessions read the same tie.
+SETTLE = float(os.environ.get("MERGE_LINE_SETTLE_SECONDS", "5"))  # a test sets it to 0
 FIELDS = "number,headRefName,headRefOid,isCrossRepository,isDraft,mergeStateStatus,autoMergeRequest,statusCheckRollup"
 # Of the newest run only, so CANCELLED counts: a push cancels the run it replaces, and the newer
 # run is the newest.
@@ -257,6 +261,7 @@ def land(github, number, given, minutes):
                 check_head(github, mine, head, given)
             github.run("pr", "merge", str(number), "--auto", "--squash", "--match-head-commit", head)
             print(f"#{number} armed")
+            time.sleep(SETTLE)
         else:
             first = order[0]
             if first["number"] == number:

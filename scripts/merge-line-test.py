@@ -119,16 +119,19 @@ def locked(change):
 
 def run(s):
     code, out = answer(s)
-    # The first `barrier` lists all answer before any of them returns, as two sessions starting
-    # at once both read the line before either arms.
-    join = args[:2] == ["pr", "list"] and "--head" not in args and s["arrived"] < s["barrier"]
+    # The first `barrier` reads of the line all answer before any of them returns, and so do the
+    # first `barrier` armings: two sessions starting at once both read the line before either
+    # arms, and both arm within the second merge-line.py's settle covers.
+    kind = ("list" if args[:2] == ["pr", "list"] and "--head" not in args else
+            "arm" if args[:2] == ["pr", "merge"] and "--auto" in args else None)
+    join = kind is not None and s["arrived"][kind] < s["barrier"]
     if join:
-        s["arrived"] += 1
-    return code, out, join
+        s["arrived"][kind] += 1
+    return code, out, kind if join else None
 
-code, out, join = locked(run)
+code, out, kind = locked(run)
 deadline = time.monotonic() + 20
-while join and locked(lambda s: s["arrived"] < s["barrier"]) and time.monotonic() < deadline:
+while kind and locked(lambda s: s["arrived"][kind] < s["barrier"]) and time.monotonic() < deadline:
     time.sleep(0.01)
 print(out, file=sys.stderr if code else sys.stdout)
 sys.exit(code)
@@ -144,7 +147,7 @@ class Line(unittest.TestCase):
         (self.root / "bin" / "gh").chmod(0o755)
         self.state = self.root / "state.json"
         self.env = {**os.environ, **GIT_ENV, "PATH": f"{self.root / 'bin'}:{os.environ['PATH']}",
-                    "FAKE_GH_STATE": str(self.state), "MERGE_LINE_POLL_SECONDS": "0"}
+                    "FAKE_GH_STATE": str(self.state), "MERGE_LINE_POLL_SECONDS": "0", "MERGE_LINE_SETTLE_SECONDS": "0"}
         self.origin = self.root / "origin.git"
         self.checkout = self.root / "checkout"
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.origin)], check=True)
@@ -170,7 +173,7 @@ class Line(unittest.TestCase):
 
     def write_state(self, **fields):
         self.state.write_text(json.dumps({"tick": 0, "main": 1, "prs": self.prs, "log": [], "calls": [],
-                                          "barrier": 0, "arrived": 0, **fields}))
+                                          "barrier": 0, "arrived": {"list": 0, "arm": 0}, **fields}))
 
     def read_state(self):
         return json.loads(self.state.read_text())
@@ -211,8 +214,8 @@ class Line(unittest.TestCase):
     def test_a_pr_whose_check_fails_leaves_the_line_and_the_next_one_lands(self):
         one, two = self.add_pr(1, fails=True), self.add_pr(2)
         self.write_state(barrier=2, coarse=True)
-        (failed, out, _), (merged, _, _) = self.wait(self.land(one), self.land(two))
-        self.assertEqual((failed, merged), (2, 0))
+        (failed, out, _), (merged, out2, err2) = self.wait(self.land(one), self.land(two))
+        self.assertEqual((failed, merged), (2, 0), out2 + err2 + str(self.read_state()["log"]))
         self.assertIn("left: #1 left the line, auto-merge off: its PR check ended failure (https://ci.example/1)", out)
         state = self.read_state()
         self.assertEqual((state["prs"]["1"]["state"], state["prs"]["1"]["armed"]), ("OPEN", None))
