@@ -47,8 +47,8 @@ struct WorkoutScreen: View {
     @State var endFollow: EndFollow?
     /// Whether the list is being scrolled by hand, which the in-step scroll leaves alone.
     @State var isScrollingByHand = false
-    /// Whether the title's field has focus. Any touch outside the title ends the edit.
-    @State var isEditingTitle = false
+    /// The title's edit. Any touch outside the title ends it.
+    @State var titleEdit = TitleEdit()
     /// Where the touch down last came, which tells a tap on the list what to do, and the
     /// keyboard a picker waits on (`tappedList(at:)`).
     @State var titleTap = TapPastTitle()
@@ -223,7 +223,7 @@ struct WorkoutScreen: View {
                 VStack(alignment: .leading, spacing: Spacing.md) {
                     EditableTitle(
                         text: Binding { workout.name } set: { workout.name = $0 },
-                        isEditing: $isEditingTitle,
+                        edit: $titleEdit,
                         placeholder: WorkoutNamer.unnamed,
                         suggestion: generatedName,
                         accessibilityLabel: "Workout name",
