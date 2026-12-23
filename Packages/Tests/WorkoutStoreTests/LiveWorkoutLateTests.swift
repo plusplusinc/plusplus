@@ -143,16 +143,31 @@ struct LiveWorkoutLateTests {
     @Test("A wrist set whose row the phone's plan no longer holds still joins")
     func setOfRowGoneJoins() {
         let finished = Self.finished()
-        let late = Self.wrist([Tap(action: .log(Self.set(2)), at: 300)])
-        // The row taken out of the workout after its Finish, before the wrist's set came in.
-        let edited = LiveWorkout(
-            workout: Workout(id: Self.workout.id),
-            workoutSession: finished
-                .workoutSession,
+        // Logged on the wrist, whose copy still holds the row, as it sends it.
+        var linked = LinkedWorkout()
+        linked.take(
+            LinkState(
+                rev: 1,
+                watchSeq: 0,
+                plan: Self.workout,
+                session: finished.workoutSession.reopening(),
+            ),
+            for: finished.workoutSession.id,
         )
-        withKnownIssue("Dropped, yet the phone confirms it: the wire names no exercise") {
-            #expect(edited.joining(late).sets.count == 2)
-        }
+        linked.act(.log(Self.set(2)), at: Self.at(300))
+        // The row taken out of the workout after its Finish, before the wrist's set came in.
+        var edited = LiveWorkout(
+            workout: Workout(id: Self.workout.id),
+            workoutSession: finished.workoutSession,
+        )
+        let joined = edited.joining(linked.pending)
+        #expect(joined.sets.map(\.planned) == [Self.set(1), Self.set(2)])
+        #expect(joined.sets.last?.exerciseID == Self.row.exercise.id)
+        #expect(joined.sets.last?.exerciseName == Self.row.exercise.name)
+        #expect(joined.sets.last?.loggedAt == Self.at(300))
+        // Heard again, as a resend is: nothing more.
+        edited.workoutSession = joined
+        #expect(edited.joining(linked.pending) == joined)
     }
 
     @Test("A wrist Finish or Discard heard after the phone's Finish changes nothing")

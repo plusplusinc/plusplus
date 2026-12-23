@@ -11,12 +11,32 @@ extension LiveWorkout {
         return since != workoutSession.pausedAt
     }
 
+    /// The set `action`, from the other device, logged in a row the workout here no longer
+    /// holds, as that device logged it; nil for a row still here, or from a Watch build before
+    /// `WireAction.logged`, whose set names no exercise to keep it under.
+    func loggedInRowGone(_ action: LinkAction) -> LoggedSet? {
+        guard case let .log(set, _) = action.action.action,
+              !workout.exercises.contains(where: { $0.id == set.row })
+        else { return nil }
+        return action.action.logged?.logged
+    }
+
+    /// Whether `action`, from the other device, holds more than its `WorkoutAction` says, so
+    /// only `applying(_:)` below applies it: a Continue for that device's own pause, or a set
+    /// logged in a row gone here.
+    public func isAppliedWhole(_ action: LinkAction) -> Bool {
+        isOwnPause(action) || loggedInRowGone(action) != nil
+    }
+
     /// The workout session with the other device's `action` applied at its own time; nil once
     /// discarded.
     public func applying(_ action: LinkAction) -> WorkoutSession? {
         guard let wanted = action.action.action else { return workoutSession }
         if isOwnPause(action) {
             return workoutSession.resuming(at: action.at, since: action.action.since)
+        }
+        if let logged = loggedInRowGone(action) {
+            return keepingLogged(logged)
         }
         return applying(wanted, at: action.at)
     }
@@ -45,6 +65,26 @@ extension LiveWorkout {
             }
         }
         return open.finishing(at: end)
+    }
+}
+
+extension LiveWorkout {
+    /// The workout session with `set`, logged on the other device in a row since removed here,
+    /// kept once, under its exercise's name, on this workout's clock. It goes in at its time, but
+    /// never after the last set of a row still here, whose rest it would end: with its own row
+    /// gone, nothing rests after it.
+    private func keepingLogged(_ set: LoggedSet) -> WorkoutSession {
+        guard workoutSession.isInProgress, workoutSession.loggedSets(doing: set.planned).isEmpty
+        else { return workoutSession }
+        var kept = workoutSession.startingClock(at: set.loggedAt)
+        var set = set
+        set.clockWhenLogged = kept.tick(before: set.loggedAt)
+        var index = kept.sets.lastIndex { $0.loggedAt <= set.loggedAt }.map { $0 + 1 } ?? 0
+        if let last = kept.sets.last, workout.exercises.contains(where: { $0.id == last.row }) {
+            index = min(index, kept.sets.count - 1)
+        }
+        kept.sets.insert(set, at: index)
+        return kept
     }
 }
 

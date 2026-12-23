@@ -89,6 +89,11 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
         if action == .resume {
             link.action.since = live?.workoutSession.pausedAt
         }
+        if case let .log(set, _) = wanted, let live, let after = live.applying(wanted, at: date),
+           after.sets.count > live.workoutSession.sets.count
+        {
+            link.action.logged = after.sets.last { $0.planned == set }.map(WireLogged.init)
+        }
         pending.append(link)
         nextSeq += 1
         if action == .discard {

@@ -314,6 +314,10 @@ public struct WireAction: Codable, Equatable, Sendable {
     /// A Continue's: when the pause it ends began, as the device that tapped it saw it, so the
     /// other keeps a pause it heard late as one (`WorkoutSession.resuming(at:since:)`).
     public internal(set) var since: Date?
+    /// A log's: the set as the wrist logged it, its exercise's id and name with it, for a phone
+    /// whose workout no longer holds its row (`LiveWorkout.loggedInRowGone(_:)`). A phone build
+    /// without the field ignores it, and drops such a set.
+    var logged: WireLogged?
 
     init(_ action: WorkoutAction) {
         switch action {
