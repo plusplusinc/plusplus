@@ -52,7 +52,7 @@ extension WorkoutPhase {
         case let .resting(rest):
             let step = live.hiding([rest.after]).step(logging: rest.after)
             guard live.rests(after: rest.after, leadingTo: step) else {
-                self = .atRest(on: live.countStage(at: now))
+                self = .atRest(in: live.landing(at: now))
                 return
             }
             var isBack = false
@@ -65,21 +65,17 @@ extension WorkoutPhase {
                 isWithinExercise: step == .nextSet,
                 beat: .settled,
             ))
-        case .countingIn:
-            self = .timing(.startIn)
-        case .doing(_, .some):
-            self = .timing(.counting)
-        case .doing(_, nil), .comingUp, .allLogged, .nothingToDo:
-            self = .running
+        case let situation:
+            self = .atRest(in: situation)
         }
     }
 
-    /// Within one exercise, the swap back is over: the next set is up, timed (`count`, begun as
-    /// the rest ended) or not.
+    /// Within one exercise, the swap back is over: the next set is up, in `situation`, its count
+    /// begun as the rest ended.
     @discardableResult
-    public mutating func settleReturn(on count: CountStage?) -> Bool {
+    public mutating func settleReturn(in situation: WorkoutSituation) -> Bool {
         guard case let .resting(rest) = self, rest.beat == .returning else { return false }
-        self = .atRest(on: count)
+        self = .atRest(in: situation)
         return true
     }
 
