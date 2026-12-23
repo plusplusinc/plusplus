@@ -13,7 +13,7 @@ enum BackupDocument {
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .custom { date, encoder in
             var container = encoder.singleValueContainer()
-            try container.encode(date.formatted(dateStyle))
+            try container.encode(text(of: date))
         }
         return try encoder.encode(document)
     }
@@ -21,12 +21,40 @@ enum BackupDocument {
     static func decoded<Document: Decodable>(_: Document.Type, from data: Data) throws -> Document {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { decoder in
-            try Date(decoder.singleValueContainer().decode(String.self), strategy: dateStyle)
+            try date(from: decoder.singleValueContainer().decode(String.self))
         }
         return try decoder.decode(Document.self, from: data)
     }
 
-    private static let dateStyle = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+    /// The date in UTC to the nearest millisecond, "2026-12-15T11:42:07.250Z". Rounded here,
+    /// not by a format style: a style's milliseconds, read back as a binary fraction, can format
+    /// one lower, so a restored row would hash otherwise than the record it came from. Rounded
+    /// to whole milliseconds, a date read back writes the same text again.
+    static func text(of date: Date) -> String {
+        let milliseconds = Int64((date.timeIntervalSince1970 * 1000).rounded())
+        // Floored, so a date before 1970 keeps a fraction from 0 to 999.
+        let seconds = milliseconds >= 0 ? milliseconds / 1000 : (milliseconds - 999) / 1000
+        let remainder = milliseconds - seconds * 1000
+        let whole = Date(timeIntervalSince1970: Double(seconds)).formatted(.iso8601)
+        return "\(whole.dropLast()).\(String(format: "%03lld", remainder))Z"
+    }
+
+    /// The date `text(of:)` wrote, or any ISO 8601 date with its zone.
+    static func date(from text: String) throws -> Date {
+        let parts = text.split(separator: ".", maxSplits: 1)
+        guard text.hasSuffix("Z"), parts.count == 2,
+              let fraction = Double("0.\(parts[1].dropLast())")
+        else {
+            return try Date(
+                text,
+                strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true),
+            )
+        }
+        let whole = try Date("\(parts[0])Z", strategy: .iso8601)
+        let milliseconds = Int64(whole.timeIntervalSince1970.rounded()) * 1000
+            + Int64((fraction * 1000).rounded())
+        return Date(timeIntervalSince1970: Double(milliseconds) / 1000)
+    }
 
     /// A workout: its name, its last edit, and its rows in order. Not `openedAt`, this phone's
     /// recency, which an open changes without an edit.
@@ -215,6 +243,20 @@ extension BackupDocument.Exercise {
             kind: stored.kind,
         )
     }
+
+    /// The row a restore inserts, under the record's key.
+    func stored(id: String) -> StoredExercise {
+        let stored = StoredExercise(id: id)
+        stored.name = name
+        stored.muscleGroups = muscleGroups
+        stored.equipment = equipment
+        stored.measure = measure
+        stored.isPerSide = isPerSide
+        stored.createdAt = createdAt
+        stored.note = note
+        stored.kind = kind
+        return stored
+    }
 }
 
 extension BackupDocument.Customization {
@@ -232,6 +274,20 @@ extension BackupDocument.Customization {
             kind: stored.kind,
         )
     }
+
+    func stored(exerciseID: String) -> StoredCustomization {
+        let stored = StoredCustomization(exerciseID: exerciseID)
+        stored.changed = changed
+        stored.name = name
+        stored.muscleGroups = muscleGroups
+        stored.equipment = equipment
+        stored.measure = measure
+        stored.isPerSide = isPerSide
+        stored.editedAt = editedAt
+        stored.note = note
+        stored.kind = kind
+        return stored
+    }
 }
 
 extension BackupDocument.Equipment {
@@ -242,6 +298,14 @@ extension BackupDocument.Equipment {
             createdAt: stored.createdAt,
             property: stored.property,
         )
+    }
+
+    func stored(id: String) -> StoredEquipment {
+        let stored = StoredEquipment(id: id)
+        stored.name = name
+        stored.createdAt = createdAt
+        stored.property = property
+        return stored
     }
 }
 
@@ -257,5 +321,17 @@ extension BackupDocument.WeekPlan {
             shuffleRound: stored.shuffleRound,
             shuffleRoundStart: stored.shuffleRoundStart,
         )
+    }
+
+    func stored(id: UUID) -> StoredWeekPlan {
+        let stored = StoredWeekPlan(id: id)
+        stored.trainingDays = trainingDays
+        stored.workoutOrder = workoutOrder
+        stored.editedAt = editedAt
+        stored.ordering = ordering
+        stored.shuffleSeed = shuffleSeed
+        stored.shuffleRound = shuffleRound
+        stored.shuffleRoundStart = shuffleRoundStart
+        return stored
     }
 }

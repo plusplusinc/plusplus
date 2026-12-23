@@ -136,14 +136,24 @@ extension Store {
     /// Every account this phone holds a receipt for: none on a phone never backed up.
     public func backupOwners() throws -> Set<String> {
         try Set(modelContext.fetch(FetchDescriptor<StoredBackupReceipt>()).map(\.owner))
+            .subtracting([Self.noOwner])
     }
 
-    /// Removes the receipts of `owner`, as once its account is deleted; the rows stay.
+    /// The owner of a restored session's receipt kept after its account is gone: no account.
+    static let noOwner = ""
+
+    /// Forgets the backup of `owner`, as once its account is deleted; the rows stay. A restored
+    /// session's receipt is kept under no account, so Apple Health still isn't sent it.
     public func forgetBackup(of owner: String) throws {
         let receipts = try receipts(of: owner)
         try saveOrRollback {
             for receipt in receipts {
-                modelContext.delete(receipt)
+                if receipt.isRestored, receipt.kind == BackupRecord.Kind.workoutSession.rawValue {
+                    receipt.owner = Self.noOwner
+                    receipt.payloadHash = ""
+                } else {
+                    modelContext.delete(receipt)
+                }
             }
         }
     }

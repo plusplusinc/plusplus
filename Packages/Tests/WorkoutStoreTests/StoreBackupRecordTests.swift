@@ -218,8 +218,24 @@ struct StoreBackupRecordTests {
         #expect(try await fixture.relaunch().backupRecords() == first)
     }
 
-    @Test("A document's dates come back as stored, the earliest a row defaults to included")
+    @Test("""
+    A date reads back from its text writing the same text again, to the millisecond, the \
+    earliest a row defaults to included
+    """)
     func datesRoundTrip() throws {
+        let contract = "2026-12-15T11:42:07.250Z"
+        #expect(try Document.text(of: Document.date(from: contract)) == contract)
+        var generator = SystemRandomNumberGenerator()
+        for _ in 0 ..< 1000 {
+            let date = Date(timeIntervalSinceReferenceDate: .random(
+                in: 0 ... 1_000_000_000,
+                using: &generator,
+            ))
+            let text = Document.text(of: date)
+            let read = try Document.date(from: text)
+            #expect(Document.text(of: read) == text)
+            #expect(abs(read.timeIntervalSince(date)) <= 0.0005)
+        }
         for date in [Date.distantPast, BackupFixture.at(812_345_678.125)] {
             let piece = Document.Equipment(
                 id: "equipment:x",
