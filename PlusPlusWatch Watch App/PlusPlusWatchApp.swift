@@ -1,3 +1,4 @@
+import Health
 import Session
 import SwiftUI
 import WorkoutStore
@@ -14,6 +15,11 @@ struct PlusPlusWatchApp: App {
             WatchRoot(workout: delegate.workout)
                 .readsScreenCorners()
                 .preferredColorScheme(.dark)
+        }
+        // The phone's queued end wakes the app in the background: the wake ends once it is
+        // taken, as one left open spends the app's background time until watchOS ends it.
+        .backgroundTask(.watchConnectivity) {
+            await WatchQueue.live.drained()
         }
     }
 }

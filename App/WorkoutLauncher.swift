@@ -125,7 +125,7 @@ struct WorkoutLauncher: View {
                     // A timed set that ran out while the app was away is logged, before the
                     // screen opens on the workout.
                     session.catchUp()
-                    link = PhoneLink(session: session, mirror: .live)
+                    link = PhoneLink(session: session, mirror: .live, queue: .live)
                     activity = WorkoutActivityKeeper(session: session)
                     let weightUnit = WeightUnit(region: locale)
                     // On the Workouts list, after a finish, the list is read before the first
