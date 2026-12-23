@@ -6,6 +6,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 CONFIGURATION="${1:-Debug}"
-ensure_simulator
+# A build needs a simulator only by name, for its device and iOS, so it holds none.
+SIMULATOR_NAME="${SIMULATOR_NAME:-$(shared_simulators any)}"
 run_xcodebuild build build -configuration "$CONFIGURATION"
-echo "build ok ($CONFIGURATION, $SIMULATOR_NAME)"
+echo "build ok ($CONFIGURATION)"

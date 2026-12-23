@@ -5,7 +5,7 @@
 #                            # tests. Seconds.
 #   scripts/test.sh scripts  # the scripts' own tests alone, as "PR check" runs them
 #   scripts/test.sh sim      # the app scheme on the simulator: package, snapshot, and UI tests;
-#                            # in a worktree, on its own simulator after scripts/sim.sh reset
+#                            # on a shared simulator after scripts/sim.sh reset
 #   scripts/test.sh sim WorkoutStoreTests/WorkoutStoreContainerTests   # -only-testing filter
 #   scripts/test.sh sim PlusPlusUITests/LiveWorkoutUITests PlusPlusUITests/RowDragUITests  # several
 #
@@ -119,19 +119,21 @@ case "$MODE" in
             fi
         done
         # Whatever the last session left on the simulator (dark mode, a minimized keyboard) is
-        # what the UI tests would see. Only the checkout's own simulator is reset: the reset can
-        # reboot, and any other simulator is a person's. The reset creates it on first use.
-        if is_own_simulator; then
+        # what the UI tests would see. Only a shared simulator is reset, which borrows it: the reset
+        # can reboot, and any other simulator is a person's.
+        if is_shared_simulator; then
             "$ROOT/scripts/sim.sh" reset
+            held_simulator
             # A workout left running keeps its Live Activity through a reboot, and liveactivitiesd
             # launches the app for it, suspended, seconds after boot; XCUITest's first launch
             # then ends that process and can fail on it ("No such process"). Uninstalling ends
             # the process and its activities; the test run installs the app afresh.
             if bundle_id=$(app_bundle_id 2> /dev/null); then
-                xcrun simctl uninstall "$SIMULATOR_NAME" "$bundle_id"
+                xcrun simctl uninstall "$SIMULATOR_UDID" "$bundle_id"
             fi
         else
-            echo "not resetting \"$SIMULATOR_NAME\": only the checkout's own simulator is reset" >&2
+            held_simulator
+            echo "not resetting \"$SIMULATOR_NAME\": only a shared simulator is reset" >&2
         fi
         only=()
         for identifier in ${ONLY[@]+"${ONLY[@]}"}; do

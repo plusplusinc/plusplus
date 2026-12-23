@@ -9,15 +9,17 @@
 #   scripts/sim.sh reset                    # light, large, keyboard not minimized
 #   scripts/sim.sh relaunch                 # terminate and launch the installed build
 #   scripts/sim.sh log [minutes]            # the app's own log lines, plus errors and faults
-#   scripts/sim.sh erase                    # erase this checkout's own simulator and reset it;
+#   scripts/sim.sh udid                     # the held simulator's id, for axe and simctl; fails
+#                                           # once another checkout has it, so ask in each command
+#   scripts/sim.sh erase                    # erase the shared simulator held and reset it;
 #                                           # about 25 s, and scripts/run.sh reinstalls the app
 #   scripts/sim.sh motion <recording.mov>   # each move in a recording, frame by frame, and its
 #                                           # pauses; reads the file, touches no simulator
-#   scripts/sim.sh shutdown                 # shut down this checkout's own simulator and its
-#                                           # extras; run it when your task reports, passed or failed
-#   scripts/sim.sh list                     # booted worktree simulators: worktree, idle time
-#   scripts/sim.sh create <label> <device>  # an extra simulator of this checkout's, for another
-#                                           # device; prints its name, for PLUSPLUS_SIMULATOR
+#   scripts/sim.sh shutdown                 # shut down and give back every simulator this checkout
+#                                           # holds; run it when your task reports, passed or failed
+#   scripts/sim.sh list                     # who holds each shared simulator, and its last use
+#   scripts/sim.sh borrow <device type>     # the shared simulator of another device, such as a
+#                                           # narrow phone; prints its name, for PLUSPLUS_SIMULATOR
 #   scripts/sim.sh compare [run.sh args]    # scripts/run.sh on origin/main, then on this checkout's
 #                                           # commit; prints <name>.main.png's path, then <name>.png's
 #   scripts/sim.sh subagent-stop            # for a SubagentStop hook: a builder's, verifier's, or
@@ -31,12 +33,10 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 SHOTS="$ROOT/.build/screenshots"
 SUBSYSTEM="com.plusplusinc.plusplus"
-# `erase` erases only the checkout's own simulator, $OWN_SIMULATOR. Raw `simctl erase` and
-# `simctl delete` are denied to agents, since they take any device, or `all`, and a wrong argument
-# would wipe a person's simulators; this script is the permission boundary. Raw `simctl create`
-# is denied too, since a simulator an agent makes with it is one nothing deletes: on 2026-12-13 a
-# verifier left "Verify346 narrow" and "Verify346 air". `create` names an extra after the
-# checkout, "$OWN_SIMULATOR <label>", and scripts/tidy.sh deletes it with the checkout's own.
+# `erase` erases only a shared simulator this checkout holds. Raw `simctl erase` and `simctl delete`
+# are denied to agents, since they take any device, or `all`, and a wrong argument would wipe a
+# person's simulators; this script is the permission boundary. Raw `simctl create` is denied too,
+# since nothing deletes what an agent makes with it: `borrow` lends the one of each device type.
 
 # UIKit crossfades an appearance change and re-lays out for a content size change after
 # `simctl ui` has already returned, and nothing outside the process signals when that is done.
@@ -47,17 +47,17 @@ settle() {
 }
 
 ui() {
-    xcrun simctl ui "$SIMULATOR_NAME" "$@"
+    xcrun simctl ui "$SIMULATOR_UDID" "$@"
 }
 
 # Runs a command inside the simulator. Each invocation prints one spurious "getpwuid_r did not
 # find a match" line on stderr; drop only that, so a real failure (the device is shut down, say)
 # still explains itself.
 device() {
-    xcrun simctl spawn "$SIMULATOR_NAME" "$@" 2> >(grep -v getpwuid_r >&2)
+    xcrun simctl spawn "$SIMULATOR_UDID" "$@" 2> >(grep -v getpwuid_r >&2)
 }
 
-# The worktree's own simulator boots with keyboard minimization off (see common.sh); `reset`
+# A shared iPhone boots with keyboard minimization off (see common.sh); `reset`
 # reboots a booted one only when it finds it on: a hardware key event since (`axe type`, the
 # rename UI test's key presses) or a boot outside the scripts turns it on.
 reset_keyboard() {
@@ -73,7 +73,7 @@ screenshot() {
     local path="$SHOTS/$1.png"
     # simctl narrates the capture on stderr; keep it for the failure case only.
     local output
-    if ! output=$(xcrun simctl io "$SIMULATOR_NAME" screenshot --type=png -- "$path" 2>&1); then
+    if ! output=$(xcrun simctl io "$SIMULATOR_UDID" screenshot --type=png -- "$path" 2>&1); then
         echo "$output" >&2
         return 1
     fi
@@ -121,7 +121,7 @@ motion() {
             }'
 }
 
-# Captures main beside this checkout's commit on its own simulator: checks origin/main out here,
+# Captures main beside this checkout's commit on the same simulator: checks origin/main out here,
 # detached, runs main's scripts/run.sh, keeps its screenshot as <name>.main.png, then checks the
 # branch (or the detached commit) out again, on failure too, and runs run.sh there. No second
 # worktree or simulator, so nothing is left to remove, and a detached HEAD's unpushed commits
@@ -170,18 +170,17 @@ if isinstance(event, dict) and event.get("agent_type") in ("builder", "verifier"
 ') || return 0
     [ -n "$dir" ] && root=$(git -C "$dir" rev-parse --show-toplevel 2> /dev/null) || return 0
     [ -x "$root/scripts/sim.sh" ] || return 0
-    env -u PLUSPLUS_SIMULATOR "$root/scripts/sim.sh" shutdown || true
+    "$root/scripts/sim.sh" shutdown || true
 }
 
-# Every command but these uses the simulator, which counts as use for its idle time.
+# These work on the simulator as this checkout left it, so they need the one it holds.
 case "${1:-}" in
-    motion | shutdown | list | compare | subagent-stop | "") ;;
-    *) mark_simulator_used ;;
+    screenshot | shots | appearance | content-size | relaunch | log | udid) held_simulator ;;
 esac
 
 case "${1:-}" in
     shutdown)
-        shutdown_own_simulator
+        shared_simulators release
         ;;
     compare)
         shift
@@ -190,26 +189,20 @@ case "${1:-}" in
     subagent-stop)
         subagent_stop
         ;;
-    create)
-        if [ $# -ne 3 ] || ! is_own_simulator; then
-            echo 'usage: scripts/sim.sh create <label> <device type>, with PLUSPLUS_SIMULATOR unset; `xcrun simctl list devicetypes` names the types' >&2
+    borrow)
+        if [ $# -ne 2 ]; then
+            echo 'usage: scripts/sim.sh borrow <device type>; `xcrun simctl list devicetypes` names the types' >&2
             exit 64
         fi
-        name="$OWN_SIMULATOR $2"
-        existing=$(simulator_udid "$name")
-        # With no runtime named, simctl picks the newest one that runs the device.
-        [ -n "$existing" ] || xcrun simctl create "$name" "$3" > /dev/null
-        echo "$name"
+        SIMULATOR_NAME=
+        boot_simulator "$2"
+        echo "$SIMULATOR_NAME"
+        ;;
+    udid)
+        echo "$SIMULATOR_UDID"
         ;;
     list)
-        rows=$(booted_worktree_simulators)
-        [ -n "$rows" ] || { echo "no worktree simulators booted (limit $MAX_BOOTED_SIMS)"; exit 0; }
-        echo "booted worktree simulators (limit $MAX_BOOTED_SIMS):"
-        awk -F'\t' '{
-            m = int($3 / 60)
-            idle = m < 60 ? m "m" : int(m / 60) "h" m % 60 "m"
-            printf "  %-32s idle %-7s %s\n", $1, idle, ($4 == "-" ? "worktree gone" : $4)
-        }' <<< "$rows"
+        shared_simulators list
         ;;
     motion)
         [ -f "${2:-}" ] || { echo "usage: scripts/sim.sh motion <recording.mov>" >&2; exit 64; }
@@ -243,35 +236,31 @@ case "${1:-}" in
         ;;
     reset)
         reset_keyboard
-        ui appearance light
-        ui content_size large
+        simulator_defaults
         settle
         ;;
     erase)
-        if ! is_own_simulator; then
-            echo "erase acts only on the checkout's own simulator, not \"$SIMULATOR_NAME\"" >&2
+        if ! is_shared_simulator; then
+            echo "erase acts only on a shared simulator, not \"$SIMULATOR_NAME\"" >&2
             exit 1
         fi
-        ensure_simulator
-        read -r udid state < <(simulator_udid "$OWN_SIMULATOR")
-        if [ "$state" = Booted ]; then
-            xcrun simctl shutdown "$udid"
-        fi
-        xcrun simctl erase "$udid"
+        boot_simulator
+        xcrun simctl shutdown "$SIMULATOR_UDID"
+        xcrun simctl erase "$SIMULATOR_UDID"
         "${BASH_SOURCE[0]}" reset
         ;;
     relaunch)
         boot_simulator
         bundle_id=$(app_bundle_id)
-        xcrun simctl terminate "$SIMULATOR_NAME" "$bundle_id" 2> /dev/null || true
-        xcrun simctl launch "$SIMULATOR_NAME" "$bundle_id" > /dev/null
+        xcrun simctl terminate "$SIMULATOR_UDID" "$bundle_id" 2> /dev/null || true
+        xcrun simctl launch "$SIMULATOR_UDID" "$bundle_id" > /dev/null
         ;;
     log)
         device log show --last "${2:-5}m" --style compact \
             --predicate "process == \"$SCHEME\" AND (subsystem == \"$SUBSYSTEM\" OR messageType >= 16)"
         ;;
     *)
-        sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+        sed -n '2,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
         exit 64
         ;;
 esac

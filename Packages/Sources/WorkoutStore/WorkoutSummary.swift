@@ -82,7 +82,7 @@ extension Workout {
         var sets: [MuscleGroup: Int] = [:]
         for row in exercises {
             for group in row.exercise.mainGroups {
-                sets[group, default: 0] += max(row.plan.sets, 1)
+                sets[group, default: 0] += row.rounds.count
             }
         }
         let total = Double(sets.values.reduce(0, +))
