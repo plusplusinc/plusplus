@@ -50,6 +50,11 @@ public final class PhoneLink {
     private var pendingState: Task<Void, Never>?
     private var hello: Task<Void, Never>?
     private var listening: Task<Void, Never>?
+    /// The second way to the Watch, for the ends that answer what it queued with no session.
+    private let queue: WatchQueue
+    /// The workout sessions the Watch may hold: brought up for, running at launch, or sent
+    /// actions for. Only their ends go queued, so one on the phone alone wakes no Watch.
+    private var watchMayHold: Set<UUID> = []
 
     /// The least time between two states, so a burst of taps sends the newest only.
     static let stateSpacing = 0.15
@@ -57,15 +62,18 @@ public final class PhoneLink {
     public init(
         session: AppSession,
         mirror: WorkoutMirror,
+        queue: WatchQueue = .unavailable,
         defaults: UserDefaults = .standard,
         now: @escaping () -> Date = { .now },
     ) {
         self.session = session
         self.mirror = mirror
+        self.queue = queue
         self.defaults = defaults
         self.now = now
         rev = Int(now().timeIntervalSince1970 * 1000)
         running = session.workoutSession
+        watchMayHold = Set([running?.id].compactMap(\.self))
         session.onWorkoutChange.append { [weak self] write in self?.workoutChanged(write) }
         session.onLogRead.append { [weak self] in self?.answerAskedBeforeLog() }
         let events = mirror.events
@@ -74,6 +82,15 @@ public final class PhoneLink {
                 self?.handle(event)
             }
         }
+        // Opened only now, with the workout read: until then what the Watch queued waits with
+        // the system, as a launch locked or in the background can't apply it.
+        let received = queue.received
+        Task { [weak self] in
+            for await data in received {
+                self?.receive(data)
+            }
+        }
+        queue.open()
     }
 
     /// The app came back from the background: asks the Watch for what it holds, as what it
@@ -98,7 +115,7 @@ public final class PhoneLink {
             // The hello was for this workout: left running, its next round would find none
             // and send an end for another session, perhaps ahead of this one's.
             hello?.cancel()
-            if isConnected {
+            if isConnected || watchMayHold.contains(running.id) {
                 sendEnd(for: running.id, confirmsHeard: true)
             }
         }
@@ -107,9 +124,10 @@ public final class PhoneLink {
         if opened != current.id, current.sets.isEmpty {
             opened = current.id
             let mirror = mirror
-            Task {
+            Task { [weak self] in
                 do {
                     try await mirror.openWatchApp()
+                    self?.watchMayHold.insert(current.id)
                 } catch {
                     Logger.link.info("The Watch app did not open: \(error)")
                 }
@@ -196,6 +214,7 @@ public final class PhoneLink {
             sendsPlan = true
             sendStateSoon()
         case let .actions(actions):
+            watchMayHold.insert(running.id)
             let stored = applied(in: running.id)
             var highest = max(stored, heard[running.id] ?? 0)
             let (sorted, ended) = LinkAction.pairingPauses(in: actions.sorted { $0.seq < $1.seq })
@@ -364,14 +383,15 @@ extension PhoneLink {
             }
             let applied = max(stored, landed ? heard : 0)
             let end = LinkEnd(self?.endedSession(id) ?? ended, at: at, watchSeq: applied)
+            let message = LinkMessage(session: id, body: .ended(end))
+            if self?.isConnected == false, let data = try? message.encoded() {
+                // No mirrored session: queued too, once, as it may never come up for this one.
+                self?.queue.send(data)
+            }
             for _ in 0 ..< tries {
                 self?.send(.ended(end), session: id)
                 try? await Task.sleep(for: .seconds(1))
             }
         }
     }
-}
-
-extension Logger {
-    static let link = Logger(subsystem: "com.plusplusinc.plusplus", category: "link")
 }
