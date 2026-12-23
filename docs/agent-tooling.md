@@ -75,9 +75,9 @@ runs, nothing the hook accepts can fail later.
 A `SessionStart` hook runs `scripts/tidy.sh` in the background, logging
 to `.build/tidy.log`; from a worktree it runs the main checkout's copy. It removes worktrees and branches whose work has landed: their tip is
 in `main` or in a merged PR; an idle agent worktree, not its branch, goes once its lines reach `main`.
-Agents' worktrees with commits outlive the agent, and nothing else removes them; once one is idle a
+Agents' worktrees with commits outlive the agent, and nothing else removes them; after an idle
 day, unlocked and unused, tidy deletes the build folders in its `.build/`. It keeps one that
-a running process (a Claude session, a shell) has as its working directory, and says so. It also keeps the
+a running process (a Claude session, a shell) has as its working directory. It also keeps the
 simulator runtimes on the newest iOS, the one Xcode's SDK targets: it downloads that runtime when
 it is missing (the download runs on after the hook's two minutes, logging to
 `.build/runtime-download.log`) and, once it is installed, deletes the older ones and the

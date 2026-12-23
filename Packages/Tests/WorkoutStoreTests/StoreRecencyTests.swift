@@ -140,6 +140,14 @@ struct StoreRecencyTests {
         #expect([third, first].held(in: order).map(\.name) == ["A", "C"])
     }
 
+    @Test("An order that repeats an id keeps its first place, and lists each workout once")
+    func heldRepeatedID() {
+        let first = Self.workout("A")
+        let second = Self.workout("B")
+        let order = [first.id, second.id, first.id]
+        #expect([second, first].held(in: order).map(\.name) == ["A", "B"])
+    }
+
     @Test("A workout the order hasn't seen goes first, in its place among the new")
     func heldNewFirst() {
         let old = Self.workout("Old")

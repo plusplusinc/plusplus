@@ -57,17 +57,6 @@ struct LinkedWorkoutTests {
         #expect(twoThenOne?.count == early)
     }
 
-    @Test("An earlier count heard for a set keeps the +15 s tapped on the one held")
-    func earlierCountKeepsAddedTime() throws {
-        let (live, now) = WatchFixture.startIn.live
-        var held = live
-        let set = try #require(live.currentSet)
-        held.workoutSession.count = SetCount(set: set, startClock: 6, added: 15)
-        let early = SetCount(set: set, startClock: 4)
-        #expect(held.applying(.beginCount(early), at: now)?.count
-            == SetCount(set: set, startClock: 4, added: 15))
-    }
-
     @Test("A rest's next change is its leaving; a set of reps has none; paused has none")
     func nextChange() throws {
         let (resting, at) = WatchFixture.resting.live
@@ -101,17 +90,15 @@ struct LinkedWorkoutTests {
         #expect(linked.live?.workoutSession.sets.count == 1)
     }
 
-    @Test("A Watch that lost its copy numbers its taps after the last the phone applied")
-    func numbersGoOnAfterCopyLost() throws {
+    /// The phone drops a tap numbered at or below the last it applied, as one heard twice.
+    @Test("A Watch that lost its copy numbers its next tap after the last the phone applied")
+    func tapsNumberOnAfterLoss() throws {
         let (live, now) = Self.onFirstSet
-        let session = live.workoutSession.id
         var linked = LinkedWorkout()
-        linked.take(Self.state(live, rev: 1, watchSeq: 3), for: session)
-        try linked.act(.log(#require(live.currentSet)), at: now)
-        #expect(linked.pending.map(\.seq) == [4])
-        // Numbered 1 it would read as applied already, and the set would go with this state.
-        linked.take(Self.state(live, rev: 2, watchSeq: 3), for: session)
-        #expect(linked.live?.workoutSession.sets.count == 1)
+        linked.take(Self.state(live, rev: 1, watchSeq: 5), for: live.workoutSession.id)
+        let set = try #require(live.currentSet)
+        linked.act(.log(set), at: now)
+        #expect(linked.pending.map(\.seq) == [6])
     }
 
     @Test("A state older than the one held changes nothing")

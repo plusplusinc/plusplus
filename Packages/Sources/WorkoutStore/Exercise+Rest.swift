@@ -50,7 +50,7 @@ enum RestKind: Int, Sendable {
         switch tags.movement {
         case .squat, .hinge, .lunge: self = .lowerCompound
         case .push, .pull: self = .upperCompound
-        default: self = .singleJoint
+        case .carry, .rotation, .hold, nil: self = .singleJoint
         }
     }
 

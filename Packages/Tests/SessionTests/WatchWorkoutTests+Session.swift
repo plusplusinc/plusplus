@@ -22,6 +22,19 @@ extension WatchWorkoutTests {
         #expect(ends.withLock { $0 } == 1)
     }
 
+    @Test("A Continue the workout session skipped while it paused is asked for again")
+    func skippedContinueAskedAgain() async throws {
+        let fake = FakeSession(holdsReports: true, skipsWhileChanging: true)
+        let watch = try Self.linkedWatch(fake)
+        watch.tap(.pause)
+        watch.tap(.resume)
+        #expect(await eventually { fake.calls.withLock { $0 } == ["pause", "resume"] })
+        #expect(fake.isPaused.withLock { $0 }, "the session took the Continue")
+        fake.release()
+        #expect(await eventually { !fake.isPaused.withLock { $0 } })
+        #expect(watch.live?.workoutSession.isPaused == false)
+    }
+
     @Test("A phone state that arrives after its workout's end does not bring the workout back")
     func lateStateAfterEnd() async throws {
         let wire = Wire()
@@ -56,6 +69,77 @@ extension WatchWorkoutTests {
         try wire.phoneSends(.state(earlier), session: id)
         #expect(try await wire.handledAll(session: id))
         #expect(watch.linked?.pending.map(\.action.action) == [.finish])
+    }
+
+    /// A Discard on the wrist, then a phone state sent before the phone heard it.
+    private func discardCrossedByState(_ wire: Wire, _ watch: WatchWorkout) async throws -> UUID {
+        let (live, _) = WatchFixture.resting.live
+        let id = live.workoutSession.id
+        let state = LinkState(rev: 1, watchSeq: 0, plan: live.workout, session: live.workoutSession)
+        try wire.phoneSends(.state(state), session: id)
+        #expect(await eventually { watch.live != nil })
+        watch.tap(.discard)
+        var earlier = state
+        earlier.rev = 2
+        try wire.phoneSends(.state(earlier), session: id)
+        #expect(try await wire.handledAll(session: id))
+        return id
+    }
+
+    @Test("A Discard the phone has not heard is held through a phone state sent before it")
+    func discardHeldThroughEarlierState() async throws {
+        let wire = Wire(sendsFail: true)
+        let watch = wire.watch()
+        let id = try await discardCrossedByState(wire, watch)
+        #expect(watch.live == nil)
+        let held = try #require(watch.linked?.pending)
+        #expect(held.map(\.action.action) == [.discard])
+        // Still sent again until the phone's end comes.
+        let before = wire.sent(.actions(held), session: id)
+        try #require(await eventually { wire.timer.sleepers == 1 })
+        wire.timer.advance(by: .seconds(WatchWorkout.resendInterval))
+        #expect(await eventually { wire.sent(.actions(held), session: id) == before + 1 })
+    }
+
+    @Test("The phone's end after a state that crossed a Discard ends the workout session, once")
+    func endAfterDiscardCrossedByState() async throws {
+        let wire = Wire()
+        let watch = wire.watch()
+        let id = try await discardCrossedByState(wire, watch)
+        for _ in 1 ... 3 {
+            try wire.phoneSends(.ended(LinkEnd(nil, at: .now)), session: id)
+        }
+        #expect(try await wire.handledAll(session: id))
+        #expect(wire.ends.withLock { $0 } == 1)
+        #expect(watch.linked == nil)
+    }
+
+    @Test("A Discard the phone confirmed but did not carry out leaves the workout on the wrist")
+    func discardConfirmedNotDone() async throws {
+        let wire = Wire()
+        let watch = wire.watch()
+        let id = try await discardCrossedByState(wire, watch)
+        let (live, _) = WatchFixture.resting.live
+        var state = LinkState(rev: 3, watchSeq: 1, plan: live.workout, session: live.workoutSession)
+        try wire.phoneSends(.state(state), session: id)
+        #expect(try await wire.handledAll(session: id))
+        #expect(watch.linked == nil)
+        // As on main, the phone's next state brings it back.
+        state.rev = 4
+        try wire.phoneSends(.state(state), session: id)
+        #expect(await eventually { watch.live != nil })
+    }
+
+    @Test("The phone's next Start drops a Discard still held, whose end would end the new session")
+    func startDropsHeldDiscard() async throws {
+        let wire = Wire(sendsFail: true)
+        let watch = wire.watch()
+        _ = try await discardCrossedByState(wire, watch)
+        let start = Task { await watch.start() }
+        #expect(await eventually { watch.linked == nil })
+        try #require(await eventually { wire.timer.sleepers >= 1 })
+        wire.timer.advance(by: .seconds(WatchWorkout.startWait))
+        await start.value
     }
 
     @Test("An end the phone sends again ends nothing more, nor brings the finished page back")
@@ -98,6 +182,23 @@ extension WatchWorkoutTests {
         // The second's own wait still gives up on a phone that never answers.
         wire.timer.advance(by: .seconds(WatchWorkout.startWait))
         await second.value
+        #expect(wire.ends.withLock { $0 } == 2)
+    }
+
+    @Test("Two Starts the phone runs no workout for each end on its no-workout end")
+    func noWorkoutEndsEachStart() async throws {
+        let wire = Wire()
+        let watch = wire.watch()
+        let none = LinkMessage.Body.ended(LinkEnd(nil, at: .now))
+        for start in 1 ... 2 {
+            _ = Task { await watch.start() }
+            try #require(await eventually { wire.timer.sleepers == start })
+            try wire.phoneSends(none, session: LinkMessage.noWorkout)
+            #expect(await eventually { wire.ends.withLock { $0 } == start }, "Start \(start)")
+        }
+        // Its later copies, with no Start waiting, end nothing more.
+        try wire.phoneSends(none, session: LinkMessage.noWorkout)
+        #expect(try await wire.handledAll(session: LinkMessage.noWorkout))
         #expect(wire.ends.withLock { $0 } == 2)
     }
 

@@ -128,7 +128,7 @@ extension WorkoutScreen {
             landings += 1
             // At once, under the plop: the dot waiting at the rest is the plop's size and green.
             withTransaction(\.disablesAnimations, true) {
-                phase.landRest()
+                _ = phase.landRest()
             }
             try await beat(until: start + .seconds(SetMotion.move(way)))
             phase.settleRest()
@@ -150,7 +150,7 @@ extension WorkoutScreen {
                 endRest()
             }
         }
-        withAnimation(SetMotion.restSwap) { phase.show() }
+        withAnimation(SetMotion.restSwap) { _ = phase.show() }
         sequence.run {
             try await beat(until: ContinuousClock.now + .seconds(SetMotion.roll))
             phase.settleRest()
@@ -195,11 +195,11 @@ extension WorkoutScreen {
                     phase.settleReturn(in: arrive())
                 }
             }
-            withAnimation(SetMotion.restSwap) { phase.endRest() }
+            withAnimation(SetMotion.restSwap) { _ = phase.endRest() }
             return sequence.run {
                 try await beat(until: ContinuousClock.now + .seconds(SetMotion.roll))
                 withTransaction(\.disablesAnimations, true) {
-                    phase.settleReturn(in: arrive())
+                    _ = phase.settleReturn(in: arrive())
                 }
             }
         }
@@ -221,7 +221,7 @@ extension WorkoutScreen {
         }
         // The next exercise opens as the dot leaves the word; the list scrolls it under the bar
         // once the dot has landed: from the tap, the dot rose under the bar and came back down.
-        withAnimation(SetMotion.aroundRest(.down)) { phase.endRest() }
+        withAnimation(SetMotion.aroundRest(.down)) { _ = phase.endRest() }
         withAnimation(SetMotion.moving(.down)) { growthLift = 0 }
         railPulse = RailPulse(
             from: .rest(in: restRow(of: rest, in: workoutSession) ?? rest.set.row),

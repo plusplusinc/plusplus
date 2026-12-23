@@ -499,11 +499,130 @@ class Uninstall(unittest.TestCase):
         self.assertNotIn("bootout", (self.root / "log").read_text())
         self.assertEqual(out, "The launchd agent test.nightly is gone; the scheduled task in the Claude app runs the night.\n")
 
-    def test_its_usage_names_uninstall_catch_up_and_show_only(self):
+    def test_its_usage_names_its_commands_only(self):
         out = subprocess.run(["bash", str(SCRIPTS / "nightly-retro.sh")], capture_output=True, text=True)
         self.assertEqual(out.returncode, 64)
         commands = re.findall(r"nightly-retro\.sh (\S+)", out.stderr)
-        self.assertEqual(commands, ["catch-up", "show", "uninstall"])
+        self.assertEqual(commands, ["catch-up", "release", "show", "uninstall"])
+
+
+class ReleaseBuild(unittest.TestCase):
+    """scripts/nightly-retro.sh release in a scratch main checkout, its build a stand-in that fails
+    while the checkout holds a file named BROKEN, printing a compiler error as scripts/build.sh does."""
+
+    ERROR = "App/SetPage.swift:356:23: error: cannot find 'WatchFixture' in scope"
+
+    def setUp(self):
+        self.root = Path(os.path.realpath(tempfile.mkdtemp()))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.night = self.root / "night"
+        self.night.mkdir()
+        origin = self.root / "origin"
+        (origin / "scripts").mkdir(parents=True)
+        (origin / ".github").mkdir()
+        for name in ("nightly-retro.sh", "pr-check.sh"):
+            shutil.copy(SCRIPTS / name, origin / "scripts" / name)
+        shutil.copy(SCRIPTS.parent / ".github/no-code-paths", origin / ".github/no-code-paths")
+        build = origin / "scripts/fake-build.sh"
+        build.write_text(f'#!/bin/bash\necho "$1" >> .build-calls\n[ -e BROKEN ] && {{ echo "{self.ERROR}"; '
+                         'echo "build FAILED"; exit 65; }\necho "build ok ($1)"\n')
+        build.chmod(0o755)
+        (origin / "App").mkdir()
+        (origin / "App/SetPage.swift").write_text("base\n")
+        (origin / ".gitignore").write_text(".build/\n.build-calls\n")
+        self.git("init", "-q", "-b", "main", cwd=origin)
+        self.git("add", "-A", cwd=origin)
+        self.git("commit", "-q", "-m", "base", cwd=origin)
+        self.main = self.root / "main"
+        self.git("clone", "-q", str(origin), str(self.main), cwd=self.root)
+        self.env = {**os.environ, "NIGHTLY_RETRO_BUILD": "scripts/fake-build.sh"}
+
+    def git(self, *args, cwd):
+        return subprocess.run(["git", "-c", "user.email=t@example.com", "-c", "user.name=t", *args], cwd=cwd,
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    def commit(self, path, text):
+        (self.main / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.main / path).write_text(text)
+        self.git("add", "-A", cwd=self.main)
+        self.git("commit", "-q", "-m", f"changes {path}", cwd=self.main)
+
+    def release(self):
+        out = subprocess.run(["bash", str(self.main / "scripts/nightly-retro.sh"), "release", str(self.night)],
+                             capture_output=True, text=True, env=self.env)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return out.stdout
+
+    def builds(self):
+        calls = self.main / ".build-calls"
+        return calls.read_text().split() if calls.exists() else []
+
+    def test_a_first_night_builds_release_and_says_nothing(self):
+        self.assertIn("Release builds at", self.release())
+        self.assertEqual(self.builds(), ["Release"])
+        self.assertEqual(nightly.release_note(self.night), [])
+
+    def test_a_break_tops_the_digest_with_its_file_and_error(self):
+        self.commit("BROKEN", "x\n")
+        self.release()
+        note = nightly.release_note(self.night)
+        self.assertEqual(len(note), 1)
+        self.assertIn("Release doesn't build", note[0])
+        self.assertIn(self.ERROR, note[0])
+
+    def test_no_app_change_since_a_good_build_builds_nothing(self):
+        self.release()
+        self.commit("docs/notes.md", "x\n")
+        self.assertIn("no app change", self.release())
+        self.assertEqual(self.builds(), ["Release"])
+
+    def test_a_break_is_built_again_each_night_until_it_builds(self):
+        self.release()
+        self.commit("BROKEN", "x\n")
+        self.release()
+        self.release()
+        self.assertEqual(self.builds(), ["Release"] * 3)
+        (self.main / "BROKEN").unlink()
+        self.git("commit", "-q", "-am", "fixes it", cwd=self.main)
+        self.release()
+        self.assertEqual(nightly.release_note(self.night), [])
+
+    def test_a_build_that_cant_run_is_unchecked_not_broken(self):
+        self.commit("BROKEN", "x\n")
+        self.ERROR = "no installed iOS runtime runs it"
+        (self.main / "scripts/fake-build.sh").write_text(f'#!/bin/bash\necho "{self.ERROR}"; exit 1\n')
+        self.git("commit", "-q", "-am", "a build that can't run", cwd=self.main)
+        self.release()
+        self.assertEqual(nightly.release_note(self.night),
+                         [f"Not checked: Release, since its build couldn't run: {self.ERROR}"])
+
+    def test_a_build_stopped_midway_leaves_it_unchecked(self):
+        (self.main / "scripts/fake-build.sh").write_text(f'#!/bin/bash\ncp "{self.night}/release-build.txt" '
+                                                         'seen.txt\n')
+        self.git("commit", "-q", "-am", "a build that looks", cwd=self.main)
+        self.release()
+        self.assertIn("stopped before it ended", (self.main / "seen.txt").read_text())
+        self.assertEqual(nightly.release_note(self.night), [])
+
+    def test_app_files_of_the_checkouts_own_build_nothing_and_say_so(self):
+        (self.main / "App/Extra.swift").write_text("x\n")
+        self.release()
+        self.assertEqual(self.builds(), [])
+        self.assertIn("App/Extra.swift", nightly.release_note(self.night)[0])
+
+    def test_an_app_file_moved_to_docs_builds_again(self):
+        self.release()
+        (self.main / "docs").mkdir()
+        self.git("mv", "App/SetPage.swift", "docs/SetPage.swift", cwd=self.main)
+        self.git("commit", "-q", "-m", "moves it", cwd=self.main)
+        self.release()
+        self.assertEqual(self.builds(), ["Release", "Release"])
+
+    def test_an_app_change_builds_again(self):
+        self.release()
+        self.commit("App/SetPage.swift", "changed\n")
+        self.release()
+        self.assertEqual(self.builds(), ["Release", "Release"])
 
 
 class CatchUp(unittest.TestCase):
