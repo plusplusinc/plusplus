@@ -263,7 +263,8 @@ class Shared(unittest.TestCase):
         self.claim(self.a)
         self.devices([*self.devices().values(), self.old("PlusPlus topic"), self.old("PlusPlus topic narrow"),
                       self.old("PlusPlus running", "Booted"), self.old("PlusPlus recent", hours=0.5),
-                      self.old("iPhone 17"), self.old(WATCH)])
+                      self.old("iPhone 17"), self.old(WATCH),
+                      {**self.old("PlusPlus vanished"), "dataPath": str(self.tmp / "gone" / "data")}])
         self.log()
         names = ["PlusPlus topic", "PlusPlus topic narrow"]
         said = "".join(f'tidy: delete simulator "{name}"\n' for name in names)

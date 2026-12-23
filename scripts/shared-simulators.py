@@ -177,7 +177,10 @@ class Claims:
 
 def claim(claims, wanted=IPHONE):
     kind = kind_of(wanted)
-    names = [wanted] if wanted.startswith(PREFIX) else [f"{PREFIX}{n}" for n in range(1, IPHONES + 1)] if kind == IPHONE else [PREFIX + kind]
+    if wanted == IPHONE:
+        names = [f"{PREFIX}{n}" for n in range(1, IPHONES + 1)]
+    else:
+        names = [wanted if wanted.startswith(PREFIX) else PREFIX + wanted]
     deadline, told = time.monotonic() + WAIT_SECONDS, False
     while not (name := claims.take(names)):
         holders = "\n".join(claims.holders())
@@ -259,11 +262,12 @@ def tidy(claims, dry_run):
         if not name.startswith("PlusPlus ") or name.startswith(PREFIX) or device["state"] != "Shutdown":
             continue
         # simctl rewrites this file as a simulator boots and shuts down.
-        used = os.path.getmtime(Path(device["dataPath"]).parent / "device.plist")
-        if time.time() - used > OLD_SECONDS:
+        plist = Path(device["dataPath"]).parent / "device.plist"
+        # Another session's tidy can delete one after the list was read.
+        if plist.exists() and time.time() - plist.stat().st_mtime > OLD_SECONDS:
             print(f'tidy: delete simulator "{name}"')
             if not dry_run:
-                simctl("delete", device["udid"])
+                simctl("delete", device["udid"], check=False)
 
 
 def main():

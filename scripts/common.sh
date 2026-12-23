@@ -73,8 +73,9 @@ boot_simulator() {
 }
 
 boot_shut_down_simulator() {
-    # Reduce Motion, Bold Text, and the like, which agents set with `defaults write`.
-    rm -f "$(simulator_preferences)/com.apple.Accessibility.plist"
+    # Reduce Motion, Bold Text, and the like, which agents set with `defaults write`. A person's
+    # simulator keeps its own.
+    ! is_shared_simulator || rm -f "$(simulator_preferences)/com.apple.Accessibility.plist"
     keyboard_minimization_off ||
         echo "could not turn off keyboard minimization on \"$SIMULATOR_NAME\"; booting it as it is" >&2
     xcrun simctl boot "$SIMULATOR_UDID"
