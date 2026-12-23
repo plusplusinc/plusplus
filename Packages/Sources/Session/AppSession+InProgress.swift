@@ -20,12 +20,26 @@ extension AppSession {
         finished.workoutName = shownName
         finished.healthActivity = HealthActivity(logged: finished.sets, in: exercises)
         change(.save(finished))
+        // Log follows a finish, the Watch's too, so Add exercise goes with the workout, or the
+        // next workout shown would come up with it open.
+        addExercise = nil
         // In the log from the finish, not from the read after its write lands, so Log's first
         // frame after it already holds it, and the Health prompt is there with it
         // (`healthPrompt`); History leaves it out until it comes in (`justFinished`).
         log = log.map { WorkoutLog(workoutSessions: $0.workoutSessions + [finished]) }
+        finishesBeforeLog?.append(contentsOf: WorkoutLog(workoutSessions: [finished]).finishes)
         finishes += 1
-        justFinished = finished.id
+        // With no trip under way, it waits for Log at once, as the screen's own trip there takes
+        // it up (`show(_:after:throughDrawer:markWait:)`). A trip to Log under way carries it;
+        // one anywhere else leaves none for Log, which then lists it as it reads, with no
+        // arrival.
+        if let trip, trip.isUnderWay {
+            if trip.place == .log {
+                self.trip?.finished = finished.id
+            }
+        } else {
+            trip = DrawerTrip(place: .log, finished: finished.id, step: .awaitingLog)
+        }
         deleteIfCleared()
         health.offerAtFinish()
         catchUpHealth()

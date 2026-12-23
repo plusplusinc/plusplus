@@ -2,8 +2,10 @@
 """Compact summaries of an .xcresult bundle for humans and agents.
 
     scripts/xcresult.py build <bundle>   one line per error and warning, 1-based line numbers
-    scripts/xcresult.py tests <bundle>   one-line totals plus each failure's message; exits 1
-                                         when no tests ran or there is no summary
+    scripts/xcresult.py tests <bundle> [filter...]
+                                         one-line totals plus each failure's message; exits 1
+                                         when no tests ran, a filter matched none that ran, or
+                                         there is no summary
     scripts/xcresult.py failed <bundle>  one line naming the tests that failed, or nothing when
                                          none did or there is no summary; always exits 0
     scripts/xcresult.py times <bundle>   each test bundle's time against its local budget, each
@@ -45,17 +47,29 @@ LOCAL_RATIOS = {"PlusPlusUITests": 1.35}
 PER_UI_TEST = 50
 
 
+# The UI test target's files whose tests launch no app, so take milliseconds and earn no share of
+# the UI budget: WaitsTests.swift runs Waits.swift's loops over made-up reads.
+LAUNCHES_NOTHING = {"WaitsTests.swift"}
+
+
 def ui_test_count(folder=ROOT / "PlusPlusUITests"):
-    """The XCTest methods in the UI test target's sources, which a run's UI budget is counted from.
+    """The UI tests, which a run's UI budget is counted from: the XCTest methods in the UI test
+    target's sources, but for the files in LAUNCHES_NOTHING.
 
     >>> import tempfile
     >>> with tempfile.TemporaryDirectory() as d:
     ...     _ = (pathlib.Path(d) / "A.swift").write_text(
     ...         "    func testOne() {}\\n    func testTwo() throws {}\\n    func helper() {}\\n")
+    ...     _ = (pathlib.Path(d) / "WaitsTests.swift").write_text(
+    ...         "    func testLoop() {}\\n    func testLoopAgain() {}\\n")
     ...     ui_test_count(pathlib.Path(d))
     2
     """
-    return sum(len(re.findall(r"^\s*func test\w*\(", p.read_text(), re.M)) for p in folder.glob("*.swift"))
+    return sum(
+        len(re.findall(r"^\s*func test\w*\(", p.read_text(), re.M))
+        for p in folder.glob("*.swift")
+        if p.name not in LAUNCHES_NOTHING
+    )
 
 
 # Per test target: (all its tests, any one of them or None, whether every test is listed).
@@ -209,7 +223,42 @@ def build(bundle):
             print(f"{kind[:-1]}: {location(issue)}: {issue.get('message', '')}")
 
 
-def tests(bundle):
+def unmatched(filters, ran):
+    """The -only-testing filters that name none of the tests that ran, each "<target>/<test
+    identifier>". A filter names a target, a suite in it, or a test, with or without its "()".
+
+    >>> ran = ["SessionTests/LogTests/logs()", "PlusPlusUITests/RenameUITests/testRename()"]
+    >>> unmatched(["SessionTests", "PlusPlusUITests/RenameUITests/testRename"], ran)
+    []
+    >>> unmatched(["SessionTests/LogTests", "PlusPlusUITests/RenameUITest", "Session"], ran)
+    ['PlusPlusUITests/RenameUITest', 'Session']
+    """
+    return [f for f in filters
+            if not any(t == f or t.startswith((f + "/", f + "(")) for t in ran)]
+
+
+def test_identifiers(bundle):
+    """(target, identifier, node) for each test case in the bundle, or None with no results."""
+    data = load("test-results", "tests", bundle=bundle)
+    if not data:
+        return None
+    rows = []
+
+    def walk(node, target=None):
+        if node.get("nodeType") in ("Unit test bundle", "UI test bundle"):
+            target = node.get("name")
+        if node.get("nodeType") == "Test Case":
+            rows.append((target, node.get("nodeIdentifier"), node))
+            return
+        for child in node.get("children") or []:
+            walk(child, target)
+
+    for node in data.get("testNodes") or []:
+        walk(node)
+    return rows
+
+
+def tests(bundle, *filters):
     s = load("test-results", "summary", bundle=bundle)
     if not s:
         print(f"no test summary in {bundle}")
@@ -225,6 +274,14 @@ def tests(bundle):
         print("no tests ran; an -only-testing identifier that matches nothing does this: name the "
               "target first, as in PlusPlusUITests/RenameUITests")
         return 1
+    # Beside a filter that matches, one that matches nothing runs nothing and fails nothing.
+    if filters:
+        ran = [f"{target}/{identifier}" for target, identifier, _ in test_identifiers(bundle) or []]
+        missed = unmatched(filters, ran)
+        for f in missed:
+            print(f"no test that ran matches {f}: check its spelling, and name the target first")
+        if missed:
+            return 1
     return 0
 
 
@@ -313,24 +370,12 @@ def scripts(folder):
 
 
 def times(bundle):
-    data = load("test-results", "tests", bundle=bundle)
-    if not data:
+    cases = test_identifiers(bundle)
+    if cases is None:
         print(f"no test results in {bundle}")
         return 0
     parallel = parallel_targets((ROOT / "PlusPlus.xctestplan").read_text())
-    rows = []
-
-    def walk(node, target=None):
-        if node.get("nodeType") in ("Unit test bundle", "UI test bundle"):
-            target = node.get("name")
-        if node.get("nodeType") == "Test Case":
-            rows.append((target, node.get("nodeIdentifier"), case_seconds(node, target in parallel)))
-            return
-        for child in node.get("children") or []:
-            walk(child, target)
-
-    for node in data.get("testNodes") or []:
-        walk(node)
+    rows = [(target, identifier, case_seconds(node, target in parallel)) for target, identifier, node in cases]
     print("times against local budgets (reported, never failed):")
     for line in budget_lines(rows, parallel, on_ci=False):
         print(f"  {line}")
@@ -339,7 +384,7 @@ def times(bundle):
 
 if __name__ == "__main__":
     commands = {"build": build, "tests": tests, "failed": failed, "times": times, "package": package, "scripts": scripts}
-    if len(sys.argv) != 3 or sys.argv[1] not in commands:
+    if len(sys.argv) < 3 or sys.argv[1] not in commands or (len(sys.argv) > 3 and sys.argv[1] != "tests"):
         print(__doc__, file=sys.stderr)
         sys.exit(64)
-    sys.exit(commands[sys.argv[1]](sys.argv[2]))
+    sys.exit(commands[sys.argv[1]](*sys.argv[2:]))

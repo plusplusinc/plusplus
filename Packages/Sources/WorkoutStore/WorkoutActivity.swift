@@ -294,12 +294,11 @@ extension LiveWorkout {
         return ended
     }
 
-    /// After the last set: "Finish workout", the bars all purple of the last exercise that still
-    /// has a set logged, and its last set's place, which the card reads as done.
+    /// After the last set: "Finish workout", the bars all purple of the exercise the Watch's
+    /// finish page names (`finishingSet`), and its set's place, which the card reads as done.
     private func activityFinishing(locale: Locale) -> WorkoutActivityState? {
-        guard let last = workoutSession.sets.last(where: { row(of: $0.planned) != nil })
-        else { return nil }
-        var state = activitySet(last.planned, locale: locale)
+        guard let last = finishingSet else { return nil }
+        var state = activitySet(last, locale: locale)
         state.line = String(localized: "Finish workout")
         state.figures = []
         state.side = nil

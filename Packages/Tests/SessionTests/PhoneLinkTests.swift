@@ -128,6 +128,30 @@ struct PhoneLinkTests {
         _ = link
     }
 
+    /// Real time, as what is tested is the hello's once-a-second round: a window longer than
+    /// one round, after the disconnect has landed, holds no hello.
+    @Test("A disconnect stops the hellos, and the next hand-over starts them again")
+    func disconnectStopsHello() async throws {
+        let workout = WatchFixture.benchWorkout
+        let session = AppSession(workout: workout, store: nil, namer: .muscleGroupsOnly)
+        let fake = FakeMirror()
+        let link = PhoneLink(session: session, mirror: fake.mirror, defaults: defaults)
+        session.start(on: workout.id, at: .now)
+        fake.watch.yield(.connected)
+        let hellos = { fake.sent.withLock { $0 }.count { $0.body == .hello } }
+        #expect(await eventually { hellos() > 0 })
+
+        fake.watch.yield(.disconnected)
+        try await Task.sleep(for: .milliseconds(1200))
+        let atDisconnect = hellos()
+        try await Task.sleep(for: .milliseconds(1200))
+        #expect(hellos() == atDisconnect, "The Watch is out of reach, and asked on")
+
+        fake.watch.yield(.connected)
+        #expect(await eventually { hellos() > atDisconnect })
+        _ = link
+    }
+
     @Test("Finish on the phone tells the Watch it finished, before the log holds it")
     func finishOnPhone() async throws {
         let workout = WatchFixture.benchWorkout

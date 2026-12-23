@@ -5,11 +5,12 @@
 
 `check` reads the table and compares it with what sets each model: an agent definition's `model:`
 and `effort:` in .claude/agents/, and a nightly script's <NAME>_MODEL and <NAME>_EFFORT for a row
-set in "scripts/<file> <NAME>". A row set in a skill (".claude/skills/<name>/SKILL.md") is one
-Agent call that skill makes: the Agent tool takes only an alias and no effort, so its Model is an
-alias the skill passes as `model: <alias>`, and its Effort is "—". It fails naming each disagreement, a definition with no row, a row
-whose definition or script doesn't exist, two definitions of one name, a model that isn't a full
-ID, and a verifier on the builder's model. In each script in
+set in "scripts/<file> <NAME>". Every model is an alias, which follows its family's newest
+release. A row set in a skill (".claude/skills/<name>/SKILL.md") is one
+Agent call that skill makes: the skill passes its Model as `model: <alias>`, and, since the Agent
+tool takes no effort, its Effort is "—". It fails naming each disagreement, a definition with no row, a row
+whose definition or script doesn't exist, two definitions of one name, a model that isn't
+an alias, and a verifier on the builder's model. In each script in
 scripts/ but the tests, it also fails on a <NAME>_MODEL with no row, and on a start of claude
 passing no --model the table covers: in shell, a non-comment line (backslash continuations joined)
 with the word `claude` followed by `-p` or `--print`; in Python, a list starting with the string
@@ -174,11 +175,9 @@ def problems(root):
         if where.startswith(".claude/skills/"):
             found += skill_row(root, row)
             continue
-        if model in ALIASES:
-            found.append(f"{where}: \"{model}\" is an alias, which follows its family's newest release; "
-                         "a definition or a script pins a full model ID such as claude-opus-5-5")
-        elif family(model) is None:
-            found.append(f"{role}: \"{model}\" is not a model ID such as claude-opus-5-5")
+        if model not in ALIASES:
+            found.append(f"{role}: \"{model}\" is not an alias ({', '.join(sorted(ALIASES))}), "
+                         "which follows its family's newest release")
         if effort not in EFFORTS:
             found.append(f"{role}: effort \"{effort}\" is not one of {', '.join(sorted(EFFORTS))}")
         if where.startswith(".claude/agents/"):

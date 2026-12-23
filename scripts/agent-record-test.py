@@ -98,15 +98,15 @@ elif args[:2] == ["pr", "view"]:
 
     def test_a_line_takes_the_tables_model_and_the_usage(self):
         run = self.run_script("line", "builder", usage(205129, 126, 1244020))
-        self.assertEqual(run.stdout, "- builder, claude-opus-5-5, round 1: 205129 tokens, 126 tool uses, 20.7 min\n")
+        self.assertEqual(run.stdout, "- builder, opus, round 1: 205129 tokens, 126 tool uses, 20.7 min\n")
 
     def test_a_resumed_run_keeps_only_its_own_tokens(self):
         run = self.run_script("line", "builder", usage(235600, 33, 236542), "--round", "2", "--after", "205129")
-        self.assertEqual(run.stdout, "- builder, claude-opus-5-5, round 2: 30471 tokens, 33 tool uses, 3.9 min\n")
+        self.assertEqual(run.stdout, "- builder, opus, round 2: 30471 tokens, 33 tool uses, 3.9 min\n")
 
     def test_a_note_can_be_given(self):
         run = self.run_script("line", "builder", "done " + usage(117245, 23, 186554), "--note", "stopped,  no change")
-        self.assertEqual(run.stdout, "- builder, claude-opus-5-5, round 1: 117245 tokens, 23 tool uses, 3.1 min; "
+        self.assertEqual(run.stdout, "- builder, opus, round 1: 117245 tokens, 23 tool uses, 3.1 min; "
                                      "stopped, no change\n")
 
     def transcript(self, *models, name="agent-a1.jsonl"):
@@ -117,26 +117,26 @@ elif args[:2] == ["pr", "view"]:
         path.write_text("\n".join(json.dumps(e) for e in entries) + "\nnot json\n")
         return str(path)
 
-    def test_a_served_model_that_is_the_tables_is_the_line_as_before(self):
-        run = self.run_script("line", "builder", usage(1, 1, 1), "--model", "opus")
-        self.assertEqual(run.stdout, "- builder, claude-opus-5-5, round 1: 1 tokens, 1 tool uses, 0.0 min\n")
+    def test_any_version_in_the_tables_family_is_no_mismatch(self):
+        run = self.run_script("line", "builder", usage(1, 1, 1), "--model", "claude-opus-5-6")
+        self.assertEqual(run.stdout, "- builder, claude-opus-5-6, round 1: 1 tokens, 1 tool uses, 0.0 min\n")
 
     def test_a_served_model_other_than_the_tables_names_both(self):
         # #172's verifier, served by its builder's model since the lead's checkout predated #171.
         run = self.run_script("line", "verifier", usage(98333, 25, 258000), "--model", "claude-opus-5-5",
                               "--note", "the lead's checkout predated #171")
-        self.assertEqual(run.stdout, "- verifier, claude-opus-5-5 (table claude-fable-5-2), round 1: 98333 tokens, "
+        self.assertEqual(run.stdout, "- verifier, claude-opus-5-5 (table fable), round 1: 98333 tokens, "
                                      "25 tool uses, 4.3 min; the lead's checkout predated #171\n")
 
     def test_a_blank_note_is_left_off(self):
         run = self.run_script("line", "builder", usage(1, 1, 1), "--note", " ")
-        self.assertEqual(run.stdout, "- builder, claude-opus-5-5, round 1: 1 tokens, 1 tool uses, 0.0 min\n")
+        self.assertEqual(run.stdout, "- builder, opus, round 1: 1 tokens, 1 tool uses, 0.0 min\n")
 
     def test_the_served_model_is_read_from_the_transcript(self):
         path = self.transcript("claude-opus-5-5", "<synthetic>", "claude-opus-5-5-20261001")
         run = self.run_script("line", "verifier", usage(1, 1, 1), "--transcript", path)
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(run.stdout, "- verifier, claude-opus-5-5 (table claude-fable-5-2), round 1: 1 tokens, "
+        self.assertEqual(run.stdout, "- verifier, claude-opus-5-5 (table fable), round 1: 1 tokens, "
                                      "1 tool uses, 0.0 min\n")
         run = self.run_script("line", "lead", usage(1, 1, 1), "--transcript", self.transcript("claude-fable-5-2"))
         self.assertEqual(run.stdout, "- lead, claude-fable-5-2, round 1: 1 tokens, 1 tool uses, 0.0 min\n")
@@ -165,12 +165,12 @@ elif args[:2] == ["pr", "view"]:
         self.assertEqual(run.returncode, 1)
         self.assertIn('"gpt" is not a Claude model', run.stderr)
 
-    def test_a_general_purpose_agent_needs_the_model_it_fell_to_stored_as_its_id(self):
+    def test_a_general_purpose_agent_needs_the_model_it_fell_to(self):
         run = self.run_script("line", "general-purpose", usage(1, 1, 1))
         self.assertEqual(run.returncode, 1)
         self.assertIn("pass --transcript or --model", run.stderr)
         run = self.run_script("line", "general-purpose", usage(1, 1, 60000), "--model", "opus")
-        self.assertEqual(run.stdout, "- general-purpose, claude-opus-5-5, round 1: 1 tokens, 1 tool uses, 1.0 min\n")
+        self.assertEqual(run.stdout, "- general-purpose, opus, round 1: 1 tokens, 1 tool uses, 1.0 min\n")
 
     def test_a_role_with_no_row_says_what_to_pass(self):
         run = self.run_script("line", "mystery", usage(1, 1, 1))

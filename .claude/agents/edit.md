@@ -2,7 +2,7 @@
 name: edit
 description: Makes a mechanical change whose every step is given, such as a rename or a move, in the worktree you name. Give it the worktree and the exact steps. Use when the change needs no design choice; it stops and reports when a step doesn't apply as written.
 tools: Read, Grep, Glob, Bash, Edit, Write
-model: claude-sonnet-5-5
+model: sonnet
 effort: medium
 ---
 

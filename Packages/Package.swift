@@ -8,12 +8,15 @@ import PackageDescription
 // declaration is silently empty rather than an error.
 
 /// Swift 6 language mode plus the same upcoming features the app enables in Base.xcconfig.
-/// Nonisolated by default: storage code runs on whatever actor calls it.
+/// Nonisolated by default: storage code runs on whatever actor calls it. A warning is an error,
+/// but for deprecations, as in Base.xcconfig.
 let strict: [SwiftSetting] = [
     .swiftLanguageMode(.v6),
     .enableUpcomingFeature("ExistentialAny"),
     .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
     .enableUpcomingFeature("InferIsolatedConformances"),
+    .treatAllWarnings(as: .error),
+    .treatWarning("DeprecatedDeclaration", as: .warning),
 ]
 
 /// UI targets: everything is main-actor isolated unless it says otherwise, matching the app.

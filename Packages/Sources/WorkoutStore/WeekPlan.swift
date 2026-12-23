@@ -257,8 +257,11 @@ public struct WeekPlan: Equatable, Sendable {
         finishes: [WorkoutFinish],
         calendar: Calendar,
     ) -> [Workout.ID] {
+        // The day's bounds once, not a calendar check per finish: the log can be long. A day
+        // whose midnight the clocks skip ends at the next midnight, not 24 hours after it starts.
+        guard let bounds = calendar.dateInterval(of: .day, for: day) else { return [] }
         let today = finishes
-            .filter { calendar.isDate($0.endedAt, inSameDayAs: day) }
+            .filter { $0.endedAt >= bounds.start && $0.endedAt < bounds.end }
             .sorted { $0.endedAt < $1.endedAt }
             .map(\.workoutID)
         return today.enumerated()
