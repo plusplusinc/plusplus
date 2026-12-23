@@ -69,6 +69,26 @@ extension LinkBothEndsTests {
         _ = link
     }
 
+    @Test("A queued Finish a phone app took and lost comes again at its next launch, once")
+    func lostQueuedFinishAsked() async throws {
+        var link = try await start()
+        let id = try #require(session.workoutSession?.id)
+        let held = try await wristEndsUnheard(.finish)
+        wire.losePhoneQueued()
+        wire.quitPhone()
+
+        // The next launch, the workout still running, asks the Watch the queued way, once.
+        link = launchLink()
+        #expect(wire.waitingForWatch.map(\.body) == [.hello])
+        wire.deliverToWatch()
+        #expect(await eventually { !wire.waitingForPhone.isEmpty })
+        #expect(wire.waitingForPhone.map(\.body) == [.actions(held)])
+        wire.deliverToPhone()
+        #expect(await eventually { session.workoutSession == nil })
+        try await expectFinishedOnce(id, at: #require(held.last?.at), sets: 1)
+        _ = link
+    }
+
     @Test("A Watch relaunched before its Finish out of reach reached the phone still holds it")
     func relaunchKeepsWristFinish() async throws {
         let link = try await start()

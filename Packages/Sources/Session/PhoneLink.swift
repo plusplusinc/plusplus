@@ -50,11 +50,10 @@ public final class PhoneLink {
     private var pendingState: Task<Void, Never>?
     private var hello: Task<Void, Never>?
     private var listening: Task<Void, Never>?
-    /// The second way to the Watch, for the ends it may not hear on a mirrored session.
-    private let queue: WatchQueue
-    /// The workout sessions the Watch may hold: brought up for, running at launch, or sent
-    /// actions for. Only their ends go queued, so one on the phone alone wakes no Watch.
-    private var watchMayHold: Set<UUID> = []
+    /// The second way to the Watch, for what it may not hear on a mirrored session
+    /// (`PhoneLink+Queue.swift`).
+    let queue: WatchQueue
+    var queuedEnds: [UUID: QueuedEnd] = [:]
 
     /// The least time between two states, so a burst of taps sends the newest only.
     static let stateSpacing = 0.15
@@ -73,7 +72,6 @@ public final class PhoneLink {
         self.now = now
         rev = Int(now().timeIntervalSince1970 * 1000)
         running = session.workoutSession
-        watchMayHold = Set([running?.id].compactMap(\.self))
         session.onWorkoutChange.append { [weak self] write in self?.workoutChanged(write) }
         session.onLogRead.append { [weak self] in self?.answerAskedBeforeLog() }
         let events = mirror.events
@@ -93,6 +91,7 @@ public final class PhoneLink {
         if session.hasLog {
             queue.open()
         }
+        askQueued(about: running?.id)
     }
 
     /// The app came back from the background: asks the Watch for what it holds, as what it
@@ -117,19 +116,16 @@ public final class PhoneLink {
             // The hello was for this workout: left running, its next round would find none
             // and send an end for another session, perhaps ahead of this one's.
             hello?.cancel()
-            if isConnected || watchMayHold.contains(running.id) {
-                sendEnd(for: running.id, confirmsHeard: true)
-            }
+            sendEnd(for: running.id, tries: isConnected ? 3 : 0, confirmsHeard: true)
         }
         running = current
         guard let current else { return }
         if opened != current.id, current.sets.isEmpty {
             opened = current.id
             let mirror = mirror
-            Task { [weak self] in
+            Task {
                 do {
                     try await mirror.openWatchApp()
-                    self?.watchMayHold.insert(current.id)
                 } catch {
                     Logger.link.info("The Watch app did not open: \(error)")
                 }
@@ -216,7 +212,6 @@ public final class PhoneLink {
             sendsPlan = true
             sendStateSoon()
         case let .actions(actions):
-            watchMayHold.insert(running.id)
             let stored = applied(in: running.id)
             var highest = max(stored, heard[running.id] ?? 0)
             let (sorted, ended) = LinkAction.pairingPauses(in: actions.sorted { $0.seq < $1.seq })
@@ -386,11 +381,7 @@ extension PhoneLink {
             }
             let applied = max(stored, landed ? heard : 0)
             let end = LinkEnd(self?.endedSession(id) ?? ended, at: at, watchSeq: applied)
-            // Queued too, once, however `isConnected` reads: the Watch takes a queued end only
-            // for a workout it holds.
-            if let data = try? LinkMessage(session: id, body: .ended(end)).encoded() {
-                self?.queue.send(data)
-            }
+            self?.enqueue(end, for: id)
             for _ in 0 ..< tries {
                 self?.send(.ended(end), session: id)
                 try? await Task.sleep(for: .seconds(1))

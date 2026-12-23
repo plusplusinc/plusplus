@@ -256,21 +256,21 @@ extension LinkBothEndsTests {
         _ = link
     }
 
-    @Test("A workout run on the phone alone queues nothing for the Watch at its end")
-    func phoneAloneQueuesNothing() async {
-        // No Watch to bring up: Start's call to open its app fails.
-        let link = PhoneLink(
-            session: session,
-            mirror: .unavailable,
-            queue: wire.phoneQueued,
-            defaults: fixture.defaults,
-        )
-        session.start(on: workout.id, at: .now.addingTimeInterval(-30))
-        try? await Task.sleep(for: .milliseconds(50))
+    @Test("The phone queues a workout's end once, however often the Watch asks about it")
+    func endQueuedOnce() async throws {
+        let link = try await start()
+        await session.refreshLog()
+        #expect(await eventually { agree() })
+        wire.cut()
+        #expect(await eventually { !link.isConnected })
         session.finish(at: .now)
         await session.writesLanded()
+        #expect(await eventually { wire.waitingForWatch.count == 1 })
+        // The link back: the Watch, still in the workout, asks about it, and takes its end.
+        wire.connect()
+        #expect(await eventually { watch.linked == nil })
         try? await Task.sleep(for: .milliseconds(100))
-        #expect(wire.waitingForWatch.isEmpty)
+        #expect(wire.waitingForWatch.count == 1)
         _ = link
     }
 

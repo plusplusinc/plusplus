@@ -99,6 +99,12 @@ final nonisolated class LinkWire: Sendable {
         deliver(onPhone: false)
     }
 
+    /// The phone app took what the Watch queued and quit before applying it: the system
+    /// counts it delivered, and the next launch never sees it.
+    func losePhoneQueued() {
+        queueEnd(onPhone: true) { $0.waiting = [] }
+    }
+
     private func deliver(onPhone: Bool) {
         queueEnd(onPhone: onPhone) { end in
             guard end.isOpen else { return }
