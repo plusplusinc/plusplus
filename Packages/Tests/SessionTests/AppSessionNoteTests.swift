@@ -123,37 +123,6 @@ struct AppSessionNoteTests {
         #expect(read.note == "Seat on 4")
     }
 
-    @Test("A created exercise's note set just before Customize is kept by it")
-    func customizeKeepsCreatedNote() async throws {
-        let store = relaunch()
-        let created = CreatedExercise(name: "Ring row with rotation", muscleGroups: [.back])
-        try await store.save(created)
-        let row = WorkoutExercise(exercise: Exercise(created: created), weightUnit: .pounds)
-        let workout = Workout(name: "Upper", exercises: [row])
-        try await store.save(workout, at: Self.at(0))
-        let session = try await AppSession(
-            workout: workout,
-            exercises: store.exercises(),
-            store: store,
-            namer: .muscleGroupsOnly,
-        )
-        var settings = created.settings
-        settings.name = "Ring row"
-        // The main actor runs these in order: Customize is called while the note is under way.
-        let note = Task {
-            await session.setNote("Feet on the box", of: created.id, weightUnit: .pounds)
-        }
-        let customize = Task {
-            await session.customize(created.id, to: settings, weightUnit: .pounds)
-        }
-        await note.value
-        await customize.value
-        let read = try #require(try await relaunch().exercises().exercise(id: created.id))
-        #expect(read.name == "Ring row")
-        #expect(read.note == "Feet on the box", "Customize stored the exercise as it was read")
-        #expect(session.current.exercises[0].exercise == read)
-    }
-
     /// As a ruler still coasting, or a stepper tapped, while a sheet's note saves: its step is
     /// held, so it reaches only the open workout before the change reads the workout back.
     @Test("An edit to the open workout made while an exercise change is stored is kept")

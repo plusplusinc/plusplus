@@ -49,6 +49,7 @@ extension AppSession {
         weightUnit: WeightUnit,
     ) async {
         let name = EquipmentList.createdName(from: name)
+        // Checked now as well, so an edit that changes nothing sends no change at all.
         guard editing(id, name: name, property: property) != nil else { return }
         var edited: CreatedEquipment?
         await changeExercises(
@@ -104,6 +105,7 @@ extension AppSession {
         to settings: ExerciseSettings,
         weightUnit: WeightUnit,
     ) async {
+        // Set in the turn, and listed as it was stored.
         var kept = settings
         await changeExercises(
             weightUnit: weightUnit,
@@ -208,13 +210,14 @@ extension AppSession {
 
     /// Lets every edit to the open workout land, then stores `change` to the exercises,
     /// and reads the open workout and the saved ones back, so each shows what it did to their
-    /// rows. The list takes `listing` only once the change is stored, so a refused or failed
-    /// change shows nowhere, and a form on the exercise stays up while it saves. Waits for a
-    /// switch or exercise change under way rather than being dropped, since a change dropped is
-    /// the person's words or settings lost, and holds off Start and a switch while it runs. With
-    /// no store, nothing changes. The workout screen showing stores the open workout's edit as
-    /// it shows it (`ShownScreen.show`), so it never draws the edit's count on the workout
-    /// before it.
+    /// rows; an edit made while it runs lands first and is in what is read. `storing` reads the
+    /// list in its turn, so it sees what a change ahead left. The list takes `listing` only once
+    /// the change is stored, so a refused or failed change shows nowhere, and a form on the
+    /// exercise stays up while it saves. Waits for a switch or exercise change under way rather
+    /// than being dropped, since a change dropped is the person's words or settings lost, and
+    /// holds off Start and a switch while it runs. With no store, nothing changes. The workout
+    /// screen showing stores the open workout's edit as it shows it (`ShownScreen.show`), so it
+    /// never draws the edit's count on the workout before it.
     func changeExercises(
         weightUnit: WeightUnit,
         storing change: (Store) async throws -> Void,
@@ -225,21 +228,21 @@ extension AppSession {
         isSwitching = true
         defer { isSwitching = false }
         await finishSaving()
-        var landed = current
         do {
             try await change(store)
             exercises = listing(exercises)
-            // Gone only if it was left with nothing: it reads as that, under its id. An edit
-            // like any other, so a count whose set's measure it flips goes, and the one due
-            // after it begins, unless the screen is on its way to a set as it is stored.
-            var edited = try await store.workout(current.id, weightUnit: weightUnit)
             // An edit made meanwhile, as a ruler coasting, reached only `current`: it lands, and
-            // the workout is read again, so the copy shown never takes it back.
-            while current != landed {
+            // the workout is read again until none came in during the read.
+            var landed: Workout
+            var edited: Workout?
+            repeat {
                 await finishSaving()
                 landed = current
                 edited = try await store.workout(current.id, weightUnit: weightUnit)
-            }
+            } while current != landed
+            // Gone only if it was left with nothing: it reads as that, under its id. An edit
+            // like any other, so a count whose set's measure it flips goes, and the one due
+            // after it begins, unless the screen is on its way to a set as it is stored.
             let shown = edited ?? Workout(id: current.id, name: current.name)
             let storing = { self.send(.edited(shown, isOnTheWay: self.isScreenOnTheWay)) }
             if let shownScreen {
