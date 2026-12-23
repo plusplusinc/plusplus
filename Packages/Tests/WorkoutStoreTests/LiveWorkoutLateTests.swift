@@ -120,6 +120,21 @@ struct LiveWorkoutLateTests {
         #expect(joined.sets.last?.clockWhenLogged == 30)
     }
 
+    @Test("A wrist set whose row the phone's plan no longer holds still joins")
+    func setOfRowGoneJoins() {
+        let finished = Self.finished()
+        let late = Self.wrist([Tap(action: .log(Self.set(2)), at: 300)])
+        // The row taken out of the workout after its Finish, before the wrist's set came in.
+        let edited = LiveWorkout(
+            workout: Workout(id: Self.workout.id),
+            workoutSession: finished
+                .workoutSession,
+        )
+        withKnownIssue("Dropped, yet the phone confirms it: the wire names no exercise") {
+            #expect(edited.joining(late).sets.count == 2)
+        }
+    }
+
     @Test("A wrist Finish or Discard heard after the phone's Finish changes nothing")
     func endsAfterFinishChangeNothing() {
         let finished = Self.finished()
