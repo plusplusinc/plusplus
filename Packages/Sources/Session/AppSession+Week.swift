@@ -69,34 +69,37 @@ extension AppSession {
     /// with no store, one kept from then on, so a hold or a draw the edit makes is stored. After
     /// a launch whose read of the plan failed, the edit shows at once, unstored, and the stored
     /// plan is read again: once it loads, it takes the place of the one showing, with every
-    /// edit made since launch made to it, and is stored.
+    /// edit made since launch made to it, and is stored. A read that fails keeps the edits for
+    /// the next edit's read.
     private func editWeekPlan(_ edit: @escaping (inout WeekPlan) -> Void) {
         var plan = weekPlan
         plan.giveSeed(.random(in: .min ... .max))
         edit(&plan)
         setWeekPlan(plan)
         guard isWeekPlanUnread, let store else { return }
-        unreadWeekEdits.append(edit)
-        guard unreadWeekEdits.count == 1 else { return }
+        unreadWeekEdits.append((current.id, edit))
+        guard !isReadingWeekPlan else { return }
+        isReadingWeekPlan = true
         let previous = weekPlanSave
         weekPlanSave = Task {
             await previous?.value
+            defer { isReadingWeekPlan = false }
             let stored: WeekPlan
             do {
                 stored = try await store.weekPlan()
             } catch {
                 Logger.session.error("The week plan still didn't load: \(error)")
-                unreadWeekEdits = []
                 return
             }
             isWeekPlanUnread = false
             var plan = stored
-            for edit in unreadWeekEdits {
-                edit(&plan)
+            for unread in unreadWeekEdits {
+                unread.edit(&plan)
             }
+            let opens = Set(unreadWeekEdits.map(\.open))
             unreadWeekEdits = []
             weekPlan = stored
-            setWeekPlan(plan)
+            setWeekPlan(plan, keeping: opens)
         }
     }
 
@@ -106,8 +109,9 @@ extension AppSession {
     /// order after a relaunch, whichever save lands first; the store reads only saved workouts
     /// back. A plan with no seed keeps the one before it, or gets one. After a launch whose read
     /// of the plan failed (`isWeekPlanUnread`), the change shows and isn't stored: the empty plan
-    /// it starts from would overwrite the stored one (`editWeekPlan(_:)` reads it again).
-    func setWeekPlan(_ plan: WeekPlan) {
+    /// it starts from would overwrite the stored one (`editWeekPlan(_:)` reads it again). `opens`
+    /// are kept in the order as the open workout is.
+    func setWeekPlan(_ plan: WeekPlan, keeping opens: Set<Workout.ID> = []) {
         var plan = plan
         plan.giveSeed(weekPlan.seed ?? .random(in: .min ... .max))
         guard plan != weekPlan else { return }
@@ -117,7 +121,7 @@ extension AppSession {
             return
         }
         let previous = weekPlanSave
-        let open = current.id
+        let open = opens.union([current.id])
         weekPlanSave = Task { [store] in
             await previous?.value
             do {
