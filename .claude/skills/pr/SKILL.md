@@ -58,9 +58,8 @@ The push prints the command that watches its checks; when it prints none, `gh pr
 
 Merge a branch's PR from its own worktree with no number (`gh pr merge --squash --auto` takes
 the branch's): a number written before `gh pr create` prints it is a guess, and a wrong one
-merges another PR. After the merge, `scripts/tidy.sh` moves a card it
-`finishes` to Done and removes the worktree and its simulator: a session that removes its own
-loses its shell.
+merges another PR. After the merge, `scripts/tidy.sh` moves the card it `finishes` to Done and
+removes the worktree: a session that removes its own loses its shell.
 
 The body goes in on stdin, as above, for `gh pr edit` too, never from a file: the scratchpad is
 shared by the lead and every subagent, and another session can overwrite a body file there
@@ -82,7 +81,7 @@ in a minute by someone who wasn't there, the maintainer first:
 - **Open with one or two plain sentences**: what someone using the app notices, or what changes
   for the agents, and why. No code names, file names, or numbers there.
 - **Card**, on the line right under them: `finishes [title](url)`, or `part of [title](url)`
-  when some is left to build, with the link `scripts/board.sh show` prints; or
+  when some is left, linked as `scripts/board.sh show` prints; or
   "Closes #N" when the card was published as an issue, so the merge closes it.
 - **What changes**: short bullets, or a table of today against this PR when values change
   (timings, sizes). One fact per bullet, in plain words. Say what stays the same if a reader
