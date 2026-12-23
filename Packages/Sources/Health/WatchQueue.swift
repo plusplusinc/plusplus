@@ -14,19 +14,23 @@ public struct WatchQueue: Sendable {
     public var open: @Sendable () -> Void
     /// Queues `data` for the other device; nothing without its app.
     public var send: @Sendable (Data) -> Void
-    /// Watch: returns once what the phone queued is taken, or the queue can't open, so a
-    /// background wake for it ends.
+    /// Watch: called as each message `received` is applied and written, for `drained()`.
+    public var handled: @Sendable () -> Void
+    /// Watch: returns once what the phone queued is taken and each `handled`, or the queue
+    /// can't open, so a background wake for it ends.
     public var drained: @Sendable () async -> Void
 
     public init(
         received: AsyncStream<Data>,
         open: @escaping @Sendable () -> Void = { },
         send: @escaping @Sendable (Data) -> Void,
+        handled: @escaping @Sendable () -> Void = { },
         drained: @escaping @Sendable () async -> Void = { },
     ) {
         self.received = received
         self.open = open
         self.send = send
+        self.handled = handled
         self.drained = drained
     }
 

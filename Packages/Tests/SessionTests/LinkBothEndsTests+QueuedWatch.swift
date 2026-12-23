@@ -89,6 +89,38 @@ extension LinkBothEndsTests {
         _ = link
     }
 
+    @Test("The Watch says a queued end is handled only once it is applied and written")
+    func queuedEndHandledOnceWritten() async throws {
+        let link = try await start()
+        let held = try await wristEndsUnheard(.finish)
+        let id = try #require(watch.linked?.sessionID)
+        let writes = Mutex<[Data?]>([])
+        let handled = Mutex<[[Data?]]>([])
+        let (received, feed) = AsyncStream.makeStream(of: Data.self)
+        let relaunched = try WatchWorkout(
+            mirror: .unavailable,
+            saved: JSONEncoder().encode(#require(watch.linked)),
+            write: { data in writes.withLock { $0.append(data) } },
+            haptic: { _ in },
+            queue: WatchQueue(
+                received: received,
+                send: { _ in },
+                handled: { handled.withLock { $0.append(writes.withLock(\.self)) } },
+            ),
+        )
+        relaunched.listen()
+        let finished = try #require(session.workoutSession).finishing(at: .now)
+        try feed.yield(LinkMessage(
+            session: id,
+            body: .ended(LinkEnd(finished, at: .now, watchSeq: held.last?.seq)),
+        ).encoded())
+        #expect(await eventually { !handled.withLock(\.isEmpty) })
+        // Written by then: the wrist holds nothing more.
+        #expect(handled.withLock(\.self) == [[nil]])
+        #expect(relaunched.linked == nil)
+        _ = link
+    }
+
     @Test("A Watch relaunched before its Finish out of reach reached the phone still holds it")
     func relaunchKeepsWristFinish() async throws {
         let link = try await start()

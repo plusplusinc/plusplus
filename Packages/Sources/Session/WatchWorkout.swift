@@ -125,10 +125,11 @@ public final class WatchWorkout {
                 self?.handle(event)
             }
         }
-        let received = queue.received
+        let (received, handled) = (queue.received, queue.handled)
         Task { [weak self] in
             for await data in received {
-                self?.receive(data, queued: true)
+                self?.receive(data, queued: true) // Applied and written: a wake for it may end.
+                handled()
             }
         }
         queue.open()
@@ -371,11 +372,8 @@ extension WatchWorkout {
             return
         }
         switch message.body {
-        case .hello where queued:
-            // A relaunched phone asks what the wrist holds: it goes back the same way.
-            if holds(message.session) {
-                queueHeld()
-            }
+        case .hello where queued: // A relaunched phone asks: what the wrist holds goes back.
+            if holds(message.session) { queueHeld() }
         case .hello:
             send(.hello, session: message.session)
             if linked?.sessionID == message.session {
