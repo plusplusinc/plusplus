@@ -65,34 +65,45 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
     }
 
     func send(_ data: Data) {
-        state.withLock { state in
-            state.waiting.append(data)
-            transferWaiting(&state)
-        }
+        state.withLock { $0.waiting.append(data) }
+        transferWaitingSoon()
     }
 
-    /// Transfers what waits, if the session is active and the other app installed; else keeps
-    /// it for activation (`session(_:activationDidCompleteWith:error:)`) or the app's install
-    /// (`sessionWatchStateDidChange(_:)`, `sessionCompanionAppInstalledDidChange(_:)`). Under
-    /// the lock, so a session going inactive can't come between the check and the transfer.
-    /// Neither call here reports through the delegate, which takes the same lock.
-    private func transferWaiting(_ state: inout State) {
-        guard state.isActivated, !state.waiting.isEmpty else { return }
+    /// Where every transfer runs, one at a time, in the order asked: no framework call is
+    /// made with the lock held, and nothing waits on this queue.
+    private let transfers = DispatchQueue(label: "com.plusplusinc.plusplus.queue.transfers")
+
+    private func transferWaitingSoon() {
+        transfers.async { [self] in transferWaiting() }
+    }
+
+    /// Transfers what waits, in order and once, if the session is active as it goes and the
+    /// other app installed; else keeps it for activation
+    /// (`session(_:activationDidCompleteWith:error:)`) or the app's install
+    /// (`sessionWatchStateDidChange(_:)`, `sessionCompanionAppInstalledDidChange(_:)`). Runs
+    /// on `transfers` only, so no two take what waits at once; the lock is held only to take it.
+    private func transferWaiting() {
         let session = WCSession.default
         #if os(iOS)
         let isReachable = session.isPaired && session.isWatchAppInstalled
         #else
         let isReachable = session.isCompanionAppInstalled
         #endif
-        guard isReachable else {
-            let count = state.waiting.count
-            Logger.queue.info("Holding \(count) queued: the other app isn't there")
+        // A Watch being switched to leaves the session inactive: held until it is active again.
+        guard session.activationState == .activated, isReachable else {
+            let count = state.withLock(\.waiting.count)
+            if count > 0 {
+                Logger.queue.info("Holding \(count) queued: no active session to the other app")
+            }
             return
         }
-        for data in state.waiting {
+        let waiting = state.withLock { state in
+            defer { state.waiting = [] }
+            return state.waiting
+        }
+        for data in waiting {
             session.transferUserInfo([Self.key: data])
         }
-        state.waiting = []
     }
 
     func handled() {
@@ -105,8 +116,9 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
     /// would come.
     func drained() async {
         await withCheckedContinuation { continuation in
+            let isPending = WCSession.default.hasContentPending
             let done = state.withLock { state in
-                guard state.isOpen, !isDrained(state) else { return true }
+                guard state.isOpen, !isDrained(state, isPending: isPending) else { return true }
                 state.drainedWaiters.append(continuation)
                 return false
             }
@@ -116,15 +128,19 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
         }
     }
 
-    private func isDrained(_ state: State) -> Bool {
+    /// `isPending`, `hasContentPending` as read just before, outside the lock.
+    private func isDrained(_ state: State, isPending: Bool) -> Bool {
         state.hasAnswered && state.handled >= state.delivered
-            && (!state.isActivated || !WCSession.default.hasContentPending)
+            && (!state.isActivated || !isPending)
     }
 
     /// Lets every `drained()` go on once nothing is pending.
     private func releaseIfDrained() {
+        let isPending = WCSession.default.hasContentPending
         let waiters = state.withLock { state in
-            guard isDrained(state) else { return [CheckedContinuation<Void, Never>]() }
+            guard isDrained(state, isPending: isPending) else {
+                return [CheckedContinuation<Void, Never>]()
+            }
             defer { state.drainedWaiters = [] }
             return state.drainedWaiters
         }
@@ -144,8 +160,8 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
         state.withLock { state in
             state.isActivated = activationState == .activated
             state.hasAnswered = true
-            transferWaiting(&state)
         }
+        transferWaitingSoon()
         releaseIfDrained()
     }
 
@@ -170,12 +186,12 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
 
     /// The Watch paired, or its app installed: what waited for it goes.
     func sessionWatchStateDidChange(_: WCSession) {
-        state.withLock { transferWaiting(&$0) }
+        transferWaitingSoon()
     }
     #else
     /// The phone's app installed: what waited for it goes.
     func sessionCompanionAppInstalledDidChange(_: WCSession) {
-        state.withLock { transferWaiting(&$0) }
+        transferWaitingSoon()
     }
     #endif
 }
