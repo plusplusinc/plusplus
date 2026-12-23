@@ -7,6 +7,7 @@ network.
 """
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -108,8 +109,7 @@ class SchemaGuard(StandIns):
         root = Path(self.dir.name) / "repo"
         (root / "scripts").mkdir(parents=True)
         for name in ("device.sh", "common.sh"):
-            (root / "scripts" / name).write_bytes((DEVICE.parent / name).read_bytes())
-            (root / "scripts" / name).chmod(0o755)
+            shutil.copy2(DEVICE.parent / name, root / "scripts" / name)
         subprocess.run(["git", "init", "-q", str(root)], check=True)
         self.store = root / "Packages/Sources/WorkoutStore"
         self.store.mkdir(parents=True)
@@ -119,11 +119,15 @@ class SchemaGuard(StandIns):
         self.device = root / "scripts/device.sh"
         self.record = root / ".build/phone-schema"
 
-    def record_this_build(self, branch="other-branch"):
-        version, model = self.run_device("--schema").stdout.rstrip("\n").split("\t")
-        self.assertEqual(version, "2.0.0")
+    def record_this_build(self):
+        versions = self.run_device("--schema").stdout.split()
+        self.assertEqual([v.split("=")[0] for v in versions], ["1.0.0", "2.0.0"])
         self.record.parent.mkdir(exist_ok=True)
-        self.record.write_text(f"{version}\t{branch}\t{model}\n")
+        self.record.write_text(f"2.0.0\tother-branch\t{','.join(versions)}\n")
+
+    def change_the_model(self):
+        (self.store / "StoreSchemaV2.swift").write_text(
+            MODEL.replace('var name = ""', 'var name = ""\n        var note: String?'))
 
     def assert_refused(self, result, reason):
         self.assertEqual(result.returncode, 65, result.stderr)
@@ -135,11 +139,18 @@ class SchemaGuard(StandIns):
 
     def test_the_same_version_with_another_model_is_refused(self):
         self.record_this_build()
-        (self.store / "StoreSchemaV2.swift").write_text(
-            MODEL.replace('var name = ""', 'var name = ""\n        var note: String?'))
-        self.assert_refused(self.run_device(), "the two declare different models")
+        self.change_the_model()
+        self.assert_refused(self.run_device(),
+                            "lacks its 2.0.0 or declares another model under that number")
         self.env["PLUSPLUS_OLDER_SCHEMA"] = "1"
         self.assert_passed(self.run_device())
+
+    def test_a_newer_version_over_another_model_of_the_phones_is_refused(self):
+        self.record_this_build()
+        self.change_the_model()
+        (self.store / "StoreSchemaV3.swift").write_text(
+            "enum StoreSchemaV3 { static let v = Schema.Version(3, 0, 0) }\n")
+        self.assert_refused(self.run_device(), "lacks its 2.0.0")
 
     def test_the_same_model_passes_whatever_its_comments_and_extensions(self):
         self.record_this_build()
@@ -148,14 +159,13 @@ class SchemaGuard(StandIns):
             + "\nextension StoreSchemaV2.StoredThing {\n    var shown: String { name }\n}\n")
         self.assert_passed(self.run_device())
 
-    def test_a_record_without_a_model_is_checked_by_its_version_alone(self):
+    def test_a_record_without_models_is_checked_by_its_version_alone(self):
         self.record.parent.mkdir()
         self.record.write_text("2.0.0\tmain\n")
         self.assert_passed(self.run_device())
         self.record.write_text("3.0.0\tmain\n")
         self.calls.write_text("")
-        self.assert_refused(self.run_device(), "the phone has 3.0.0 from main")
-
+        self.assert_refused(self.run_device(), "has schema 3.0.0 from main, and this build lacks")
 
 if __name__ == "__main__":
     unittest.main()
