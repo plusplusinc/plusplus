@@ -20,10 +20,20 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
     public private(set) var ended: LinkEnd?
     /// Discarded on the wrist, before the phone heard.
     public private(set) var isDiscarded = false
-    /// What the wrist did in the last workout session that the phone had not confirmed when its
-    /// state moved the wrist to the next: sent again until the phone's end for it says it has
-    /// joined them (`endEarlier(_:)`). Nil with none; absent from a copy saved before it.
-    public private(set) var earlier: Held?
+    /// What the wrist did in earlier workout sessions that the phone had not confirmed when its
+    /// state moved the wrist to the next, oldest first: each sent again until the phone's end
+    /// for it says it has joined them (`endEarlier(_:for:)`). At most `earlierLimit`, the
+    /// oldest let go past it.
+    public var earlier: [Held] {
+        heldEarlier ?? []
+    }
+
+    /// Nil with none, and in a copy saved before it.
+    private var heldEarlier: [Held]?
+
+    /// How many earlier workout sessions the wrist holds actions for: each is a workout the
+    /// phone moved on from out of reach of the Watch, so more than one is rare.
+    public static let earlierLimit = 3
 
     /// Actions held for a workout session.
     public struct Held: Codable, Equatable, Sendable {
@@ -95,10 +105,10 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
             let carried = sessionID.flatMap { id in
                 pending.isEmpty || isDiscarded ? nil : Held(session: id, actions: pending)
             }
-            let kept = carried ?? earlier
+            let kept = (earlier + [carried].compactMap(\.self)).suffix(Self.earlierLimit)
             self = Self()
             sessionID = session
-            earlier = kept
+            heldEarlier = kept.isEmpty ? nil : Array(kept)
         }
         guard state.rev > base?.rev ?? -1 else { return }
         var state = state
@@ -127,11 +137,16 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
         Self.drop(from: &pending, by: end)
     }
 
-    /// The phone's end of the `earlier` workout session: as `end(_:)` drops from `pending`.
-    public mutating func endEarlier(_ end: LinkEnd) {
-        guard var held = earlier else { return }
-        Self.drop(from: &held.actions, by: end)
-        earlier = held.actions.isEmpty ? nil : held
+    /// The phone's end of the `earlier` workout session `session`: as `end(_:)` drops from
+    /// `pending`.
+    public mutating func endEarlier(_ end: LinkEnd, for session: UUID) {
+        let kept = earlier.compactMap { held in
+            guard held.session == session else { return held }
+            var left = held
+            Self.drop(from: &left.actions, by: end)
+            return left.actions.isEmpty ? nil : left
+        }
+        heldEarlier = kept.isEmpty ? nil : kept
     }
 
     private static func drop(from actions: inout [LinkAction], by end: LinkEnd) {

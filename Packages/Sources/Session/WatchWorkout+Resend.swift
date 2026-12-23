@@ -19,16 +19,16 @@ extension WatchWorkout {
         return (session, linked.pending)
     }
 
-    /// What the wrist held for the last workout session when the next one's state came
-    /// (`LinkedWorkout.earlier`): sent with `held` until the phone's end for it joins them.
-    private var heldEarlier: LinkedWorkout.Held? {
-        guard !isAlone, stopped == nil else { return nil }
-        return linked?.earlier
+    /// What the wrist held for earlier workout sessions when the next one's state came
+    /// (`LinkedWorkout.earlier`): each sent with `held` until the phone's end for it joins them.
+    private var heldEarlier: [LinkedWorkout.Held] {
+        guard !isAlone, stopped == nil else { return [] }
+        return linked?.earlier ?? []
     }
 
     /// Whether the phone owes the Watch something: a confirmation, or a plan.
     private var isOwed: Bool {
-        held != nil || heldEarlier != nil || planAsked != nil
+        held != nil || !heldEarlier.isEmpty || planAsked != nil
     }
 
     /// Asks for a plan the Watch lacks, with a hello the phone answers with it, and sends the
@@ -39,8 +39,8 @@ extension WatchWorkout {
         if let planAsked {
             send(.hello, session: planAsked)
         }
-        if let heldEarlier {
-            send(.actions(heldEarlier.actions), session: heldEarlier.session)
+        for earlier in heldEarlier {
+            send(.actions(earlier.actions), session: earlier.session)
         }
         if let held {
             send(.actions(held.actions), session: held.session)

@@ -16,10 +16,10 @@ extension WatchWorkout {
         // Its plan's state was lost or overtaken: asked for until it comes, but not for a
         // workout discarded here.
         planAsked = linked.lacksPlan && !linked.holdsDiscard ? session : nil
-        self.linked = linked.live == nil && !linked.holdsDiscard && linked.earlier == nil
+        self.linked = linked.live == nil && !linked.holdsDiscard && linked.earlier.isEmpty
             ? nil : linked
-        if linked.earlier != nil {
-            // The last workout's, which the phone has yet to join: sent until it does.
+        if !linked.earlier.isEmpty {
+            // Earlier workouts', which the phone has yet to join: sent until it does.
             sendHeld()
         }
         if let planAsked {
