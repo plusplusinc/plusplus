@@ -76,21 +76,23 @@ extension StoredWeekPlan {
             \.trainingDays,
             to: plan.trainingDays.sorted().map(String.init).joined(separator: ","),
         )
-        update(\.workoutOrder, to: plan.order.map(\.uuidString).joined(separator: ","))
+        update(\.workoutOrder, to: Self.joined(plan.order))
         update(\.ordering, to: plan.ordering.rawValue)
         if let seed = plan.seed {
             update(\.shuffleSeed, to: Int(Int64(bitPattern: seed)))
         }
         update(\.shuffleRound, to: plan.shuffle?.round ?? Self.noDraw)
         update(\.shuffleRoundStart, to: plan.shuffle?.roundStart)
-        update(
-            \.shuffleCarried,
-            to: plan.shuffle?.carried?.map(\.uuidString).joined(separator: ","),
-        )
+        update(\.shuffleCarried, to: plan.shuffle?.carried.map(Self.joined))
     }
 
     /// Ids joined by commas; one this build can't read is left out.
     private static func ids(_ joined: String) -> [UUID] {
         joined.split(separator: ",").compactMap { UUID(uuidString: String($0)) }
+    }
+
+    /// Ids joined by commas, as `ids(_:)` reads them.
+    private static func joined(_ ids: [UUID]) -> String {
+        ids.map(\.uuidString).joined(separator: ",")
     }
 }

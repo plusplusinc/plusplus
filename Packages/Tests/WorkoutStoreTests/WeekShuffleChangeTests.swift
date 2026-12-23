@@ -56,6 +56,58 @@ struct WeekShuffleChangeTests {
         }
     }
 
+    /// `count` ids, the same each run: a workout's id is part of its deal.
+    private static func ids(_ count: Int) -> [UUID] {
+        (1 ... count)
+            .compactMap { UUID(uuidString: "00000000-0000-0000-0000-0000000000\($0 + 10)") }
+    }
+
+    @Test("The pass after an add is dealt afresh, not the pass the add came in again")
+    func dealtAfreshAfterAdd() {
+        let ids = Self.ids(6)
+        var repeated = 0
+        for seed in UInt64(0) ..< 40 {
+            var walk = Walk(plan: WeekPlan(
+                trainingDays: Set(1 ... 7),
+                order: Array(ids.prefix(5)),
+                seed: seed,
+            ).choosing(.shuffle, finishes: [], now: Week.nov(23, 6)))
+            for _ in 0 ..< 6 {
+                walk.finish(walk.rest[0])
+            }
+            // The second pass, one done; the sixth comes in among the rest.
+            let second = walk.coming(walk.rest.count)
+            walk.plan.add(ids[5], finishes: walk.finishes, now: Week.nov(walk.day, 7))
+            walk.rest = walk.coming(walk.rest.count + 1)
+            while walk.rest.count > 1 {
+                walk.finish(walk.rest[0])
+            }
+            walk.finish(walk.rest[0])
+            let third = walk.coming(6).filter { $0 != ids[5] }
+            if Array(third.suffix(second.count)) == second {
+                repeated += 1
+            }
+        }
+        // By chance, about one in 30 of four in a row would read the same.
+        #expect(repeated <= 4)
+    }
+
+    @Test("A workout done, removed, and added back is not next")
+    func addedBackNotNext() {
+        let ids = Self.ids(4)
+        for seed in UInt64(0) ..< 40 {
+            var walk = Walk(
+                plan: WeekPlan(trainingDays: Set(1 ... 7), order: ids, seed: seed)
+                    .choosing(.shuffle, finishes: [], now: Week.nov(23, 6)),
+            )
+            walk.finish(walk.rest[0])
+            let done = walk.finishes[0].workoutID
+            walk.plan.remove(done, finishes: walk.finishes, now: Week.nov(walk.day, 7))
+            walk.plan.add(done, finishes: walk.finishes, now: Week.nov(walk.day, 8))
+            #expect(walk.coming(1) != [done], "seed \(seed)")
+        }
+    }
+
     @Test("Through adds and removes in passes 1 to 5, the rest of the pass keeps its order")
     func changesKeepThePass() {
         var draws = Draws(state: 3)
