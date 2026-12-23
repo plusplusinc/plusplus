@@ -15,13 +15,29 @@ struct ExerciseFilterTests {
         #expect(names(ExerciseFilter()) == list.all.map(\.name))
     }
 
-    @Test("A muscle filter shows what works any chosen group, mainly or along the way")
-    func muscleAnyOf() {
-        let shown = Set(names(ExerciseFilter(muscleGroups: [.back, .chest])))
-        #expect(shown.isSuperset(of: ["Pull-up", "Push-up", "Farmer\u{2019}s carry"]))
-        #expect(shown.contains("Romanian deadlift"))
+    @Test("One muscle group shows what works it, mainly or along the way")
+    func muscleOne() {
+        let shown = Set(names(ExerciseFilter(muscleGroups: [.legs])))
+        #expect(shown.isSuperset(of: ["Calf raise", "Goblet squat", "Romanian deadlift"]))
+        #expect(!shown.contains("Plank"))
         #expect(!shown.contains("Biceps curl"))
-        #expect(!shown.contains("Calf raise"))
+    }
+
+    @Test("Two muscle groups show only what works both, those that mainly work one first")
+    func muscleAllOf() {
+        let filter = ExerciseFilter(muscleGroups: [.legs, .core])
+        let shown = list.filtered(by: filter, matching: "").matches
+        let shownNames = Set(shown.map(\.name))
+        // A goblet squat mainly works legs and abs along the way; a calf raise works legs alone.
+        #expect(shownNames.contains("Goblet squat"))
+        #expect(!shownNames.contains("Calf raise"))
+        #expect(!shownNames.contains("Plank"), "Plank works core alone")
+        let worked = { (exercise: Exercise) in
+            exercise.mainGroups.union(exercise.tags.secondary.map(\.group))
+        }
+        #expect(shown.allSatisfy { filter.muscleGroups.isSubset(of: worked($0)) })
+        let mainly = shown.map { !$0.mainGroups.isDisjoint(with: filter.muscleGroups) }
+        #expect(mainly == mainly.sorted { $0 && !$1 }, "Main matches come first")
     }
 
     @Test("Those that mainly work a chosen group come first, A to Z within each")
@@ -81,7 +97,7 @@ struct ExerciseFilterTests {
 
     @Test("Every filter and the search must hold together")
     func together() {
-        let filter = ExerciseFilter(muscleGroups: [.back, .chest], kind: .mobility)
+        let filter = ExerciseFilter(muscleGroups: [.back, .core], kind: .mobility)
         let shown = names(filter)
         #expect(shown.contains("Cat-cow"))
         #expect(!shown.contains("Pull-up"))

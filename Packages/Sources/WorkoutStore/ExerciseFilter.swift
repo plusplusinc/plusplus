@@ -90,9 +90,9 @@ extension ExerciseTags.Muscle {
 /// What Add exercise's list is narrowed by: muscle groups, a kind, and equipment, each off
 /// while empty. Every filter that is on must hold, and the search with them.
 ///
-/// - Muscle, any of: an exercise shows when it works a chosen group mainly (its own groups, or
-///   a primary muscle's) or along the way (a secondary muscle's). Those that mainly do come
-///   first, A to Z within each.
+/// - Muscle, all of: an exercise shows when it works every chosen group, each mainly (its own
+///   groups, or a primary muscle's) or along the way (a secondary muscle's). Those that mainly
+///   work one of them come first, A to Z within each.
 /// - Kind, one at a time.
 /// - Equipment: everything an exercise uses is among the chosen pieces; a bodyweight exercise
 ///   shows only with No equipment chosen.
@@ -168,13 +168,11 @@ public struct ExerciseFilter: Hashable, Sendable {
     /// nil when it doesn't pass.
     fileprivate func muscleMatch(_ exercise: Exercise) -> MuscleMatch? {
         guard !muscleGroups.isEmpty else { return .mainly }
-        if !exercise.mainGroups.isDisjoint(with: muscleGroups) {
-            return .mainly
+        let main = exercise.mainGroups
+        guard muscleGroups.isSubset(of: main.union(exercise.tags.secondary.map(\.group))) else {
+            return nil
         }
-        if !Set(exercise.tags.secondary.map(\.group)).isDisjoint(with: muscleGroups) {
-            return .alongTheWay
-        }
-        return nil
+        return main.isDisjoint(with: muscleGroups) ? .alongTheWay : .mainly
     }
 
     fileprivate func passesKind(_ exercise: Exercise) -> Bool {
@@ -233,7 +231,7 @@ extension ExerciseFilter {
 /// What a filtered list shows.
 public struct FilteredExercises: Equatable, Sendable {
     /// The exercises every filter and the search hold for: those that mainly work a chosen
-    /// group first, then those that work one along the way, A to Z within each.
+    /// group first, then those that work them all only along the way, A to Z within each.
     public let matches: [Exercise]
     /// The exercises one piece short of the chosen equipment, a section per missing piece.
     public let alsoNeeds: [NeedsSection<Exercise>]

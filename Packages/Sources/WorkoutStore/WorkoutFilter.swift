@@ -1,7 +1,8 @@
 /// What the Workouts list is narrowed by: muscle groups, equipment, and length, each off while
 /// empty or full. Every filter that is on must hold. It reads only a workout's summary.
 ///
-/// - Muscle, any of: a workout shows when it mainly works a chosen group.
+/// - Muscle, all of: a workout shows when, for every chosen group, one of its exercises mainly
+///   works it, so each group chosen narrows the list.
 /// - Equipment: everything the workout uses is among the chosen pieces, so a bodyweight
 ///   exercise never counts, a workout using nothing passes any choice, and No equipment alone
 ///   passes only workouts using nothing.
@@ -69,12 +70,7 @@ public struct WorkoutFilter: Hashable, Sendable {
     }
 
     private func passesAllButEquipment(_ summary: WorkoutSummary) -> Bool {
-        if !muscleGroups.isEmpty,
-           !summary.muscles.contains(where: { muscleGroups.contains($0.group) })
-        {
-            return false
-        }
-        return length.contains(summary.minutes)
+        muscleGroups.isSubset(of: summary.muscles.map(\.group)) && length.contains(summary.minutes)
     }
 
     private func passesEquipment(_ summary: WorkoutSummary) -> Bool {

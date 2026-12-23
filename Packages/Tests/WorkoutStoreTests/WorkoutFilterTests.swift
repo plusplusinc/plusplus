@@ -19,15 +19,32 @@ struct WorkoutFilterTests {
         #expect(!WorkoutFilter(muscleGroups: [.legs]).passes(nil))
     }
 
-    @Test("Muscle passes a workout that mainly works a chosen group")
+    @Test("Muscle passes a workout that mainly works the one chosen group")
     func muscle() throws {
-        let filter = WorkoutFilter(muscleGroups: [.legs, .core])
-        #expect(filter.passes(Self.summary(1800, [.chest, .legs], [])))
-        #expect(!filter.passes(Self.summary(1800, [.chest, .back], [])))
+        let legs = WorkoutFilter(muscleGroups: [.legs])
+        #expect(legs.passes(Self.summary(1800, [.chest, .legs], [])))
+        #expect(legs.passes(Self.summary(1800, [.legs, .core], [])))
+        #expect(!legs.passes(Self.summary(1800, [.chest, .back], [])))
         // A goblet squat works core only along the way: no workout of it passes Core.
         let squat = try #require(Workout(exercises: [.builtIn("Goblet squat")]).summary)
         #expect(!WorkoutFilter(muscleGroups: [.core]).passes(squat))
-        #expect(WorkoutFilter(muscleGroups: [.legs]).passes(squat))
+        #expect(legs.passes(squat))
+    }
+
+    @Test("Muscle with two groups passes only a workout that mainly works both")
+    func muscleAllOf() throws {
+        let legsOnly = try #require(
+            Workout(exercises: [.builtIn("Calf raise"), .builtIn("Goblet squat")]).summary,
+        )
+        let legsAndCore = try #require(
+            Workout(exercises: [.builtIn("Goblet squat"), .builtIn("Plank")]).summary,
+        )
+        let filter = WorkoutFilter(muscleGroups: [.legs, .core])
+        // The goblet squat's abs along the way don't make the legs-only workout a core one.
+        #expect(!filter.passes(legsOnly))
+        #expect(filter.passes(legsAndCore))
+        #expect(!filter.passes(Self.summary(1800, [.chest, .legs], [])))
+        #expect(!WorkoutFilter(muscleGroups: [.legs, .core, .chest]).passes(legsAndCore))
     }
 
     @Test("Equipment passes a workout whose every piece is chosen; bodyweight never counts")
