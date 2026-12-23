@@ -20,7 +20,7 @@ struct ExerciseListSnapshotTests {
     private func bar(isOpen: Bool, @ViewBuilder leading: () -> some View) -> some View {
         BarSearchField(
             text: .constant(""),
-            isOpen: .constant(isOpen),
+            phase: .constant(isOpen ? .open : .closed),
             prompt: "Search",
             width: Self.screenWidth - 2 * Spacing.md,
             leading: leading,

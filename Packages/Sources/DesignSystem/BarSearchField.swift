@@ -22,7 +22,8 @@ import SwiftUI
 /// rather than taking it over.
 ///
 /// Given a `title` and no leading button, as a pushed screen's beside the system's back button,
-/// the item spans the bar only while the field is open and while it opens or closes (`spans`).
+/// the item spans the bar only while the field is open and while it opens or closes
+/// (`BarSearchPhase`, which lists what the bar shows at each point).
 /// At rest it holds the search button alone, so the bar shows its own inline title, and a push
 /// or a pop slides it as on any screen; a title drawn in the item only crossfaded in place, and a
 /// wide item made the bar drop its own title. Spanning, the item draws a copy of the title in its
@@ -32,7 +33,7 @@ import SwiftUI
 /// once as the open field took its room and came back only after the close. The open takes two
 /// updates: the item spans the bar in one, nothing moving, and the field opens in the next.
 ///
-/// With a leading button the item spans the bar always (`isSpanning` held true) and draws the
+/// With a leading button the item spans the bar always (`spansAlways`) and draws the
 /// title at rest too: the bar's own leading item beside a spanning one left no room, and the
 /// field reaching over it took no taps there.
 ///
@@ -48,52 +49,44 @@ public struct BarSearchField<Leading: View>: View {
     /// The item's width, the bar's between its margins.
     let width: CGFloat
     /// The bar's inline title, drawn here for the field to cover while the item `spans` the bar;
-    /// nil when the item spans it always and the bar keeps its own.
+    /// nil draws none.
     let title: LocalizedStringKey?
     /// Room the bar keeps left of the item for its back button; the title centers half of it left.
     let leadingRoom: CGFloat
     /// The bar's leading button, drawn at the item's leading edge for the field to take over, for
-    /// an item that spans the bar always (`isSpanning` held true). It brings its own glass
+    /// an item that spans the bar always (`spansAlways`). It brings its own glass
     /// (`BarGlassButtonStyle`).
     let leading: Leading
+    /// Runs as the field comes in, inside its animation.
+    let onOpen: () -> Void
     let onSubmit: () -> Void
 
-    /// `isOpen` is the host's: the bar reads its item's elements again only as the host's state
+    /// `phase` is the host's: the bar reads its item's elements again only as the host's state
     /// changes. Kept inside, the open field read as closed to VoiceOver and the UI tests.
-    /// `isSpanning`, the host's too, holds the item across the bar while the field is closed: for
-    /// the update before the open, and from the close's start until its motion has run.
     public init(
         text: Binding<String>,
-        isOpen: Binding<Bool>,
-        isSpanning: Binding<Bool> = .constant(false),
+        phase: Binding<BarSearchPhase>,
         prompt: LocalizedStringKey,
         width: CGFloat,
         title: LocalizedStringKey? = nil,
         leadingRoom: CGFloat = 0,
+        onOpen: @escaping () -> Void = { },
         onSubmit: @escaping () -> Void = { },
         @ViewBuilder leading: () -> Leading,
     ) {
         _text = text
-        _isOpen = isOpen
-        _isSpanning = isSpanning
+        _phase = phase
         self.prompt = prompt
         self.width = width
         self.title = title
         self.leadingRoom = leadingRoom
+        self.onOpen = onOpen
         self.onSubmit = onSubmit
         self.leading = leading()
     }
 
-    @Binding var isOpen: Bool
-    @Binding var isSpanning: Bool
-    /// Set by the tap that opens the field, for the next update, once the item spans the bar,
-    /// to open it.
-    @State private var opensNext = false
-    /// Whether the field's glass reaches on into the search button's, fused with it.
-    @State private var meetsButton = false
-    /// The wait before the field's end pulls back off the search button, or before the field
-    /// goes once its end has met it.
-    @State private var meeting: Task<Void, Never>?
+    @Binding var phase: BarSearchPhase
+    @State private var sequence = BarSearchSequence()
     @Namespace private var glass
     /// The item's middle in global coordinates, where the title is laid out; its offset moves it
     /// to the bar's middle. Read from the item, not the title, which its own offset moves.
@@ -101,9 +94,6 @@ public struct BarSearchField<Leading: View>: View {
     @State private var titleWidth: CGFloat = 0
     @Environment(\.displayScale) private var displayScale
     @FocusState private var isFocused: Bool
-    /// Set by the tap that opens the field, for it to take focus as it appears; not when it
-    /// appears again as the host comes back from a pushed screen, keyboard down.
-    @State private var focusesOnAppear = false
 
     @ScaledMetric(relativeTo: .body) private var height = Touch.minimum
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -115,7 +105,7 @@ public struct BarSearchField<Leading: View>: View {
         // the field's end reaches into the button.
         GlassEffectContainer(spacing: Spacing.sm) {
             HStack(spacing: Spacing.sm) {
-                if isOpen {
+                if phase.showsField {
                     field
                 } else {
                     leading
@@ -143,33 +133,32 @@ public struct BarSearchField<Leading: View>: View {
         // and does not take its tint.
         .tint(.pp(.textPrimary))
         .onChange(of: isFocused) { _, focused in
-            if !focused, text.isEmpty, isOpen {
+            if !focused, text.isEmpty, phase.showsField {
                 collapse()
             }
         }
-        // Opened by the host, it takes focus too; back from a pushed screen `isOpen` is unchanged.
-        .onChange(of: isOpen) { _, open in
-            if open, !isFocused {
+        // Focus follows the field in even if its appearing didn't take it; back from a pushed
+        // screen the phase is unchanged.
+        .onChange(of: phase.showsField) { _, isShown in
+            if isShown, !isFocused {
                 isFocused = true
             }
         }
         // The open's second update: the item spans the bar, the title's copy drawn.
-        .onChange(of: isSpanning) { _, spanning in
-            if spanning, opensNext {
-                opensNext = false
-                openField()
+        .onChange(of: phase) { _, reached in
+            if reached == .spanning {
+                open()
             }
         }
     }
 
-    /// Whether the item spans the bar, drawing a copy of the bar's title, which the host takes
-    /// away: while the field is open, and while it opens or closes.
-    public static func spans(isOpen: Bool, isSpanning: Bool) -> Bool {
-        isOpen || isSpanning
+    /// Whether the item spans the bar at rest too, drawing `leading` and the title.
+    static var spansAlways: Bool {
+        Leading.self != EmptyView.self
     }
 
     private var spans: Bool {
-        title == nil || Self.spans(isOpen: isOpen, isSpanning: isSpanning)
+        Self.spansAlways || phase.spansBar
     }
 
     /// Fades on the field's curve as the field stretches over it, and back as the field leaves it;
@@ -185,7 +174,7 @@ public struct BarSearchField<Leading: View>: View {
                 .fixedSize()
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { titleWidth = $0 }
                 .offset(x: titleOffset)
-                .opacity(spans && !isOpen ? 1 : 0)
+                .opacity(spans && !phase.showsField ? 1 : 0)
                 .allowsHitTesting(false)
                 // The bar's own title is the screen's, read out at rest; the copy shows only
                 // under the field or as it goes. The bar ignores `accessibilityHidden`.
@@ -202,7 +191,7 @@ public struct BarSearchField<Leading: View>: View {
     /// How far the field's glass reaches past its own end while it meets the search button: over
     /// the gap and into the button's glass.
     private var meetingReach: CGFloat {
-        meetsButton ? Spacing.sm + Self.meetingOverlap : 0
+        phase.meetsButton && !reduceMotion ? Spacing.sm + Self.meetingOverlap : 0
     }
 
     private static var meetingOverlap: CGFloat {
@@ -243,10 +232,10 @@ public struct BarSearchField<Leading: View>: View {
         .glassEffectTransition(glassTransition)
         // Laid out at its own width, so the reach runs under the button without moving it.
         .padding(.trailing, -meetingReach)
-        // Arrives with this update, so it takes focus as it appears.
+        // Arrives with this update, so it takes focus as it appears; not when it appears again as
+        // the host comes back from a pushed screen, keyboard down.
         .onAppear {
-            if focusesOnAppear {
-                focusesOnAppear = false
+            if phase == .arriving {
                 isFocused = true
             }
         }
@@ -258,8 +247,8 @@ public struct BarSearchField<Leading: View>: View {
             // system's replace effect keeps its own, longer timing, and closing, it was still
             // turning the X back into the glass well after the field had gone.
             ZStack {
-                symbol("magnifyingglass", isShown: !isOpen)
-                symbol("xmark", isShown: isOpen)
+                symbol("magnifyingglass", isShown: !phase.showsField)
+                symbol("xmark", isShown: phase.showsField)
             }
             .font(.ppBarGlyph)
             .foregroundStyle(.pp(.textPrimary))
@@ -268,13 +257,13 @@ public struct BarSearchField<Leading: View>: View {
             .accessibilityShown(false)
         }
         .buttonStyle(.barGlass(width: height))
-        .accessibilityLabel(isOpen ? "Close search" : "Search")
+        .accessibilityLabel(phase.showsField ? "Close search" : "Search")
         // One identifier for both labels, so a UI test finds the button however it reads.
         .accessibilityIdentifier("barSearch.button")
     }
 
     private func toggle() {
-        if isOpen {
+        if phase.showsField {
             close()
         } else {
             open()
@@ -291,58 +280,17 @@ public struct BarSearchField<Leading: View>: View {
         max(width - height - Spacing.sm, 0)
     }
 
-    private var motion: Animation {
-        reduceMotion ? .fade : .tapChange
-    }
-
     /// Spans the bar first, if it doesn't yet, and opens the field in the next update.
     private func open() {
-        meeting?.cancel()
-        guard spans else {
-            opensNext = true
-            isSpanning = true
-            return
-        }
-        openField()
-    }
-
-    /// The field arrives already reaching into the search button, so the morph runs its end into
-    /// the button's glass; once it has arrived, it pulls back to rest.
-    private func openField() {
-        focusesOnAppear = true
-        withAnimation(motion) {
-            isOpen = true
-            isSpanning = false
-            meetsButton = !reduceMotion
-        }
-        guard !reduceMotion else { return }
-        meeting = Task {
-            try? await Task.sleep(for: Self.arrival, tolerance: .zero)
-            guard !Task.isCancelled else { return }
-            withAnimation(motion) { meetsButton = false }
-        }
-    }
-
-    /// How long the field's end takes to reach the search button, on `tapChange`.
-    private static var arrival: Duration {
-        .seconds(0.22)
-    }
-
-    /// The field shrinking back into the leading button. It starts slowly, so the field's end
-    /// pulls off the search button's glass rather than snapping off it: on `tapChange`, whose
-    /// spring starts fast, the two parted between one frame and the next.
-    private static var closing: Animation {
-        .easeInOut(duration: closingDuration)
-    }
-
-    private static var closingDuration: TimeInterval {
-        0.28
-    }
-
-    /// How long the field's end takes to meet the search button before the field goes. The field
-    /// leaves the hierarchy at once, so its end has to be in the button's glass first.
-    private static var meetingBeforeClose: Duration {
-        .seconds(0.04)
+        sequence.play(
+            BarSearchStep.opening(
+                from: phase,
+                spansAlways: Self.spansAlways,
+                reduceMotion: reduceMotion,
+            ),
+            on: $phase,
+            onArrive: onOpen,
+        )
     }
 
     private func close() {
@@ -351,37 +299,10 @@ public struct BarSearchField<Leading: View>: View {
         collapse()
     }
 
-    /// The item keeps spanning the bar through the close, and gives the bar back its title once
-    /// the close has run: timed from the close's start to its own duration,
-    /// not from `withAnimation`'s completion, which sometimes runs before the first frame.
+    /// A tap on the X asks for it twice, the second time as the focus leaves, a moment later, and
+    /// the close is timed from there.
     private func collapse() {
-        meeting?.cancel()
-        guard !reduceMotion else {
-            withAnimation(motion) {
-                isOpen = false
-                isSpanning = true
-            }
-            meeting = Task { await endSpanning(after: .seconds(Motion.fade)) }
-            return
-        }
-        withAnimation(motion) { meetsButton = true }
-        meeting = Task {
-            try? await Task.sleep(for: Self.meetingBeforeClose, tolerance: .zero)
-            guard !Task.isCancelled else { return }
-            withAnimation(Self.closing) {
-                isOpen = false
-                isSpanning = true
-                meetsButton = false
-            }
-            await endSpanning(after: .seconds(Self.closingDuration))
-        }
-    }
-
-    /// Unless an open has taken over.
-    private func endSpanning(after duration: Duration) async {
-        try? await Task.sleep(for: duration, tolerance: .zero)
-        guard !Task.isCancelled else { return }
-        isSpanning = false
+        sequence.play(BarSearchStep.closing(reduceMotion: reduceMotion), on: $phase)
     }
 }
 
