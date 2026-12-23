@@ -31,6 +31,8 @@ struct WorkoutSessionOpenPauseTests {
         let open = kept.pausing(at: Self.at(60))
         #expect(open.clock(at: Self.at(300)) == 60)
         #expect(open.elapsed(at: Self.at(300)) == .seconds(60))
+        // The clock's reading falls at the open pause's start, as a count run out is logged.
+        #expect(open.date(ofClock: 60) == Self.at(60))
         // Open inside a pause kept: only its part before the open one's start is left out.
         let inside = kept.pausing(at: Self.at(150))
         #expect(inside.clock(at: Self.at(300)) == 120)
@@ -93,6 +95,10 @@ struct WorkoutSessionOpenPauseTests {
                 }
                 #expect(
                     open.clock(at: Self.at(600)) == Double(worked),
+                    "\(pause) open after \(applied)",
+                )
+                #expect(
+                    open.date(ofClock: Double(worked)) == Self.at(Double(pause.0)),
                     "\(pause) open after \(applied)",
                 )
                 heard = open.resuming(at: Self.at(Double(pause.1)))

@@ -96,9 +96,10 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
         return sets.isEmpty ? clock : max(0, clock)
     }
 
-    /// The time paused the clock leaves out: all of it, but while paused, only what came before
-    /// the pause began. A pause heard late, as from the other device out of reach, can be open
-    /// from before pauses already kept, whose time it takes in once it ends (`resuming(at:)`).
+    /// The time paused the clock and `clockStart` leave out: all of it, but while paused, only
+    /// what came before the pause began. A pause heard late, as from the other device out of
+    /// reach, can be open from before pauses already kept, whose time it takes in once it ends
+    /// (`resuming(at:)`).
     private var pausedSecondsOnClock: Double {
         guard isInProgress, let pausedAt else { return pausedSeconds }
         let later = pauses
@@ -145,7 +146,7 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     /// When the elapsed time last stood at zero, as if there had been no pauses: whole seconds
     /// of the elapsed time fall on whole seconds from here, so a clock can tick on them.
     public var clockStart: Date {
-        startedAt.addingTimeInterval(pausedSeconds)
+        startedAt.addingTimeInterval(pausedSecondsOnClock)
     }
 
     /// Paused at `now`; unchanged if already paused or finished.
