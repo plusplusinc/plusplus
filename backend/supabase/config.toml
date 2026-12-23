@@ -1,0 +1,20 @@
+# The settings this folder relies on, for the Supabase CLI. `supabase functions deploy` reads
+# `[functions.mcp]`; the auth settings are also made by hand in the hosted project's dashboard
+# (README.md), and the Apple sign-in keys are set only there.
+project_id = "plusplus"
+
+[auth]
+site_url = "https://plusplus.fit"
+additional_redirect_urls = ["https://plusplus.fit/oauth/consent"]
+
+[auth.oauth_server]
+enabled = true
+# The consent page, consent/index.html, served at site_url plus this path.
+authorization_url_path = "/oauth/consent"
+# AI apps register themselves when someone first connects one.
+allow_dynamic_registration = true
+
+[functions.mcp]
+# The MCP server checks tokens itself: it must answer a signed-out request with the 401 that
+# starts an AI app's sign-in, which the gateway's own check would swallow.
+verify_jwt = false

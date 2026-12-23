@@ -1,0 +1,51 @@
+{
+  "editedAt": "2026-12-14T21:03:11.482Z",
+  "name": "Upper body push with the long warm-up I do before work",
+  "rows": [
+    {
+      "exerciseID": "push-up",
+      "exerciseName": "Push-up",
+      "id": "6F1C2A0E-3B44-4C1A-9E0B-1D2C3B4A5F60",
+      "isRestAuto": true,
+      "isRoundRestAuto": true,
+      "reps": 12,
+      "sets": 3
+    },
+    {
+      "exerciseID": "overhead-press",
+      "exerciseName": "Overhead press",
+      "id": "0B7D9E21-5A6C-4F3B-8D2E-7C6B5A4F3E21",
+      "isRestAuto": true,
+      "isRoundRestAuto": false,
+      "reps": 10,
+      "roundRest": 90,
+      "sets": 3,
+      "supersetID": "A3E4F5D6-1B2C-4D3E-9F8A-7B6C5D4E3F2A",
+      "weight": 30,
+      "weightUnit": "lb"
+    },
+    {
+      "exerciseID": "lateral-raise",
+      "exerciseName": "Lateral raise",
+      "id": "9C8B7A6F-5E4D-4C3B-A2F1-0E9D8C7B6A5F",
+      "isRestAuto": true,
+      "isRoundRestAuto": false,
+      "reps": 12,
+      "roundRest": 90,
+      "sets": 3,
+      "supersetID": "A3E4F5D6-1B2C-4D3E-9F8A-7B6C5D4E3F2A",
+      "weight": 15,
+      "weightUnit": "lb"
+    },
+    {
+      "exerciseID": "plank",
+      "exerciseName": "Plank",
+      "id": "1D2E3F4A-5B6C-4D7E-8F9A-0B1C2D3E4F5A",
+      "isRestAuto": false,
+      "isRoundRestAuto": true,
+      "rest": 30,
+      "seconds": 45,
+      "sets": 3
+    }
+  ]
+}
