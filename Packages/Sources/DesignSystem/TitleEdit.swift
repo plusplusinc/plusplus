@@ -2,8 +2,8 @@
 /// gives it up. The caller keeps one, reads it, and can ask for the edit to end.
 ///
 /// Asking is not ending: the field gives up focus only once SwiftUI's update has ended
-/// (`TitleTextView.Coordinator.moveFocus(of:)`), and what it takes in until then, a key or a
-/// correction the keyboard makes as it goes, is still typed into an open edit, so it is saved.
+/// (`TitleTextView.Coordinator.moveFocus(of:)`), and a key it takes in until then is still
+/// typed into an open edit, so it is saved.
 public struct TitleEdit: Equatable {
     enum Request {
         case begin

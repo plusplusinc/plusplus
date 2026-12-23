@@ -49,6 +49,9 @@ struct TitleTextView: UIViewRepresentable {
         view.returnKeyType = .done
         view.autocapitalizationType = .sentences
         view.setContentHuggingPriority(.required, for: .vertical)
+        if edit?.wrappedValue.isEditing == true {
+            context.coordinator.takeOverFocus(of: view)
+        }
         return view
     }
 
@@ -103,14 +106,9 @@ struct TitleTextView: UIViewRepresentable {
         view.accessibilityHint = accessibilityHint
         view.accessibilityPlaceholder = accessibilityPlaceholder
 
-        if let edit = edit?.wrappedValue {
-            if edit.request != nil {
-                coordinator.moveFocus(of: view)
-            } else if edit.isEditing, coordinator.isNew {
-                coordinator.takeOverFocus(of: view)
-            }
+        if edit?.wrappedValue.request != nil {
+            coordinator.moveFocus(of: view)
         }
-        coordinator.isNew = false
         if let selection, view.selectedRange != selection {
             view.selectedRange = selection
         }
@@ -174,8 +172,6 @@ struct TitleTextView: UIViewRepresentable {
         /// The texts the field has held in this edit: what a draft behind its typing can still
         /// read as. Empty at rest.
         var held: Set<String> = []
-        /// Whether the field has yet to be updated for the first time.
-        var isNew = true
         /// What the placeholder was last drawn from.
         var placeholderLook: PlaceholderLook?
 
@@ -188,11 +184,12 @@ struct TitleTextView: UIViewRepresentable {
         /// hosting view whether it can take focus, SwiftUI answers from the graph it is still
         /// updating, and AttributeGraph logs a dependency cycle, as a tap below a short title
         /// and a touch outside an edited one each did. Read when it runs, so a request taken
-        /// back meanwhile changes nothing; a field that can't do as asked, gone from its window,
-        /// says where its focus is, so nothing stays asked for.
+        /// back meanwhile changes nothing; a field that can't take focus then says so, so nothing
+        /// stays asked for.
         ///
         /// While a list crossfades there are two copies of the title on one edit, and either can
-        /// be the one to act on its end, so the end is the window's to whichever has focus.
+        /// be the one to act on its end, so it takes focus from whichever has it in the window. A
+        /// copy that has already left the window leaves the end to the other.
         func moveFocus(of view: TitleFieldView) {
             DispatchQueue.main.async { [self, weak view] in
                 guard let view, let edit = parent.edit,
@@ -202,6 +199,7 @@ struct TitleTextView: UIViewRepresentable {
                 case .begin:
                     _ = view.becomeFirstResponder()
                 case .end:
+                    guard view.window != nil else { return }
                     _ = view.resignFirstResponder()
                     if edit.wrappedValue.request != nil {
                         view.window?.endEditing(true)
@@ -221,9 +219,7 @@ struct TitleTextView: UIViewRepresentable {
                 guard let view, let edit = parent.edit, edit.wrappedValue.isEditing,
                       edit.wrappedValue.request == nil
                 else { return }
-                if !view.becomeFirstResponder() {
-                    edit.wrappedValue.fieldFocus(is: false)
-                }
+                _ = view.becomeFirstResponder()
             }
         }
 
