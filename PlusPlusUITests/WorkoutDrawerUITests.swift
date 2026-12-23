@@ -142,12 +142,7 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
         XCTContext.runActivity(named: "Equipment narrows Workouts, and Clear undoes it") { _ in
             let equipment = app.buttons["Equipment"]
             XCTAssertTrue(app.buttons["Muscle"].exists && app.buttons["Length"].exists)
-            equipment.tap()
-            let barbell = app.scrollViews.buttons["Barbell"]
-            XCTAssertTrue(barbell.appears(), "Equipment opened no sheet of chips")
-            barbell.tap()
-            app.buttons["Done"].tap()
-            XCTAssertTrue(barbell.disappears(), "Done left the chips up")
+            app.choose("Barbell", under: "Equipment")
             // Chest day, a bench short, is listed only under Also needs.
             let addBench = app.buttons["Add bench to Equipment"]
             XCTAssertTrue(addBench.appears(), "Chest day isn't listed as short a bench")
