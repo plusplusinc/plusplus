@@ -13,7 +13,7 @@ struct InfoRowSnapshotTests {
     /// The narrowest iPhone's, where the address has the least room.
     private static let width: CGFloat = 375
 
-    @Test("A row that leads to a screen, one that leads out, one with an address, and one with only a value")
+    @Test("Rows leading to a screen and out of the app, one with an address, one with only a value")
     func rows() {
         let view = VStack(spacing: 0) {
             InfoRow("About", destination: .screen { })

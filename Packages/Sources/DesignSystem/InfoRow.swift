@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// A row of a Settings card that says something or leads somewhere, with no state of its own:
-/// its name at a row title's size and, trailing, an optional value, quieter, its numbers in
-/// SF Mono. With somewhere to go (`Destination`), the whole row is the button, a mark at its
-/// trailing edge: a chevron for a screen of the app's, an arrow for what opens outside it, which
-/// VoiceOver hears in the button's hint. Where the name and the value won't fit side by side, the
-/// value goes under the name (`LineOrStack`), and an address too long for a line of its own
-/// breaks after its @, never inside a word. VoiceOver reads the name and the value as one element.
+/// A row of a Settings card that says something or leads somewhere, with no state of its own: its
+/// name at a row title's size and, trailing, an optional value, quieter and in regular weight, its
+/// numbers in SF Mono. With somewhere to go (`Destination`), the whole row is the button, a mark
+/// at its trailing edge: a chevron for a screen of the app's, an arrow for what opens outside it,
+/// which VoiceOver hears in the button's hint. Where the name and the value won't fit side by
+/// side, the value goes under the name (`LineOrStack`), and an address too long for a line of its
+/// own breaks after its @, never inside a word. VoiceOver reads the name and the value as one
+/// element.
 public struct InfoRow: View {
     private let title: String
     private let value: String?
@@ -64,9 +65,9 @@ public struct InfoRow: View {
                     name
                     Text(AttributedString.monoNumbers(
                         Self.breakable(value),
-                        font: .ppRowTitleNumber,
+                        font: .ppRowTitleNumber.weight(.regular),
                     ))
-                    .font(.ppRowTitle)
+                    .font(.ppRowTitle.weight(.regular))
                     .foregroundStyle(.pp(.textSecondary))
                     .accessibilityLabel(value)
                 }
