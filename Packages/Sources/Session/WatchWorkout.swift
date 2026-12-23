@@ -46,6 +46,9 @@ public final class WatchWorkout {
     var clock: Task<Void, Never>?
     private var listening: Task<Void, Never>?
     var resending: Task<Void, Never>?
+    /// Ends the workout session held for actions the phone has yet to join, after its end, once
+    /// `heldSessionLimit` is up (`WatchWorkout+End.swift`).
+    var holding: Task<Void, Never>?
     /// The workout session whose plan the phone's last state named and the Watch lacks.
     var planAsked: UUID?
     /// The set a count is due on, and when it came up: the Watch waits `countGrace` for the
@@ -122,6 +125,8 @@ public final class WatchWorkout {
         planAsked = nil
         isAlone = false
         stop = nil
+        holding?.cancel()
+        holding = nil
         let start = UUID()
         awaitedStart = start
         do {
@@ -168,9 +173,11 @@ public final class WatchWorkout {
         changed()
     }
 
-    /// The finished page's Done: back to idle.
+    /// The finished page's Done: back to idle, ending a workout session held for actions the
+    /// phone has yet to join (`endHeldSession()`).
     public func dismissEnded() {
         ended = nil
+        endHeldSession()
     }
 
     // MARK: Taps

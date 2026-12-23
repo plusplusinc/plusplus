@@ -46,6 +46,7 @@ extension WatchWorkout {
             } else {
                 self.linked = over
                 sendHeld()
+                holdSession()
             }
         }
         write(self.linked.flatMap { try? JSONEncoder().encode($0) })

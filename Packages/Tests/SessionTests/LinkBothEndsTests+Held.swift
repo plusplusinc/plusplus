@@ -52,6 +52,27 @@ extension LinkBothEndsTests {
         _ = link
     }
 
+    @Test(
+        "Sets held past the phone's end keep the sensor on only until Done, or a while with none",
+        arguments: [true, false],
+    )
+    func heldSetsEndTheSession(done: Bool) async throws {
+        let link = try await start()
+        _ = try await wristHoldsAfterEnd()
+        await watchCaughtUp()
+        #expect(wire.sessionEnds.withLock { $0 } == 0)
+        if done {
+            watch.dismissEnded()
+        } else {
+            #expect(await eventually { timer.sleepers >= 2 }) // The resend, and the limit.
+            timer.advance(by: .seconds(WatchWorkout.heldSessionLimit))
+        }
+        #expect(await eventually { wire.sessionEnds.withLock { $0 } == 1 })
+        // Held still, for the next workout session that links the two.
+        #expect(watch.linked?.pending.count == 1)
+        _ = link
+    }
+
     @Test("A copy of the same end changes nothing more and sends nothing")
     func sameEndAgainSendsNothing() async throws {
         let link = try await start()

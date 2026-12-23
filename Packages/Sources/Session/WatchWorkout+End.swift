@@ -65,5 +65,33 @@ extension WatchWorkout {
         write(try? JSONEncoder().encode(kept))
         clock?.cancel()
         sendHeld()
+        holdSession()
+    }
+
+    /// How long the workout session, and its sensors with it, stays on after the phone's end
+    /// for actions the phone has yet to join, unless Done ends it sooner: enough for a few
+    /// resends. Past it they wait for the next workout session that links the two
+    /// (`LinkedWorkout.earlier`).
+    public static let heldSessionLimit = 60.0
+
+    /// Ends the workout session after `heldSessionLimit`, unless already counting.
+    func holdSession() {
+        guard holding == nil else { return }
+        let timer = timer
+        holding = Task { [weak self] in
+            try? await timer.sleep(for: .seconds(Self.heldSessionLimit))
+            guard !Task.isCancelled else { return }
+            self?.endHeldSession()
+        }
+    }
+
+    /// Ends the workout session held for actions the phone has yet to join, keeping them; with
+    /// none held, or a Start waiting for its own session, nothing.
+    func endHeldSession() {
+        guard let holding else { return }
+        holding.cancel()
+        self.holding = nil
+        guard awaitedStart == nil, linked?.ended != nil else { return }
+        Task { await mirror.end() }
     }
 }
