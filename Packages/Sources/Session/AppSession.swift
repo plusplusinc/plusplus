@@ -81,6 +81,13 @@ public final class AppSession {
     /// The week planned on Week (`AppSession+Week.swift`), and its saves, each after the last.
     public internal(set) var weekPlan = WeekPlan()
     @ObservationIgnored var weekPlanSave: Task<Void, Never>?
+    /// Whether launch's read of the stored week plan failed, so nothing saves over it; the edits
+    /// made since, each with the workout open as it was made, to make to it once a read again
+    /// loads it; and whether that read is under way (`editWeekPlan(_:)`).
+    @ObservationIgnored var isWeekPlanUnread = false
+    @ObservationIgnored var unreadWeekEdits: [(open: Workout.ID, edit: (inout WeekPlan) -> Void)] =
+        []
+    @ObservationIgnored var isReadingWeekPlan = false
     /// Today, for the week plan and Log; a launch argument sets another day. `newDay()` redraws
     /// with it.
     public var now: () -> Date = { .now }

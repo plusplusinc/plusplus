@@ -185,14 +185,15 @@ struct WorkoutLauncher: View {
         return { .now }
     }
 
-    /// Read after `launch()`, which may reset the store first.
-    private func weekPlan() async -> WeekPlan {
+    /// Read after `launch()`, which may reset the store first. Nil when the read fails, so the
+    /// session never saves an empty plan over the stored one.
+    private func weekPlan() async -> WeekPlan? {
         guard let store else { return WeekPlan() }
         do {
             return try await store.weekPlan()
         } catch {
             Logger.app.error("No week plan: it didn't load: \(error)")
-            return WeekPlan()
+            return nil
         }
     }
 
