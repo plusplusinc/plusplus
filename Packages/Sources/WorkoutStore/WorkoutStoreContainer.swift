@@ -26,7 +26,7 @@ public enum WorkoutStoreContainer {
     public static func make(
         mode: StorageMode,
         schema: Schema,
-        migrationPlan: (any SchemaMigrationPlan.Type)? = nil,
+        migrationPlan: any SchemaMigrationPlan.Type? = nil,
     ) throws -> ModelContainer {
         Logger.storage.info("Opening store in \(String(describing: mode), privacy: .public) mode")
         switch mode {
@@ -55,7 +55,7 @@ public enum WorkoutStoreContainer {
     static func make(
         at url: URL,
         schema: Schema,
-        migrationPlan: (any SchemaMigrationPlan.Type)?,
+        migrationPlan: any SchemaMigrationPlan.Type?,
     ) throws -> ModelContainer {
         try ModelContainer(
             for: schema,
