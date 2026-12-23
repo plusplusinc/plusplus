@@ -106,10 +106,12 @@ public final class WatchWorkout {
 
     /// The phone started a workout and brought the app up for it: begins the workout session
     /// that mirrors to the phone, and waits for the phone's first state (`awaitedStart`).
-    /// A Discard still held for the last workout goes: its end would end this one's session.
+    /// A Discard still held for the last workout goes, and an ask for its plan: the phone
+    /// answers either with that one's end, which would end this one's session.
     public func start() async {
         ended = nil
         linked = linked?.holdsDiscard == true ? nil : linked
+        planAsked = nil
         isAlone = false
         let start = UUID()
         awaitedStart = start
@@ -184,6 +186,9 @@ public final class WatchWorkout {
     private func finishOnWrist(_ before: LiveWorkout, action: WorkoutAction, at date: Date) {
         // A discard leaves no finished page: "No workout running", as one from the phone does.
         ended = nil
+        if action == .discard {
+            planAsked = nil
+        }
         if action == .finish {
             ended = LinkEnd(before.handling(.did(action), at: date)?.workoutSession, at: date)
             haptic(.finished)
@@ -329,8 +334,9 @@ extension WatchWorkout {
             let before = live
             var linked = linked ?? LinkedWorkout()
             linked.take(state, for: message.session)
-            // Its plan's state was lost or overtaken: asked for until it comes.
-            planAsked = linked.lacksPlan ? message.session : nil
+            // Its plan's state was lost or overtaken: asked for until it comes, but not for a
+            // workout discarded here.
+            planAsked = linked.lacksPlan && !linked.holdsDiscard ? message.session : nil
             self.linked = linked.live == nil && !linked.holdsDiscard ? nil : linked
             if let planAsked {
                 send(.hello, session: planAsked)
