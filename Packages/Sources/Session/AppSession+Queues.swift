@@ -124,9 +124,10 @@ extension AppSession {
     }
 
     /// Lets the last edit sent land: a finished stream still hands over what it holds. An edit
-    /// made while it lands reaches only `current`, so it is saved after, once while an edit is
-    /// still moving, whose beat saves the rest. Then saving starts again, so no edit ever goes to
-    /// a finished stream.
+    /// made while it lands reaches only `current`, so it is saved after, until none came in, a
+    /// moving edit's steps included: a caller compares `current` with what landed, and a switch
+    /// drops the held step of the workout it leaves. Then saving starts again, so no edit ever
+    /// goes to a finished stream.
     private func landSaves() async {
         var landed = current
         saves.finish()
@@ -137,9 +138,6 @@ extension AppSession {
                 try await store?.save(landed, keepsEmpty: workoutSession != nil)
             } catch {
                 Logger.session.error("The workout didn't save: \(error)")
-            }
-            if holdsSaves {
-                break
             }
         }
         (saves, saving) = Self.startSaving(to: store)
