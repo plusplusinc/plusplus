@@ -75,21 +75,13 @@ public struct TimedSet: Equatable, Sendable {
 }
 
 extension Workout {
-    /// The seconds of "Start in" before `set`, in the order sets are done (`setOrder`), reps and
-    /// timed alike (decided 2026-11-23): `LiveWorkout.startIn` before the workout's first set and
-    /// whenever the set before it was another exercise's, as each exercise comes up and between a
-    /// superset's members in every round; `LiveWorkout.startInSides` before a set's other side;
-    /// none before a later set of the same exercise. The set before it in the plan stands for the
-    /// one done before it, which holds for a walk of sets to come; for the set whose turn has
-    /// come, `LiveWorkout.startIn(before:)` reads the one done.
-    public func startIn(before set: PlannedSet) -> Int {
-        let order = setOrder
-        guard let index = order.firstIndex(of: set), index > 0 else { return LiveWorkout.startIn }
-        return Self.startIn(before: set, after: order[index - 1])
-    }
-
-    /// The rule of `startIn(before:)`, given the set done before `set`, nil for none, so a
-    /// walk over `setOrder` asks it in one pass.
+    /// The seconds of "Start in" before `set`, given the set done before it, nil for none, reps
+    /// and timed alike (decided 2026-11-23): `LiveWorkout.startIn` before the workout's first set
+    /// and whenever the set before it was another exercise's, as each exercise comes up and
+    /// between a superset's members in every round; `LiveWorkout.startInSides` before a set's
+    /// other side; none before a later set of the same exercise. A walk of sets to come gives
+    /// each the one before it in `setOrder`; the set whose turn has come is given the one logged
+    /// last (`LiveWorkout.startIn(before:)`).
     static func startIn(before set: PlannedSet, after previous: PlannedSet?) -> Int {
         guard let previous, previous.row == set.row else { return LiveWorkout.startIn }
         return previous.round == set.round && previous.side != set.side
@@ -144,15 +136,11 @@ extension LiveWorkout {
         return isOnTimedSet ? .counting : nil
     }
 
-    /// The seconds of "Start in" due before `set` as its turn comes, after the set logged last:
-    /// `Workout.startIn(before:)`'s rule, whose plan order holds only for sets to come. An
-    /// exercise come back to after another's set, as after a move, gets its "Start in". With
-    /// nothing logged, the plan's.
+    /// The seconds of "Start in" due before `set` as its turn comes, after the set logged last
+    /// (`Workout.startIn(before:after:)`), never the one before it in the plan: an exercise come
+    /// back to after another's set, as after a move, gets its "Start in".
     public func startIn(before set: PlannedSet) -> Int {
-        guard let last = workoutSession.sets.last?.planned else {
-            return workout.startIn(before: set)
-        }
-        return Workout.startIn(before: set, after: last)
+        Workout.startIn(before: set, after: workoutSession.sets.last?.planned)
     }
 
     /// The seconds of "Start in" due before the current set, or, with none due, the one a timed

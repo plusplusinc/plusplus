@@ -25,7 +25,10 @@ extension TimedSetTests {
         let goblet = try WorkoutExercise.builtIn("Goblet squat") { $0.sets = 2 }
         var workout = Workout(exercises: [squat, bench, goblet])
         workout.join(workout.exercises[1].id, .below)
-        let leads = workout.setOrder.map { workout.startIn(before: $0) }
+        let order = workout.setOrder
+        let leads = order.indices.map { index in
+            Workout.startIn(before: order[index], after: index > 0 ? order[index - 1] : nil)
+        }
         let first = LiveWorkout.startIn
         let side = LiveWorkout.startInSides
         // Left, right, left, right; then the superset's members alternating, two rounds.
