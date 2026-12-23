@@ -68,6 +68,15 @@ source "$ROOT/scripts/common.sh"
 
 FRESH_SECONDS=$((24 * 60 * 60))
 
+run() {
+    echo "tidy: $*"
+    [ "$DRY_RUN" -eq 1 ] || "$@" > /dev/null
+}
+
+# Turns on .claude/hooks/pre-push, the main checkout's copy, for every worktree. A hooks folder
+# someone set themselves stays.
+git config core.hooksPath > /dev/null || run git config core.hooksPath "$ROOT/.claude/hooks"
+
 # Fetches over HTTPS with gh's token, whatever the clone's remote or git's credential setup: a
 # session started from the phone has no SSH key, and gh, which tidy needs below, is signed in.
 fetch() {
@@ -80,11 +89,6 @@ fetch --prune origin
 # "<branch> <head sha> <number>" for every merged PR.
 MERGED=$(gh pr list --state merged --limit 500 --json headRefName,headRefOid,number \
     --jq '.[] | "\(.headRefName) \(.headRefOid) \(.number)"')
-
-run() {
-    echo "tidy: $*"
-    [ "$DRY_RUN" -eq 1 ] || "$@" > /dev/null
-}
 
 # Shuts down and deletes a worktree's own simulator and its extras, those it has, saying why when
 # given a reason. Fails when it could not delete one. With --if-shut-down, for a worktree still
