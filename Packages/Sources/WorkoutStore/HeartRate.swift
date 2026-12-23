@@ -38,7 +38,8 @@ public struct HeartRate: Equatable, Sendable {
         case noReading
     }
 
-    /// What the pages show at `now` for the latest `reading` in a workout started at `start`: its
+    /// What the pages show at `now` for the latest `reading` in a workout started at `start`
+    /// (`LiveWorkout.heartRateStart`, not when its time starts): its
     /// number while fresh; waiting while the workout has had none and started under `waitsFor`
     /// ago; else none. A reading gone stale later goes straight to none.
     public static func shown(
@@ -51,5 +52,20 @@ public struct HeartRate: Equatable, Sendable {
             return reading.shown(at: now, locale: locale).map(Shown.reading) ?? .noReading
         }
         return now.timeIntervalSince(start) < waitsFor ? .waiting : .noReading
+    }
+}
+
+extension LiveWorkout {
+    /// When the wait for the first heart rate starts, and from when a reading is this workout's:
+    /// as its first set's "Start in" began, at Start. The workout's time starts only as that
+    /// ends (`landingStart(at:)`), so counted from there the wait ran 6 seconds long, and a
+    /// reading read during it was dropped. Where the time was already running as "Start in"
+    /// began, as for a landing that waited on the phone being unlocked, it is the time's start.
+    public var heartRateStart: Date {
+        let start = workoutSession.startedAt
+        if workoutSession.sets.isEmpty, let count = workoutSession.count, count.startClock > 0 {
+            return start
+        }
+        return start.addingTimeInterval(-Double(Self.startIn) - Self.startInHold)
     }
 }

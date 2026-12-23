@@ -72,11 +72,16 @@ struct WatchMiddle: View {
             case let .figures(figures):
                 ViewThatFits {
                     ForEach(Self.fits, id: \.self) { fit in
-                        if fit.isBeside {
-                            beside(figures, scale: fit.scale)
-                        } else {
-                            under(figures, scale: fit.scale)
+                        Group {
+                            if fit.isBeside {
+                                beside(figures, scale: fit.scale)
+                            } else {
+                                under(figures, scale: fit.scale)
+                            }
                         }
+                        // To the words' baseline, so the digits center, not the room under a
+                        // "p" (`SetPage.keyGap`).
+                        .ppWatchCutBelowBaseline()
                     }
                 }
             case let .count(label, time):

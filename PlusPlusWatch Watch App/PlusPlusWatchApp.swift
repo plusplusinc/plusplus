@@ -265,7 +265,7 @@ struct WorkoutPages: View {
 
     private func shownHeartRate(at date: Date) -> HeartRate.Shown {
         heldHeartRate
-            ?? HeartRate.shown(heartRate, startedAt: live.workoutSession.startedAt, at: date)
+            ?? HeartRate.shown(heartRate, startedAt: live.heartRateStart, at: date)
     }
 }
 

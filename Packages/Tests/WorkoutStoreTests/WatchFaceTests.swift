@@ -268,11 +268,13 @@ struct WatchFaceTests {
         let details = live.watchList(locale: Self.locale).map { Self.plain($0.detail) }
         #expect(details == [
             "3 × 12 · done",
-            "Set 2 of 3",
+            "2 of 3",
             "3 × 10/side × 25 lb",
             "3 × 1m",
             "3 × 8",
         ])
+        let spoken = live.watchList(locale: Self.locale).map { Self.plain($0.spokenDetail) }
+        #expect(spoken[1] == "Set 2 of 3")
     }
 
     @Test("No workout in progress has no set page")

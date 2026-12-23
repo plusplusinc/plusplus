@@ -150,6 +150,7 @@ private struct ListRows: View {
                                     .ppWatchFont(.rowDetail)
                                     .foregroundStyle(Color.pp(.textSecondary))
                                     .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityLabel(row.spokenDetail)
                             }
                         }
                         .modifier(LeavesTheBand(fadesOnly: reduceMotion))

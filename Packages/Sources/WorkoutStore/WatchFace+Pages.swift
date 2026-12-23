@@ -25,8 +25,10 @@ public struct WatchListRow: Equatable, Sendable, Identifiable {
 
     public var id: WorkoutExercise.ID
     public var name: String
-    /// "3 × 12 · done", "Set 2 of 3", "3 × 10 × 25 lb".
+    /// "3 × 12 · done", "2 of 3", "3 × 10 × 25 lb".
     public var detail: String
+    /// The detail as VoiceOver hears it: "Set 2 of 3" for "2 of 3", else as it shows.
+    public var spokenDetail: String
     public var dot: Dot
 }
 
@@ -45,32 +47,41 @@ extension LiveWorkout {
         )
     }
 
-    /// The right page's rows, the current one's detail as the set page's caption reads.
+    /// The right page's rows, the current one's detail as the set page's caption reads, "2 of 3".
     public func watchList(locale: Locale = .current) -> [WatchListRow] {
         let finished = finishedRows
         let current = currentSet
         return workout.exercises.map { row in
             let plan = row.compactPlan(locale: locale)
             if finished.contains(row.id) {
+                let detail = plan + " · " + String(localized: "done")
                 return WatchListRow(
                     id: row.id,
                     name: row.exercise.name,
-                    detail: plan + " · " + String(localized: "done"),
+                    detail: detail,
+                    spokenDetail: detail,
                     dot: .done,
                 )
             }
             if let current, current.row == row.id {
                 let word = WorkoutExercise.progressWord(inRounds: workout.goesInRounds(row.id))
                 let round = current.round.localized(locale)
-                let sets = row.plan.sets.localized(locale)
+                let place = "\(round) of \(row.plan.sets.localized(locale))"
                 return WatchListRow(
                     id: row.id,
                     name: row.exercise.name,
-                    detail: "\(word) \(round) of \(sets)",
+                    detail: place,
+                    spokenDetail: "\(word) \(place)",
                     dot: .current,
                 )
             }
-            return WatchListRow(id: row.id, name: row.exercise.name, detail: plan, dot: .toDo)
+            return WatchListRow(
+                id: row.id,
+                name: row.exercise.name,
+                detail: plan,
+                spokenDetail: plan,
+                dot: .toDo,
+            )
         }
     }
 
