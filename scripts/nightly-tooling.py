@@ -32,24 +32,24 @@ checked:" line, then writes the night's digest.md and prints it; bare, it only p
 night's, from its files. Its first line is "Night <date>: ran" or "Night <date>: failed: <step>,
 <why>", and "no outcome recorded: still running, or it stopped early" when none was.
 
-`next` holds the night's gates, so no agent can forget one. It starts no card from 5 am to
-midnight, while a phase is open, after a merge that skipped the gates, when this session isn't
-the one `begin` recorded, or when guard-seen holds no line for the session's own calls (the guard
-isn't installed). It reads usage.json, which must be under 15 minutes old: no card when any
-window is at 90%; three a night, unless every weekly window resets by 7 am; and on that night a
-window still open past 7 am keeps half of it free. The night's first `next` puts a card, "Update
-<tool> to <version>", at the top of Definitely for each lint tool `scripts/lint-tools.sh
-outdated` names, unless the board has one by that title or an open one for that tool, and moves
-to Done the cards a night parked or left waiting whose PR has merged since. Then it takes the
-first eligible card that names no file an open PR changes (a retro PR's Markdown under .claude/
-and docs/ holds none back, and a card held back tops the digest) and, when it may change the
-app, fits this month's 70 Xcode Cloud PR hours and leaves room for EXPECTED_RUNS of the night's
-four runs. A card is built in the session's own folder, since Claude Code refuses a subagent's
-edits in another worktree: never the main checkout, whose copies of this script and the guard
-judge the card, and never with uncommitted changes there. `next` makes the card's branch from
-main, switches the session's folder to it with the night's pre-push hook in that worktree's own
-git config, moves the card to In Progress, opens its phase, and prints the card, title,
-worktree, branch, handoff, and last-line file. --dry-run prints the same, or why not, and
+`next` holds the night's gates, so no agent can forget one. It starts no card from 5 am to midnight,
+while a phase is open, after a merge that skipped the gates, when this session isn't the one `begin`
+recorded, or when guard-seen holds no line for the session's own calls (the guard isn't installed).
+It reads usage.json, which must be under 15 minutes old: no card when any window is at 90%; three a
+night, unless every weekly window resets by 7 am; and on that night a window still open past 7 am
+keeps half of it free. The night's first `next` puts a card, "Update <tool> to <version>", at the
+top of Definitely for each lint tool `scripts/lint-tools.sh outdated` names, unless the board has
+one by that title or an open one for that tool, and moves to Done the cards a night parked or left
+waiting whose PR has merged since. Then it takes the first eligible card that names no file an open
+PR changes (a retro PR's Markdown under .claude/ and docs/ holds none back, nor does a PR with no
+activity for 48 hours, which tops the digest to be finished or closed, as does a card held back)
+and, when it may change the app, fits this month's 70 Xcode Cloud PR hours and leaves room for
+EXPECTED_RUNS of the night's four runs. A card is built in the session's own folder, since Claude
+Code refuses a subagent's edits in another worktree: never the main checkout, whose copies of this
+script and the guard judge the card, and never with uncommitted changes there. `next` makes the
+card's branch from main, switches the session's folder to it with the night's pre-push hook in that
+worktree's own git config, moves the card to In Progress, opens its phase, and prints the card,
+title, worktree, branch, handoff, and last-line file. --dry-run prints the same, or why not, and
 changes nothing. What the night keeps outside that folder (a handoff, the review's report) is
 written in it and carried across by `decide` and `review-end`.
 
@@ -157,6 +157,7 @@ RUN_LIMIT = 4  # Xcode Cloud PR runs a night's cards may start
 EXPECTED_RUNS = 2  # the runs a card that may change the app needs: its PR's, and one more push
 MERGE_POLL = timedelta(minutes=8)  # `decide` polls an armed PR this long, inside a ten-minute Bash call
 MERGE_WAIT = timedelta(hours=1)  # an armed PR not merged by then is parked
+STALE_PR = timedelta(hours=48)  # an open PR with no activity for this long holds no card back
 STARTED = time.monotonic()  # each command is its own process
 # A read the hooks wait on gives up after this, well inside the hook's own timeout, so a slow
 # service denies the call rather than letting Claude Code run it when the hook times out.
@@ -446,6 +447,17 @@ def clash_files(pr):
     if pr["title"].startswith(RETRO_TITLE):
         return [f for f in files if not (f.endswith(".md") and f.startswith(DAY_ONLY))]
     return files
+
+
+def split_stale(prs, now):
+    """(live, stale): the open PRs with activity in the last STALE_PR, and the rest. A PR nobody is
+    working on held every card naming one of its files back until someone merged or closed it,
+    and the night leaves such PRs itself, parked or waiting for the maintainer. A card that then
+    lands on a stale PR's files costs that PR a merge conflict."""
+    live, stale = [], []
+    for pr in prs:
+        (stale if now - when(pr["updatedAt"]) >= STALE_PR else live).append(pr)
+    return live, stale
 
 
 def overlap(likely, files):
@@ -1569,12 +1581,15 @@ def refusal(night, now, session):
 
 
 def choose(night, now, tried):
-    """((item, title, body), month hours, held) of the first card that may start, or (None, why
-    not, held). held are the cards an open PR holds back."""
+    """((item, title, body), month hours, held, stale) of the first card that may start, or (None,
+    why not, held, stale). held are the cards a live open PR holds back, and stale the open PRs
+    that hold none back any more (split_stale), each as the digest's line names it."""
     runs = xcode_cloud_runs()
     hours, tonight = month_hours(runs, now), runs_tonight(runs, night.start(), night.dir)
-    open_files = {pr["number"]: clash_files(pr) for pr in
-                  gh_json("pr", "list", "--state", "open", "--json", "number,files,title")}
+    live, idle = split_stale(gh_json("pr", "list", "--state", "open", "--json", "number,files,title,updatedAt"), now)
+    open_files = {pr["number"]: clash_files(pr) for pr in live}
+    stale = [f"#{pr['number']} {pr['title']}, no activity since {when(pr['updatedAt']).astimezone():%b %-d}"
+             for pr in idle]
     repo_files = set(sh("git", "ls-tree", "-r", "--name-only", "origin/main").split())
     held, skipped = [], []
     for item, status, feature, title, body in board_cards(board_rows()):
@@ -1598,10 +1613,10 @@ def choose(night, now, tried):
             if re.search(r"^Nightly:", body, re.M):
                 skipped.append(f"\"{title}\": {why}")
             continue
-        return (item, title, body), hours, held
+        return (item, title, body), hours, held, stale
     if skipped:
-        return None, "no card in Definitely may start tonight: " + "; ".join(skipped) + ".", held
-    return None, "no eligible tooling card left in Definitely.", held
+        return None, "no card in Definitely may start tonight: " + "; ".join(skipped) + ".", held, stale
+    return None, "no eligible tooling card left in Definitely.", held, stale
 
 
 def install_pre_push(night, worktree):
@@ -1681,10 +1696,10 @@ def next_card(night, now, session, dry_run):
             night.set_state(night_read=True, tests_before=tests)
             for key, value in (("closed", closed), ("added", added), ("unchecked", unchecked + more)):
                 night.note(key, value)
-    card, detail, held = choose(night, now, {c["item"] for c in night.cards()})
+    card, detail, held, stale = choose(night, now, {c["item"] for c in night.cards()})
     if not dry_run:
         # Replaced, not added to: an earlier `next` held cards on PRs that have merged since.
-        night.write(NOTES, {**night.notes(), "held": held})
+        night.write(NOTES, {**night.notes(), "held": held, "stale": stale})
     if not card:
         return None, detail
     item, title, body = card
@@ -2183,8 +2198,9 @@ def card_lines(folder, state, cards, notes):
 
 def night_digest(folder):
     """The night's digest, from its files alone: its outcome first, then merges that skipped the
-    gates, a main checkout the night couldn't bring up to date, what went unchecked, and the cards
-    an open PR held back, so a day session merges or closes that PR first; then its usage, its
+    gates, a main checkout the night couldn't bring up to date, what went unchecked, the open PRs
+    gone stale, and the cards an open PR held back, so a day session finishes or closes those PRs
+    first; then its usage, its
     cards, the setup review, and why no more cards started."""
     folder = Path(folder)
     try:
@@ -2204,6 +2220,7 @@ def night_digest(folder):
     lines += checkout_note(folder)
     lines += notes.get("earlier", [])
     lines += [f"Not checked: {u}" for u in dict.fromkeys(notes.get("unchecked", []))]
+    lines += [f"Finish or close: {s}" for s in notes.get("stale", [])]
     lines += [f"Waits on an open PR: {h}" for h in notes.get("held", [])]
     rows = plan_windows(folder)
     lines.append(f"Not checked: usage, {rows}" if isinstance(rows, str) else plan_usage_line(rows))
