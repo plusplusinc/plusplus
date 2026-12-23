@@ -36,6 +36,7 @@ extension AppSession {
         health.oweRemoval(of: id)
         workoutSessionWrites.yield(.delete(id))
         catchUpHealth()
+        backup?.backUp()
         await refreshLog()
     }
 

@@ -12,6 +12,7 @@ struct WorkoutLauncher: View {
     let store: Store?
     let namer: WorkoutNamer
     let resetsStore: Bool
+    let backup: WorkoutBackup
 
     @State private var session: AppSession?
     /// The link to the Watch, beside the session it follows.
@@ -75,6 +76,8 @@ struct WorkoutLauncher: View {
                     .publisher(for: UIApplication.willResignActiveNotification),
             ) { _ in session.saveHeld() }
             .onChange(of: scenePhase) { old, phase in
+                // Coming to the front or leaving it, the backup catches up.
+                backup.backUp()
                 if phase != .active {
                     session.finishThroughDrawer()
                 } else {
@@ -104,6 +107,7 @@ struct WorkoutLauncher: View {
                         store: store,
                         namer: namer,
                         health: HealthSaving(client: healthClient),
+                        backup: backup,
                     )
                     session.now = now
                     // With a plan, the log is read before the first frame, so the line under
@@ -131,6 +135,8 @@ struct WorkoutLauncher: View {
                     // After the first frame, so HealthKit stays off the way to it: a finish
                     // whose save never happened, as with the app closed right after, goes now.
                     session.catchUpHealth()
+                    // Read after the reset a UI test asks for, which empties the receipts too.
+                    backup.start()
                 }
         }
     }
@@ -196,5 +202,10 @@ struct WorkoutLauncher: View {
 }
 
 #Preview {
-    WorkoutLauncher(store: nil, namer: .muscleGroupsOnly, resetsStore: false)
+    WorkoutLauncher(
+        store: nil,
+        namer: .muscleGroupsOnly,
+        resetsStore: false,
+        backup: WorkoutBackup(client: .unavailable, store: nil),
+    )
 }
