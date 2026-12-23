@@ -141,8 +141,8 @@ struct WatchWorkoutTests {
     /// A workout session that pauses and runs again as a real one does: each change it makes
     /// comes back as an event, as `HKWorkoutSessionDelegate` reports it; a call that changes
     /// nothing reports nothing. With `holdsReports`, the reports wait for `release()`; with
-    /// `skipsWhileChanging` too, a call made while a report waits is skipped, as a session
-    /// still changing may skip it.
+    /// `skipsWhileChanging` too, a call made while a report waits is taken and then skipped, as
+    /// a session still changing may skip it: no change, and no report.
     final nonisolated class FakeSession: Sendable {
         let calls = Mutex<[String]>([])
         let isPaused = Mutex(false)
@@ -187,7 +187,7 @@ struct WatchWorkoutTests {
         private func set(paused: Bool, call: String) -> Bool {
             calls.withLock { $0.append(call) }
             if skipsWhileChanging, held.withLock({ $0?.isEmpty == false }) {
-                return false
+                return true
             }
             let changed = isPaused.withLock { isPaused in
                 defer { isPaused = paused }
