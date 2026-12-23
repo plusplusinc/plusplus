@@ -17,7 +17,8 @@
 # scripts/build-slots.py, scripts/build-slots-test.py,
 # scripts/shared-simulators-test.py, scripts/tidy-test.py, scripts/device-test.py, scripts/run-test.py,
 # scripts/tag-version-test.py, scripts/pr-media-test.py, scripts/work-pace.py, scripts/work-pace-test.py,
-# scripts/project-settings.py, scripts/project-settings-test.py.
+# scripts/project-settings.py, scripts/project-settings-test.py,
+# scripts/no-scripted-edits-test.py.
 # Not listed, and never no-code whatever this file says, since they decide the check: this file,
 # scripts/pr-check.sh, and .github/workflows/. Not listed either: scripts/pr-check-test.py, which
 # changes along with the check. scripts/pr-check-test.py fails when a script is neither listed
