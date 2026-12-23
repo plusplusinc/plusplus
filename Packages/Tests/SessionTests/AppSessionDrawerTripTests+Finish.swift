@@ -8,10 +8,14 @@ import Testing
 /// A finish's trip to Log (`DrawerTrip`), interrupted at each of its steps by Workouts or
 /// another place, Back, the drawer asked for, or the drawer closed, on a workout pushed from the
 /// Workouts list.
-extension AppSessionDrawerWayTests {
+extension AppSessionDrawerTripTests {
+    /// Each step of the trip, and nil once it has landed on Log, which has yet to take the
+    /// workout.
+    private static let everyStep = DrawerTrip.Step.allCases + [nil]
+
     /// A session that has just finished a workout pushed from the Workouts list, its trip to
     /// Log played up to `step`: in its lead, with the drawer open, or landed on Log.
-    private func finished(at step: DrawerTrip.Step) async throws -> AppSession {
+    private func finished(at step: DrawerTrip.Step?) async throws -> AppSession {
         let session = try await finishedSession()
         session.show(.log, after: lead, throughDrawer: opening, markWait: markWait)
         await clock.sleeper()
@@ -19,7 +23,7 @@ extension AppSessionDrawerWayTests {
             clock.advance(by: lead)
             await clock.sleeper()
         }
-        if step == .awaitingLog {
+        if step == nil {
             let beats = try #require(session.trip?.beats)
             clock.advance(by: .seconds(10))
             await beats.value
@@ -33,9 +37,9 @@ extension AppSessionDrawerWayTests {
         """
         Workouts or Week at any step shows it, ends the trip, and leaves no workout for Log
         """,
-        arguments: DrawerTrip.Step.allCases,
+        arguments: everyStep,
     )
-    func elsewhere(at step: DrawerTrip.Step) async throws {
+    func elsewhere(at step: DrawerTrip.Step?) async throws {
         for (show, screen) in [
             (AppSession.showWorkouts, AppSession.Screen.workouts),
             (AppSession.showWeek, .week),
@@ -46,7 +50,7 @@ extension AppSessionDrawerWayTests {
 
     private func shows(
         _ screen: AppSession.Screen,
-        at step: DrawerTrip.Step,
+        at step: DrawerTrip.Step?,
         by show: (AppSession) -> () -> Void,
     ) async throws {
         let session = try await finished(at: step)
@@ -66,12 +70,12 @@ extension AppSessionDrawerWayTests {
         #expect(!clock.hasSleeper, "no beat is left to land on Log")
     }
 
-    /// As from the drawer's New, where `workoutPushedMidWay` reads only the beats.
+    /// As from the drawer's New, where `workoutPushedMidTrip` reads only the beats.
     @Test(
         "A workout opened at any step ends the trip and leaves no workout for Log",
-        arguments: DrawerTrip.Step.allCases,
+        arguments: everyStep,
     )
-    func workoutOpened(at step: DrawerTrip.Step) async throws {
+    func workoutOpened(at step: DrawerTrip.Step?) async throws {
         let session = try await finished(at: step)
         let finished = session.current.id
         let beats = session.trip?.beats
@@ -85,16 +89,16 @@ extension AppSessionDrawerWayTests {
     /// As VoiceOver's finish does, and Log's own row in the drawer.
     @Test(
         "Log at any step shows it at once and keeps the workout for it, the lead let go",
-        arguments: DrawerTrip.Step.allCases,
+        arguments: everyStep,
     )
-    func logShown(at step: DrawerTrip.Step) async throws {
+    func logShown(at step: DrawerTrip.Step?) async throws {
         let session = try await finished(at: step)
         let beats = session.trip?.beats
         session.showLog()
         await beats?.value
         #expect(session.screen == .log)
         #expect(!session.isDrawerOpen)
-        #expect(session.trip?.step == .awaitingLog)
+        #expect(session.trip == nil)
         #expect(session.justFinished != nil, "Log still brings the workout in")
         #expect(!session.isHeldStill)
         #expect(!session.isDrawerLocked)
@@ -103,9 +107,9 @@ extension AppSessionDrawerWayTests {
 
     @Test(
         "Back pops the workout and the trip still lands on Log; on Log it pops nothing",
-        arguments: DrawerTrip.Step.allCases,
+        arguments: everyStep,
     )
-    func back(at step: DrawerTrip.Step) async throws {
+    func back(at step: DrawerTrip.Step?) async throws {
         let session = try await finished(at: step)
         session.popWorkout()
         switch step {
@@ -120,7 +124,7 @@ extension AppSessionDrawerWayTests {
             clock.advance(by: .seconds(10))
             await beats.value
             #expect(session.screen == .log)
-        case .awaitingLog:
+        case nil:
             #expect(session.screen == .log, "Log has nothing to pop")
         }
         #expect(session.justFinished != nil, "Log still brings the workout in")
@@ -128,9 +132,9 @@ extension AppSessionDrawerWayTests {
 
     @Test(
         "++ or a swipe is refused through the lead, and opens the drawer after it, the trip on",
-        arguments: DrawerTrip.Step.allCases,
+        arguments: everyStep,
     )
-    func drawerAskedFor(at step: DrawerTrip.Step) async throws {
+    func drawerAskedFor(at step: DrawerTrip.Step?) async throws {
         let session = try await finished(at: step)
         #expect(session.isDrawerLocked == (step == .lead))
         session.openDrawer()
@@ -146,24 +150,24 @@ extension AppSessionDrawerWayTests {
         A tap beside the drawer or the app leaving lands on Log at once, closed, through the lead \
         and the drawer; on Log it only closes the drawer
         """,
-        arguments: DrawerTrip.Step.allCases,
+        arguments: everyStep,
     )
-    func drawerClosed(at step: DrawerTrip.Step) async throws {
+    func drawerClosed(at step: DrawerTrip.Step?) async throws {
         for close in [AppSession.closeDrawer, AppSession.finishThroughDrawer] {
             let session = try await finished(at: step)
-            if step == .awaitingLog {
+            if step == nil {
                 session.openDrawer()
             }
             let beats = session.trip?.beats
             close(session)()
-            if step == .awaitingLog {
+            if step == nil {
                 // The app leaving leaves a drawer the person opened open.
                 session.closeDrawer()
             }
             await beats?.value
             #expect(session.screen == .log)
             #expect(!session.isDrawerOpen)
-            #expect(session.trip?.step == .awaitingLog)
+            #expect(session.trip == nil)
             #expect(session.justFinished != nil, "Log still brings the workout in")
             #expect(!session.isHeldStill)
             #expect(!clock.hasSleeper, "no beat is left to open or close the drawer")
@@ -190,7 +194,7 @@ extension AppSessionDrawerWayTests {
         "What is drawn hears of the lead as it starts and ends, and not of Log taking the workout",
     )
     func heldStillObserved() async throws {
-        let session = try await finished(at: .awaitingLog)
+        let session = try await finished(at: nil)
         let told = Mutex(0)
         func track() {
             withObservationTracking { _ = session.isHeldStill } onChange: {

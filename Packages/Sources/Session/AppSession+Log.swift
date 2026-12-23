@@ -65,9 +65,7 @@ extension AppSession {
 
     /// Log has taken the workout just finished, to bring it into History itself.
     public func takeJustFinished() {
-        if trip?.step == .awaitingLog {
-            trip = nil
-        }
+        justFinished = nil
     }
 
     /// Reads the finished workout sessions again, for Log, once the workout session's writes have

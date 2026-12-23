@@ -154,7 +154,7 @@ struct LogScreen: View {
         session.takeJustFinished()
         await session.refreshLog()
         guard let coming = arriving else { return }
-        let closed = start + DrawerWay.arrival(reduceMotion: reduceMotion)
+        let closed = start + DrawerTripMotion.arrival(reduceMotion: reduceMotion)
         var due = closed + Self.arrivalDelay
         // Only for a row that will come in: with a log read missing it, the empty part stays.
         if showsNoWorkoutSessions, session.log?.workoutSession(id: coming) != nil {
@@ -254,7 +254,8 @@ struct LogScreen: View {
     /// Workouts at the root, never pushed onto Log, by way of the drawer: a quick version of
     /// opening it and tapping Workouts (`AppSession.show(_:after:throughDrawer:markWait:)`): it
     /// opens at the ++ button's pace, holds a moment, its mark slides from Log to Workouts, it
-    /// holds again, and it closes over Workouts (`DrawerWay`). With VoiceOver it goes straight
+    /// holds again, and it closes over Workouts (`DrawerTripMotion`). With VoiceOver it goes
+    /// straight
     /// there: a drawer passing by unasked reads as noise.
     func goToWorkouts() {
         guard !voiceOver else {
