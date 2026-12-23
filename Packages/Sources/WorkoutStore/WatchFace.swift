@@ -206,10 +206,10 @@ extension LiveWorkout {
     /// After the last set: "9 of 9" "sets done in 24:10", and Finish.
     private func allLoggedFace(at now: Date, locale: Locale) -> WatchFace? {
         guard let last = finishingSet else { return nil }
-        let total = workout.setOrder.count
+        let (done, total) = setsTally
         let elapsed = WorkoutSession.elapsedText(workoutSession.elapsed(at: now), locale: locale)
         let middle = WatchFace.Middle.allLogged(
-            count: String(localized: "\(workoutSession.sets.count) of \(total)"),
+            count: String(localized: "\(done) of \(total)"),
             detail: String(localized: "sets done in \(elapsed)"),
         )
         return doneFace(after: last, locale: locale, middle: middle, key: .finish)
@@ -316,7 +316,7 @@ extension LiveWorkout {
         return (1 ... max(1, item.plan.sets)).map { round in
             item.sides.map { side in
                 let set = PlannedSet(row: id, round: round, side: side)
-                if logged.contains(set) {
+                if set.isDone(in: logged) {
                     return .done
                 }
                 return set == current ? .current : .toDo

@@ -99,6 +99,7 @@ public struct LinkEnd: Codable, Equatable, Sendable {
     /// Finished and kept; false for discarded, or none running.
     public var finished: Bool
     public var name: String
+    /// The sets done, as Log counts them (`WorkoutSession.setsDone`).
     public var sets: Int
     public var elapsed: Double
 
@@ -113,7 +114,7 @@ public struct LinkEnd: Codable, Equatable, Sendable {
     public init(_ session: WorkoutSession?, at date: Date) {
         finished = session?.endedAt != nil
         name = session?.workoutName ?? ""
-        sets = session?.sets.count ?? 0
+        sets = session?.setsDone ?? 0
         elapsed = session.map { Double($0.elapsed(at: date).components.seconds) } ?? 0
     }
 }
