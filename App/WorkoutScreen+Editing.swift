@@ -51,7 +51,7 @@ extension WorkoutScreen {
     /// passed.
     func step(_ id: WorkoutExercise.ID, to slot: WorkoutSlot, wentUp: Bool) {
         withAnimation(.railChange) {
-            workout.move(id, to: slot)
+            _ = workout.move(id, to: slot)
         }
         if let announcement = workout.moveAnnouncement(for: id, wentUp: wentUp) {
             AccessibilityNotification.Announcement(announcement).post()
@@ -162,7 +162,7 @@ extension WorkoutScreen {
         )
         .id(opening.id)
         // Search in a pushed Customize's Equipment list, as Add exercise's own search.
-        .environment(\.expandSheet) { pickerDetent = .large }
+        .environment(\.expandSheet, SheetExpansion { pickerDetent = .large })
         // A fixed set: one worked out from `pickerDetent` was read from the opening before.
         .presentationDetents([.medium, .large], selection: $pickerDetent)
         .sheetGround(filled: false)

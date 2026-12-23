@@ -62,6 +62,17 @@ struct WatchCountWaitTests {
         #expect(await eventually { session.workoutSession?.count?.set == next })
     }
 
+    @Test("Out of the phone's reach, the Watch begins a due count at once")
+    func outOfReachCountsAtOnce() async throws {
+        let link = PhoneLink(session: session, mirror: wire.phoneMirror, defaults: fixture.defaults)
+        let next = try await logFirstSet()
+        wire.cut()
+        #expect(await eventually { !watch.isPhoneInReach })
+        watch.tick()
+        #expect(watch.live?.workoutSession.count?.set == next)
+        _ = link
+    }
+
     @Test("The Watch waits for the phone's count again when the same workout runs again")
     func waitsAgainOnTheSameWorkout() async throws {
         let link = PhoneLink(session: session, mirror: wire.phoneMirror, defaults: fixture.defaults)

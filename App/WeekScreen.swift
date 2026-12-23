@@ -97,6 +97,9 @@ struct WeekScreen: View {
     /// End asked on the pushed workout in progress: its dialog shows from here, outside the
     /// stack, as on Workouts.
     @State private var pushedEnd: EndChoices?
+    /// The list as a pushed workout left it, while it covers Routine, as on Workouts
+    /// (`WorkoutsScreen.held`).
+    @State private var held: [Workout]?
     /// Counts Shuffle's turns, so each one's end puts the cards down only if no turn came after.
     @State var rearranges = 0
     /// Where Shuffle's turn is, while one plays (`choose(_:)`).
@@ -109,7 +112,7 @@ struct WeekScreen: View {
 
     var body: some View {
         let byID = Dictionary(
-            session.listed.map { ($0.id, $0) },
+            session.listed(heldWhilePushed: held).map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first },
         )
         let outlook = session.weekOutlook()
@@ -207,10 +210,12 @@ struct WeekScreen: View {
                                                 lastRowHeight = $0
                                             }
                                         }
-                                        .onGeometryChange(for: ArrivalPlace?.self) { proxy in
+                                        // Sendable: it takes the arriving row's id, not the
+                                        // screen's state.
+                                        .onGeometryChange(for: ArrivalPlace?.self) { [arriving] in
                                             workout.id == arriving ? ArrivalPlace(
                                                 of: workout.id,
-                                                proxy,
+                                                $0,
                                             ) : nil
                                         } action: { place in
                                             if let place {
@@ -254,15 +259,19 @@ struct WeekScreen: View {
             .onScreenArrival {
                 enterArriving(added: .now, waitingFor: .zero)
             }
+            .onAppear { held = nil }
+            .onDisappear {
+                if session.screen.isPushed {
+                    held = session.listed
+                }
+            }
             .navigationDestination(isPresented: isWorkoutPushed) {
-                // Each workout opened gives a fresh screen: scroll, sheets, and title.
-                WorkoutScreen(
+                OpenWorkoutScreen(
                     session: session,
                     namer: namer,
                     finishBeats: $finishBeats,
                     pushedEnd: $pushedEnd,
                 )
-                .id(session.opened.id)
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

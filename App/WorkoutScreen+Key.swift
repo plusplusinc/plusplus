@@ -194,6 +194,12 @@ extension WorkoutScreen {
         }
         // Stored at once, at the numbers the row shows; then shown, from the workout before it.
         session.log(set)
+        // A count run out is logged at its end, when it was due.
+        let runsOut = impact == .runOut
+        announce(
+            .logged(set, byTime: runsOut),
+            due: runsOut ? live?.workoutSession.sets.last?.clockWhenLogged : nil,
+        )
         play(set, leadingTo: step)
     }
 
@@ -233,7 +239,7 @@ extension WorkoutScreen {
             let start = ContinuousClock.now
             try await beat(until: start + .seconds(SetMotion.heldRoll))
             withAnimation(SetMotion.rolling) {
-                phase.rollOn(in: arrive(lead: SetMotion.roll))
+                _ = phase.rollOn(in: arrive(lead: SetMotion.roll))
             }
         }
     }

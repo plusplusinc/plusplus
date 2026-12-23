@@ -190,8 +190,8 @@ PROTECTED = [
     # .claude/ (agents, skills, rules, hooks, permissions), the instructions every session loads,
     # and the tools.
     "scripts/nightly-tooling.py", "scripts/nightly-tooling-test.py", "scripts/nightly-retro.sh",
-    "scripts/xcresult.py", "scripts/tidy.sh", "scripts/board.sh", "scripts/models.py",
-    "scripts/models-test.py", "scripts/board-test.py", ".claude/*", "CLAUDE.md",
+    "scripts/xcresult.py", "scripts/tidy.sh", "scripts/shared-simulators.py", "scripts/board.sh",
+    "scripts/models.py", "scripts/models-test.py", "scripts/board-test.py", ".claude/*", "CLAUDE.md",
     "AGENTS.md", ".mcp.json",
 ]
 # The CI half repeats what .github/no-code-paths's header and scripts/pr-check.sh's GATE_PATTERN
@@ -264,6 +264,16 @@ def checkout_note(folder):
     except OSError:
         return []
     return [f"Not checked: {text}"] if text else []
+
+
+def release_note(folder):
+    """The digest's line when scripts/nightly-retro.sh release found main not building in Release,
+    from release-build.txt, which it writes only then: the next version tag's archive would fail."""
+    try:
+        text = (Path(folder) / "release-build.txt").read_text(errors="replace").strip()
+    except OSError:
+        return []
+    return [text] if text else []
 
 
 def start_count(folder):
@@ -2368,6 +2378,7 @@ def night_digest(folder):
         state, cards, notes = night.state(), night.cards(), night.notes()
     except (OSError, ValueError) as error:
         state, cards, notes = {}, [], {"unchecked": [f"the night's files ({error})"]}
+    lines += release_note(folder)
     lines += [f"Merged without the night's gates: #{pr['number']} {pr['title']}, by "
               f"{(pr.get('mergedBy') or {}).get('login', 'unknown')}; none of the night's gates ran on it. "
               f"Review it; undo: git revert {((pr.get('mergeCommit') or {}).get('oid') or '?')[:7]}"

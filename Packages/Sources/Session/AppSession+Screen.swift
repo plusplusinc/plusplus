@@ -31,7 +31,7 @@ extension AppSession {
     /// While a workout is in progress, and through a trip's lead, as a finish's before Log
     /// (`isHeldStill`), the drawer stays shut: neither ++ nor a swipe opens it, only the trip.
     public var isDrawerLocked: Bool {
-        workoutSession != nil || isHeldStill
+        isInProgress || isHeldStill
     }
 
     /// Through a trip's lead, as a finish's "++" and the rest after it, the screen holds still:
@@ -218,6 +218,13 @@ extension AppSession {
         }
         opensAddExerciseOnShow = false
         addExercise = nil
+    }
+
+    /// The list a screen a workout is pushed onto draws, Workouts or Routine: `held`, the list
+    /// as the push left it, while something is pushed, so an edit to the workout redraws nothing
+    /// hidden; the list as it is now once nothing is, whatever popped it.
+    public func listed(heldWhilePushed held: [Workout]?) -> [Workout] {
+        if screen.isPushed, let held { held } else { listed }
     }
 
     /// The place showing: the Workouts screen, Log, or a workout, which the drawer marks as

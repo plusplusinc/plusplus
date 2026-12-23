@@ -90,6 +90,20 @@ extension View {
     public func ppFixedTitleFont() -> some View {
         modifier(ScreenTitleFont(design: .default))
     }
+
+    /// The "++" over a `NoticeScreen`'s title: SF Mono bold, 44 pt at the default size, well over
+    /// the title, between `largeTitle` and the next step and scaling as `largeTitle` does.
+    func ppNoticeMarkFont() -> some View {
+        modifier(NoticeMarkFont())
+    }
+}
+
+private struct NoticeMarkFont: ViewModifier {
+    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 44
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: .bold, design: .monospaced))
+    }
 }
 
 /// The screen title's size: 24pt, between `title2` and `title`, scaling as `title2` does. Read

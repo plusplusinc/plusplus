@@ -75,13 +75,13 @@ runs, nothing the hook accepts can fail later.
 A `SessionStart` hook runs `scripts/tidy.sh` in the background, logging
 to `.build/tidy.log`; from a worktree it runs the main checkout's copy. It removes worktrees and branches whose work has landed: their tip is
 in `main` or in a merged PR; an idle agent worktree, not its branch, goes once its lines reach `main`.
-Agents' worktrees with commits outlive the agent, and nothing else removes them; once one is idle a
+Agents' worktrees with commits outlive the agent, and nothing else removes them; after an idle
 day, unlocked and unused, tidy deletes the build folders in its `.build/`. It keeps one that
-a running process (a Claude session, a shell) has as its working directory, and says so. It also keeps the
+a running process (a Claude session, a shell) has as its working directory. It also keeps the
 simulator runtimes on the newest iOS, the one Xcode's SDK targets: it downloads that runtime when
 it is missing (the download runs on after the hook's two minutes, logging to
 `.build/runtime-download.log`) and, once it is installed, deletes the older ones and the
-simulators left on them. `scripts/common.sh` moves each checkout's simulator onto it.
+simulators left on them, after moving the shared ones no one holds onto it.
 
 `.claude/hooks/night-guard.sh` is the night's guard (see "The nightly retro"), for
 `.claude/settings.json` to run, the main checkout's copy, as a `PreToolUse` and a `Stop` hook
@@ -266,30 +266,14 @@ counts for its month.
 
 `claude --worktree <name>` gives an agent its own checkout under `.claude/worktrees/`.
 DerivedData is already isolated per worktree because `scripts/common.sh` keys it to the
-checkout. Each checkout, the main one included, also builds and tests on a simulator of its
-own, "PlusPlus <folder>":
-`scripts/common.sh` creates it on first use, an iPhone 17 on the newest installed iOS runtime
-that runs it, so two sessions never share an app, its data, or its settings. `PLUSPLUS_SIMULATOR`
-still overrides it. `scripts/tidy.sh`
-shuts it down and deletes it when it removes the worktree. `scripts/common.sh` records each
-worktree simulator in the clone's `.git`, so a worktree removed with `git worktree remove` has
-its simulator deleted at the next `scripts/tidy.sh`. A record's modification time is the simulator's last use,
-and tidy also deletes a worktree's simulator, shut down and unused for a day
-(`PLUSPLUS_SIM_DELETE_HOURS`), while the worktree stays, unless an `xcodebuild` runs in it: a used
-simulator takes 2 to 4 GB, and a worktree often outlives its use of one by days. The worktree's
-next script run creates it again. The main checkout's simulator is never deleted this way.
-A checkout's extras, "PlusPlus <folder> <label>" from `scripts/sim.sh create`, are deleted and
-shut down with its own.
-
-A simulator is booted only while something uses it. Each booted one adds about 250 processes and
-2 GB; four at once filled a 48 GB Mac and most of its swap (2026-11-01). So an agent runs its
-worktree's `scripts/sim.sh shutdown` when its task reports, passed or failed, and the
-shutdown reaches only that worktree's own simulator, never another agent's. The scripts boot a
-worktree simulator only while fewer than `PLUSPLUS_MAX_BOOTED_SIMS` (2) are booted; past that a
-boot waits up to five minutes, then exits 75 naming the holders. One left booted and unused for
-30 minutes (`PLUSPLUS_SIM_IDLE_MINUTES`) is shut down by the next boot that is waiting, or by
-`scripts/tidy.sh`. `scripts/sim.sh list` shows each booted one with its worktree and idle time.
-A simulator named by `PLUSPLUS_SIMULATOR` never counts; only an extra is shut down.
+checkout. The checkouts share two permanent iPhone simulators, and one of each other device type,
+each held by one checkout at a time (`scripts/shared-simulators.py`): from the first script that
+boots it until the worktree's `scripts/sim.sh shutdown`, which an agent runs when its task
+reports, passed or failed. The next holder gets it with the last one's apps and settings gone. One unused for
+30 minutes (`PLUSPLUS_SIM_IDLE_MINUTES`) goes to whoever waits, and only the scripts count as
+use, so an agent driving it with raw commands asks `scripts/sim.sh udid` for its id in each. Past two a boot waits up to
+five minutes, then exits 75 naming the holders. They are permanent because a new simulator is
+slow to boot and needs the maintainer's approval in the Claude app. `PLUSPLUS_SIMULATOR` names another.
 
 The feature subagents in `.claude/agents/`, the planner, builder, and verifier, run one at a time on a slice's branch, because
 each phase needs the last one's files. The planner and builder work in the slice's worktree. A
@@ -312,10 +296,10 @@ touch disjoint files.
 ## When the simulator, not the app, fails a test
 
 A simulator keeps its settings across sessions, so one agent's leftovers can fail the next
-one's UI test with nothing wrong in the app. On a checkout's own simulator, `scripts/test.sh sim` runs
+one's UI test with nothing wrong in the app. On a shared simulator, `scripts/test.sh sim` runs
 `scripts/sim.sh reset` first: light appearance, large text, and a keyboard that is not
 minimized. On any other simulator it leaves the settings alone, since that one is a person's. A reboot is
-`xcrun simctl shutdown "PlusPlus <worktree>"`, and the next script boots it again;
+`xcrun simctl shutdown "$(scripts/sim.sh udid)"`, and the next `run.sh`, `reset`, or `relaunch` boots it again;
 `scripts/sim.sh erase` is the last resort, and agents erase only through it.
 
 - The software keyboard stays minimized after `axe type`, whose hardware key events turn
@@ -339,6 +323,6 @@ launchd, and `nightly-tooling.py`, which arms auto-merge on the night's PRs; rea
 `asc xcode-cloud run`; see `docs/xcode-cloud.md`); and `simctl`, with `simctl erase` and
 `simctl delete`, uploads and notarization, and force pushes denied. Both take any device, or
 `all`, so a wrong argument would wipe a person's simulators; `scripts/sim.sh erase` erases only
-the worktree's own simulator, and only `scripts/tidy.sh` deletes one. `simctl create` is
-denied: `scripts/sim.sh create` makes one tidy deletes. The scripts are the gate for building,
+the one the worktree holds, and only `scripts/tidy.sh` deletes one. `simctl create` is
+denied: `scripts/sim.sh borrow` lends one. The scripts are the gate for building,
 testing, and linting, so raw `xcodebuild build`, `swiftlint`, and friends prompt.

@@ -57,15 +57,17 @@ public struct SetOwnNumbers: Equatable, Sendable {
 
 extension LiveWorkout {
     /// The numbers of `set`: as done once logged, every value as it was logged; else its row's
-    /// plan with the values held as its own in place; else its row's plan. The one answer the
-    /// log's default, the current exercise's figures, the Watch's page, and the Lock Screen all
-    /// read. Nil for a set whose row is gone.
+    /// plan with the values held as its own in place; else its row's plan. A set done a side at
+    /// a time before Per side was turned off reads as its round in Log does, its lesser side.
+    /// The one answer the log's default, the current exercise's figures, the Watch's page, and
+    /// the Lock Screen all read. Nil for a set whose row is gone.
     public func numbers(of set: PlannedSet) -> SetNumbers? {
-        if let logged = workoutSession.sets.first(where: { $0.planned == set }) {
-            return logged.numbers
+        let done = workoutSession.loggedSets(doing: set)
+        if !done.isEmpty {
+            return LoggedRound(round: set.round, sides: done).counted.numbers
         }
         guard let row = workout.exercises.first(where: { $0.id == set.row }) else { return nil }
-        let plan = row.plannedNumbers
+        let plan = row.plannedNumbers(round: set.round)
         guard let own = workoutSession.ownNumbers, own.set == set else { return plan }
         return own.numbers(over: plan)
     }
@@ -81,7 +83,7 @@ extension LiveWorkout {
         guard workoutSession.isInProgress, set == currentSet,
               let row = workout.exercises.first(where: { $0.id == set.row })
         else { return workoutSession }
-        let plan = row.plannedNumbers
+        let plan = row.plannedNumbers(round: set.round)
         guard numbers.fits(plan) else { return workoutSession }
         var changed = workoutSession
         changed.ownNumbers = SetOwnNumbers(set: set, numbers: numbers, over: plan)
@@ -99,24 +101,10 @@ extension LiveWorkout {
             .currentSet == own.set
         var dropped = workoutSession
         dropped.ownNumbers = if let row, stillCurrent, own.set.round <= row.plan.sets {
-            own.fitting(row.plannedNumbers)
+            own.fitting(row.plannedNumbers(round: own.set.round))
         } else {
             nil
         }
         return dropped
-    }
-}
-
-extension WorkoutExercise {
-    /// The row with its plan's reps or time, and its weight where it holds one, set to
-    /// `numbers`: a set's own numbers read as the row's plan reads.
-    public func at(_ numbers: SetNumbers?) -> Self {
-        guard let numbers else { return self }
-        var row = self
-        row.plan.target = numbers.target
-        if let weight = numbers.weight, row.plan.weight != nil {
-            row.plan.weight = weight
-        }
-        return row
     }
 }

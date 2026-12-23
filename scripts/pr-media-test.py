@@ -35,6 +35,9 @@ class PrMedia(unittest.TestCase):
         shutil.copy(ROOT / "scripts" / "pr-media.sh", os.path.join(self.clone, "scripts"))
         Path(fake, "gh").write_text("#!/bin/sh\necho owner/repo\n")
         os.chmod(os.path.join(fake, "gh"), 0o755)
+        if not shutil.which("sips"):  # Linux, where "PR check" runs this: the image, unscaled
+            Path(fake, "sips").write_text('#!/bin/sh\ncp "$3" "$5"\n')
+            os.chmod(os.path.join(fake, "sips"), 0o755)
         self.env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_CONFIG_")}
         self.env.update(PATH=fake + os.pathsep + os.environ["PATH"], GIT_CONFIG_GLOBAL=os.devnull,
                         GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com",

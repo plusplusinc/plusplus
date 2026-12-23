@@ -4,8 +4,9 @@ import Foundation
 /// display order: alphabetical by name. The one place a piece gets its name and its place, so
 /// every line, filter, and checklist lists pieces in the same order.
 public struct EquipmentList: Equatable, Sendable {
-    /// Every piece by name, localized and case-insensitive; a tie by id, so the order is stable
-    /// if two pieces ever share a name.
+    /// Every piece by name, as Finder sorts, case-insensitive with numbers by value, as exercises
+    /// list: Band 2 before Band 10. A tie by id, so the order is stable if two pieces ever share
+    /// a name.
     public let all: [Equipment]
     private let createdByID: [Equipment: CreatedEquipment]
 
@@ -23,7 +24,7 @@ public struct EquipmentList: Equatable, Sendable {
         let named = Equipment.shipped.map { ($0.piece, $0.name) }
             + createdByID.values.map { ($0.id, $0.name) }
         all = named.sorted { one, other in
-            switch one.1.localizedCaseInsensitiveCompare(other.1) {
+            switch one.1.localizedStandardCompare(other.1) {
             case .orderedAscending: true
             case .orderedDescending: false
             case .orderedSame: one.0.rawValue < other.0.rawValue
@@ -104,9 +105,14 @@ public struct EquipmentList: Equatable, Sendable {
 
     /// Whether a piece, other than `id` if given, is named `name`, by the one rule for a taken
     /// name, an exercise's too (`isName(_:among:)`): "pull up bar" is Pull-up bar's name, and
-    /// "Block" is not Blocks'. A rename may keep its own name, or change only its case.
+    /// "Block" is not Blocks'. A rename may keep its own name, or change only its case. Its own
+    /// name exactly is never taken, so two stored under names the rule judges the same, as before
+    /// a change to it, can each still save.
     public func hasPiece(named name: String, besides id: Equipment? = nil) -> Bool {
-        isName(name, among: all.filter { $0 != id }.compactMap(self.name(of:)))
+        if let id, self.name(of: id) == name.trimmingCharacters(in: .whitespacesAndNewlines) {
+            return false
+        }
+        return isName(name, among: all.filter { $0 != id }.compactMap(self.name(of:)))
     }
 
     /// Whether `name` can name a piece, or, `besides` a piece, rename it: something is typed, and

@@ -59,10 +59,10 @@ struct HeartRateTests {
     func setsDone() {
         let (live, now) = WatchFixture.chestDay.live
         let page = live.watchTimePage(at: now, locale: Self.locale)
-        // Its dumbbell row counts a set a side.
-        #expect(page.doneShare == 4.0 / 18)
-        #expect(page.count == "4 of 18 sets")
-        #expect(page.progress == "4 of 18 sets done")
+        // Its dumbbell row's left and right count as one set.
+        #expect(page.doneShare == 4.0 / 15)
+        #expect(page.count == "4 of 15 sets")
+        #expect(page.progress == "4 of 15 sets done")
     }
 
     @Test("Before any set, the bar is empty")

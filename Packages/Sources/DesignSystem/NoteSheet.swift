@@ -4,9 +4,10 @@ import SwiftUI
 /// The note being written, in a sheet of its own over the exercise's, titled "Notes".
 ///
 /// The words fill the sheet in plain body text, primary, with iOS's caret in the text's color;
-/// an empty note reads "Add a note" in the tertiary gray where the words will start. The
-/// keyboard is up as it opens. Return starts a new line, as in Notes. The checkmark at the top
-/// right saves the words as written and closes; the × at the top left throws them away and
+/// an empty note reads "Add a note" in the secondary gray, as the note card does, where the
+/// words will start. The keyboard is up as it opens. Return starts a new line, as in Notes. The
+/// checkmark at the top right saves the words as written and closes; the × at the top left
+/// throws them away and
 /// closes, asking first ("Discard Changes" or "Keep Editing") once they differ from the note it
 /// opened on. While they differ, a drag down doesn't close it, so nothing goes unasked.
 public struct NoteSheet: View {
@@ -45,7 +46,7 @@ public struct NoteSheet: View {
                 .overlay(alignment: .topLeading) {
                     Text(NoteCard.placeholder)
                         .font(.ppNote)
-                        .foregroundStyle(.pp(.textTertiary))
+                        .foregroundStyle(.pp(NoteCard.ink))
                         .padding(Self.textInset)
                         .opacity(draft.isEmpty ? 1 : 0)
                         .allowsHitTesting(false)

@@ -6,7 +6,8 @@ extension StoredWorkoutExercise {
     /// shown if a later version's default changes; a rest the user never set stays nil, so it
     /// follows the reps. The other measure's number, and a weight while its exercise holds
     /// none, are kept rather than cleared: an exercise someone changes from reps to time and
-    /// back, or to bodyweight and back, comes back with the numbers it had.
+    /// back, or to bodyweight and back, comes back with the numbers it had. Its sets' own numbers
+    /// are kept so too, and while their value is Constant.
     func write(_ plan: ExercisePlan) {
         update(\.sets, to: plan.sets)
         switch plan.target {
@@ -17,8 +18,23 @@ extension StoredWorkoutExercise {
             update(\.weight, to: weight.amount)
             update(\.weightUnit, to: weight.unit.rawValue)
         }
+        write(plan.repsBySet, \.setReps, isVariable: \.isRepsVariable)
+        write(plan.secondsBySet, \.setSeconds, isVariable: \.isSecondsVariable)
+        write(plan.weightBySet, \.setWeights, isVariable: \.isWeightVariable)
         update(\.rest, to: plan.rest.lastByHand)
         update(\.isRestAuto, to: plan.rest.isAuto)
+    }
+
+    /// Writes a value's numbers by set, none leaving what is stored.
+    private func write<Value>(
+        _ bySet: SetValues<Value>,
+        _ values: ReferenceWritableKeyPath<StoredWorkoutExercise, [Value]?>,
+        isVariable: ReferenceWritableKeyPath<StoredWorkoutExercise, Bool>,
+    ) {
+        if !bySet.values.isEmpty {
+            update(values, to: bySet.values)
+        }
+        update(isVariable, to: bySet.isVariable)
     }
 
     /// Writes a superset's rest as it is, nil for one never set.
@@ -41,9 +57,13 @@ extension StoredWorkoutExercise {
 
     /// The stored plan, field by field: a field never stored, out of range, or for another
     /// measure reads as the exercise's default, a weight in `weightUnit`, the region's. A weight
-    /// shows only on an exercise that holds one, and in the unit it was saved in.
+    /// shows only on an exercise that holds one, and in the unit it was saved in. The sets' own
+    /// numbers come as stored, one out of range read as the Constant number where it is asked for
+    /// (`SetValues.own(round:within:)`); weights by set are amounts in the row's unit, so with no
+    /// weight stored that this build can read there are none.
     func plan(for exercise: Exercise, weightUnit: WeightUnit) -> ExercisePlan {
         let fallback = exercise.defaultPlan(in: weightUnit)
+        let storedWeight = storedWeight
         let target: SetTarget =
             switch fallback.target {
             case .reps:
@@ -52,12 +72,18 @@ extension StoredWorkoutExercise {
                 seconds.flatMap { PlanLimits.seconds.contains($0) ? .time(seconds: $0) : nil }
                     ?? fallback.target
             }
-        return ExercisePlan(
+        var plan = ExercisePlan(
             sets: sets.flatMap { PlanLimits.sets.contains($0) ? $0 : nil } ?? fallback.sets,
             target: target,
             weight: exercise.load == nil ? nil : storedWeight ?? fallback.weight,
             rest: Self.rest(seconds: rest, isAuto: isRestAuto),
         )
+        plan.repsBySet = SetValues(isVariable: isRepsVariable, values: setReps ?? [])
+        plan.secondsBySet = SetValues(isVariable: isSecondsVariable, values: setSeconds ?? [])
+        if storedWeight != nil {
+            plan.weightBySet = SetValues(isVariable: isWeightVariable, values: setWeights ?? [])
+        }
+        return plan
     }
 
     private var storedWeight: Weight? {

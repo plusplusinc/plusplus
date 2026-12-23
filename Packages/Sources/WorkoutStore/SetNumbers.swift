@@ -45,11 +45,3 @@ extension Weight {
         abs(kilograms - other.kilograms) <= Self.sameMass
     }
 }
-
-extension WorkoutExercise {
-    /// The numbers its plan gives each set: the plan's reps or time, and its weight where the
-    /// exercise holds one.
-    public var plannedNumbers: SetNumbers {
-        SetNumbers(target: plan.target, weight: shownWeight)
-    }
-}

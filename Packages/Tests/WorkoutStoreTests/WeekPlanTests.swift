@@ -19,13 +19,20 @@ enum WeekFixture {
 
     static let plan = WeekPlan(trainingDays: [2, 3, 5, 6, 7], order: [push, pull, legs], seed: 1)
 
-    /// Nov `day`, 2026, at `hour`.
-    static func nov(_ day: Int, _ hour: Int = 9) -> Date {
-        calendar.date(from: DateComponents(year: 2026, month: 11, day: day, hour: hour)) ?? .now
+    /// Nov `day`, 2026, at `hour` and `minute`.
+    static func nov(_ day: Int, _ hour: Int = 9, _ minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(
+            year: 2026,
+            month: 11,
+            day: day,
+            hour: hour,
+            minute: minute,
+        )) ?? .now
     }
 
+    /// Finished on Nov `day` at `hour`, begun an hour before.
     static func done(_ id: UUID, _ day: Int, _ hour: Int = 18) -> WorkoutFinish {
-        WorkoutFinish(workoutID: id, endedAt: nov(day, hour))
+        WorkoutFinish(workoutID: id, startedAt: nov(day, hour - 1), endedAt: nov(day, hour))
     }
 
     static func upNext(_ finishes: [WorkoutFinish], on day: Int) -> UpNext? {
@@ -61,6 +68,32 @@ struct WeekPlanTests {
         #expect(upNext.isUp)
         #expect(upNext.upFrom == Week.calendar.startOfDay(for: Week.nov(24)))
         #expect(Week.line(finishes, on: 24) == "Up today")
+    }
+
+    @Test("A workout that ends after midnight is the day it began's: the next day's is still up")
+    func endsAfterMidnight() throws {
+        // Push, from 11:30 p.m. Monday to 12:20 a.m. Tuesday.
+        let finishes = [WorkoutFinish(
+            workoutID: Week.push,
+            startedAt: Week.nov(23, 23, 30),
+            endedAt: Week.nov(24, 0, 20),
+        )]
+        let upNext = try #require(Week.upNext(finishes, on: 24))
+        #expect(upNext.workoutID == Week.pull)
+        #expect(upNext.isUp)
+        #expect(Week.line(finishes, on: 24) == "Up today")
+        let tuesday = Week.plan.outlook(
+            finishes: finishes,
+            now: Week.nov(24),
+            calendar: Week.calendar,
+        )
+        #expect(tuesday.doneToday.isEmpty)
+        let monday = Week.plan.outlook(
+            finishes: finishes,
+            now: Week.nov(23, 23, 59),
+            calendar: Week.calendar,
+        )
+        #expect(monday.doneToday == [Week.push])
     }
 
     @Test("A missed workout waits out a rest day, then is up the next day you train")
@@ -243,5 +276,12 @@ struct WeekPlanTests {
         let morning = [Week.done(Week.push, 26, 8)]
         #expect(Week.upNext(morning, on: 26)?.workoutID == Week.pull)
         #expect(Week.upNext(morning, on: 26)?.isUp == false)
+    }
+
+    @Test("A plan that has a Shuffle seed keeps it when given another")
+    func seedGivenOnce() {
+        var plan = Week.plan
+        plan.giveSeed(99)
+        #expect(plan.seed == Week.plan.seed)
     }
 }

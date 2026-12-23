@@ -11,7 +11,7 @@ extension SetNumbersTests {
     func ownNumbersLog() throws {
         let live = try Self.bench()
         let first = Self.set(live, round: 1)
-        let plan = live.workout.exercises[0].plannedNumbers
+        let plan = live.workout.exercises[0].plannedNumbers(round: 1)
         let held = try #require(live.handling(
             .did(.change(first, to: Self.eightAt35)),
             at: Self.at(5),
@@ -25,7 +25,7 @@ extension SetNumbersTests {
         #expect(stored.numbers == Self.eightAt35)
         #expect(stored.plannedNumbers == plan)
         #expect(logged.workoutSession.ownNumbers == nil)
-        #expect(logged.workout.exercises[0].plannedNumbers == plan)
+        #expect(logged.workout.exercises[0].plannedNumbers(round: 1) == plan)
         // A log that says its numbers still wins.
         let told = try #require(held.handling(
             .did(.log(first, done: Self.eightAt30)),
@@ -47,7 +47,7 @@ extension SetNumbersTests {
         moved.exercises.reverse()
         let edited = try #require(held.handling(.edited(moved), at: Self.at(6)))
         #expect(edited.workoutSession.ownNumbers == nil)
-        #expect(edited.numbers(of: first) == live.workout.exercises[0].plannedNumbers)
+        #expect(edited.numbers(of: first) == live.workout.exercises[0].plannedNumbers(round: 1))
     }
 
     @Test("A set done a side at a time opens no sheet of its own yet")
@@ -76,7 +76,7 @@ extension SetNumbersTests {
     func ownNumbersAtPlan() throws {
         let live = try Self.bench()
         let first = Self.set(live, round: 1)
-        let plan = live.workout.exercises[0].plannedNumbers
+        let plan = live.workout.exercises[0].plannedNumbers(round: 1)
         let held = try #require(live.handling(
             .did(.change(first, to: Self.eightAt35)),
             at: Self.at(5),

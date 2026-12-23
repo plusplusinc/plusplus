@@ -92,8 +92,19 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     /// logged, never below zero, as with a device clock set back.
     public func clock(at now: Date) -> Double {
         let end = endedAt ?? pausedAt ?? now
-        let clock = end.timeIntervalSince(startedAt) - pausedSeconds
+        let clock = end.timeIntervalSince(startedAt) - pausedSecondsOnClock
         return sets.isEmpty ? clock : max(0, clock)
+    }
+
+    /// The time paused the clock and `clockStart` leave out: all of it, but while paused, only
+    /// what came before the pause began. A pause heard late, as from the other device out of
+    /// reach, can be open from before pauses already kept, whose time it takes in once it ends
+    /// (`resuming(at:)`).
+    private var pausedSecondsOnClock: Double {
+        guard isInProgress, let pausedAt else { return pausedSeconds }
+        let later = pauses
+            .reduce(0) { $0 + max(0, $1.end.timeIntervalSince(max($1.start, pausedAt))) }
+        return pausedSeconds - later
     }
 
     /// The workout with its time starting at `now`, when it hasn't yet: the first set logged
@@ -102,7 +113,7 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     public func startingClock(at now: Date) -> Self {
         guard isInProgress, clock(at: now) < 0 else { return self }
         var started = self
-        started.startedAt = (pausedAt ?? now).addingTimeInterval(-pausedSeconds)
+        started.startedAt = (pausedAt ?? now).addingTimeInterval(-pausedSecondsOnClock)
         return started
     }
 
@@ -135,7 +146,7 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     /// When the elapsed time last stood at zero, as if there had been no pauses: whole seconds
     /// of the elapsed time fall on whole seconds from here, so a clock can tick on them.
     public var clockStart: Date {
-        startedAt.addingTimeInterval(pausedSeconds)
+        startedAt.addingTimeInterval(pausedSecondsOnClock)
     }
 
     /// Paused at `now`; unchanged if already paused or finished.
@@ -212,11 +223,12 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
         done: SetNumbers? = nil,
         at now: Date,
     ) -> Self {
-        // Once only: a log from a view built before the last one, or a second action, keeps one.
-        guard !sets.contains(where: { $0.planned == planned }) else { return self }
+        // Once only: a log from a view built before the last one, or a second action, keeps one;
+        // as does a side of a set done with no side before Per side was turned on.
+        guard loggedSets(doing: planned).isEmpty else { return self }
         // The first set logged before the time has started: it starts at the log.
         var logged = startingClock(at: now)
-        let plan = row.plannedNumbers
+        let plan = row.plannedNumbers(round: planned.round)
         logged.sets.append(LoggedSet(
             row: row.id,
             exerciseID: row.exercise.id,

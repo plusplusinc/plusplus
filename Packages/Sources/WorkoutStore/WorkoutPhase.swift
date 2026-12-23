@@ -220,7 +220,8 @@ public enum WorkoutPhase: Equatable, Sendable {
         ending.tookOver = switch self {
         case .countingIn: .countingIn
         case .running: isCountAhead ? .countingIn : .up
-        default: nil
+        case .idle, .starting, .held, .marking, .movingOn, .closing, .fadingOn, .resting, .ending:
+            nil
         }
         self = .ending(ending)
         return true
@@ -287,7 +288,8 @@ public enum WorkoutPhase: Equatable, Sendable {
         case var .resting(rest) where rest.beat == .logged:
             rest.beat = .shown
             self = .resting(rest)
-        default:
+        case .idle, .starting, .running, .countingIn, .held, .movingOn, .closing, .fadingOn,
+             .resting, .ending:
             return false
         }
         return true
@@ -320,7 +322,8 @@ public enum WorkoutPhase: Equatable, Sendable {
             self = .atRest(in: situation)
         case .closing(_, true), .fadingOn(_, true, _):
             self = .atRest(in: situation)
-        default:
+        case .idle, .starting, .running, .countingIn, .held, .marking, .movingOn, .closing,
+             .fadingOn, .resting, .ending:
             return false
         }
         return true
@@ -330,7 +333,8 @@ public enum WorkoutPhase: Equatable, Sendable {
     private var canEnd: Bool {
         switch self {
         case .idle, .starting(.pressed), .ending: false
-        default: true
+        case .starting(.growing), .starting(.landed), .starting(.fadingIn), .running, .countingIn,
+             .held, .marking, .movingOn, .closing, .fadingOn, .resting: true
         }
     }
 
@@ -365,7 +369,7 @@ public enum WorkoutPhase: Equatable, Sendable {
         case let .closing(set, false), let .fadingOn(set, false, _): [set]
         case let .resting(rest) where rest.beat == .logged: [rest.set]
         case let .ending(ending): ending.hidden.map { [$0] } ?? []
-        default: []
+        case .idle, .starting, .running, .countingIn, .movingOn, .closing, .fadingOn, .resting: []
         }
     }
 
@@ -389,7 +393,8 @@ public enum WorkoutPhase: Equatable, Sendable {
         case .starting(.landed): .keepingRoom
         case .starting(.fadingIn): .givingUpRoom
         case let .ending(ending) where ending.beat >= .keyLeaving: .givingUpRoom
-        default: nil
+        case .idle, .starting(.pressed), .starting(.growing), .running, .countingIn, .held,
+             .marking, .movingOn, .closing, .fadingOn, .resting, .ending: nil
         }
     }
 }

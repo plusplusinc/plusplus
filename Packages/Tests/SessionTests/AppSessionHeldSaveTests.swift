@@ -157,6 +157,20 @@ struct AppSessionHeldSaveTests {
         session.holdSaves(false)
     }
 
+    @Test("Leaving the front lands a moving edit's held step and the week plan's change")
+    func leavingLandsHeldAndWeek() async throws {
+        let (session, workout) = try await benchSession()
+        session.holdSaves(true)
+        for weight in [60.0, 60.5, 61] {
+            session.save(Self.weighing(workout, weight))
+        }
+        session.toggleTrainingDay(2)
+        await session.landWritesForLeaving()
+        #expect(try await storedWeight(workout.id) == 61)
+        #expect(try await relaunch().weekPlan().trainingDays == [2])
+        session.holdSaves(false)
+    }
+
     @Test("A finger lifting saves the step under it at once, and the coast still saves on the beat")
     func liftSavesAndCoastHolds() async throws {
         let (session, workout) = try await benchSession()

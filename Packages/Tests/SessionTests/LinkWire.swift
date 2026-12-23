@@ -26,23 +26,35 @@ final nonisolated class LinkWire: Sendable {
     /// The Watch's sends return as sent and never arrive, as one to a phone app that took it
     /// and did nothing with it.
     let dropsWatchSends = Mutex(false)
+    /// The Watch app from before a plan carried each set's numbers, as between the two installs
+    /// of an update: it reads the phone's plan without them.
+    let watchIsBehind = Mutex(false)
     /// Whether the Watch's workout session is paused, and how often it was ended.
     let isSessionPaused = Mutex(false)
     let sessionEnds = Mutex(0)
     let watchAppOpens = Mutex(0)
     /// What the phone sent that arrived.
     let fromPhone = Mutex<[LinkMessage]>([])
+    /// What the phone sent that failed, so a test can wait for a loss to have happened.
+    let lostFromPhone = Mutex<[LinkMessage]>([])
 
     var phoneMirror: WorkoutMirror {
         WorkoutMirror(
             events: phone.withLock { $0.events },
             openWatchApp: { self.watchAppOpens.withLock { $0 += 1 } },
             send: { data in
+                let message = LinkMessage.decoded(from: data)
                 guard !self.isCut.withLock({ $0 }), !self.losesPhoneSends.withLock({ $0 })
-                else { throw MirrorError.unavailable }
-                if let message = LinkMessage.decoded(from: data) {
+                else {
+                    if let message {
+                        self.lostFromPhone.withLock { $0.append(message) }
+                    }
+                    throw MirrorError.unavailable
+                }
+                if let message {
                     self.fromPhone.withLock { $0.append(message) }
                 }
+                let data = self.asOlderWatchReads(data)
                 _ = self.watch.withLock { $0.feed.yield(.received(data)) }
             },
         )
@@ -66,6 +78,22 @@ final nonisolated class LinkWire: Sendable {
                 }
             },
         )
+    }
+
+    /// `data` as the Watch reads it: while it is behind, with no set's own numbers in the plan,
+    /// keys its decoder ignores.
+    private func asOlderWatchReads(_ data: Data) -> Data {
+        guard watchIsBehind.withLock({ $0 }),
+              var message = LinkMessage.decoded(from: data),
+              case var .state(state) = message.body, var plan = state.plan
+        else { return data }
+        for index in plan.rows.indices {
+            plan.rows[index].setTargets = nil
+            plan.rows[index].setWeights = nil
+        }
+        state.plan = plan
+        message.body = .state(state)
+        return (try? message.encoded()) ?? data
     }
 
     /// The link comes up: each side hears of it.

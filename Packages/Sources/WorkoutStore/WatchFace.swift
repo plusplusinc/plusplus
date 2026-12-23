@@ -100,6 +100,9 @@ public struct WatchFace: Equatable, Sendable {
     /// Through a rest before another exercise, the page is that exercise's, ahead of it: "next"
     /// over its name, its dot gray.
     public var isNext = false
+    /// A set's figures in words, one for each, as the phone's current exercise reads them, for
+    /// VoiceOver: "10 reps per side", "50 pounds". Empty with no figures in the middle.
+    public var spokenFigures: [String] = []
 
     /// The caption's runs that show, without those VoiceOver alone hears ("Set ").
     public var shownRuns: [CaptionRun] {
@@ -173,10 +176,12 @@ extension LiveWorkout {
             let key = WatchFace.Key.logEarly(fill: Self.share(run: length - left, of: length))
             return setFace(set, locale: locale, middle: middle, key: key).counting(left)
         case let .doing(set, nil):
-            let figures = row(of: set)?.at(numbers(of: set))
-                .shownFigures(side: set.side, locale: locale) ?? []
+            let item = row(of: set)?.at(set, in: self)
+            let figures = item?.shownFigures(side: set.side, locale: locale) ?? []
             let key = logText.map { WatchFace.Key.log($0) }
-            return setFace(set, locale: locale, middle: .figures(figures), key: key)
+            var face = setFace(set, locale: locale, middle: .figures(figures), key: key)
+            face.spokenFigures = item?.spokenFigureParts(side: set.side, locale: locale) ?? []
+            return face
         case let .resting(rest):
             let left = rest.shownLeft(atClock: clock)
             let time = Self.countText(left, locale: locale)
@@ -200,14 +205,14 @@ extension LiveWorkout {
 
     /// After the last set: "9 of 9" "sets done in 24:10", and Finish.
     private func allLoggedFace(at now: Date, locale: Locale) -> WatchFace? {
-        guard let last = workoutSession.sets.last else { return nil }
-        let total = workout.setOrder.count
+        guard let last = finishingSet else { return nil }
+        let (done, total) = setsTally
         let elapsed = WorkoutSession.elapsedText(workoutSession.elapsed(at: now), locale: locale)
         let middle = WatchFace.Middle.allLogged(
-            count: String(localized: "\(workoutSession.sets.count) of \(total)"),
+            count: String(localized: "\(done) of \(total)"),
             detail: String(localized: "sets done in \(elapsed)"),
         )
-        return doneFace(after: last.planned, locale: locale, middle: middle, key: .finish)
+        return doneFace(after: last, locale: locale, middle: middle, key: .finish)
     }
 
     /// The page with `set` up: its bars green at it, its caption "2 of 3 · Left".
@@ -308,10 +313,10 @@ extension LiveWorkout {
     func bars(of id: WorkoutExercise.ID, upTo current: PlannedSet?) -> [[WatchFace.Bar]] {
         guard let item = workout.exercises.first(where: { $0.id == id }) else { return [] }
         let logged = Set(workoutSession.sets.map(\.planned))
-        return (1 ... max(1, item.plan.sets)).map { round in
+        return item.rounds.map { round in
             item.sides.map { side in
                 let set = PlannedSet(row: id, round: round, side: side)
-                if logged.contains(set) {
+                if set.isDone(in: logged) {
                     return .done
                 }
                 return set == current ? .current : .toDo
@@ -335,6 +340,14 @@ extension LiveWorkout {
 
     func row(of set: PlannedSet) -> WorkoutExercise? {
         workout.exercises.first { $0.id == set.row }
+    }
+
+    /// The set the Watch's finish page and the card's "Finish workout" are titled by after the
+    /// last set: the one logged last whose exercise is still in the workout, so removing the
+    /// exercise done last names the one done before it. Every set the plan holds is logged by
+    /// then, so one is always found while the workout has a row.
+    var finishingSet: PlannedSet? {
+        workoutSession.sets.last(where: { row(of: $0.planned) != nil })?.planned
     }
 
     /// A count as it reads, whole seconds rounded up so 0:00 shows only at the end: "0:05".

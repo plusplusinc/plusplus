@@ -50,7 +50,7 @@ enum RestKind: Int, Sendable {
         switch tags.movement {
         case .squat, .hinge, .lunge: self = .lowerCompound
         case .push, .pull: self = .upperCompound
-        default: self = .singleJoint
+        case .carry, .rotation, .hold, nil: self = .singleJoint
         }
     }
 
@@ -69,14 +69,16 @@ enum RestKind: Int, Sendable {
 }
 
 extension WorkoutExercise {
-    /// The rest after each set: the exercise's for these reps or time while automatic, else the
-    /// one the user set.
+    /// The rest after each set: while automatic, the exercise's for these reps or time, the
+    /// longest any of its sets asks for; else the one the user set.
     public var rest: Int {
         plan.rest.seconds(derived: autoRest)
     }
 
     private var autoRest: Int {
-        exercise.defaultRest(for: plan.target)
+        guard isVariable(.target) else { return exercise.defaultRest(for: plan.target) }
+        return rounds.lazy.map { exercise.defaultRest(for: plannedNumbers(round: $0).target) }
+            .max() ?? 0
     }
 
     /// Whether the rest is automatic, following the reps or time. Turning it on keeps the rest

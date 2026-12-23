@@ -81,6 +81,17 @@ struct WorkoutRestTests {
         #expect(try Self.rests(Self.superset()) == [0, 75, 0, 75, 0])
     }
 
+    @Test("A set of a row the workout no longer has moves on to the next, onward")
+    func stepFromMissingRow() throws {
+        var workout = try Self.plain()
+        let live = try Self.live(workout, logged: 1)
+        let logged = live.workoutSession.sets[0].planned
+        workout.exercises.removeFirst()
+        let gone = LiveWorkout(workout: workout, workoutSession: live.workoutSession)
+        let next = try #require(workout.nextSet(notIn: [logged]))
+        #expect(gone.step(logging: logged) == .nextExercise(to: next, way: .onward))
+    }
+
     @Test("A rest of 0 runs no rest: none between sets, after a round, or before the next row")
     func restOfZero() throws {
         var workout = try Self.plain()
@@ -267,5 +278,16 @@ struct WorkoutRestTests {
         live.workoutSession.sets[0].clockWhenLogged = nil
         #expect(live.rest() == nil)
         #expect(WorkoutPhase(resuming: live, at: Self.at(11)) == .running)
+    }
+
+    @Test("A set's first side promises no rest; its last side does")
+    func noRestPromisedBetweenSides() throws {
+        var squat = try WorkoutExercise.builtIn("Bulgarian split squat") { $0.sets = 2 }
+        squat.setRest(60)
+        let live = TimedSetTests.begun(Workout(exercises: [squat]))
+        let left = PlannedSet(row: squat.id, round: 1, side: .left)
+        let right = PlannedSet(row: squat.id, round: 1, side: .right)
+        #expect(live.follower(of: left) == nil)
+        #expect(live.follower(of: right, after: [left]) == .rest(seconds: 60))
     }
 }
