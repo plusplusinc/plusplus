@@ -36,8 +36,8 @@ public final class HealthSaving {
     enum Offer: String {
         /// A workout was finished since the prompt came to the app, and it wasn't dismissed,
         /// whatever Health's access was then. It shows whenever Health reads as never asked
-        /// (`isOffered`): not while it is answered, but again if the answer is undone, as by
-        /// resetting the phone's privacy settings.
+        /// (`prompt(logHoldsWorkout:)`): not while it is answered, but again if the answer is
+        /// undone, as by resetting the phone's privacy settings.
         case offered
         /// Dismissed with its ×: the prompt never shows again, and Apple's sheet is left
         /// unspent.
@@ -46,14 +46,7 @@ public final class HealthSaving {
 
     /// The note that takes the prompt's place on Log for a moment, saying where syncing can be
     /// turned on later; nil while none shows. In memory only: after a relaunch it is gone.
-    public private(set) var note: Note?
-
-    public enum Note: Equatable, Sendable {
-        /// The prompt was dismissed: Settings can still turn syncing on.
-        case dismissed
-        /// Apple's sheet was answered Don't Allow: only the Health app can turn it on.
-        case denied
-    }
+    private(set) var note: HealthPrompt.Note?
 
     /// The key the removals owed are kept under, for a reset.
     public static let removalsKey = "healthRemovalsOwed"
@@ -70,18 +63,9 @@ public final class HealthSaving {
         offer = defaults.string(forKey: Self.offerKey).flatMap(Offer.init(rawValue:))
     }
 
-    /// Whether Log's prompt to sync to Apple Health is offered: a finish has made the offer, its
-    /// × hasn't dismissed it, and the system reads Health as never asked. While Apple's sheet
-    /// is answered, from the prompt or Settings, or with Health unavailable, it is
-    /// not, with nothing more stored: it is the access read that takes it back. Log shows it
-    /// only while it holds a finished workout (`AppSession.healthPrompt`).
-    var isOffered: Bool {
-        offer == .offered && access == .notAsked
-    }
-
     /// Makes the prompt's offer at a finish, the first since the app kept one, whatever the access
-    /// then. Whether it shows is the access's to say (`isOffered`): not while Health is
-    /// answered or not on the device.
+    /// then. Whether it shows is the access's to say (`prompt(logHoldsWorkout:)`): not while
+    /// Health is answered or not on the device.
     func offerAtFinish() {
         guard offer == nil else { return }
         keepOffer(.offered)
@@ -137,12 +121,13 @@ public final class HealthSaving {
         client.access()
     }
 
-    /// Brings up Apple's sheet, then reads what was answered. The session's ask is the only one
-    /// (`AppSession.askToSaveToHealth()`), so an answer is always followed by a catch-up. One at
-    /// a time: an ask while one is out, as from a double tap, does nothing and returns false.
+    /// Brings up Apple's sheet, then reads what was answered and returns it. Only the session
+    /// asks (`AppSession.askToSaveToHealth()`, `AppSession.syncFromPrompt()`), and follows every
+    /// answer with a catch-up. One at a time: an ask while one is out, as from a double tap,
+    /// does nothing and returns nil.
     @discardableResult
-    func ask() async -> Bool {
-        guard !isAsking else { return false }
+    func ask() async -> HealthAccess? {
+        guard !isAsking else { return nil }
         isAsking = true
         defer { isAsking = false }
         do {
@@ -151,7 +136,7 @@ public final class HealthSaving {
             Logger.session.error("Apple Health's ask didn't come up: \(error)")
         }
         refresh()
-        return true
+        return access
     }
 
     /// Removes every workout the app saved for the workout sessions `ids` (`HealthClient.remove`).

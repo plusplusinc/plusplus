@@ -45,10 +45,11 @@ extension WorkoutFinishUITests {
                 dismiss.tap()
                 let ok = app.buttons["OK"]
                 XCTAssertTrue(ok.appears(), "The × left no note in the prompt's place")
-                XCTAssertTrue(dismiss.disappears(), "The × left the prompt on Log")
-                // At once, not after `settles()`: the note ends itself 5.4 s after it shows.
+                // At once, not after `settles()` or another check: the note ends itself 5.4 s
+                // after it shows.
                 ok.tap()
                 XCTAssertTrue(ok.disappears(), "OK left the note on Log")
+                XCTAssertTrue(dismiss.disappears(), "The × left the prompt on Log")
             }
     }
 
