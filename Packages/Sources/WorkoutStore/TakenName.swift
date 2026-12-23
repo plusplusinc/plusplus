@@ -34,8 +34,12 @@ private func wholeName(_ name: String) -> String {
 }
 
 /// A name's letters and digits alone, as search and `isName(_:among:)` compare names; a typed
-/// word's offer folds the same way (`FilterOffer`).
+/// word's offer folds the same way (`FilterOffer`). No variation selector, as `isName` ignores
+/// it: a search of ❤️ then matches what ❤ does, as one of 💪 does, so a name taken is never
+/// hidden from the search that finds it taken.
 func lettersAndDigits(_ text: String) -> String {
-    let kept = text.unicodeScalars.filter(CharacterSet.alphanumerics.contains)
+    let kept = text.unicodeScalars.filter {
+        CharacterSet.alphanumerics.contains($0) && !$0.properties.isVariationSelector
+    }
     return String(String.UnicodeScalarView(kept))
 }

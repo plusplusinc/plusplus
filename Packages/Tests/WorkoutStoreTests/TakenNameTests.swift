@@ -52,6 +52,10 @@ struct TakenNameTests {
     func exercise(_ row: Case) {
         let exercises = [Exercise(created: CreatedExercise(name: row.taken, muscleGroups: []))]
         #expect(exercises.hasExercise(named: row.typed) == row.isTaken)
+        // A name taken is one its search finds, so Create never hides with nothing listed.
+        if row.isTaken {
+            #expect(exercises.matching(row.typed) == exercises)
+        }
     }
 
     @Test("A piece's name is taken by the shared rule", arguments: cases)
@@ -64,5 +68,8 @@ struct TakenNameTests {
             ),
         ])
         #expect(list.hasPiece(named: row.typed) == row.isTaken)
+        if row.isTaken {
+            #expect(list.matching(row.typed).contains(Equipment(rawValue: "equipment:taken")))
+        }
     }
 }
