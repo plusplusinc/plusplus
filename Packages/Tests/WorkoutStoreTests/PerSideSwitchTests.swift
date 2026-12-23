@@ -161,4 +161,35 @@ struct PerSideSwitchTests {
         #expect(live.numbers(of: set)?.target == .reps(6))
         #expect(live.sheetParts(of: set).isEmpty, "Its two sides' numbers are not one set's")
     }
+
+    @Test("""
+    VoiceOver's last-set line follows the one done rule: turned on after 2 of 3 sets, the right \
+    side of set 3 says Finish workout; turned off with a side of set 2 done, set 3 does
+    """)
+    func lastSetCue() throws {
+        let on = try Self.switching(
+            Self.logging([(1, nil), (2, nil)], on: Self.live(perSide: false)),
+            perSide: true,
+        )
+        let row = on.workout.exercises[0].id
+        let left = PlannedSet(row: row, round: 3, side: .left)
+        let right = PlannedSet(row: row, round: 3, side: .right)
+        let afterLeft = Self.logging([(3, .left)], on: on)
+        #expect(afterLeft.cue(for: .logged(left, byTime: false), at: Self.start) == .set(right))
+        let afterRight = Self.logging([(3, .right)], on: afterLeft)
+        #expect(afterRight.cue(for: .logged(right, byTime: false), at: Self.start) == .finish)
+
+        let off = try Self.switching(
+            Self.logging([(1, .left), (1, .right), (2, .left)], on: Self.live(perSide: true)),
+            perSide: false,
+        )
+        let afterThree = Self.logging([(2, nil), (3, nil)], on: off)
+        #expect(afterThree.cue(
+            for: .logged(
+                PlannedSet(row: off.workout.exercises[0].id, round: 3, side: nil),
+                byTime: false,
+            ),
+            at: Self.start,
+        ) == .finish)
+    }
 }

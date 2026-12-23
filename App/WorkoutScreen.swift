@@ -179,18 +179,6 @@ struct WorkoutScreen: View {
         }
     }
 
-    /// The name made for the workout from its exercises, which a chosen name hides and which
-    /// clearing it brings back. Not stored: made again from the same exercises, it is the same
-    /// name, so it is the same after a relaunch.
-    private var generatedName: String? {
-        namer.name(for: workout.exercises.map(\.exercise), of: workout.id)
-    }
-
-    /// The name the workout shows: its chosen one, or else the one made for it.
-    var shownName: String? {
-        namer.shownName(of: workout)
-    }
-
     var body: some View {
         Group {
             if isPushed {

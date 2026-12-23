@@ -42,4 +42,57 @@ struct SupersetReorderRestTests {
         #expect(live.rest()?.length == 30)
         #expect(live.rests(after: first, leadingTo: step))
     }
+
+    @Test("""
+    A member done per side, reordered to come up twice, rests the round's rest after its right \
+    side, none between its sides, and keeps it when Per side is turned off mid-rest
+    """)
+    func perSideMember() throws {
+        var workout = try Workout(exercises: [
+            WorkoutExercise.builtIn("Barbell row") { $0.sets = 3 },
+            WorkoutExercise.builtIn("Bulgarian split squat") { $0.sets = 3 },
+        ])
+        let (row, squat) = (workout.exercises[0].id, workout.exercises[1].id)
+        workout.join(row, .below)
+        workout.setRestAfterRound(30, of: row)
+        let first = try #require(workout.setOrder.first)
+        var live = LiveWorkout(
+            workout: workout,
+            workoutSession: WorkoutSession(
+                workoutID: workout.id,
+                workoutName: "Test",
+                startedAt: Self.start,
+            ).logging(first, of: workout.exercises[0], at: Self.start.addingTimeInterval(10)),
+        )
+        live.workout.move(squat, to: .before(row, joining: .below))
+        for (side, rest) in [(Side.left, 0), (.right, 30)] {
+            let set = try #require(live.currentSet)
+            #expect(set == PlannedSet(row: squat, round: 1, side: side))
+            #expect(live.restLength(after: set, leadingTo: live.step(logging: set)) == rest)
+            live.workoutSession = try live.workoutSession.logging(
+                set,
+                of: #require(live.currentExercise),
+                at: Self.start.addingTimeInterval(20),
+            )
+        }
+        #expect(live.currentSet == PlannedSet(row: squat, round: 2, side: .left))
+        #expect(live.rest()?.length == 30)
+
+        // Per side off mid-rest: set 1 stays done by its two sides, and the rest runs on.
+        let member = live.workout.exercises[0]
+        var settings = member.exercise.settings
+        settings.isPerSide = false
+        live.workout.exercises[0] = WorkoutExercise(
+            id: member.id,
+            exercise: Exercise(
+                builtIn: member.exercise,
+                customized: Customization(of: member.exercise, to: settings),
+            ),
+            plan: member.plan,
+            supersetID: member.supersetID,
+            roundRest: member.roundRest,
+        )
+        #expect(live.currentSet == PlannedSet(row: squat, round: 2, side: nil))
+        #expect(live.rest()?.length == 30)
+    }
 }

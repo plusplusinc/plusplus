@@ -208,6 +208,36 @@ struct WorkoutCueTests {
     }
 
     @Test("""
+    A rest that ends under a held exercise is said once, at the release, as the set the screen \
+    moves to: a timed set opens on a fresh "Start in", nothing run out or logged under the hold
+    """)
+    func restEndsUnderAHold() throws {
+        var plank = try WorkoutExercise.builtIn("Plank") { $0.sets = 2 }
+        plank.plan.target = .time(seconds: 30)
+        plank.setRest(60)
+        var walk = try Walk(Workout(exercises: [plank]))
+        _ = try walk.startInRunsOut()
+        #expect(try walk.runOut() == .logged(then: .rest(seconds: 60)))
+        let leave = try #require(walk.live.rest()?.leaveClock)
+        // Held 40 s past the rest's end, longer than the set's own 30 s: the screen ends the rest
+        // at the release (`WorkoutScreen.endRest()`), which begins the count.
+        let release = leave + 40
+        try walk.send(.arrived, atClock: release)
+        let next = PlannedSet(row: plank.id, round: 2, side: nil)
+        #expect(walk.live.workoutSession.sets.count == 1, "Nothing logged under the hold")
+        #expect(try #require(walk.live.setCount).startClock > release, "A fresh \"Start in\"")
+        let onTime = walk.live.cue(for: .restEnded, at: walk.date(release))
+        let upNow = walk.live.upNow(at: walk.date(release))
+        #expect(onTime == .set(next))
+        #expect(upNow == .set(next))
+        // Noticed late against the rest's own end, the gate says what is up now: the same line,
+        // once.
+        #expect(walk.live.isLate(due: leave, at: walk.date(release)))
+        var gate = CueGate()
+        #expect(gate.pass(onTime, isActive: true, isLate: true) { upNow } == .set(next))
+    }
+
+    @Test("""
     Away from the front nothing is said, and back, what is up now, once, however many moments \
     passed
     """)
