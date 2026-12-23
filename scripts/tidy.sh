@@ -319,7 +319,8 @@ left_branch() {
 # left to git's garbage collection.
 candidates=$(git worktree list --porcelain | awk '
     /^worktree / { path = substr($0, 10) } /^branch / { print path }' | while read -r path; do
-    if [[ "${path##*/}" == agent-* ]] && tip=$(git -C "$path" rev-parse HEAD) && ! in_main "$tip" &&
+    if [[ "${path##*/}" == agent-* ]] && tip=$(git -C "$path" rev-parse HEAD 2> /dev/null) &&
+        ! in_main "$tip" &&
         [ "$(idle_seconds "$path")" -gt "$FRESH_SECONDS" ]; then
         printf '%s\t%s\n' "$path" "$tip"
     fi
@@ -330,13 +331,25 @@ if [ -n "$candidates" ] && ! AGENT_LINES=$(lines_on_main <<< "$candidates"); the
     AGENT_LINES=
 fi
 
+# A worktree folder deleted by hand stays listed until `git worktree prune`, which leaves a
+# locked one alone, and every git command in it fails. Prune first, so its simulator goes below.
+gone=$(git worktree prune --dry-run --verbose 2>&1)
+if [ -n "$gone" ]; then
+    echo "tidy: prune worktrees whose folder is gone:" $(sed 's/^Removing worktrees\/\([^:]*\):.*/\1/' <<< "$gone")
+    [ "$DRY_RUN" -eq 1 ] || git worktree prune
+fi
+
 # Worktrees first: a branch cannot be deleted while one has it checked out. The removed ones are
 # kept in a list, so that a dry run, which removes nothing, still lists the branches they free.
 removed=()
 while IFS=$'\t' read -r lock path branch; do
     [ "$path" = "$ROOT" ] && continue
-    [ -z "$(git -C "$path" status --porcelain)" ] || continue
-    tip=$(git -C "$path" rev-parse HEAD)
+    if ! status=$(git -C "$path" status --porcelain 2> /dev/null) ||
+        ! tip=$(git -C "$path" rev-parse HEAD 2> /dev/null); then
+        echo "tidy: kept $path: git can't read it"
+        continue
+    fi
+    [ -z "$status" ] || continue
     prs=$([ -z "$branch" ] || awk -v b="$branch" '$1 == b { print "#" $3 }' <<< "$MERGED" | paste -sd, -)
     # The agent's worktree's entry, "=" and why not, "=" alone when every line is on main.
     entry=$(WORKTREE="$path" awk -F'\t' '$1 == ENVIRON["WORKTREE"] { print "=" $2; exit }' <<< "$AGENT_LINES")
@@ -535,3 +548,37 @@ else
     done < <(tail -n +2 <<< "$plan")
     run xcrun simctl delete unavailable
 fi
+
+# An agent's worktree kept above, unlocked and idle a day, holds its build output for good: the
+# 32 of them on 2026-12-22 held 57 GB in .build/ alone. Its .build/ is gitignored and every
+# script makes it again, so it goes, and the worktree and its commits stay. Only an agent's,
+# `agent-<id>`, never a session's or the main checkout's, and kept while a process works in it
+# or names it, while anything in .build/ changed in the last day (a build writes there without
+# touching git), or while a .slices/ file in any checkout names it, as evidence for a card may.
+# Last, since the session hook stops tidy after two minutes and a .build/ can take a while.
+slices=()
+while read -r path; do
+    [ -d "$path/.slices" ] && slices+=("$path/.slices")
+done < <(git worktree list --porcelain | awk '/^worktree /{print substr($0,10)}')
+PROCESSES=
+while IFS=$'\t' read -r lock path; do
+    [[ "${path##*/}" == agent-* ]] && [ -d "$path/.build" ] && [ "$lock" = open ] || continue
+    printf '%s\n' "${removed[@]+"${removed[@]}"}" | grep -qxF "$path" && continue
+    idle=$(idle_seconds "$path" 2> /dev/null) && [ "$idle" -gt "$FRESH_SECONDS" ] || continue
+    [ -z "$(find "$path/.build" -maxdepth 3 -newermt "-$FRESH_SECONDS seconds" -print -quit)" ] || continue
+    use=$(in_use_by "$path")
+    [ -n "$PROCESSES" ] || PROCESSES=$(ps -axww -o command=)
+    [ -n "$use" ] || ! grep -qF "$path/" <<< "$PROCESSES" || use="a running command names it"
+    [ -n "$use" ] || [ "${#slices[@]}" -eq 0 ] || ! grep -rqF "$path/.build" "${slices[@]}" ||
+        use="a .slices/ file names its .build/"
+    if [ -n "$use" ]; then
+        echo "tidy: kept $path/.build: $use"
+        continue
+    fi
+    echo "tidy: free $path/.build, idle $((idle / 86400))d"
+    [ "$DRY_RUN" -eq 1 ] || rm -rf "$path/.build"
+done < <(git worktree list --porcelain | awk '
+    function emit() { if (path != "") print lock "\t" path; path = "" }
+    /^worktree / { emit(); path = substr($0, 10); lock = "open" }
+    /^locked/ { lock = "locked" }
+    END { emit() }')

@@ -423,6 +423,51 @@ class Tidy(unittest.TestCase):
         self.assertNotIn("agent-fresh", out)
         self.assertNotIn("agent-detached", out)
 
+    def test_a_worktree_folder_deleted_by_hand_is_pruned_and_tidy_finishes(self):
+        self.simulator("by-hand", HOUR)
+        shutil.rmtree(self.worktree("by-hand"))
+        out, acts = self.tidy("--dry-run")
+        self.assertIn("tidy: prune worktrees whose folder is gone: by-hand\n", out)
+        self.assertIn(f"tidy: kept {self.worktree('by-hand')}: git can't read it", out)
+        out, acts = self.tidy()
+        self.assertIn('tidy: delete simulator "PlusPlus by-hand"', out)
+        self.assertEqual(acts, ["simctl delete UDID-by-hand", SWEEP])  # it ran to the end
+        self.assertNotIn("by-hand", self.git("worktree", "list"))
+
+    def test_an_idle_agent_worktree_s_build_goes_and_the_worktree_stays(self):
+        unlanded = {"x.txt": "a line only this agent's branch holds\n"}
+        names = ("idle", "fresh", "locked", "built", "used", "named")
+        for name in names:
+            self.agent(name, unlanded, age=HOUR if name == "fresh" else 2 * DAY)
+        topic = self.worktree("topic")  # a session's, never an agent's
+        self.git("worktree", "add", "--quiet", "-b", "topic", topic)
+        for path in [self.worktree(f"agent-{name}") for name in names] + [topic]:
+            Path(path, ".build/DerivedData/Logs").mkdir(parents=True)
+            Path(path, ".build/DerivedData/Logs/build.log").write_text("log\n")
+            for top in (".build/DerivedData/Logs/build.log", ".build/DerivedData/Logs",
+                        ".build/DerivedData", ".build"):
+                os.utime(os.path.join(path, top), (time.time() - 2 * DAY,) * 2)
+        Path(self.worktree("agent-built"), ".build/results").mkdir()  # a build ran today
+        self.git("worktree", "lock", self.worktree("agent-locked"))
+        os.makedirs(os.path.join(self.clone, ".slices"))
+        Path(self.clone, ".slices/evidence.md").write_text(
+            f"see {self.worktree('agent-named')}/.build/screenshots/a.png\n")
+        for state in ("HEAD", "index", "logs/HEAD"):
+            os.utime(os.path.join(self.clone, ".git", "worktrees", "topic", state), (time.time() - 2 * DAY,) * 2)
+        used = subprocess.Popen(["sleep", "60"], cwd=self.worktree("agent-used"))
+        self.addCleanup(used.kill)
+
+        out, _ = self.tidy()
+        self.assertEqual(sorted(line for line in out.splitlines() if ".build" in line), [
+            f"tidy: free {self.worktree('agent-idle')}/.build, idle 2d",
+            f"tidy: kept {self.worktree('agent-named')}/.build: a .slices/ file names its .build/",
+            f"tidy: kept {self.worktree('agent-used')}/.build: sleep (pid {used.pid}) works in it",
+        ])
+        self.assertFalse(Path(self.worktree("agent-idle"), ".build").exists())
+        self.assertTrue(Path(self.worktree("agent-idle"), "x.txt").exists())
+        for kept in ("agent-fresh", "agent-locked", "agent-built", "agent-used", "agent-named", "topic"):
+            self.assertTrue(Path(self.worktree(kept), ".build/DerivedData/Logs/build.log").exists(), kept)
+
     def test_create_makes_an_extra_named_after_its_checkout_once(self):
         self.simulator("topic", 2 * HOUR)
         out, acts = self.run_script("sim.sh", "create", "narrow", "iPhone 13 mini", checkout=self.worktree("topic"))
