@@ -5,10 +5,29 @@ import WorkoutStore
 /// open workout's saves, newest only, and a workout session's writes, every one. Apple Health's
 /// queue, which follows the second's shape, is in `AppSession+Health.swift`.
 extension AppSession {
-    /// A workout to save, and whether to keep it once it is empty, as while it is in progress.
+    /// A workout to save, the numbers edits have set for each exercise since launch
+    /// (`numbersSet`), and whether to keep it once it is empty, as while it is in progress.
     struct WorkoutSave {
         let workout: Workout
+        let lastNumbers: [Exercise.ID: LastNumbers]
         let keepsEmpty: Bool
+
+        func land(in store: Store?) async {
+            do {
+                try await store?.save(workout, lastNumbers: lastNumbers, keepsEmpty: keepsEmpty)
+            } catch {
+                Logger.session.error("The workout didn't save: \(error)")
+            }
+        }
+    }
+
+    /// The save of the open workout as it is now.
+    var currentSave: WorkoutSave {
+        WorkoutSave(
+            workout: current,
+            lastNumbers: numbersSet,
+            keepsEmpty: workoutSession != nil,
+        )
     }
 
     enum WorkoutSessionWrite {
@@ -34,11 +53,7 @@ extension AppSession {
         )
         let task = Task {
             for await version in stream {
-                do {
-                    try await store?.save(version.workout, keepsEmpty: version.keepsEmpty)
-                } catch {
-                    Logger.session.error("The workout didn't save: \(error)")
-                }
+                await version.land(in: store)
             }
         }
         return (continuation, task)
@@ -151,11 +166,7 @@ extension AppSession {
         await saving.value
         while current != landed {
             landed = current
-            do {
-                try await store?.save(landed, keepsEmpty: workoutSession != nil)
-            } catch {
-                Logger.session.error("The workout didn't save: \(error)")
-            }
+            await currentSave.land(in: store)
         }
         (saves, saving) = Self.startSaving(to: store)
     }

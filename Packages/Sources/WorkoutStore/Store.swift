@@ -219,13 +219,23 @@ public actor Store {
     /// Saves the workout as it is now, edited at `now`, or deletes it once it is empty, unless
     /// `keepsEmpty`, as while it is in progress: the empty workout is stored, and deleted by the
     /// next save without it. Empty is judged on what is stored: a workout still holding a row this
-    /// build can't read is kept (`writeRows`).
-    public func save(_ workout: Workout, at now: Date = .now, keepsEmpty: Bool = false) throws {
+    /// build can't read is kept (`writeRows`). `lastNumbers`, the numbers edits last set for each
+    /// exercise, go in the same save, even with a workout emptied before it was ever stored.
+    public func save(
+        _ workout: Workout,
+        lastNumbers: [Exercise.ID: LastNumbers] = [:],
+        at now: Date = .now,
+        keepsEmpty: Bool = false,
+    ) throws {
         let stored = try stored(id: workout.id)
         if stored == nil, workout.isEmpty, !keepsEmpty {
+            if !lastNumbers.isEmpty {
+                try saveOrRollback { try write(lastNumbers) }
+            }
             return
         }
         try saveOrRollback {
+            try write(lastNumbers)
             let target = stored ?? {
                 let new = StoredWorkout(id: workout.id)
                 modelContext.insert(new)
@@ -344,6 +354,9 @@ extension Store {
             }
             for piece in try modelContext.fetch(FetchDescriptor<StoredEquipment>()) {
                 modelContext.delete(piece)
+            }
+            for last in try modelContext.fetch(FetchDescriptor<StoredLastNumbers>()) {
+                modelContext.delete(last)
             }
             for workout in try modelContext.fetch(FetchDescriptor<StoredWorkout>()) {
                 modelContext.delete(workout)

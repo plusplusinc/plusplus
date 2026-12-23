@@ -155,6 +155,8 @@ struct WorkoutLauncher: View {
                         // Read ahead, so the Workouts screen's first showing has its list.
                         await session.refreshRecent(weightUnit: weightUnit)
                     }
+                    // For where an added exercise starts, with the log.
+                    await session.readLastNumbers()
                     await session.refreshLog()
                     // After the first frame, so HealthKit stays off the way to it: a finish
                     // whose save never happened, as with the app closed right after, goes now.
