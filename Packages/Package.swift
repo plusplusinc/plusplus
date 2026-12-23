@@ -23,9 +23,9 @@ let package = Package(
     name: "PlusPlusKit",
     platforms: [.iOS(.v27), .watchOS(.v27), .macOS(.v27)],
     products: [
-        // `Session` and `Health` ride in this product, so the app links them with no change to
-        // the project.
-        .library(name: "WorkoutStore", targets: ["WorkoutStore", "Health", "Session"]),
+        // `Session`, `Health`, and `Backup` ride in this product, so the app links them with no
+        // change to the project.
+        .library(name: "WorkoutStore", targets: ["WorkoutStore", "Health", "Backup", "Session"]),
         .library(name: "DesignSystem", targets: ["DesignSystem"]),
     ],
     dependencies: [
@@ -36,11 +36,14 @@ let package = Package(
         // Apple Health, the one target that imports HealthKit, so everything above it is tested
         // with no Health store.
         .target(name: "Health", dependencies: ["WorkoutStore"], swiftSettings: strict),
+        // The backup server, the one target that talks to it, so everything above it is tested
+        // with a fake one.
+        .target(name: "Backup", dependencies: ["WorkoutStore"], swiftSettings: strict),
         // Observable state over the store, with no UI framework: the workout open and its
         // logged sets. Main-actor, as the screens that read it are.
         .target(
             name: "Session",
-            dependencies: ["Health", "WorkoutStore"],
+            dependencies: ["Backup", "Health", "WorkoutStore"],
             swiftSettings: mainActorByDefault,
         ),
         .target(
@@ -58,7 +61,7 @@ let package = Package(
         ),
         .testTarget(
             name: "SessionTests",
-            dependencies: ["Health", "Session", "WorkoutStore"],
+            dependencies: ["Backup", "Health", "Session", "WorkoutStore"],
             swiftSettings: mainActorByDefault,
         ),
         .testTarget(
