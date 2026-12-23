@@ -34,7 +34,7 @@ extension WorkoutPhase {
             return shown.setCount.map(StatusOfSet.countingIn) ?? .comingUp
         case .running:
             if let count = shown.setCount,
-               count.startClock > shown.workoutSession.clock(at: moment)
+               atRestStatus(on: shown.workoutSession, at: moment) == .countingIn
             {
                 return .countingIn(count)
             }
@@ -46,6 +46,20 @@ extension WorkoutPhase {
             return Self.up(on: shown)
         default:
             return onTheWay(to: shown, stored: stored)
+        }
+    }
+
+    /// At rest on a set, as it is drawn at `moment` and as End then finds it: in its "Start in"
+    /// where the phase says so or `workoutSession`'s count has its start still ahead, else up.
+    /// Nil off rest.
+    func atRestStatus(on workoutSession: WorkoutSession, at moment: Date) -> Ending.AtRest? {
+        switch self {
+        case .countingIn: return .countingIn
+        case .running:
+            guard let count = workoutSession.count else { return .up }
+            return count.startClock > workoutSession.clock(at: moment) ? .countingIn : .up
+        case .idle, .starting, .held, .marking, .movingOn, .closing, .fadingOn, .resting, .ending:
+            return nil
         }
     }
 
