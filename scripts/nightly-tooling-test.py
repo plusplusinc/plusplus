@@ -587,6 +587,37 @@ class ReleaseBuild(unittest.TestCase):
         self.release()
         self.assertEqual(nightly.release_note(self.night), [])
 
+    def test_a_build_that_cant_run_is_unchecked_not_broken(self):
+        self.commit("BROKEN", "x\n")
+        self.ERROR = "no installed iOS runtime runs it"
+        (self.main / "scripts/fake-build.sh").write_text(f'#!/bin/bash\necho "{self.ERROR}"; exit 1\n')
+        self.git("commit", "-q", "-am", "a build that can't run", cwd=self.main)
+        self.release()
+        self.assertEqual(nightly.release_note(self.night),
+                         [f"Not checked: Release, since its build couldn't run: {self.ERROR}"])
+
+    def test_a_build_stopped_midway_leaves_it_unchecked(self):
+        (self.main / "scripts/fake-build.sh").write_text(f'#!/bin/bash\ncp "{self.night}/release-build.txt" '
+                                                         'seen.txt\n')
+        self.git("commit", "-q", "-am", "a build that looks", cwd=self.main)
+        self.release()
+        self.assertIn("stopped before it ended", (self.main / "seen.txt").read_text())
+        self.assertEqual(nightly.release_note(self.night), [])
+
+    def test_app_files_of_the_checkouts_own_build_nothing_and_say_so(self):
+        (self.main / "App/Extra.swift").write_text("x\n")
+        self.release()
+        self.assertEqual(self.builds(), [])
+        self.assertIn("App/Extra.swift", nightly.release_note(self.night)[0])
+
+    def test_an_app_file_moved_to_docs_builds_again(self):
+        self.release()
+        (self.main / "docs").mkdir()
+        self.git("mv", "App/SetPage.swift", "docs/SetPage.swift", cwd=self.main)
+        self.git("commit", "-q", "-m", "moves it", cwd=self.main)
+        self.release()
+        self.assertEqual(self.builds(), ["Release", "Release"])
+
     def test_an_app_change_builds_again(self):
         self.release()
         self.commit("App/SetPage.swift", "changed\n")
