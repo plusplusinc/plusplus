@@ -69,6 +69,22 @@ struct WatchFaceTests {
         #expect(face.key == .finish)
     }
 
+    @Test(
+        "After the last set, its exercise removed, the page names the one done before, as the card",
+    )
+    func allLoggedLastRemoved() throws {
+        var (live, now) = WatchFixture.allLogged.live
+        let last = try #require(live.workoutSession.sets.last?.planned.row)
+        live.workout.remove(last)
+        let face = try #require(live.watchFace(at: now, locale: Self.locale))
+        let card = try #require(live.activityState(at: now, locale: Self.locale))
+        #expect(face.name == "Push-up")
+        #expect(face.bars == [[.done], [.done], [.done]])
+        #expect(face.bars == card.bars, "The card's bars are the same exercise's")
+        #expect(face.caption == "3 of 3 done")
+        #expect(face.key == .finish)
+    }
+
     /// The page `then` seconds after the first `sets` sets of `workout` were logged.
     static func face(
         _ workout: Workout,

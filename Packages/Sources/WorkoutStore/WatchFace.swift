@@ -200,14 +200,14 @@ extension LiveWorkout {
 
     /// After the last set: "9 of 9" "sets done in 24:10", and Finish.
     private func allLoggedFace(at now: Date, locale: Locale) -> WatchFace? {
-        guard let last = workoutSession.sets.last else { return nil }
+        guard let last = finishingSet else { return nil }
         let total = workout.setOrder.count
         let elapsed = WorkoutSession.elapsedText(workoutSession.elapsed(at: now), locale: locale)
         let middle = WatchFace.Middle.allLogged(
             count: String(localized: "\(workoutSession.sets.count) of \(total)"),
             detail: String(localized: "sets done in \(elapsed)"),
         )
-        return doneFace(after: last.planned, locale: locale, middle: middle, key: .finish)
+        return doneFace(after: last, locale: locale, middle: middle, key: .finish)
     }
 
     /// The page with `set` up: its bars green at it, its caption "2 of 3 · Left".
@@ -335,6 +335,15 @@ extension LiveWorkout {
 
     func row(of set: PlannedSet) -> WorkoutExercise? {
         workout.exercises.first { $0.id == set.row }
+    }
+
+    /// The set the Watch's finish page and the card's "Finish workout" are titled by after the
+    /// last set: the one logged last whose exercise is still in the workout, so removing the
+    /// exercise done last names the one done before it; with none, the plan's last set, so
+    /// Finish always has its page.
+    var finishingSet: PlannedSet? {
+        workoutSession.sets.last(where: { row(of: $0.planned) != nil })?.planned
+            ?? workout.setOrder.last
     }
 
     /// A count as it reads, whole seconds rounded up so 0:00 shows only at the end: "0:05".
