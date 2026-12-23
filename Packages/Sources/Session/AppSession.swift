@@ -53,6 +53,8 @@ public final class AppSession {
     /// The finishes alone, as launch reads them before its first frame (`refreshFinishes()`),
     /// with any finished since, until the whole log is read; nil otherwise.
     var finishesBeforeLog: [WorkoutFinish]?
+    /// A read of the log failed and none has landed since, so the log may never come.
+    @ObservationIgnored var hasLogFailed = false
     /// Counts the finishes, so a read of the log begun before one reads again (`refreshLog()`).
     @ObservationIgnored var finishes = 0
     /// The workout session in progress on the open workout, from Start until Finish or Discard.
