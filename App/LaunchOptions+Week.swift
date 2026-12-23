@@ -4,7 +4,7 @@ import WorkoutStore
 
 extension LaunchOptions {
     /// `-today 2026-11-25`: the app takes that day, at 9:00, as today for what the week plan
-    /// has up, at launch, on Week, and under the workout's name.
+    /// has up, at launch, on Week, and under the workout's name, and for Log's period.
     static var today: Date? {
         UserDefaults.standard.string(forKey: "today").flatMap(day(_:)).map {
             $0.addingTimeInterval(9 * 3600)
