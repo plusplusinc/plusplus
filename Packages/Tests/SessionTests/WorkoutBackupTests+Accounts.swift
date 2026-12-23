@@ -17,7 +17,6 @@ extension WorkoutBackupTests {
         let fake = FakeBackup(signedIn: "account-a")
         _ = await fixture.launched(fake)
         try await fixture.store().deleteWorkoutSession(finished.id)
-        await fake.signOutHere()
         fake.signedIn.withLock { $0 = "account-b" }
         let backup = await fixture.launched(fake)
         #expect(backup.state == .awaitingAnswer)
@@ -92,12 +91,5 @@ extension WorkoutBackupTests {
         #expect(uploads.map(\.timeZone) == ["America/New_York", "Europe/Lisbon"])
         #expect(uploads.last?.records == [])
         #expect(try await fixture.store().backupOwed(to: "account-a").isEmpty)
-    }
-}
-
-extension FakeBackup {
-    /// Signs the phone out, as Settings will, without a run.
-    func signOutHere() async {
-        signedIn.withLock { $0 = nil }
     }
 }

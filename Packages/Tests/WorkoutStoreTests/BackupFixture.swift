@@ -31,7 +31,6 @@ struct BackupFixture {
         var finished: WorkoutSession
         var created: CreatedExercise
         var piece: CreatedEquipment
-        var customizedID: String
     }
 
     static let benchID = "barbell-bench-press"
@@ -96,7 +95,6 @@ struct BackupFixture {
             finished: finished,
             created: created,
             piece: piece,
-            customizedID: Self.benchID,
         )
     }
 

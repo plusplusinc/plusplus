@@ -166,34 +166,30 @@ public final class WorkoutBackup {
             state = .signedOut
             done.resume()
         case let .deleteAccount(code, done):
-            if let failure = await deleteAccount(code: code) {
-                done.resume(throwing: failure)
-            } else {
+            do {
+                try await deleteAccount(code: code)
                 done.resume()
+            } catch {
+                Logger.session.error("The account didn't delete: \(error)")
+                done.resume(throwing: error)
             }
         case let .landed(done):
             done.resume()
         }
     }
 
-    /// Deletes the account; returns the failure, having changed nothing, if it didn't.
-    private func deleteAccount(code: String) async -> (any Error)? {
-        guard let account else { return BackupFailure.signInExpired }
-        do {
-            try await client.deleteAccount(code)
-        } catch {
-            Logger.session.error("The account didn't delete: \(error)")
-            return error
-        }
+    /// Deletes the account; throws, having changed nothing, if it didn't.
+    private func deleteAccount(code: String) async throws {
+        guard let account else { throw BackupFailure.signInExpired }
+        try await client.deleteAccount(code)
         do {
             try await store?.forgetBackup(of: account.id)
         } catch {
             Logger.session.error("The deleted account's receipts didn't go: \(error)")
         }
-        forgetTimeZone(of: account.id)
+        setTimeZoneSent(nil, of: account.id)
         self.account = nil
         state = .signedOut
-        return nil
     }
 
     /// One run: on a phone never backed up, the account's records come back first, and nothing
@@ -223,7 +219,7 @@ public final class WorkoutBackup {
             for batch in batches {
                 try await client.upload(BackupUpload(records: batch, timeZone: zone))
                 if let sent = zone {
-                    keepTimeZone(sent, of: account.id)
+                    setTimeZoneSent(sent, of: account.id)
                     zone = nil
                 }
                 try await store.markBackedUp(batch, by: account.id)
@@ -245,15 +241,9 @@ public final class WorkoutBackup {
         defaults.dictionary(forKey: Self.timeZonesKey) as? [String: String] ?? [:]
     }
 
-    private func keepTimeZone(_ zone: String, of owner: String) {
+    private func setTimeZoneSent(_ zone: String?, of owner: String) {
         var sent = timeZonesSent
         sent[owner] = zone
-        defaults.set(sent, forKey: Self.timeZonesKey)
-    }
-
-    private func forgetTimeZone(of owner: String) {
-        var sent = timeZonesSent
-        sent[owner] = nil
         defaults.set(sent, forKey: Self.timeZonesKey)
     }
 }

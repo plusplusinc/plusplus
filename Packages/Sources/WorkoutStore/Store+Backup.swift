@@ -5,9 +5,10 @@ import SwiftData
 /// so no write path has to know about backup.
 extension Store {
     /// Every stored thing as a record, by kind then key. A workout kept empty while in progress,
-    /// and a session in progress, are not records. With two rows under one key, as sync could
-    /// leave, the one the store reads counts: a customization's latest edited, a piece's earliest
-    /// made. Every fetch is whole or throws: a record missing here would read as a delete.
+    /// and a session in progress, are not records. Nothing writes two rows under one key; with
+    /// two, one record goes: for a customization the latest edited and a piece the earliest
+    /// made, as the store reads them, and otherwise the latest edited or earliest made. Every
+    /// fetch is whole or throws: a record missing here would read as a delete.
     public func backupRecords() throws -> [BackupRecord] {
         let exercises = try exercises()
         let names = { (id: String) in exercises.exercise(id: id)?.name }

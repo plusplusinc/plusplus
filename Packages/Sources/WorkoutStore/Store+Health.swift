@@ -17,8 +17,9 @@ extension Store {
         )
         unsent.relationshipKeyPathsForPrefetching = [\.sets]
         let restored = try restoredSessions()
-        let read = try modelContext.fetch(unsent).map(\.workoutSession)
-            .filter { !restored.contains($0.id) }
+        // Left out as rows, before their sets are read into values.
+        let read = try modelContext.fetch(unsent).filter { !restored.contains($0.id) }
+            .map(\.workoutSession)
         let owed = read.filter { $0.healthWithheld == nil }
         if owed.count < read.count {
             Logger.storage.notice("\(read.count - owed.count) workouts withheld from Apple Health")

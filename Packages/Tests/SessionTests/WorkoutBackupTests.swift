@@ -123,6 +123,18 @@ struct WorkoutBackupTests {
         #expect(try await fixture.store().backupOwners() == ["account-a"])
     }
 
+    @Test("Signing out sends what is owed first, then ends the session, keeping the receipts")
+    func signOut() async throws {
+        let fake = FakeBackup(signedIn: "account-a")
+        let backup = await fixture.launched(fake)
+        try await fixture.seed()
+        await backup.signOut()
+        #expect(backup.state == .signedOut)
+        #expect(fake.calls.withLock { $0.suffix(2) } == ["upload", "signOut"])
+        #expect(try await fake.held(by: "account-a") == fixture.held())
+        #expect(try await fixture.store().backupOwners() == ["account-a"])
+    }
+
     @Test("A refused session stops the runs and says to sign in again; nothing is forgotten")
     func sessionRefused() async throws {
         try await fixture.seed()

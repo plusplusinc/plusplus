@@ -76,11 +76,15 @@ struct WorkoutLauncher: View {
                     .publisher(for: UIApplication.willResignActiveNotification),
             ) { _ in session.saveHeld() }
             .onChange(of: scenePhase) { old, phase in
-                // Coming to the front or leaving it, the backup catches up.
-                backup.backUp()
                 if phase != .active {
                     session.finishThroughDrawer()
-                } else {
+                }
+                // Coming to the front or going to the background, not a banner's pause, the
+                // backup catches up, after the drawer's finish is sent.
+                if phase != .inactive {
+                    backup.backUp()
+                }
+                if phase == .active {
                     session.catchUpHealth()
                     if old == .background {
                         link?.comeForward()

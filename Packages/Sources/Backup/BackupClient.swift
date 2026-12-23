@@ -55,7 +55,8 @@ public struct BackupClient: Sendable {
     public var account: @Sendable () async -> BackupAccount?
     /// Signs in with Apple's answer, keeping the session on the phone.
     public var signIn: @Sendable (AppleSignIn) async throws -> BackupAccount
-    /// Ends the session on the server and forgets it on the phone.
+    /// Ends the session on the server and forgets it on the phone, forgetting it even when the
+    /// server can't be reached, so `account` reads nil after it, thrown or not.
     public var signOut: @Sendable () async throws -> Void
     /// Stores each record for the account, a delete as one marked deleted.
     public var upload: @Sendable (BackupUpload) async throws -> Void

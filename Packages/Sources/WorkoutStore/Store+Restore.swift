@@ -8,14 +8,13 @@ extension Store {
     /// restored, all in one save, and changes nothing the phone holds; returns false, changing
     /// nothing, on a phone holding a receipt for any account, as one backed up before. A delete,
     /// a record in a format this build doesn't know, or one that doesn't decode is skipped and
-    /// gets no receipt, so nothing ever owes its delete. Week plans come back only onto a phone
-    /// with none, since a second would change the one it reads.
+    /// gets no receipt, so nothing ever owes its delete. One week plan comes back, and only onto
+    /// a phone with none, since a second would change the one it reads. The receipts an account's
+    /// delete leaves under no owner (`forgetBackup(of:)`) don't count as backed up.
     public func restore(_ records: [BackupRecord], for owner: String) throws -> Bool {
-        guard try modelContext.fetchCount(FetchDescriptor<StoredBackupReceipt>()) == 0 else {
-            return false
-        }
+        guard try backupOwners().isEmpty else { return false }
         var held = try heldKeys()
-        let holdsWeekPlan = try modelContext.fetchCount(FetchDescriptor<StoredWeekPlan>()) > 0
+        var holdsWeekPlan = try modelContext.fetchCount(FetchDescriptor<StoredWeekPlan>()) > 0
         var skipped = 0
         try saveOrRollback {
             for record in records {
@@ -29,6 +28,7 @@ extension Store {
                     continue
                 }
                 held.insert(RestoreKey(kind: record.kind, key: record.key))
+                holdsWeekPlan = holdsWeekPlan || record.kind == .weekPlan
                 let receipt = StoredBackupReceipt(
                     owner: owner,
                     kind: record.kind.rawValue,

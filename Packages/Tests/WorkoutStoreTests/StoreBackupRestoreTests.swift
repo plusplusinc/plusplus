@@ -80,7 +80,30 @@ struct StoreBackupRestoreTests {
         #expect(try await fresh.store.finishedWorkoutSessions().count == 1)
     }
 
-    @Test("A week plan comes back only onto a phone with none")
+    @Test("""
+    A phone whose restored account was deleted takes the next account's restore, its restored \
+    sessions still kept from Health
+    """)
+    func restoreAfterAccountDeleted() async throws {
+        try await phone.seedEveryKind()
+        let records = try await phone.store.backupRecords()
+        #expect(try await fresh.store.restore(records, for: Self.owner))
+        try await fresh.store.forgetBackup(of: Self.owner)
+        let bench = try #require(Exercise.builtIn(id: BackupFixture.benchID))
+        let later = Workout(
+            name: "Later",
+            exercises: [WorkoutExercise(exercise: bench, weightUnit: .pounds)],
+        )
+        try await phone.store.save(later, at: BackupFixture.at(9))
+        let next = try await phone.store.backupRecords()
+        #expect(try await fresh.store.restore(next, for: "account-b"))
+        #expect(try await fresh.store.backupOwners() == ["account-b"])
+        #expect(try await !fresh.store.backupOwed(to: "account-b")
+            .contains { $0.key == later.id.uuidString })
+        #expect(try await fresh.store.owedToHealth().isEmpty)
+    }
+
+    @Test("A week plan comes back only onto a phone with none, and only one")
     func weekPlanOnlyOntoNone() async throws {
         try await phone.seedEveryKind()
         let records = try await phone.store.backupRecords()
@@ -89,6 +112,17 @@ struct StoreBackupRestoreTests {
         #expect(try await fresh.store.restore(records, for: Self.owner))
         #expect(try await fresh.store.weekPlan().trainingDays == [1])
         #expect(try await fresh.store.backupRecords().count { $0.kind == .weekPlan } == 1)
+        // Two plans in the backup, onto a phone with none: the first comes back alone.
+        let plan = try #require(records.first { $0.kind == .weekPlan })
+        let second = BackupRecord(
+            kind: .weekPlan,
+            key: UUID().uuidString,
+            format: plan.format,
+            payload: plan.payload,
+        )
+        let empty = try BackupFixture()
+        #expect(try await empty.store.restore([plan, second], for: Self.owner))
+        #expect(try await empty.store.backupRecords().map(\.key) == [plan.key])
     }
 
     @Test("A record in a newer format, or one that doesn't decode, is skipped, never deleted")
