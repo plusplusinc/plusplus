@@ -42,6 +42,25 @@ struct AppSessionJoinTests {
         #expect(stored?.healthActivity == .functionalStrength)
     }
 
+    @Test("A late pause stored while Apple Health saves the workout as it was is saved after")
+    func joinDuringHealthSaveSavedAgain() async throws {
+        let fixture = try HealthFixture()
+        let finished = try await fixture.seedFinished(0, 600)
+        let health = FakeHealth(.on)
+        health.holdsNext.withLock { $0 = true }
+        let session = fixture.launched(health)
+        session.catchUpHealth()
+        // Health is saving the workout without the pause.
+        await health.saveHeld()
+        let pause = LinkAction(seq: 1, at: HealthFixture.at(200), action: .pause)
+        let joined = try #require(await session.join([pause], to: finished))
+        health.release()
+        await session.healthJobsLanded()
+        let saved = health.saves.withLock { $0.map(\.workout) }
+        #expect(try saved.last == HealthWorkout(joined, in: .builtIn))
+        #expect(try await fixture.store().owedToHealth().isEmpty)
+    }
+
     @Test("A late join heard while a delete from Log lands doesn't bring the workout back")
     func joinDuringDeleteKeepsItGone() async throws {
         let fixture = try HealthFixture()

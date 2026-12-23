@@ -126,7 +126,7 @@ extension StoreFailedWriteTests {
         try await store.save(finished)
         try refuseSaves()
         await #expect(throws: (any Error).self) {
-            try await store.markInHealth(finished.id, as: UUID())
+            try await store.markInHealth(finished, as: UUID())
         }
         #expect(try await store.owedToHealth().map(\.id) == [finished.id])
         let relaunched = try await saveSomethingElse(through: store, at: 30)
