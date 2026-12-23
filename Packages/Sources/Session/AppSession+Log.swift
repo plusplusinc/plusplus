@@ -34,6 +34,7 @@ extension AppSession {
     /// shows.
     public func deleteWorkoutSession(_ id: WorkoutSession.ID) async {
         health.oweRemoval(of: id)
+        finishes += 1
         workoutSessionWrites.yield(.delete(id))
         catchUpHealth()
         await refreshLog()
@@ -71,16 +72,39 @@ extension AppSession {
 
     /// Reads the finished workout sessions again, for Log, once the workout session's writes have
     /// landed, so a Log shown just after a finish lists it. A read that fails leaves the last one.
+    ///
+    /// One read runs at a time: a call while one runs waits for it, as it reads again for any
+    /// finish or delete since it began. A read that fails ends, so the next call tries afresh.
     public func refreshLog() async {
         guard let store else { return }
+        await refreshLog { try await store.finishedWorkoutSessions() }
+    }
+
+    /// `refreshLog()` with the read `load` gives. Internal so a test can hold and count it.
+    func refreshLog(reading load: @escaping () async throws -> [WorkoutSession]) async {
+        if let logRead {
+            await logRead.value
+            return
+        }
+        let read = Task {
+            await readLog(load)
+            // Cleared in the read's own last step, so no call joins a read already over.
+            logRead = nil
+        }
+        logRead = read
+        await read.value
+    }
+
+    private func readLog(_ load: () async throws -> [WorkoutSession]) async {
         // A finish while the store is read puts its workout in the log at once (`finish(at:)`),
-        // which the read, begun before its write, would take back out: read again after it.
+        // and a delete takes one out, either of which the read, begun before its write, would
+        // undo: read again after it.
         var finishesRead: Int
         repeat {
             finishesRead = finishes
             await workoutSessionWritesLanded()
             do {
-                let read = try await WorkoutLog(workoutSessions: store.finishedWorkoutSessions())
+                let read = try await WorkoutLog(workoutSessions: load())
                 if finishesRead == finishes {
                     log = read
                     finishesBeforeLog = nil
