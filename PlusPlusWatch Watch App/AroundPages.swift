@@ -208,17 +208,14 @@ struct StoppedPage: View {
 
     var body: some View {
         WatchScreen {
-            // Whole at any text size: on the 40 mm SE even the default size runs past the keys,
-            // so the words scroll with the crown and the keys stay put.
+            // Whole at the default size on the 40 mm SE; at larger sizes the words scroll with
+            // the crown and the keys stay put.
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(
-                        stop == .anotherApp ? "Another app started a workout" :
-                            "Stopped on your Watch",
-                    )
-                    .ppWatchFont(.title)
-                    .foregroundStyle(Color.pp(.textPrimary))
-                    .clearOfClock()
+                    Text(stop == .anotherApp ? "Another app took over" : "Stopped on your Watch")
+                        .ppWatchFont(.title)
+                        .foregroundStyle(Color.pp(.textPrimary))
+                        .clearOfClock()
                     Text(detail)
                         .ppWatchFont(.body)
                         .foregroundStyle(Color.pp(.textSecondary))
@@ -227,9 +224,9 @@ struct StoppedPage: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         } keys: {
-            KeyPair {
-                // An ×, as the app's other dismissals are, so "Continue" keeps the room to be
-                // read whole at the largest text size on the 40 mm SE.
+            KeyPair(snug: true) {
+                // An ×, as the app's other dismissals are, only as wide as it needs on every
+                // Watch, so Continue reads as the main key and has room at the largest size.
                 WatchKey("×", isSmall: true, part: .leading, action: close)
                     .accessibilityLabel("Close")
                 WatchKey(
@@ -245,8 +242,8 @@ struct StoppedPage: View {
 
     private var detail: LocalizedStringResource {
         stop == .anotherApp
-            ? "Your Watch stopped following yours. Continue ends the other app's."
-            : "Your Watch stopped following your workout. Continue to follow it again."
+            ? "Continue ends its workout."
+            : "Continue to follow your workout again."
     }
 }
 
