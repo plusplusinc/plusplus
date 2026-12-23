@@ -130,16 +130,28 @@ extension WatchWorkoutTests {
         #expect(await eventually { watch.live != nil })
     }
 
-    @Test("The phone's next Start drops a Discard still held, whose end would end the new session")
-    func startDropsHeldDiscard() async throws {
-        let wire = Wire(sendsFail: true)
+    @Test("A Discard held through the phone's next Start is kept, and its end ends no Start")
+    func heldDiscardThroughStart() async throws {
+        let wire = Wire()
         let watch = wire.watch()
-        _ = try await discardCrossedByState(wire, watch)
+        let id = try await discardCrossedByState(wire, watch)
+        let asleep = wire.timer.sleepers
         let start = Task { await watch.start() }
-        #expect(await eventually { watch.linked == nil })
-        try #require(await eventually { wire.timer.sleepers >= 1 })
+        try #require(await eventually { wire.timer.sleepers == asleep + 1 })
+        #expect(watch.linked?.holdsDiscard == true)
+        for _ in 1 ... 3 {
+            try wire.phoneSends(.ended(LinkEnd(nil, at: .now)), session: id)
+        }
+        #expect(try await wire.handledAll(session: id))
+        #expect(wire.ends.withLock { $0 } == 0)
+        #expect(watch.linked == nil)
+        let (live, _) = WatchFixture.resting.live
+        let state = LinkState(rev: 1, watchSeq: 0, plan: live.workout, session: live.workoutSession)
+        try wire.phoneSends(.state(state), session: UUID())
+        #expect(await eventually { watch.live != nil })
         wire.timer.advance(by: .seconds(WatchWorkout.startWait))
         await start.value
+        #expect(wire.ends.withLock { $0 } == 0)
     }
 
     @Test("An end the phone sends again ends nothing more, nor brings the finished page back")

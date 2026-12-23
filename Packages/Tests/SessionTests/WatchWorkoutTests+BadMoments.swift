@@ -32,6 +32,19 @@ extension WatchWorkoutTests {
         #expect(wire.ends.withLock { $0 } == 0)
     }
 
+    @Test("Relaunched with a workout saved and no session recovered, its clock is still set")
+    func savedWorkoutWithNoSessionRecovered() async throws {
+        let (live, at) = WatchFixture.resting.live
+        var linked = LinkedWorkout()
+        let state = LinkState(rev: 1, watchSeq: 0, plan: live.workout, session: live.workoutSession)
+        linked.take(state, for: live.workoutSession.id)
+        let wire = Wire()
+        let watch = try wire.watch(saved: JSONEncoder().encode(linked), now: at)
+        await watch.recover()
+        #expect(watch.wake != nil)
+        #expect(wire.ends.withLock { $0 } == 0)
+    }
+
     @Test("A Start whose workout session failed to begin leaves a late recovery to end its own")
     func recoveryAfterFailedBegin() async {
         let ends = Mutex(0)
@@ -82,24 +95,45 @@ extension WatchWorkoutTests {
         #expect(wire.ends.withLock { $0 } == 0)
     }
 
-    @Test("A Start's own end, come while a workout from before it is held, ends its session")
-    func startsEndWithWorkoutHeld() async throws {
+    @Test("Another workout's end while a Start waits, with one held from before, ends it no sooner")
+    func unknownEndWithWorkoutHeld() async throws {
         let wire = Wire()
         let watch = wire.watch()
         let old = try wire.phoneSendsState(of: WatchFixture.resting.live.live)
         #expect(await eventually { watch.live != nil })
         let start = Task { await watch.start() }
         try #require(await eventually { wire.timer.sleepers == 1 })
-        // Discarded on the phone before its first state reached the Watch.
+        // The Start's own, discarded before its first state, or a late copy of a third's: the
+        // Watch can't tell, so it asks about the one it holds and keeps the session.
         try wire.phoneSends(.ended(LinkEnd(nil, at: .now)), session: UUID())
-        #expect(await eventually { wire.ends.withLock { $0 } == 1 })
-        #expect(watch.linked == nil)
-        // The held one's end, sent again, ends nothing more.
-        let end = LinkEnd(finished: true, name: "Upper", sets: 3, elapsed: 1800)
-        try wire.phoneSends(.ended(end), session: old)
+        #expect(await eventually { wire.sent(.hello, session: old) == 1 })
+        #expect(wire.ends.withLock { $0 } == 0)
+        try wire.phoneSends(.ended(LinkEnd(nil, at: .now)), session: old)
         #expect(try await wire.handledAll(session: old))
+        #expect(watch.linked == nil)
+        #expect(wire.ends.withLock { $0 } == 0)
+        // With no first state, the wait gives up and ends it.
         wire.timer.advance(by: .seconds(WatchWorkout.startWait))
         await start.value
         #expect(wire.ends.withLock { $0 } == 1)
+    }
+
+    @Test(
+        "A Start whose wait runs out with a workout held from before leaves that one's end to end",
+    )
+    func waitOutWithWorkoutHeld() async throws {
+        let wire = Wire()
+        let watch = wire.watch()
+        let old = try wire.phoneSendsState(of: WatchFixture.resting.live.live)
+        #expect(await eventually { watch.live != nil })
+        let start = Task { await watch.start() }
+        try #require(await eventually { wire.timer.sleepers == 1 })
+        wire.timer.advance(by: .seconds(WatchWorkout.startWait))
+        await start.value
+        #expect(wire.ends.withLock { $0 } == 0)
+        #expect(watch.live != nil)
+        try wire.phoneSends(.ended(LinkEnd(nil, at: .now)), session: old)
+        #expect(await eventually { wire.ends.withLock { $0 } == 1 })
+        #expect(watch.linked == nil)
     }
 }

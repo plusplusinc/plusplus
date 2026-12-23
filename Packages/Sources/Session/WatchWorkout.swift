@@ -106,11 +106,8 @@ public final class WatchWorkout {
 
     /// The phone started a workout and brought the app up for it: begins the workout session
     /// that mirrors to the phone, and waits for the phone's first state (`awaitedStart`).
-    /// A Discard still held for the last workout goes, and an ask for its plan: the phone
-    /// answers either with that one's end, which would end this one's session.
     public func start() async {
         ended = nil
-        linked = linked?.holdsDiscard == true ? nil : linked
         planAsked = nil
         isAlone = false
         let start = UUID()
@@ -120,13 +117,15 @@ public final class WatchWorkout {
         } catch {
             // It may have got as far as running, which would keep it running until next launch.
             Logger.watch.error("The workout session did not begin: \(error)")
+            guard awaitedStart == start else { return } // A later Start's session is its own.
             awaitedStart = nil
             await mirror.end()
             return
         }
         try? await timer.sleep(for: .seconds(Self.startWait))
-        guard !Task.isCancelled, awaitedStart == start, live == nil else { return }
+        guard !Task.isCancelled, awaitedStart == start else { return }
         awaitedStart = nil
+        guard live == nil else { return } // One held from before goes on, as before the Start.
         planAsked = nil
         Logger.watch.error("No word from the phone after Start; ending")
         await mirror.end()
@@ -135,11 +134,11 @@ public final class WatchWorkout {
     /// At launch: a workout session the system kept through a relaunch is taken back with the
     /// workout saved, or ended with none, unless a Start the phone ran meanwhile now waits.
     public func recover() async {
-        guard await mirror.recover() else { return }
+        let recovered = await mirror.recover()
         if linked != nil {
             sendHeld()
             reschedule()
-        } else if awaitedStart == nil {
+        } else if recovered, awaitedStart == nil {
             await mirror.end()
         }
     }
@@ -370,7 +369,7 @@ extension WatchWorkout {
     private func take(_ end: LinkEnd, for session: UUID) {
         guard session != endedSession || session == LinkMessage.noWorkout else { return }
         let held = linked?.sessionID
-        if let held, held != session, awaitedStart == nil {
+        if let held, held != session {
             // Another workout's end: a phone that ended this one out of reach could not say so,
             // and answers this hello with this one's end, or its state.
             send(.hello, session: held)
@@ -378,23 +377,17 @@ extension WatchWorkout {
         }
         // With no workout, only a Start still waiting has a workout session to end.
         guard linked != nil || awaitedStart != nil else { return }
-        if awaitedStart != nil, session == held {
-            // Held from before the Start, so over on the phone: the Start's session goes on.
-            endedSession = session
-            linked = nil
-            write(nil)
-            clock?.cancel()
-            return
-        }
-        // Any other end while a Start waits is the Start's, and ends what was held with it.
-        awaitedStart = nil
-        if end.finished {
-            ended = end
+        // One held from before a waiting Start is over on the phone: the Start's session goes on.
+        let startGoesOn = awaitedStart != nil && session == held
+        if !startGoesOn {
+            awaitedStart = nil
+            ended = end.finished ? end : ended
         }
         endedSession = session
         linked = nil
         write(nil)
         clock?.cancel()
+        guard !startGoesOn else { return }
         Task { await mirror.end() }
     }
 }
