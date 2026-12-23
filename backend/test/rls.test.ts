@@ -156,14 +156,23 @@ test("a key over 200 characters and a payload over 256 kB are refused", async ()
   );
 });
 
-test("an account at its cap gets a clear error", async () => {
-  await db.exec("create or replace function public.records_cap() returns integer language sql immutable set search_path = '' as $$ select 5 $$");
+test("an account at its cap can't add a record but can still edit and delete", async () => {
+  const held = await as(db, app(personA), (tx) => tx.query<{ n: number }>("select count(*)::int as n from public.records"));
+  const cap = held.rows[0].n;
+  await db.exec(`create or replace function public.records_cap() returns integer language sql immutable set search_path = '' as $$ select ${cap} $$`);
+  const upsert = (key: string, deleted = false) =>
+    as(db, app(personA), (tx) =>
+      tx.query(
+        `insert into public.records (kind, key, format, payload, deleted_at) values ('workout', $1, 1, '{"name":"x"}', $2)
+         on conflict (owner, kind, key) do update set payload = excluded.payload, deleted_at = excluded.deleted_at`,
+        [key, deleted ? new Date().toISOString() : null],
+      ));
   try {
-    await assert.rejects(
-      as(db, app(personA), (tx) =>
-        tx.query("insert into public.records (kind, key, format, payload) values ('workout', 'one-more', 1, '{}')")),
-      /already holds 5 records, the most PlusPlus keeps/,
-    );
+    const existing = (await as(db, app(personA), (tx) =>
+      tx.query<{ key: string }>("select key from public.records where kind = 'workout' limit 1"))).rows[0].key;
+    await upsert(existing);
+    await upsert(existing, true);
+    await assert.rejects(upsert("one-more"), new RegExp(`would hold more than ${cap} records, the most PlusPlus keeps`));
   } finally {
     await db.exec("create or replace function public.records_cap() returns integer language sql immutable set search_path = '' as $$ select 50000 $$");
   }

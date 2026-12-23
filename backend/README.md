@@ -14,8 +14,8 @@ is deployed yet.
   the address it sends the person back to, the account, and each scope in plain words.
   `node consent/build.ts` writes `consent/dist/`: static files, supabase-js from the same
   origin, and `_headers` forbidding framing with a tight content security policy, for
-  Cloudflare Workers (`consent/wrangler.jsonc`, no account id) at
-  `https://plusplus.fit/oauth/consent`.
+  Cloudflare Workers (`consent/wrangler.jsonc`, no account id): workers.dev by default,
+  `https://plusplus.fit/oauth/consent` only with `--env production`.
 - `test/`: Postgres in memory (PGlite) with a stand-in for Supabase's roles and `auth` schema,
   the made-up seed, and the tests.
 
@@ -43,10 +43,11 @@ can do it; **dashboard** names the page and control. No Supabase MCP tool change
    (`verify_jwt = false`); check that the tool takes that option, else deploy with the CLI.
    It reads `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (else `SUPABASE_ANON_KEY`), which
    Supabase provides, and never a service key.
-5. Dashboard: Authentication > URL Configuration: **Site URL** `https://plusplus.fit`;
-   **Redirect URLs** add `https://plusplus.fit/oauth/consent**`.
+5. Dashboard: Authentication > URL Configuration: **Site URL** the consent page's workers.dev
+   address from step 10, `https://plusplus-consent.<subdomain>.workers.dev` (deploy it first);
+   **Redirect URLs** add that address followed by `/oauth/consent**`.
 6. Dashboard: Authentication > OAuth Server: on; **Authorization Path** `/oauth/consent`;
-   **Allow Dynamic Registration** on.
+   **Allow Dynamic Registration** on. AI apps are then sent to the workers.dev page.
 7. Dashboard: Authentication > Sign In / Providers > Email: on.
 8. Dashboard: Authentication > Emails > Templates: in **Magic Link** and **Confirm signup**,
    add `{{ .Token }}` so the email carries a code as well as the link.
@@ -55,7 +56,10 @@ can do it; **dashboard** names the page and control. No Supabase MCP tool change
    a code or link lasts an hour, one request a minute.
 10. MCP `get_project_url` and `get_publishable_keys`, then
     `SUPABASE_URL=… SUPABASE_PUBLISHABLE_KEY=… node consent/build.ts` and, from `consent/`,
-    `npx wrangler deploy` (Cloudflare, signed in as the maintainer).
+    `npx wrangler deploy` (Cloudflare, signed in as the maintainer). That serves only the
+    workers.dev address it prints and leaves plusplus.fit alone; do this before step 5.
+    For real use, `npx wrangler deploy --env production` routes
+    `https://plusplus.fit/oauth/consent` to the page, and step 5's URLs change to plusplus.fit.
 11. MCP `execute_sql`: the made-up seed, once testers have signed in (below).
 
 Apple later: Authentication > Sign In / Providers > Apple with a Services ID and key, then

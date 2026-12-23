@@ -156,22 +156,31 @@ immutable
 set search_path = ''
 as $$ select 50000 $$;
 
+-- Checked once per statement, after it, over the rows it added: an upsert that changes an
+-- existing record (an edit, or a delete's deleted_at) adds none, so an account at the cap can
+-- still edit and delete. Each account the statement added to is counted once, not per row.
 create function public.limit_records()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
 begin
-  if (select count(*) from public.records where owner = new.owner) >= public.records_cap() then
-    raise exception 'This account already holds % records, the most PlusPlus keeps.', public.records_cap()
+  if exists (
+    select 1 from public.records
+    where owner in (select distinct owner from added)
+    group by owner
+    having count(*) > public.records_cap()
+  ) then
+    raise exception 'This account would hold more than % records, the most PlusPlus keeps.', public.records_cap()
       using errcode = 'P0001', hint = 'Contact PlusPlus support.';
   end if;
-  return new;
+  return null;
 end
 $$;
 
-create trigger records_limit before insert on public.records
-  for each row execute function public.limit_records();
+create trigger records_limit after insert on public.records
+  referencing new table as added
+  for each statement execute function public.limit_records();
 
 -- The signed-in person's time zone, nil when the app has set none.
 create function public.account_time_zone()

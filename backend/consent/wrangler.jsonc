@@ -1,12 +1,19 @@
 // The consent page as static assets on Cloudflare Workers, no Worker code, so dist/_headers
-// applies to every response. `node consent/build.ts` writes dist/; `npx wrangler deploy` from
-// this folder uses the account wrangler is signed in to, so no account id is kept here.
+// applies to every response. `node consent/build.ts` writes dist/. From this folder,
+// `npx wrangler deploy` serves it on the account's workers.dev address only, for testing;
+// `npx wrangler deploy --env production` also routes plusplus.fit/oauth/consent to it.
+// Wrangler uses the account it is signed in to, so no account id is kept here.
 {
   "name": "plusplus-consent",
   "compatibility_date": "2026-12-01",
+  "workers_dev": true,
   "assets": {
     "directory": "./dist",
     "html_handling": "auto-trailing-slash"
   },
-  "routes": [{ "pattern": "plusplus.fit/oauth/consent*", "zone_name": "plusplus.fit" }]
+  "env": {
+    "production": {
+      "routes": [{ "pattern": "plusplus.fit/oauth/consent*", "zone_name": "plusplus.fit" }]
+    }
+  }
 }
