@@ -13,13 +13,13 @@ extension AppSession {
     /// Draws again what reads today, at a new day or back from the background: what is up, its
     /// line, and Week's ringed day. Setting `now` again tells what observes it. On a day after
     /// the one launch opened its workout, while that workout shows untouched (`launchPick`),
-    /// opens what a launch would open now, if that is another workout.
+    /// opens what a launch would open now, if that is another workout. A sheet open on it, Add
+    /// exercise or a row's, keeps it: a pick there would land in a workout not yet looked at.
     public func newDay(weightUnit: WeightUnit, calendar: Calendar = .current) async {
         now = now
         // Checked before the read too, which marks the workout up opened.
         guard let pick = launchPick, let store, pick.id == current.id,
-              !calendar.isDate(pick.day, inSameDayAs: now()),
-              screen == .workout, workoutSession == nil, !isSwitching
+              !calendar.isDate(pick.day, inSameDayAs: now()), mayRepick
         else { return }
         let launch: Store.Launch
         do {
@@ -30,10 +30,17 @@ extension AppSession {
         }
         // Checked again after the read: a tap meanwhile keeps what it touched.
         guard case let .workout(next) = launch, launchPick?.id == current.id,
-              next.id != current.id, screen == .workout, workoutSession == nil, !isSwitching
+              next.id != current.id, mayRepick
         else { return }
         show(next, on: .workout)
         launchPick = (next.id, now())
+    }
+
+    /// Whether the workout screen shows at rest, as a launch left it: no workout in progress,
+    /// no switch under way, and no sheet open.
+    private var mayRepick: Bool {
+        screen == .workout && workoutSession == nil && !isSwitching && addExercise == nil
+            && rowSheet == nil
     }
 
     /// Chooses `day`, a calendar weekday number, as a day you train, or clears it if chosen.
