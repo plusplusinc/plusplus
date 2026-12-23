@@ -227,7 +227,7 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
         guard !sets.contains(where: { $0.planned == planned }) else { return self }
         // The first set logged before the time has started: it starts at the log.
         var logged = startingClock(at: now)
-        let plan = row.plannedNumbers
+        let plan = row.plannedNumbers(round: planned.round)
         logged.sets.append(LoggedSet(
             row: row.id,
             exerciseID: row.exercise.id,

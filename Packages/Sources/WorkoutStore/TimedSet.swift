@@ -115,7 +115,7 @@ extension LiveWorkout {
     /// for another set.
     public var timedSet: TimedSet? {
         guard let count = setCount, let row = currentExercise,
-              case let .time(seconds) = row.plan.target
+              case let .time(seconds) = row.plannedNumbers(round: count.set.round).target
         else { return nil }
         return TimedSet(
             set: count.set,
@@ -271,7 +271,7 @@ extension LiveWorkout {
         let endClock = timed.flatMap { $0.isOver(atClock: clock) ? $0.endClock : nil }
         // A count's time replaces `done`'s, so only its weight has to fit the plan.
         let counted = timed == nil ? done : done.map {
-            SetNumbers(target: row.plan.target, weight: $0.weight)
+            SetNumbers(target: row.plannedNumbers(round: set.round).target, weight: $0.weight)
         }
         var logged = workoutSession.logging(
             set,
