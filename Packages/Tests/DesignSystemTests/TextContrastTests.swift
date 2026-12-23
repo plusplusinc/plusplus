@@ -45,13 +45,15 @@ nonisolated struct TextContrastTests {
     @MainActor private static let pairs: [Pair] = {
         var pairs = [
             Pair(words: "No exercises", drawn: EmptyNote.ink, ground: .background),
-            Pair(words: "Add a note", drawn: NoteCard.placeholderInk, ground: .surface),
+            Pair(words: "Add a note", drawn: NoteCard.ink, ground: .surface),
         ]
-        // The workout's day capsule is iOS's alone, so the simulator run holds it.
+        // The workout's day capsule and the note's sheet are iOS's alone, so the simulator run
+        // holds them.
         #if os(iOS)
         pairs += [
             Pair(words: "Today", drawn: NextMenu.color(of: .up("Today")), ground: .pill),
             Pair(words: "Done today", drawn: NextMenu.color(of: .doneToday), ground: .pill),
+            Pair(words: "Add a note, in its sheet", drawn: NoteCard.ink, ground: .background),
         ]
         #endif
         return pairs
