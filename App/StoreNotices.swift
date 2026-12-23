@@ -9,6 +9,8 @@ import SwiftUI
 /// writes: no workout, Watch, Lock Screen card, or Apple Health.
 struct UpdateScreen: View {
     @Environment(\.openURL) private var openURL
+    /// Read as the screen appears, so the key opens a page at once, never waiting on StoreKit.
+    @State private var source = UpdateSource.unknown
 
     var body: some View {
         NoticeScreen(
@@ -16,17 +18,13 @@ struct UpdateScreen: View {
             message: "A newer version of PlusPlus saved them.\nUpdate to open them.",
             key: "Update PlusPlus",
         ) {
-            Task { await openUpdate() }
-        }
-    }
-
-    private func openUpdate() async {
-        let source = await UpdateSource.current()
-        openURL(source.page) { opened in
-            if !opened, let fallback = source.fallback {
-                openURL(fallback)
+            openURL(source.page) { opened in
+                if !opened, let fallback = source.fallback {
+                    openURL(fallback)
+                }
             }
         }
+        .task { source = await .current() }
     }
 }
 
@@ -36,11 +34,11 @@ struct UpdateScreen: View {
 enum UpdateSource {
     case appStore
     case testFlight
+    /// StoreKit hasn't said, or couldn't.
+    case unknown
 
-    /// Read on the tap, not at launch, since StoreKit may ask the network. When it can't say,
-    /// the App Store, where all but the beta's few come from.
     static func current() async -> Self {
-        guard let copy = try? await AppTransaction.shared else { return .appStore }
+        guard let copy = try? await AppTransaction.shared else { return .unknown }
         // Unverified is enough to choose a page.
         return copy.unsafePayloadValue.environment == .production ? .appStore : .testFlight
     }
@@ -49,15 +47,17 @@ enum UpdateSource {
     var page: URL {
         switch self {
         case .appStore: URL(string: "https://apps.apple.com/app/id6808082840")!
-        case .testFlight: URL(string: "itms-beta://beta.itunes.apple.com/v1/app/6808082840")!
+        case .testFlight, .unknown:
+            URL(string: "itms-beta://beta.itunes.apple.com/v1/app/6808082840")!
         }
     }
 
-    /// Where to go when the page can't open: a phone without TestFlight gets TestFlight's own
-    /// page in the App Store.
+    /// Where to go when the page can't open, on a phone without TestFlight: TestFlight's own page
+    /// in the App Store for a TestFlight copy, else the app's.
     var fallback: URL? {
         switch self {
         case .appStore: nil
+        case .unknown: Self.appStore.page
         case .testFlight: URL(string: "https://apps.apple.com/app/testflight/id899247664")!
         }
     }
