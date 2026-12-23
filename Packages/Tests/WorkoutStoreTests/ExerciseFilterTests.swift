@@ -44,6 +44,20 @@ struct ExerciseFilterTests {
         #expect(along.allSatisfy { $0.mainGroups.isDisjoint(with: [.back]) })
     }
 
+    @Test("With two groups chosen, those that work both come first, then as with one group")
+    func worksEveryGroupFirst() {
+        let expected = [
+            // Both: mainly back with abs along the way, then both only along the way.
+            "Cat-cow", "Farmer\u{2019}s carry", "Kettlebell swing",
+            // One of them, mainly.
+            "Chin-up", "Plank", "Pull-up",
+            // One of them, along the way.
+            "Goblet squat", "Romanian deadlift",
+        ]
+        let shown = names(ExerciseFilter(muscleGroups: [.back, .core]))
+        #expect(shown.filter(expected.contains) == expected)
+    }
+
     @Test("A created exercise matches by its checked groups, as a main match")
     func createdByGroups() {
         let created = CreatedExercise(name: "Zebra press", muscleGroups: [.arms])
