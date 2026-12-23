@@ -41,10 +41,7 @@ extension WorkoutScreen {
 
     private func post(_ cue: WorkoutCue?, in live: LiveWorkout) {
         guard let cue else { return }
-        let line = cue.text(
-            label: { spokenUpNext($0, in: live) },
-            time: { RestBlock.spoken(Double($0), locale: locale) },
-        )
+        let line = cue.text(label: { spokenUpNext($0, in: live) }, locale: locale)
         AccessibilityNotification.Announcement(line).post()
     }
 

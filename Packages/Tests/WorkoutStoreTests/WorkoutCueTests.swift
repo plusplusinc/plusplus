@@ -146,12 +146,23 @@ struct WorkoutCueTests {
         _ = try walk.restEnds()
         #expect(try walk.runOut() == .logged(then: .finish))
 
+        let english = Locale(identifier: "en_US")
         let words = WorkoutCue.logged(then: .rest(seconds: 45))
-            .text(label: { _ in "" }, time: { "\($0) seconds" })
+            .text(label: { _ in "" }, locale: english)
         #expect(words == "Logged. Rest, 45 seconds")
-        #expect(WorkoutCue.logged(then: nil).text(label: { _ in
-            ""
-        }, time: { "\($0)" }) == "Logged")
+        #expect(WorkoutCue.logged(then: nil).text(label: { _ in "" }, locale: english) == "Logged")
+    }
+
+    @Test("\"Log early\" with the same exercise's timed set next says it, as its \"Start in\" runs")
+    func logEarlyTimed() throws {
+        var plank = try WorkoutExercise.builtIn("Plank") { $0.sets = 2 }
+        plank.plan.target = .time(seconds: 30)
+        plank.setRest(0)
+        var walk = try Walk(Workout(exercises: [plank]))
+        _ = try walk.startInRunsOut()
+        #expect(try walk.log(atClock: walk.clock + 10) == .set(
+            PlannedSet(row: plank.id, round: 2, side: nil),
+        ))
     }
 
     @Test(
@@ -215,6 +226,9 @@ struct WorkoutCueTests {
         #expect(gate.pass(.go, isActive: true, isLate: true) { .set(set) } == nil)
         #expect(gate.pass(.logged(then: nil), isActive: true, isLate: true) { .finish } == .finish)
         #expect(gate.pass(.set(set), isActive: true, isLate: true) { .finish } == nil)
+        // Away again before anything changes what is up: the return says it again.
+        #expect(gate.pass(.go, isActive: false, isLate: false) { .finish } == nil)
+        #expect(gate.comesBack { .finish } == .finish)
         // A moment on time is said, as ever.
         #expect(gate.pass(.go, isActive: true, isLate: false) { .finish } == .go)
     }

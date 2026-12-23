@@ -17,15 +17,16 @@ public enum WorkoutCue: Equatable, Sendable {
     /// "Logged", then what follows it: a timed set's count ran out and logged it.
     indirect case logged(then: Self?)
 
-    /// The line VoiceOver speaks. `label`, a set's row label; `time`, seconds in words.
-    public func text(label: (PlannedSet) -> String, time: (Int) -> String) -> String {
+    /// The line VoiceOver speaks. `label`, a set's row label.
+    public func text(label: (PlannedSet) -> String, locale: Locale) -> String {
         switch self {
         case let .set(set): label(set)
-        case .go: "Go"
-        case let .rest(seconds): "Rest, \(time(seconds))"
-        case .finish: "Finish workout"
+        case .go: String(localized: "Go")
+        case let .rest(seconds):
+            String(localized: "Rest, \(TimeText.spoken(seconds: seconds, locale: locale))")
+        case .finish: String(localized: "Finish workout")
         case let .logged(then):
-            ["Logged", then?.text(label: label, time: time)]
+            [String(localized: "Logged"), then?.text(label: label, locale: locale)]
                 .compactMap(\.self).joined(separator: ". ")
         }
     }
@@ -49,9 +50,9 @@ extension LiveWorkout {
     /// - Start landing, or a rest ending: the set up.
     /// - "Start in" running out: "Go".
     /// - A log by the key: the rest it begins, "Finish workout" after the last set, or the set
-    ///   up where it is another exercise's or comes with a "Start in", as a set's other side or
-    ///   a superset's next member does; nothing for the same exercise's next set, which the key
-    ///   still logs.
+    ///   up where it is another exercise's or has a count due before it, as a set's other side,
+    ///   a superset's next member, or a timed set does; nothing for the same exercise's next set
+    ///   up at once, which the key still logs.
     /// - A count running out: "Logged", then what a log by the key would say, or the set up
     ///   where that is nothing, since its count began by itself.
     public func cue(for moment: WorkoutMoment, at now: Date) -> WorkoutCue? {
@@ -64,9 +65,11 @@ extension LiveWorkout {
             let follows: WorkoutCue? = switch situation(at: now) {
             case let .resting(rest): .rest(seconds: rest.length)
             case .allLogged: .finish
-            case let .comingUp(next), let .doing(next, _):
-                byTime || next.row != set.row || startIn(before: next) > 0 ? .set(next) : nil
+            // A count due before it, "Start in" as a side or another exercise comes up, or a
+            // timed set's: the key goes until it is up.
+            case let .comingUp(next): .set(next)
             case let .countingIn(count): .set(count.set)
+            case let .doing(next, _): byTime || next.row != set.row ? .set(next) : nil
             case .notStarted, .nothingToDo: nil
             }
             return byTime ? .logged(then: follows) : follows
@@ -118,7 +121,9 @@ public struct CueGate: Sendable {
         upNow: () -> WorkoutCue?,
     ) -> WorkoutCue? {
         guard isActive else {
+            // Away again: what is up now is owed anew, even if it was said on the last return.
             missed = true
+            lastCaughtUp = nil
             return nil
         }
         guard isLate else {

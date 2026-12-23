@@ -311,8 +311,7 @@ public struct RowFocus: Equatable {
     /// "Dumbbell row, Set 2 of 3, Left, 10 reps, 25 pounds".
     public func spokenUpNext(title: String) -> String {
         [title, place.text, showsSide ? side : nil, spokenFigures]
-            .compactMap { $0?.isEmpty == false ? $0 : nil }
-            .joined(separator: ", ")
+            .compactMap(\.self).filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     /// Whether `after` shows; unseen, it keeps its room, as on a set's first side, where the
