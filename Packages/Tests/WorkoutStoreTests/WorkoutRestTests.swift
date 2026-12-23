@@ -81,6 +81,17 @@ struct WorkoutRestTests {
         #expect(try Self.rests(Self.superset()) == [0, 75, 0, 75, 0])
     }
 
+    @Test("A set of a row the workout no longer has moves on to the next, onward")
+    func stepFromMissingRow() throws {
+        var workout = try Self.plain()
+        let live = try Self.live(workout, logged: 1)
+        let logged = live.workoutSession.sets[0].planned
+        workout.exercises.removeFirst()
+        let gone = LiveWorkout(workout: workout, workoutSession: live.workoutSession)
+        let next = try #require(workout.nextSet(notIn: [logged]))
+        #expect(gone.step(logging: logged) == .nextExercise(to: next, way: .onward))
+    }
+
     @Test("A rest of 0 runs no rest: none between sets, after a round, or before the next row")
     func restOfZero() throws {
         var workout = try Self.plain()
