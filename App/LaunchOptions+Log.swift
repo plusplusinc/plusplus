@@ -13,7 +13,7 @@ extension LaunchOptions {
     }
 
     static func seedLog(_ store: Store) async throws {
-        for workoutSession in LogSeed.workoutSessions(now: .now) {
+        for workoutSession in LogSeed.workoutSessions(now: today ?? .now) {
             try await store.save(workoutSession)
         }
     }
