@@ -5,7 +5,7 @@ allowed-tools: Bash(scripts/test.sh:*), Bash(xcrun xcresulttool:*)
 ---
 
 - `scripts/test.sh`: the package on macOS beside the scripts' own tests (the night's
-  gates, the CI times' parsing), which nothing else runs. Seconds. Run after any change
+  gates, the CI times' parsing; alone, `scripts/test.sh scripts`). Seconds. Run after any change
   to `WorkoutStore` or a script, and before every commit.
 - `scripts/test.sh sim`: the app scheme on the simulator, which includes the package tests plus
   snapshot and UI tests. Xcode Cloud runs this on every PR that changes the app, so run it

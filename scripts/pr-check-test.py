@@ -353,7 +353,7 @@ class NoCodeList(unittest.TestCase):
         lines = LIST.read_text().splitlines()
         entries = {line.strip() for line in lines if line.strip() and not line.startswith("#")}
         comments = " ".join(line for line in lines if line.startswith("#"))
-        for script in sorted(CHECK.parent.iterdir()):
+        for script in sorted(path for path in CHECK.parent.iterdir() if path.is_file()):
             listed = {"scripts/", "scripts/" + script.name, script.name} & entries
             named = "scripts/" + script.name in comments
             self.assertTrue(listed or named, f"scripts/{script.name} is neither on .github/no-code-paths "
