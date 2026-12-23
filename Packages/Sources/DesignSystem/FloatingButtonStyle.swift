@@ -32,6 +32,13 @@ enum FloatingButton {
     static let largestTextSize = DynamicTypeSize.xxxLarge
 }
 
+extension EnvironmentValues {
+    /// The leading edge, in the window, of the button floating over this content, as its place
+    /// measures it (`FloatingPlace`), so what the content holds can keep clear of it
+    /// (`CountdownFit`); nil with none.
+    @Entry var floatingButtonLeading: CGFloat?
+}
+
 /// The circle and its icon, at the text size it is given.
 private struct FloatingCircle<Label: View>: View {
     let label: Label
@@ -82,11 +89,17 @@ struct FloatingPlace<Floating: View>: View {
     let bottom: CGFloat
     var lift: CGFloat = 0
     let isLow: Bool
+    /// Given the button's leading edge in the window as it changes, for the content under it
+    /// (`floatingButtonLeading`).
+    var leading: (CGFloat) -> Void = { _ in }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         floating
             .buttonStyle(.floating)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: {
+                leading($0)
+            }
             .hiddenBehindDrawer()
             .animation(nil) { $0.offset(y: -lift) }
             // Another button in each place, so it crossfades rather than travels; inside the
@@ -133,10 +146,12 @@ extension View {
 private struct FloatingButtonPlacement<Floating: View>: ViewModifier {
     let button: Floating
     @State private var bottomInset: CGFloat = 0
+    @State private var leading: CGFloat?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     func body(content: Content) -> some View {
         content
+            .environment(\.floatingButtonLeading, leading)
             .overlay {
                 FloatingPlace(
                     floating: button,
@@ -146,6 +161,7 @@ private struct FloatingButtonPlacement<Floating: View>: ViewModifier {
                     ),
                     bottom: KeyInsets.ledgeLift(bottomInset: bottomInset) - bottomInset,
                     isLow: true,
+                    leading: { leading = $0 },
                 )
             }
             .background {

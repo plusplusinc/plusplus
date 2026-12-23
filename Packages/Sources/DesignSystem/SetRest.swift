@@ -135,8 +135,8 @@ struct SetRoom: View, Animatable {
     @ScaledMetric(relativeTo: CurrentFigure.textStyle) private var size = CurrentFigure.size
     /// `ppFigureCaption`'s point size, the body style's at the default size.
     @ScaledMetric(relativeTo: .body) private var captionSize: CGFloat = 17
-    @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize.isAccessibilitySize) private var isLarge
 
     init(figures: [RowFocus.Figure], rest: SetRest?, under: RowFocus? = nil) {
         self.figures = figures
@@ -176,14 +176,15 @@ struct SetRoom: View, Animatable {
                             .opacity(Self.word(rest.kind) == nil ? 0 : 1)
                             .accessibilityHidden(Self.word(rest.kind) == nil)
                         // With Reduce Motion the figure changes at once.
-                        WaitCountdown(
-                            block: block,
-                            size: size,
-                            turns: rest.turnsFigure && !reduceMotion,
-                            shown: rest.kind.shown(length: rest.length),
-                            label: rest.kind.spokenAs,
-                        )
-                        .figureBox(size: size)
+                        CountdownFit(size: size, seconds: rest.length) { size in
+                            WaitCountdown(
+                                block: block,
+                                size: size,
+                                turns: rest.turnsFigure && !reduceMotion,
+                                shown: rest.kind.shown(length: rest.length),
+                                label: rest.kind.spokenAs,
+                            )
+                        }
                     }
                     .id(rest.kind.swapID)
                     .transition(Self.kindSwap)
@@ -202,9 +203,9 @@ struct SetRoom: View, Animatable {
                         .going(Self.underGoing(going, rest: rest))
                 }
                 .padding(.top, Spacing.sm)
-            } else if rest != nil {
-                // Under every wait's countdown, a caption's line, unseen, so a timed exercise's
-                // slot stays one height as its rest gives way to its count.
+            } else if let rest, rest.isRunning || rest.kind != .rest || !isLarge {
+                // Under a wait's countdown, an unseen line, so a timed slot keeps its height as a
+                // rest gives way to its count; at the largest sizes none under a rest not begun.
                 Text(verbatim: " ")
                     .font(.ppFigureCaption)
                     .padding(.top, Spacing.sm)
