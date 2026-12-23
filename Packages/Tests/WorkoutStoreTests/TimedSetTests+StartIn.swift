@@ -129,4 +129,27 @@ extension TimedSetTests {
         #expect(begun.workoutSession.count?.startClock == leave + Self.lead)
         #expect(begun.countStage(at: Self.at(leave + 1)) == .startIn)
     }
+
+    /// Unsettled after either edit, "Start in" would sit at 0:00 with no key, or hold over a
+    /// count already running.
+    @Test("An edit settles on its set's count under a rest run again, and on another set's, up")
+    func settleCountOfAnotherSet() throws {
+        let logged = try Self.logged(Self.started(Self.workout()), at: 22)
+        let arrived = try #require(logged.handling(.arrived, at: Self.at(23)))
+        let count = try #require(arrived.setCount)
+        var longer = arrived.workout
+        longer.exercises[0].setRest(60)
+        let live = try #require(arrived.handling(.edited(longer), at: Self.at(24)))
+        guard case .resting = live.situation(at: Self.at(24)) else {
+            Issue.record("The longer rest did not run again")
+            return
+        }
+        var running = WorkoutPhase.running
+        running.settleCount(on: live, from: nil, at: Self.at(24))
+        #expect(running == .countingIn, "Its Start in still runs")
+        var countingIn = WorkoutPhase.countingIn
+        let up = Self.at(count.startClock + 1)
+        countingIn.settleCount(on: live, from: SetCount(set: count.set, startClock: 99), at: up)
+        #expect(countingIn == .running, "The edit put a count already running in its place")
+    }
 }

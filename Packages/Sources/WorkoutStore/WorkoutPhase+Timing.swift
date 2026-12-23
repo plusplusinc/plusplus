@@ -27,19 +27,24 @@ extension WorkoutPhase {
         return true
     }
 
-    /// After any write of `live` under the screen at rest: where an edit (a row added, deleted,
-    /// moved, changed to reps or to a time) began a count, in its "Start in", whose end the
-    /// count's watch draws; where it took the current set's count away, up. Otherwise
-    /// unchanged: a "Start in" just run out is its watch's to end, so a name typed then leaves
-    /// it be. Only at rest, never mid-sequence, whose own landing takes the count.
+    /// After any write of `live` under the screen at rest, whose set had `count` before it:
+    /// where an edit (a row added, deleted, moved, changed to reps or to a time) leaves the set
+    /// on a "Start in", in it, whose end the count's watch draws; where it took the count away,
+    /// or put another in its place already counting, up. Otherwise unchanged: a "Start in" just
+    /// run out is its watch's to end, so a name typed then leaves it be. Only at rest, never
+    /// mid-sequence, whose own landing takes the count.
     @discardableResult
-    public mutating func settleCount(on live: LiveWorkout?, at now: Date) -> Bool {
+    public mutating func settleCount(
+        on live: LiveWorkout?,
+        from count: SetCount?,
+        at now: Date,
+    ) -> Bool {
         guard isAtRest else { return false }
         let settled: Self
-        if live?.setCount == nil {
-            settled = .running
-        } else if case .countingIn = live?.situation(at: now) {
+        if case .countingIn = live?.landing(at: now) {
             settled = .countingIn
+        } else if live?.setCount == nil || live?.setCount != count {
+            settled = .running
         } else {
             return false
         }

@@ -15,7 +15,7 @@ public enum WorkoutPhase: Equatable, Sendable {
     /// From Start's press until the workout's key has come up.
     case starting(StartBeat)
     /// A workout, at rest on a set that is up: the key takes a log, a timed set's early while
-    /// its count runs, which the stored workout says (`standing(shown:stored:at:)`).
+    /// its count runs, which the stored workout says (`statusOfSet(shown:stored:at:)`).
     case running
     /// A workout at rest on a set's "Start in", reps or timed: it is still drawn, until the
     /// count's watch ends it inside its own animation (`startCount()`). A hold on the stored
@@ -72,7 +72,7 @@ public enum WorkoutPhase: Equatable, Sendable {
         public internal(set) var drawsLiveWorkout = true
         /// The rest showing when End came, drawn until the workout goes (`drawnRest`).
         public internal(set) var rest: Resting?
-        /// Where the set stood when End took over at rest on it, drawn so until the workout
+        /// The set's status when End took over at rest on it, drawn so until the workout
         /// goes: switched to the stored workout, the slot changed as it shrank. Nil where End
         /// took over a phase not at rest.
         public internal(set) var tookOver: AtRest?

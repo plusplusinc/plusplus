@@ -2,11 +2,11 @@ import Foundation
 import Testing
 @testable import WorkoutStore
 
-/// Where the set drawn as current stands, in the cells the key's own tests can't tell apart: a
+/// The status of the set drawn as current, in the cells the key's own tests can't tell apart: a
 /// held log's seconds, "Start in" held full from one running, and a count whose start is still
 /// ahead under a phase that says it is up.
-@Suite("Where the drawn set stands")
-struct SetStandingTests {
+@Suite("The status of the drawn set")
+struct StatusOfSetTests {
     private static let start = Date(timeIntervalSinceReferenceDate: 1000)
 
     /// Two planks of 30 s, two sets then one, the first set's "Start in" ending 10 s in.
@@ -31,16 +31,16 @@ struct SetStandingTests {
         start.addingTimeInterval(seconds)
     }
 
-    private static func standing(
+    private static func statusOfSet(
         _ phase: WorkoutPhase,
         _ live: LiveWorkout,
         shown: LiveWorkout? = nil,
         at seconds: Double,
-    ) -> SetStanding? {
-        phase.standing(shown: shown ?? live, stored: live, at: at(seconds))
+    ) -> StatusOfSet? {
+        phase.statusOfSet(shown: shown ?? live, stored: live, at: at(seconds))
     }
 
-    @Test("A timed set logged and still drawn stands at the seconds its log stopped at")
+    @Test("A timed set logged and still drawn holds the seconds its log stopped at")
     func loggedHoldsItsCount() throws {
         let live = try Self.live()
         let set = try #require(live.currentSet)
@@ -49,26 +49,26 @@ struct SetStandingTests {
             workout: live.workout,
             workoutSession: live.logging(set, of: row, at: Self.at(22)),
         )
-        let standing = Self.standing(.held(set), logged, shown: logged.hiding([set]), at: 30)
-        #expect(standing == .logged(LoggedCount(length: 30, done: 12)))
+        let status = Self.statusOfSet(.held(set), logged, shown: logged.hiding([set]), at: 30)
+        #expect(status == .logged(LoggedCount(length: 30, done: 12)))
     }
 
     @Test("At rest in Start in, the stored count runs; with the count gone, Start in holds full")
     func startIn() throws {
         let live = try Self.live()
         let count = try #require(live.setCount)
-        #expect(Self.standing(.countingIn, live, at: 4) == .countingIn(count))
+        #expect(Self.statusOfSet(.countingIn, live, at: 4) == .countingIn(count))
         var dropped = live
         dropped.workoutSession.count = nil
-        #expect(Self.standing(.countingIn, dropped, at: 4) == .comingUp)
+        #expect(Self.statusOfSet(.countingIn, dropped, at: 4) == .comingUp)
     }
 
     @Test("Up at rest, a count whose start is still ahead is drawn in its Start in, never up")
     func startAheadIsNeverUp() throws {
         let live = try Self.live()
         let count = try #require(live.setCount)
-        #expect(Self.standing(.running, live, at: 4) == .countingIn(count))
-        #expect(Self.standing(.running, live, at: 12) == .doing(live.timedSet))
+        #expect(Self.statusOfSet(.running, live, at: 4) == .countingIn(count))
+        #expect(Self.statusOfSet(.running, live, at: 12) == .doing(live.timedSet))
     }
 
     @Test("At rest on a timed set with no count begun, nothing of a count is drawn; the key logs")
@@ -76,7 +76,7 @@ struct SetStandingTests {
         var live = try Self.live()
         live.workoutSession.count = nil
         for phase in [WorkoutPhase.running, Self.ended(.running, live)] {
-            #expect(Self.standing(phase, live, at: 4) == nil, "\(phase)")
+            #expect(Self.statusOfSet(phase, live, at: 4) == nil, "\(phase)")
         }
         let key = WorkoutKey(
             stored: live, shown: live, phase: .running, wayBack: nil, isScrolledAway: false,
@@ -103,11 +103,11 @@ struct SetStandingTests {
                 startedAt: Self.start,
             ),
         )
-        #expect(Self.standing(.starting(.landed), live, at: 0) == .comingUp)
+        #expect(Self.statusOfSet(.starting(.landed), live, at: 0) == .comingUp)
         let set = try #require(live.currentSet)
         let move = WorkoutPhase.Move(set: set, way: .onward, beat: .shifting)
-        #expect(Self.standing(.movingOn(move), live, at: 0) == .comingUp)
-        #expect(Self.standing(.running, live, at: 0) == .doing(nil))
+        #expect(Self.statusOfSet(.movingOn(move), live, at: 0) == .comingUp)
+        #expect(Self.statusOfSet(.running, live, at: 0) == .doing(nil))
     }
 
     @Test("Up at rest on a reps set, a count whose start is still ahead is drawn in its Start in")
@@ -122,16 +122,16 @@ struct SetStandingTests {
             .beginningCount(at: Self.start)
         let live = LiveWorkout(workout: workout, workoutSession: begun)
         let count = try #require(live.setCount)
-        #expect(Self.standing(.running, live, at: count.startClock - 1) == .countingIn(count))
-        #expect(Self.standing(.running, live, at: count.startClock + 1) == .doing(nil))
+        #expect(Self.statusOfSet(.running, live, at: count.startClock - 1) == .countingIn(count))
+        #expect(Self.statusOfSet(.running, live, at: count.startClock + 1) == .doing(nil))
     }
 
-    @Test("Ended mid-count or mid-Start in, the set stands as End found it until the list leaves")
+    @Test("Ended mid-count or mid-Start in, the set keeps that status until the list leaves")
     func endedHoldsAsFound() throws {
         let live = try Self.live()
         let count = try #require(live.setCount)
         for (atRest, endedAt, expected) in [
-            (WorkoutPhase.running, 15.0, SetStanding.doing(live.timedSet)),
+            (WorkoutPhase.running, 15.0, StatusOfSet.doing(live.timedSet)),
             (.countingIn, 5, .countingIn(count)),
             // Up in the phase with the count's start still ahead, as before an edit's settle.
             (.running, 5, .countingIn(count)),
@@ -140,14 +140,14 @@ struct SetStandingTests {
             let ended = phase.end(live.workoutSession, at: Self.at(endedAt))
             try #require(ended)
             for later in [endedAt, endedAt + 60] {
-                let standing = phase.standing(shown: live, stored: nil, at: Self.at(later))
-                #expect(standing == expected, "\(atRest), \(later) s")
+                let status = phase.statusOfSet(shown: live, stored: nil, at: Self.at(later))
+                #expect(status == expected, "\(atRest), \(later) s")
             }
         }
     }
 }
 
-extension SetStandingTests {
+extension StatusOfSetTests {
     /// `live()` with its first set logged 40 s in, the rest before the second set running, and
     /// a move out of it onto that set, with none due before it.
     private static func outOfRest() throws -> (LiveWorkout, WorkoutPhase) {
@@ -175,8 +175,8 @@ extension SetStandingTests {
                 workoutSession: logged.beginningCount(at: back),
             )
             let count = try #require(live.setCount)
-            let standing = phase.standing(shown: live, stored: live, at: back)
-            #expect(standing == (isStartIn ? .countingIn(count) : .doing(live.timedSet)))
+            let status = phase.statusOfSet(shown: live, stored: live, at: back)
+            #expect(status == (isStartIn ? .countingIn(count) : .doing(live.timedSet)))
         }
     }
 
@@ -185,6 +185,6 @@ extension SetStandingTests {
         let (logged, phase) = try Self.outOfRest()
         let rest = try #require(logged.rest())
         let back = logged.workoutSession.date(ofClock: rest.leaveClock)
-        #expect(phase.standing(shown: logged, stored: logged, at: back) == .doing(nil))
+        #expect(phase.statusOfSet(shown: logged, stored: logged, at: back) == .doing(nil))
     }
 }

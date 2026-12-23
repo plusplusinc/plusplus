@@ -1,9 +1,9 @@
 import Foundation
 
-/// Where the set the workout screen draws as current stands: the shown workout's situation
+/// The status of the set the workout screen draws as current: the shown workout's situation
 /// (`WorkoutSituation`), as far as the phase has drawn it. The key, the figures' slot, the
-/// key's fill, and the count's watch read it, so they never disagree on where the set is.
-public enum SetStanding: Equatable, Sendable {
+/// key's fill, and the count's watch read it, so they never disagree on it.
+public enum StatusOfSet: Equatable, Sendable {
     /// Just logged and still drawn: a timed one's count held where its log stopped it, nil for
     /// a reps set.
     case logged(LoggedCount?)
@@ -16,14 +16,14 @@ public enum SetStanding: Equatable, Sendable {
 }
 
 extension WorkoutPhase {
-    /// Where the set drawn as current stands, on `shown`, the workout as drawn, with `stored`'s
+    /// The status of the set drawn as current, on `shown`, the workout as drawn, with `stored`'s
     /// logs, at `moment` (`drawnMoment`): nil where nothing is drawn of it, as through a rest
     /// whose keys show. A count whose start is still ahead of `moment` is never drawn as up,
     /// whatever the phase says: an edit that begins a fresh count stores it in one update and
     /// settles the phase in another, and the screen is drawn between them, the running count's
     /// copy then reading the fresh one (1:06 on a minute's plank made per side).
-    public func standing(shown: LiveWorkout?, stored: LiveWorkout?, at moment: Date)
-        -> SetStanding?
+    public func statusOfSet(shown: LiveWorkout?, stored: LiveWorkout?, at moment: Date)
+        -> StatusOfSet?
     {
         if let logged = loggedAndDrawn {
             return .logged(stored?.loggedCount(of: logged))
@@ -31,7 +31,7 @@ extension WorkoutPhase {
         guard let shown else { return nil }
         switch self {
         case .countingIn:
-            return shown.setCount.map(SetStanding.countingIn) ?? .comingUp
+            return shown.setCount.map(StatusOfSet.countingIn) ?? .comingUp
         case .running:
             if let count = shown.setCount,
                count.startClock > shown.workoutSession.clock(at: moment)
@@ -41,7 +41,7 @@ extension WorkoutPhase {
             return Self.up(on: shown)
         // As End found it, until the workout goes.
         case let .ending(ending) where ending.tookOver == .countingIn:
-            return shown.setCount.map(SetStanding.countingIn) ?? .comingUp
+            return shown.setCount.map(StatusOfSet.countingIn) ?? .comingUp
         case let .ending(ending) where ending.tookOver == .up:
             return Self.up(on: shown)
         default:
@@ -50,9 +50,9 @@ extension WorkoutPhase {
     }
 
     /// Up at rest on `shown`'s set: a timed set's count, or a reps set's log. A timed set with
-    /// no count begun stands nowhere yet: until its arrival begins one, nothing of a count is
+    /// no count begun has no status yet: until its arrival begins one, nothing of a count is
     /// drawn, and the key takes a log.
-    private static func up(on shown: LiveWorkout) -> SetStanding? {
+    private static func up(on shown: LiveWorkout) -> StatusOfSet? {
         if let timed = shown.timedSet {
             return .doing(timed)
         }
@@ -68,7 +68,7 @@ extension WorkoutPhase {
     }
 
     /// Off rest and not ended at rest: a rest drawn, out of a rest, or on the way to the set.
-    private func onTheWay(to shown: LiveWorkout, stored: LiveWorkout?) -> SetStanding? {
+    private func onTheWay(to shown: LiveWorkout, stored: LiveWorkout?) -> StatusOfSet? {
         if let rest = drawnRest, rest.beat < .returning {
             // A skipped rest, holding its time, waits on the set.
             return isSkipped(rest, stored: stored) ? .comingUp : nil

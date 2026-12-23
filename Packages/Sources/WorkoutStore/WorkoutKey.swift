@@ -36,17 +36,17 @@ public struct WorkoutKey: Sendable {
         self.phase = phase
         self.wayBack = wayBack
         self.isScrolledAway = isScrolledAway
-        standing = phase.isOnWayIn
-            ? nil : phase.standing(shown: shown, stored: stored, at: phase.drawnMoment)
+        statusOfSet = phase.isOnWayIn
+            ? nil : phase.statusOfSet(shown: shown, stored: stored, at: phase.drawnMoment)
     }
 
-    /// Where the set drawn as current stands (`WorkoutPhase.standing(shown:stored:at:)`), at the
-    /// moment the key is made, worked out once for its every reader. Nil through Start's beats,
+    /// The status of the set drawn as current (`WorkoutPhase.statusOfSet(shown:stored:at:)`), at
+    /// the moment the key is made, worked out once for its every reader. Nil through Start's beats,
     /// whose key is gone until the workout's comes up: read there, it sat waiting under Start's
     /// landing.
-    public let standing: SetStanding?
+    public let statusOfSet: StatusOfSet?
 
-    /// The timed set's count as the key draws it, from where the set stands: a timed set just
+    /// The timed set's count as the key draws it, from the set's status: a timed set just
     /// logged and still drawn, held full for its beat (held, as between a side plank's sides,
     /// moving on until the rows shift, or before its rest shows), as a count, so the key swaps
     /// once, from it to what follows; "Start in" while it runs or holds full, and the count once
@@ -54,7 +54,7 @@ public struct WorkoutKey: Sendable {
     /// read from the stored workout alone, they turned to Log set under a finish's "++". Nil for
     /// a reps set, whose wait `waitsToStart` says.
     public var drawnCount: CountStage? {
-        switch standing {
+        switch statusOfSet {
         case let .logged(count): count == nil ? nil : .counting
         case .comingUp, .countingIn: shown?.isOnTimedSet == true ? .startIn : nil
         case .doing: shown?.isOnTimedSet == true ? .counting : nil
@@ -147,7 +147,7 @@ public struct WorkoutKey: Sendable {
         }
         // In "Start in", running or held full, ended in one included: read from the stored
         // workout alone, a finish's "++" brought a reps set's log key in under it.
-        switch standing {
+        switch statusOfSet {
         case .comingUp, .countingIn: return true
         default: return false
         }
@@ -155,7 +155,7 @@ public struct WorkoutKey: Sendable {
 
     /// Whether the set counts at rest: what +15 s, the count's end, and "Log early" act on.
     public var countsAtRest: Bool {
-        guard phase.isAtRest, case .doing(.some) = standing else { return false }
+        guard phase.isAtRest, case .doing(.some) = statusOfSet else { return false }
         return true
     }
 

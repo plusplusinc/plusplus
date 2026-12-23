@@ -299,9 +299,9 @@ extension SituationWalkTests {
             if !Self.opens(opened, on: shown == nil ? .notStarted : situation) {
                 fail("a screen opens on \(opened)")
             }
-            let standing = shown.flatMap { opened.standing(shown: $0, stored: $0, at: now) }
-            if let shown, !Self.stands(standing, in: situation, opened: opened, on: shown) {
-                fail("a screen opens on \(opened) with its set \(String(describing: standing))")
+            let status = shown.flatMap { opened.statusOfSet(shown: $0, stored: $0, at: now) }
+            if let shown, !Self.statusFits(status, in: situation, opened: opened, on: shown) {
+                fail("a screen opens on \(opened) its set \(String(describing: status))")
             }
             // 4. and 5. Time settled; an event again at the same moment changes nothing more.
             if case let .doing(_, timed?) = situation, event == .timePassed,

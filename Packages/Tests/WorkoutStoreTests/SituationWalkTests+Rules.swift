@@ -146,22 +146,23 @@ extension SituationWalkTests.Walk {
     /// or ahead of a count due. Opened on `phase` in a rest or with a count due and none stored,
     /// one answer each: on its rest, nothing of the set while the rest's keys show and "Start
     /// in" held full once it is skipped; at rest on the set, a reps set up with no count, and a
-    /// timed one nowhere yet, so the key takes a log, until the screen's arrival begins a count.
-    static func stands(
-        _ standing: SetStanding?,
+    /// timed one with no status yet, so the key takes a log, until the screen's arrival
+    /// begins a count.
+    static func statusFits(
+        _ status: StatusOfSet?,
         in situation: WorkoutSituation,
         opened phase: WorkoutPhase,
         on live: LiveWorkout,
     ) -> Bool {
         switch situation {
-        case let .countingIn(count): return standing == .countingIn(count)
-        case let .doing(_, timed): return standing == .doing(timed)
+        case let .countingIn(count): return status == .countingIn(count)
+        case let .doing(_, timed): return status == .doing(timed)
         case .resting, .comingUp:
             if phase.resting != nil {
                 let isSkipped = live.workoutSession.sets.last?.restSkippedAt != nil
-                return standing == (isSkipped ? .comingUp : nil)
+                return status == (isSkipped ? .comingUp : nil)
             }
-            return standing == (live.isOnTimedSet ? nil : .doing(nil))
+            return status == (live.isOnTimedSet ? nil : .doing(nil))
         case .notStarted, .allLogged, .nothingToDo: return true
         }
     }

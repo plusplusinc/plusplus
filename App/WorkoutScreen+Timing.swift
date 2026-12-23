@@ -26,8 +26,8 @@ import WorkoutStore
 /// tap on "Log early" mid-count logs the time done, the fill running on to full and the count
 /// holding where it stopped; +15 s adds to this set only. Finish mid-count logs the time done,
 /// as "Log early" then would; Finish during a timed set's "Start in" logs nothing for the set
-/// (`LiveWorkout.finishing(at:)`). Where the drawn set stands is one answer
-/// (`WorkoutPhase.standing(shown:stored:at:)`), which the key, the slot, the segment, and the
+/// (`LiveWorkout.finishing(at:)`). The status of the drawn set is one answer
+/// (`WorkoutPhase.statusOfSet(shown:stored:at:)`), which the key, the slot, the segment, and the
 /// watch all read; the phase holds only "Start in" until its watch ends it. The count runs on the
 /// workout's clock (`TimedSet`), so a pause stops it, and a
 /// count that ran out while the app was away is logged at launch (`catchUp`).
@@ -170,9 +170,9 @@ extension WorkoutScreen {
             )
         }
         let length = shown.startInLength
-        let standing = drawnStanding
-        let isStartIn = if case .countingIn = standing { true } else { false }
-        guard let timed = shown.timedSet, isStartIn || standing == .doing(timed) else {
+        let status = drawnStatus
+        let isStartIn = if case .countingIn = status { true } else { false }
+        guard let timed = shown.timedSet, isStartIn || status == .doing(timed) else {
             // On the way to the set, or ended on the way: "Start in", held at its full count.
             return SetRest(
                 isRunning: true,
@@ -211,10 +211,10 @@ extension WorkoutScreen {
         )
     }
 
-    /// Where the current set stands as drawn, Start's beats included, which the key leaves out
-    /// (`WorkoutKey.standing`).
-    private var drawnStanding: SetStanding? {
-        phase.standing(shown: shown, stored: live, at: phase.drawnMoment)
+    /// The current set's status as drawn, Start's beats included, which the key leaves out
+    /// (`WorkoutKey.statusOfSet`).
+    private var drawnStatus: StatusOfSet? {
+        phase.statusOfSet(shown: shown, stored: live, at: phase.drawnMoment)
     }
 
     /// A reps set's "Start in" in the figures' slot, as a timed set's: running at rest on it or
@@ -225,7 +225,7 @@ extension WorkoutScreen {
               set.row == row.id, phase.loggedAndDrawn == nil
         else { return nil }
         let length = shown.startInLength
-        guard case let .countingIn(count) = drawnStanding else {
+        guard case let .countingIn(count) = drawnStatus else {
             // Through all of Start, the beat between the landing and the key coming up, and the
             // crossfade with no motion, included: without them the set's figures showed for that
             // beat, then "Start in" came back.
@@ -302,7 +302,7 @@ extension WorkoutScreen {
 
 extension WorkoutScreen {
     /// `write`, a write of the workout on screen, then, at rest, the phase settled on the count
-    /// (`WorkoutPhase.settleCount(on:at:)`): the edit's own transition dropped the count with
+    /// (`WorkoutPhase.settleCount(on:from:at:)`): the edit's own transition dropped the count with
     /// the set it was begun for and began the one due (`WorkoutEvent.edited`), a set made
     /// current, or changed to reps or to a time, opening on the "Start in" due before it from
     /// the edit, a timed one on "Start in" in any case. Settled at the write, never from a
@@ -311,9 +311,10 @@ extension WorkoutScreen {
     /// time changed mid-count needs nothing: the count's length follows the row, its start kept,
     /// and its watch wakes to the new end.
     func settlingCount(after write: () -> Void) {
+        let count = live?.setCount
         write()
         var settled = phase
-        guard settled.settleCount(on: live, at: .now) else { return }
+        guard settled.settleCount(on: live, from: count, at: .now) else { return }
         withAnimation(SetMotion.restSwap) {
             phase = settled
         }
