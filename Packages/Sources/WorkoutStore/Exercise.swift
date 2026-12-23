@@ -59,7 +59,7 @@ public struct Exercise: Identifiable, Equatable, Sendable {
 
     /// The values a new row starts with, a weight in `unit` included for an exercise that holds
     /// one: the empty bar for a bar, else a light, safe start in the steps real kit comes in.
-    /// Its rest is unset, so it follows the reps or time, but for a bike ride's, which is set.
+    /// Its rest is unset, so it follows the reps or time, unless its shipped plan sets one.
     public func defaultPlan(in unit: WeightUnit) -> ExercisePlan {
         var plan = plan
         plan.weight = startingWeight(in: unit)
@@ -133,13 +133,18 @@ extension Exercise {
         if settings.kind != original.kind {
             tags.kind = settings.kind.tag
         }
+        var plan = settings.measure == original.measure
+            ? shipped.plan : Self.derivedPlan(settings.measure)
+        if tags.kind == .stretch {
+            // Not a rest its shipped plan sets: a stretch rests none.
+            plan.rest = .neverSet
+        }
         self.init(
             id: shipped.id,
             name: settings.name,
             muscleGroups: settings.muscleGroups,
             equipment: settings.equipment,
-            plan: settings.measure == original.measure
-                ? shipped.plan : Self.derivedPlan(settings.measure),
+            plan: plan,
             load: load,
             startsAt: startsAt,
             perSide: settings.isPerSide,
