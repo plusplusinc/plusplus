@@ -209,11 +209,7 @@ extension ValueRuler {
             medium: 15,
             major: 30,
             spacing: timeSpacing,
-            label: { mark in
-                let seconds = Int(mark)
-                guard seconds < 60 || seconds.isMultiple(of: 60) else { return "" }
-                return WorkoutExercise.rulerTime(seconds, locale: locale)
-            },
+            label: { WorkoutExercise.rulerTime(Int($0), locale: locale) },
             onChange: { set(Int($0.rounded())) },
         )
     }

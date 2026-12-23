@@ -1,3 +1,4 @@
+import CoreGraphics
 import Testing
 @testable import DesignSystem
 
@@ -15,11 +16,23 @@ struct StepRunTests {
 
     @Test("A tap lands on the key in its column, and on none between them")
     func columns() {
-        let columns = StepLineLayout.Columns(valueWidth: 72, isStacked: false)
+        let columns = StepLineLayout.Columns(valueWidth: 72, nameWidth: 64, isStacked: false)
         let keys = columns.keys(in: 360)
         #expect(columns.key(at: keys.minus + 1, width: 360) == .decrease)
         #expect(columns.key(at: keys.plus + 1, width: 360) == .increase)
         #expect(columns.key(at: keys.plus - 1, width: 360) == nil)
         #expect(columns.key(at: keys.minus - 1, width: 360) == nil)
+    }
+
+    @Test("The keys narrow, to a point, before the name or the number loses its room")
+    func keyWidths() {
+        func columns(value: CGFloat, name: CGFloat) -> StepLineLayout.Columns {
+            .init(valueWidth: value, nameWidth: name, isStacked: false)
+        }
+        #expect(columns(value: 104, name: 64).keyWidth(in: 330) == 76)
+        let large = columns(value: 140, name: 86)
+        #expect(large.keyWidth(in: 330) == 52)
+        #expect(large.keys(in: 330).minus == 86)
+        #expect(columns(value: 200, name: 120).keyWidth(in: 330) == 48)
     }
 }

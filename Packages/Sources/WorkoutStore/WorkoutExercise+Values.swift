@@ -199,9 +199,11 @@ extension WorkoutExercise {
         TimeText.parts(seconds: seconds, bothUnits: true, locale: locale)
     }
 
-    /// A time as a ruler's label reads it, as a value does: "30s", "1m", "1m 30s".
+    /// A time as a ruler's label reads it, as a value does, "30s", "1m", "2m"; empty at a half
+    /// minute past the first, whose "17m 30s" ran into the "17m" and "18m" beside it.
     public static func rulerTime(_ seconds: Int, locale: Locale = .current) -> String {
-        TimeText.text(seconds: seconds, locale: locale)
+        seconds < 60 || seconds.isMultiple(of: 60)
+            ? TimeText.text(seconds: seconds, locale: locale) : ""
     }
 
     /// A rest as a sentence reads it, "1 min 35 sec" where a value reads "1m 35s", and "no rest"

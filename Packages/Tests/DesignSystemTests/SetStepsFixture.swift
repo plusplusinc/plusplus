@@ -11,6 +11,7 @@ struct SetStepsFixture {
     /// Under the values: what each number is, for a row with a ruler.
     var unit = "reps"
     var hasRuler = false
+    var isTime = false
     var onVary: (Bool) -> Void = { _ in }
     var onStep: (Int, StepKey) -> Void = { _, _ in }
 
@@ -27,6 +28,7 @@ struct SetStepsFixture {
     var steps: SetSteps {
         SetSteps(
             label: label,
+            isTime: isTime,
             isVariable: Binding { isVariable } set: { onVary($0) },
             lines: values.enumerated().map { index, value in
                 let number = Double(value) ?? 0

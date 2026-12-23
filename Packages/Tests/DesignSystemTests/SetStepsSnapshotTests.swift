@@ -40,6 +40,15 @@ struct SetStepsSnapshotTests {
         assertRow(SetStepsFixture.weight(isVariable: false).row("35.0 lb"), includingLight: true)
     }
 
+    @Test("Times of ten minutes and more keep clear of their keys")
+    func times() {
+        var fixture = SetStepsFixture()
+        fixture.label = "Time"
+        fixture.isTime = true
+        fixture.values = ["18m\u{00A0}20s", "10m\u{00A0}0s", "9m\u{00A0}55s"]
+        assertRow(fixture.lines(picked: 1))
+    }
+
     @Test("A superset's rounds, and numbers too long for one line at the largest size")
     func rounds() {
         var fixture = SetStepsFixture.weight()
