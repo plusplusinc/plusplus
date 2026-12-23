@@ -38,8 +38,9 @@
 # creates it again. The main checkout's simulator, and one with no record (a person's), are never
 # deleted for sitting unused. A file or folder in .slices/ goes too once every board card it names
 # (by item id, PVTI_...) is Done, unless it is named after a live worktree or branch; one that names none, or a
-# card the board doesn't have, is kept. Last, it keeps the simulator runtimes on the newest iOS,
-# Xcode's SDK: it downloads that runtime when missing, then deletes older ones (see the end).
+# card the board doesn't have, is kept. It keeps the simulator runtimes on the newest iOS,
+# Xcode's SDK: it downloads that runtime when missing, then deletes older ones. Last, it deletes
+# the build folders in the .build/ of an agent's worktree idle a day (see the end).
 #
 #   scripts/tidy.sh            # remove, and print each thing removed
 #   scripts/tidy.sh --dry-run  # print what would be removed
@@ -236,20 +237,26 @@ in_any_merged_pr() {
     [ -n "$LOCAL_HEADS" ] && [ -z "$(printf '%s\n--not\n%s\n' "$1" "$LOCAL_HEADS" | git rev-list --stdin -n 1)" ]
 }
 
-# Seconds since anything in a worktree's git state changed (index, HEAD, a commit).
+# Seconds since anything in a worktree's git state changed (index, HEAD, a commit). Fails when
+# git can't read the worktree.
 idle_seconds() {
     local git_dir newest
-    git_dir=$(git -C "$1" rev-parse --absolute-git-dir)
+    git_dir=$(git -C "$1" rev-parse --absolute-git-dir 2> /dev/null) || return 1
     newest=$(stat -f %m "$git_dir/HEAD" "$git_dir/index" "$git_dir/logs/HEAD" 2> /dev/null | sort -n | tail -1)
-    echo $(($(date +%s) - ${newest:-0}))
+    [ -n "$newest" ] || return 1
+    echo $(($(date +%s) - newest))
 }
 
-# "<pid>\t<command>\t<working directory>" for every running process this user can see, read once.
+# "<pid>\t<command>\t<working directory>" for every running process this user can see, read at the
+# start, and again before a build folder is deleted.
 # lsof fails on a process it cannot read, so its status says nothing; an empty list, which tidy's
 # own process alone rules out, means it listed nothing.
-CWDS=$(lsof -a -d cwd -Fpcn 2> /dev/null |
-    awk '/^p/ { pid = substr($0, 2) } /^c/ { cmd = substr($0, 2) } /^n/ { print pid "\t" cmd "\t" substr($0, 2) }' ||
-    true)
+read_cwds() {
+    CWDS=$(lsof -a -d cwd -Fpcn 2> /dev/null |
+        awk '/^p/ { pid = substr($0, 2) } /^c/ { cmd = substr($0, 2) } /^n/ { print pid "\t" cmd "\t" substr($0, 2) }' ||
+        true)
+}
+read_cwds
 
 # Prints why a worktree stays in use: "<command> (pid <pid>) works in it" for a process working in
 # it or a folder inside it, or that it could not be checked; nothing when no process uses it. Tidy's
@@ -331,8 +338,21 @@ if [ -n "$candidates" ] && ! AGENT_LINES=$(lines_on_main <<< "$candidates"); the
     AGENT_LINES=
 fi
 
-# A worktree folder deleted by hand stays listed until `git worktree prune`, which leaves a
-# locked one alone, and every git command in it fails. Prune first, so its simulator goes below.
+# A worktree folder deleted by hand stays listed until `git worktree prune`, and every git
+# command in it fails. Prune first, so its simulator goes below. Prune leaves a locked one alone,
+# so one left detached at a commit no branch or tag holds is locked first, naming the commit,
+# which pruning would leave to git's garbage collection.
+while IFS=$'\t' read -r gone_path head; do
+    [ ! -d "$gone_path" ] || continue
+    [ -z "$(git for-each-ref --contains "$head" refs/heads refs/tags refs/remotes 2> /dev/null)" ] ||
+        continue
+    echo "tidy: kept $gone_path: its folder is gone, and it was detached at $head, which no branch holds"
+    [ "$DRY_RUN" -eq 1 ] || git worktree lock --reason "folder gone; detached at $head" "$gone_path"
+done < <(git worktree list --porcelain | awk '
+    function emit() { if (path != "" && detached && !locked) print path "\t" head; path = "" }
+    /^worktree / { emit(); path = substr($0, 10); detached = 0; locked = 0 }
+    /^HEAD / { head = substr($0, 6) } /^detached/ { detached = 1 } /^locked/ { locked = 1 }
+    END { emit() }')
 gone=$(git worktree prune --dry-run --verbose 2>&1)
 if [ -n "$gone" ]; then
     echo "tidy: prune worktrees whose folder is gone:" $(sed 's/^Removing worktrees\/\([^:]*\):.*/\1/' <<< "$gone")
@@ -549,34 +569,51 @@ else
     run xcrun simctl delete unavailable
 fi
 
-# An agent's worktree kept above, unlocked and idle a day, holds its build output for good: the
-# 32 of them on 2026-12-22 held 57 GB in .build/ alone. Its .build/ is gitignored and every
-# script makes it again, so it goes, and the worktree and its commits stay. Only an agent's,
-# `agent-<id>`, never a session's or the main checkout's, and kept while a process works in it
-# or names it, while anything in .build/ changed in the last day (a build writes there without
-# touching git), or while a .slices/ file in any checkout names it, as evidence for a card may.
-# Last, since the session hook stops tidy after two minutes and a .build/ can take a while.
-slices=()
-while read -r path; do
-    [ -d "$path/.slices" ] && slices+=("$path/.slices")
-done < <(git worktree list --porcelain | awk '/^worktree /{print substr($0,10)}')
-PROCESSES=
+# An agent's worktree kept above, unlocked and idle a day, keeps its build output for good: the
+# 32 of them on 2026-12-22 held 57 GB in .build/. Its build folders go, and the worktree, its
+# commits, and the rest of .build/ (screenshots, recordings, evidence) stay. A build folder is
+# one Xcode's derived data or SwiftPM's build makes, by its contents, whatever an agent named it.
+# Only an agent's, `agent-<id>`, never a session's or the main checkout's, and kept while a
+# process works in it or names it in its command line, or while anything in .build/ changed in
+# the last day (a build writes there without touching git). Each is renamed before it is deleted,
+# since the session hook stops tidy after two minutes; a renamed one left over goes next time.
+# Last, for the same reason.
 while IFS=$'\t' read -r lock path; do
     [[ "${path##*/}" == agent-* ]] && [ -d "$path/.build" ] && [ "$lock" = open ] || continue
     printf '%s\n' "${removed[@]+"${removed[@]}"}" | grep -qxF "$path" && continue
-    idle=$(idle_seconds "$path" 2> /dev/null) && [ "$idle" -gt "$FRESH_SECONDS" ] || continue
-    [ -z "$(find "$path/.build" -maxdepth 3 -newermt "-$FRESH_SECONDS seconds" -print -quit)" ] || continue
+    idle=$(idle_seconds "$path") && [ "$idle" -gt "$FRESH_SECONDS" ] || continue
+    [ -z "$(find "$path/.build" -maxdepth 3 -name '.freeing-*' -prune -o \
+        -newermt "-$FRESH_SECONDS seconds" -print -quit)" ] || continue
+    folders=()
+    for folder in "$path"/.build/*/ "$path"/.build/.freeing-*/; do
+        folder=${folder%/}
+        [ -d "$folder" ] || continue
+        if [[ "${folder##*/}" == .freeing-* ]] || { [ -d "$folder/Build" ] && [ -d "$folder/Logs" ]; } ||
+            [ -f "$folder/workspace-state.json" ]; then
+            folders+=("$folder")
+        fi
+    done
+    [ "${#folders[@]}" -gt 0 ] || continue
+    # Read now, not at the start: a lead may resume an agent while tidy frees another.
+    read_cwds
     use=$(in_use_by "$path")
-    [ -n "$PROCESSES" ] || PROCESSES=$(ps -axww -o command=)
-    [ -n "$use" ] || ! grep -qF "$path/" <<< "$PROCESSES" || use="a running command names it"
-    [ -n "$use" ] || [ "${#slices[@]}" -eq 0 ] || ! grep -rqF "$path/.build" "${slices[@]}" ||
-        use="a .slices/ file names its .build/"
+    # Into a variable first: grep -q stops reading early, and under pipefail ps's broken pipe
+    # would read as no match.
+    commands=$(ps -axww -o command=)
+    [ -n "$use" ] || ! grep -qF "$path/" <<< "$commands" || use="a running command names it"
+    [ ! -e "$(git -C "$path" rev-parse --absolute-git-dir)/locked" ] || use="it is locked"
     if [ -n "$use" ]; then
         echo "tidy: kept $path/.build: $use"
         continue
     fi
-    echo "tidy: free $path/.build, idle $((idle / 86400))d"
-    [ "$DRY_RUN" -eq 1 ] || rm -rf "$path/.build"
+    for folder in "${folders[@]}"; do
+        echo "tidy: delete $folder, idle $((idle / 86400))d"
+        [ "$DRY_RUN" -eq 0 ] || continue
+        freeing=$folder
+        [[ "${folder##*/}" == .freeing-* ]] || freeing="$path/.build/.freeing-${folder##*/}"
+        { [ "$freeing" = "$folder" ] || mv "$folder" "$freeing"; } && rm -rf "$freeing" ||
+            echo "tidy: could not delete $folder" >&2
+    done
 done < <(git worktree list --porcelain | awk '
     function emit() { if (path != "") print lock "\t" path; path = "" }
     /^worktree / { emit(); path = substr($0, 10); lock = "open" }
