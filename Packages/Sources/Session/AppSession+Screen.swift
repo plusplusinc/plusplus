@@ -31,7 +31,7 @@ extension AppSession {
     /// While a workout is in progress, and through a trip's lead, as a finish's before Log
     /// (`isHeldStill`), the drawer stays shut: neither ++ nor a swipe opens it, only the trip.
     public var isDrawerLocked: Bool {
-        workoutSession != nil || isHeldStill
+        isInProgress || isHeldStill
     }
 
     /// Through a trip's lead, as a finish's "++" and the rest after it, the screen holds still:

@@ -64,10 +64,11 @@ struct WorkoutLauncher: View {
             } content: {
                 switch session.screen {
                 case .workout:
-                    // A switch to another workout gives a fresh screen: scroll, sheets,
-                    // and title.
-                    WorkoutScreen(session: session, namer: namer, finishBeats: $finishBeats)
-                        .id(session.opened.id)
+                    OpenWorkoutScreen(
+                        session: session,
+                        namer: namer,
+                        finishBeats: $finishBeats,
+                    )
                 case .workouts, .pushedWorkout:
                     WorkoutsScreen(session: session, namer: namer, finishBeats: $finishBeats)
                 case .week, .weekWorkout:
@@ -79,7 +80,7 @@ struct WorkoutLauncher: View {
             // A finish's hold before its trip to Log is still: no touch reaches the screen, its
             // bar, or the drawer until the trip opens the drawer.
             .windowTouchesOff(session.isHeldStill)
-            .keepsScreenOn(session.workoutSession != nil)
+            .keepsScreenOn(session.isInProgress)
             // A binding, so a finish redraws only the haptics, not this whole view.
             .finishHaptics($finishBeats)
             // A way through the drawer that the app leaves mid-way lands where it was going,
