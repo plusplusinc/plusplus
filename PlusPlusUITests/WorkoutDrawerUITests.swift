@@ -184,7 +184,8 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
 
     /// With Barbell and Bench on, Create workout is one button naming them, and pushes a new
     /// workout whose Add exercise rises by itself on both once the push has settled, which only
-    /// UIKit reports; back on Workouts, they are still on. What New carries is `AppSessionAddExerciseTests`'.
+    /// UIKit reports; back on Workouts, they are still on. What New carries is
+    /// `AppSessionAddExerciseTests`'.
     @MainActor
     private func createWorkoutRaisesAddExercise(in app: XCUIApplication) {
         let kit = "Barbell, Bench"
