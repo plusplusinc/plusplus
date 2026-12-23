@@ -7,8 +7,8 @@
 #   scripts/run.sh --stress-started [name]  # the same workout started, on its first exercise
 #   PLUSPLUS_SIMULATOR="iPhone 17 Pro" scripts/run.sh
 #
-# In a worktree the boot waits while too many worktree simulators are booted (see boot_simulator
-# in scripts/common.sh), and the simulator stays booted until `scripts/sim.sh shutdown`.
+# It borrows a shared simulator, waiting while all are in use, and holds it until
+# `scripts/sim.sh shutdown` (see scripts/shared-simulators.py).
 # The screenshot path is printed last so an agent can Read it. Once the app is up,
 # scripts/sim.sh drives it (appearance, Dynamic Type, more screenshots, log) without rebuilding.
 # The stress workout leaves the simulator's text size at XXL; `scripts/sim.sh reset` puts it back.
@@ -69,9 +69,9 @@ boot_simulator
 if [ -n "$TEXT_SIZE" ]; then
     "$ROOT/scripts/sim.sh" content-size "$TEXT_SIZE"
 fi
-xcrun simctl install "$SIMULATOR_NAME" "$APP"
-xcrun simctl terminate "$SIMULATOR_NAME" "$BUNDLE_ID" 2> /dev/null || true
-xcrun simctl launch "$SIMULATOR_NAME" "$BUNDLE_ID" ${ARGS[@]+"${ARGS[@]}"} > /dev/null
+xcrun simctl install "$SIMULATOR_UDID" "$APP"
+xcrun simctl terminate "$SIMULATOR_UDID" "$BUNDLE_ID" 2> /dev/null || true
+xcrun simctl launch "$SIMULATOR_UDID" "$BUNDLE_ID" ${ARGS[@]+"${ARGS[@]}"} > /dev/null
 
 # Give the first frame a moment to settle before capturing.
 sleep 2
