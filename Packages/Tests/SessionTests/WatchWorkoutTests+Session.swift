@@ -307,7 +307,7 @@ extension WatchWorkoutTests {
         #expect(watch.live == nil)
     }
 
-    @Test("Relaunched mid-workout, the Watch picks it up: held taps sent, the clock set")
+    @Test("Relaunched mid-workout, the Watch picks it up: taps sent, clock set, heart rate read")
     func recoverWorkout() async throws {
         let (live, at) = WatchFixture.set.live
         let id = live.workoutSession.id
@@ -325,5 +325,9 @@ extension WatchWorkoutTests {
         #expect(wire.ends.withLock { $0 } == 0)
         #expect(watch.live?.workoutSession.sets.count == 1)
         #expect(watch.wake != nil)
+        let reading = HeartRate(beatsPerMinute: 124, at: at)
+        wire.beat(reading)
+        #expect(await eventually { watch.heartRate == reading })
+        #expect(watch.live?.workoutSession.isInProgress == true)
     }
 }

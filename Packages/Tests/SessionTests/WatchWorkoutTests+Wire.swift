@@ -70,6 +70,11 @@ extension WatchWorkoutTests {
             try phone.yield(.received(LinkMessage(session: session, body: body).encoded()))
         }
 
+        /// The workout session reads a heart rate.
+        func beat(_ reading: HeartRate) {
+            phone.yield(.heartRate(reading))
+        }
+
         /// The phone's first state of `live`, with its plan; its workout session's id.
         @discardableResult
         func phoneSendsState(of live: LiveWorkout) throws -> UUID {

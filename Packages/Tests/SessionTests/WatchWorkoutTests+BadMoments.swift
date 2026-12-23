@@ -70,6 +70,46 @@ extension WatchWorkoutTests {
         #expect(watch.live?.workoutSession.sets.isEmpty == !recovers)
     }
 
+    @Test(
+        "Asked for its workout session twice, the Watch goes on with it whichever ask finds it",
+        arguments: [[true, false], [false, true]],
+    )
+    func recoveredByEitherAsk(answers: [Bool]) async throws {
+        let (live, at) = WatchFixture.set.live
+        var linked = LinkedWorkout()
+        let state = LinkState(rev: 1, watchSeq: 0, plan: live.workout, session: live.workoutSession)
+        linked.take(state, for: live.workoutSession.id)
+        let asks = Mutex(answers)
+        let slow = StepClock()
+        let (events, _) = AsyncStream.makeStream(of: MirrorEvent.self)
+        let mirror = WorkoutMirror(
+            events: events,
+            recover: {
+                let found = asks.withLock { $0.removeFirst() }
+                // Taking a session back mirrors it, which takes a while; finding none doesn't.
+                if found { try? await slow.sleep(for: .seconds(1)) }
+                return found
+            },
+            send: { _ in },
+        )
+        let watch = try WatchWorkout(
+            mirror: mirror,
+            saved: JSONEncoder().encode(linked),
+            write: { _ in },
+            haptic: { _ in },
+            now: { at },
+        )
+        let launch = Task { await watch.recover() }
+        let system = Task { await watch.recover() }
+        await slow.sleeper()
+        slow.advance(by: .seconds(1))
+        await launch.value
+        await system.value
+        #expect(asks.withLock { $0.isEmpty })
+        #expect(watch.stopped == nil)
+        #expect(watch.hasSession)
+    }
+
     @Test("A Start that holds its session while the recovery finds none isn't called stopped")
     func startHoldsSessionAsRecoveryFindsNone() async throws {
         let wire = Wire(recovers: false, late: (recover: 2, begin: 1))
