@@ -27,9 +27,7 @@ public actor Store {
         switch mode {
         case .local:
             Logger.storage.info("Opening store in local mode")
-            return try Store(modelContainer: StoreRenameBackup.open(
-                at: WorkoutStoreContainer.localURL(schema: schema),
-            ))
+            return try open(at: WorkoutStoreContainer.localURL(schema: schema))
         case .inMemory:
             return try Store(modelContainer: WorkoutStoreContainer.make(
                 mode: mode,
@@ -38,6 +36,20 @@ public actor Store {
             ))
         }
     }
+
+    /// The store in the file at `url`, as `open(.local)` opens it.
+    static func open(at url: URL) throws -> Store {
+        do {
+            return try Store(modelContainer: StoreRenameBackup.open(at: url))
+        } catch let error as SwiftDataError where error == .unknownDataStoreSchema {
+            throw SavedByNewerVersion()
+        }
+    }
+
+    /// The store on disk was saved by a newer version of the app, in a shape this one doesn't
+    /// know (`SwiftDataError.unknownDataStoreSchema`). It was left as it was: that version opens
+    /// it whole.
+    public struct SavedByNewerVersion: Error { }
 
     /// What the app opens with (`Launch`). A workout session in progress opens with its workout,
     /// or, if that is gone, an empty one under its id and name; with more than one, as sync could
