@@ -6,7 +6,8 @@ import WorkoutStore
 /// equipment and its note (`NoteCard`). A tap on the note opens it for writing in its own sheet
 /// over this one (`NoteSheet`), whose checkmark saves it, trimmed, and whose × throws the
 /// changes away.
-/// A row's stepper opens one at a time. Changes apply as they're made. The More menu
+/// A row's stepper opens one at a time. Changes apply as they're made, a ruler's drag at the
+/// lift and as it comes to rest, not on every tick. The More menu
 /// holds Customize…, which pushes the exercise's Customize form inside the sheet (its back
 /// chevron returns to the sheet, the change showing), and Remove. Each opening starts afresh,
 /// on the row's values, even one asked for as the last sheet goes down; after Create, the new
@@ -24,8 +25,8 @@ struct ExerciseSheet<Customize: View>: View {
     /// The exercise's Customize form, pushed inside the sheet.
     @ViewBuilder let customize: () -> Customize
     let onDelete: () -> Void
-    /// Told as a ruler starts moving, as the finger lifts, and as it comes to rest, so its drag
-    /// saves on a beat rather than each tick.
+    /// Told as a ruler starts moving, as the finger lifts, and as it comes to rest, once the
+    /// value is written, so the lift saves at once.
     let onRulerMotion: (RulerMotion) -> Void
     /// Whether it opens with Customize already pushed, as after Create.
     var opensCustomizing = false
@@ -34,6 +35,11 @@ struct ExerciseSheet<Customize: View>: View {
     /// Whether it opens with the note being written over it, as a tap on the note does.
     var opensEditingNote = false
 
+    /// The row, and a superset's rest, as a ruler's drag has them, until it rests: written on
+    /// every tick, a value redrew the whole workout screen behind the sheet, and the list the
+    /// workout was opened from, and the ruler dropped frames.
+    @State var hold = RulerHold<WorkoutExercise>()
+    @State var roundRestHold = RulerHold<Int>()
     @State private var isCustomizing = false
     /// The note as last saved, shown in place of the stored one until the sheet goes, so the
     /// words never flash back while the save lands.
@@ -110,6 +116,22 @@ struct ExerciseSheet<Customize: View>: View {
         // Customize pushes, and the sheet rose only with the keyboard and fell back with it.
         .environment(\.expandSheet) { detent = .large }
         .onAppear(perform: pushCustomizeIfOpening)
+        // Swiped down while a ruler coasts: what it showed last is written.
+        .onDisappear {
+            if hold.isMoving {
+                rulerMoved(.resting)
+            }
+        }
+        // Left mid-drag: what the ruler shows is written and saved, as at a lift, whether
+        // `WorkoutLauncher`'s save of what is held runs before this or after: the lift saves too.
+        .onReceive(
+            NotificationCenter.default
+                .publisher(for: UIApplication.willResignActiveNotification),
+        ) { _ in
+            if hold.isMoving {
+                rulerMoved(.coasting)
+            }
+        }
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { sheetHeight = $0 }
         .sheet(isPresented: Binding { isWritingNote } set: { isWritingNote = $0 }) {
             NoteSheet(note: note, onSave: save)
@@ -150,7 +172,7 @@ struct ExerciseSheet<Customize: View>: View {
         switch part {
         case let .plan(plan):
             PlanValueRow(
-                item: $item,
+                item: held,
                 part: plan,
                 // Rounds read as the bare count under their label, "Rounds, 3", not "3 sets".
                 label: isRounds(part) ? "Rounds" : nil,
@@ -160,7 +182,7 @@ struct ExerciseSheet<Customize: View>: View {
                 spokenValue: isRounds(part) ? item.value(of: plan, locale: locale) : nil,
                 isOpen: open == part,
                 onToggle: onToggle,
-                onRulerMotion: onRulerMotion,
+                onRulerMotion: rulerMoved,
                 accessory: auto.map(autoSwitch),
                 footer: auto.map { restFooter(isAuto: $0.wrappedValue, of: part) },
             )
@@ -170,9 +192,9 @@ struct ExerciseSheet<Customize: View>: View {
                 label: "Rest",
                 note: note(on: part),
                 // While its ruler shows, both its units, as `PlanValueRow` says.
-                value: rounds.map { rounds in
+                value: rounds.map { _ in
                     RowValue(WorkoutExercise.restParts(
-                        Int(rounds.seconds()),
+                        Int(number(of: part)),
                         dialed: isOpen,
                         locale: locale,
                     ))
@@ -185,36 +207,24 @@ struct ExerciseSheet<Customize: View>: View {
                 canDecrease: rounds?.canStep(.down) ?? false,
                 canIncrease: rounds?.canStep(.up) ?? false,
                 onToggle: onToggle,
-                onStep: { rounds?.step(StepDirection($0)) },
+                onStep: stepRoundRest,
                 ruler: rounds.map { rounds in
                     ValueRuler.time(
-                        Int(rounds.seconds()),
+                        Int(number(of: part)),
                         range: WorkoutExercise.restRange,
                         locale: locale,
-                        set: rounds.set,
+                        set: { seconds in
+                            let stored = Int(rounds.seconds())
+                            if let seconds = roundRestHold.change(seconds, stored: stored) {
+                                rounds.set(seconds)
+                            }
+                        },
                     )
-                    .onMotionChange(onRulerMotion)
+                    .onMotionChange(rulerMoved)
                 },
                 accessory: auto.map(autoSwitch),
                 footer: auto.map { restFooter(isAuto: $0.wrappedValue, of: part) },
             )
-        }
-    }
-
-    private func number(of part: SheetPart) -> Double {
-        switch part {
-        case let .plan(plan): item.amount(of: plan)
-        case .restAfterRound: rounds?.seconds() ?? 0
-        }
-    }
-
-    /// Whether a rest part is automatic, as a switch; nil for a part that isn't a rest. The
-    /// switch animates the value and its tag as it goes.
-    private func isAuto(_ part: SheetPart) -> Binding<Bool>? {
-        switch part {
-        case .plan(.rest): $item.isRestAuto.animation(.quickChange)
-        case .restAfterRound: rounds?.isAuto.animation(.quickChange)
-        case .plan: nil
         }
     }
 
