@@ -184,14 +184,16 @@ public final class PhoneLink {
         }
     }
 
-    /// The log has been read, or its read failed: each workout session the Watch asked about
-    /// meanwhile gets its end, as `receive(_:)` would have answered with the log in.
+    /// A read of the log has settled: once one has read it, each workout session the Watch asked
+    /// about meanwhile gets its end, as `receive(_:)` would have answered with the log in, sent
+    /// as a workout's end is, since the Watch asked once and asks no more. After a failed read
+    /// they wait for one that reads: a finish told as a discard would take the finished page.
     private func answerAfterLog() {
-        guard session?.awaitsLog != true else { return }
+        guard session?.log != nil else { return }
         let asked = awaitingLog
         awaitingLog = []
         for id in asked where id != running?.id {
-            send(.ended(end(of: id)), session: id)
+            sendEnd(end(of: id), for: id)
         }
     }
 
