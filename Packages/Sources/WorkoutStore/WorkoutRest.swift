@@ -38,7 +38,7 @@ extension Workout {
         guard let next, let row = exercises.first(where: { $0.id == set.row }) else { return 0 }
         if let round = restAfterRound(of: set.row) {
             guard next.row != set.row else {
-                return next.round != set.round ? restBetweenRounds(after: set) ?? 0 : 0
+                return next.round == set.round ? 0 : restBetweenRounds(after: set) ?? 0
             }
             let sameSuperset = exercises.first { $0.id == next.row }?.supersetID == row.supersetID
             return sameSuperset && next.round == set.round ? 0 : round
