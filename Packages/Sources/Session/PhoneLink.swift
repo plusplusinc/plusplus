@@ -130,16 +130,21 @@ public final class PhoneLink {
     }
 
     /// Hello once a second until the Watch answers or the workout ends: a send in the instant of
-    /// the hand-over is lost (the link test, 2026-11-27).
+    /// the hand-over is lost (the link test, 2026-11-27). With none running, the end for no
+    /// workout (`LinkMessage.noWorkout`) instead, three times as an end goes: a Watch left in a
+    /// workout answers it by naming that one, and one with none drops it.
     private func sayHello() {
         hello?.cancel()
         hello = Task { [weak self] in
+            var noWorkoutSent = 0
             for _ in 0 ..< 30 {
-                guard let self, !self.isAnswered, !Task.isCancelled else { return }
+                guard let self, !self.isAnswered, !Task.isCancelled, noWorkoutSent < 3
+                else { return }
                 if let id = running?.id {
                     send(.hello, session: id)
                 } else {
-                    send(.ended(LinkEnd(nil, at: now())), session: UUID())
+                    send(.ended(LinkEnd(nil, at: now())), session: LinkMessage.noWorkout)
+                    noWorkoutSent += 1
                 }
                 try? await Task.sleep(for: .seconds(1))
             }
