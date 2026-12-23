@@ -8,7 +8,7 @@ import Testing
 @Suite("Add exercise's openings and kept filter")
 struct AppSessionAddExerciseTests {
     private let store: Store
-    private let saved = Workout(name: "Lower")
+    let saved = Workout(name: "Lower")
     private let legs = ExerciseFilter(muscleGroups: [.legs])
 
     init() async throws {
@@ -22,7 +22,7 @@ struct AppSessionAddExerciseTests {
 
     /// A session on a workout of one bench press row, with Legs chosen in Add exercise and the
     /// sheet closed by a pick.
-    private func sessionKeepingLegs() throws -> AppSession {
+    func sessionKeepingLegs() throws -> AppSession {
         let exercise = try #require(Exercise.builtIn(id: "barbell-bench-press"))
         let row = WorkoutExercise(exercise: exercise, weightUnit: .pounds)
         let session = AppSession(
