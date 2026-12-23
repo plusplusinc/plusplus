@@ -76,7 +76,9 @@ extension WorkoutExercise {
     }
 
     private var autoRest: Int {
-        rounds.map { exercise.defaultRest(for: plannedNumbers(round: $0).target) }.max() ?? 0
+        guard isVariable(.target) else { return exercise.defaultRest(for: plan.target) }
+        return rounds.lazy.map { exercise.defaultRest(for: plannedNumbers(round: $0).target) }
+            .max() ?? 0
     }
 
     /// Whether the rest is automatic, following the reps or time. Turning it on keeps the rest

@@ -19,9 +19,13 @@ extension WorkoutExercise {
     }
 
     /// A part's value under its label, saying what it is for as the row does: "3", "10 per
-    /// side", "2m 30s", "20 lb/side".
+    /// side", "2m 30s", "20 lb/side"; where its sets differ, "12, 10, 8" (`variedText`).
     public func value(of part: PlanPart, locale: Locale = .current) -> String {
-        switch part {
+        if isVariable(part) {
+            return variedText(of: part, locale: locale).map { qualified($0, part) }
+                ?? at(round: 1).value(of: part, locale: locale)
+        }
+        return switch part {
         case .sets:
             plan.sets.localized(locale)
         case .target:
@@ -62,18 +66,9 @@ extension WorkoutExercise {
         case .sets:
             counted(plan.sets, "set", "sets", locale: locale)
         case .target:
-            qualified(
-                spokenVariedText(of: .target, locale: locale)
-                    ?? plannedNumbers(round: 1).target.spokenText(locale: locale),
-                .target,
-            )
+            qualified(spokenText(of: .target, locale: locale), .target)
         case .weight:
-            qualified(
-                spokenVariedText(of: .weight, locale: locale)
-                    ?? plannedNumbers(round: 1).weight?.spokenText(locale: locale) ?? "",
-                .weight,
-                spoken: true,
-            )
+            qualified(spokenText(of: .weight, locale: locale), .weight, spoken: true)
         case .rest:
             Self.spokenRest(rest, locale: locale)
         }

@@ -80,12 +80,9 @@ struct SetsDifferTests {
 
     @Test("The Watch and the Lock Screen come up at the set's numbers")
     func watchAndLockScreen() throws {
-        let workout = try Workout(exercises: [WorkoutExercise.builtIn("Goblet squat") {
-            $0.repsBySet = SetValues(isVariable: true, values: [12, 10, 8])
-            $0.weightBySet = SetValues(isVariable: true, values: [30, 35, 40])
-            $0.rest = .byHand(seconds: 30)
-        }])
-        let (live, now) = WatchFixture.run(workout, sets: 1, then: 40)
+        var row = try SetValuesTests.varied()
+        row.plan.rest = .byHand(seconds: 30)
+        let (live, now) = WatchFixture.run(Workout(exercises: [row]), sets: 1, then: 40)
         let face = try #require(live.watchFace(at: now, locale: Self.locale))
         #expect(face.middle == .figures([
             PlanFigure(number: "10", unit: "reps"),

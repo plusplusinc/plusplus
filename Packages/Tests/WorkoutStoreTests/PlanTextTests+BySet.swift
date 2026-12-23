@@ -26,7 +26,7 @@ extension PlanTextTests {
             row.detailParts(locale: english).joined(separator: " · "),
             row.spokenDetail(locale: english),
             row.compactPlan(locale: english),
-        ].map { $0.replacing("\u{00A0}", with: " ").replacing("\u{2060}", with: "") }
+        ].map(WatchFaceTests.plain)
     }
 
     @Test("Each set's number, listed; the Watch, their range")

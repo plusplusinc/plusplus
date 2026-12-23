@@ -342,7 +342,7 @@ extension LiveWorkout {
         return WorkoutActivityState(
             line: item?.exercise.name ?? "",
             figures: item.map {
-                activityFigures(of: $0.at(numbers(of: set)), side: set.side, locale: locale)
+                activityFigures(of: $0.at(set, in: self), side: set.side, locale: locale)
             } ?? [],
             bars: bars(of: set.row, upTo: set),
             place: total > 1 ? .init(

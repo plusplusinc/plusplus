@@ -16,11 +16,11 @@ public struct WirePlan: Codable, Equatable, Sendable {
         var sets: Int
         var target: WireTarget
         var weight: WireWeight?
-        /// Each set's own reps or time, the first set's first, where they are Variable; nil where
-        /// every set takes `target`.
-        var setTargets: [WireTarget]?
-        /// Each set's own weight, likewise.
-        var setWeights: [WireWeight]?
+        /// Each set's own reps or seconds, as `target` is, the first set's first, where they are
+        /// Variable; nil where every set takes `target`.
+        var setTargets: [Int]?
+        /// Each set's own weight, in `weight`'s unit, likewise.
+        var setWeights: [Double]?
         var rest: Int
         var supersetID: UUID?
         var roundRest: Int?
@@ -34,17 +34,15 @@ public struct WirePlan: Codable, Equatable, Sendable {
                 rest: .byHand(seconds: rest),
             )
             if let setTargets {
-                if target.target.isTime {
-                    plan.secondsBySet = .init(
-                        isVariable: true,
-                        values: setTargets.compactMap(\.seconds),
-                    )
+                let bySet = SetValues(isVariable: true, values: setTargets)
+                if plan.target.isTime {
+                    plan.secondsBySet = bySet
                 } else {
-                    plan.repsBySet = .init(isVariable: true, values: setTargets.compactMap(\.reps))
+                    plan.repsBySet = bySet
                 }
             }
             if let setWeights {
-                plan.weightBySet = .init(isVariable: true, values: setWeights.map(\.amount))
+                plan.weightBySet = SetValues(isVariable: true, values: setWeights)
             }
             return plan
         }
@@ -58,8 +56,7 @@ public struct WirePlan: Codable, Equatable, Sendable {
         id = workout.id
         name = workout.name
         rows = workout.exercises.map { row in
-            let planned = row.rounds.map { row.plannedNumbers(round: $0) }
-            return Row(
+            Row(
                 id: row.id,
                 exerciseID: row.exercise.id,
                 name: row.exercise.name,
@@ -69,9 +66,8 @@ public struct WirePlan: Codable, Equatable, Sendable {
                 target: WireTarget(row.plan.target),
                 weight: row.plan.weight.map(WireWeight.init),
                 setTargets: row.isVariable(.target)
-                    ? planned.map { WireTarget($0.target) } : nil,
-                setWeights: row.isVariable(.weight)
-                    ? planned.compactMap { $0.weight.map(WireWeight.init) } : nil,
+                    ? row.amounts(of: .target).map { Int($0) } : nil,
+                setWeights: row.isVariable(.weight) ? row.amounts(of: .weight) : nil,
                 rest: row.rest,
                 supersetID: row.supersetID,
                 roundRest: workout.restAfterRound(of: row.id),

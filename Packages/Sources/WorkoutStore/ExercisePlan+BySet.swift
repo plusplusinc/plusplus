@@ -76,10 +76,15 @@ extension WorkoutExercise {
         at(plannedNumbers(round: round))
     }
 
+    /// The row Constant at `set`'s numbers in `live` (`LiveWorkout.numbers(of:)`), or as the set
+    /// is planned with no workout under way.
+    public func at(_ set: PlannedSet, in live: LiveWorkout?) -> Self {
+        at(live?.numbers(of: set) ?? plannedNumbers(round: set.round))
+    }
+
     /// The row Constant at `numbers`, its reps or time and its weight where it holds one: a
-    /// set's own numbers read as the row's plan reads. The row as it is with none.
-    public func at(_ numbers: SetNumbers?) -> Self {
-        guard let numbers else { return self }
+    /// set's own numbers read as the row's plan reads.
+    public func at(_ numbers: SetNumbers) -> Self {
         var row = self
         row.plan.target = numbers.target
         if let weight = numbers.weight, row.plan.weight != nil {
@@ -147,14 +152,12 @@ extension WorkoutExercise {
         case let (.target, .time(constant), .time(seconds)):
             plan.secondsBySet.set(seconds, round: round, constant: constant, sets: sets)
         case (.weight, _, _):
-            if let constant = plan.weight, let weight = changed.plan.weight {
-                plan.weightBySet.set(
-                    weight.amount,
-                    round: round,
-                    constant: constant.amount,
-                    sets: sets,
-                )
-            }
+            plan.weightBySet.set(
+                changed.amount(of: .weight),
+                round: round,
+                constant: amount(of: .weight),
+                sets: sets,
+            )
         default: break
         }
     }

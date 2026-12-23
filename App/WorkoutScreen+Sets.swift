@@ -27,9 +27,7 @@ extension WorkoutScreen {
         // Read once: each read builds the workout as drawn.
         let shown = shown
         let inSuperset = workout.isInSuperset(item.id)
-        let atSet = item.at(
-            shown?.numbers(of: set) ?? item.plannedNumbers(round: set.round),
-        )
+        let atSet = item.at(set, in: shown)
         var focus = atSet.focus(on: set, inSuperset: inSuperset, locale: locale)
         // Each figure opens the part its sheet steps, in the same order; a timed set's number is
         // its count, nothing to tap.
@@ -143,10 +141,7 @@ extension WorkoutScreen {
             )
             SetSheet(
                 item: Binding {
-                    item.at(
-                        live?.numbers(of: opening.set)
-                            ?? item.plannedNumbers(round: opening.set.round),
-                    )
+                    item.at(opening.set, in: live)
                 } set: { changed in
                     session.change(
                         opening.set,

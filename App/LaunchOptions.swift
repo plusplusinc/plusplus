@@ -131,9 +131,9 @@ struct SeededWorkout {
         var row = row
         for part in [PlanPart.target, .weight] {
             row.setVariable(true, part)
+            let isReps = part == .target && !row.plan.target.isTime
             for round in row.rounds {
-                let fallsBy = part == .target && row.plan.repsBySet.isVariable ? 2 : -1
-                let steps = (2 - round) * fallsBy
+                let steps = isReps ? (2 - round) * 2 : round - 2
                 for _ in 0 ..< abs(steps) {
                     row.step(part, round: round, by: steps > 0 ? .up : .down)
                 }
