@@ -49,7 +49,7 @@ public struct WorkoutActivityState: Codable, Hashable, Sendable {
 
     /// Where the set stands in its exercise, "Set 2 of 3", or "Round 2 of 3" in a superset.
     public struct Place: Codable, Hashable, Sendable {
-        /// "Set", or "Round" in a superset.
+        /// "Set", or "Round" in a superset of more than one.
         public var word: String
         public var number: Int
         public var total: Int
@@ -346,7 +346,7 @@ extension LiveWorkout {
             } ?? [],
             bars: bars(of: set.row, upTo: set),
             place: total > 1 ? .init(
-                word: WorkoutExercise.progressWord(inSuperset: workout.isInSuperset(set.row)),
+                word: WorkoutExercise.progressWord(inRounds: workout.goesInRounds(set.row)),
                 number: set.round,
                 total: total,
             ) : nil,

@@ -45,4 +45,19 @@ struct SupersetDoneOnceTests {
         #expect(workout.doneOnce == [workout.exercises[2].id])
         #expect(workout.supersetText(of: workout.exercises[0].id) == "In a superset with Plank")
     }
+
+    @Test(
+        "A place in a superset reads as a set with one round, as a round with more",
+        arguments: [(1, "Set 1 of 1"), (2, "Round 1 of 2")],
+    )
+    func place(sets: Int, reads: String) throws {
+        let workout = try workout([sets, sets, 1])
+        #expect(workout.goesInRounds(workout.exercises[0].id) == (sets > 1))
+        #expect(!workout.goesInRounds(workout.exercises[2].id))
+        let locale = Locale(identifier: "en_US")
+        let (live, now) = WatchFixture.run(workout, sets: 0, then: 10)
+        let face = try #require(live.watchFace(at: now, locale: locale))
+        #expect(face.spokenCaption.replacingOccurrences(of: "\u{00A0}", with: " ") == reads)
+        #expect(live.watchList(locale: locale).first?.detail == reads)
+    }
 }

@@ -26,9 +26,9 @@ extension WorkoutScreen {
     func setFocus(of item: WorkoutExercise, on set: PlannedSet, resting: Bool) -> RowFocus {
         // Read once: each read builds the workout as drawn.
         let shown = shown
-        let inSuperset = workout.isInSuperset(item.id)
+        let inRounds = workout.goesInRounds(item.id)
         let atSet = item.at(set, in: shown)
-        var focus = atSet.focus(on: set, inSuperset: inSuperset, locale: locale)
+        var focus = atSet.focus(on: set, inRounds: inRounds, locale: locale)
         // Each figure opens the part its sheet steps, in the same order; a timed set's number is
         // its count, nothing to tap.
         if case .reps = item.plan.target, let parts = shown?.sheetParts(of: set) {
@@ -48,7 +48,7 @@ extension WorkoutScreen {
         focus.sets = setMarks(
             of: item,
             in: marks ? live : shown,
-            inSuperset: inSuperset,
+            inRounds: inRounds,
             resting: resting,
         )
         if marks {
@@ -62,10 +62,10 @@ extension WorkoutScreen {
     private func setMarks(
         of item: WorkoutExercise,
         in shown: LiveWorkout?,
-        inSuperset: Bool,
+        inRounds: Bool,
         resting: Bool,
     ) -> [SetMark] {
-        let word = WorkoutExercise.progressWord(inSuperset: inSuperset)
+        let word = WorkoutExercise.progressWord(inRounds: inRounds)
         return (shown?.line(of: item.id) ?? []).map { line in
             let label = line.numbers.lineLabel(locale: locale)
             let state: SetMark.State = switch line.state {
@@ -136,7 +136,7 @@ extension WorkoutScreen {
         if let item = workout.exercises.first(where: { $0.id == id }) {
             let place = item.place(
                 set: opening.set.round,
-                inSuperset: workout.isInSuperset(item.id),
+                inRounds: workout.goesInRounds(item.id),
                 locale: locale,
             )
             SetSheet(

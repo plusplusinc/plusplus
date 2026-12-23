@@ -276,7 +276,8 @@ struct ExerciseSheet<Customize: View>: View {
         case .plan(.rest): "After each set"
         case .plan(.target), .plan(.weight): nil
         case .restAfterRound:
-            "After each round" + (partners.map { ", shared with \($0)" } ?? "")
+            (rounds?.repeats == false ? "After the last exercise" : "After each round")
+                + (partners.map { ", shared with \($0)" } ?? "")
         }
     }
 

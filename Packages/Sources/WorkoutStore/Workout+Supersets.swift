@@ -42,6 +42,12 @@ extension Workout {
         exercises.first { $0.id == id }?.supersetID != nil
     }
 
+    /// Whether `id` is in a superset of more than one round, so its place reads as a round; in one
+    /// done once it reads as a lone exercise's, "Set 1 of 1", which doesn't suggest repeating.
+    public func goesInRounds(_ id: WorkoutExercise.ID) -> Bool {
+        isInSuperset(id) && !doneOnce.contains(id)
+    }
+
     /// The other rows in `id`'s superset, in order; none for a plain row.
     public func partners(of id: WorkoutExercise.ID) -> [WorkoutExercise] {
         guard let superset = exercises.first(where: { $0.id == id })?.supersetID else { return [] }
@@ -60,8 +66,8 @@ extension Workout {
     /// doesn't repeat, "Back to back with Plank"; nil for a plain row.
     public func supersetText(of id: WorkoutExercise.ID) -> String? {
         partnerNames(of: id).map { names in
-            doneOnce.contains(id)
-                ? "Back to back with \(names)" : "In a superset with \(names)"
+            goesInRounds(id)
+                ? "In a superset with \(names)" : "Back to back with \(names)"
         }
     }
 

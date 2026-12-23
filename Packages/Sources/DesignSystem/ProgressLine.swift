@@ -5,7 +5,7 @@ import SwiftUI
 /// "Set 2 of 3",
 /// and while resting after that set, "Set 2 of 3 done".
 public struct SetPlace: Equatable {
-    /// The word that names where it is: "Set", or "Round" in a superset.
+    /// The word that names where it is: "Set", or "Round" in a superset of more than one.
     public var word: String
     public var number: Int
     public var total: Int
