@@ -58,8 +58,8 @@ extension WorkoutScreen {
             try check(pressed)
             try await crossfade {
                 session.start(on: pressed)
-                // The bar's room goes for the crossfade: the room under the list holds it, and
-                // measured, the list stayed put (13 Starts, 2026-11-01).
+                // Start leaves the bar with its room kept, as it does with motion: given up here
+                // and taken back as the workout's key came up, it left the list up to 11 pt low.
                 phase.fadeIn()
             }
             return keyReturns { phase.run(in: landStartCount()) }

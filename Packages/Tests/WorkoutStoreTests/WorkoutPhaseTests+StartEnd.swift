@@ -113,10 +113,10 @@ extension WorkoutPhaseTests {
         }
     }
 
-    @Test("The key is gone, its room kept as Start lands, given up as Start fades in or End goes")
+    @Test("The key is gone, its room kept as Start lands or fades in, given up as End goes")
     func keyGone() {
         #expect(WorkoutPhase.starting(.landed).keyGone == .keepingRoom)
-        #expect(WorkoutPhase.starting(.fadingIn).keyGone == .givingUpRoom)
+        #expect(WorkoutPhase.starting(.fadingIn).keyGone == .keepingRoom)
         var phase = Self.ending(from: .running)
         #expect(phase.keyGone == nil, "The key leaves in a transaction of its own")
         _ = Self.applying([.keyLeaves], to: &phase)
