@@ -238,7 +238,9 @@ extension SituationWalkTests {
         }
 
         /// A row deleted (the current one, else the last), the current row's measure flipped, a
-        /// set added to the last row.
+        /// set added to the last row, with the rest after the last set logged raised to its
+        /// longest while a set is current, which would run that rest again, over or not. One
+        /// edit, not two: a fourth tripled the walk's time.
         func edits(of live: LiveWorkout) -> [Workout] {
             var edits: [Workout] = []
             let rows = live.workout.exercises
@@ -255,6 +257,22 @@ extension SituationWalkTests {
             }
             var added = live.workout
             added.exercises[added.exercises.count - 1].plan.sets += 1
+            // Past the last set, a set added rests as it should, without the rest raised. Nor is
+            // it raised over a count begun before the rest's end, which an edit lengthening a
+            // running rest leaves to run out under it (+15 s refuses that rest).
+            let rest = live.rest()
+            let countUnder = live.workoutSession.count.map { count in
+                rest.map { count.startClock < $0.leaveClock } ?? false
+            } ?? false
+            if live.currentSet != nil, !countUnder,
+               let rested = live.workoutSession.sets.last?.row,
+               let index = added.exercises.firstIndex(where: { $0.id == rested })
+            {
+                added.exercises[index].setRest(WorkoutExercise.restRange.upperBound)
+                if added.isInSuperset(rested) {
+                    added.setRestAfterRound(WorkoutExercise.restRange.upperBound, of: rested)
+                }
+            }
             edits.append(added)
             return edits
         }

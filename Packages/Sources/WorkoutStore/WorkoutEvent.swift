@@ -27,7 +27,9 @@ import Foundation
 ///   taking no log is the key's (`WorkoutPhase.takesLog`), not this rule's. `did(.beginCount)`
 ///   adopts a count for the current set when none earlier is held. `did(.pause)` and
 ///   `did(.resume)` keep the situation, as `did(.change)` does, changing a logged set's
-///   numbers. `edited` drops a count whose set's measure flipped; from `countingIn`, `doing`,
+///   numbers. `edited` from `comingUp`, `countingIn`, or `doing` never leads to `resting`: the
+///   rest before the set stays over (`keepingRestOver(from:at:)`); during a rest it changes the
+///   rest. `edited` drops a count whose set's measure flipped; from `countingIn`, `doing`,
 ///   `allLogged`, or `nothingToDo`, with the screen at rest, it then begins the count due
 ///   (`beginningCount(at:)`), so a set it leaves coming up leads to `countingIn` or `doing`;
 ///   from `comingUp` or `resting`, or on the screen's way to a set (a move out of a rest
@@ -75,6 +77,7 @@ extension LiveWorkout {
             handled.workoutSession = droppingCount(for: edited)
             handled.workoutSession = handled.droppingOwnNumbers(for: edited)
             handled.workout = edited
+            handled.workoutSession = handled.keepingRestOver(from: self, at: now)
             if !isOnTheWay, beginsCountOnEdit(at: now) {
                 handled.workoutSession = handled.beginningCount(at: now)
             }

@@ -122,7 +122,11 @@ extension SituationWalkTests.Walk {
             // due, so it leaves no set coming up; on its way, the landing begins it.
             let begins = !isOnTheWay
                 && [.countingIn, .doing, .allLogged, .nothingToDo].contains(before)
-            return next.union([.nothingToDo]).subtracting(begins ? [.comingUp] : [])
+            // Up on a set, or coming up to one, the rest before it is over and stays over.
+            let restOver = [.comingUp, .countingIn, .doing].contains(before)
+            return next.union([.nothingToDo])
+                .subtracting(begins ? [.comingUp] : [])
+                .subtracting(restOver ? [.resting] : [])
         }
     }
 
