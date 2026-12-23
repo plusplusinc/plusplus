@@ -39,7 +39,6 @@ public final class WatchWorkout {
     /// The second way to the phone, for what the wrist holds once no workout session links the
     /// two (`queueHeld()`), and the phone's ends that answer it.
     let queue: WatchQueue
-    private var listeningQueued: Task<Void, Never>?
     private let haptic: @MainActor (WatchHaptic) -> Void
     let write: @MainActor (Data?) -> Void
     let now: () -> Date
@@ -54,9 +53,10 @@ public final class WatchWorkout {
     /// is heard over; not since one ended. Held actions go out only while one does.
     var hasSession = false
     /// Ends the workout session held for actions the phone has yet to hear or join, once the
-    /// workout is over, when `holdingLimit` is up (`WatchWorkout+End.swift`).
-    var holding: Task<Void, Never>?
-    var holdingLimit: Double?
+    /// workout is over, when its `limit` is up (`holdSession()`).
+    var holding: (limit: Double, task: Task<Void, Never>)?
+    /// The wrist's Finish whose page Done left before the phone answered: its end shows none.
+    var dismissedUnheard: UUID?
     /// The workout session whose plan the phone's last state named and the Watch lacks.
     var planAsked: UUID?
     /// The set a count is due on, and when it came up: the Watch waits `countGrace` for the
@@ -126,9 +126,9 @@ public final class WatchWorkout {
             }
         }
         let received = queue.received
-        listeningQueued = Task { [weak self] in
+        Task { [weak self] in
             for await data in received {
-                self?.receive(data)
+                self?.receive(data, queued: true)
             }
         }
         queue.open()
@@ -141,7 +141,8 @@ public final class WatchWorkout {
         planAsked = nil
         isAlone = false
         stop = nil
-        stopHolding()
+        holding?.task.cancel()
+        holding = nil
         let start = UUID()
         awaitedStart = start
         do {
@@ -160,15 +161,19 @@ public final class WatchWorkout {
         try? await timer.sleep(for: .seconds(Self.startWait))
         guard !Task.isCancelled, awaitedStart == start else { return }
         awaitedStart = nil
-        guard live == nil else { return } // One held from before goes on, as before the Start.
+        guard !isInProgress else { return } // One held from before goes on, as before the Start.
         planAsked = nil
         Logger.watch.error("No word from the phone after Start; ending")
         await endSession()
     }
 
-    /// Ends the workout session: nothing held is sent until another runs.
+    /// Ends the workout session, and any hold on it: what the wrist holds goes queued
+    /// (`queueHeld()`), as nothing is sent until another session runs.
     func endSession() async {
+        holding?.task.cancel()
+        holding = nil
         hasSession = false
+        queueHeld()
         await mirror.end()
     }
 
@@ -184,6 +189,7 @@ public final class WatchWorkout {
     /// phone has yet to join (`endHeldSession()`).
     public func dismissEnded() {
         ended = nil
+        dismissedUnheard = linked?.ended == nil ? linked?.sessionID : nil
         endHeldSession()
     }
 
@@ -226,7 +232,7 @@ public final class WatchWorkout {
         if isAlone {
             linked = nil
         } else {
-            holdSession(for: Self.wristEndLimit)
+            holdSession()
         }
     }
 
@@ -344,9 +350,11 @@ extension WatchWorkout {
         case .ended:
             hasSession = false
             sessionStopped(byAnotherApp: false)
+            endHeldSession() // Gone before its limit: what it held goes queued now.
         case .takenOver:
             hasSession = false
             sessionStopped(byAnotherApp: true)
+            endHeldSession()
         case .paused:
             sessionChanged(to: .paused)
         case .resumed:
@@ -356,7 +364,8 @@ extension WatchWorkout {
         }
     }
 
-    private func receive(_ data: Data) {
+    /// A message from the phone; `queued`, the second way, which may bring it hours late.
+    private func receive(_ data: Data, queued: Bool = false) {
         guard let message = LinkMessage.decoded(from: data) else {
             Logger.watch.error("A message from the phone did not read")
             return
@@ -370,6 +379,8 @@ extension WatchWorkout {
         case let .state(state):
             take(state, for: message.session)
         case let .ended(end):
+            // A queued end answers only what the wrist holds: a late copy never ends a Start.
+            guard !queued || holds(message.session) else { return }
             take(end, for: message.session)
         case .actions:
             break

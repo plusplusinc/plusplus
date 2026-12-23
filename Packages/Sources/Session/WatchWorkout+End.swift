@@ -13,7 +13,12 @@ extension WatchWorkout {
         if var kept = linked, kept.earlier.contains(where: { $0.session == session }) {
             // An earlier workout's, held past the next one's state: dropped as it says joined.
             kept.endEarlier(end, for: session)
-            if kept != linked {
+            if kept.sessionID == nil, kept.earlier.isEmpty {
+                // All it held, as after Close: nothing is left, and a later copy changes nothing.
+                endedSession = session
+                linked = nil
+                write(nil)
+            } else if kept != linked {
                 linked = kept
                 write(try? JSONEncoder().encode(kept))
             }
@@ -29,7 +34,7 @@ extension WatchWorkout {
         // With no workout, only a Start still waiting has a workout session to end.
         guard linked != nil || awaitedStart != nil else { return }
         // A finished page left with Done stays gone as later ends come.
-        let showsEnd = linked?.ended == nil || ended != nil
+        let showsEnd = linked?.ended == nil && dismissedUnheard != session || ended != nil
         if var kept = linked {
             kept.end(end)
             if !kept.pending.isEmpty {
@@ -52,7 +57,6 @@ extension WatchWorkout {
         write(nil)
         clock?.cancel()
         guard !startGoesOn else { return }
-        stopHolding()
         Task { await endSession() }
     }
 
@@ -77,56 +81,52 @@ extension WatchWorkout {
     /// hear, unless Done or the phone's end ends it sooner: enough to walk back to the phone.
     public static let wristEndLimit = 180.0
 
-    /// Ends the workout session `limit` from now, once the workout is over on the wrist or the
-    /// phone; a hold already counting goes on, unless `limit` is the shorter.
-    func holdSession(for limit: Double = heldSessionLimit) {
-        if holding != nil {
-            guard let holdingLimit, limit < holdingLimit else { return }
-            holding?.cancel()
+    /// Ends the workout session once the workout is over on the wrist or the phone:
+    /// `wristEndLimit` from now while the phone has yet to end it, `heldSessionLimit` once it
+    /// has. A hold already counting goes on, unless this one is the shorter.
+    func holdSession() {
+        let limit = linked?.ended == nil ? Self.wristEndLimit : Self.heldSessionLimit
+        if let holding {
+            guard limit < holding.limit else { return }
+            holding.task.cancel()
         }
-        holdingLimit = limit
         let timer = timer
-        holding = Task { [weak self] in
+        holding = (limit, Task { [weak self] in
             try? await timer.sleep(for: .seconds(limit))
             guard !Task.isCancelled else { return }
             self?.endHeldSession()
-        }
-    }
-
-    /// Stops counting, as the workout session ended or a Start took it on.
-    func stopHolding() {
-        holding?.cancel()
-        holding = nil
-        holdingLimit = nil
+        })
     }
 
     /// Ends the workout session held for actions the phone has yet to hear or join, keeping
-    /// them and queuing them (`queueHeld()`); with none held, or a Start waiting for its own
-    /// session, nothing.
+    /// them; with none held, or a Start waiting for its own session, nothing.
     func endHeldSession() {
         guard holding != nil else { return }
-        stopHolding()
-        guard awaitedStart == nil, linked != nil, live?.workoutSession.isInProgress != true
-        else { return }
-        queueHeld()
+        holding?.task.cancel()
+        holding = nil
+        guard awaitedStart == nil, linked != nil, !isInProgress else { return }
         Task { await endSession() }
     }
 
-    /// Queues what the wrist holds, as `sendHeld()` sends it, the second way to the phone
-    /// (`WatchQueue`), for when no workout session links the two: the phone applies each once,
-    /// whichever way it comes first, and its end comes back the same way.
+    /// Whether a workout runs on the wrist, as against none, or one over there or on the phone.
+    var isInProgress: Bool {
+        live?.workoutSession.isInProgress == true
+    }
+
+    /// Queues what the wrist holds (`heldMessages`) the second way to the phone (`WatchQueue`),
+    /// for when no workout session links the two: the phone applies each action once, whichever
+    /// way it comes first, and its end comes back the same way.
     func queueHeld() {
-        guard !isAlone else { return }
-        for earlier in linked?.earlier ?? [] {
-            enqueue(.actions(earlier.actions), session: earlier.session)
-        }
-        if let held {
-            enqueue(.actions(held.actions), session: held.session)
+        for held in heldMessages {
+            guard let data = try? LinkMessage(session: held.session, body: .actions(held.actions))
+                .encoded()
+            else { continue }
+            queue.send(data)
         }
     }
 
-    private func enqueue(_ body: LinkMessage.Body, session: UUID) {
-        guard let data = try? LinkMessage(session: session, body: body).encoded() else { return }
-        queue.send(data)
+    /// Whether the wrist holds workout session `id`, as its own or an earlier one.
+    func holds(_ id: UUID) -> Bool {
+        linked?.sessionID == id || linked?.earlier.contains { $0.session == id } == true
     }
 }

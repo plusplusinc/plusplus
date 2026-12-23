@@ -41,13 +41,17 @@ extension WatchWorkout {
         if let planAsked {
             send(.hello, session: planAsked)
         }
-        for earlier in heldEarlier {
-            send(.actions(earlier.actions), session: earlier.session)
-        }
-        if let held {
+        for held in heldMessages {
             send(.actions(held.actions), session: held.session)
         }
         resendHeld()
+    }
+
+    /// Everything the wrist holds for the phone, oldest workout session first: `heldEarlier`,
+    /// then `held`. Sent on the workout session (`sendHeld()`), or queued with none
+    /// (`queueHeld()`).
+    var heldMessages: [(session: UUID, actions: [LinkAction])] {
+        heldEarlier.map { ($0.session, $0.actions) } + [held].compactMap(\.self)
     }
 
     /// While the phone owes the Watch something, sends again each `resendInterval`, in reach or

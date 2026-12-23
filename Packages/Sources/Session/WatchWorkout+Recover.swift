@@ -14,16 +14,11 @@ extension WatchWorkout {
         } else if !hasSession, awaitedStart == nil {
             sessionStopped(byAnotherApp: false)
         }
-        if let linked {
+        if linked != nil {
             sendHeld()
             reschedule()
-            let isOver = live?.workoutSession.isInProgress != true
-            if recovered, isOver {
-                holdSession(for: linked.ended == nil ? Self.wristEndLimit : Self.heldSessionLimit)
-            } else if !hasSession, isOver {
-                // Queued again: the copy queued as the session ended may have gone to a phone
-                // app that quit before applying it, and the phone applies each action once.
-                queueHeld()
+            if recovered, !isInProgress {
+                holdSession()
             }
         } else if recovered, awaitedStart == nil {
             await endSession()
