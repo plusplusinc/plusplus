@@ -124,10 +124,14 @@ struct RailDragTests {
         #expect(speed(690, RailDrag.Travel(from: 690)) == 0)
     }
 
-    @Test("A card let go stays opaque until it is nearly over its gap, then fades")
+    @Test(
+        "A card let go stays opaque until nearly over its gap, then fades; one held shows its lift",
+    )
     func cardStaysOpaque() {
         let reach = RailDrag.settleReach
         #expect(RailDrag.cardOpacity(lifted: 0, top: 100 + reach * 2, rest: 100) == 1)
+        let fading = RailDrag.cardOpacity(lifted: 0, top: 100 - reach / 2, rest: 100)
+        #expect(fading > 0 && fading < 1)
         #expect(RailDrag.cardOpacity(lifted: 0, top: 100, rest: 100) == 0)
         #expect(RailDrag.cardOpacity(lifted: 0.3, top: 100, rest: nil) == 0.3)
     }

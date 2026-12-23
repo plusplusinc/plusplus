@@ -14,7 +14,8 @@ struct RestScheduleTests {
         ))
         #expect(entries.dropLast().last == ends)
         let last = try #require(entries.last)
-        #expect(last > ends && last < ends.addingTimeInterval(0.1))
+        // Within the second that would otherwise read 0:01.
+        #expect(last > ends && last < ends.addingTimeInterval(1))
         #expect(entries == entries.sorted())
     }
 }
