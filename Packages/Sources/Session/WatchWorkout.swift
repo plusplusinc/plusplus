@@ -4,15 +4,6 @@ import Observation
 import OSLog
 import WorkoutStore
 
-/// What the Watch plays on the wrist, named by what happened; the Watch app picks each feel.
-public enum WatchHaptic: Equatable, Sendable {
-    case setLogged
-    case restEnded
-    case startInEnded
-    case setRanOut
-    case finished
-}
-
 /// The workout on the Watch: its copy of the phone's workout and the wrist's taps on it
 /// (`LinkedWorkout`), what time does to it, and the link to the phone. Everything the Watch
 /// changes is an action (`WorkoutAction`), so the phone hears each one.
