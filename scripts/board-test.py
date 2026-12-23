@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 BOARD = Path(__file__).resolve().parent / "board.sh"
@@ -353,6 +354,105 @@ class Move(unittest.TestCase):
         self.assertEqual(run.returncode, 64)
         self.assertIn('scripts/board.sh status PVTI_1 "Done"', run.stderr)
         self.assertFalse(self.moved())
+
+
+def ago(hours):
+    return (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class Settle(unittest.TestCase):
+    """`settle` against one card taken five days ago and untouched since, and the PRs that name it."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        gh = self.folder / "gh"
+        # A REST read of pulls runs the script's own --jq (the last argument) over the fixture.
+        gh.write_text('#!/bin/bash\ncd "$(dirname "$0")"\necho "$*" >> calls.log\ncase "$2" in\n'
+                      'graphql) printf \'HTTP/2.0 200 OK\\r\\n\\r\\n\'; cat response.json ;;\n'
+                      '*state=open*) jq "${@: -1}" open.json ;;\n*) jq "${@: -1}" closed.json ;;\nesac\n')
+        gh.chmod(0o755)
+        self.card()
+        self.prs()
+
+    def card(self, touched=120, body="## Problem\nx\n"):
+        item = {"id": "PVTI_1", "fullDatabaseId": "77", "updatedAt": ago(120),
+                "status": {"name": "In Progress", "updatedAt": ago(120)},
+                "content": {"title": "A card", "body": body, "updatedAt": ago(touched)}}
+        field = {"id": "F_1", "options": [{"id": "O_done", "name": "Done"}, {"id": "O_def", "name": "Definitely"}]}
+        project = {"id": "PVT_1", "field": field, "items": {"nodes": [item]}}
+        (self.folder / "response.json").write_text(json.dumps({"data": {"organization": {"projectV2": project}}}))
+
+    def prs(self, *prs):
+        """Each (Card line, state, hours since it merged or None)."""
+        rows = [{"number": n, "state": state, "merged_at": merged and ago(merged), "updated_at": ago(merged or 1),
+                 "body": f"Summary.\r\n\r\n{line}\r\n\r\nVerified: x\r\n"}
+                for n, (line, state, merged) in enumerate(prs, 1)]
+        for state in ("open", "closed"):
+            (self.folder / f"{state}.json").write_text(json.dumps([r for r in rows if r["state"] == state]))
+
+    def settle(self, *args):
+        env = dict(os.environ, PATH=f"{self.folder}:{os.environ['PATH']}")
+        run = subprocess.run([str(BOARD), "settle", *args], capture_output=True, text=True, env=env)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        log = (self.folder / "calls.log").read_text()
+        moved = [o for o in ("O_done", "O_def") if f"option={o}" in log]
+        return run.stdout, moved
+
+    FINISHES = "Card: finishes [A [b] card](https://x?pane=issue&itemId=77)"
+    PART = "Card: part of [A card](https://x?pane=issue&itemId=77)"
+
+    def test_a_merged_pr_that_finishes_it_moves_it_to_done(self):
+        self.prs((self.FINISHES, "closed", 1))
+        self.assertEqual(self.settle(), ("Done: A card (#1 finished it)\n", ["O_done"]))
+
+    def test_a_dry_run_prints_the_move_and_makes_none(self):
+        self.prs((self.FINISHES, "closed", 1))
+        self.assertEqual(self.settle("--dry-run"), ("Done: A card (#1 finished it)\n", []))
+
+    def test_a_merged_pr_that_is_part_of_it_or_says_neither_never_makes_it_done(self):
+        self.card(touched=1)
+        self.prs((self.PART, "closed", 1), (self.PART.replace("part of ", ""), "closed", 1))
+        self.assertEqual(self.settle(), ("", []))
+
+    def test_one_word_holds_for_the_links_after_it(self):
+        self.prs(("Card: part of [B](https://x?itemId=7), finishes [C](https://x?itemId=8), [A](https://x?itemId=77)",
+                  "closed", 1))
+        self.assertEqual(self.settle()[1], ["O_done"])
+
+    def test_a_pr_merged_before_the_card_was_taken_again_finishes_nothing(self):
+        self.card(touched=1)
+        self.prs((self.FINISHES, "closed", 130))
+        self.assertEqual(self.settle(), ("", []))
+
+    def test_a_card_an_open_pr_names_stays(self):
+        self.prs((self.FINISHES, "closed", 1), (self.PART, "open", None))
+        self.assertEqual(self.settle(), ("", []))
+
+    def test_a_link_off_the_card_line_or_to_another_card_names_nothing(self):
+        self.card(touched=1)
+        self.prs(("Card: finishes [B](https://x?itemId=770)\r\n- Carded: finishes [A](https://x?itemId=77)", "closed", 1))
+        self.assertEqual(self.settle(), ("", []))
+
+    def test_a_card_nobody_touched_goes_back_to_the_queue(self):
+        self.assertEqual(self.settle(), (
+            "Definitely: A card (no open PR, and nobody has touched it in 5 days)\n", ["O_def"]))
+
+    def test_a_card_touched_today_stays(self):
+        self.card(touched=20)
+        self.assertEqual(self.settle(), ("", []))
+
+    def test_a_card_whose_branch_has_a_new_commit_stays(self):
+        repo = self.folder / "repo"
+        (repo / "scripts").mkdir(parents=True)
+        shutil.copy(BOARD, repo / "scripts")
+        git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+        subprocess.run([*git, "init", "-q", "-b", "the-work"], check=True)
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+        self.card(body="## State\nOn branch `the-work`, unpushed.\n")
+        env = dict(os.environ, PATH=f"{self.folder}:{os.environ['PATH']}")
+        run = subprocess.run([str(repo / "scripts/board.sh"), "settle"], capture_output=True, text=True, env=env)
+        self.assertEqual((run.returncode, run.stdout), (0, ""), run.stderr)
 
 
 if __name__ == "__main__":

@@ -112,8 +112,8 @@ deleting what isn't the lead's.
 ## Working in the project
 
 - **Never hand-edit `project.pbxproj`, and keep it free of build settings.** Settings live in
-  `Config/*.xcconfig` and `scripts/lint.sh` fails if one lands in the project, which Xcode's
-  wizards occasionally do. Dependencies go in `Packages/Package.swift`.
+  `Config/*.xcconfig`; `scripts/lint.sh` fails when Xcode writes one in the project, and
+  `scripts/project-settings.py strip` removes it. Dependencies go in `Packages/Package.swift`.
 - `App/` is a buildable folder: a file on disk is in the target. Anything in it ships, so leave
   no notes there.
 - The package appears in the project both as a package reference and as a folder reference. The

@@ -352,6 +352,10 @@ body() {
     if [ "${#missing[@]}" -gt 0 ]; then
         fail "the PR body lacks a line for each of: ${missing[*]}. The nightly retro reads them: add them as in .github/pull_request_template.md (\"none\" is an answer) with gh pr edit, and the check runs again"
     fi
+    # `board.sh settle` moves a card by this word: a merged PR often leaves part of its card to build.
+    if grep -E '^\W*Card\b.*itemId=' <<< "$text" | grep -qviE '^\W*Card\W+(finishes|part of) \['; then
+        fail "the Card line links a card without saying whether this PR ends it: write \"Card: finishes [title](link)\" when nothing is left to build once it merges, else \"Card: part of [title](link)\", with gh pr edit, and the check runs again"
+    fi
     echo "the body has its Card, Verified, and Friction lines"
 }
 
