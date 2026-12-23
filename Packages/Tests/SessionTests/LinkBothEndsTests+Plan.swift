@@ -6,10 +6,23 @@ import Testing
 /// An edit to the plan reaches the Watch even when the state carrying it is lost: every state
 /// names the plan it goes with, and a Watch holding another asks for it.
 extension LinkBothEndsTests {
+    /// Waits until the hellos the link came up with are over: one the phone hears after an edit
+    /// has it send the plan again. What each side sends arrives in order, so they are once the
+    /// phone confirms a tap, here a Skip with no rest to skip, which changes nothing. The tap's
+    /// resend goes too, so a resend waiting later is for the plan.
+    private func settle() async throws {
+        watch.tap(.skipRest)
+        try await resendWaits()
+        try #require(await eventually { agree() })
+        timer.advance(by: .seconds(WatchWorkout.resendInterval))
+        try #require(await eventually { watch.resending == nil })
+    }
+
     /// Edits the first exercise to 7 sets on the phone, and loses the state that carries it.
     /// Waits for the loss itself: after a set time, a busy main actor may not have sent the
     /// state yet, which would then arrive once the wire stops losing.
     private func loseEdit() async throws {
+        try await settle()
         wire.losesPhoneSends.withLock { $0 = true }
         var edited = session.current
         edited.exercises[0].plan.sets = 7
@@ -27,7 +40,6 @@ extension LinkBothEndsTests {
     @Test("An edit whose state is lost still reaches the Watch, with the next state")
     func lostPlanComesAgain() async throws {
         let link = try await start()
-        #expect(await eventually { agree() })
         try await loseEdit()
 
         try logOnPhone()
@@ -39,7 +51,6 @@ extension LinkBothEndsTests {
     @Test("A Watch whose ask for the plan is lost asks again on its timer")
     func lostAskComesAgain() async throws {
         let link = try await start()
-        #expect(await eventually { agree() })
         try await loseEdit()
 
         wire.dropsWatchSends.withLock { $0 = true }
