@@ -43,8 +43,9 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// settles to `rail`; a group's loop as a drop makes the group, then settling to
     /// `rail`. Never at rest, and never the line.
     case railJoin = "ppRailJoin"
-    /// A set still to do: its bar, filled, a gray nearer the background than `rail`, so `done`
-    /// stands apart from it in lightness too.
+    /// A set still to do: its bar, filled, at least 3:1 on `background` and on `well`. In light it
+    /// is `rail`'s gray; in dark, one nearer the background, so `done` stands apart from it in
+    /// lightness too.
     case toDo = "ppToDo"
     /// The ledge under a secondary key's `pill` face, darker than the face in both appearances:
     /// `well`'s dark, and in light `borderStrong`'s gray, where `well` is lighter than the face.
