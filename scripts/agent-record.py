@@ -12,10 +12,10 @@ the whole notification works too, and so do a foreground agent's `subagent_token
 docs/agent-tooling.md's "Models by task" (a one-off by its agent's name: lookup, repro, edit, reviewer). The model is
 the one that served the run: --transcript reads it from the agent's transcript
 (`~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl`, the `model` its assistant entries name; two fail, asking for --model and --note),
-or --model passes it. When it differs from the row's, the line names the row's too, `(table <model>)`, and the tally
-counts the mismatch; given neither, a row's model is taken as served. A row with no single model (the lead) and a
-plain `general-purpose` agent, which has no row, need one of the two. A model is stored as its full id, an alias
-turned into the id the table pins for its family, so the tally groups the two together. Round 1 is the build, and
+or --model passes it. When it is outside the row's family, the line names the row's too, `(table <model>)`, and the tally
+counts the mismatch; given neither, a row's alias is taken as served, with no version. A row with no single model (the lead) and a
+plain `general-purpose` agent, which has no row, need one of the two. A model is stored as given, less any
+date, so the tally groups each version apart. Round 1 is the build, and
 each fix round after a verifier is the next. A resumed agent's notification counts its earlier runs'
 tokens but only this run's tool uses and time (measured 2026-11-11: a builder reported 205129
 tokens, 126 tool uses, 1244020 ms, then, resumed, 235600 tokens, 33 tool uses, 236542 ms), so
@@ -34,8 +34,8 @@ for the commits of recorded PRs whose checks read failed, their checks, in one m
 it cost. It counts only comments by the repo's owner, members, or collaborators. Per role and the
 model that served it, it prints runs, tokens and minutes per PR, and, for the builder, fix rounds and failed pushes per
 PR, and for the verifier, per PR, the problems it caught that the builder missed (its record's
-`new` lines but `test`) and the tests it added (`test, new`), and then the runs a model other than
-the table's served, by role and model, with their PRs. A PR with no agent record is named
+`new` lines but `test` and `passed`) and the tests it added (`test, new`), and then the runs a
+model other than the table's served, by role and model, with their PRs. A PR with no agent record is named
 as having none, never counted as zeros. It needs `gh`. At night, `scripts/nightly-tooling.py tally`
 calls the same fetch and tally and writes them to the night's folder for the retro and the setup
 review.
@@ -94,21 +94,16 @@ def usage(text):
     return tuple(int(m[1] or m[2]) for m in found)
 
 
-def canonical(model, rows, tool):
-    """A model's full id: an alias becomes the id the table pins for its family, if it pins one, and a
-    dated id (`claude-opus-5-5-20261001`) loses its date, so both group with the table's."""
-    family = tool.family(model)
-    if family is None:
+def canonical(model, tool):
+    """A Claude model's id or alias: a dated id (`claude-opus-5-5-20261001`) loses its date, so it
+    groups with the undated one."""
+    if tool.family(model) is None:
         raise ValueError(f"\"{model}\" is not a Claude model: pass an id like claude-opus-5-5, or an alias "
                          f"({', '.join(sorted(tool.ALIASES))})")
-    if model not in tool.ALIASES:
-        return re.sub(r"-\d{8}$", "", model)
-    pinned = sorted({row["Model"] for row in rows.values()
-                     if row["Model"] not in tool.ALIASES and tool.family(row["Model"]) == family})
-    return pinned[0] if len(pinned) == 1 else model
+    return re.sub(r"-\d{8}$", "", model)
 
 
-def served(path, rows, tool):
+def served(path, tool):
     """The model that served a subagent, from its transcript's assistant entries. One that fell to
     another model partway names both, so the lead passes --model and --note instead."""
     counts = Counter()
@@ -124,7 +119,7 @@ def served(path, rows, tool):
                 message = entry.get("message") if isinstance(entry, dict) and entry.get("type") == "assistant" else None
                 model = message.get("model") if isinstance(message, dict) else None
                 if isinstance(model, str) and tool.family(model):  # not `<synthetic>`, Claude Code's own
-                    counts[canonical(model, rows, tool)] += 1
+                    counts[canonical(model, tool)] += 1
     except OSError as error:
         raise ValueError(f"can't read the transcript {path}: {error.strerror}") from None
     if not counts:
@@ -151,12 +146,12 @@ def line(role, text, model=None, round=1, after=0, note=None, transcript=None, r
     if round < 1:
         raise ValueError("--round starts at 1, the build")
     # A row with one model is taken as served when neither is given; the lead's row and general-purpose name none.
-    table = canonical(rows[role]["Model"], rows, tool) if role in rows and tool.family(rows[role]["Model"]) else None
-    model = served(transcript, rows, tool) if transcript else canonical(model, rows, tool) if model else table
+    table = rows[role]["Model"] if role in rows and tool.family(rows[role]["Model"]) else None
+    model = served(transcript, tool) if transcript else canonical(model, tool) if model else table
     if not model:
         raise ValueError(f"{role} has no single model in the table: pass --transcript or --model, the model it ran on")
     note = " ".join((note or "").split())
-    return (f"- {role}, {model}{f' (table {table})' if table and table != model else ''}, round {round}: "
+    return (f"- {role}, {model}{f' (table {table})' if table and tool.family(table) != tool.family(model) else ''}, round {round}: "
             f"{tokens - after} tokens, {tools} tool uses, {ms / 60000:.1f} min{f'; {note}' if note else ''}")
 
 
@@ -259,7 +254,7 @@ def records(pr):
             for m in map(LINE.match, body.splitlines()[1:]) if m]
     kinds = [m["kind"] for body in texts if body.startswith(VERIFIER)
              for m in map(FINDING.match, body.splitlines()[1:]) if m]
-    found = (sum(k != "test" for k in kinds), kinds.count("test")) \
+    found = (sum(k not in ("test", "passed") for k in kinds), kinds.count("test")) \
         if any(body.startswith(VERIFIER) for body in texts) else None
     return runs, found, sum(failed(rollup) for rollup in rollups(pr))
 

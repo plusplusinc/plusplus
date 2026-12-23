@@ -91,6 +91,18 @@ public struct ExercisePlan: Equatable, Sendable {
         self.weight = weight
         self.rest = rest
     }
+
+    /// This plan with each value `edited` changed from `base`, and its own values for the rest:
+    /// an edit made over a copy, as a ruler's drag in a sheet is, lands on a plan changed
+    /// meanwhile without undoing that change.
+    public func merging(_ edited: Self, since base: Self) -> Self {
+        var merged = self
+        if edited.sets != base.sets { merged.sets = edited.sets }
+        if edited.target != base.target { merged.target = edited.target }
+        if edited.weight != base.weight { merged.weight = edited.weight }
+        if edited.rest != base.rest { merged.rest = edited.rest }
+        return merged
+    }
 }
 
 /// A rest, a row's after each set or a superset's after each round: Auto, following what it is

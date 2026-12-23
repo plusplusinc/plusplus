@@ -163,12 +163,12 @@ struct WorkoutScreen: View {
     /// nothing saves nothing, so a workout opened and left alone is never saved. Saved here, not
     /// from an `onChange` of the workout, which SwiftUI skips when the workout changes again in a
     /// frame its action already ran in, losing the last key of a name typed fast. The count
-    /// settles at the same write, for the same reason (`settlingCount(after:)`).
+    /// settles at the same write, for the same reason (`settlingPhase(after:)`).
     var workout: Workout {
         get { shownWorkout }
         nonmutating set {
             guard newValue != shownWorkout else { return }
-            settlingCount {
+            settlingPhase {
                 shownWorkout = newValue
                 session.save(newValue)
             }

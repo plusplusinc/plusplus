@@ -55,7 +55,7 @@ extension Workout {
     /// (`setOrder`): each set's work, and between each two the rest the live workout runs
     /// (`rest(after:before:)`), nothing after the last. A rep takes `secondsPerRep`; a timed set
     /// its seconds. Before each set, the "Start in" the live workout runs
-    /// (`startIn(before:)`): as each exercise comes up, and before a set's other side.
+    /// (`startIn(before:after:)`): as each exercise comes up, and before a set's other side.
     public var estimatedSeconds: Int {
         let order = setOrder
         let rows = Dictionary(exercises.map { ($0.id, $0) }) { first, _ in first }
@@ -63,7 +63,7 @@ extension Workout {
         for (index, set) in order.enumerated() {
             if let row = rows[set.row] {
                 total += Self.startIn(before: set, after: index > 0 ? order[index - 1] : nil)
-                switch row.plan.target {
+                switch row.plannedNumbers(round: set.round).target {
                 case let .reps(reps): total += reps * WorkoutSummary.secondsPerRep
                 case let .time(seconds): total += seconds
                 }

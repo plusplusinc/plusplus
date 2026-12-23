@@ -57,9 +57,9 @@ struct WorkoutSituationTests {
         let stage = live.countStage(at: now)
         switch situation(live, at: now) {
         case .countingIn:
-            #expect(phase == .timing(.startIn) && stage == .startIn)
+            #expect(phase == .countingIn && stage == .startIn)
         case .doing(_, .some):
-            #expect(phase == .timing(.counting) && stage == .counting)
+            #expect(phase == .running && stage == .counting)
         case .doing(_, nil):
             #expect(phase == .running && stage == nil)
         case let .resting(rest):
@@ -201,15 +201,15 @@ struct WorkoutSituationTests {
     }
 
     @Test("""
-    A rest running toward a row moved above it still rests, where a screen opening today is at \
-    rest on that row's set
+    A rest running toward a row moved above it still rests, and a screen opening then rests \
+    toward that row, back up the rail
     """)
     func restTowardRowMovedAbove() throws {
-        // Two answers today: `WorkoutPhase(resuming:)` opens at rest on the set, since a move
-        // back up to a row not in a superset rests nowhere (`rests(after:leadingTo:)`), while
-        // `rest()` still runs the rest after the last set, and `beginningCount` waits for it.
-        // The situation takes the rest: every stored rule (the count's, +15 s's, Skip rest's)
-        // acts on it.
+        // `rest()` still runs the rest after the last set, and `beginningCount` waits for it,
+        // though a move back up to a row not in a superset promises none before a log
+        // (`rests(after:leadingTo:)`). The situation takes the rest: every stored rule (the
+        // count's, +15 s's, Skip rest's) acts on it, and the phase draws it, so its end begins
+        // the count.
         var live = try Self.started(Self.workout())
         live.workoutSession = live.landingStart(at: Self.at(0.5))
         live = try live.logging(at: live.at(clock: 10))
@@ -218,7 +218,7 @@ struct WorkoutSituationTests {
         let now = live.at(clock: 100)
         let rest = try #require(live.rest())
         #expect(rest.next.row == live.workout.exercises[0].id)
-        #expect(WorkoutPhase(resuming: live, at: now) == .running)
+        #expect(WorkoutPhase(resuming: live, at: now).resting?.isBack == true)
         #expect(live.beginningCount(at: now) == live.workoutSession, "No count begun mid-rest")
         #expect(Self.situation(live, at: now) == .resting(rest))
     }

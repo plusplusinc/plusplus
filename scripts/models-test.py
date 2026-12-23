@@ -17,14 +17,14 @@ spec.loader.exec_module(models)
 
 COPIED = ["docs/agent-tooling.md", ".claude/agents", ".claude/skills", "scripts/nightly-retro.sh"]
 SCRIPT = "scripts/runner.py"  # the fixture's script, with a row for each model it sets
-RUNNER = '''CARD_MODEL = "claude-fable-5-2"
+RUNNER = '''CARD_MODEL = "fable"
 CARD_EFFORT = "high"
-REVIEW_MODEL = "claude-fable-5-2"
+REVIEW_MODEL = "fable"
 REVIEW_EFFORT = "high"
 subprocess.run(["claude", "-p", "--model", CARD_MODEL, "--effort", CARD_EFFORT, "/card"])
 subprocess.run(["claude", "-p", "--model", REVIEW_MODEL, "--effort", REVIEW_EFFORT, "/review"])
 '''
-ROWS = "".join(f"| {role} | `{SCRIPT} {name}` | `claude-fable-5-2` | high | x | 2026-11-11 | x |\n"
+ROWS = "".join(f"| {role} | `{SCRIPT} {name}` | `fable` | high | x | 2026-11-11 | x |\n"
                for role, name in (("card lead", "CARD"), ("script review", "REVIEW")))
 
 
@@ -53,12 +53,12 @@ class Check(Fixture):
         self.assertEqual(models.problems(ROOT), [])
 
     def test_a_definition_on_another_model_fails(self):
-        self.edit(".claude/agents/planner.md", "model: claude-fable-5-2", "model: claude-opus-5-5")
+        self.edit(".claude/agents/planner.md", "model: fable", "model: opus")
         self.assertEqual(models.problems(self.root),
-                         ['.claude/agents/planner.md: model: is "claude-opus-5-5", the table says "claude-fable-5-2"'])
+                         ['.claude/agents/planner.md: model: is "opus", the table says "fable"'])
 
     def test_a_definition_with_no_model_fails(self):
-        self.edit(".claude/agents/builder.md", "model: claude-opus-5-5\n", "")
+        self.edit(".claude/agents/builder.md", "model: opus\n", "")
         self.assertEqual(len(models.problems(self.root)), 1)
 
     def test_a_definition_or_script_on_another_effort_fails(self):
@@ -75,9 +75,9 @@ class Check(Fixture):
         self.assertEqual(models.check(self.root), 1)
 
     def test_a_script_on_another_model_fails(self):
-        self.edit(SCRIPT, 'CARD_MODEL = "claude-fable-5-2"', 'CARD_MODEL = "claude-opus-5-5"')
+        self.edit(SCRIPT, 'CARD_MODEL = "fable"', 'CARD_MODEL = "opus"')
         self.assertEqual(models.problems(self.root),
-                         [f'{SCRIPT}: CARD_MODEL is "claude-opus-5-5", the table says "claude-fable-5-2"'])
+                         [f'{SCRIPT}: CARD_MODEL is "opus", the table says "fable"'])
 
     def test_a_model_set_but_never_passed_fails(self):
         self.edit(SCRIPT, '"--model", REVIEW_MODEL, ', "")
@@ -132,15 +132,15 @@ class Check(Fixture):
         (self.root / ".claude/agents/reviewer.md").unlink()
         self.assertEqual(models.problems(self.root), ["reviewer: .claude/agents/reviewer.md doesn't exist"])
 
-    def test_an_alias_fails_where_a_row_pins_a_model(self):
-        self.edit("docs/agent-tooling.md", "| `claude-haiku-5-5` |", "| `haiku` |")
-        self.edit(".claude/agents/lookup.md", "model: claude-haiku-5-5", "model: haiku")
-        self.edit(SCRIPT, 'CARD_MODEL = "claude-fable-5-2"', 'CARD_MODEL = "fable"')
-        self.edit("docs/agent-tooling.md", f"| `{SCRIPT} CARD` | `claude-fable-5-2` |", f"| `{SCRIPT} CARD` | `fable` |")
+    def test_a_version_fails_where_a_row_needs_an_alias(self):
+        self.edit("docs/agent-tooling.md", "| `haiku` |", "| `claude-haiku-5-5` |")
+        self.edit(".claude/agents/lookup.md", "model: haiku", "model: claude-haiku-5-5")
+        self.edit(SCRIPT, 'CARD_MODEL = "fable"', 'CARD_MODEL = "claude-fable-5-2"')
+        self.edit("docs/agent-tooling.md", f"| `{SCRIPT} CARD` | `fable` |", f"| `{SCRIPT} CARD` | `claude-fable-5-2` |")
         found = models.problems(self.root)
         self.assertEqual(len(found), 2, found)
-        self.assertTrue(found[0].startswith('.claude/agents/lookup.md: "haiku" is an alias'))
-        self.assertTrue(found[1].startswith(f'{SCRIPT} CARD: "fable" is an alias'))
+        self.assertTrue(found[0].startswith('lookup: "claude-haiku-5-5" is not an alias'))
+        self.assertTrue(found[1].startswith('card lead: "claude-fable-5-2" is not an alias'))
 
     def test_two_definitions_of_one_name_fail(self):
         (self.root / ".claude/agents/finder.md").write_text(
@@ -169,7 +169,7 @@ class Check(Fixture):
         self.assertEqual(models.problems(self.root), [])
 
     def test_a_row_on_trial_passes_and_a_set_that_is_no_date_fails(self):
-        row = "| builder | `.claude/agents/builder.md` | `claude-opus-5-5` | high | Builds from a written plan, the longest phase, so a mid-tier model | 2026-11-11 |"
+        row = "| builder | `.claude/agents/builder.md` | `opus` | high | Builds from a written plan, the longest phase, so a mid-tier model | 2026-11-11 |"
         self.edit("docs/agent-tooling.md", row, row.replace("| 2026-11-11 |", "| 2026-12-01, trial for 5 PRs |"))
         self.assertEqual(models.problems(self.root), [])
         self.edit("docs/agent-tooling.md", "2026-12-01, trial for 5 PRs", "on trial")
@@ -177,11 +177,11 @@ class Check(Fixture):
                                                       'or one on trial like "2026-11-11, trial for 5 PRs"'])
 
     def test_a_verifier_on_the_builders_model_fails(self):
-        self.edit("docs/agent-tooling.md", "| verifier | `.claude/agents/verifier.md` | `claude-fable-5-2`",
-                  "| verifier | `.claude/agents/verifier.md` | `claude-opus-5-5`")
-        self.edit(".claude/agents/verifier.md", "model: claude-fable-5-2", "model: claude-opus-5-5")
+        self.edit("docs/agent-tooling.md", "| verifier | `.claude/agents/verifier.md` | `fable`",
+                  "| verifier | `.claude/agents/verifier.md` | `opus`")
+        self.edit(".claude/agents/verifier.md", "model: fable", "model: opus")
         self.assertEqual(models.problems(self.root),
-                         ["verifier: runs on the builder's model, claude-opus-5-5; the table needs them to differ"])
+                         ["verifier: runs on the builder's model, opus; the table needs them to differ"])
 
 
 if __name__ == "__main__":

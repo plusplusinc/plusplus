@@ -10,9 +10,9 @@ import SwiftUI
 /// always comes to rest on a tick. While a finger moves it, every tick under the line is written
 /// through `onChange`, and `onMotionChange(_:)` says when that starts, lifts, and ends; a value
 /// changed from outside (a − / + key, an Auto switch) slides it there, animated, between two
-/// ticks if it falls off them. It is built only while its row is open (`shown(_:)`), keeping its
-/// height laid out while shut. VoiceOver skips it, labels and all: the row it sits in steps the
-/// same value.
+/// ticks if it falls off them, and one changed while a flick coasts ends the flick there. It is
+/// built only while its row is open (`shown(_:)`), keeping its height laid out while shut.
+/// VoiceOver skips it, labels and all: the row it sits in steps the same value.
 public struct ValueRuler: View {
     private let value: Double
     private let range: ClosedRange<Double>
@@ -111,6 +111,9 @@ public struct ValueRuler: View {
 
         @State private var position = ScrollPosition()
         @State private var motion = RulerMotion.resting
+        /// The value this ruler last wrote through `onChange`, so one written from outside while
+        /// it moves can be told apart.
+        @State private var written: Double?
         /// While a finger drags the ruler or its flick runs on, when the ruler writes the value
         /// rather than follows it.
         private var isScrolling: Bool {
@@ -171,6 +174,7 @@ public struct ValueRuler: View {
                 guard isScrolling else { return }
                 let new = scale.value(at: x)
                 if new != ruler.value {
+                    written = new
                     // The step keys' own animation, so the row's digits roll here as they do there.
                     withAnimation(.quickChange) {
                         ruler.onChange(new)
@@ -178,7 +182,13 @@ public struct ValueRuler: View {
                 }
             }
             .onChange(of: ruler.value) { _, value in
-                guard !isScrolling else { return }
+                guard motion.follows(value, written: written) else { return }
+                if motion == .coasting {
+                    // Ended here: the slide below stops the flick, and the ticks it passes on
+                    // the way are not the person's.
+                    motion = .resting
+                    ruler.onMotionChange(.resting)
+                }
                 withAnimation(ValueRuler.slide(reduceMotion: reduceMotion)) {
                     position.scrollTo(x: scale.offset(of: value))
                 }
@@ -267,6 +277,18 @@ public enum RulerMotion: Sendable {
     case coasting
     /// It sits on a tick, or has gone.
     case resting
+
+    /// Whether the ruler slides to `value`, its value changed: always at rest; while a flick
+    /// coasts, when the value is not the one the ruler `written` last, as after a − or + tapped
+    /// mid-flick, which the flick would otherwise overwrite on its next tick; never under the
+    /// finger.
+    func follows(_ value: Double, written: Double?) -> Bool {
+        switch self {
+        case .resting: true
+        case .coasting: value != written
+        case .dragging: false
+        }
+    }
 }
 
 extension Double {

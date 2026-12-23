@@ -42,7 +42,11 @@ extension LiveWorkout {
             guard let following = workout.nextSet(notIn: done), let item = row(of: following)
             else { return nil }
             guard following.row == last.row else { return .named(item.exercise.name) }
-            let figures = activityFigures(of: item, side: following.side, locale: locale)
+            let figures = activityFigures(
+                of: item.at(numbers(of: following)),
+                side: following.side,
+                locale: locale,
+            )
             return .named(WorkoutActivityState.text(of: figures))
         }
     }

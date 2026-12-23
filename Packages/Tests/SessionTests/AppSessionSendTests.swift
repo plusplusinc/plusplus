@@ -157,7 +157,7 @@ struct AppSessionSendTests {
         let now = try Self.drive(session, to: .doingReps)
         let row = workout.exercises[0]
         let set = PlannedSet(row: row.id, round: 1, side: nil)
-        var eight = row.plannedNumbers
+        var eight = row.plannedNumbers(round: 1)
         eight.target = .reps(8)
         let own = SetOwnNumbers(set: set, target: .reps(8))
 

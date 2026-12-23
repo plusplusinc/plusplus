@@ -185,9 +185,20 @@ final nonisolated class WorkoutAutosaveUITests: XCTestCase {
         let keyboard = app.keyboards.element
         try XCTContext.runActivity(named: "A name still being typed is kept through Home") { _ in
             try title.typeOver("Chest and back", with: "Push pul", keyboard: keyboard)
+            let keyboardFrame = keyboard.frame
             XCUIDevice.shared.press(.home)
             app.activate()
             XCTAssertTrue(keyboard.appears(), "Back from Home, the title isn't being edited")
+            // `activate()` returns while SpringBoard's open is still running, with the system's
+            // keyboard focus on SpringBoard: a key sent then goes there, and the app never sees
+            // it. The keyboard's frame reads a third of its size until focus is back on the app,
+            // and its own place after, so keys wait for that (logged on iOS 27.3: focus came back
+            // up to 0.5 s after `activate()` returned).
+            XCTAssertEqual(
+                reading(keyboard.frame, becoming: keyboardFrame, within: 2),
+                keyboardFrame,
+                "Back from Home, the keyboard isn't back in its place",
+            )
             XCTAssertEqual(title.value(becoming: "Push pul"), "Push pul")
             attach(named: "still-editing-after-home")
             title.typeText("l")

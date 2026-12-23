@@ -184,7 +184,7 @@ extension WorkoutScreen {
         impact: WorkoutKey.Impact,
         leadingTo step: LiveWorkout.Step,
     ) {
-        if impact != .runOut, phase.timing == .counting {
+        if impact != .runOut, liveKey.countsAtRest {
             return logEarly(set, impact: impact, leadingTo: step)
         }
         switch impact {
@@ -233,7 +233,7 @@ extension WorkoutScreen {
             let start = ContinuousClock.now
             try await beat(until: start + .seconds(SetMotion.heldRoll))
             withAnimation(SetMotion.rolling) {
-                phase.rollOn(on: arrivingCount(lead: SetMotion.roll))
+                _ = phase.rollOn(in: arrive(lead: SetMotion.roll))
             }
         }
     }

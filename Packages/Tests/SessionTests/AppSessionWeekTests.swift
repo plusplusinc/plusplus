@@ -12,7 +12,7 @@ import Testing
 struct AppSessionWeekTests {
     private let container: ModelContainer
     /// With a row, so it can start.
-    private let push = Workout(
+    let push = Workout(
         name: "Push",
         exercises: Exercise.builtIn(id: "push-up")
             .map { [WorkoutExercise(exercise: $0, weightUnit: .pounds)] } ?? [],
@@ -43,11 +43,23 @@ struct AppSessionWeekTests {
         let session = session()
         session.setWeekPlan(WeekPlan(trainingDays: [2]))
         session.setWeekPlan(WeekPlan(trainingDays: [2], order: [push.id]))
+        let before = session.weekPlan
+        // A late save of the plan before the last, still on its way behind the saves before it:
+        // only the saves' order keeps it from landing over the last, which, sent at once,
+        // would land first.
+        let landed = session.weekPlanSave
+        let store = relaunch()
+        let late = Task {
+            await landed?.value
+            try? await store.save(before)
+        }
+        session.weekPlanSave = late
         var changed = session.weekPlan
         changed.trainingDays.insert(4)
         changed.add(pull.id)
         changed.reorder([pull.id, push.id])
         session.setWeekPlan(changed)
+        await late.value
         await session.weekPlanLanded()
         let stored = try await relaunch().weekPlan()
         #expect(stored.trainingDays == [2, 4])
@@ -137,8 +149,12 @@ struct AppSessionWeekTests {
     }
 
     /// Launched on a Wednesday onto Push, the latest edited, with no routine yet; a routine
-    /// then set with Pull up from Thursday; then the next day, after `touch`.
-    private func newDayAfterLaunch(touch: (AppSession) -> Void) async throws -> AppSession {
+    /// then set with Pull up from Thursday; then `later` (by default the next day), after
+    /// `touch`.
+    func newDayAfterLaunch(
+        later: TimeInterval = 86400,
+        touch: (AppSession) -> Void,
+    ) async throws -> AppSession {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
         let wednesday = try #require(calendar.date(from: DateComponents(
@@ -160,7 +176,7 @@ struct AppSessionWeekTests {
             health: HealthSaving(client: .unavailable),
         )
         touch(session)
-        session.now = { wednesday.addingTimeInterval(86400) }
+        session.now = { wednesday.addingTimeInterval(later) }
         await session.newDay(weightUnit: .pounds, calendar: calendar)
         return session
     }
@@ -203,6 +219,22 @@ struct AppSessionWeekTests {
             session.start(on: session.current.id)
         }
         #expect(session.current.id == push.id)
+    }
+
+    @Test("At a new day, a workout with Add exercise open stays, and so does the sheet")
+    func newDayKeepsAddExercise() async throws {
+        let session = try await newDayAfterLaunch { $0.openAddExercise() }
+        #expect(session.current.id == push.id)
+        #expect(session.addExercise != nil)
+    }
+
+    @Test("At a new day, a workout with a row's sheet open stays, and so does the sheet")
+    func newDayKeepsRowSheet() async throws {
+        let session = try await newDayAfterLaunch { session in
+            session.openRowSheet(RowSheet(id: session.current.exercises[0].id))
+        }
+        #expect(session.current.id == push.id)
+        #expect(session.rowSheet != nil)
     }
 
     @Test("At a new day away from the workout screen, the workout up is not marked opened")

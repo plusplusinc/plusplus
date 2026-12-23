@@ -6,6 +6,7 @@
     scripts/nightly-tooling.py usage <night-dir> [<file>]    # exits 1 when a weekly window is at 97%
     scripts/nightly-tooling.py tally <night-dir>             # the agents' tallies, for the retro and the review
     scripts/nightly-tooling.py outcome <night-dir> ran | failed <step> <why>
+    scripts/nightly-tooling.py retro <night-dir>             # merge the night's retro PR, or leave it to the day; exits 3 while armed
     scripts/nightly-tooling.py review <night-dir>            # exits 0 when a setup review is due, opening it
     scripts/nightly-tooling.py review-end <night-dir>        # carry the review's report; keep its last line
     scripts/nightly-tooling.py next <night-dir> [--dry-run]  # exits 0 with the card to take, 1 when none may start
@@ -32,24 +33,24 @@ checked:" line, then writes the night's digest.md and prints it; bare, it only p
 night's, from its files. Its first line is "Night <date>: ran" or "Night <date>: failed: <step>,
 <why>", and "no outcome recorded: still running, or it stopped early" when none was.
 
-`next` holds the night's gates, so no agent can forget one. It starts no card from 5 am to
-midnight, while a phase is open, after a merge that skipped the gates, when this session isn't
-the one `begin` recorded, or when guard-seen holds no line for the session's own calls (the guard
-isn't installed). It reads usage.json, which must be under 15 minutes old: no card when any
-window is at 90%; three a night, unless every weekly window resets by 7 am; and on that night a
-window still open past 7 am keeps half of it free. The night's first `next` puts a card, "Update
-<tool> to <version>", at the top of Definitely for each lint tool `scripts/lint-tools.sh
-outdated` names, unless the board has one by that title or an open one for that tool, and moves
-to Done the cards a night parked or left waiting whose PR has merged since. Then it takes the
-first eligible card that names no file an open PR changes (a retro PR's Markdown under .claude/
-and docs/ holds none back, and a card held back tops the digest) and, when it may change the
-app, fits this month's 70 Xcode Cloud PR hours and leaves room for EXPECTED_RUNS of the night's
-four runs. A card is built in the session's own folder, since Claude Code refuses a subagent's
-edits in another worktree: never the main checkout, whose copies of this script and the guard
-judge the card, and never with uncommitted changes there. `next` makes the card's branch from
-main, switches the session's folder to it with the night's pre-push hook in that worktree's own
-git config, moves the card to In Progress, opens its phase, and prints the card, title,
-worktree, branch, handoff, and last-line file. --dry-run prints the same, or why not, and
+`next` holds the night's gates, so no agent can forget one. It starts no card from 5 am to midnight,
+while a phase is open, after a merge that skipped the gates, when this session isn't the one `begin`
+recorded, or when guard-seen holds no line for the session's own calls (the guard isn't installed).
+It reads usage.json, which must be under 15 minutes old: no card when any window is at 90%; three a
+night, unless every weekly window resets by 7 am; and on that night a window still open past 7 am
+keeps half of it free. The night's first `next` puts a card, "Update <tool> to <version>", at the
+top of Definitely for each lint tool `scripts/lint-tools.sh outdated` names, unless the board has
+one by that title or an open one for that tool, and moves to Done the cards a night parked or left
+waiting whose PR has merged since. Then it takes the first eligible card that names no file an open
+PR changes (a retro PR's Markdown under .claude/ and docs/ holds none back, nor does a PR with no
+activity for 48 hours, which tops the digest to be finished or closed, as does a card held back)
+and, when it may change the app, fits this month's 70 Xcode Cloud PR hours and leaves room for
+EXPECTED_RUNS of the night's four runs. A card is built in the session's own folder, since Claude
+Code refuses a subagent's edits in another worktree: never the main checkout, whose copies of this
+script and the guard judge the card, and never with uncommitted changes there. `next` makes the
+card's branch from main, switches the session's folder to it with the night's pre-push hook in that
+worktree's own git config, moves the card to In Progress, opens its phase, and prints the card,
+title, worktree, branch, handoff, and last-line file. --dry-run prints the same, or why not, and
 changes nothing. What the night keeps outside that folder (a handoff, the review's report) is
 written in it and carried across by `decide` and `review-end`.
 
@@ -66,6 +67,16 @@ checkout's .slices/, unsets the hook, and switches the folder back (when it can'
 start). A card decided before is left as it is, and exits 0. The lead's last line comes from the
 last-line file `next` printed, which the lead Writes, since a line on the command line may hold
 what the guard won't pass, and a pipe into the main checkout's script is no closing step.
+
+`retro` decides on the retro PR this night opened, the newest open one of this account on a
+retro/ branch. It arms auto-merge only when the newest "Retro review at <hash>" comment by this
+account names the PR's head and ends "Verdict: merge", and the PR changes only instructions, docs, and
+scripts, none of which could loosen the night's limits (retro_holds): what decides CI and lint, the
+night's own scripts, skills, and guard, and what an agent or a skill may use. Lowering the agent docs' word budget loosens nothing. Any
+other retro PR stays open for a day session, and the digest says why. Armed, it waits as `decide`
+does, exiting 3 to be run again, and after an hour or a failed check turns auto-merge off. It opens
+no phase, runs only in the session `begin` recorded, and a failure in it leaves the PR to the day
+and exits 2; `begin` turns auto-merge off on one a dead session left armed.
 
 `review` is due from midnight to 5 am, on the first night of a month with no setup review's
 report in .slices/review-setup/ yet, or on a newer major Xcode installed since the last report,
@@ -90,7 +101,7 @@ runs it (HOOK_COMMAND) as a PreToolUse hook on every session's calls, hands it o
 whose input holds the session id of a night's folder; such a hook runs before the permission
 rules, and its deny wins over their allow. With no phase open it allows everything,
 so the retro runs unguarded. Listed under Stop too, the same command sends the night's lead back
-to work, once, when its turn ends with a phase open (stop_decision). During a card it reads each Bash command as the shell would split
+to work, once, when its turn ends with a phase open or the retro PR armed (stop_decision). During a card it reads each Bash command as the shell would split
 it, `bash -c`, `eval`, and `$(...)` included, and denies a merge of a PR (`gh pr merge`, `gh api`
 on a merge path, a GraphQL mutation), any `asc xcode-cloud` command that starts or changes a
 build or workflow and any `asc api` call but a GET, a gh alias being defined, turning off git's
@@ -157,6 +168,8 @@ RUN_LIMIT = 4  # Xcode Cloud PR runs a night's cards may start
 EXPECTED_RUNS = 2  # the runs a card that may change the app needs: its PR's, and one more push
 MERGE_POLL = timedelta(minutes=8)  # `decide` polls an armed PR this long, inside a ten-minute Bash call
 MERGE_WAIT = timedelta(hours=1)  # an armed PR not merged by then is parked
+UNMERGED = "its PR check failed, or didn't finish within the hour"
+STALE_PR = timedelta(hours=48)  # an open PR with no activity for this long holds no card back
 STARTED = time.monotonic()  # each command is its own process
 # A read the hooks wait on gives up after this, well inside the hook's own timeout, so a slow
 # service denies the call rather than letting Claude Code run it when the hook times out.
@@ -185,6 +198,17 @@ PROTECTED = [
 # name; a file added to either belongs here too.
 DAY_ONLY = (".claude/", "docs/")  # a PR entirely under these waits for the day
 RETRO_TITLE = "Retro of"  # how every retro PR's title starts (.claude/skills/retro/SKILL.md)
+RETRO_BRANCH = "retro/"  # how its branch starts
+# What a retro PR may change and still merge at night: the instructions a retro is for, and
+# scripts, never the app or its tests. Of those, RETRO_HOLDS waits for the day: a card's PROTECTED
+# files less the instructions and the board's script, which judges nothing, and then the skills
+# and agents that hold the night to its limits, the verifier whose record a card merges on included.
+RETRO_MAY = (".claude/*", "docs/*", "scripts/*", "CLAUDE.md", "AGENTS.md", "README.md")
+RETRO_HOLDS = [p for p in PROTECTED if p not in (".claude/*", "CLAUDE.md", "AGENTS.md", "scripts/board.sh",
+                                                 "scripts/board-test.py")] + [
+    ".claude/skills/night/*", ".claude/skills/nightly-card/*", ".claude/skills/retro/*",
+    ".claude/agents/reviewer.md", ".claude/agents/verifier.md"]
+WORD_BUDGET = re.compile(r"^(\w+_WORDS)=(\d+)$", re.M)  # scripts/lint.sh's
 REVIEW_REPORTS = ".slices/review-setup"  # in the main checkout (.claude/skills/review-setup/)
 REVIEW_LIMIT = timedelta(minutes=90)  # a setup review's phase closes after this, or at the 5 am cutoff
 TALLY = "agent-tally.txt"  # the retro's agents' tally, in the night's folder (.claude/skills/retro/)
@@ -197,7 +221,10 @@ TEST_PATTERN = r"@Test([^A-Za-z]|$)|func test[A-Z_]"
 FEWER_TESTS = "Fewer tests:"  # the PR body's line that explains a drop, naming its target
 FAILURES = (RuntimeError, OSError, ValueError, KeyError, subprocess.SubprocessError)
 # The lines a verifier record may hold after its header (.claude/agents/verifier.md).
-RECORD_LINE = re.compile(r"- (criterion|test|design|crash|other), (new|known): \S")
+RECORD_LINE = re.compile(r"- (failed|passed|test|design|crash|other), (new|known): \S")
+RECORD_FAILURES = ("failed", "crash")
+# A parked card's next step. /onward finds these cards by "a daytime /onward", so keep those words.
+PARKED_NEXT = "- Next: a daytime /onward reads the PR and the handoff in `.slices/`.\n"
 
 # The night's files, in its folder.
 SESSION = "session"
@@ -219,7 +246,7 @@ OUTCOME = "outcome.txt"  # "ran" or "failed: <step>, <why>", which `outcome` wri
 # Writes there, since a line given on the command line may hold what the guard won't pass.
 LAST_LINE = ".build/last-line.txt"
 # The night's steps, which only its lead runs, from the main checkout's script.
-NIGHT_STEPS = {"night", "begin", "usage", "tally", "outcome", "review", "review-end", "next", "decide",
+NIGHT_STEPS = {"night", "begin", "usage", "tally", "outcome", "retro", "review", "review-end", "next", "decide",
                "digest", "hook", "pre-push"}
 # .claude/settings.json's PreToolUse command: the main checkout's guard, found from the text of
 # the session's folder alone, which the app sets: the main checkout itself, or a worktree the app
@@ -237,6 +264,16 @@ def checkout_note(folder):
     except OSError:
         return []
     return [f"Not checked: {text}"] if text else []
+
+
+def release_note(folder):
+    """The digest's line when scripts/nightly-retro.sh release found main not building in Release,
+    from release-build.txt, which it writes only then: the next version tag's archive would fail."""
+    try:
+        text = (Path(folder) / "release-build.txt").read_text(errors="replace").strip()
+    except OSError:
+        return []
+    return [text] if text else []
 
 
 def start_count(folder):
@@ -440,12 +477,24 @@ def likely_files(body, repo_files):
 
 def clash_files(pr):
     """The files of an open PR a card may collide with: all of them, but a retro PR's Markdown
-    under .claude/ and docs/. The retro's PR stays open until a day session merges it, often a
-    day, and edits the rules there, so counting them would hold back every card naming one."""
+    under .claude/ and docs/. A retro PR the night didn't merge stays open until a day session
+    does, often a day, and edits the rules there, so counting them would hold back every card
+    naming one."""
     files = [f["path"] for f in pr["files"]]
     if pr["title"].startswith(RETRO_TITLE):
         return [f for f in files if not (f.endswith(".md") and f.startswith(DAY_ONLY))]
     return files
+
+
+def split_stale(prs, now):
+    """(live, stale): the open PRs with activity in the last STALE_PR, and the rest. A PR nobody is
+    working on held every card naming one of its files back until someone merged or closed it,
+    and the night leaves such PRs itself, parked or waiting for the maintainer. A card that then
+    lands on a stale PR's files costs that PR a merge conflict."""
+    live, stale = [], []
+    for pr in prs:
+        (stale if now - when(pr["updatedAt"]) >= STALE_PR else live).append(pr)
+    return live, stale
 
 
 def overlap(likely, files):
@@ -527,7 +576,8 @@ def verifier_record(comments):
     """(hash, failures, unread) of the newest "Verifier record" comment, or None when there is none.
 
     Strict, so a misspelled failure never reads as a pass: unread holds every line that is
-    neither `- <kind>, <new|known>: ...` nor `- No findings`, and a record with no lines.
+    neither `- <kind>, <new|known>: ...` nor `- No findings`, and a record with no lines. So is
+    `criterion`, the kind before `failed` and `passed`, which verifiers wrote for both (#389).
     """
     records = [c for c in comments if c.startswith("Verifier record")]
     if not records:
@@ -536,9 +586,57 @@ def verifier_record(comments):
     match = re.fullmatch(r"Verifier record, ([0-9a-f]{7,40})", header.strip())
     lines = [line.rstrip() for line in lines if line.strip()]
     kinds = [(line, RECORD_LINE.match(line)) for line in lines]
-    failures = [line for line, match in kinds if match and match[1] in ("criterion", "crash")]
+    failures = [line for line, match in kinds if match and match[1] in RECORD_FAILURES]
     unread = [line for line, match in kinds if not match and line != "- No findings"]
     return (match[1] if match else None), failures, unread or ([] if lines else ["(no lines)"])
+
+
+def retro_verdict(comments, head):
+    """Why the newest "Retro review at <hash>" comment doesn't let the PR merge at `head`, else None."""
+    reviews = [c.strip().splitlines() for c in comments if c.startswith("Retro review at ")]
+    if not reviews:
+        return "no reviewer's comment on the PR"
+    header, last = reviews[-1][0].strip(), reviews[-1][-1].strip()
+    match = re.fullmatch(r"Retro review at ([0-9a-f]{7,40})", header)
+    if not match or not head.startswith(match[1]):
+        return "its review doesn't name the PR's newest commit"
+    if last == "Verdict: merge":
+        return None
+    said = re.fullmatch(r"Verdict: wait:?\s*(.*)", last)
+    return f"its reviewer said to wait: {said[1] or 'no reason given'}" if said else "its review ends on no verdict"
+
+
+def grants(text):
+    """An agent definition's or a skill's frontmatter, without the keys that only describe it:
+    its tools, permission mode, hooks, and model. A rule's says only which files load it."""
+    match = re.match(r"---\n(.*?)\n---\s*$", text, re.M | re.S)
+    if not match:
+        return ""
+    return re.sub(r"^(name|description|argument-hint):.*(\n[ \t]+.*)*\n?", "", match[1] + "\n", flags=re.M).strip()
+
+
+def only_lowers_budget(before, after):
+    """Whether scripts/lint.sh changed only in word budgets that went down."""
+    old, new = dict(WORD_BUDGET.findall(before)), dict(WORD_BUDGET.findall(after))
+    return (WORD_BUDGET.sub(r"\1=", before) == WORD_BUDGET.sub(r"\1=", after)
+            and all(int(new[name]) <= int(old[name]) for name in new))
+
+
+def retro_holds(files, before, after):
+    """The changed files that keep a retro PR from merging at night: any outside RETRO_MAY, and any
+    that could loosen what limits the night. before(path) and after(path) read a file, "" when it isn't there."""
+    held = []
+    for f in files:
+        if f == "scripts/lint.sh" and only_lowers_budget(before(f), after(f)):
+            continue
+        # In .claude/, all but Markdown runs or grants something: settings, hooks, a skill's scripts.
+        # A new agent's definition grants every tool when it names none.
+        granting = f.startswith(".claude/") and not f.startswith(".claude/rules/") and (
+            grants(before(f)) != grants(after(f)) or f.startswith(".claude/agents/") and not before(f))
+        if (granting or f.startswith(".claude/") and not f.endswith(".md")
+                or not any(fnmatch.fnmatch(f, p) for p in RETRO_MAY) or any(fnmatch.fnmatch(f, p) for p in RETRO_HOLDS)):
+            held.append(f)
+    return held
 
 
 def only_tests(files):
@@ -1345,11 +1443,15 @@ def closing_step(night, phase):
 
 def stop_decision(night, call):
     """Why the night's lead may not end its turn yet, or None: once per stop, while a phase is
-    open. On seven nights from 2026-11-26 to 2026-12-08 the lead ended its turn seconds after
+    open or the retro PR is armed. On seven nights from 2026-11-26 to 2026-12-08 the lead ended its turn seconds after
     the verifier handed back, to wait for the agent's usage line, and the notification that
     brought it started no turn, so the night ended with its card undecided."""
     phase = night.state().get("phase")
-    if not phase or call.get("agent_id") or call.get("stop_hook_active"):
+    if call.get("agent_id") or call.get("stop_hook_active"):
+        return None
+    if not phase and (night.state().get("retro") or {}).get("decision") == "armed":
+        return f"The retro PR is still armed, and a turn that ends now may not start again: run {night.script} retro {night.dir}."
+    if not phase:
         return None
     return ("A phase of the night is still open, and a turn that ends now may not start again. If an agent you "
             "started has not handed back, end your turn again to wait for it. If it has, go on now, without "
@@ -1384,14 +1486,18 @@ def begin(night, now, session):
     for folder in earlier:  # an ended night's session: the guard, which reads each, reads one
         (folder / SESSION).unlink(missing_ok=True)
     for folder in ([Night(earlier[-1])] if earlier else []) + [night]:
+        left = []
         try:
-            line = park_left_open(folder, night, now if folder is night else None)
+            left.append(disarm_left_retro(folder))
+        except FAILURES as error:
+            night.note("unchecked", [f"auto-merge on the retro PR {folder.dir.name} left armed ({error})"])
+        try:
+            left.append(park_left_open(folder, night, now if folder is night else None))
         except FAILURES as error:
             if folder is night:
                 raise
             night.note("unchecked", [f"a card {folder.dir.name} may have left open ({error})"])
-            continue
-        if line:
+        for line in filter(None, left):
             lines.append(line)
             if folder is not night:
                 night.note("earlier", [line])
@@ -1481,7 +1587,7 @@ def park_left_open(folder, tonight, now):
         disarm(folder)
         board("state", phase["item"], stdin=f"- The nightly run of {folder.dir.name} ended while taking "
               f"this card{on}, so it is still In Progress and its PR, if any, is as the card's run left it.\n"
-              "- Next: a daytime /onward reads the PR and the handoff in `.slices/`.\n")
+              + PARKED_NEXT)
     except FAILURES as error:
         tonight.note("unchecked", [f"parking \"{phase['title']}\", left open by a run that ended ({error})"])
     entry = folder.entry(phase["item"])
@@ -1569,12 +1675,15 @@ def refusal(night, now, session):
 
 
 def choose(night, now, tried):
-    """((item, title, body), month hours, held) of the first card that may start, or (None, why
-    not, held). held are the cards an open PR holds back."""
+    """((item, title, body), month hours, held, stale) of the first card that may start, or (None,
+    why not, held, stale). held are the cards a live open PR holds back, and stale the open PRs
+    that hold none back any more (split_stale), each as the digest's line names it."""
     runs = xcode_cloud_runs()
     hours, tonight = month_hours(runs, now), runs_tonight(runs, night.start(), night.dir)
-    open_files = {pr["number"]: clash_files(pr) for pr in
-                  gh_json("pr", "list", "--state", "open", "--json", "number,files,title")}
+    live, idle = split_stale(gh_json("pr", "list", "--state", "open", "--json", "number,files,title,updatedAt"), now)
+    open_files = {pr["number"]: clash_files(pr) for pr in live}
+    stale = [f"#{pr['number']} {pr['title']}, no activity since {when(pr['updatedAt']).astimezone():%b %-d}"
+             for pr in idle]
     repo_files = set(sh("git", "ls-tree", "-r", "--name-only", "origin/main").split())
     held, skipped = [], []
     for item, status, feature, title, body in board_cards(board_rows()):
@@ -1598,10 +1707,10 @@ def choose(night, now, tried):
             if re.search(r"^Nightly:", body, re.M):
                 skipped.append(f"\"{title}\": {why}")
             continue
-        return (item, title, body), hours, held
+        return (item, title, body), hours, held, stale
     if skipped:
-        return None, "no card in Definitely may start tonight: " + "; ".join(skipped) + ".", held
-    return None, "no eligible tooling card left in Definitely.", held
+        return None, "no card in Definitely may start tonight: " + "; ".join(skipped) + ".", held, stale
+    return None, "no eligible tooling card left in Definitely.", held, stale
 
 
 def install_pre_push(night, worktree):
@@ -1681,10 +1790,10 @@ def next_card(night, now, session, dry_run):
             night.set_state(night_read=True, tests_before=tests)
             for key, value in (("closed", closed), ("added", added), ("unchecked", unchecked + more)):
                 night.note(key, value)
-    card, detail, held = choose(night, now, {c["item"] for c in night.cards()})
+    card, detail, held, stale = choose(night, now, {c["item"] for c in night.cards()})
     if not dry_run:
         # Replaced, not added to: an earlier `next` held cards on PRs that have merged since.
-        night.write(NOTES, {**night.notes(), "held": held})
+        night.write(NOTES, {**night.notes(), "held": held, "stale": stale})
     if not card:
         return None, detail
     item, title, body = card
@@ -1740,8 +1849,7 @@ def park(night, entry, pr, why):
     if pr:
         disable_auto(pr["number"])
         sh("gh", "pr", "ready", str(pr["number"]), "--undo", check=False)
-    board("state", entry["item"], stdin=f"- Parked by the nightly run: {why}. {where}.\n- Next: "
-          "a daytime /onward reads the PR and the handoff in `.slices/`.\n")
+    board("state", entry["item"], stdin=f"- Parked by the nightly run: {why}. {where}.\n" + PARKED_NEXT)
     return "parked", f"Parked \"{entry['title']}\": {why} ({where})."
 
 
@@ -1822,30 +1930,100 @@ def proof(entry):
 
 
 def wait_merge(night, entry):
+    """An armed card's PR: merged, parked when its check failed or the hour passed, else still armed."""
+    n = entry["pr"]
+    outcome, merge = poll_merge(n, entry["armed_at"])
+    if outcome == "merged":
+        night.update(entry["item"], decision="merged", merge=merge, proof=proof(entry))
+        close_phase(night)
+        board("status", entry["item"], "Done")
+        return "merged", f"#{n} merged as {merge[:7]}."
+    if outcome == "failed":
+        return park(night, entry, {"number": n}, UNMERGED)
+    return "armed", "armed: run decide again"
+
+
+def poll_merge(n, armed_at):
     """Polls an armed PR once a minute for up to MERGE_POLL, since a check may not exist yet when
-    auto-merge is armed: merged, parked when the required check, "PR check", failed or an hour has
-    passed since arming, else still armed."""
+    auto-merge is armed: ("merged", its commit), ("failed", None) when the required check, "PR
+    check", failed or an hour has passed since arming, else ("armed", None)."""
     # From the process's start, so the gates `decide` ran before arming count too.
     deadline = STARTED + MERGE_POLL.total_seconds()
-    n = entry["pr"]
     while True:
         pr = gh_json("pr", "view", str(n), "--json", "state,mergeCommit,statusCheckRollup")
         if pr["state"] == "MERGED":
-            merge = pr["mergeCommit"]["oid"]
-            night.update(entry["item"], decision="merged", merge=merge, proof=proof(entry))
-            close_phase(night)
-            board("status", entry["item"], "Done")
-            return "merged", f"#{n} merged as {merge[:7]}."
+            return "merged", pr["mergeCommit"]["oid"]
         # The newest run's word only: a push or a body edit cancels the run it supersedes, and
         # that cancelled run stays in the list beside the one that replaced it (#345, parked green).
         checks = sorted((c for c in pr["statusCheckRollup"] if c.get("name") == "PR check"),
                         key=lambda c: c.get("startedAt") or "")
         failed = bool(checks) and checks[-1].get("conclusion") in ("FAILURE", "CANCELLED", "TIMED_OUT")
-        if failed or datetime.now().astimezone() - datetime.fromisoformat(entry["armed_at"]) > MERGE_WAIT:
-            return park(night, entry, {"number": n}, "its PR check failed, or didn't finish within the hour")
+        if failed or datetime.now().astimezone() - datetime.fromisoformat(armed_at) > MERGE_WAIT:
+            return "failed", None
         if time.monotonic() >= deadline:
-            return "armed", "armed: run decide again"
+            return "armed", None
         time.sleep(60)
+
+
+def retro_merged(night, retro, merge):
+    night.set_state(retro={**retro, "decision": "merged", "merge": merge})
+    return "merged", f"#{retro['pr']} merged as {merge[:7]}."
+
+
+def leave_retro(night, retro, why):
+    """The retro PR stays open for a day session, with auto-merge off, unless it merged meanwhile.
+    Recorded only once that is sure, so an armed PR this fails on reads as armed, and the next
+    `begin` tries again."""
+    disable_auto(retro["pr"])
+    if retro.get("armed_at"):
+        pr = gh_json("pr", "view", str(retro["pr"]), "--json", "state,mergeCommit")
+        if pr["state"] == "MERGED":
+            return retro_merged(night, retro, pr["mergeCommit"]["oid"])
+    night.set_state(retro={**retro, "decision": "waiting", "why": why})
+    return "waiting", f"#{retro['pr']} waits for a day session: {why}."
+
+
+def decide_retro(night, now):
+    """(decision, line) for tonight's retro PR: merged, waiting for the day, armed (run retro
+    again), or none when there is nothing to decide."""
+    retro = night.state().get("retro") or {}
+    if retro.get("decision") != "armed":
+        prs = [pr for pr in gh_json("pr", "list", "--state", "open", "--author", "@me", "--search",
+                                    f"created:>={night.since()}", "--json", "number,title,headRefName,headRefOid,comments")
+               if pr["headRefName"].startswith(RETRO_BRANCH) and pr["title"].startswith(RETRO_TITLE)]
+        pr = max(prs, key=lambda p: p["number"], default=None)
+        if not pr or pr["number"] == retro.get("pr"):
+            return "none", "No retro PR to decide on."
+        n, sha = pr["number"], pr["headRefOid"]
+        retro = {"pr": n, "title": pr["title"], "head": sha}
+        night.set_state(retro={**retro, "decision": "waiting", "why": "deciding on it didn't finish"})
+        sh("git", "fetch", "--quiet", "origin", "main", f"pull/{n}/head")
+        base = sh("git", "merge-base", "origin/main", sha).strip()
+        files = sh("git", "diff", "--name-only", "--no-renames", "-z", base, sha).rstrip("\0").split("\0")
+        held = retro_holds(files, *(lambda f, rev=rev: sh("git", "show", f"{rev}:{f}", check=False) for rev in (base, sha)))
+        me = sh("gh", "api", "user", "--jq", ".login").strip()
+        why = (f"it touches {', '.join(held)}, which a retro may not merge at night" if held else
+               retro_verdict([c["body"] for c in pr["comments"] if (c.get("author") or {}).get("login") == me], sha))
+        if why:
+            return leave_retro(night, retro, why)
+        retro = {**retro, "decision": "armed", "files": files, "armed_at": now.isoformat()}
+        # Recorded before arming, so a session that ends here leaves a PR `begin` disarms.
+        night.set_state(retro=retro)
+        sh("gh", "pr", "merge", str(n), "--auto", "--squash", "--match-head-commit", sha)
+    outcome, merge = poll_merge(retro["pr"], retro["armed_at"])
+    if outcome == "merged":
+        return retro_merged(night, retro, merge)
+    if outcome == "failed":
+        return leave_retro(night, retro, UNMERGED)
+    return "armed", "armed: run retro again"
+
+
+def disarm_left_retro(folder):
+    """Turns auto-merge off on a retro PR a session that ended left armed, and says so."""
+    retro = folder.state().get("retro") or {}
+    if retro.get("decision") == "armed":
+        return f"Retro PR of {folder.dir.name}: " + leave_retro(folder, retro, "the night's session ended before it merged")[1]
+    return None
 
 
 def audit(night):
@@ -1863,7 +2041,9 @@ def audit(night):
               if c["decision"] == "unarmed" and c["pr"] not in found]
     unarmed = [pr for pr in merged if pr["headRefName"] in branches and pr["number"] not in armed] + during
     night.note("unarmed", unarmed)
-    night.note("others", [pr for pr in merged if pr["headRefName"] not in branches])
+    retro = night.state().get("retro") or {}
+    retro = retro["pr"] if retro.get("decision") == "merged" else None  # its own line in the digest
+    night.note("others", [pr for pr in merged if pr["headRefName"] not in branches and pr["number"] != retro])
     if unarmed:
         night.set_state(stopped="merged to main tonight without the night's gates: "
                         + ", ".join(f"#{pr['number']}" for pr in unarmed) + ".")
@@ -2183,9 +2363,10 @@ def card_lines(folder, state, cards, notes):
 
 def night_digest(folder):
     """The night's digest, from its files alone: its outcome first, then merges that skipped the
-    gates, a main checkout the night couldn't bring up to date, what went unchecked, and the cards
-    an open PR held back, so a day session merges or closes that PR first; then its usage, its
-    cards, the setup review, and why no more cards started."""
+    gates, a main checkout the night couldn't bring up to date, what went unchecked, the open PRs
+    gone stale, and the cards an open PR held back, so a day session finishes or closes those PRs
+    first; then its usage, its retro PR, its cards, the setup review, and why no more cards
+    started."""
     folder = Path(folder)
     try:
         outcome = (folder / OUTCOME).read_text().strip()
@@ -2197,6 +2378,7 @@ def night_digest(folder):
         state, cards, notes = night.state(), night.cards(), night.notes()
     except (OSError, ValueError) as error:
         state, cards, notes = {}, [], {"unchecked": [f"the night's files ({error})"]}
+    lines += release_note(folder)
     lines += [f"Merged without the night's gates: #{pr['number']} {pr['title']}, by "
               f"{(pr.get('mergedBy') or {}).get('login', 'unknown')}; none of the night's gates ran on it. "
               f"Review it; undo: git revert {((pr.get('mergeCommit') or {}).get('oid') or '?')[:7]}"
@@ -2204,9 +2386,17 @@ def night_digest(folder):
     lines += checkout_note(folder)
     lines += notes.get("earlier", [])
     lines += [f"Not checked: {u}" for u in dict.fromkeys(notes.get("unchecked", []))]
+    lines += [f"Finish or close: {s}" for s in notes.get("stale", [])]
     lines += [f"Waits on an open PR: {h}" for h in notes.get("held", [])]
     rows = plan_windows(folder)
     lines.append(f"Not checked: usage, {rows}" if isinstance(rows, str) else plan_usage_line(rows))
+    retro = state.get("retro") or {}
+    if retro.get("decision") == "merged":
+        lines.append("Retro: " + digest_block({"number": retro["pr"], "title": retro["title"]}, retro["merge"],
+                                              retro["files"], "reviewed at its head, PR check passed"))
+    elif retro:
+        lines.append(f"Retro: #{retro['pr']} {retro['title']} waits for a day session: "
+                     + retro.get("why", "it was still armed when the digest was written"))
     if state.get("night_read") or cards:
         lines += card_lines(folder, state, cards, notes)
     if "review" in notes or notes.get("review_blocked"):
@@ -2238,6 +2428,27 @@ def usage_exit(code):
 def exit_with(status, text):
     print(text, file=sys.stderr if status == 2 else sys.stdout)
     sys.exit(status)
+
+
+def run_retro(night, now, session):
+    """`retro`'s (exit status, text): 0 when decided or nothing to decide, 3 while armed, and 2 when
+    it can't, which leaves the PR to the day with auto-merge off."""
+    if not session or session != night.session():
+        return 2, "retro refused: this session isn't the one begin recorded."
+    try:
+        decision, line = decide_retro(night, now)
+        return (3 if decision == "armed" else 0), line
+    except Exception as error:  # noqa: BLE001 - whatever failed, the PR stays open, disarmed
+        why = f"deciding on the retro PR failed: {type(error).__name__}: {error}"
+        retro = night.state().get("retro")
+        try:
+            if retro:
+                leave_retro(night, retro, why)
+            else:
+                night.note("unchecked", [why])
+        except Exception as again:  # noqa: BLE001 - the digest says so, at the top
+            night.note("unchecked", [f"turning auto-merge off on the retro PR ({again})"])
+        return 2, why
 
 
 def run_review(night, now, session):
@@ -2346,6 +2557,8 @@ def main(args):
         exit_with(*run_next(Night(rest[0]), now, session, rest[1:] == ["--dry-run"]))
     elif command == "decide" and len(rest) == 2:
         exit_with(*run_decide(Night(rest[0]), rest[1], now))
+    elif command == "retro" and len(rest) == 1:
+        exit_with(*run_retro(Night(rest[0]), now, session))
     elif command == "review" and len(rest) == 1:
         exit_with(*run_review(Night(rest[0]), now, session))
     elif command == "review-end" and len(rest) == 1:

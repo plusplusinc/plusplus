@@ -76,7 +76,7 @@ extension LiveWorkout {
             return LineSet(
                 round: round,
                 state: state,
-                numbers: numbers(of: shown) ?? item.plannedNumbers,
+                numbers: numbers(of: shown) ?? item.plannedNumbers(round: round),
                 set: state == .toCome || sheetParts(of: shown).isEmpty ? nil : shown,
             )
         }
