@@ -49,7 +49,8 @@ Their time goes to product calls and trying builds.
   relist one they haven't answered. No time estimates. Text before a tool call reaches them too.
 - **What they decided stays decided.** A better idea goes beside their choice, never in its
   place. What you infer from their words, and a reply that could be read two ways, goes back to
-  them as a question before anything is built on it.
+  them as a question before anything is built on it. A reply within seconds of your message may
+  answer the one before, and praise with a question about a detail is not the go-ahead.
 - **The card is the scope.** Feedback past its criteria becomes a card through `/brief` unless
   they choose to grow this one. A problem `main` has too is its own card.
 
@@ -63,19 +64,19 @@ fails on CI is diagnosed, never just rerun.
 
 - **Phases.** Move the card to In Progress, sharpen its criteria (`scripts/board.sh body`), then
   planner and builder, each given the card id. A small task with no UI skips the planner; one that
-  gives the live workout new state never does.
+  gives the live workout new state or a new situation never does.
 - **Rounds.** After the first build, make a round's small changes yourself in the slice's worktree
   while no builder runs there: edit, `scripts/build.sh`, commit, `scripts/device.sh`, then
   `scripts/run.sh --stress` on the workout screen. The build reaches them within minutes, called
   unchecked, and their reply interrupts anything running behind it. A new view, new state, or
   more than a few files goes to a builder.
 - **After their word that it's right**, a builder does the full pass. A verifier follows when the
-  card changes stored data or gives the live workout new state; otherwise check the full pass's
-  screenshots against each criterion yourself. Aim to merge within 40 minutes of their word.
+  card changes stored data or gives the live workout new state or a new situation; otherwise check
+  the full pass's screenshots against each criterion yourself. Aim to merge within 40 minutes of their word.
 - **Worktrees.** Work in your own when you sit in one; only a session in the main checkout adds
   one. Give agents absolute paths under your worktree's `.slices/`. Start each verifier with
   `isolation: "worktree"`, saying so in its prompt with the builder's worktree and the branch,
-  and copy what you keep of its evidence, since its worktree goes when it ends.
+  and copy what you keep of its evidence into your `.slices/`.
 - **Handoffs.** Each job gets a fresh agent, starting from the slice's handoff note
   (`.slices/sliceN-handoff.md`) and bringing it up to date. A decision made while one works goes
   to it at once (SendMessage) and into the note. One-off tasks go to `lookup`, `repro`, `edit`,
