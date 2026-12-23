@@ -58,6 +58,6 @@ struct SupersetDoneOnceTests {
         let (live, now) = WatchFixture.run(workout, sets: 0, then: 10)
         let face = try #require(live.watchFace(at: now, locale: locale))
         #expect(face.spokenCaption.replacingOccurrences(of: "\u{00A0}", with: " ") == reads)
-        #expect(live.watchList(locale: locale).first?.detail == reads)
+        #expect(live.watchList(locale: locale).first?.spokenDetail == reads)
     }
 }
