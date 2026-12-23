@@ -134,6 +134,16 @@ elif args[:2] == ["simctl", "list"]:
 elif args[:3] == ["simctl", "runtime", "list"]:
     print("{}")
 """
+# Stands in for lsof: the real one, but over the test's own child processes (tidy, and any the
+# test starts), since every process on the Mac takes it about a second, most of a tidy run.
+# The Mac's pgrep leaves out its own ancestors, tidy among them, unless given -a; Linux's never
+# does, and its -a prints more than the pid. nightly-tooling-test.py holds a copy.
+FAKE_LSOF = """#!/bin/sh
+[ "$(uname)" = Darwin ] && all=-a lsof=/usr/sbin/lsof || all= lsof=/usr/bin/lsof
+pids=$(pgrep $all -P "$TIDY_TEST_PID" | paste -sd , -)
+[ -n "$pids" ] || { echo "fake lsof: no child of $TIDY_TEST_PID" >&2; exit 1; }
+exec "$lsof" "$@" -p "$pids"
+"""
 READS = ("simctl list", "simctl runtime list", "--sdk")
 SWEEP = "simctl delete unavailable"  # tidy's last step, for simulators left without a runtime
 
@@ -154,7 +164,7 @@ class Tidy(unittest.TestCase):
         os.makedirs(self.fake)
         for script in ("tidy.sh", "sim.sh", "common.sh", "stale-simulators.py"):
             shutil.copy(ROOT / "scripts" / script, os.path.join(self.clone, "scripts"))
-        for name, text in (("xcrun", FAKE_XCRUN), ("gh", "#!/bin/sh\n")):  # gh: no merged PRs
+        for name, text in (("xcrun", FAKE_XCRUN), ("gh", "#!/bin/sh\n"), ("lsof", FAKE_LSOF)):  # gh: no merged PRs
             path = os.path.join(self.fake, name)
             Path(path).write_text(text)
             os.chmod(path, 0o755)
@@ -163,7 +173,7 @@ class Tidy(unittest.TestCase):
         self.env = {key: value for key, value in os.environ.items()
                     if not key.startswith(("PLUSPLUS_", "GIT_CONFIG_"))}
         self.env.update(
-            PATH=self.fake + os.pathsep + os.environ["PATH"],
+            PATH=self.fake + os.pathsep + os.environ["PATH"], TIDY_TEST_PID=str(os.getpid()),
             GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
             GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com",
             GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.com")
@@ -422,6 +432,68 @@ class Tidy(unittest.TestCase):
         self.assertNotIn("topic", out)
         self.assertNotIn("agent-fresh", out)
         self.assertNotIn("agent-detached", out)
+
+    def test_a_worktree_folder_deleted_by_hand_is_pruned_and_tidy_finishes(self):
+        self.simulator("by-hand", HOUR)
+        self.simulator("held", HOUR)
+        self.git("worktree", "lock", self.worktree("held"))  # prune leaves a locked one
+        detached = self.worktree("detached")
+        self.git("worktree", "add", "--quiet", "--detach", detached)
+        self.commit(detached, {"x.txt": "a commit no branch holds\n"})
+        head = self.git("-C", detached, "rev-parse", "HEAD").strip()
+        for name in ("by-hand", "held", "detached"):
+            shutil.rmtree(self.worktree(name))
+        out, acts = self.tidy()
+        self.assertIn(f"tidy: kept {detached}: its folder is gone, and it was detached at {head},"
+                      " which no branch holds\n", out)
+        self.assertIn("tidy: prune worktrees whose folder is gone: by-hand\n", out)
+        self.assertIn(f"tidy: kept {self.worktree('held')}: git can't read it", out)
+        self.assertIn(f"tidy: kept {detached}: git can't read it", out)
+        self.assertEqual(acts, ["simctl delete UDID-by-hand", SWEEP])  # it ran to the end
+        listed = self.git("worktree", "list")
+        self.assertNotIn("by-hand", listed)
+        self.assertIn(head[:7], listed)
+
+    def test_an_idle_agent_worktree_s_build_folders_go_and_the_rest_stays(self):
+        unlanded = {"x.txt": "a line only this agent's branch holds\n"}
+        names = ("idle", "fresh", "locked", "built", "used", "named")
+        for name in names:
+            self.agent(name, unlanded, age=HOUR if name == "fresh" else 2 * DAY)
+        topic = self.worktree("topic")  # a session's, never an agent's
+        self.git("worktree", "add", "--quiet", "-b", "topic", topic)
+        build = ("DerivedData/Build/x", "DerivedData/Logs/x", "dd-sim/Build/x", "dd-sim/Logs/x",
+                 "spm/workspace-state.json", ".freeing-old/x", "screenshots/a.png", "rec/Build/x")
+        for path in [self.worktree(f"agent-{name}") for name in names] + [topic]:
+            for file in build:
+                Path(path, ".build", file).parent.mkdir(parents=True, exist_ok=True)
+                Path(path, ".build", file).write_text("x\n")
+            for top, folders, files in os.walk(os.path.join(path, ".build"), topdown=False):
+                for name in folders + files + [""]:
+                    os.utime(os.path.join(top, name), (time.time() - 2 * DAY,) * 2)
+        Path(self.worktree("agent-built"), ".build/results").mkdir()  # a build ran today
+        self.git("worktree", "lock", self.worktree("agent-locked"))
+        for state in ("HEAD", "index", "logs/HEAD"):
+            os.utime(os.path.join(self.clone, ".git", "worktrees", "topic", state), (time.time() - 2 * DAY,) * 2)
+        used = subprocess.Popen(["sleep", "60"], cwd=self.worktree("agent-used"))
+        named = subprocess.Popen(["sh", "-c", "sleep 60; true", self.worktree("agent-named") + "/x"])
+        for process in (used, named):
+            self.addCleanup(process.wait)
+            self.addCleanup(process.kill)
+
+        out, _ = self.tidy()
+        idle = self.worktree("agent-idle")
+        self.assertEqual(sorted(line for line in out.splitlines() if ".build" in line), [
+            f"tidy: delete {idle}/.build/.freeing-old, idle 2d",
+            f"tidy: delete {idle}/.build/DerivedData, idle 2d",
+            f"tidy: delete {idle}/.build/dd-sim, idle 2d",
+            f"tidy: delete {idle}/.build/spm, idle 2d",
+            f"tidy: kept {self.worktree('agent-named')}/.build: a running command names it",
+            f"tidy: kept {self.worktree('agent-used')}/.build: sleep (pid {used.pid}) works in it",
+        ])
+        self.assertEqual(sorted(os.listdir(os.path.join(idle, ".build"))), ["rec", "screenshots"])
+        self.assertTrue(Path(idle, "x.txt").exists())
+        for kept in ("agent-fresh", "agent-locked", "agent-built", "agent-used", "agent-named", "topic"):
+            self.assertTrue(Path(self.worktree(kept), ".build/DerivedData/Build/x").exists(), kept)
 
     def test_create_makes_an_extra_named_after_its_checkout_once(self):
         self.simulator("topic", 2 * HOUR)

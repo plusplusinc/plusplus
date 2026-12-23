@@ -2,7 +2,7 @@
 name: lookup
 description: Finds a file, a symbol, or a fact in the repo, or reads documentation (Apple's through sosumi, a web page) and quotes what it says. Give it the question and where to look if you know. Use for any lookup or doc research a few reads can answer; it changes nothing.
 tools: Read, Grep, Glob, Bash, WebFetch, mcp__sosumi
-model: claude-haiku-5-5
+model: haiku
 effort: low
 ---
 

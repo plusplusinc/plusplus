@@ -55,10 +55,26 @@ public final class AppSession {
     /// The finished workout sessions as of the last read (`refreshLog()`), with any finished since
     /// (`finish(at:)`); nil until the first read.
     public internal(set) var log: WorkoutLog?
-    /// Counts the finishes, so a read of the log begun before one reads again (`refreshLog()`).
+    /// The finishes alone, as launch reads them before its first frame (`refreshFinishes()`),
+    /// with any finished since, until the whole log is read; nil otherwise.
+    var finishesBeforeLog: [WorkoutFinish]?
+    /// A read of the log failed and none has landed since, so the log may never come.
+    @ObservationIgnored var hasLogFailed = false
+    /// Called as each read of the log ends, landed or failed: how the Watch's link answers what
+    /// it was asked before the log was read (`PhoneLink`).
+    @ObservationIgnored var onLogRead: [() -> Void] = []
+    /// Counts the finishes and the deletes from Log, so a read of the log begun before one reads
+    /// again (`refreshLog()`).
     @ObservationIgnored var finishes = 0
+    /// The read of the log under way, which a call to `refreshLog()` meanwhile waits for.
+    @ObservationIgnored var logRead: Task<Void, Never>?
     /// The workout session in progress on the open workout, from Start until Finish or Discard.
-    public private(set) var workoutSession: WorkoutSession?
+    public private(set) var workoutSession: WorkoutSession? {
+        didSet { isInProgress = workoutSession != nil }
+    }
+
+    /// Whether a workout is in progress: unlike `workoutSession`, no set logged changes it.
+    public private(set) var isInProgress = false
     /// Every exercise there is to pick, the ones created this session included.
     public internal(set) var exercises: ExerciseList
     /// The exercises whose delete is confirmed and not yet stored
@@ -73,7 +89,15 @@ public final class AppSession {
     /// The week planned on Week (`AppSession+Week.swift`), and its saves, each after the last.
     public internal(set) var weekPlan = WeekPlan()
     @ObservationIgnored var weekPlanSave: Task<Void, Never>?
-    /// Today, for the week plan; a launch argument sets another day. `newDay()` redraws with it.
+    /// Whether launch's read of the stored week plan failed, so nothing saves over it; the edits
+    /// made since, each with the workout open as it was made, to make to it once a read again
+    /// loads it; and whether that read is under way (`editWeekPlan(_:)`).
+    @ObservationIgnored var isWeekPlanUnread = false
+    @ObservationIgnored var unreadWeekEdits: [(open: Workout.ID, edit: (inout WeekPlan) -> Void)] =
+        []
+    @ObservationIgnored var isReadingWeekPlan = false
+    /// Today, for the week plan and Log; a launch argument sets another day. `newDay()` redraws
+    /// with it.
     public var now: () -> Date = { .now }
     /// The saved workouts as of the last read, with each workout left since.
     var saved: [Workout] = []
@@ -128,6 +152,7 @@ public final class AppSession {
         opened = workout
         current = workout
         self.workoutSession = workoutSession
+        isInProgress = workoutSession != nil // `didSet` doesn't run in an initializer.
         self.exercises = exercises
         self.store = store
         (saves, saving) = Self.startSaving(to: store)
@@ -263,9 +288,14 @@ public final class AppSession {
     /// started before a switch is dropped, since it may be missing the workout left.
     public func refreshRecent(weightUnit: WeightUnit) async {
         guard let store else { return }
+        await refreshRecent { try await store.workoutsByRecency(weightUnit: weightUnit) }
+    }
+
+    /// `refreshRecent(weightUnit:)` with the read `load` gives. Internal so a test can hold it.
+    func refreshRecent(reading load: () async throws -> [Workout]) async {
         let switchesBefore = switches
         do {
-            let read = try await store.workoutsByRecency(weightUnit: weightUnit)
+            let read = try await load()
             guard switches == switchesBefore else { return }
             saved = read
             keepSavedInWeekPlan()
@@ -360,6 +390,8 @@ public final class AppSession {
             addExerciseFilter = ExerciseFilter()
         }
         opensAddExerciseOnShow = false
+        // Add exercise goes with the workout it was opened on, as at `popWorkout()`.
+        addExercise = nil
         opened = workout
         current = workout
         screen = shown

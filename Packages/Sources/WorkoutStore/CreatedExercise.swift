@@ -61,7 +61,7 @@ public struct CreatedExercise: Identifiable, Equatable, Sendable {
     }
 
     /// Whether these settings make an exercise to add, or, `besides` an exercise's id, to save
-    /// over it: a name that is no other exercise's (by the search's folding). No muscle group is
+    /// over it: a name that is no other exercise's (`isName(_:among:)`). No muscle group is
     /// needed: some exercises, such as corpse pose, work none.
     public static func canAdd(
         named name: String,

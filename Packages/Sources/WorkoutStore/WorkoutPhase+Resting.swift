@@ -39,8 +39,9 @@ extension WorkoutPhase {
     /// (`LiveWorkout.situation(at:)`): out of a workout with none; in the rest after its last
     /// set, drawn and settled, while one runs, its hold at 0:00 included; in "Start in", or a
     /// timed set's count; else at rest on the next set, a count still due included. A rest
-    /// toward a row moved above the set it follows, which the screen draws no rest for, is at
-    /// rest on that row's set.
+    /// toward a row moved above the set it follows is drawn above that row, as one back up a
+    /// superset's loop: drawn nowhere, the screen stood on the set with no count begun, and
+    /// nothing waited on the rest's end to begin one.
     public init(resuming live: LiveWorkout?, at now: Date) {
         guard let live else {
             self = .idle
@@ -50,24 +51,32 @@ extension WorkoutPhase {
         case .notStarted:
             self = .idle
         case let .resting(rest):
-            let step = live.hiding([rest.after]).step(logging: rest.after)
-            guard live.rests(after: rest.after, leadingTo: step) else {
+            guard let drawn = Self.settledRest(after: rest.after, on: live) else {
                 self = .atRest(in: live.landing(at: now))
                 return
             }
-            var isBack = false
-            if case let .nextExercise(_, way) = step {
-                isBack = way.isBack
-            }
-            self = .resting(Resting(
-                set: rest.after,
-                isBack: isBack,
-                isWithinExercise: step == .nextSet,
-                beat: .settled,
-            ))
+            self = .resting(drawn)
         case let situation:
             self = .atRest(in: situation)
         }
+    }
+
+    /// The rest after `set`, drawn and settled, toward the set `live` now leads to from it: the
+    /// next exercise's, above or below, or the same exercise's next. Nil with nothing left to
+    /// do.
+    static func settledRest(after set: PlannedSet, on live: LiveWorkout) -> Resting? {
+        let step = live.hiding([set]).step(logging: set)
+        guard step != .last else { return nil }
+        var isBack = false
+        if case let .nextExercise(_, way) = step {
+            isBack = way.isBack
+        }
+        return Resting(
+            set: set,
+            isBack: isBack,
+            isWithinExercise: step == .nextSet,
+            beat: .settled,
+        )
     }
 
     /// Within one exercise, the swap back is over: the next set is up, in `situation`, its count

@@ -75,9 +75,9 @@ runs, nothing the hook accepts can fail later.
 A `SessionStart` hook runs `scripts/tidy.sh` in the background, logging
 to `.build/tidy.log`; from a worktree it runs the main checkout's copy. It removes worktrees and branches whose work has landed: their tip is
 in `main` or in a merged PR; an idle agent worktree, not its branch, goes once its lines reach `main`.
-Agents' worktrees with commits outlive the agent, and nothing else removes them. It keeps one that
-a running process (a Claude session, a shell) has as its working directory, and says so. It
-fetches over HTTPS with `gh`'s token, so a session with no SSH key can run it. It also keeps the
+Agents' worktrees with commits outlive the agent, and nothing else removes them; after an idle
+day, unlocked and unused, tidy deletes the build folders in its `.build/`. It keeps one that
+a running process (a Claude session, a shell) has as its working directory. It also keeps the
 simulator runtimes on the newest iOS, the one Xcode's SDK targets: it downloads that runtime when
 it is missing (the download runs on after the hook's two minutes, logging to
 `.build/runtime-download.log`) and, once it is installed, deletes the older ones and the
@@ -101,14 +101,15 @@ are denied.
 Each role's model is set here and nowhere else decides it. `scripts/models.py check`, which
 `scripts/lint.sh` runs, fails when an agent definition in `.claude/agents/` or a nightly script
 disagrees with this table, when a definition or a script's `<NAME>_MODEL` has no row, when a
-row's definition or script doesn't exist, when two definitions share a name, when a row set in a
-definition or a script names an alias rather than a full model ID, when a script in `scripts/`
+row's definition or script doesn't exist, when two definitions share a name, when a row names a
+version rather than an alias, when a script in `scripts/`
 starts `claude -p` without passing a `--model` the table sets, and when the verifier shares the
 builder's model. "Set in" says where each is set: a definition's `model:` and `effort:`, or a
 nightly script's `<NAME>_MODEL` and `<NAME>_EFFORT`, which it passes as `--model` and
-`--effort`. Both take a full model ID such as `claude-opus-5-5`, so definitions and scripts pin
-one and a new release changes nothing until a trial here does
-([subagents](https://code.claude.com/docs/en/sub-agents#choose-a-model)).
+`--effort`. The model is always an alias (`fable`, `opus`, `sonnet`, `haiku`), which follows its
+family's newest release, as the maintainer decided on 2026-12-22. Two things hold one back: an
+out-of-date Claude Code, and a caller on an older version of the same family, whose version the
+agent takes ([subagents](https://code.claude.com/docs/en/sub-agents#choose-a-model)).
 
 A one-off task goes to the agent defined for its kind: `lookup`, `repro`, `edit`, or `reviewer`,
 started with no `model`, since a call's `model` overrides the definition's. Nothing enforces
@@ -120,7 +121,7 @@ the caller's model and Explore on the caller's (or the `opus` alias's when the c
 Fable), since that variable alone doesn't change either; claude-code-guide on Haiku and
 statusline-setup on Sonnet. `/code-review` and `/simplify` start their own reviewers, on models
 this table doesn't set. The retro and setup review rows are general-purpose agents their skills
-start: the Agent tool takes an alias and no effort, so the check finds `model: fable` in the
+start: the Agent tool takes no effort, so the check finds `model: fable` in the
 skill and the effort is the night session's. That session, on the model its scheduled task sets
 in the app, leads the night's cards itself. `lookup` and `reviewer` keep Bash, which could write or commit;
 only their instructions keep them from changing anything.
@@ -128,15 +129,15 @@ only their instructions keep them from changing anything.
 | Role | Set in | Model | Effort | Why | Set | Evidence |
 |---|---|---|---|---|---|---|
 | lead | user settings | `opus[1m]`, or the app's choice | medium | The maintainer's setting, not the repo's; a change there is a question for them | — | Fable 5.2 on 2026-11-11, in a session started from the phone, while the settings name `opus[1m]` |
-| planner | `.claude/agents/planner.md` | `claude-fable-5-2` | high | A plan's mistakes cost every later phase | 2026-11-11 | The card's starting choice; no record yet |
-| builder | `.claude/agents/builder.md` | `claude-opus-5-5` | high | Builds from a written plan, the longest phase, so a mid-tier model | 2026-11-11 | The card's starting choice; Opus built every slice before this table |
-| verifier | `.claude/agents/verifier.md` | `claude-fable-5-2` | high | Finds what the builder missed, so the strongest, and not the builder's model | 2026-11-11 | The card's starting choice; no record yet |
+| planner | `.claude/agents/planner.md` | `fable` | high | A plan's mistakes cost every later phase | 2026-11-11 | The card's starting choice; no record yet |
+| builder | `.claude/agents/builder.md` | `opus` | high | Builds from a written plan, the longest phase, so a mid-tier model | 2026-11-11 | The card's starting choice; Opus built every slice before this table |
+| verifier | `.claude/agents/verifier.md` | `fable` | high | Finds what the builder missed, so the strongest, and not the builder's model | 2026-11-11 | The card's starting choice; no record yet |
 | retro | `.claude/skills/retro/SKILL.md` | `fable` | — | Judges a day's work and edits the rules | 2026-11-11 | The card's starting choice; it ran on the interactive default before |
 | setup review | `.claude/skills/night/SKILL.md` | `fable` | — | Weighs the whole setup once a month | 2026-11-11 | The card's starting choice; it ran on the interactive default before |
-| lookup | `.claude/agents/lookup.md` | `claude-haiku-5-5` | low | Finds a file, a symbol, or a fact, or reads documentation and quotes what it says | 2026-11-11 | The card's starting choice; no record yet |
-| repro | `.claude/agents/repro.md` | `claude-sonnet-5-5` | medium | Drives the simulator through `/run`'s steps, which the smallest model follows less surely | 2026-11-11 | A judgment, not measured; the first trial to run if repros come back right |
-| edit | `.claude/agents/edit.md` | `claude-sonnet-5-5` | medium | A rename or a move whose every step is given | 2026-11-11 | The card's starting choice; no record yet |
-| reviewer | `.claude/agents/reviewer.md` | `claude-fable-5-2` | high | A second opinion on a diff, a plan, or a decision; not `/simplify`'s or `/code-review`'s reviewers, which those skills start | 2026-11-11 | The card's starting choice; no record yet |
+| lookup | `.claude/agents/lookup.md` | `haiku` | low | Finds a file, a symbol, or a fact, or reads documentation and quotes what it says | 2026-11-11 | The card's starting choice; no record yet |
+| repro | `.claude/agents/repro.md` | `sonnet` | medium | Drives the simulator through `/run`'s steps, which the smallest model follows less surely | 2026-11-11 | A judgment, not measured; the first trial to run if repros come back right |
+| edit | `.claude/agents/edit.md` | `sonnet` | medium | A rename or a move whose every step is given | 2026-11-11 | The card's starting choice; no record yet |
+| reviewer | `.claude/agents/reviewer.md` | `fable` | high | A second opinion on a diff, a plan, or a decision; not `/simplify`'s or `/code-review`'s reviewers, which those skills start | 2026-11-11 | The card's starting choice; no record yet |
 
 The table's efforts take no effect today. The maintainer's user settings set
 `CLAUDE_CODE_EFFORT_LEVEL=medium`, which Claude Code puts ahead of a definition's `effort:` and
@@ -179,9 +180,9 @@ Agent record
 
 The role is a row above, a one-off by its agent's name, and the model is the one that served the
 run: `--transcript` reads it from `~/.claude/projects/*/*/subagents/agent-<id>.jsonl`, or
-`--model` passes it. One not the row's is recorded beside it, `claude-opus-5-5 (table
-claude-fable-5-2)`, and the tally counts the mismatch; given neither, the row's is taken, and
-the lead and `general-purpose` need one. Models are stored as full ids. Round 1 is the build, and each
+`--model` passes it. One outside the row's family is recorded with the row's, `claude-opus-5-5
+(table fable)`, and the tally counts the mismatch; given neither, the row's alias is stored, with
+no version, and the lead and `general-purpose` need one. Round 1 is the build, and each
 fix round after a verifier is the next. A resumed agent's notification counts its earlier runs'
 tokens but only this run's tool uses and time (measured 2026-11-11), so `--after <their token
 total>` keeps only this run's tokens. `scripts/agent-record.py post <pr> <line>...` adds the lines

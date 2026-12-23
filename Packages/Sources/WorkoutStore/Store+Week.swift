@@ -26,18 +26,16 @@ extension Store {
     }
 
     /// Saves the week plan, edited at `now`, its order holding only saved workouts and `open`,
-    /// the workout open as it changed, which may not be saved yet, so a workout made on Week
+    /// the workouts open as it changed, which may not be saved yet, so a workout made on Week
     /// keeps its place once its own first save lands, before or after this one. `weekPlan()`
     /// reads back only saved workouts, so one never saved, or deleted, shows nowhere.
     public func save(
         _ weekPlan: WeekPlan,
         at now: Date = .now,
-        keeping open: Workout.ID? = nil,
+        keeping open: Set<Workout.ID> = [],
     ) throws {
-        var saved = try Set(modelContext.fetch(FetchDescriptor<StoredWorkout>()).map(\.id))
-        if let open {
-            saved.insert(open)
-        }
+        let saved = try Set(modelContext.fetch(FetchDescriptor<StoredWorkout>()).map(\.id))
+            .union(open)
         let stored = try storedWeekPlan()
         try saveOrRollback {
             let target = stored ?? {
@@ -50,11 +48,16 @@ extension Store {
         }
     }
 
-    /// Every finished workout as the week plan reads it: its workout and its end.
-    func finishes() throws -> [WorkoutFinish] {
-        try modelContext.fetch(FetchDescriptor<StoredWorkoutSession>(
+    /// Every finished workout as the week plan reads it: its workout and its end, in the log's
+    /// order (`finishedWorkoutSessions()`), reading nothing else. All that what is up and its
+    /// line need, so launch reads these before its first frame and the whole log after.
+    public func finishes() throws -> [WorkoutFinish] {
+        var finished = FetchDescriptor<StoredWorkoutSession>(
             predicate: #Predicate { $0.endedAt != nil },
-        )).compactMap { stored in
+            sortBy: [SortDescriptor(\.endedAt, order: .reverse), SortDescriptor(\.id)],
+        )
+        finished.propertiesToFetch = [\.workoutID, \.endedAt]
+        return try modelContext.fetch(finished).compactMap { stored in
             guard let workoutID = stored.workoutID, let endedAt = stored.endedAt else { return nil }
             return WorkoutFinish(workoutID: workoutID, endedAt: endedAt)
         }

@@ -24,12 +24,13 @@ struct ExerciseFilterTests {
         #expect(!shown.contains("Calf raise"))
     }
 
-    @Test("Those that mainly work a chosen group come first, A to Z within each")
-    func mainlyFirst() throws {
-        let shown = names(ExerciseFilter(muscleGroups: [.back]))
-        let carry = try #require(shown.firstIndex(of: "Farmer\u{2019}s carry"))
-        let deadlift = try #require(shown.firstIndex(of: "Romanian deadlift"))
-        #expect(carry < deadlift)
+    @Test("Those that mainly work a chosen group come first, then those that work it along the way")
+    func mainlyFirst() {
+        let shown = list.filtered(by: ExerciseFilter(muscleGroups: [.back]), matching: "").matches
+        let mainly = shown.prefix { !$0.mainGroups.isDisjoint(with: [.back]) }
+        let along = shown.dropFirst(mainly.count)
+        #expect(!mainly.isEmpty && !along.isEmpty)
+        #expect(along.allSatisfy { $0.mainGroups.isDisjoint(with: [.back]) })
     }
 
     @Test("A created exercise matches by its checked groups, as a main match")
@@ -136,14 +137,18 @@ struct ExerciseFilterTests {
         })
     }
 
-    @Test("Sections run by how many exercises each holds, most first")
-    func alsoNeedsOrder() {
-        let counts = list.filtered(
-            by: ExerciseFilter(equipment: [.piece(.dumbbells)]),
-            matching: "",
-        ).alsoNeeds.map(\.items.count)
-        #expect(!counts.isEmpty)
-        #expect(counts == counts.sorted(by: >))
+    @Test("Sections run by how many exercises each holds, most first, wherever their pieces list")
+    func biggestSectionFirst() {
+        let others = EquipmentList.builtIn.all.filter { $0 != .dumbbells }
+        let (first, last) = (others[0], others[others.count - 1])
+        let sections = NeedsSection<Int>.sections(
+            of: Array(0 ..< 5),
+            chosen: [.dumbbells],
+            in: .builtIn,
+            uses: { $0 == 0 ? [.dumbbells, first] : [.dumbbells, last] },
+        )
+        #expect(sections.map(\.piece) == [last, first])
+        #expect(sections.map(\.items) == [[1, 2, 3, 4], [0]])
     }
 
     @Test("Only No equipment chosen has no Also needs")

@@ -124,4 +124,40 @@ struct RoundRestTests {
         #expect(workout.restAfterRound(of: third) == 105)
         #expect(!workout.isRoundAuto(of: third))
     }
+
+    /// `joinTakesSetRest` joins by the action; this is the drag, through `move(_:to:)`.
+    @Test("A row dropped into a superset takes its rest set by hand, and leaves it on the others")
+    func droppedInTakesRest() throws {
+        var workout = try Self.joined("Barbell bench press", "Dumbbell row", "Biceps curl")
+        let ids = workout.exercises.map(\.id)
+        workout.setRestAfterRound(105, of: ids[0])
+        let moved = workout.move(ids[2], to: .before(ids[1]))
+        #expect(moved)
+        #expect(workout.exercises.map(\.roundRest) == Array(
+            repeating: .byHand(seconds: 105),
+            count: 3,
+        ))
+    }
+
+    /// `derived`'s 30 s case is 90 s less 60, which needs no floor.
+    @Test("A superset of short rests still rests 30 s after a round")
+    func roundRestFloor() throws {
+        var workout = try Workout(exercises: [
+            WorkoutExercise.builtIn("Dumbbell bench press") { $0.rest = .byHand(seconds: 75) },
+            WorkoutExercise.builtIn("Dumbbell row") { $0.rest = .byHand(seconds: 45) },
+        ])
+        workout.join(workout.exercises[0].id, .below)
+        #expect(workout.restAfterRound(of: workout.exercises[0].id) == 30)
+    }
+
+    @Test("On Auto, a rest kept by either superset comes back after the two join")
+    func joinKeepsPartnersRest() throws {
+        var workout = try Self.joined("Barbell bench press", "Dumbbell row", "Biceps curl")
+        let ids = workout.exercises.map(\.id)
+        workout.setRestAfterRound(105, of: ids[0])
+        workout.setRoundAuto(true, of: ids[0])
+        workout.join(ids[2], .above)
+        workout.setRoundAuto(false, of: ids[2])
+        #expect(workout.restAfterRound(of: ids[2]) == 105)
+    }
 }
