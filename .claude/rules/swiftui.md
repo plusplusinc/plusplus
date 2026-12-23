@@ -59,7 +59,7 @@ of the types that draw it, with its timings in named constants. Read them first;
 with the feature.
 
 - Start, End, and the current exercise: `WorkoutScreen+LiveWorkout.swift`, `CurrentExercise.swift`,
-  `RowLabel.swift` (`RowFocus`, `SetLine`, `CaptionLine`), `GrowingName`, `RailStack`, `RailEntry` (a row joining a rail).
+  `RowLabel.swift` (`RowFocus`, `SetLine`, `CaptionLine`), `GrowingName`, `RailStack`, `RailEntry` (joining a rail).
   Their beats are `WorkoutPhase`'s `starting` and `ending`, on a log's `SequenceTask`; Start's scroll to the top waits on `ScrollBeat.settled(after:orWhen:)`.
 - The key at the bottom: `WorkoutKey`, `WorkoutScreen+Key.swift`,
   `PrimaryKeyButtonStyle.swift`, `PrimaryKeyBar.swift`. A finish: `WorkoutScreen+Ending.swift`, `FinishBurst`. The key's swap as its kind changes:
@@ -88,7 +88,7 @@ with the feature.
   `SuggestionTiming`. The exercise sheet: `ValueRow`, `ValueRuler` (`RulerScale`), `TimePiece`,
   `PlanValueRow`, each set's own `SetSteps`, `SegmentedChoice`, `PiecedValue`, `ExerciseSheet.swift`, its note `NoteCard` and `NoteSheet`; a set's own, `SetSheet` (`SheetFit`). The current exercise's
   large numbers: `CurrentFigures`, sized by `CurrentFigure`.
-- Settings: `SettingsSheet` (`AppearanceChoice`, `HealthChoice`), `SettingRow`, `AppearancePicture`, `PhoneScheme`,
+- Settings: `SettingsSheet` (`AppearanceChoice`, `HealthChoice`), `AboutScreen`, `SettingRow`, `InfoRow`, `AppearancePicture`, `PhoneScheme`,
   `Appearance`, `Look`, `Palette`, `sheetGround(filled:)`.
 
 ## Pitfalls
