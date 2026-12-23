@@ -61,7 +61,8 @@ unexplained, and a line in guard-seen from one of the card's subagents; a PR tou
 path or only .claude/ and docs/ waits for the maintainer, and a failed card's PR goes back to
 draft. Armed, it lands the PR with scripts/merge-line.py, in turn with every session's, until eight minutes after
 it started and exits 3 when the merge hasn't come, so the session runs it again; the PR leaving the line (a failed PR
-check, a conflict, a push after the verifier's commit), or an hour armed, parks the card. A PR from the night's
+check, a conflict, a push after the verifier's commit), an hour holding the turn, two hours since arming, or no
+room tonight for the Xcode Cloud run its update from main starts (counted in `starts`), parks the card. A PR from the night's
 branches merged that the night didn't arm, or a list of tonight's merges it can't read, ends the
 cards and tops the digest. Every outcome closes the phase, carries the handoff to the main
 checkout's .slices/, unsets the hook, and switches the folder back (when it can't, no more cards
@@ -170,6 +171,10 @@ EXPECTED_RUNS = 2  # the runs a card that may change the app needs: its PR's, an
 MERGE_POLL = timedelta(minutes=8)  # `decide` polls an armed PR this long, inside a ten-minute Bash call
 MERGE_WAIT = timedelta(hours=1)  # an armed PR not merged by then is parked
 UNMERGED = "it didn't merge within the hour"
+# However long a PR waits behind other sessions' turns, it is parked this long after `decide`
+# first armed it, so a line nobody frees can't hold the night.
+LINE_WAIT = timedelta(hours=2)
+UNLANDED = "it didn't merge within two hours of arming, waiting behind other PRs in the merge line"
 LINE = Path(__file__).resolve().with_name("merge-line.py")  # lands a PR in turn with every session's
 STALE_PR = timedelta(hours=48)  # an open PR with no activity for this long holds no card back
 STARTED = time.monotonic()  # each command is its own process
@@ -1928,7 +1933,7 @@ def proof(entry):
 def wait_merge(night, entry):
     """An armed card's PR: merged, parked when it left the line or the hour passed, else still armed."""
     n = entry["pr"]
-    outcome, merge = poll_merge(n, entry["head"], entry["armed_at"])
+    outcome, merge = poll_merge(night, n, entry, lambda **fields: night.update(entry["item"], **fields))
     if outcome == "merged":
         night.update(entry["item"], decision="merged", merge=merge, proof=proof(entry))
         close_phase(night)
@@ -1936,20 +1941,47 @@ def wait_merge(night, entry):
         return "merged", f"#{n} merged as {merge[:7]}."
     if outcome == "failed":
         return park(night, entry, {"number": n}, merge)
-    if outcome == "waiting":
-        night.update(entry["item"], armed_at=datetime.now().astimezone().isoformat())
     return "armed", "armed: run decide again"
 
 
-def poll_merge(n, head, armed_at):
-    """Lands PR n at `head` in the line every session's merges share (scripts/merge-line.py), until
-    MERGE_POLL after this process started: ("merged", its commit), ("failed", why) when it left
-    the line or an hour has passed since `armed_at`, ("waiting", None) behind another PR's turn,
-    which moves `armed_at` on, so the hour counts only its own turn, else ("armed", None)."""
-    if datetime.now().astimezone() - datetime.fromisoformat(armed_at) > MERGE_WAIT:
+def poll_merge(night, n, record, note):
+    """Lands PR n at the record's `head` in the line every session's merges share
+    (scripts/merge-line.py), until MERGE_POLL after this process started: ("merged", its
+    commit), ("failed", why), else ("armed", None). It fails when the PR left the line, an hour
+    has passed since `armed_at`, LINE_WAIT since `decide` first armed it, or tonight's Xcode Cloud
+    runs leave no room for the update from main landing makes. Time behind another PR's turn
+    moves `armed_at` on, through `note`, so the hour counts only its own turn."""
+    now = datetime.now().astimezone()
+    first = record.get("first_armed_at", record["armed_at"])
+    if now - datetime.fromisoformat(record["armed_at"]) > MERGE_WAIT or now - datetime.fromisoformat(first) > LINE_WAIT:
         pr = gh_json("pr", "view", str(n), "--json", "state,mergeCommit")
-        return ("merged", pr["mergeCommit"]["oid"]) if pr["state"] == "MERGED" else ("failed", UNMERGED)
-    return land(n, head)
+        if pr["state"] == "MERGED":
+            return "merged", pr["mergeCommit"]["oid"]
+        return "failed", UNMERGED if now - datetime.fromisoformat(record["armed_at"]) > MERGE_WAIT else UNLANDED
+    if not record.get("gated"):
+        why = landing_gate(night, record["files"])
+        if why:
+            return "failed", f"landing it would update it from main, starting an Xcode Cloud run, and {why}"
+        note(gated=True)
+    outcome, detail = land(n, record["head"])
+    if outcome == "waiting":
+        note(armed_at=now.isoformat(), first_armed_at=first)
+        return "armed", None
+    return outcome, detail
+
+
+def landing_gate(night, files):
+    """None when landing an app PR, whose update from main starts one Xcode Cloud run, fits
+    tonight's runs, recording that start as a push's is; else why not. Docs start none."""
+    if classify(files) == "docs":
+        return None
+    state = night.state()
+    runs = xcode_cloud_runs(limit=20)
+    why = xcode_cloud_gate(state["hours"], runs_tonight(runs, datetime.fromisoformat(state["start"]), night.dir))
+    if not why:
+        with (night.dir / "starts").open("a") as out:
+            out.write(f"{datetime.now().astimezone().isoformat()} landing\n")
+    return why
 
 
 def land(n, head):
@@ -2015,13 +2047,15 @@ def decide_retro(night, now):
         retro = {**retro, "decision": "armed", "files": files, "armed_at": now.isoformat()}
         # Recorded before arming, so a session that ends here leaves a PR `begin` disarms.
         night.set_state(retro=retro)
-    outcome, merge = poll_merge(retro["pr"], retro["head"], retro["armed_at"])
+    def note(**fields):
+        retro.update(fields)
+        night.set_state(retro=retro)
+
+    outcome, merge = poll_merge(night, retro["pr"], retro, note)
     if outcome == "merged":
         return retro_merged(night, retro, merge)
     if outcome == "failed":
         return leave_retro(night, retro, merge)
-    if outcome == "waiting":
-        night.set_state(retro={**retro, "armed_at": datetime.now().astimezone().isoformat()})
     return "armed", "armed: run retro again"
 
 

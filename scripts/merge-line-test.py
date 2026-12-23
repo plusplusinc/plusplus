@@ -18,15 +18,25 @@ import unittest
 from pathlib import Path
 
 LINE = Path(__file__).resolve().with_name("merge-line.py")
+UNTENDED_POLLS = 3  # merge-line.py's
 GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
 
 FAKE_GH = r'''#!/usr/bin/env python3
-import fcntl, json, os, sys, time
+import fcntl, json, os, subprocess, sys, time
 from datetime import datetime, timezone
 RUN = 3
 path = os.environ["FAKE_GH_STATE"]
 args = sys.argv[1:]
+
+def git(*words):
+    """In the test's origin, which GitHub's merges and updates write to as they would."""
+    return subprocess.run(["git", "-C", os.environ["FAKE_GH_ORIGIN"], *words], check=True,
+                          capture_output=True, text=True).stdout.split("\n")[0]
+
+def commit(tree, *parents, message):
+    sha = git("commit-tree", tree, *[w for p in parents for w in ("-p", p)], "-m", message)
+    return sha
 
 def iso(tick):
     return datetime.fromtimestamp(1_800_000_000 + tick, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -45,9 +55,16 @@ def status(s, pr):
     return "CLEAN" if check(s, pr) == (True, "SUCCESS") else "BLOCKED"
 
 def merge(s, n, pr):
-    pr.update(state="MERGED", armed=None, merge=f"m{s['main'] + 1}")
+    squash = commit(git("rev-parse", pr["head"] + "^{tree}"), git("rev-parse", "main"), message=f"#{n}")
+    git("update-ref", "refs/heads/main", squash)
+    pr.update(state="MERGED", armed=None, merge=squash)
     s["main"] += 1
     s["log"].append(f"merge {n}")
+
+def push(s, n, pr, sha):
+    git("update-ref", f"refs/pull/{n}/head", sha)
+    git("update-ref", f"refs/heads/{pr['branch']}", sha)
+    pr["head"] = sha
 
 def settle(s):
     armed = sorted((pr["armed"], int(n)) for n, pr in s["prs"].items() if pr["state"] == "OPEN" and pr["armed"] is not None)
@@ -64,7 +81,7 @@ def view(s, n, pr):
     if pr.get("superseded"):  # the run a push cancelled stays listed beside the one replacing it
         rollup.append({**rollup[0], "status": "COMPLETED", "conclusion": "CANCELLED",
                        "startedAt": iso(pr["check"]["started"] - 1)})
-    return {"number": int(n), "headRefName": pr["branch"], "isDraft": pr.get("draft", False),
+    return {"number": int(n), "headRefName": pr["branch"], "headRefOid": pr["head"], "isDraft": pr.get("draft", False),
             "mergeStateStatus": status(s, pr), "statusCheckRollup": rollup,
             "autoMergeRequest": {"enabledAt": iso(pr["armed"] // 1000 * 1000 if s.get("coarse") else pr["armed"])}
             if pr["armed"] is not None else None}
@@ -72,6 +89,10 @@ def view(s, n, pr):
 def answer(s):
     s["tick"] += 1
     s["calls"].append(" ".join(args))
+    later = s.get("push_at")  # a session pushing to the PR partway through
+    if later and s["tick"] >= later["tick"]:
+        push(s, later["n"], s["prs"][later["n"]], later["sha"])
+        del s["push_at"]
     settle(s)
     if args[:2] == ["api", "graphql"]:
         return 0, json.dumps({"data": {"rateLimit": {"resetAt": "2026-12-23T07:00:00Z"}}})
@@ -102,7 +123,9 @@ def answer(s):
     if group == ["pr", "update-branch"]:
         if pr["conflict"]:
             return 1, "merge conflict between base and head"
-        pr.update(base=s["main"], head=f"u{n}-{s['main']}", check={"started": s["tick"]})
+        main = git("rev-parse", "main")
+        push(s, n, pr, commit(git("merge-tree", "--write-tree", pr["head"], main), pr["head"], main, message="Merge main"))
+        pr.update(base=s["main"], check={"started": s["tick"]})
         s["log"].append(f"update {n}")
         if not pr["docs"]:
             s["log"].append(f"run {n}")
@@ -130,7 +153,7 @@ def run(s):
     return code, out, kind if join else None
 
 code, out, kind = locked(run)
-deadline = time.monotonic() + 20
+deadline = time.monotonic() + 120  # generous: load averages pass 100 on this Mac
 while kind and locked(lambda s: s["arrived"][kind] < s["barrier"]) and time.monotonic() < deadline:
     time.sleep(0.01)
 print(out, file=sys.stderr if code else sys.stdout)
@@ -147,7 +170,10 @@ class Line(unittest.TestCase):
         (self.root / "bin" / "gh").chmod(0o755)
         self.state = self.root / "state.json"
         self.env = {**os.environ, **GIT_ENV, "PATH": f"{self.root / 'bin'}:{os.environ['PATH']}",
-                    "FAKE_GH_STATE": str(self.state), "MERGE_LINE_POLL_SECONDS": "0", "MERGE_LINE_SETTLE_SECONDS": "0"}
+                    "FAKE_GH_STATE": str(self.state), "FAKE_GH_ORIGIN": str(self.root / "origin.git"),
+                    "MERGE_LINE_POLL_SECONDS": "0", "MERGE_LINE_SETTLE_SECONDS": "0",
+                    # Polls are instant here, so a live holder is told apart from a dead one by time.
+                    "MERGE_LINE_UNTENDED_SECONDS": "600"}
         self.origin = self.root / "origin.git"
         self.checkout = self.root / "checkout"
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.origin)], check=True)
@@ -178,12 +204,22 @@ class Line(unittest.TestCase):
     def read_state(self):
         return json.loads(self.state.read_text())
 
-    def land(self, cwd, *args):
-        return subprocess.Popen(["python3", "-I", str(LINE), "land", *args], cwd=cwd, env=self.env,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    def land(self, cwd, *args, **env):
+        process = subprocess.Popen(["python3", "-I", str(LINE), "land", *args], cwd=cwd, env={**self.env, **env},
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(lambda: process.poll() is None and process.kill())
+        return process
 
     def wait(self, *processes):
-        outputs = [p.communicate(timeout=60) for p in processes]
+        """Each run's (exit, stdout, stderr); one still running after the time limit is killed, with
+        the rest, so a hung run fails the test instead of outliving it."""
+        try:
+            outputs = [p.communicate(timeout=240) for p in processes]
+        except subprocess.TimeoutExpired:
+            for p in processes:
+                p.kill()
+                p.communicate()
+            raise
         return [(p.returncode, out, err) for p, (out, err) in zip(processes, outputs)]
 
     def events(self, *kinds):
@@ -200,8 +236,9 @@ class Line(unittest.TestCase):
         self.assertEqual((sorted(claims[:2]), claims[2]), (["arm 1", "arm 2"], "disarm 2"))
         self.assertEqual(self.events("update", "merge"), ["update 1", "merge 1", "update 2", "merge 2"])
         self.assertEqual(self.events("run"), ["run 1", "run 2"])
-        self.assertIn("merged #2 as m3", results[0][1])
-        self.assertIn("merged #1 as m2", results[1][1])
+        state = self.read_state()
+        self.assertIn(f"merged #2 as {state['prs']['2']['merge']}", results[0][1])
+        self.assertIn(f"merged #1 as {state['prs']['1']['merge']}", results[1][1])
 
     def test_the_pr_armed_first_holds_the_turn_whatever_its_number(self):
         one, two = self.add_pr(1), self.add_pr(2)
@@ -245,9 +282,28 @@ class Line(unittest.TestCase):
         self.write_state()
         (code, out, _), = self.wait(self.land(two, "--minutes", "0"))
         self.assertEqual(code, 3)
-        self.assertIn("waits: #2 waits behind #1", out)
-        self.assertIn("gh pr merge 1 --disable-auto` frees the line: run this again", out)
-        self.assertEqual(self.events("arm", "update"), [])
+        self.assertIn("waits: #2 waits behind #1, armed", out)
+        self.assertIn(": run this again", out)
+        self.assertEqual(self.events("arm", "update", "disarm"), [])
+
+    def test_a_holder_nobody_updates_is_disarmed_and_named_and_the_next_pr_lands(self):
+        self.add_pr(1, armed=0)  # armed, behind main, and its session gone
+        two = self.add_pr(2)
+        self.write_state()
+        (code, out, err), = self.wait(self.land(two, MERGE_LINE_UNTENDED_SECONDS="0"))
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("#1 auto-merge off, freeing the line: behind main and not updated", out)
+        self.assertEqual(self.events("disarm", "update", "merge"), ["disarm 1", "update 2", "merge 2"])
+
+    def test_a_holder_behind_main_for_less_than_the_untended_time_is_left_alone(self):
+        self.add_pr(1, armed=0)  # behind main, as a live holder is until its next poll updates it
+        two = self.add_pr(2)
+        self.write_state()
+        # Many polls, all inside the 600 s a live holder gets.
+        (code, out, _), = self.wait(self.land(two, "--minutes", "0.02"))
+        self.assertEqual(code, 3, out)
+        self.assertGreater(len(self.read_state()["calls"]), UNTENDED_POLLS)
+        self.assertEqual(self.events("disarm"), [])
 
     def test_a_branch_with_commits_not_yet_pushed_in_another_worktree_is_refused_naming_it(self):
         one = self.add_pr(1)
@@ -297,13 +353,38 @@ class Line(unittest.TestCase):
         self.assertIn("adds more than updates from main", out)
         self.assertEqual(self.events("arm"), [])
 
-    def test_an_armed_pr_that_cannot_merge_holds_no_turn(self):
-        self.add_pr(1, base=1, armed=0, conflict=True)  # armed by hand, then main conflicted with it
-        two = self.add_pr(2)
+    def test_a_hand_armed_pr_that_cannot_merge_is_disarmed_and_named(self):
+        for fields, why in (({"conflict": True}, "it conflicts with main"),
+                            ({"fails": True, "check": {"started": 0}}, "its PR check ended failure")):
+            with self.subTest(why):
+                self.setUp()
+                self.add_pr(1, base=1, armed=0, **fields)  # armed with plain gh pr merge --auto
+                two = self.add_pr(2)
+                self.write_state()
+                (code, out, err), = self.wait(self.land(two))
+                self.assertEqual(code, 0, out + err)
+                self.assertIn(f"#1 auto-merge off, freeing the line: {why}", out)
+                self.assertEqual(self.events("disarm", "update", "merge"), ["disarm 1", "update 2", "merge 2"])
+
+    def test_a_head_that_moves_while_in_line_is_checked_again(self):
+        # The line's own update from main moves the head, and passes the check.
+        one = self.add_pr(1)
+        checked = self.prs["1"]["head"]
         self.write_state()
-        (code, out, err), = self.wait(self.land(two))
-        self.assertEqual(code, 0, out + err)
-        self.assertEqual(self.events("update", "merge"), ["update 2", "merge 2"])
+        (code, out, err), = self.wait(self.land(one, "--head", checked))
+        self.assertEqual((code, self.events("update", "merge")), (0, ["update 1", "merge 1"]), out + err)
+        # A push partway through doesn't: the PR leaves the line, auto-merge off.
+        self.setUp()
+        one = self.add_pr(1, base=1, stuck=True)
+        checked = self.prs["1"]["head"]
+        # Another session's commit, which no worktree here has checked out.
+        pushed = self.git(one, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "pushed while in line")
+        self.git(one, "push", "-q", "origin", f"{pushed}:refs/heads/side")
+        self.write_state(push_at={"tick": 6, "n": "1", "sha": pushed})
+        (code, out, _), = self.wait(self.land(one, "--head", checked, "--minutes", "0.2"))
+        self.assertEqual(code, 2, out)
+        self.assertIn("left: #1 left the line, auto-merge off: its head moved to", out)
+        self.assertEqual(self.read_state()["prs"]["1"]["armed"], None)
 
     def test_a_spent_quota_says_when_it_resets_and_tries_nothing_more(self):
         one = self.add_pr(1)

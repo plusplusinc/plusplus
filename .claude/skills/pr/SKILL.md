@@ -57,8 +57,8 @@ The push prints the command that watches its checks; when it prints none, `gh pr
 --watch --interval 60`. "PR check" is the one that decides.
 
 Merge a branch's PR from its own worktree with `scripts/merge-line.py land`, never `gh pr
-merge`: it waits behind other sessions' armed PRs, then updates and arms it; exit 3 means run
-it again. After the merge, move its card to Done, and leave the worktree and its simulator to
+merge`, with Bash's `timeout: 600000`: it waits behind other sessions' armed PRs, then updates
+and arms it; exit 3 means run it again. After the merge, move its card to Done, and leave the worktree and its simulator to
 `scripts/tidy.sh`: a session that removes its own loses its shell.
 
 The body goes in on stdin, as above, for `gh pr edit` too, never from a file: the scratchpad is

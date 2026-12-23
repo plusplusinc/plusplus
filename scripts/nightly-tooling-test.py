@@ -1360,7 +1360,7 @@ class RetroMerge(unittest.TestCase):
         self.calls, self.files = [], "CLAUDE.md\0"
         self.views = [{"state": "MERGED", "mergeCommit": {"oid": "f" * 40}, "statusCheckRollup": []}]
         self.prs = [self.pr()]
-        stub(self, sh=self.sh, gh_json=self.gh, land=self.land)
+        stub(self, sh=self.sh, gh_json=self.gh, land=self.land, classify=lambda files: "docs")
 
     def land(self, n, head):
         self.calls.append(f"land {n} {head}")
@@ -1538,12 +1538,34 @@ class Armed(unittest.TestCase):
         self.assertEqual(self.night.entry("PVTI_1")["decision"], "armed")
         self.assertEqual(self.night.state()["phase"]["item"], "PVTI_1")
 
-    def test_time_behind_another_sessions_turn_is_not_the_hours(self):
+    def test_time_behind_another_sessions_turn_is_not_the_hours_but_two_hours_in_line_park(self):
         armed = (datetime.now().astimezone() - timedelta(minutes=50)).isoformat()
         self.night.update("PVTI_1", armed_at=armed)
         stub(self, land=lambda n, head: ("waiting", None))
         self.assertEqual(self.decide(), (3, "armed: run decide again"))
-        self.assertGreater(self.night.entry("PVTI_1")["armed_at"], armed)
+        entry = self.night.entry("PVTI_1")
+        self.assertGreater(entry["armed_at"], armed)
+        self.assertEqual(entry["first_armed_at"], armed)
+        # A line nobody frees: two hours after the first arming, the card is parked.
+        self.night.update("PVTI_1", first_armed_at=(datetime.now().astimezone() - timedelta(minutes=121)).isoformat())
+        self.views = [{"state": "OPEN", "statusCheckRollup": []}]
+        self.assertEqual(self.decide()[0], 0)
+        self.assertIn("two hours of arming, waiting behind other PRs", self.night.entry("PVTI_1")["why"])
+
+    def test_an_app_pr_lands_only_with_room_for_the_run_its_update_starts_and_counts_it(self):
+        stub(self, classify=lambda files: "app: scripts/a.py", xcode_cloud_runs=lambda **k: [])
+        self.night.set_state(hours=10.0)
+        self.views = [{"state": "OPEN", "statusCheckRollup": []}]
+        self.assertEqual(self.decide()[0], 3)
+        self.assertEqual(self.decide()[0], 3)  # the gate runs once a landing
+        self.assertEqual(nightly.start_count(self.night.dir), 1)
+        open_card(self.night, item="PVTI_2")
+        self.night.set_state(hours=80.0)
+        self.night.update("PVTI_2", decision="armed", pr=8, pr_title="Card", head="b" * 40, files=["scripts/a.py"],
+                          armed_at=datetime.now().astimezone().isoformat())
+        self.assertEqual(nightly.run_decide(self.night, "PVTI_2", NIGHT)[0], 0)
+        self.assertIn("starting an Xcode Cloud run, and 80.0 Xcode Cloud hours", self.night.entry("PVTI_2")["why"])
+        self.assertEqual(nightly.start_count(self.night.dir), 1)
 
     def test_a_second_call_on_an_armed_pr_does_not_arm_again_and_a_merge_closes_it(self):
         self.views = [{"state": "OPEN", "statusCheckRollup": [{"name": "Route", "conclusion": "FAILURE"}]}]

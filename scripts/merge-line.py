@@ -7,21 +7,27 @@
 main takes a PR only when it is up to date and green, so a PR updated while another is landing
 runs for nothing once that one merges. The PRs armed to merge (auto-merge on) are the line, read
 from GitHub each time, so sessions share no file. The turn is the armed PR's whose auto-merge was
-turned on first (GitHub's `enabledAt`; the lower number on a tie), skipping an armed PR that can't
-merge (a draft, a conflict, a failed PR check). A PR waits unarmed while another holds the turn,
-so it can't merge past it. With nobody holding it, it arms, waits five seconds, reads the line
-again, and keeps the turn only if it was first: two sessions starting at once both arm, both read the same two times,
-and the later one turns its auto-merge off and waits. Holding the turn, it updates its branch
-from main when behind and waits for GitHub to merge it. A docs-only PR, which starts no Xcode
-Cloud run, waits its turn too: merged past the one running, it sends that one back for another run.
+turned on first (GitHub's `enabledAt`; the lower number on a tie). A PR waits unarmed while
+another holds the turn, so it can't merge past it. With nobody holding it, it arms, waits five
+seconds, reads the line again, and keeps the turn only if it was first: two sessions starting at
+once both arm, both read the same two times, and the later one turns its auto-merge off and
+waits. Holding the turn, it updates its branch from main when behind and waits for GitHub to
+merge it. A docs-only PR, which starts no Xcode Cloud run, waits its turn too: merged past the
+one running, it sends that one back for another run.
+
+A waiting `land` frees the line of armed PRs nobody tends, turning their auto-merge off and
+naming each: one that can't merge as it stands (a draft, a conflict, a failed PR check), and the
+one holding the turn when it is behind main, its head unchanged, on three polls in a row two
+minutes or more apart, since a holder's own `land` updates it on its next poll.
 
 `land` refuses a draft, a PR from a fork, a PR whose branch a worktree has checked out with
 commits not yet pushed or uncommitted changes (naming the worktree), and, with --head, a PR whose
-head is anything but <sha> plus updates from main, turning its auto-merge off if it was on. It
-leaves the line the same way, saying why, when the PR's newest "PR check" fails, the PR is closed,
-or it conflicts with main. It waits --minutes (default 9, inside a ten-minute Bash call) and then
-exits 3; running it again picks up from GitHub's state. Its last line starts with what happened:
-merged, waits, holds, left, or refused.
+head is anything but <sha> plus updates from main, at the start and whenever the head moves,
+turning its auto-merge off if it was on. It leaves the line the same way, saying why, when the
+PR's newest "PR check" fails, the PR is closed, or it conflicts with main. It waits --minutes
+(default 9: run it with Bash's 600000 ms timeout) and then exits 3; running it again picks up
+from GitHub's state. Its last line starts with what happened: merged, waits, holds, left, or
+refused.
 
 Exit codes: 0 merged, 2 left the line or refused, 3 still in line (run it again), 1 an error or
 GitHub's quota spent (it says until when; wait, never retry at once), 64 usage.
@@ -44,6 +50,9 @@ POLL = float(os.environ.get("MERGE_LINE_POLL_SECONDS", "60"))  # a test sets it 
 # number, which may be the one armed second. Waiting this long after arming, before reading the
 # line again, lets every arming in that second show, so both sessions read the same tie.
 SETTLE = float(os.environ.get("MERGE_LINE_SETTLE_SECONDS", "5"))  # a test sets it to 0
+UNTENDED_POLLS = 3  # polls in a row that see the turn's holder behind main with its head unchanged
+# ...spanning at least this long, so a live holder's own next poll has come and gone.
+UNTENDED = float(os.environ.get("MERGE_LINE_UNTENDED_SECONDS", str(2 * POLL)))
 FIELDS = "number,headRefName,headRefOid,isCrossRepository,isDraft,mergeStateStatus,autoMergeRequest,statusCheckRollup"
 # Of the newest run only, so CANCELLED counts: a push cancels the run it replaces, and the newer
 # run is the newest.
@@ -135,9 +144,11 @@ def worktrees():
 
 
 def pushed_head(n):
-    """The PR's head as git fetches it, so a worktree's commits can be compared with it."""
-    git("fetch", "--quiet", "origin", f"pull/{n}/head")
-    return git("rev-parse", "FETCH_HEAD")
+    """The PR's head as git fetches it, so a worktree's commits can be compared with it. Into a
+    ref of its own, since FETCH_HEAD is whatever this checkout's last fetch wrote."""
+    ref = f"refs/merge-line/{n}"
+    git("fetch", "--quiet", "origin", f"+refs/pull/{n}/head:{ref}")
+    return git("rev-parse", ref)
 
 
 def refuse(github, pr, why):
@@ -235,6 +246,34 @@ def own_pr(github, prs):
     finished(github, n)
 
 
+def free_stuck(github, prs, number):
+    """Turns auto-merge off on every other armed PR that can't merge as it stands."""
+    for pr in prs:
+        why = pr["number"] != number and pr.get("autoMergeRequest") and stuck(pr)
+        if why:
+            github.run("pr", "merge", str(pr["number"]), "--disable-auto")
+            pr["autoMergeRequest"] = None
+            print(f"#{pr['number']} auto-merge off, freeing the line: {why.split('. ')[0]}")
+
+
+def untended(github, first, behind):
+    """What a waiting `land` has seen of the PR holding the turn: (number, head, polls, since)
+    while it is behind main with its head unchanged, else None. Turns its auto-merge off once that
+    has held UNTENDED_POLLS polls and UNTENDED seconds, since its own `land` would have updated it."""
+    if first["mergeStateStatus"] != "BEHIND":
+        return None
+    key = (first["number"], first.get("headRefOid"))
+    if not behind or behind[:2] != key:
+        return (*key, 1, time.monotonic())
+    polls, start = behind[2] + 1, behind[3]
+    if polls >= UNTENDED_POLLS and time.monotonic() - start >= UNTENDED:
+        github.run("pr", "merge", str(first["number"]), "--disable-auto")
+        print(f"#{first['number']} auto-merge off, freeing the line: behind main and not updated "
+              f"for {int(time.monotonic() - start)} s, so no session is landing it")
+        return None
+    return (*key, polls, start)
+
+
 def land(github, number, given, minutes):
     deadline = time.monotonic() + minutes * 60
     prs = github.open_prs()
@@ -248,10 +287,20 @@ def land(github, number, given, minutes):
     check_worktrees(github, mine, head)
     if given:
         check_head(github, mine, head, given)
+    accepted, behind = head, None
     while True:
         why = stuck(mine)
         if why:
             leave(github, mine, why)
+        if given and mine.get("headRefOid", accepted) != accepted:
+            # The head moved: this run's update from main, or a push since the check.
+            moved = pushed_head(number)
+            if moved == mine["headRefOid"]:  # else git's copy lags GitHub's; the next poll looks again
+                if not only_updates(moved, given):
+                    leave(github, mine, f"its head moved to {moved[:9]}, which adds more than updates from main "
+                                        f"to {given[:9]}. Check the PR again and land its new head.")
+                accepted = moved
+        free_stuck(github, prs, number)
         order = line(prs)
         if not order:
             # Nobody's turn: take it, then read the line again in case another session took it too.
@@ -271,10 +320,11 @@ def land(github, number, given, minutes):
                     # Armed after the PR holding the turn, so it gives the turn back.
                     github.run("pr", "merge", str(number), "--disable-auto")
                     print(f"#{number} waits: #{first['number']} was armed first")
+                behind = untended(github, first, behind)
                 waiting = (f"waits: #{number} waits behind #{first['number']}, armed "
-                           f"{since(first['autoMergeRequest']['enabledAt'])}. If that PR's session is gone, "
-                           f"`gh pr merge {first['number']} --disable-auto` frees the line")
-            if time.monotonic() >= deadline:
+                           f"{since(first['autoMergeRequest']['enabledAt'])}")
+            # Exits before a poll that would end past the deadline, so the call fits its timeout.
+            if time.monotonic() + POLL >= deadline:
                 raise Done(f"{waiting}: run this again ({github.requests} GitHub requests).", 3)
             time.sleep(POLL)
         prs = github.open_prs()
