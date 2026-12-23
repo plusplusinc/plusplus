@@ -56,10 +56,12 @@ struct WatchKey: View {
 
 /// Two keys side by side, `gap` apart: halves while each word fits its half; else the shorter
 /// word's key as wide as its word needs and the other the rest, where its word shrinks a step if
-/// it must (`KeyFace`): on the SE's 40 mm screen "Continue" in half a row read "Contin…". One key
-/// takes the whole row.
+/// it must (`KeyFace`): on the SE's 40 mm screen "Continue" in half a row read "Contin…". With
+/// `snug`, the shorter word's key is as wide as its word needs whatever the room, so the other
+/// reads as the main key on every Watch. One key takes the whole row.
 struct KeyPair: Layout {
     var gap: CGFloat = 5
+    var snug = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
         let width = proposal.width ?? subviews.map { $0.sizeThatFits(.unspecified).width }
@@ -79,6 +81,7 @@ struct KeyPair: Layout {
             needs: subviews.map { $0.sizeThatFits(.unspecified).width },
             in: bounds.width,
             gap: gap,
+            snug: snug,
         )
         var x = bounds.minX
         for (subview, width) in zip(subviews, widths) {
@@ -91,10 +94,15 @@ struct KeyPair: Layout {
     }
 
     /// Each key's width in `width`, from what each word needs.
-    static func widths(needs: [CGFloat], in width: CGFloat, gap: CGFloat) -> [CGFloat] {
+    static func widths(
+        needs: [CGFloat],
+        in width: CGFloat,
+        gap: CGFloat,
+        snug: Bool = false,
+    ) -> [CGFloat] {
         guard needs.count == 2 else { return needs.map { _ in width } }
         let half = (width - gap) / 2
-        guard needs.contains(where: { $0 > half }) else { return [half, half] }
+        guard snug || needs.contains(where: { $0 > half }) else { return [half, half] }
         let shorter = needs[0] <= needs[1] ? 0 : 1
         // Never narrower than a finger, as an × alone would be.
         let short = min(max(needs[shorter], Touch.minimum), half)
