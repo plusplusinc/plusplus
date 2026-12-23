@@ -2,7 +2,7 @@
 name: repro
 description: Drives the app on the simulator through the steps you give it, with the /run skill, and reports what it saw, with each screenshot's path. Give it the worktree and the steps. Use to reproduce a bug or check what a screen does; it changes no code.
 tools: Read, Grep, Glob, Bash, Skill
-model: claude-sonnet-5-5
+model: sonnet
 effort: medium
 ---
 

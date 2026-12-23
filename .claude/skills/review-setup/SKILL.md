@@ -98,8 +98,8 @@ trial weighed on the record (its "Agent records" section).
   (`https://platform.claude.com/docs/en/about-claude/models/overview`, its "Latest models" table:
   each model's API ID and default effort), and Claude Code's
   [model configuration](https://code.claude.com/docs/en/model-config) for what each alias picks
-  by default. A model newer than any the table pins, or an alias or default that changed since
-  the last review, gets one trial card naming the roles it could serve and why. It waits in Definitely
+  by default. The table's aliases follow new versions, so a version needs no card. A new
+  family gets one trial card naming the roles it could serve and why. It waits in Definitely
   until no other trial runs.
 
 The tally, the trial's state, and what the models page showed each take a line under "Kept" or
