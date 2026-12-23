@@ -162,6 +162,44 @@ struct AppSessionExerciseTests {
         #expect(session.rowSheet?.id == row.id)
     }
 
+    @Test("A created exercise's note set just before Customize is kept by it")
+    func customizeKeepsCreatedNote() async throws {
+        let created = CreatedExercise(name: "Ring row with rotation", muscleGroups: [.back])
+        let (session, _) = try await sessionUsing(created)
+        var settings = created.settings
+        settings.name = "Ring row"
+        // The main actor runs these in order: Customize is called while the note is under way.
+        let note = Task {
+            await session.setNote("Feet on the box", of: created.id, weightUnit: .pounds)
+        }
+        let customize = Task {
+            await session.customize(created.id, to: settings, weightUnit: .pounds)
+        }
+        await note.value
+        await customize.value
+        let read = try #require(try await relaunch().exercises().exercise(id: created.id))
+        #expect(read.name == "Ring row")
+        #expect(read.note == "Feet on the box", "Customize stored the exercise as it was read")
+        #expect(session.current.exercises[0].exercise == read)
+    }
+
+    @Test("A created exercise deleted just before Customize stays deleted")
+    func customizeAfterDeleteStoresNothing() async throws {
+        let created = CreatedExercise(name: "Cable curl", muscleGroups: [.arms])
+        let (session, _) = try await sessionUsing(created)
+        var renamed = created
+        renamed.name = "Hammer curl"
+        // The main actor runs these in order: Customize is called while the delete is under way.
+        let delete = Task { await session.deleteExercise(created.id, weightUnit: .pounds) }
+        let customize = Task {
+            await session.customize(renamed.id, to: renamed.settings, weightUnit: .pounds)
+        }
+        await delete.value
+        await customize.value
+        #expect(session.exercises.created(id: created.id) == nil)
+        #expect(try await relaunch().exercises().created(id: created.id) == nil)
+    }
+
     @Test("A change that can't be stored leaves the list as it was")
     func unstoredChangeListsNothing() async {
         let session = AppSession(workout: Workout(), store: nil, namer: .muscleGroupsOnly)
