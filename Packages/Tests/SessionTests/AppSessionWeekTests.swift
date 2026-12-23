@@ -248,6 +248,26 @@ struct AppSessionWeekTests {
         #expect(try await relaunch().weekPlan().order == [pull.id, push.id])
     }
 
+    @Test("A launch whose week plan didn't load never saves over the stored one")
+    func unreadPlanKeepsStored() async throws {
+        let stored = WeekPlan(trainingDays: [2, 4], order: [push.id, pull.id])
+        try await relaunch().save(stored)
+        let session = AppSession(
+            launch: .workout(push),
+            weekPlan: nil,
+            store: relaunch(),
+            namer: .muscleGroupsOnly,
+            health: HealthSaving(client: .unavailable),
+        )
+        session.toggleTrainingDay(3)
+        session.addToWeek(push.id)
+        #expect(session.weekPlan.trainingDays == [3])
+        await session.weekPlanLanded()
+        let read = try await relaunch().weekPlan()
+        #expect(read.trainingDays == [2, 4])
+        #expect(read.order == [push.id, pull.id])
+    }
+
     @Test("Add to routine on a workout already in the order moves nothing")
     func addFromWorkoutScreenInOrder() {
         let session = session()

@@ -72,12 +72,18 @@ extension AppSession {
     /// once and saved after any save before it. Stored with the open workout kept in its order
     /// even before the workout itself is stored, so one made on Week and then built is in the
     /// order after a relaunch, whichever save lands first; the store reads only saved workouts
-    /// back. A plan with no seed keeps the one before it, or gets one.
+    /// back. A plan with no seed keeps the one before it, or gets one. After a launch whose read
+    /// of the plan failed (`isWeekPlanUnread`), the change shows and is never stored: the empty
+    /// plan it starts from would overwrite the stored one.
     func setWeekPlan(_ plan: WeekPlan) {
         var plan = plan
         plan.giveSeed(weekPlan.seed ?? .random(in: .min ... .max))
         guard plan != weekPlan else { return }
         weekPlan = plan
+        guard !isWeekPlanUnread else {
+            Logger.session.error("The week plan isn't saved: the stored one never loaded")
+            return
+        }
         let previous = weekPlanSave
         let open = current.id
         weekPlanSave = Task { [store] in
