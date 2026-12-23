@@ -1,4 +1,6 @@
 import Foundation
+import Health
+import Synchronization
 import Testing
 @testable import Session
 @testable import WorkoutStore
@@ -47,6 +49,37 @@ extension LinkBothEndsTests {
         wire.deliverToWatch()
         await watchCaughtUp()
         #expect(wire.mirrorsAgain.withLock { $0 } == 0)
+        _ = link
+    }
+
+    @Test("A phone launch heard while the Watch takes its session back is handed it after")
+    func launchHeardDuringRecovery() async throws {
+        let link = try await start()
+        let id = try #require(session.workoutSession?.id)
+        let slow = StepClock()
+        let asks = Mutex<[String]>([])
+        let (events, _) = AsyncStream.makeStream(of: MirrorEvent.self)
+        let relaunched = try WatchWorkout(
+            mirror: WorkoutMirror(
+                events: events,
+                recover: {
+                    try? await slow.sleep(for: .seconds(1))
+                    asks.withLock { $0.append("recovered") }
+                    return true
+                },
+                mirrorAgain: { asks.withLock { $0.append("mirrored") } },
+                send: { _ in },
+            ),
+            saved: JSONEncoder().encode(#require(watch.linked)),
+            write: { _ in },
+            haptic: { _ in },
+        )
+        let recovering = Task { await relaunched.recover() }
+        await slow.sleeper()
+        relaunched.phoneLaunched(asking: id)
+        slow.advance(by: .seconds(1))
+        await recovering.value
+        #expect(await eventually { asks.withLock { $0 } == ["recovered", "mirrored"] })
         _ = link
     }
 }
