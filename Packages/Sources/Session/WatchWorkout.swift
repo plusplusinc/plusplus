@@ -52,7 +52,7 @@ public final class WatchWorkout {
     /// Whether a workout session runs to send on: one begun or recovered here, or one the phone
     /// is heard over; not since one ended. Held actions go out only while one does.
     var hasSession = false
-    /// The last ask for a workout session the system kept (`recover()`): the next waits for it.
+    /// The last recovery or hand-over to a launched phone (`inTurn(_:)`): the next waits for it.
     var recovering: Task<Void, Never>?
     /// Ends the workout session held for actions the phone has yet to hear or join, once the
     /// workout is over, when its `limit` is up (`holdSession()`).
@@ -376,8 +376,8 @@ extension WatchWorkout {
             return
         }
         switch message.body {
-        case .hello where queued: // A relaunched phone asks: what the wrist holds goes back.
-            if holds(message.session) { queueHeld() }
+        case .hello where queued:
+            phoneLaunched(asking: message.session)
         case .hello:
             send(.hello, session: message.session)
             if linked?.sessionID == message.session {

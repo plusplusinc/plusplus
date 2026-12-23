@@ -35,6 +35,8 @@ final nonisolated class LinkWire: Sendable {
     let sessionBegins = Mutex(0)
     /// How many sends the Watch made, arrived or not.
     let watchSends = Mutex(0)
+    /// How often the Watch mirrored its running workout session again.
+    let mirrorsAgain = Mutex(0)
     let watchAppOpens = Mutex(0)
     /// What the phone sent that arrived.
     let fromPhone = Mutex<[LinkMessage]>([])
@@ -147,6 +149,12 @@ final nonisolated class LinkWire: Sendable {
             events: watch.withLock { $0.events },
             begin: { self.sessionBegins.withLock { $0 += 1 } },
             end: { self.sessionEnds.withLock { $0 += 1 } },
+            mirrorAgain: {
+                self.mirrorsAgain.withLock { $0 += 1 }
+                self.dropsWatchSends.withLock { $0 = false }
+                self.losesPhoneSends.withLock { $0 = false }
+                self.connect()
+            },
             pause: { self.setSession(paused: true) },
             resume: { self.setSession(paused: false) },
             send: { data in
@@ -251,6 +259,14 @@ final nonisolated class LinkWire: Sendable {
             end = QueueEnd()
             end.waiting = waiting
         }
+    }
+
+    /// The phone app is quit while the Watch's workout session runs on: the mirrored session goes
+    /// with it, so neither side's sends arrive until the Watch mirrors again.
+    func quitPhoneWithSession() {
+        quitPhone()
+        dropsWatchSends.withLock { $0 = true }
+        losesPhoneSends.withLock { $0 = true }
     }
 
     /// The Smart Stack's workout card: the system pauses or runs the session by itself.
