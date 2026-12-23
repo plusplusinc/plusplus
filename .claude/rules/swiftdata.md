@@ -8,8 +8,7 @@ paths: ["Packages/Sources/WorkoutStore/**"]
 model list evolves without touching storage wiring. `StorageMode` is explicit (`.local`,
 `.inMemory`) because the modes point at different databases.
 
-Every `@Model` follows these, so an older build opens a newer one's rows and a restore can
-insert rows one at a time:
+Every `@Model` follows these, so older builds read newer rows and a restore inserts rows singly:
 
 - Every property is optional or has a default value.
 - No `@Attribute(.unique)` and no `#Unique`.
