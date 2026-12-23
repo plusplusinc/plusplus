@@ -32,6 +32,29 @@ extension LinkBothEndsTests {
         _ = link
     }
 
+    @Test("End and Finish on the wrist out of reach, heard after more on the phone, pause nothing")
+    func wristEndHeardAfterPhoneLogs() async throws {
+        let link = try await start()
+        await session.refreshLog()
+        try logOnPhone()
+        #expect(await eventually { agree() })
+        wire.cut()
+        #expect(await eventually { !link.isConnected })
+        let sends = wire.watchSends.withLock { $0 }
+        watch.askToEnd()
+        watch.tap(.finish)
+        // Both sends failed: one still to go would reach the phone once it is back.
+        #expect(await eventually { wire.watchSends.withLock { $0 } == sends + 2 })
+        session.skipRest(at: .now)
+        try logOnPhone()
+        wire.connect()
+        #expect(await eventually { session.workoutSession == nil })
+        let finished = try #require(session.log?.workoutSessions.last)
+        #expect(finished.sets.count == 2)
+        #expect(finished.pauses.isEmpty)
+        _ = link
+    }
+
     @Test("End on the phone pauses the wrist, and Keep going runs it on")
     func endAskedOnPhone() async throws {
         let link = try await start()

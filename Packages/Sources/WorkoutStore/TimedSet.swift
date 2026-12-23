@@ -297,9 +297,15 @@ extension LiveWorkout {
     /// time. A timed set still in "Start in" logs nothing: it never began. Paused, the set is
     /// logged as the pause began, where its count stopped, so its time of day and its clock agree.
     public func finishing(at now: Date) -> WorkoutSession {
+        loggingCount(at: now).finishing(at: now)
+    }
+
+    /// The set counting at `now` logged as a Finish then logs it (`finishing(at:)`), the workout
+    /// not finished; unchanged with none.
+    func loggingCount(at now: Date) -> WorkoutSession {
         guard countStage(at: now) == .counting, let timed = timedSet, let row = currentExercise
-        else { return workoutSession.finishing(at: now) }
-        return logging(timed.set, of: row, at: workoutSession.pausedAt ?? now).finishing(at: now)
+        else { return workoutSession }
+        return logging(timed.set, of: row, at: workoutSession.pausedAt ?? now)
     }
 
     /// The workout with `seconds` added to the set counting, as a +15 s tap does. Unchanged

@@ -46,9 +46,10 @@ extension LiveWorkout {
     /// Continue, or a count begun or added to. Each pause is kept as that device's own: to its
     /// Continue, or to the Finish with none; a set still counting is logged as the Finish logs
     /// one (`finishing(at:)`). It keeps its Finish time, and its sets and pauses
-    /// already kept, so one heard twice changes nothing more. Another Finish or a Discard
-    /// changes nothing, as the phone's Finish came first, nor does a rest's Skip or +15 s,
-    /// which a finished workout no longer runs. Unchanged while in progress.
+    /// already kept, so one heard twice changes nothing more. Another Finish only logs a set
+    /// its device had counting, at the time done then, and a Discard changes nothing, as the
+    /// phone's Finish came first, nor does a rest's Skip or +15 s, which a finished workout no
+    /// longer runs. Unchanged while in progress.
     public func joining(_ late: [LinkAction]) -> WorkoutSession {
         guard let end = workoutSession.endedAt else { return workoutSession }
         var open = self
@@ -60,7 +61,10 @@ extension LiveWorkout {
                 open.workoutSession = open.applying(action) ?? open.workoutSession
             case .pause:
                 open.workoutSession = open.workoutSession.resuming(at: end, since: action.at)
-            case .skipRest, .extendRest, .finish, .discard, nil:
+            case .finish:
+                open.workoutSession = open.loggingCount(at: action.at)
+                open.workoutSession.count = nil // One still in "Start in" never began.
+            case .skipRest, .extendRest, .discard, nil:
                 continue
             }
         }
@@ -94,7 +98,9 @@ extension LinkAction {
     /// applied as a pause first, which a pause in progress on the device hearing them would
     /// drop. A Continue names its pause by when it began; one from a Watch build before that
     /// names none, and ends the nearest pause before it that no Continue ends yet, whose start
-    /// it is given.
+    /// it is given. A pause at the moment of a Finish after it, as End's question makes one
+    /// (`EndAsk`), is over too: applied, it would run on past that Finish to whatever was done
+    /// on this device since.
     public static func pairingPauses(in actions: [Self]) -> (actions: [Self], ended: Set<Int>) {
         var paired = actions
         var ended: Set<Int> = []
@@ -107,6 +113,11 @@ extension LinkAction {
             }
             paired[index].action.since = pause.at
             ended.insert(pause.seq)
+        }
+        for (index, finish) in paired.enumerated() where finish.action.action == .finish {
+            let asked = paired[..<index]
+                .filter { $0.action.action == .pause && $0.at == finish.at }
+            ended.formUnion(asked.map(\.seq))
         }
         return (paired, ended)
     }
