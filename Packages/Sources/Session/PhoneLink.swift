@@ -179,7 +179,9 @@ public final class PhoneLink {
                 askedBeforeLog.insert(message.session)
                 return
             }
-            sendEnd(end(of: message.session), for: message.session, tries: 1)
+            // Three tries for a hello, which the Watch sends once; held taps are sent again.
+            let tries = if case .hello = message.body { 3 } else { 1 }
+            sendEnd(end(of: message.session), for: message.session, tries: tries)
             return
         }
         switch message.body {
