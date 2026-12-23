@@ -27,16 +27,10 @@
 # it. A
 # worktree left detached keeps the branch it last left (on 2026-11-13 an agent detached its lead's
 # worktree and a tidy deleted the lead's fresh branch, which was at main). Closed but
-# unmerged PRs are never cleaned up; their work may still be wanted. A removed worktree's own
-# simulator, "PlusPlus <worktree>" (see scripts/common.sh), is shut down and deleted with it, and
-# so is the recorded simulator of a worktree removed by hand; this is the only script that deletes
-# a simulator. A worktree's extras, "PlusPlus <worktree> <label>" from `scripts/sim.sh create`, go
-# whenever its own does. A worktree simulator, or an extra, booted but unused for 30 minutes
-# (PLUSPLUS_SIM_IDLE_MINUTES) is shut down, and one shut down and unused for a day
-# (PLUSPLUS_SIM_DELETE_HOURS) is deleted
-# though its worktree stays, unless an xcodebuild runs in that worktree; the worktree's next run
-# creates it again. The main checkout's simulator, and one with no record (a person's), are never
-# deleted for sitting unused. A file or folder in .slices/ goes too once every board card it names
+# unmerged PRs are never cleaned up; their work may still be wanted. A shared simulator unused for
+# 30 minutes, or whose checkout is gone, is given back, and a "PlusPlus <worktree>" one, from
+# before they were shared, is deleted once shut down an hour (scripts/shared-simulators.py). This
+# is the only script that deletes a simulator. A file or folder in .slices/ goes too once every board card it names
 # (by item id, PVTI_...) is Done, unless it is named after a live worktree or branch; one that names none, or a
 # card the board doesn't have, is kept. It keeps the simulator runtimes on the newest iOS,
 # Xcode's SDK: it downloads that runtime when missing, then deletes older ones. Last, it deletes
@@ -90,37 +84,6 @@ fetch --prune origin
 # "<branch> <head sha> <number>" for every merged PR.
 MERGED=$(gh pr list --state merged --limit 500 --json headRefName,headRefOid,number \
     --jq '.[] | "\(.headRefName) \(.headRefOid) \(.number)"')
-
-# Shuts down and deletes a worktree's own simulator and its extras, those it has, saying why when
-# given a reason. Fails when it could not delete one. With --if-shut-down, for a worktree still
-# there, it deletes them only while all are shut down and otherwise fails, deleting none: a
-# script that boots a simulator is mid-run on it.
-#
-#   delete_simulator [--if-shut-down] <worktree path or name> [reason]
-delete_simulator() {
-    local only_shut_down=0 status=0 rows udid state name
-    [ "$1" = --if-shut-down ] && only_shut_down=1 && shift
-    rows=$(checkout_simulators "$(worktree_simulator "$1")") || return 1
-    [ -n "$rows" ] || return 0
-    if [ "$only_shut_down" -eq 1 ]; then
-        while IFS=$'\t' read -r udid state name; do
-            [ "$state" = Shutdown ] && continue
-            echo "tidy: kept simulator \"$name\": ${state:-in an unknown state}, so a script is using it"
-            status=1
-        done <<< "$rows"
-        [ "$status" -eq 0 ] || return 1
-    fi
-    while IFS=$'\t' read -r udid state name; do
-        echo "tidy: delete simulator \"$name\"${2:+, $2}"
-        [ "$DRY_RUN" -eq 1 ] && continue
-        # A failure here says so and lets the rest of the run go on.
-        if ! { [ "$state" != Booted ] || xcrun simctl shutdown "$udid"; } || ! xcrun simctl delete "$udid"; then
-            echo "tidy: could not delete simulator \"$name\" ($udid); agents are denied simctl delete, so ask the maintainer to delete it" >&2
-            status=1
-        fi
-    done <<< "$rows"
-    return "$status"
-}
 
 # Whether a merged PR contains this tip. Fetches the PR's head when the commit is not local.
 in_merged_pr() {
@@ -270,7 +233,7 @@ read_cwds
 # it or a folder inside it, or that it could not be checked; nothing when no process uses it. Tidy's
 # own callers are not exempt: a subagent runs inside its lead's process, so the process that ran
 # tidy may be the live session the worktree belongs to. An agent done with a worktree removes it
-# with `git worktree remove` and leaves tidy its simulator.
+# with `git worktree remove`.
 in_use_by() {
     local path
     if [ -z "$CWDS" ] || ! path=$(cd "$1" && pwd -P); then
@@ -347,7 +310,7 @@ if [ -n "$candidates" ] && ! AGENT_LINES=$(lines_on_main <<< "$candidates"); the
 fi
 
 # A worktree folder deleted by hand stays listed until `git worktree prune`, and every git
-# command in it fails. Prune first, so its simulator goes below. Prune leaves a locked one alone,
+# command in it fails, so prune first. Prune leaves a locked one alone,
 # so one left detached at a commit no branch or tag holds is locked first, naming the commit,
 # which pruning would leave to git's garbage collection.
 while IFS=$'\t' read -r gone_path head; do
@@ -417,7 +380,6 @@ while IFS=$'\t' read -r lock path branch; do
             echo "tidy: kept $path: git worktree remove failed" >&2
             continue
         fi
-        delete_simulator "$path" || true
         removed+=("$path")
     elif [ -n "$prs" ]; then
         # A conflict resolved while GitHub rebased the PR changes a patch, so nothing here can
@@ -434,49 +396,10 @@ done < <(git worktree list --porcelain | awk '
     /^locked/ { lock = "locked" }
     END { emit() }')
 
-# A worktree removed with `git worktree remove`, such as one of main added to compare with, leaves
-# its simulator. scripts/common.sh records each worktree simulator it uses; delete the recorded
-# ones whose worktree is gone, and drop their records.
-RECORDS="$ROOT/.git/plusplus-simulators"
-if [ -d "$RECORDS" ]; then
-    live=$(git worktree list --porcelain | awk '/^worktree /{print substr($0,10)}' |
-        while read -r path; do basename "$path"; done)
-    for record in "$RECORDS"/*; do
-        [ -e "$record" ] || continue
-        name=$(basename "$record")
-        grep -qxF "$name" <<< "$live" && continue
-        if delete_simulator "$name" && [ "$DRY_RUN" -eq 0 ]; then
-            rm "$record"
-        fi
-    done
-fi
-
-# A worktree simulator unused for a day, though its worktree stays: delete it and drop its record,
-# and ensure_simulator creates both again on the worktree's next run. This comes before the idle
-# shutdown below, which only shuts one down, so one booted at the start of the run waits for the
-# next. In a dry run a worktree listed above as removed still shows here; it is skipped. A script
-# may have used the simulator since the list was read, so its record's age is checked again, and
-# one that is not shut down when it would be deleted is kept, never shut down: a script that
-# touched the record and booted it after that check is mid-run on it, and a later tidy takes it.
-if stale=$(stale_worktree_simulators); then
-    records=$(simulator_records)
-    while IFS=$'\t' read -r name idle; do
-        [ -n "$name" ] || continue
-        printf '%s\n' "${removed[@]+"${removed[@]##*/}"}" | grep -qxF "$name" && continue
-        [ -n "$(find "$records/$name" ! -newermt "-$DELETE_IDLE_SECONDS seconds" 2> /dev/null)" ] || continue
-        if delete_simulator --if-shut-down "$name" "unused for $((idle / 3600))h" && [ "$DRY_RUN" -eq 0 ]; then
-            rm -f "$records/$name"
-        fi
-    done <<< "$stale"
-else
-    echo "tidy: could not list unused simulators; none deleted" >&2
-fi
-
-# A worktree simulator left booted and idle by an agent that ended without shutting it down.
-while IFS=$'\t' read -r name udid; do
-    echo "tidy: shut down simulator \"$name\", idle over $((IDLE_SHUTDOWN_SECONDS / 60))m"
-    [ "$DRY_RUN" -eq 1 ] || xcrun simctl shutdown "$udid" || true
-done < <(idle_worktree_simulators)
+# Shared simulators no one uses any more go back, and the ones checkouts had before go.
+dry=()
+[ "$DRY_RUN" -eq 1 ] && dry=(--dry-run)
+shared_simulators tidy ${dry[@]+"${dry[@]}"} || echo "tidy: could not tidy the simulators" >&2
 
 # Each remaining worktree's branch, or for a detached one the branch it left.
 checked_out=$(git worktree list --porcelain |
@@ -553,9 +476,17 @@ runs = any(r["platform"] == "iOS" and r["isAvailable"] and version(r["version"])
            and any(t["identifier"] == iphone for t in r["supportedDeviceTypes"])
            for r in simctl("list", "--json", "runtimes")["runtimes"])
 print("ready" if runs else "missing")
+# A shared simulator still on one is held, or tidy above would have moved it; deleting its runtime
+# would delete it, and its id with it.
+shared = {runtime for runtime, devices in simctl("list", "devices", "--json")["devices"].items()
+          if any(d["name"].startswith("PlusPlus Shared ") for d in devices)}
 for image in simctl("runtime", "list", "-j").values():
     if image["platformIdentifier"] == "com.apple.platform.iphonesimulator" and version(image["version"]) < sdk:
-        print(image["identifier"], image["version"])
+        if image["runtimeIdentifier"] in shared:
+            print("tidy: kept the iOS", image["version"], "simulator runtime: a shared simulator in use is on it",
+                  file=sys.stderr)
+        else:
+            print(image["identifier"], image["version"])
 ' "$sdk")
 read -r current <<< "$plan"
 if [ "$current" = missing ]; then

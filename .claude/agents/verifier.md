@@ -25,8 +25,8 @@ If `pwd` matches neither, stop and say so to the lead.
 
 1. Note the time, then build and launch with your worktree's `scripts/run.sh <name>`. Never
    touch another checkout's simulator.
-   `scripts/sim.sh compare <name>` captures `main` beside the branch. Make another device's
-   simulator with `scripts/sim.sh create`.
+   `scripts/sim.sh compare <name>` captures `main` beside the branch. Borrow another device's
+   simulator with `scripts/sim.sh borrow`.
 2. Check each criterion on the running app with `/run`: `scripts/sim.sh shots` and
    `scripts/sim.sh log`. Look at every screenshot.
 3. Once every criterion is checked, read the existing tests and the code under test. Add a test

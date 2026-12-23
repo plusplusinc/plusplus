@@ -21,6 +21,7 @@ ROOT = SCRIPTS.parent
 STAND_IN = """#!/bin/bash
 printf '%q ' "$(basename "$0")" "$@" >> "$CALLS"
 echo >> "$CALLS"
+[ "${3:-}" != devices ] || echo '{"devices": {"ios": [{"name": "Test", "udid": "Test", "state": "Booted"}]}}'
 """
 # Reads one key, as `plutil -extract <key> raw -o - <plist>` does.
 PLUTIL = """#!/usr/bin/env python3
@@ -35,7 +36,8 @@ class Arguments(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         root = Path(self.dir.name)
         (root / "scripts").mkdir()
-        for name in ("run.sh", "common.sh", "build.sh", "sim.sh"):
+        subprocess.run(["git", "init", "--quiet", str(root)], check=True)
+        for name in ("run.sh", "common.sh", "build.sh", "sim.sh", "shared-simulators.py"):
             shutil.copy2(SCRIPTS / name, root / "scripts" / name)
         app = root / ".build/DerivedData/Build/Products/Debug-iphonesimulator/PlusPlus.app"
         app.mkdir(parents=True)
@@ -54,7 +56,7 @@ class Arguments(unittest.TestCase):
         self.run_sh = root / "scripts" / "run.sh"
         self.calls = root / "calls"
         self.calls.touch()
-        # A simulator other than the checkout's own skips creating and counting simulators.
+        # A person's simulator is never borrowed, so nothing is created or waited for.
         self.env = {"PATH": f"{tools}:/usr/bin:/bin", "HOME": os.environ["HOME"],
                     "CALLS": str(self.calls), "PLUSPLUS_SIMULATOR": "Test"}
 
@@ -153,7 +155,7 @@ class Checkout(unittest.TestCase):
         subprocess.run(["git", "clone", "-q", str(top / "origin.git"), str(self.repo)], check=True,
                        capture_output=True)
         (self.repo / "scripts").mkdir()
-        for name in ("common.sh", "sim.sh"):
+        for name in ("common.sh", "sim.sh", "shared-simulators.py"):
             shutil.copy2(SCRIPTS / name, self.repo / "scripts" / name)
         (self.repo / ".gitignore").write_text(".build/\n")
         self.write_run("main")
@@ -171,8 +173,12 @@ class Checkout(unittest.TestCase):
         self.calls.touch()
         devices = top / "devices.json"
         devices.write_text('{"devices": {"ios": ['
-                           '{"name": "PlusPlus work", "udid": "OWN", "state": "Booted"},'
-                           '{"name": "PlusPlus other", "udid": "OTHER", "state": "Booted"}]}}')
+                           '{"name": "PlusPlus Shared 1", "udid": "OWN", "state": "Booted"},'
+                           '{"name": "PlusPlus Shared 2", "udid": "OTHER", "state": "Booted"}]}}')
+        claims = self.repo / ".git" / "plusplus-shared-simulators"
+        claims.mkdir()
+        for name, checkout in (("1", self.repo), ("2", top)):
+            (claims / f"PlusPlus Shared {name}").write_text(json.dumps({"checkout": str(checkout), "new": False}))
         self.env = {"PATH": f"{tools}:/usr/bin:/bin", "HOME": os.environ["HOME"],
                     "CALLS": str(self.calls), "DEVICES": str(devices), **GIT_ENV}
 
@@ -236,7 +242,7 @@ class Checkout(unittest.TestCase):
     def stop(self, agent_type, cwd):
         event = {"hook_event_name": "SubagentStop", "agent_type": agent_type, "cwd": str(cwd)}
         result = self.sim("subagent-stop", stdin=json.dumps(event),
-                          env={"PLUSPLUS_SIMULATOR": "PlusPlus other"})
+                          env={"PLUSPLUS_SIMULATOR": "PlusPlus Shared 2"})
         self.assertEqual(result.returncode, 0, result.stderr)
         return [line for line in self.calls.read_text().splitlines() if "shutdown" in line]
 
