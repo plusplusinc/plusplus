@@ -316,6 +316,13 @@ public struct RowFocus: Equatable {
         !place.isDone
     }
 
+    /// The set as VoiceOver hears it come up, from the parts its row's own label reads:
+    /// "Dumbbell row, Set 2 of 3, Left, 10 reps, 25 pounds".
+    public func spokenUpNext(title: String) -> String {
+        [title, place.text, showsSide ? side : nil, spokenFigures]
+            .compactMap(\.self).filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
     /// Whether `after` shows; unseen, it keeps its room, as on a set's first side, where the
     /// other side follows, so the line holds the height the second side's rest gives it.
     public var showsAfter = true

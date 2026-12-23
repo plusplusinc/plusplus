@@ -6,10 +6,18 @@ public struct LoggedRound: Equatable, Sendable {
     public let round: Int
     public internal(set) var sides: [LoggedSet]
 
+    /// What the round's set is: the set logged with no side where there is one, so a side logged
+    /// before Per side was turned off, then the set done whole, reads as the whole; else its
+    /// sides.
+    private var kept: [LoggedSet] {
+        let whole = sides.filter { $0.side == nil }
+        return whole.isEmpty ? sides : whole
+    }
+
     /// The set the round counts as: its lesser side, fewer reps or the shorter time, since "per
     /// side" claims both sides did it; a round with one side logged counts as that side.
     public var counted: LoggedSet {
-        sides.min { $0.numbers.target.amount < $1.numbers.target.amount } ?? sides[0]
+        kept.min { $0.numbers.target.amount < $1.numbers.target.amount } ?? sides[0]
     }
 
     /// The round's top set.
@@ -19,7 +27,7 @@ public struct LoggedRound: Equatable, Sendable {
 
     /// Whether a side was done short of its plan: fewer reps, or a count stopped before its time.
     public var isShort: Bool {
-        sides.contains { $0.numbers.target.amount < $0.plannedLength }
+        kept.contains { $0.numbers.target.amount < $0.plannedLength }
     }
 }
 
@@ -53,7 +61,7 @@ extension WorkoutSession {
     public func loggedExercises(in list: ExerciseList) -> [LoggedExercise] {
         var order: [String] = []
         var rounds: [String: [LoggedRound]] = [:]
-        var roundIndex: [String: [PlannedRound: Int]] = [:]
+        var roundIndex: [String: [PlannedSet: Int]] = [:]
         var names: [String: String] = [:]
         for set in sets {
             let id = set.exerciseID
@@ -64,7 +72,8 @@ extension WorkoutSession {
             if let name = set.exerciseName {
                 names[id] = name
             }
-            let key = PlannedRound(row: set.row, round: set.round)
+            // A round's sides together, keyed as `WorkoutSession.setsDone` counts them.
+            let key = set.planned.wholeSet
             if let index = roundIndex[id]?[key] {
                 rounds[id]?[index].sides.append(set)
             } else {
@@ -82,11 +91,6 @@ extension WorkoutSession {
             )
         }
     }
-}
-
-private struct PlannedRound: Hashable {
-    let row: WorkoutExercise.ID
-    let round: Int
 }
 
 extension LoggedSet {

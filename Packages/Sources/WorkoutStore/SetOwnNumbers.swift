@@ -57,12 +57,14 @@ public struct SetOwnNumbers: Equatable, Sendable {
 
 extension LiveWorkout {
     /// The numbers of `set`: as done once logged, every value as it was logged; else its row's
-    /// plan with the values held as its own in place; else its row's plan. The one answer the
-    /// log's default, the current exercise's figures, the Watch's page, and the Lock Screen all
-    /// read. Nil for a set whose row is gone.
+    /// plan with the values held as its own in place; else its row's plan. A set done a side at
+    /// a time before Per side was turned off reads as its round in Log does, its lesser side.
+    /// The one answer the log's default, the current exercise's figures, the Watch's page, and
+    /// the Lock Screen all read. Nil for a set whose row is gone.
     public func numbers(of set: PlannedSet) -> SetNumbers? {
-        if let logged = workoutSession.sets.first(where: { $0.planned == set }) {
-            return logged.numbers
+        let done = workoutSession.loggedSets(doing: set)
+        if !done.isEmpty {
+            return LoggedRound(round: set.round, sides: done).counted.numbers
         }
         guard let row = workout.exercises.first(where: { $0.id == set.row }) else { return nil }
         let plan = row.plannedNumbers(round: set.round)
