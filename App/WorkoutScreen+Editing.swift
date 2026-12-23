@@ -38,6 +38,7 @@ extension WorkoutScreen {
             },
             change: (workout.exercises.filter { $0.id == id } + workout.partners(of: id))
                 .restChange,
+            repeats: workout.goesInRounds(id),
         )
     }
 

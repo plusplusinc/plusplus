@@ -49,7 +49,7 @@ extension WorkoutScreen {
     private func spokenUpNext(_ set: PlannedSet, in live: LiveWorkout) -> String {
         guard let item = workout.exercises.first(where: { $0.id == set.row }) else { return "" }
         return item.at(set, in: live)
-            .focus(on: set, inSuperset: workout.isInSuperset(item.id), locale: locale)
+            .focus(on: set, inRounds: workout.goesInRounds(item.id), locale: locale)
             .spokenUpNext(title: item.exercise.name)
     }
 }

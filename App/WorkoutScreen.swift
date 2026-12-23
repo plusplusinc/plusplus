@@ -244,6 +244,7 @@ struct WorkoutScreen: View {
                     Rail(
                         workout.exercises,
                         links: workout.joinedToNext,
+                        doneOnce: workout.doneOnce,
                         arriving: arriving,
                         current: litID,
                         done: shown?.finishedRows ?? [],
