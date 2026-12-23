@@ -51,6 +51,9 @@ extension WatchWorkout {
         linked.leave()
         self.linked = linked.earlier.isEmpty ? nil : linked
         write(self.linked.flatMap { try? JSONEncoder().encode($0) })
+        // No workout session to send them on: queued, so the phone, which may still run the
+        // workout, has them now rather than at the next Start.
+        queueHeld()
         reschedule()
     }
 }

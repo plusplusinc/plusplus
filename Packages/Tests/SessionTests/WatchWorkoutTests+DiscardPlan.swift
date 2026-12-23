@@ -65,7 +65,8 @@ extension WatchWorkoutTests {
         let held = try #require(watch.linked?.pending)
         #expect(held.map(\.action.action) == [.discard])
         let before = wire.sent(.actions(held), session: id)
-        try #require(await eventually { wire.timer.sleepers == 1 })
+        // The resend, and the workout session's limit (`WatchWorkout.wristEndLimit`).
+        try #require(await eventually { wire.timer.sleepers == 2 })
         wire.timer.advance(by: .seconds(WatchWorkout.resendInterval))
         #expect(await eventually { wire.sent(.actions(held), session: id) > before })
         #expect(wire.sent(.hello, session: id) == hellos)

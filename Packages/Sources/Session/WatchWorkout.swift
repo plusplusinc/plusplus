@@ -36,6 +36,10 @@ public final class WatchWorkout {
     public private(set) var heartRate: HeartRate?
 
     let mirror: WorkoutMirror
+    /// The second way to the phone, for what the wrist holds once no workout session links the
+    /// two (`queueHeld()`), and the phone's ends that answer it.
+    let queue: WatchQueue
+    private var listeningQueued: Task<Void, Never>?
     private let haptic: @MainActor (WatchHaptic) -> Void
     let write: @MainActor (Data?) -> Void
     let now: () -> Date
@@ -46,9 +50,10 @@ public final class WatchWorkout {
     var clock: Task<Void, Never>?
     private var listening: Task<Void, Never>?
     var resending: Task<Void, Never>?
-    /// Ends the workout session held for actions the phone has yet to join, after its end, once
-    /// `heldSessionLimit` is up (`WatchWorkout+End.swift`).
+    /// Ends the workout session held for actions the phone has yet to hear or join, once the
+    /// workout is over, when `holdingLimit` is up (`WatchWorkout+End.swift`).
     var holding: Task<Void, Never>?
+    var holdingLimit: Double?
     /// The workout session whose plan the phone's last state named and the Watch lacks.
     var planAsked: UUID?
     /// The set a count is due on, and when it came up: the Watch waits `countGrace` for the
@@ -85,17 +90,18 @@ public final class WatchWorkout {
         haptic: @escaping @MainActor (WatchHaptic) -> Void,
         now: @escaping () -> Date = { .now },
         timer: any Clock<Duration> = ContinuousClock(),
+        queue: WatchQueue = .unavailable,
     ) {
         self.mirror = mirror
+        self.queue = queue
         self.write = write
         self.haptic = haptic
         self.now = now
         self.timer = timer
         linked = saved.flatMap { try? JSONDecoder().decode(LinkedWorkout.self, from: $0) }
-        // One over on the phone stays while it holds actions the phone has yet to join.
-        if linked?.live == nil, linked?.earlier.isEmpty != false,
-           linked?.ended == nil || linked?.pending.isEmpty == true
-        {
+        // One over, on the phone or the wrist, stays while it holds actions the phone has yet to
+        // hear or join, a Finish or a Discard among them.
+        if linked?.live == nil, linked?.earlier.isEmpty != false, linked?.pending.isEmpty != false {
             linked = nil
         }
     }
@@ -116,6 +122,13 @@ public final class WatchWorkout {
                 self?.handle(event)
             }
         }
+        let received = queue.received
+        listeningQueued = Task { [weak self] in
+            for await data in received {
+                self?.receive(data)
+            }
+        }
+        queue.open()
     }
 
     /// The phone started a workout and brought the app up for it: begins the workout session
@@ -125,8 +138,7 @@ public final class WatchWorkout {
         planAsked = nil
         isAlone = false
         stop = nil
-        holding?.cancel()
-        holding = nil
+        stopHolding()
         let start = UUID()
         awaitedStart = start
         do {
@@ -221,6 +233,8 @@ public final class WatchWorkout {
         }
         if isAlone {
             linked = nil
+        } else {
+            holdSession(for: Self.wristEndLimit)
         }
     }
 
