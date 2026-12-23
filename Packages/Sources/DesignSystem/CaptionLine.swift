@@ -96,10 +96,21 @@ struct FocusCaption: View {
     let isResting: Bool
 
     @Environment(\.captionInPlace) private var captionInPlace
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let focus = captionInPlace?.focus ?? focus
         let isResting = captionInPlace?.isResting ?? isResting
+        if dynamicTypeSize.isAccessibilitySize {
+            // "1 of 3" alone: what follows the set, kept laid out under it, held the figures
+            // up to four lines lower through every set (as drawn and picked 2026-12-23).
+            ProgressLine(focus: focus, keepsDoneRoom: false)
+        } else {
+            line(focus, isResting: isResting)
+        }
+    }
+
+    private func line(_ focus: RowFocus, isResting: Bool) -> some View {
         CaptionLine(spacing: Spacing.md) {
             // "done" follows only a set with a rest after it, which the end words say.
             ProgressLine(focus: focus, keepsDoneRoom: focus.after != nil || focus.place.isDone)

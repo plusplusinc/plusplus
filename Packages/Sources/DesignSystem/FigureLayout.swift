@@ -8,8 +8,6 @@ import SwiftUI
 /// round a cycle, and the app hung.
 struct FigureLayout: Layout {
     var spacing: CGFloat
-    /// The room between the number and the unit under it, stacked.
-    var stackedSpacing: CGFloat = 0
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
         frames(proposal, subviews).size
@@ -85,10 +83,9 @@ struct FigureLayout: Layout {
         let unitSize = unit.dimensions(in: unitOffer)
         let numberOffer = ProposedViewSize(
             width: proposal.width,
-            height: proposal.height.map { max($0 - unitSize.height - stackedSpacing, 0) },
+            height: proposal.height.map { max($0 - unitSize.height, 0) },
         )
         let numberSize = number.dimensions(in: numberOffer)
-        let unitTop = numberSize.height + stackedSpacing
         return Frames(
             placed: [
                 (
@@ -100,7 +97,7 @@ struct FigureLayout: Layout {
                 ),
                 (
                     CGRect(
-                        origin: CGPoint(x: 0, y: unitTop),
+                        origin: CGPoint(x: 0, y: numberSize.height),
                         size: CGSize(width: unitSize.width, height: unitSize.height),
                     ),
                     unitOffer,
@@ -108,7 +105,7 @@ struct FigureLayout: Layout {
             ],
             size: CGSize(
                 width: max(numberSize.width, unitSize.width),
-                height: unitTop + unitSize.height,
+                height: numberSize.height + unitSize.height,
             ),
         )
     }

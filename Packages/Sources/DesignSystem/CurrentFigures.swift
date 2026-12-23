@@ -11,8 +11,8 @@ import UIKit
 ///
 /// At the accessibility sizes, one over the other, reps over weight, each at full size with its
 /// unit beside it on its baseline, "10 reps", or under it where the two don't fit the width,
-/// "lb/side" whole on its own line (`FigureLayout`); no chevrons, the figure still opening on a
-/// tap (decided 2026-12-23).
+/// "lb/side" whole on its own line (`FigureRows`); no
+/// chevrons, the number still opening the set on a tap (as drawn and picked 2026-12-23).
 struct CurrentFigures: View {
     let figures: [RowFocus.Figure]
     /// Whether a figure that opens takes a tap: not while a wait has its place.
@@ -23,18 +23,15 @@ struct CurrentFigures: View {
 
     var body: some View {
         if dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: Spacing.lg) {
+            FigureRows(gap: Spacing.sm, under: Spacing.sm, spacing: Spacing.lg) {
                 ForEach(Array(figures.enumerated()), id: \.offset) { index, figure in
-                    FigureLayout(spacing: Spacing.sm, stackedSpacing: Spacing.sm) {
-                        number(figure, leastScale: Self.leastScaleOverOther)
-                        Text(figure.unit)
-                            .font(.ppFigureCaption)
-                            .foregroundStyle(.pp(.textSecondary))
-                    }
-                    .opensSet(figure, index, takesTaps: takesTaps)
+                    number(figure, leastScale: Self.leastScaleOverOther)
+                        .opensSet(figure, index, takesTaps: takesTaps)
+                    Text(figure.unit)
+                        .font(.ppFigureCaption)
+                        .foregroundStyle(.pp(.textSecondary))
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             FigureHalves(spacing: Spacing.md) {
                 ForEach(Array(figures.enumerated()), id: \.offset) { index, figure in
@@ -86,6 +83,84 @@ extension View {
             spoken: figure.spoken,
             hint: String(localized: "Changes this set"),
         )
+    }
+}
+
+/// Figures one over the other, `spacing` apart, two subviews a figure, its number and its unit:
+/// the unit beside its number on their first baselines, `gap` after it, where the two fit the
+/// width at full size; else under it, `under` below, wrapped to the width, and the number shrunk
+/// to fit it where it must. Each figure its own choice, so a short unit keeps the figures low:
+/// "10 reps" over "20" with "lb/side" under it. A layout rather than a `VStack` of
+/// `FigureLayout`s, which offers its number the height it is given, not its full size.
+struct FigureRows: Layout {
+    var gap: CGFloat
+    var under: CGFloat
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        frames(proposal.width, subviews).size
+    }
+
+    func placeSubviews(
+        in bounds: CGRect,
+        proposal: ProposedViewSize,
+        subviews: Subviews,
+        cache _: inout (),
+    ) {
+        for (subview, (origin, offer)) in zip(subviews, frames(bounds.width, subviews).placed) {
+            subview.place(
+                at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y),
+                proposal: offer,
+            )
+        }
+    }
+
+    private func frames(
+        _ width: CGFloat?,
+        _ subviews: Subviews,
+    ) -> (placed: [(CGPoint, ProposedViewSize)], size: CGSize) {
+        let pairs = stride(from: 0, to: subviews.count - 1, by: 2).map {
+            (number: subviews[$0], unit: subviews[$0 + 1])
+        }
+        let widths = pairs.map {
+            $0.number.sizeThatFits(.unspecified).width + gap
+                + $0.unit.sizeThatFits(.unspecified).width
+        }
+        let width = width ?? (widths.max() ?? 0)
+        var placed: [(CGPoint, ProposedViewSize)] = []
+        var top: CGFloat = 0
+        for (index, pair) in pairs.enumerated() {
+            if index > 0 {
+                top += spacing
+            }
+            let beside = widths[index] <= width
+            let offer = beside ? ProposedViewSize.unspecified : ProposedViewSize(
+                width: width,
+                height: nil,
+            )
+            let number = pair.number.dimensions(in: offer)
+            let unit = pair.unit.dimensions(in: offer)
+            if beside {
+                let baseline = max(number[.firstTextBaseline], unit[.firstTextBaseline])
+                placed.append((
+                    CGPoint(x: 0, y: top + baseline - number[.firstTextBaseline]),
+                    offer,
+                ))
+                placed.append((
+                    CGPoint(x: number.width + gap, y: top + baseline - unit[.firstTextBaseline]),
+                    offer,
+                ))
+                top += max(
+                    baseline - number[.firstTextBaseline] + number.height,
+                    baseline - unit[.firstTextBaseline] + unit.height,
+                )
+            } else {
+                placed.append((CGPoint(x: 0, y: top), offer))
+                placed.append((CGPoint(x: 0, y: top + number.height + under), offer))
+                top += number.height + under + unit.height
+            }
+        }
+        return (placed, CGSize(width: width, height: top))
     }
 }
 
