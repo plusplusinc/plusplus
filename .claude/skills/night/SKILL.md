@@ -25,7 +25,7 @@ alone, nothing piped or chained: past 7:45 the guard passes only such a call. In
    true, needed, and safe to land unseen, and nothing private? It ends on `Verdict: merge` or
    `Verdict: wait: <why>`. Comment on the PR with two lines, never the rest, which may quote
    what is private: `Retro review at <the head it read>` and its verdict. Then `<n> retro
-   <night>`, with a 600000 ms timeout, again while it exits 3. Any other exit, go on.
+   <night>`, with a 600000 ms timeout, again while it exits 3. Otherwise go on.
 6. **Review.** `<n> review <night>`. On exit 0, start a `general-purpose` agent in the
    foreground with `model: fable`, told to follow `.claude/skills/review-setup/SKILL.md` with
    `nightly` and to end with its report's one-line summary; Write that line to
