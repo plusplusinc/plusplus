@@ -1,0 +1,52 @@
+import Foundation
+import Testing
+@testable import Session
+@testable import WorkoutStore
+
+/// The phone's app quit and opened again while the Watch runs the workout: its launch's queued
+/// hello has the Watch hand the workout session over again, with no touch on the wrist and no
+/// timer (the resends' clock never moves here).
+extension LinkBothEndsTests {
+    @Test("A phone app quit and opened mid-workout gets the workout back, and every set since")
+    func relaunchedPhoneHandedWorkout() async throws {
+        var link = try await start()
+        await session.refreshLog()
+        wire.quitPhoneWithSession()
+        let first = try #require(watch.live?.currentSet)
+        watch.tap(.log(first))
+        #expect(session.workoutSession?.sets.isEmpty == true)
+
+        link = launchLink()
+        wire.deliverToWatch()
+        #expect(await eventually { session.workoutSession?.sets.map(\.planned) == [first] })
+        #expect(await eventually { agree() })
+        #expect(link.isConnected)
+        #expect(wire.mirrorsAgain.withLock { $0 } == 1)
+        // And on from there, both ways.
+        watch.tap(.skipRest)
+        try watch.tap(.log(#require(watch.live?.currentSet)))
+        #expect(await eventually { session.workoutSession?.sets.count == 2 })
+        session.skipRest(at: .now)
+        try logOnPhone()
+        #expect(await eventually { watch.live?.workoutSession.sets.count == 3 })
+        #expect(await eventually { agree() })
+    }
+
+    @Test("A launch asking about a workout the Watch isn't running hands nothing over")
+    func otherWorkoutNotHanded() async throws {
+        let link = try await start()
+        let id = try #require(session.workoutSession?.id)
+        try wire.queueToWatch(LinkMessage(session: UUID(), body: .hello))
+        wire.deliverToWatch()
+        await watchCaughtUp()
+        #expect(wire.mirrorsAgain.withLock { $0 } == 0)
+        // Its session ended by another app's: there is none to hand over until Continue.
+        wire.takeOver()
+        #expect(await eventually { watch.stopped == .anotherApp })
+        try wire.queueToWatch(LinkMessage(session: id, body: .hello))
+        wire.deliverToWatch()
+        await watchCaughtUp()
+        #expect(wire.mirrorsAgain.withLock { $0 } == 0)
+        _ = link
+    }
+}

@@ -374,8 +374,8 @@ extension WatchWorkout {
             return
         }
         switch message.body {
-        case .hello where queued: // A relaunched phone asks: what the wrist holds goes back.
-            if holds(message.session) { queueHeld() }
+        case .hello where queued:
+            phoneLaunched(asking: message.session)
         case .hello:
             send(.hello, session: message.session)
             if linked?.sessionID == message.session {

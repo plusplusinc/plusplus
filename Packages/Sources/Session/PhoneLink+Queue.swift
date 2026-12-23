@@ -23,7 +23,8 @@ extension PhoneLink {
 
     /// Asks the Watch, once a launch, for what it holds of workout session `id`, running at
     /// launch: a last launch may have taken what the Watch queued for it and quit before
-    /// applying it. The Watch queues back what it holds, which applies once.
+    /// applying it. The Watch queues back what it holds, which applies once, and hands its workout
+    /// session over again, as the last launch took the mirrored one with it.
     func askQueued(about id: UUID?) {
         guard let id, let hello = try? LinkMessage(session: id, body: .hello).encoded() else {
             return
