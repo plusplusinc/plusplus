@@ -24,6 +24,10 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
         Task { await workout.recover() }
     }
 
+    func handleActiveWorkoutRecovery() {
+        Task { await workout.recover() }
+    }
+
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
         Task { await workout.start() }
     }

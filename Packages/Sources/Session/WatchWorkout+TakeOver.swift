@@ -42,6 +42,9 @@ extension WatchWorkout {
             return
         }
         hasSession = true
+        if stop == .unexplained {
+            stop = nil // Set meanwhile by a recovery that found no session but this one.
+        }
         sendHeld()
         reschedule()
     }
