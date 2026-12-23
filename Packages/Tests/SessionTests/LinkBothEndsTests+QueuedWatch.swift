@@ -37,8 +37,8 @@ extension LinkBothEndsTests {
         watch.tap(.finish)
         let held = try #require(watch.linked?.pending)
         let start = Task { await watch.start() }
-        try #require(await eventually { wire.sessionBegins.withLock { $0 } == 1 })
-        try #require(await eventually { timer.sleepers >= 1 })
+        // The Start's wait asleep, beside the resend, in place of the Finish's limit.
+        try #require(await eventually { watch.holding == nil && timer.sleepers == 2 })
         timer.advance(by: .seconds(WatchWorkout.startWait))
         await start.value
         #expect(wire.sessionEnds.withLock { $0 } == 1)
