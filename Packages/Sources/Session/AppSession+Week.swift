@@ -78,7 +78,8 @@ extension AppSession {
 
     /// Takes a workout just deleted out of the order, as the store has, and stores the rest of
     /// Shuffle's pass as it stood, which the store's own drop doesn't know
-    /// (`WeekPlan.delete(_:finishes:now:)`).
+    /// (`WeekPlan.delete(_:finishes:now:)`). An add of it waiting for the plan to load is undone
+    /// there too.
     func dropFromWeek(_ workout: Workout.ID) {
         editWeekPlan { [finishes = readFinishes, now = now()] in
             $0.delete(workout, finishes: finishes, now: now)

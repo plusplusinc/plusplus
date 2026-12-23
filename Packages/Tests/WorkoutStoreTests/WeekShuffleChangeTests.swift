@@ -100,6 +100,21 @@ struct WeekShuffleChangeTests {
         #expect(repeated <= 4)
     }
 
+    @Test("Shuffle off and on after an add never shows the same order again")
+    func offAndOnAfterAdd() {
+        let ids = Self.ids(3)
+        for seed in UInt64(0) ..< 200 {
+            var plan = WeekPlan(trainingDays: Set(1 ... 7), order: Array(ids.prefix(2)), seed: seed)
+                .choosing(.shuffle, finishes: [], now: Week.nov(23, 6))
+            plan.add(ids[2], finishes: [], now: Week.nov(23, 7))
+            let shown = plan.rows(finishes: [], now: Week.nov(23, 8), calendar: Week.calendar)
+            plan.choose(.loop, finishes: [], now: Week.nov(23, 8), calendar: Week.calendar)
+            plan.choose(.shuffle, finishes: [], now: Week.nov(23, 9), calendar: Week.calendar)
+            let again = plan.rows(finishes: [], now: Week.nov(23, 9), calendar: Week.calendar)
+            #expect(again != shown, "seed \(seed)")
+        }
+    }
+
     /// Expects each of `tally`'s places drawn about as often as the others: within 0.07 of its
     /// share of 600, over three standard deviations.
     private static func expectEven(_ tally: [Int], _ comment: Comment) {

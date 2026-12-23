@@ -28,7 +28,10 @@ extension WeekPlan {
         /// The workouts still to come in the pass at `roundStart`, in order, where an add or a
         /// remove on Routine (`carrying(from:to:after:justDone:at:)`) started the draw there: the
         /// deck starts from them, one no longer in the order left out, and deals afresh once
-        /// they are done. Nil: the deck starts from a deal.
+        /// they are done. The finishes before it are counted once, here: one deleted from Log since
+        /// brings its workout back only in the next pass. While Loop is chosen, kept for what
+        /// Shuffle last showed (`choose(_:finishes:now:calendar:)`). Nil: the deck starts from a
+        /// deal.
         public let carried: [Workout.ID]?
 
         public init(seed: UInt64, round: Int, roundStart: Date?, carried: [Workout.ID]? = nil) {
@@ -56,18 +59,18 @@ extension WeekPlan {
         ) -> Self {
             let deck = Deck(order: old, counted: counted, shuffle: self)
             var left = deck.left.filter(new.contains)
-            let salt = starting(at: start, with: left).salt
+            let salt = salt(carriedFrom: start)
             for added in new where !old.contains(added) {
                 let first = added == justDone && !left.isEmpty ? 1 : 0
                 let places = UInt64(left.count + 1 - first)
                 left.insert(added, at: first + Int(Self.mix(salt ^ Self.key(added)) % places))
             }
-            return starting(at: start, with: Self.notFirst(justDone, in: left))
-        }
-
-        /// This draw from `start`, with `carried` still to come in its pass.
-        private func starting(at start: Date, with carried: [Workout.ID]) -> Self {
-            Self(seed: seed, round: round, roundStart: start, carried: carried)
+            return Self(
+                seed: seed,
+                round: round,
+                roundStart: start,
+                carried: Self.notFirst(justDone, in: left),
+            )
         }
 
         /// `ids` with `justDone` moved back one place where it is first, unless it is the only one.
@@ -163,11 +166,18 @@ extension WeekPlan {
         /// The round's salt; after a carry, the change's start's too, so the passes dealt after
         /// each change are its own, not the round's first passes again.
         private var salt: UInt64 {
-            let salt = Self.mix(seed ^ Self.mix(UInt64(bitPattern: Int64(round))))
-            guard carried != nil, let roundStart else { return salt }
+            guard carried != nil, let roundStart else { return roundSalt }
+            return salt(carriedFrom: roundStart)
+        }
+
+        private var roundSalt: UInt64 {
+            Self.mix(seed ^ Self.mix(UInt64(bitPattern: Int64(round))))
+        }
+
+        private func salt(carriedFrom start: Date) -> UInt64 {
             // Whole seconds, so a start read back from the store a hair off deals the same.
-            let seconds = Int64(roundStart.timeIntervalSinceReferenceDate.rounded(.down))
-            return Self.mix(salt ^ Self.mix(UInt64(bitPattern: seconds)))
+            let seconds = Int64(start.timeIntervalSinceReferenceDate.rounded(.down))
+            return Self.mix(roundSalt ^ Self.mix(UInt64(bitPattern: seconds)))
         }
 
         /// A workout's id as a number, the same on every launch, unlike `Hasher`'s.
@@ -196,7 +206,8 @@ extension WeekPlan {
     /// salt after its last whose rows (`rows(finishes:now:calendar:)`) differ from the last
     /// draw's and from the rows shown as it is turned on, else from the last draw's alone, so
     /// turning it off and on never lands on the same order twice in a row where another is
-    /// possible. The last draw's rows are its salt dealt from `now`: what it showed as it was
+    /// possible. The last draw's rows are its salt dealt from `now`, or the
+    /// pass it carried: what it showed as it was
     /// turned off wherever nothing was finished since it was turned on, as in a quick off and
     /// on. Where something was, what it showed isn't stored (Loop drops its start), and the
     /// rows are as near as the plan can tell. Its first pick is up, whichever was before. Loop
@@ -218,13 +229,13 @@ extension WeekPlan {
         guard ordering == .shuffle else {
             // No start: every finish ends the hold, so with one nothing is held
             // (`heldFirst(after:)`).
-            shuffle = Shuffle(seed: seed, round: shuffle?.round ?? 0, roundStart: nil)
+            shuffle = holdDraw(from: nil, seed: seed)
             let next = coming(after: counted, count: 1).first
             if next != shown.first {
                 // A new one up: the order as Loop lists it, its top held from now; the rows
                 // read the same.
                 reorder(loopRows(next: next))
-                shuffle = Shuffle(seed: seed, round: shuffle?.round ?? 0, roundStart: start)
+                shuffle = holdDraw(from: start, seed: seed)
             }
             return
         }
@@ -236,18 +247,23 @@ extension WeekPlan {
             return
         }
         let chosen = self
-        let drawnRows = { (round: Int) in
+        let drawnRows = { (round: Int, carried: [Workout.ID]?) in
             var drawn = chosen
-            drawn.shuffle = Shuffle(seed: seed, round: round, roundStart: start)
+            drawn.shuffle = Shuffle(
+                seed: seed,
+                round: round,
+                roundStart: start,
+                carried: carried,
+            )
             return drawn.rows(counted: counted, now: now, calendar: calendar)
         }
         // Round 0 is never a draw shown: only a hold made before Shuffle was first turned on.
-        let last = shuffle.flatMap { $0.round > 0 ? drawnRows($0.round) : nil }
+        let last = shuffle.flatMap { $0.round > 0 ? drawnRows($0.round, $0.carried) : nil }
         // Each salt's rows drawn once: the first unlike both, else the first unlike the last.
         var unlikeLast: Int?
         var round: Int?
         for candidate in first ..< first + Self.drawTries {
-            let rows = drawnRows(candidate)
+            let rows = drawnRows(candidate, nil)
             guard rows != last else { continue }
             guard rows == shown else {
                 round = candidate
@@ -277,8 +293,9 @@ extension WeekPlan {
 
     /// Routine's add: `id` at the end of the order, unless it is in it already. With Loop, the
     /// rest stay as they showed, the top one held next (`reorder(_:finishes:now:)`); with
-    /// Shuffle, it takes a random place among those still to come in the pass, or, with
-    /// `finishes` nil, not read yet, the place a replay of them gives it once they are.
+    /// Shuffle, it takes a random place among those still to come in the pass. With
+    /// `finishes` nil, not read yet, it takes the place a replay of them gives it once they are,
+    /// or waits for the next pass where this one was carried before.
     public mutating func add(_ id: Workout.ID, finishes: [WorkoutFinish]?, now: Date) {
         guard !order.contains(id) else { return }
         keepingRowsShown(finishes, now: now) { $0.add(id) }
@@ -355,7 +372,17 @@ extension WeekPlan {
         let start = order.first == next
             ? held ?? counted.last?.endedAt ?? .distantPast
             : Self.start(after: counted, now: now)
-        shuffle = Shuffle(seed: seed, round: shuffle?.round ?? 0, roundStart: start)
+        shuffle = holdDraw(from: start, seed: seed)
+    }
+
+    /// The draw while Loop is chosen, its hold from `start`: Shuffle's last, for the next turn-on.
+    private func holdDraw(from start: Date?, seed: UInt64) -> Shuffle {
+        Shuffle(
+            seed: seed,
+            round: shuffle?.round ?? 0,
+            roundStart: start,
+            carried: shuffle?.carried,
+        )
     }
 
     /// Where a change at `now` starts a hold or a draw: at `now`, so every finish before it,
