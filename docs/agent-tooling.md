@@ -234,10 +234,9 @@ The night fast-forwards the main checkout to `origin/main`, since it runs that c
 `scripts/nightly-tooling.py` and the next night's worktree is cut from its `main`. An Amphetamine
 trigger on power, with closed-display mode, keeps the Mac awake with the lid closed.
 
-The night merges its own retro PR once a fresh `reviewer` passes it and CI is green, since a fix
-helps nobody while it waits. One that could loosen the night's own limits (its scripts, guard,
-and skills, what an agent may use, CI, and lint) waits for a day's lead: `retro_holds` in
-`scripts/nightly-tooling.py`.
+The night merges its own retro PR once a fresh `reviewer` passes it and CI is green. One that touches the app, or could loosen the night's limits (its
+scripts, guard, and skills, what an agent may use, CI, lint), waits for a day's lead
+(`retro_holds`).
 
 Then come the setup review when due, and cards with a `Nightly:` line (`/brief` says which
 qualify), each built in the session's own worktree: Claude Code refuses a subagent's edits in any

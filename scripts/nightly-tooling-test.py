@@ -202,7 +202,8 @@ class Paths(unittest.TestCase):
 
 
 class OpenPRs(unittest.TestCase):
-    """A card waits for an open PR changing a file it names, unless that is a retro PR's Markdown."""
+    """A card waits for an open PR changing a file it names, unless that is a retro PR's Markdown
+    or the PR has had no activity for two days."""
 
     REPO = "CLAUDE.md\n.claude/rules/testing.md\nscripts/nightly-tooling.py\nPackages/Sources/App/Row.swift\ndocs/pr-check.md\n"
     BODY = "## Problem\nx\n\nNightly: faster CI; its time\n\n## Success\nRun it.\n\n## Plan\n- Edit `{}`.\n"
@@ -210,14 +211,24 @@ class OpenPRs(unittest.TestCase):
     def choose(self, prs, names):
         cards = [(f"PVTI_{i}", "Definitely", "-", f"card {i}", self.BODY.format(name)) for i, name in enumerate(names)]
         stub(self, board_rows=lambda: [], board_cards=lambda rows: cards, xcode_cloud_runs=lambda: [],
-             gh_json=lambda *a: prs if a[-1] == "number,files,title" else self.fail(a), classify=lambda files: "docs",
+             gh_json=lambda *a: prs if a[-1] == "number,files,title,updatedAt" else self.fail(a), classify=lambda files: "docs",
              sh=lambda *a, **k: self.REPO)
-        card, _, held = nightly.choose(night_folder(self), NIGHT, set())
+        card, _, held, self.stale = nightly.choose(night_folder(self), NIGHT, set())
         return card, held
 
     @staticmethod
-    def pr(n, title, *files):
-        return {"number": n, "title": title, "files": [{"path": f} for f in files]}
+    def pr(n, title, *files, idle=timedelta(hours=1)):
+        updated = (NIGHT - idle).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return {"number": n, "title": title, "files": [{"path": f} for f in files], "updatedAt": updated}
+
+    def test_a_pr_idle_for_two_days_holds_no_card_back_and_is_named_to_finish_or_close(self):
+        file = "scripts/nightly-tooling.py"
+        card, held = self.choose([self.pr(161, "Parked", file, idle=timedelta(hours=48))], [file])
+        self.assertEqual((card[1], held), ("card 0", []))
+        self.assertEqual(self.stale, ["#161 Parked, no activity since Oct 26"])
+        card, held = self.choose([self.pr(161, "Parked", file, idle=timedelta(hours=47))], [file])
+        self.assertIsNone(card)
+        self.assertEqual((len(held), self.stale), (1, []))
 
     def test_a_retro_prs_markdown_holds_no_card_back(self):
         retro = self.pr(161, "Retro of #150: x", ".claude/rules/testing.md", "docs/pr-check.md")
@@ -1273,8 +1284,13 @@ class RetroHolds(unittest.TestCase):
     def test_what_limits_the_night_waits(self):
         for path in ("scripts/nightly-tooling.py", "scripts/nightly-retro.sh", ".claude/hooks/night-guard.sh", ".claude/settings.json",
                      ".claude/skills/night/SKILL.md", ".claude/skills/nightly-card/SKILL.md", ".claude/skills/retro/SKILL.md",
-                     ".claude/agents/reviewer.md", ".claude/skills/run/drive.sh", ".github/workflows/pr-check.yml",
+                     ".claude/agents/reviewer.md", ".claude/agents/verifier.md", ".claude/skills/run/drive.sh", ".github/workflows/pr-check.yml",
                      "scripts/pr-check.sh", "scripts/lint.sh", ".swiftlint.yml", ".mcp.json"):
+            self.assertTrue(self.holds(path), path)
+
+    def test_the_app_and_its_tests_wait(self):
+        for path in ("App/PlusPlusApp.swift", "Packages/Sources/Session/AppSession.swift",
+                     "Packages/Tests/WorkoutStoreTests/T.swift", "PlusPlusUITests/A.swift"):
             self.assertTrue(self.holds(path), path)
 
     def test_a_lower_word_budget_may_merge_and_a_higher_one_or_any_other_lint_change_waits(self):
@@ -1289,6 +1305,8 @@ class RetroHolds(unittest.TestCase):
         self.assertFalse(self.holds(path, self.AGENT, self.AGENT.replace("Builds.", "Builds it.").replace("Build it", "Build")))
         self.assertTrue(self.holds(path, self.AGENT, self.AGENT.replace("Read, Edit", "Read, Edit, Bash")))
         self.assertTrue(self.holds(path, self.AGENT, self.AGENT.replace("model:", "permissionMode: bypassPermissions\nmodel:")))
+        # With no tools line, an agent has them all.
+        self.assertTrue(self.holds(".claude/agents/new.md", "", "---\nname: new\ndescription: x\n---\nx\n"))
         self.assertTrue(self.holds(".claude/skills/new/SKILL.md", "", "---\nname: new\nallowed-tools: Bash\n---\nx\n"))
         self.assertFalse(self.holds(".claude/skills/new/SKILL.md", "", "---\nname: new\ndescription: x\n---\nx\n"))
         self.assertFalse(self.holds(".claude/rules/swiftui.md", "---\npaths: a\n---\nx\n", "---\npaths: b\n---\nx\n"))
@@ -1301,7 +1319,7 @@ class RetroMerge(unittest.TestCase):
 
     def setUp(self):
         self.night = night_folder(self)
-        self.calls, self.files = [], "CLAUDE.md\n"
+        self.calls, self.files = [], "CLAUDE.md\0"
         self.views = [{"state": "MERGED", "mergeCommit": {"oid": "f" * 40}, "statusCheckRollup": []}]
         self.prs = [self.pr()]
         stub(self, sh=self.sh, gh_json=self.gh, MERGE_POLL=timedelta(0))
@@ -1348,8 +1366,9 @@ class RetroMerge(unittest.TestCase):
                 self.assertIn(why, self.digest())
 
     def test_a_pr_that_could_loosen_the_nights_limits_waits_though_it_passed(self):
-        self.files = "CLAUDE.md\nscripts/pr-check.sh\n"
-        self.assertEqual(self.retro(), (0, "#7 waits for a day session: it touches scripts/pr-check.sh, which limits the night."))
+        self.files = "CLAUDE.md\0scripts/pr-check.sh\0"
+        self.assertEqual(self.retro(), (0, "#7 waits for a day session: it touches scripts/pr-check.sh, "
+                                           "which a retro may not merge at night."))
         self.assertEqual(self.armed(), [])
 
     def test_only_a_retro_prs_branch_and_title_count(self):
@@ -1369,10 +1388,38 @@ class RetroMerge(unittest.TestCase):
         self.assertIn("its PR check failed", self.digest())
 
     def test_an_error_leaves_the_pr_to_the_day(self):
-        stub(self, poll_merge=lambda *a: (_ for _ in ()).throw(RuntimeError("HTTP 502")))
+        self.views = [{"state": "OPEN", "mergeCommit": None}]
+        self.poll_fails()
         self.assertEqual(self.retro()[0], 2)
         self.assertIn("gh pr merge 7 --disable-auto", self.calls)
         self.assertIn("waits for a day session: deciding on the retro PR failed: RuntimeError: HTTP 502", self.digest())
+
+    def poll_fails(self):
+        stub(self, poll_merge=lambda *a: (_ for _ in ()).throw(RuntimeError("HTTP 502")))
+
+    def test_a_merge_the_wait_missed_is_still_reported_as_one(self):
+        self.poll_fails()
+        self.assertEqual(self.retro()[0], 2)
+        self.assertIn("undo: git revert fffffff", self.digest())
+
+    def test_the_lead_may_not_end_its_turn_while_the_pr_is_armed(self):
+        self.assertIsNone(nightly.stop_decision(self.night, {}))
+        self.views = [{"state": "OPEN", "statusCheckRollup": []}]
+        self.retro()
+        self.assertIn(f"retro {self.night.dir}", nightly.stop_decision(self.night, {}))
+        self.assertIsNone(nightly.stop_decision(self.night, {"stop_hook_active": True}))
+
+    def test_a_begin_that_cannot_turn_it_off_says_so_parks_the_card_and_tries_again(self):
+        self.views = [{"state": "OPEN", "statusCheckRollup": []}]
+        self.retro()
+        open_card(self.night)
+        stub(self, clear_night_hooks=lambda main: [], put_back=lambda *a: None, still_open=lambda *a: None,
+             disable_auto=lambda n: (_ for _ in ()).throw(RuntimeError("HTTP 502")))
+        tonight = nightly.Night(self.night.dir.with_name("2026-10-29"))
+        nightly.begin(tonight, NIGHT + timedelta(days=1), "next-session")
+        self.assertIn("left armed (HTTP 502)", "\n".join(tonight.notes()["unchecked"]))
+        self.assertEqual(self.night.entry("PVTI_1")["decision"], "parked")
+        self.assertEqual(self.night.state()["retro"]["decision"], "armed")
 
     def test_another_session_decides_nothing(self):
         self.assertEqual(self.retro("day-session")[0], 2)
@@ -1544,7 +1591,7 @@ class Next(unittest.TestCase):
             next((a for a in args if a in ("ls-tree", "symbolic-ref")), ""), "")
 
     def gh(self, *args):
-        return self.prs if args[-1] == "number,files,title" else []
+        return self.prs if args[-1] == "number,files,title,updatedAt" else []
 
     def board(self, *args, stdin=None):
         self.calls.append(" ".join(("board.sh",) + args))
@@ -1679,10 +1726,12 @@ class Next(unittest.TestCase):
         self.assertIn("Not checked: which lint tools have a newer release (could not read swiftformat's", digest)
 
     def test_the_held_cards_open_the_digest(self):
-        self.prs = [{"number": 164, "title": "Keep the +1 out", "files": [{"path": "scripts/a.py"}]}]
+        self.prs = [OpenPRs.pr(164, "Keep the +1 out", "scripts/a.py"),
+                    OpenPRs.pr(150, "Parked", "scripts/a.py", idle=timedelta(days=5))]
         self.assertEqual(self.next()[0], 1)
         digest = nightly.night_digest(self.night.dir)
-        self.assertEqual(digest[1], 'Waits on an open PR: "card 0": merge or close #164 so a night can take it')
+        self.assertEqual(digest[1], "Finish or close: #150 Parked, no activity since Oct 23")
+        self.assertEqual(digest[2], 'Waits on an open PR: "card 0": merge or close #164 so a night can take it')
         self.assertEqual(len([line for line in digest if line.startswith("Waits on")]), 5)
         # A later `next`, once the PR has merged, leaves no card waiting on it.
         self.prs = []
