@@ -1,8 +1,9 @@
 import Foundation
 
 /// The status of the set the workout screen draws as current: the shown workout's situation
-/// (`WorkoutSituation`), as far as the phase has drawn it. The key, the figures' slot, the
-/// key's fill, and the count's watch read it, so they never disagree on it.
+/// (`WorkoutSituation`), as far as the phase has drawn it. The key, the figures' slot, and
+/// the key's fill read it, so they never disagree on it. The count's watch reads the phase, whose
+/// "Start in" it ends (`startCount()`).
 public enum StatusOfSet: Equatable, Sendable {
     /// Just logged and still drawn: a timed one's count held where its log stopped it, nil for
     /// a reps set.

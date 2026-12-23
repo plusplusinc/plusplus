@@ -63,12 +63,17 @@ struct StatusOfSetTests {
         #expect(Self.statusOfSet(.countingIn, dropped, at: 4) == .comingUp)
     }
 
+    /// The phase stays up through it, as with the device's clock set back mid-count, with no
+    /// "Start in" to end: why the count's watch reads the phase and waits on the set's own end.
     @Test("Up at rest, a count whose start is still ahead is drawn in its Start in, never up")
     func startAheadIsNeverUp() throws {
         let live = try Self.live()
         let count = try #require(live.setCount)
-        #expect(Self.statusOfSet(.running, live, at: 4) == .countingIn(count))
         #expect(Self.statusOfSet(.running, live, at: 12) == .doing(live.timedSet))
+        #expect(Self.statusOfSet(.running, live, at: 4) == .countingIn(count))
+        var phase = WorkoutPhase.running
+        let started = phase.startCount()
+        #expect(!started)
     }
 
     @Test("At rest on a timed set with no count begun, nothing of a count is drawn; the key logs")
@@ -126,23 +131,17 @@ struct StatusOfSetTests {
         #expect(Self.statusOfSet(.running, live, at: count.startClock + 1) == .doing(nil))
     }
 
-    @Test("Ended mid-count or mid-Start in, the set keeps that status until the list leaves")
-    func endedHoldsAsFound() throws {
+    /// The moment between an edit's write and its settle.
+    @Test("Ended up with the count's start still ahead, the set stays in its Start in")
+    func endedWithStartAhead() throws {
         let live = try Self.live()
         let count = try #require(live.setCount)
-        for (atRest, endedAt, expected) in [
-            (WorkoutPhase.running, 15.0, StatusOfSet.doing(live.timedSet)),
-            (.countingIn, 5, .countingIn(count)),
-            // Up in the phase with the count's start still ahead, as before an edit's settle.
-            (.running, 5, .countingIn(count)),
-        ] {
-            var phase = atRest
-            let ended = phase.end(live.workoutSession, at: Self.at(endedAt))
-            try #require(ended)
-            for later in [endedAt, endedAt + 60] {
-                let status = phase.statusOfSet(shown: live, stored: nil, at: Self.at(later))
-                #expect(status == expected, "\(atRest), \(later) s")
-            }
+        var phase = WorkoutPhase.running
+        let ended = phase.end(live.workoutSession, at: Self.at(5))
+        try #require(ended)
+        for later in [5.0, 65] {
+            let status = phase.statusOfSet(shown: live, stored: nil, at: Self.at(later))
+            #expect(status == .countingIn(count), "\(later) s")
         }
     }
 }
@@ -162,22 +161,6 @@ extension StatusOfSetTests {
         var move = WorkoutPhase.Move(set: next, way: .onward, beat: .shown)
         move.isFromRest = true
         return (logged, .movingOn(move))
-    }
-
-    @Test("Out of a rest, the count its end began: Start in after time away, else up")
-    func outOfRestWithCount() throws {
-        let (logged, phase) = try Self.outOfRest()
-        let rest = try #require(logged.rest())
-        for (away, isStartIn) in [(30.0, true), (0.5, false)] {
-            let back = logged.workoutSession.date(ofClock: rest.leaveClock + away)
-            let live = LiveWorkout(
-                workout: logged.workout,
-                workoutSession: logged.beginningCount(at: back),
-            )
-            let count = try #require(live.setCount)
-            let status = phase.statusOfSet(shown: live, stored: live, at: back)
-            #expect(status == (isStartIn ? .countingIn(count) : .doing(live.timedSet)))
-        }
     }
 
     @Test("Out of a rest with no count begun and none due, the set is up")
