@@ -116,7 +116,7 @@ extension LogScreen {
         }
     }
 
-    /// "9 workouts", its number in purple.
+    /// "9 workouts", its number in purple, History's heading for VoiceOver's rotor.
     private func workoutSessionCount(_ period: LogPeriod) -> some View {
         let text = period.workoutSessionCountText(locale: locale)
         let number = period.workoutSessionCount.localized(locale)
@@ -127,6 +127,7 @@ extension LogScreen {
         return Text(attributed)
             .font(.ppRowDetail)
             .foregroundStyle(.pp(.textSecondary))
+            .accessibilityAddTraits(.isHeader)
     }
 
     private var noWorkoutSessions: some View {
@@ -229,6 +230,7 @@ extension LogScreen {
             Text("Sets")
                 .font(.ppRowDetail)
                 .foregroundStyle(.pp(.textSecondary))
+                .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, Spacing.md)
             // No line between the groups: their bars part them, a section's room apart.
             VStack(alignment: .leading, spacing: Spacing.lg) {

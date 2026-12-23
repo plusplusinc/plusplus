@@ -113,8 +113,7 @@ extension Workout {
         guard let index = exercises.firstIndex(where: { $0.id == id }) else { return nil }
         let passed = wentUp ? index + 1 : index - 1
         guard exercises.indices.contains(passed) else { return nil }
-        let name = exercises[passed].exercise.name
-        return wentUp ? "Moved above \(name)" : "Moved below \(name)"
+        return movedPast(exercises[passed].exercise.name, wentUp: wentUp)
     }
 
     /// The slot just after the row at `index`.
@@ -123,4 +122,19 @@ extension Workout {
             ? .before(exercises[index + 1].id, joining: joining)
             : WorkoutSlot(.end, joining: joining)
     }
+}
+
+/// What VoiceOver says once the row at `from` in `names`, the rows' names in order before the
+/// move, has moved one place to `to` with Move up or Move down, as on Routine: the name of the
+/// row it passed. Nil when either place is not in `names`, or the two are not one apart.
+public func moveAnnouncement(in names: [String], from: Int, to: Int) -> String? {
+    guard names.indices.contains(from), names.indices.contains(to), abs(to - from) == 1 else {
+        return nil
+    }
+    return movedPast(names[to], wentUp: to < from)
+}
+
+/// The words for a row moved one place past `name`'s row, the workout screen's and Routine's.
+func movedPast(_ name: String, wentUp: Bool) -> String {
+    wentUp ? "Moved above \(name)" : "Moved below \(name)"
 }
