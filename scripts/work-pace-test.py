@@ -111,10 +111,20 @@ class WorkPaceTests(unittest.TestCase):
 
     def test_a_merge_call_finds_its_pr(self):
         prs = [pr(7, 10, branch="topic-a"), pr(1041, 20, branch="topic-b")]
-        for arguments, number, expected in ((" 1041 --squash", None, 1041), (' "topic-b"', None, 1041), ("", "7", 7),
-                                            (" --squash", None, 7), (" 99", None, None)):
-            found = pace.merged_by(arguments, number, moment(9), moment(10), prs)
-            self.assertEqual(found and found["number"], expected, arguments)
+        nowhere, auto = ("", ""), " --squash --auto"
+        for arguments, number, start, where, expected in (
+                (" 1041 --squash", None, 9, nowhere, 1041), (' "topic-b"', None, 9, nowhere, 1041), ("", "7", 9, nowhere, 7),
+                (" --squash", None, 9, nowhere, 7), (" 99", None, 9, ("topic-b", ""), None),
+                (auto, None, 0, ("topic-b", ""), 1041), (auto, None, 0, ("", "topic-b"), 1041), (auto, None, 0, nowhere, None),
+                (auto, None, 30, ("topic-b", ""), None)):
+            found = pace.merged_by(arguments, number, moment(start), moment(start + 1), where, prs)
+            self.assertEqual(found and found["number"], expected, (arguments, start, where))
+
+    def test_a_call_says_where_it_ran(self):
+        call, result = ran(0, 1, "gh pr merge --auto")
+        call.update(gitBranch="topic", cwd="/code/.claude/worktrees/tree")
+        calls = pace.Calls()
+        self.assertEqual(calls.read(call, 0) + calls.read(result, 60), [("Bash", 0, 60, "gh pr merge --auto", ("topic", "tree"))])
 
     def test_a_span_joins_once_enough_merges_are_timed(self):
         ship = {"work": "x", "pr": 1, "minutes_to_merge": 50}

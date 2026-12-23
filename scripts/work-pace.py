@@ -49,6 +49,7 @@ LEAD_IN = 7  # days read before those, for the go-ahead a merge answers
 SHOWN = 60  # days in the charts
 SLOW_DAYS = 28
 SILENCE = 3 * 3600
+AUTO_MERGE = 6 * 3600  # how long after a call that names no PR its auto-merge may land
 TARGETS = {"round_target_min": 3, "merge_target_min": 40}  # proposed, not agreed
 HOURS = ("rounds", "full_pass", "fix_findings", "verifier", "review", "other")
 APP = ("App/", "Packages/Sources/")
@@ -92,16 +93,18 @@ def blocks(entry, kind):
 
 
 class Calls:
-    """An entry stream's finished tool calls, as (name, start, end, Bash command)."""
+    """An entry stream's finished tool calls, as (name, start, end, Bash command, where), where being
+    the branch and the folder's name it ran in."""
 
     def __init__(self):
         self.open = {}
 
     def read(self, entry, moment):
         for block in blocks(entry, "tool_use"):
-            self.open[block["id"]] = (block["name"], moment, (block.get("input") or {}).get("command", ""))
+            where = (entry.get("gitBranch") or "", Path(entry.get("cwd") or "").name)
+            self.open[block["id"]] = (block["name"], moment, (block.get("input") or {}).get("command", ""), where)
         done = [self.open.pop(b["tool_use_id"]) for b in blocks(entry, "tool_result") if b["tool_use_id"] in self.open]
-        return [(name, start, moment, command if name == "Bash" else "") for name, start, command in done]
+        return [(name, start, moment, command if name == "Bash" else "", where) for name, start, command, where in done]
 
 
 def read_session(path, since, talk):
@@ -147,7 +150,7 @@ def read_agent(path, talk, night):
             first = first or moment
             if previous and (entry["type"] == "assistant" or blocks(entry, "tool_result")):
                 active += moment - previous
-            runs += [end for _, _, end, command in calls.read(entry, moment) if DEVICE.search(command)]
+            runs += [end for _, _, end, command, _ in calls.read(entry, moment) if DEVICE.search(command)]
             previous = moment
     if first is None:
         return None
@@ -193,8 +196,9 @@ def merged_prs(since):
              "app": any(f["path"].startswith(APP) for f in pr["files"])} for pr in json.loads(found.stdout)]
 
 
-def merged_by(arguments, number, start, end, prs):
-    """The PR a merge call merged: by its number, else its branch, else the one that merged as it ran."""
+def merged_by(arguments, number, start, end, where, prs):
+    """The PR a merge call merged: by its number, else its branch, else the one that merged as it ran,
+    else, for auto-merge, the next to merge from the branch or worktree it ran in."""
     named = number or next(iter(re.findall(r"(?<!\S)#?(\d+)(?!\S)", arguments)), None)
     words = [word.strip("\"'") for word in arguments.split()]
     for pr in prs:
@@ -202,16 +206,20 @@ def merged_by(arguments, number, start, end, prs):
             return pr
     if named:
         return None
-    return next((pr for pr in prs if start - 5 <= pr["merged"] <= end + 60), None)
+    branch, folder = where
+    later = sorted((pr for pr in prs if start <= pr["merged"] < start + AUTO_MERGE), key=lambda pr: pr["merged"])
+    return (next((pr for pr in prs if start - 5 <= pr["merged"] <= end + 60), None)
+            or next((pr for pr in later if pr["branch"] == branch), None)
+            or next((pr for pr in later if folder and folder in pr["branch"]), None))
 
 
 def ships(messages, prs):
     """A row per go-ahead: the first app PR merged on it."""
     called = {}
     for message in messages:
-        for _, start, end, command in message["calls"]:
+        for _, start, end, command, where in message["calls"]:
             for match in MERGE.finditer(command):
-                pr = merged_by(match[1] or "", match[2], start, end, prs)
+                pr = merged_by(match[1] or "", match[2], start, end, where, prs)
                 if pr and pr["app"] and start < called.get(pr["number"], (float("inf"),))[0]:
                     called[pr["number"]] = (start, message["session"], pr)
     rows = {}
@@ -252,7 +260,7 @@ def measure(messages, agents, prs, days):
             row["slow"].append({"minutes": round(minutes), "agents": sum(c[0] in ("Agent", "Task") for c in message["calls"]),
                                 "message": " ".join(re.sub(r"<[^>]+>", "", message["text"]).split())[:90]})
         later = min((s for s in starts[message["session"]] if s > message["start"]), default=float("inf"))
-        ends = [end for _, _, end, command in message["calls"] if DEVICE.search(command)]
+        ends = [end for _, _, end, command, _ in message["calls"] if DEVICE.search(command)]
         ends += [end for end in runs[message["session"]] if message["start"] <= end < later]
         if ends:
             row["rounds"].append(round((min(ends) - message["start"]) / 60, 2))
