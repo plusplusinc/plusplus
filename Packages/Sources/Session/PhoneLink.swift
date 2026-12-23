@@ -253,12 +253,13 @@ public final class PhoneLink {
     }
 
     /// Answers what the Watch asked about before the log was read, as the read ends: from the
-    /// log, or as discarded where the read failed, as with no log at all.
+    /// log, or as discarded where the read failed, as with no log at all. Sent as a workout's
+    /// end is, three tries: the Watch asked once, and a lost answer would leave it in the workout.
     private func answerAskedBeforeLog() {
         let asked = askedBeforeLog
         askedBeforeLog = []
         for id in asked where id != running?.id {
-            sendEnd(end(of: id), for: id, tries: 1)
+            sendEnd(end(of: id), for: id)
         }
     }
 
@@ -284,8 +285,9 @@ public final class PhoneLink {
     private static let appliedKey = "watchLink.applied"
 
     /// Workout session `id` ended, or is not the one running: `tries` sends a second apart, as
-    /// the Watch may be a moment away. Sent once the workout session writes have landed, as the
-    /// Watch drops what it holds on hearing it: a phone app killed before then has the Watch
+    /// the Watch may be a moment away, whether or not the link is up, as `isConnected` can
+    /// trail it: a send with no link fails. Sent once the workout session writes have landed, as
+    /// the Watch drops what it holds on hearing it: a phone app killed before then has the Watch
     /// send its Finish again. Sent too when a write failed, which a resend can't mend, or the
     /// Watch would stay in a workout the phone has ended.
     private func sendEnd(_ end: LinkEnd, for id: UUID, tries: Int = 3) {

@@ -64,6 +64,24 @@ extension PhoneLinkTests {
         _ = linked.link
     }
 
+    @Test("Asked before the log is read, the phone answers once it is, three times, link up or not")
+    func answeredAfterLogThrice() async throws {
+        let (store, id) = try await Self.storeWithFinish()
+        let linked = Linked(over: store)
+        let (session, fake) = (linked.session, linked.fake)
+        fake.watch.yield(.connected)
+        #expect(await eventually { !fake.ends().isEmpty })
+        try fake.watch.yield(.received(LinkMessage(session: id, body: .hello).encoded()))
+        #expect(await eventually { linked.link.askedBeforeLog.contains(id) })
+        // Heard as down meanwhile, as the flag can trail a link the system brings back itself.
+        fake.watch.yield(.disconnected)
+        #expect(await eventually { !linked.link.isConnected })
+        await session.refreshLog()
+        #expect(await eventually { Self.ends(for: id, in: fake).count == 3 })
+        #expect(Self.ends(for: id, in: fake).allSatisfy { $0.finished })
+        _ = linked.link
+    }
+
     @Test("Once the log is read, a workout not in it is answered as discarded")
     func notInLog() async throws {
         let (store, _) = try await Self.storeWithFinish()
