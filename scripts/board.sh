@@ -12,6 +12,7 @@
 #   scripts/board.sh title <item-id> <title>           # rename a draft item
 #   scripts/board.sh state <item-id> [--take] <<'STATE'  # replace or append its ## State section
 #   scripts/board.sh status <item-id> Maybe|Definitely|"In Progress"|Done
+#   scripts/board.sh settle [--dry-run]               # move out of In Progress each card whose work ended; prints each
 #   scripts/board.sh move <item-id> top|<after-item-id>  # place it in the queue /onward works through
 #   scripts/board.sh feature <item-id> <name>|-        # group it under a feature's design; - for a standalone task
 #   scripts/board.sh publish <item-id>                # convert the draft to a repo issue, in place
@@ -28,6 +29,12 @@
 # (`session_...`) with a State that names another: two sessions would lead one card. `--take`
 # says the first session has ended and this one takes the card over. `status` to In Progress
 # prints one line pointing the session at /onward, for one that took the card without it.
+# `settle` moves a card out of In Progress once nobody is working on it. To Done when a PR whose
+# Card line says it `finishes` the card merged after the card was taken; a merged PR that says
+# `part of`, or neither, finishes nothing, since many cards take several PRs. Back to Definitely,
+# its State kept, when nobody has touched the card or committed to a branch it names in two days.
+# A card an open PR names stays. scripts/tidy.sh runs it as every session starts, and the night
+# before it picks a card, because a session that ends, or arms a PR and leaves, moves nothing.
 # `readme` with no feature writes the README when stdin has text and reads it otherwise; with a
 # feature it only reads, printing that section to the next `## ` heading (the whole README runs
 # to hundreds of lines), and fails with the features' names when none matches. GitHub's item list
@@ -52,6 +59,7 @@ set -euo pipefail
 OWNER="plusplusinc"
 REPO="plusplus"
 NUMBER=2
+IDLE_HOURS=48  # an In Progress card nobody has touched for this long goes back to the queue
 
 # One GraphQL request; prints the response's JSON. Every call goes through here, so a spent
 # quota stops the script with its reset time wherever it happens. With --missing-ok, ids that
@@ -437,7 +445,89 @@ case "$command" in
         # A session that takes a card without /onward has skipped what the skill holds.
         [ "$2" != "In Progress" ] || echo "In Progress. Lead it as /onward says (load the skill if" \
             "this session hasn't): agents build in this session's own worktree, and each run gets" \
-            "its line on the PR with scripts/agent-record.py."
+            "its line on the PR with scripts/agent-record.py. A card only decided on, with nobody" \
+            "building it yet, belongs in Definitely."
+        ;;
+    settle)
+        dry_run=false
+        if [ "${1:-}" = --dry-run ]; then
+            dry_run=true
+            shift
+        fi
+        [ $# -eq 0 ] || usage
+        response=$(gql -f query='
+            query($owner: String!, $number: Int!) {
+                organization(login: $owner) {
+                    projectV2(number: $number) {
+                        items(first: 100, query: "status:\"In Progress\"") {
+                            nodes {
+                                id fullDatabaseId updatedAt
+                                status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name updatedAt } }
+                                content {
+                                    ... on DraftIssue { title body updatedAt }
+                                    ... on Issue { title body updatedAt number }
+                                }
+                            }
+                        }
+                    }
+                }
+            }' -f owner="$OWNER" -F number="$NUMBER") || exit
+        # The board's search can lag a card just moved, so the status is read again here.
+        cards=$(jq '[.data.organization.projectV2.items.nodes[] | select(.status.name == "In Progress")]' <<< "$response")
+        [ "$cards" != "[]" ] || exit 0
+        # Every open PR, and each closed one updated since the longest-standing card was taken: a
+        # PR that merged before a card was taken doesn't finish it.
+        since=$(jq -r 'map(.status.updatedAt) | min' <<< "$cards")
+        prs=
+        for state in open closed; do
+            page=1
+            while :; do
+                batch=$(gh api "repos/$OWNER/$REPO/pulls?state=$state&sort=updated&direction=desc&per_page=100&page=$page" \
+                    --jq 'map({number, state, merged_at, updated_at, body})')
+                prs+=$batch
+                more=$(jq --arg state "$state" --arg since "$since" \
+                    'length == 100 and ($state == "open" or .[-1].updated_at >= $since)' <<< "$batch")
+                [ "$more" = true ] || break
+                page=$((page + 1))
+            done
+        done
+        # The branches committed to in the last $IDLE_HOURS, here or on GitHub.
+        repo=$(dirname "${BASH_SOURCE[0]}")
+        worked=$(git -C "$repo" for-each-ref --format='%(committerdate:unix) %(refname)' refs/heads refs/remotes/origin |
+            awk -v since=$(($(date +%s) - IDLE_HOURS * 3600)) '$1 >= since { sub(/^refs\/(heads|remotes\/origin)\//, "", $2); print $2 }' |
+            grep -vxE 'main|HEAD' || true)
+        moves=$(jq -r --slurpfile batches <(printf '%s' "$prs") --arg worked "$worked" --argjson idle "$IDLE_HOURS" '
+            # The cards a PR names on its Card line, each {card, finishes}: a word holds for every
+            # link after it until the next word.
+            def named: (.body // "") | [scan("(?m)^\\W*Card\\b[^\r\n]*")] | join("\n")
+                | reduce scan("(?i)(finishes|part of) (?=\\[)|(itemId=[0-9]+)|(closes #[0-9]+)") as $found
+                    ({word: "", cards: []};
+                     if $found[0] then .word = ($found[0] | ascii_downcase)
+                     elif $found[1] then .cards += [{card: $found[1], finishes: (.word == "finishes")}]
+                     else .cards += [{card: ($found[2] | ascii_downcase), finishes: true}] end)
+                | .cards;
+            ($batches | add | map(. + {named: named})) as $prs
+            | ($worked | split("\n") | map(select(. != ""))) as $worked
+            | .[]
+            | ["itemId=\(.fullDatabaseId)", (.content.number // empty | "closes #\(.)")] as $names
+            | .status.updatedAt as $taken
+            | (.content.body // "") as $body
+            | ([.updatedAt, .content.updatedAt, $taken] | map(select(. != null)) | max | fromdateiso8601) as $touched
+            | [$prs[] | select(any(.named[]; .card as $card | $names | index($card)))] as $mine
+            | [$mine[] | select(.merged_at != null and .merged_at > $taken
+                and any(.named[]; .finishes and (.card as $card | $names | index($card)))) | .number] as $finished
+            | if any($mine[]; .state == "open") then empty
+              elif $finished != [] then [.id, "Done", .content.title, "#\($finished | max) finished it"]
+              elif now - $touched < $idle * 3600 then empty
+              elif any($worked[]; . as $branch | $body | contains($branch)) then empty
+              else [.id, "Definitely", .content.title,
+                    "no open PR, and nobody has touched it in \((now - $touched) / 86400 | floor) days"] end
+            | @tsv' <<< "$cards")
+        while IFS=$'\t' read -r item status title why; do
+            [ -n "$item" ] || continue
+            $dry_run || set_field "$item" Status "$status"
+            echo "$status: $title ($why)"
+        done <<< "$moves"
         ;;
     move)
         [ $# -eq 2 ] || usage
