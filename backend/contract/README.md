@@ -6,8 +6,8 @@ the stored model's fields one for one, under their Swift names, raw strings as s
 this build of the server can't read is still kept. The stored models are `StoreSchemaV25` and
 the models it names, in `Packages/Sources/WorkoutStore`.
 
-The JSON files here are one full payload per kind, the fixtures the app's tests decode and the
-server's tests read.
+The JSON files here are one full payload per kind. The server's tests read the workout, session,
+and exercise fixtures; the app's tests are to decode all six once the app uploads.
 
 | `kind` | `key` | Document (fixture) |
 |---|---|---|

@@ -50,18 +50,24 @@ $$;
 revoke all on function public.ai_access_state() from public, anon, authenticated;
 grant execute on function public.ai_access_state() to authenticated;
 
--- Each table's restrictive read policy for AI apps now also needs the session live, so the
--- database API stops with the MCP server.
+-- Each table's restrictive read policy for AI apps is now the same rule the MCP server checks,
+-- so the database API stops with it. On records it also keeps to what the consent page names,
+-- saved workouts, the workouts done, and created exercises, and never a deleted one, even for an
+-- AI app that calls the database API directly.
 do $$
 declare
   t text;
+  more text;
 begin
   foreach t in array array['records', 'ai_access', 'account_settings'] loop
+    more := case t
+      when 'records' then ' and deleted_at is null and kind in (''workout'', ''workoutSession'', ''exercise'')'
+      else ''
+    end;
     execute format('drop policy "AI apps read only with access" on public.%I', t);
     execute format(
       'create policy "AI apps read only with access" on public.%I as restrictive for select to authenticated
-         using (not (select public.is_ai_app())
-           or ((select public.ai_connection_allowed()) and (select public.ai_session_live())))', t);
+         using (not (select public.is_ai_app()) or ((select public.ai_access_state()) = ''on''%s))', t, more);
   end loop;
 end
 $$;

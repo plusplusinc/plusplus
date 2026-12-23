@@ -1,7 +1,7 @@
 // The migration's rules, run in Postgres the way Supabase's API runs a request. `npm test` runs
 // this file twice: with no default grants, and with Supabase's grant-everything defaults.
 import assert from "node:assert/strict";
-import { before, test } from "node:test";
+import { after, before, test } from "node:test";
 import type { PGlite } from "@electric-sql/pglite";
 import { as, pgliteDatabase, withSupabaseDefaults } from "./db.ts";
 import { aiAppClaims, personA, personB, personC, seededDatabase, sessionOf } from "./fixture.ts";
@@ -10,6 +10,7 @@ let db: PGlite;
 before(async () => {
   db = await seededDatabase();
 });
+after(() => db.close());
 
 const app = (sub: string) => ({ role: "authenticated", sub });
 const aiApp = aiAppClaims;
@@ -107,6 +108,22 @@ test("an AI app's token reads only with access on, and never writes", async () =
   );
 });
 
+test("reading the tables directly, an AI app sees no deleted record and only the kinds it was told of", async () => {
+  const seen = async (claims: Record<string, unknown>) =>
+    (await as(db, claims, (tx) =>
+      tx.query<{ kind: string; deleted: boolean }>(
+        "select distinct kind, deleted_at is not null as deleted from public.records order by kind",
+      ))).rows;
+  assert.deepEqual(await seen(aiApp(personA)), [
+    { kind: "exercise", deleted: false },
+    { kind: "workout", deleted: false },
+    { kind: "workoutSession", deleted: false },
+  ]);
+  assert.ok((await seen(app(personA))).some((row) => row.deleted), "the app's own sign-in still sees its deletes");
+  assert.ok(!(await seen(aiApp(personB))).some((row) => row.kind === "customization"));
+  assert.ok((await seen(app(personB))).some((row) => row.kind === "customization"));
+});
+
 test("an AI app's token reads nothing once its approval is removed, at once", async () => {
   const state = async (claims: Record<string, unknown>) =>
     (await as(db, claims, (tx) => tx.query<{ state: string }>("select public.ai_access_state() as state"))).rows[0].state;
@@ -177,7 +194,7 @@ test("every public table has row-level security and the four AI app policies", a
     );
     assert.deepEqual(policies.rows.map((row) => row.cmd).sort(), ["DELETE", "INSERT", "SELECT", "UPDATE"], table.name);
     const read = await db.query(
-      "select 1 from pg_policies where schemaname = 'public' and tablename = $1 and permissive = 'RESTRICTIVE' and cmd = 'SELECT' and qual like '%ai_session_live%'",
+      "select 1 from pg_policies where schemaname = 'public' and tablename = $1 and permissive = 'RESTRICTIVE' and cmd = 'SELECT' and qual like '%ai_access_state%'",
       [table.name],
     );
     assert.equal(read.rows.length, 1, `${table.name}'s AI app read policy doesn't check the session`);
@@ -260,6 +277,7 @@ test("past 1,000 sessions, the server's reads page through every one, oldest fir
     before: new Date("2021-02-01T00:00:00Z"),
   });
   assert.equal(ranged.length, 31);
+  await fresh.close();
 });
 
 test("the access token hook adds the MCP server to an AI app's token only", async () => {

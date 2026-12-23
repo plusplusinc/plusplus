@@ -156,6 +156,11 @@ export function createServer(config: ServerConfig): (request: Request) => Promis
         currentDate: now(),
       }));
     } catch (error) {
+      // The signing keys couldn't be fetched: the token may be fine, so not a 401, which would
+      // send the AI app to sign in again.
+      if (!(error instanceof errors.JOSEError) || error instanceof errors.JWKSTimeout || error instanceof errors.JWKSInvalid) {
+        return json({ error: "temporarily_unavailable", error_description: "Try again shortly." }, 503);
+      }
       const detail = error instanceof errors.JWTExpired
         ? "The token has expired."
         : error instanceof errors.JWTClaimValidationFailed && error.claim === "aud"

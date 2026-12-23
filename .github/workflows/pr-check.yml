@@ -91,8 +91,12 @@ jobs:
         id: changed
         env:
           GH_TOKEN: ${{ github.token }}
+        # The listing scripts/pr-check.sh's files() makes, renames' old paths included. Captured
+        # first, so a failed call fails the job rather than reading as "no change".
         run: |
-          if gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" --name-only | grep -q '^backend/'; then
+          paths=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)')
+          if grep -q '^backend/' <<<"$paths"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "No change under backend/; nothing to test."

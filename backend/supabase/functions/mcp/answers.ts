@@ -22,7 +22,7 @@ function notes(records: Records, asked?: string): string {
   return utc + unreadNote(records);
 }
 
-export function isZone(zone: string): boolean {
+function isZone(zone: string): boolean {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: zone });
     return true;
@@ -49,7 +49,7 @@ function wallClock(date: Date, zone: string): number {
 }
 
 /** Midnight starting `day` ("2026-12-15") in `zone`. */
-export function startOfDay(day: string, zone: string): Date {
+function startOfDay(day: string, zone: string): Date {
   const [, year, month, date] = DAY.exec(day)!.map(Number);
   const wall = Date.UTC(year, month - 1, date);
   let instant = wall;
@@ -60,7 +60,7 @@ export function startOfDay(day: string, zone: string): Date {
 }
 
 /** The day `date` falls on in `zone`, as "2026-12-15". */
-export function dayOf(date: Date, zone: string): string {
+function dayOf(date: Date, zone: string): string {
   return new Date(wallClock(date, zone)).toISOString().slice(0, 10);
 }
 
@@ -104,10 +104,18 @@ function sessionsBetween(records: Records, from: string, to: string, zone: strin
 
 export class AnswerError extends Error {}
 
+/** A real calendar day from 1970 to 2999: no February 30th rolling into March. */
+function isDay(day: string): boolean {
+  const match = DAY.exec(day);
+  if (!match) return false;
+  const [, year, month, date] = match.map(Number);
+  return year >= 1970 && year < 3000 && new Date(Date.UTC(year, month - 1, date)).toISOString().slice(0, 10) === day;
+}
+
 /** `from` and `to` checked, `to` defaulting to today in `zone` and `from` to `defaultDays` before it. */
 function range(from: string | undefined, to: string | undefined, zone: string, now: Date, defaultDays: number) {
   for (const day of [from, to]) {
-    if (day !== undefined && !DAY.test(day)) throw new AnswerError(`"${day}" is not a date like 2026-12-15.`);
+    if (day !== undefined && !isDay(day)) throw new AnswerError(`"${day}" is not a date like 2026-12-15.`);
   }
   const last = to ?? dayOf(now, zone);
   const first = from ?? addDays(last, -defaultDays);
@@ -232,7 +240,7 @@ function roundsText(all: Round[]): string {
 // Names
 
 /** Names fold like the app's search: letters and digits only, any case or accent. */
-export function fold(name: string): string {
+function fold(name: string): string {
   return name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 }
 
@@ -377,29 +385,32 @@ export function exerciseHistory(
   const logged = new Set(records.sessions.flatMap((session) => session.sets.map(name)));
   const exact = [...logged].filter((one) => fold(one) === query);
   const matches = exact.length ? exact : [...logged].filter((one) => query && fold(one).includes(query));
+  const { first, last } = exerciseDays(zone, now, from, to) ?? { first: "1970-01-01", last: dayOf(now, zone) };
+  const since = from || to ? ` ${rangeLabel(first, last, zone)}` : "";
   if (matches.length === 0) {
+    // With a range, only its sessions were read, so say so rather than "never".
+    if (since) return `No logged sets of "${asked}"${since}.`;
     const created = [...records.createdNames.values()].find((one) => fold(one) === query);
     if (created) return `${created} is one of your exercises, with no sets logged yet.`;
     return `No logged sets of "${asked}". Exercises with logged sets: ${[...logged].sort().join(", ")}.`;
   }
   if (matches.length > 1) return `${matches.length} exercises match "${asked}"; ask for one: ${matches.sort().join(", ")}.`;
   const exercise = matches[0];
-  const { first, last } = exerciseDays(zone, now, from, to) ?? { first: "1970-01-01", last: dayOf(now, zone) };
   const sessions = sessionsBetween(records, first, last, zone)
-    .map((session) => ({ session, sets: session.sets.filter((set) => name(set) === exercise) }))
-    .filter(({ sets }) => sets.length > 0);
-  const since = from || to ? ` ${rangeLabel(first, last, zone)}` : "";
+    .map((session) => ({ session, rounds: rounds(session.sets.filter((set) => name(set) === exercise)) }))
+    .filter(({ rounds }) => rounds.length > 0);
   if (sessions.length === 0) return `No sets of ${exercise}${since}.`;
+  // The best of every session in range, though only the latest are listed.
   let best: { round: Round; date: Date } | undefined;
-  const lines = sessions.slice(-sessionLimit).map(({ session, sets }) => {
-    const all = rounds(sets);
-    for (const round of all) {
+  for (const { session, rounds } of sessions) {
+    for (const round of rounds) {
       const better = !best || kilograms(round.done) > kilograms(best.round.done) ||
         (kilograms(round.done) === kilograms(best.round.done) && measure(round.done).value > measure(best.round.done).value);
       if (better) best = { round, date: session.startedAt };
     }
-    return `- ${dayLabel(session.startedAt, zone)}: ${roundsText(all)}`;
-  });
+  }
+  const lines = sessions.slice(-sessionLimit)
+    .map(({ session, rounds }) => `- ${dayLabel(session.startedAt, zone)}: ${roundsText(rounds)}`);
   const top = best ? `\nBest set: ${measure(best.round.done).text(false)}${weightText(best.round.done)}, on ${dayLabel(best.date, zone)}.` : "";
   const more = sessions.length > sessionLimit ? `\nOnly the latest ${sessionLimit} are listed; ask for a shorter range.` : "";
   return `${exercise}: ${sessions.length} workout${sessions.length === 1 ? "" : "s"}${since} (${zone}).\n` +

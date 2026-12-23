@@ -5,15 +5,17 @@ import { after, before, test } from "node:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { SignJWT } from "jose";
 import { createServer } from "../supabase/functions/mcp/server.ts";
+import type { PGlite } from "@electric-sql/pglite";
 import { pgliteDatabase } from "./db.ts";
 import { issuer, now, personA, personB, personC, seededDatabase, signer } from "./fixture.ts";
 
 let http: Server;
 let resource: string;
 let token: Awaited<ReturnType<typeof signer>>["token"];
+let db: PGlite;
 
 before(async () => {
-  const db = await seededDatabase();
+  db = await seededDatabase();
   http = createHTTPServer(async (incoming, outgoing) => {
     const chunks: Buffer[] = [];
     for await (const chunk of incoming) chunks.push(chunk as Buffer);
@@ -44,7 +46,10 @@ before(async () => {
   });
 });
 
-after(() => new Promise<void>((resolve) => http.close(() => resolve())));
+after(async () => {
+  await new Promise<void>((resolve) => http.close(() => resolve()));
+  await db.close();
+});
 
 const initialize = (bearer?: string) =>
   fetch(resource, {
@@ -135,6 +140,23 @@ test("a token signed by another key: 401 invalid_token", async () => {
   const response = await initialize(await other.token(personA));
   assert.equal(response.status, 401);
   assert.match(response.headers.get("WWW-Authenticate") ?? "", /error="invalid_token"/);
+});
+
+test("signing keys that can't be fetched: 503, not a sign-in challenge", async () => {
+  const serve = createServer({
+    resource,
+    issuer,
+    keys: () => Promise.reject(new TypeError("fetch failed")),
+    database: () => assert.fail("no database call without a checked token"),
+    now: () => now,
+  });
+  const response = await serve(new Request(resource, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await token(personA)}`, "Content-Type": "application/json" },
+    body: "{}",
+  }));
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get("WWW-Authenticate"), null);
 });
 
 test("a token signed with a shared secret (HS256): 401 invalid_token", async () => {
@@ -239,8 +261,17 @@ test("workout_history: an explicit range, and a bad date answered as an error", 
   const client = await connect(personA);
   const text = await call(client, "workout_history", { from: "2026-11-16", to: "2026-11-22" });
   assert.ok(text.startsWith("3 workouts from Mon, Nov 16, 2026 to Sun, Nov 22, 2026"), text);
-  const result = await client.callTool({ name: "workout_history", arguments: { from: "last week" } });
-  assert.equal(result.isError, true);
+  for (const day of ["last week", "2026-02-30", "2026-13-45", "9999-12-31"]) {
+    const result = await client.callTool({ name: "workout_history", arguments: { from: "2026-01-01", to: day } });
+    assert.equal(result.isError, true, day);
+  }
+  await client.close();
+});
+
+test("exercise_history: a range without it names the range, not never", async () => {
+  const client = await connect(personA);
+  const text = await call(client, "exercise_history", { exercise: "dumbbell row", from: "2026-12-22", to: "2026-12-22" });
+  assert.equal(text.split("\n")[0], `No logged sets of "dumbbell row" from Tue, Dec 22, 2026 to Tue, Dec 22, 2026.`);
   await client.close();
 });
 

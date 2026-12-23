@@ -34,7 +34,7 @@ export interface Database {
   timeZone(): Promise<string | undefined>;
 }
 
-export const pageSize = 1000;
+const pageSize = 1000;
 
 /**
  * Every row of a read, page after page until one comes back empty. The API may cap a response
