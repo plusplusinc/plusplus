@@ -50,7 +50,7 @@ public final class PhoneLink {
     private var pendingState: Task<Void, Never>?
     private var hello: Task<Void, Never>?
     private var listening: Task<Void, Never>?
-    /// The second way to the Watch, for the ends that answer what it queued with no session.
+    /// The second way to the Watch, for the ends it may not hear on a mirrored session.
     private let queue: WatchQueue
     /// The workout sessions the Watch may hold: brought up for, running at launch, or sent
     /// actions for. Only their ends go queued, so one on the phone alone wakes no Watch.
@@ -82,15 +82,17 @@ public final class PhoneLink {
                 self?.handle(event)
             }
         }
-        // Opened only now, with the workout read: until then what the Watch queued waits with
-        // the system, as a launch locked or in the background can't apply it.
+        // Opened with the log read, where a late action joins: until then what the Watch
+        // queued waits with the system, as for a launch locked or in the background.
         let received = queue.received
         Task { [weak self] in
             for await data in received {
                 self?.receive(data)
             }
         }
-        queue.open()
+        if !session.awaitsLog {
+            queue.open()
+        }
     }
 
     /// The app came back from the background: asks the Watch for what it holds, as what it
@@ -338,10 +340,11 @@ extension PhoneLink {
         }
     }
 
-    /// Answers what the Watch asked about before the log was read, as the read ends: from the
-    /// log, or as discarded where the read failed, as with no log at all. Sent as a workout's
-    /// end is, three tries: the Watch asked once, and a lost answer would leave it in the workout.
+    /// As the log's read ends, opens the queue, and answers what the Watch asked before: from the
+    /// log, or as discarded where the read failed, as with no log. Three tries, as for a
+    /// workout's end: the Watch asked once, and a lost answer would leave it in the workout.
     private func answerAskedBeforeLog() {
+        queue.open()
         let asked = askedBeforeLog
         askedBeforeLog = []
         for id in asked where id != running?.id {
@@ -383,9 +386,9 @@ extension PhoneLink {
             }
             let applied = max(stored, landed ? heard : 0)
             let end = LinkEnd(self?.endedSession(id) ?? ended, at: at, watchSeq: applied)
-            let message = LinkMessage(session: id, body: .ended(end))
-            if self?.isConnected == false, let data = try? message.encoded() {
-                // No mirrored session: queued too, once, as it may never come up for this one.
+            // Queued too, once, however `isConnected` reads: the Watch takes a queued end only
+            // for a workout it holds.
+            if let data = try? LinkMessage(session: id, body: .ended(end)).encoded() {
                 self?.queue.send(data)
             }
             for _ in 0 ..< tries {
