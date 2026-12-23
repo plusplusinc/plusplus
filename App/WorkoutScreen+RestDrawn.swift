@@ -87,7 +87,6 @@ extension WorkoutScreen {
     /// rest there (`Workout.restBetweenSets(after:)`).
     func setRest(of id: WorkoutExercise.ID, current: WorkoutExercise.ID?) -> SetRest? {
         guard id == current, shown != nil else { return nil }
-        let gap = workout.restBetweenSets(of: id).map(LiveWorkout.running(rest:)) ?? 0
         if let within = phase.drawnRest, within.isWithinExercise, within.beat >= .shown,
            let (resting, workoutSession) = drawnResting
         {
@@ -107,6 +106,7 @@ extension WorkoutScreen {
                 isPaused: workoutSession.isPaused,
             )
         }
+        let gap = workout.restBetweenSets(of: id).map(LiveWorkout.running(rest:)) ?? 0
         return gap > 0 ? SetRest(isRunning: false, length: gap) : nil
     }
 }
