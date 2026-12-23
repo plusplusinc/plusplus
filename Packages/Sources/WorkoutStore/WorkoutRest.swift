@@ -159,8 +159,8 @@ extension LiveWorkout {
 
     /// How long before `set` begins its count's "Start in" does, with its hold; 0 for none.
     func countLead(before set: PlannedSet) -> Double {
-        let startIn = workout.startIn(before: set)
-        return startIn > 0 ? Double(startIn) + Self.startInHold : 0
+        let due = startIn(before: set)
+        return due > 0 ? Double(due) + Self.startInHold : 0
     }
 
     /// The workout with the rest running after the last set made longer by `seconds`, as a +15 s

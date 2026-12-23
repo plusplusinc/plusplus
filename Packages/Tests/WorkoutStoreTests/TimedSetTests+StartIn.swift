@@ -25,7 +25,10 @@ extension TimedSetTests {
         let goblet = try WorkoutExercise.builtIn("Goblet squat") { $0.sets = 2 }
         var workout = Workout(exercises: [squat, bench, goblet])
         workout.join(workout.exercises[1].id, .below)
-        let leads = workout.setOrder.map { workout.startIn(before: $0) }
+        let order = workout.setOrder
+        let leads = order.indices.map { index in
+            Workout.startIn(before: order[index], after: index > 0 ? order[index - 1] : nil)
+        }
         let first = LiveWorkout.startIn
         let side = LiveWorkout.startInSides
         // Left, right, left, right; then the superset's members alternating, two rounds.
@@ -128,6 +131,38 @@ extension TimedSetTests {
         let begun = Self.landed(after, at: leave + 0.5)
         #expect(begun.workoutSession.count?.startClock == leave + Self.lead)
         #expect(begun.countStage(at: Self.at(leave + 1)) == .startIn)
+    }
+
+    /// The plan puts the plank's second set right after its first, but the row was done
+    /// between them: the plank comes up again, as another exercise's set did last.
+    @Test("Back on an exercise after another's set, Start in runs, on the phone, Watch, and card")
+    func startInComingBack() throws {
+        var plank = try WorkoutExercise.builtIn("Plank") { $0.sets = 2 }
+        plank.plan.target = .time(seconds: 30)
+        plank.setRest(0)
+        var row = try WorkoutExercise.builtIn("Barbell row") { $0.sets = 1 }
+        row.setRest(60)
+        // Plank 1 counts 10 to 40; then the plank goes below the row, which is up.
+        var after = try Self.logged(Self.started(Workout(exercises: [plank, row])), at: 40)
+        after.workout.move(plank.id, to: .end)
+        let back = try Self.logged(Self.landed(after, at: 41), at: 50)
+        let rest = try #require(back.rest())
+        #expect(rest.next.row == plank.id)
+        let leave = rest.leaveClock
+        let lead = Self.lead
+
+        let begun = Self.landed(back, at: leave + 0.5)
+        #expect(begun.workoutSession.count?.startClock == leave + lead, "From the rest's end")
+        let skipped = back.skippingRest(at: Self.at(80))
+        let skip = 80 + LiveWorkout.skipHold
+        #expect(skipped.count?.startClock == skip + lead, "From the skip")
+        let card = try #require(back.activityState(
+            at: Self.at(80),
+            locale: Locale(identifier: "en_US"),
+        ))
+        #expect(card.nextCount?.start == back.workoutSession.date(ofClock: leave + lead))
+        let face = try #require(back.watchFace(at: Self.at(leave + 0.5)))
+        #expect(face.countLeft == Double(LiveWorkout.startIn))
     }
 
     /// Unsettled after either edit, "Start in" would sit at 0:00 with no key, or hold over a

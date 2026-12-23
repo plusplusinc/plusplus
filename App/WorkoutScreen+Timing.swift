@@ -5,7 +5,8 @@ import WorkoutStore
 /// "Start in" before a set, and a timed set running itself. As each exercise comes up (the
 /// workout's first set, on to another exercise, between a superset's members in every round),
 /// and before a set's other side, the figures' slot shows "Start in" over a 5 s count
-/// (`Workout.startIn(before:)`); between two sets of one exercise, none. A rest before it
+/// (`LiveWorkout.startIn(before:)`, after the set done last, so an exercise come back to gets
+/// it); between two sets of one exercise, none. A rest before it
 /// runs first, and "Start in" counts from where the rest moved on (`endRest()`), a full 5 s,
 /// after a Skip rest too. With no rest before it, the exercise opens on it held at its full
 /// count, and the count starts as the screen comes to rest on the set (`arrive(lead:)`). It
@@ -229,7 +230,7 @@ extension WorkoutScreen {
             // Through all of Start, the beat between the landing and the key coming up, and the
             // crossfade with no motion, included: without them the set's figures showed for that
             // beat, then "Start in" came back.
-            guard phase.isOnWayIn || phase.isMovingOn, shown.workout.startIn(before: set) > 0
+            guard phase.isOnWayIn || phase.isMovingOn, shown.startIn(before: set) > 0
             else { return nil }
             return SetRest(
                 isRunning: true,
