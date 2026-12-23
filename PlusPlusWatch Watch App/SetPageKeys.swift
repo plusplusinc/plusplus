@@ -35,13 +35,14 @@ struct SetPageKeys: View {
                     .allowsHitTesting(key != nil)
                 let extendFace = KeyFace(title: "+15", isSmall: true, part: .trailing)
                     .contentShape(geometry.shape(.trailing))
-                Self.button(extendFace, shown: isPair) { tap(.extendRest) }
-                    // The phone's words for its +15 s key (`CountKeys`).
-                    .accessibilityLabel("Plus 15 seconds")
-                    .frame(width: max(extend, 1))
-                    .opacity(isPair ? 1 : 0)
-                    .offset(x: width - extend)
-                    .allowsHitTesting(isPair)
+                // The phone's words for its +15 s key (`CountKeys`).
+                Self.button(extendFace, shown: isPair, label: "Plus 15 seconds") {
+                    tap(.extendRest)
+                }
+                .frame(width: max(extend, 1))
+                .opacity(isPair ? 1 : 0)
+                .offset(x: width - extend)
+                .allowsHitTesting(isPair)
             }
             .watchAnimation(WatchMotion.change, value: shape)
         }
@@ -50,14 +51,19 @@ struct SetPageKeys: View {
 
     /// A key while `shown`; else its face, hidden, kept for the move. A Button faded out stayed in
     /// the accessibility tree whatever `accessibilityHidden` said, so "+15" was there on a set
-    /// and an empty key through "Start in".
+    /// and an empty key through "Start in". `label`, when given, is what VoiceOver reads for the
+    /// key in place of its face's words, on the key alone: on the hidden face it would be an
+    /// element of its own.
     @ViewBuilder
     private static func button(
         _ face: some View,
         shown: Bool,
+        label: LocalizedStringKey? = nil,
         action: @escaping () -> Void,
     ) -> some View {
-        if shown {
+        if shown, let label {
+            Button(action: action) { face }.buttonStyle(.plain).accessibilityLabel(label)
+        } else if shown {
             Button(action: action) { face }.buttonStyle(.plain)
         } else {
             // Out of the tree whole: `hidden()`, as the key is faded out here anyway.

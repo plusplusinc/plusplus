@@ -100,6 +100,9 @@ public struct WatchFace: Equatable, Sendable {
     /// Through a rest before another exercise, the page is that exercise's, ahead of it: "next"
     /// over its name, its dot gray.
     public var isNext = false
+    /// A set's figures in words, one for each, as the phone's current exercise reads them, for
+    /// VoiceOver: "10 reps per side", "50 pounds". Empty with no figures in the middle.
+    public var spokenFigures: [String] = []
 
     /// The caption's runs that show, without those VoiceOver alone hears ("Set ").
     public var shownRuns: [CaptionRun] {
@@ -173,10 +176,12 @@ extension LiveWorkout {
             let key = WatchFace.Key.logEarly(fill: Self.share(run: length - left, of: length))
             return setFace(set, locale: locale, middle: middle, key: key).counting(left)
         case let .doing(set, nil):
-            let figures = row(of: set)?.at(numbers(of: set))
-                .shownFigures(side: set.side, locale: locale) ?? []
+            let item = row(of: set)?.at(numbers(of: set))
+            let figures = item?.shownFigures(side: set.side, locale: locale) ?? []
             let key = logText.map { WatchFace.Key.log($0) }
-            return setFace(set, locale: locale, middle: .figures(figures), key: key)
+            var face = setFace(set, locale: locale, middle: .figures(figures), key: key)
+            face.spokenFigures = item?.spokenFigureParts(side: set.side, locale: locale) ?? []
+            return face
         case let .resting(rest):
             let left = rest.shownLeft(atClock: clock)
             let time = Self.countText(left, locale: locale)
@@ -339,11 +344,10 @@ extension LiveWorkout {
 
     /// The set the Watch's finish page and the card's "Finish workout" are titled by after the
     /// last set: the one logged last whose exercise is still in the workout, so removing the
-    /// exercise done last names the one done before it; with none, the plan's last set, so
-    /// Finish always has its page.
+    /// exercise done last names the one done before it. Every set the plan holds is logged by
+    /// then, so one is always found while the workout has a row.
     var finishingSet: PlannedSet? {
         workoutSession.sets.last(where: { row(of: $0.planned) != nil })?.planned
-            ?? workout.setOrder.last
     }
 
     /// A count as it reads, whole seconds rounded up so 0:00 shows only at the end: "0:05".

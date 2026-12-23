@@ -49,11 +49,16 @@ struct SetPage: View {
                 .watchPart(.progress)
             }
         } middle: {
-            WatchMiddle(middle: middle, isQuiet: face.isQuiet, countLeft: face.countLeft)
-                .onPreferenceChange(CountLabeled.self) { countLabeled = $0 }
-                .watchSwap(on: MiddleKind(face.middle))
-                .overlay(alignment: Self.underAlignment) { heartRateUnder }
-                .watchPart(.figures)
+            WatchMiddle(
+                middle: middle,
+                isQuiet: face.isQuiet,
+                countLeft: face.countLeft,
+                spokenFigures: face.spokenFigures,
+            )
+            .onPreferenceChange(CountLabeled.self) { countLabeled = $0 }
+            .watchSwap(on: MiddleKind(face.middle))
+            .overlay(alignment: Self.underAlignment) { heartRateUnder }
+            .watchPart(.figures)
         } keys: {
             SetPageKeys(key: face.key, tap: tap)
                 .watchPart(.keys)

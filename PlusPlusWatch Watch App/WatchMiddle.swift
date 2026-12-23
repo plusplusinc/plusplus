@@ -17,6 +17,8 @@ struct WatchMiddle: View {
     let middle: WatchFace.Middle
     var isQuiet = false
     var countLeft: Double?
+    /// The figures in words, one for each (`WatchFace.spokenFigures`).
+    var spokenFigures: [String] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The smallest share of the figure's full size the numbers shrink to, to keep their words
@@ -135,7 +137,7 @@ struct WatchMiddle: View {
                         }
                     }
                 }
-                .spokenAsOne(figure)
+                .spokenAsOne(spoken(figure, of: figures))
             }
         }
     }
@@ -147,9 +149,17 @@ struct WatchMiddle: View {
                     big(figure.number, scale: scale)
                     small(figure.unit)
                 }
-                .spokenAsOne(figure)
+                .spokenAsOne(spoken(figure, of: figures))
             }
         }
+    }
+
+    /// `figure`'s words for VoiceOver, from the face; as shown where it has none, as for figures
+    /// a launch option sets.
+    private func spoken(_ figure: PlanFigure, of figures: [PlanFigure]) -> String {
+        guard let index = figures.firstIndex(of: figure), spokenFigures.indices.contains(index)
+        else { return "\(figure.number) \(figure.unit)" }
+        return spokenFigures[index]
     }
 
     private func big(_ text: String, scale: CGFloat) -> some View {
@@ -193,11 +203,11 @@ struct WatchMiddle: View {
 }
 
 extension View {
-    /// A figure's number and words as one VoiceOver stop, "35 lb per side", rather than a stop
-    /// each for "35", "lb", and "/side".
-    fileprivate func spokenAsOne(_ figure: PlanFigure) -> some View {
+    /// A figure's number and words as one VoiceOver stop, `spoken`, "35 pounds per side",
+    /// rather than a stop each for "35", "lb", and "/side".
+    fileprivate func spokenAsOne(_ spoken: String) -> some View {
         accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: figure.spoken))
+            .accessibilityLabel(Text(verbatim: spoken))
     }
 }
 

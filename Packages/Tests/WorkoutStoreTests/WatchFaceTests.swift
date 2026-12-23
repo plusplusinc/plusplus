@@ -202,11 +202,11 @@ struct WatchFaceTests {
         ]))
     }
 
-    @Test("VoiceOver reads a figure as one phrase, its side in words")
-    func spokenFigure() {
-        #expect(PlanFigure(number: "25", unit: "lb/side").spoken == "25 lb per side")
-        #expect(PlanFigure(number: "10", unit: "reps per side").spoken == "10 reps per side")
-        #expect(PlanFigure(number: "1:30", unit: "").spoken == "1:30")
+    @Test("VoiceOver reads each of a set's figures as one phrase, in the phone's words")
+    func spokenFigures() throws {
+        let set = try Self.face(.set)
+        #expect(set.spokenFigures == ["5 reps", "45 pounds"], "\(set.spokenFigures)")
+        #expect(try Self.face(.resting).spokenFigures.isEmpty, "No figures in a rest's middle")
     }
 
     @Test("Beside its number, a unit for one side takes two short lines, what it counts first")
