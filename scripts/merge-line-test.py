@@ -256,27 +256,51 @@ class Line(unittest.TestCase):
         self.assertIn("w1 with 1 commit not yet pushed", out)
         self.assertEqual(self.events("arm"), [])
 
+    def push(self, tree, **fields):
+        """Pushes the worktree's branch as PR 1's head, and gives the stand-in that head."""
+        self.git(tree, "push", "-q", "origin", "+HEAD:refs/pull/1/head", "+HEAD:b1")
+        self.prs["1"].update(head=self.git(tree, "rev-parse", "HEAD"), **fields)
+        self.write_state()
+
     def test_a_head_with_more_than_updates_from_main_after_the_one_checked_is_refused(self):
         one = self.add_pr(1, base=1)
         checked = self.prs["1"]["head"]
         # main moves, and the branch takes it in: a merge of main is no change to what was checked.
-        self.git(self.checkout, "commit", "-q", "--allow-empty", "-m", "on main")
+        (self.checkout / "main.txt").write_text("main\n")
+        self.git(self.checkout, "add", "main.txt")
+        self.git(self.checkout, "commit", "-q", "-m", "on main")
         self.git(self.checkout, "push", "-q", "origin", "HEAD:main")
         self.git(one, "fetch", "-q", "origin", "main")
         self.git(one, "merge", "-q", "--no-edit", "origin/main")
-        self.git(one, "push", "-q", "origin", "HEAD:refs/pull/1/head", "HEAD:b1")
-        self.prs["1"]["head"] = self.git(one, "rev-parse", "HEAD")
-        self.write_state()
+        self.push(one)
         (code, out, err), = self.wait(self.land(one, "--head", checked))
         self.assertEqual(code, 0, out + err)
+        # A merge of main that also changes a file is more than an update, and an armed PR
+        # refused is disarmed.
+        self.git(one, "reset", "-q", "--hard", checked)
+        self.git(one, "merge", "-q", "--no-commit", "origin/main")
+        (one / "main.txt").write_text("edited in the merge\n")
+        self.git(one, "commit", "-qam", "Merge main")
+        self.push(one, armed=0, stuck=True)
+        (code, out, _), = self.wait(self.land(one, "--head", checked, "--minutes", "0"))
+        self.assertEqual(code, 2)
+        self.assertIn("adds more than updates from main", out)
+        self.assertEqual(self.events("disarm"), ["disarm 1"])
+        self.git(one, "reset", "-q", "--hard", checked)
         self.git(one, "commit", "-q", "--allow-empty", "-m", "pushed after the check")
-        self.git(one, "push", "-q", "origin", "HEAD:refs/pull/1/head", "HEAD:b1")
-        self.prs["1"].update(head=self.git(one, "rev-parse", "HEAD"))
-        self.write_state()
+        self.push(one)
         (code, out, _), = self.wait(self.land(one, "--head", checked))
         self.assertEqual(code, 2)
         self.assertIn("adds more than updates from main", out)
         self.assertEqual(self.events("arm"), [])
+
+    def test_an_armed_pr_that_cannot_merge_holds_no_turn(self):
+        self.add_pr(1, base=1, armed=0, conflict=True)  # armed by hand, then main conflicted with it
+        two = self.add_pr(2)
+        self.write_state()
+        (code, out, err), = self.wait(self.land(two))
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(self.events("update", "merge"), ["update 2", "merge 2"])
 
     def test_a_spent_quota_says_when_it_resets_and_tries_nothing_more(self):
         one = self.add_pr(1)
@@ -286,11 +310,15 @@ class Line(unittest.TestCase):
         self.assertIn("quota is spent until", err)
         self.assertEqual(len(self.read_state()["calls"]), 2)  # the list, then the free reset time
 
-    def test_bare_prints_usage_with_the_cost(self):
-        result = subprocess.run(["python3", "-I", str(LINE)], capture_output=True, text=True)
-        self.assertEqual(result.returncode, 64)
-        self.assertIn("scripts/merge-line.py land", result.stderr)
-        self.assertIn("costs about 26 GitHub requests", result.stderr)
+
+
+class Usage(unittest.TestCase):
+    def test_bare_or_a_bad_argument_prints_usage_with_the_cost(self):
+        for args in ([], ["land", "--minutes", "soon"], ["land", "7", "8"]):
+            result = subprocess.run(["python3", "-I", str(LINE), *args], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 64, args)
+            self.assertIn("scripts/merge-line.py land", result.stderr)
+            self.assertIn("costs about 26 GitHub requests", result.stderr)
 
 
 if __name__ == "__main__":

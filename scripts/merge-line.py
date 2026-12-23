@@ -7,20 +7,21 @@
 main takes a PR only when it is up to date and green, so a PR updated while another is landing
 runs for nothing once that one merges. The PRs armed to merge (auto-merge on) are the line, read
 from GitHub each time, so sessions share no file. The turn is the armed PR's whose auto-merge was
-turned on first (GitHub's `enabledAt`; the lower number on a tie). A PR waits unarmed while another
-is armed, so it can't merge past the one holding the turn. With nobody armed it arms, reads the
-line again, and keeps the turn only if it was first: two sessions starting at once both arm,
-both read the same two times, and the later one turns its auto-merge off and waits. Holding the
-turn, it updates its branch from main when behind and waits for GitHub to merge it. A docs-only
-PR, which starts no Xcode Cloud run, waits its turn too: merged past the one running, it sends
-that one back for another run.
+turned on first (GitHub's `enabledAt`; the lower number on a tie), skipping an armed PR that can't
+merge (a draft, a conflict, a failed PR check). A PR waits unarmed while another holds the turn,
+so it can't merge past it. With nobody holding it, it arms, reads the line again, and keeps the
+turn only if it was first: two sessions starting at once both arm, both read the same two times,
+and the later one turns its auto-merge off and waits. Holding the turn, it updates its branch
+from main when behind and waits for GitHub to merge it. A docs-only PR, which starts no Xcode
+Cloud run, waits its turn too: merged past the one running, it sends that one back for another run.
 
-`land` refuses a draft, a PR whose branch a worktree has checked out with commits not yet pushed
-or uncommitted changes (naming the worktree), and, with --head, a PR whose head is anything but
-<sha> plus updates from main. It leaves the line, turning auto-merge off and saying why, when the
-PR's newest "PR check" fails, the PR is closed, or it conflicts with main. It waits --minutes
-(default 9, inside a ten-minute Bash call) and then exits 3; running it again picks up from
-GitHub's state. Its last line starts with what happened: merged, waits, holds, left, or refused.
+`land` refuses a draft, a PR from a fork, a PR whose branch a worktree has checked out with
+commits not yet pushed or uncommitted changes (naming the worktree), and, with --head, a PR whose
+head is anything but <sha> plus updates from main, turning its auto-merge off if it was on. It
+leaves the line the same way, saying why, when the PR's newest "PR check" fails, the PR is closed,
+or it conflicts with main. It waits --minutes (default 9, inside a ten-minute Bash call) and then
+exits 3; running it again picks up from GitHub's state. Its last line starts with what happened:
+merged, waits, holds, left, or refused.
 
 Exit codes: 0 merged, 2 left the line or refused, 3 still in line (run it again), 1 an error or
 GitHub's quota spent (it says until when; wait, never retry at once), 64 usage.
@@ -39,7 +40,9 @@ import time
 from datetime import datetime, timezone
 
 POLL = float(os.environ.get("MERGE_LINE_POLL_SECONDS", "60"))  # a test sets it to 0
-FIELDS = "number,headRefName,isDraft,mergeStateStatus,autoMergeRequest,statusCheckRollup"
+FIELDS = "number,headRefName,headRefOid,isCrossRepository,isDraft,mergeStateStatus,autoMergeRequest,statusCheckRollup"
+# Of the newest run only, so CANCELLED counts: a push cancels the run it replaces, and the newer
+# run is the newest.
 FAILED = {"FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"}
 USAGE = __doc__.strip()
 
@@ -71,7 +74,8 @@ class GitHub:
         return result.stdout
 
     def open_prs(self):
-        return json.loads(self.run("pr", "list", "--state", "open", "--limit", "100", "--json", FIELDS))
+        prs = json.loads(self.run("pr", "list", "--state", "open", "--limit", "100", "--json", FIELDS))
+        return [p for p in prs if not p.get("isCrossRepository")]
 
 
 def git(*args, cwd=None, check=True):
@@ -81,10 +85,8 @@ def git(*args, cwd=None, check=True):
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-def holder(prs):
-    """The armed PR whose auto-merge went on first, else None."""
-    armed = [p for p in prs if p.get("autoMergeRequest")]
-    return min(armed, key=lambda p: (p["autoMergeRequest"]["enabledAt"], p["number"]), default=None)
+def parse(stamp):
+    return datetime.fromisoformat(stamp.replace("Z", "+00:00"))  # Python 3.9 reads no "Z"
 
 
 def pr_check(pr):
@@ -94,19 +96,37 @@ def pr_check(pr):
     return max(checks, key=lambda c: c.get("startedAt") or "", default=None)
 
 
+def stuck(pr):
+    """Why the PR can't merge as it is, else None."""
+    check = pr_check(pr)
+    if pr["isDraft"]:
+        return "it is a draft. Mark it ready and run this again."
+    if check and check.get("conclusion") in FAILED:
+        return f"its PR check ended {check['conclusion'].lower()} ({check.get('detailsUrl')}). Fix it, push, and run this again."
+    if pr["mergeStateStatus"] == "DIRTY":
+        return "it conflicts with main. Merge origin/main into the branch, push, and run this again."
+    return None
+
+
+def line(prs):
+    """The armed PRs that can merge, in turn order: the first holds the turn."""
+    armed = [p for p in prs if p.get("autoMergeRequest") and not stuck(p)]
+    return sorted(armed, key=lambda p: (p["autoMergeRequest"]["enabledAt"], p["number"]))
+
+
 def since(stamp):
-    minutes = int((datetime.now(timezone.utc) - datetime.fromisoformat(stamp.replace("Z", "+00:00"))).total_seconds() // 60)
+    minutes = int((datetime.now(timezone.utc) - parse(stamp)).total_seconds() // 60)
     return f"{minutes} min ago" if minutes < 120 else f"{minutes // 60} h ago"
 
 
 def worktrees():
-    """(path, branch) of every worktree of this repository."""
+    """(path, branch) of every worktree of this repository whose folder is still there."""
     found, path = [], None
-    for line in git("worktree", "list", "--porcelain").splitlines():
-        if line.startswith("worktree "):
-            path = line.split(" ", 1)[1]
-        elif line.startswith("branch refs/heads/"):
-            found.append((path, line.split("refs/heads/", 1)[1]))
+    for entry in git("worktree", "list", "--porcelain").splitlines():
+        if entry.startswith("worktree "):
+            path = entry.split(" ", 1)[1]
+        elif entry.startswith("branch refs/heads/") and os.path.isdir(path):
+            found.append((path, entry.split("refs/heads/", 1)[1]))
     return found
 
 
@@ -116,7 +136,14 @@ def pushed_head(n):
     return git("rev-parse", "FETCH_HEAD")
 
 
-def check_worktrees(pr, head):
+def refuse(github, pr, why):
+    """Refuses the PR, turning its auto-merge off first if it was on."""
+    if pr.get("autoMergeRequest"):
+        github.run("pr", "merge", str(pr["number"]), "--disable-auto")
+    raise Done(f"refused: {why}", 2)
+
+
+def check_worktrees(github, pr, head):
     """Refuses when a worktree on the PR's branch holds work the PR doesn't."""
     for path, branch in worktrees():
         if branch != pr["headRefName"]:
@@ -126,23 +153,34 @@ def check_worktrees(pr, head):
         held = ([f"{ahead} commit{'s' * (ahead != '1')} not yet pushed"] if ahead != "0" else []) + (
             ["uncommitted changes"] if dirty else [])
         if held:
-            raise Done(f"refused: #{pr['number']}'s branch is checked out in {path} with {' and '.join(held)}: "
-                       "land it once that work is pushed or set aside.", 2)
+            refuse(github, pr, f"#{pr['number']}'s branch is checked out in {path} with {' and '.join(held)}: "
+                               "land it once that work is pushed or set aside.")
 
 
-def check_head(pr, head, given):
-    """Refuses unless the PR's head is `given`, or `given` with only merges of main after it."""
-    git("fetch", "--quiet", "origin", "main")
-    commit = head
+def only_updates(head, given):
+    """Whether `head` is `given`, or `given` with only clean merges of main after it: each a merge
+    whose second parent is on main and whose tree is the one git's own merge makes."""
+    commit, fetched = head, False
     for _ in range(100):
-        if commit == given or commit.startswith(given):
-            return
+        if commit.startswith(given):
+            return True
+        if not fetched:
+            git("fetch", "--quiet", "origin", "main")
+            fetched = True
         parents = git("rev-list", "--parents", "-n", "1", commit).split()[1:]
         if len(parents) != 2 or git("merge-base", "--is-ancestor", parents[1], "origin/main", check=False) is None:
-            break
+            return False
+        merged = git("merge-tree", "--write-tree", *parents, check=False)
+        if not merged or merged.splitlines()[0] != git("rev-parse", f"{commit}^{{tree}}"):
+            return False
         commit = parents[0]
-    raise Done(f"refused: #{pr['number']}'s head is {head[:9]}, which adds more than updates from main "
-               f"to {given[:9]}: check the PR again and land its new head.", 2)
+    return False
+
+
+def check_head(github, pr, head, given):
+    if not only_updates(head, given):
+        refuse(github, pr, f"#{pr['number']}'s head is {head[:9]}, which adds more than updates from main "
+                           f"to {given[:9]}: check the PR again and land its new head.")
 
 
 def finished(github, n):
@@ -161,17 +199,9 @@ def leave(github, pr, why):
 
 
 def turn(github, mine):
-    """One step of the PR holding the turn: leaves the line, updates it from main, or waits.
-    Returns what it waits for."""
+    """One step of the PR holding the turn: updates it from main when behind. Returns what it
+    waits for."""
     n = mine["number"]
-    if mine["isDraft"]:
-        leave(github, mine, "it is a draft. Mark it ready and run this again.")
-    check = pr_check(mine)
-    if check and check.get("conclusion") in FAILED:
-        leave(github, mine, f"its PR check ended {check['conclusion'].lower()} ({check.get('detailsUrl')}). "
-                            "Fix it, push, and run this again.")
-    if mine["mergeStateStatus"] == "DIRTY":
-        leave(github, mine, "it conflicts with main. Merge origin/main into the branch, push, and run this again.")
     if mine["mergeStateStatus"] == "BEHIND":
         try:
             github.run("pr", "update-branch", str(n))
@@ -180,37 +210,55 @@ def turn(github, mine):
                                 "push, and run this again.")
         print(f"#{n} holds the turn: updated from main")
         return "its PR check on the update"
+    check = pr_check(mine)
     return "its PR check" if not check or check.get("status") != "COMPLETED" else "GitHub to merge it"
+
+
+def own_pr(github, prs):
+    """This branch's open PR, else the line for its last one."""
+    branch = git("branch", "--show-current")
+    if not branch:
+        raise Done("refused: a detached HEAD has no PR: land from the PR's branch, or name the PR.", 2)
+    mine = next((p for p in prs if p["headRefName"] == branch), None)
+    if mine:
+        return mine
+    found = json.loads(github.run("pr", "list", "--head", branch, "--state", "all", "--json", "number"))
+    if not found:
+        raise Done(f"refused: no PR from {branch}: open one with /pr first.", 2)
+    n = found[0]["number"]
+    if git("merge-base", "--is-ancestor", "HEAD", pushed_head(n), check=False) is None:
+        raise Done(f"refused: {branch} has commits #{n} doesn't: open a PR for them with /pr.", 2)
+    finished(github, n)
 
 
 def land(github, number, given, minutes):
     deadline = time.monotonic() + minutes * 60
     prs = github.open_prs()
-    if number is None:
-        branch = git("branch", "--show-current")
-        mine = next((p for p in prs if p["headRefName"] == branch), None)
-        if not mine:
-            found = json.loads(github.run("pr", "list", "--head", branch, "--state", "all", "--json", "number"))
-            if not found:
-                raise Done(f"refused: no PR from {branch or 'a detached HEAD'}: open one with /pr first.", 2)
-            finished(github, found[0]["number"])
-        number = mine["number"]
-    mine = next((p for p in prs if p["number"] == number), None)
+    mine = own_pr(github, prs) if number is None else next((p for p in prs if p["number"] == number), None)
     if not mine:
         finished(github, number)
+    number = mine["number"]
     if mine["isDraft"]:
-        raise Done(f"refused: #{number} is a draft. Mark it ready, then land it.", 2)
+        refuse(github, mine, f"#{number} is a draft. Mark it ready, then land it.")
     head = pushed_head(number)
-    check_worktrees(mine, head)
+    check_worktrees(github, mine, head)
     if given:
-        check_head(mine, head, given)
+        check_head(github, mine, head, given)
     while True:
-        first = holder(prs)
-        if first is None:
+        why = stuck(mine)
+        if why:
+            leave(github, mine, why)
+        order = line(prs)
+        if not order:
             # Nobody's turn: take it, then read the line again in case another session took it too.
+            # The head is read again, since an update from main this run made moves it.
+            head = pushed_head(number)
+            if given:
+                check_head(github, mine, head, given)
             github.run("pr", "merge", str(number), "--auto", "--squash", "--match-head-commit", head)
             print(f"#{number} armed")
         else:
+            first = order[0]
             if first["number"] == number:
                 waiting = f"holds: #{number} holds the turn, waiting for {turn(github, mine)}"
             else:
@@ -231,12 +279,10 @@ def land(github, number, given, minutes):
 
 
 def show(github):
-    prs = github.open_prs()
-    armed = sorted((p for p in prs if p.get("autoMergeRequest")),
-                   key=lambda p: (p["autoMergeRequest"]["enabledAt"], p["number"]))
-    if not armed:
-        print("No PR is armed: the next `land` takes the turn.")
-    for place, pr in enumerate(armed):
+    order = line(github.open_prs())
+    if not order:
+        print("No PR holds the turn: the next `land` takes it.")
+    for place, pr in enumerate(order):
         check = pr_check(pr) or {}
         state = (check.get("conclusion") or check.get("status") or "not started").lower()
         role = "holds the turn" if place == 0 else "waits"
@@ -248,36 +294,38 @@ def reset_time(github):
     """When the GraphQL quota resets, in local time; asking costs nothing."""
     try:
         reply = json.loads(github.run("api", "graphql", "-f", "query={rateLimit{resetAt}}"))
-        stamp = reply["data"]["rateLimit"]["resetAt"]
-        return datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone().strftime("%H:%M %Z")
+        return parse(reply["data"]["rateLimit"]["resetAt"]).astimezone().strftime("%H:%M %Z")
     except (RuntimeError, Spent, KeyError, ValueError):
         return None
 
 
+def arguments(args):
+    """(number, given, minutes) from land's arguments, else None."""
+    number, given, minutes = None, None, 9.0
+    while args:
+        word = args.pop(0)
+        if word == "--head" and args:
+            given = args.pop(0)
+        elif word == "--minutes" and args and re.fullmatch(r"\d+(\.\d+)?", args[0]):
+            minutes = float(args.pop(0))
+        elif word.isdigit() and number is None:
+            number = int(word)
+        else:
+            return None
+    return number, given, minutes
+
+
 def main(argv):
-    if not argv or argv[0] not in ("land", "show"):
+    parsed = arguments(argv[1:]) if argv[:1] == ["land"] else None
+    if argv != ["show"] and parsed is None:
         print(USAGE, file=sys.stderr)
         return 64
     github = GitHub()
     try:
-        if argv[0] == "show":
+        if parsed is None:
             show(github)
-            return 0
-        args, number, given, minutes = argv[1:], None, None, 9.0
-        while args:
-            word = args.pop(0)
-            if word in ("--head", "--minutes") and args:
-                value = args.pop(0)
-                if word == "--head":
-                    given = value
-                else:
-                    minutes = float(value)
-            elif word.isdigit() and number is None:
-                number = int(word)
-            else:
-                print(f"merge-line.py: unexpected {word!r}\n{USAGE}", file=sys.stderr)
-                return 64
-        land(github, number, given, minutes)
+        else:
+            land(github, *parsed)
     except Done as done:
         print(done.line)
         return done.code

@@ -1139,6 +1139,8 @@ def review_decision(tool, command, path, now, deadline, reports, cwd):
         if gh is not None and positionals(gh)[:1] == ["pr"] and positionals(gh)[1:2] in (
                 ["merge"], ["create"], ["edit"], ["close"]):
             return "The setup review opens, edits, and merges no PR: it cards each change."
+        if tool_args(words, "merge-line.py") is not None:
+            return "The setup review merges no PR: it cards each change."
         if tool_args(words, "brew") is not None or tool_args(words, "asc") is not None:
             return "The setup review runs no brew or asc: it reads release notes and cards each change."
     return None
@@ -1934,13 +1936,16 @@ def wait_merge(night, entry):
         return "merged", f"#{n} merged as {merge[:7]}."
     if outcome == "failed":
         return park(night, entry, {"number": n}, merge)
+    if outcome == "waiting":
+        night.update(entry["item"], armed_at=datetime.now().astimezone().isoformat())
     return "armed", "armed: run decide again"
 
 
 def poll_merge(n, head, armed_at):
     """Lands PR n at `head` in the line every session's merges share (scripts/merge-line.py), until
     MERGE_POLL after this process started: ("merged", its commit), ("failed", why) when it left
-    the line or an hour has passed since `decide` armed it, else ("armed", None)."""
+    the line or an hour has passed since `armed_at`, ("waiting", None) behind another PR's turn,
+    which moves `armed_at` on, so the hour counts only its own turn, else ("armed", None)."""
     if datetime.now().astimezone() - datetime.fromisoformat(armed_at) > MERGE_WAIT:
         pr = gh_json("pr", "view", str(n), "--json", "state,mergeCommit")
         return ("merged", pr["mergeCommit"]["oid"]) if pr["state"] == "MERGED" else ("failed", UNMERGED)
@@ -1955,12 +1960,14 @@ def land(n, head):
                             cwd=ROOT, capture_output=True, text=True)
     last = (result.stdout.strip().splitlines() or [""])[-1]
     word, _, rest = last.partition(" ")
-    if result.returncode == 0 and word == "merged":
-        return "merged", rest.split()[2]  # "merged #7 as <commit> (…)"
+    commit = re.search(r"\b[0-9a-f]{40}\b", last)
+    if result.returncode == 0 and commit:
+        return "merged", commit.group()
     if result.returncode == 2:
         return "failed", rest
     if result.returncode == 3:
-        return "armed", None
+        # Behind another PR's turn, which the hour doesn't count.
+        return ("waiting" if word == "waits:" else "armed"), None
     raise RuntimeError(f"merge-line.py land {n}: {result.stderr.strip() or last or f'exit {result.returncode}'}")
 
 
@@ -2013,6 +2020,8 @@ def decide_retro(night, now):
         return retro_merged(night, retro, merge)
     if outcome == "failed":
         return leave_retro(night, retro, merge)
+    if outcome == "waiting":
+        night.set_state(retro={**retro, "armed_at": datetime.now().astimezone().isoformat()})
     return "armed", "armed: run retro again"
 
 
