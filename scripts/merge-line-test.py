@@ -24,7 +24,7 @@ GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
 FAKE_GH = r'''#!/usr/bin/env python3
 import fcntl, json, os, sys, time
 from datetime import datetime, timezone
-RUN = 8
+RUN = 3
 path = os.environ["FAKE_GH_STATE"]
 args = sys.argv[1:]
 
