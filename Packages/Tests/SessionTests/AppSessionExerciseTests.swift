@@ -37,7 +37,8 @@ struct AppSessionExerciseTests {
     }
 
     /// A session open on a workout with a row of a created exercise and a push-up, its last
-    /// edit not yet landed, and another saved workout using the exercise.
+    /// edit held, as a ruler still moving holds it, so only the change's own save lands it, and
+    /// another saved workout using the exercise.
     private func sessionUsing(
         _ created: CreatedExercise,
     ) async throws -> (AppSession, other: Workout) {
@@ -57,6 +58,9 @@ struct AppSessionExerciseTests {
         var edited = open
         let pushUp = try #require(Exercise.builtIn(id: "push-up"))
         edited.exercises.append(WorkoutExercise(exercise: pushUp, weightUnit: .pounds))
+        // On a clock that never moves, so no beat saves it either.
+        session.beatClock = StepClock()
+        session.holdSaves(true)
         session.save(edited)
         return (session, other)
     }

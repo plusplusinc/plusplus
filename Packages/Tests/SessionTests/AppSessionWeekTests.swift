@@ -43,11 +43,25 @@ struct AppSessionWeekTests {
         let session = session()
         session.setWeekPlan(WeekPlan(trainingDays: [2]))
         session.setWeekPlan(WeekPlan(trainingDays: [2], order: [push.id]))
+        let before = session.weekPlan
+        // The save before the last still on its way, held until the test lets go: only the
+        // saves' order keeps it from landing over the last.
+        let (released, letGo) = AsyncStream.makeStream(of: Void.self)
+        let landed = session.weekPlanSave
+        let store = relaunch()
+        session.weekPlanSave = Task {
+            await landed?.value
+            for await _ in released {
+                break
+            }
+            try? await store.save(before)
+        }
         var changed = session.weekPlan
         changed.trainingDays.insert(4)
         changed.add(pull.id)
         changed.reorder([pull.id, push.id])
         session.setWeekPlan(changed)
+        letGo.yield()
         await session.weekPlanLanded()
         let stored = try await relaunch().weekPlan()
         #expect(stored.trainingDays == [2, 4])
@@ -137,8 +151,12 @@ struct AppSessionWeekTests {
     }
 
     /// Launched on a Wednesday onto Push, the latest edited, with no routine yet; a routine
-    /// then set with Pull up from Thursday; then the next day, after `touch`.
-    private func newDayAfterLaunch(touch: (AppSession) -> Void) async throws -> AppSession {
+    /// then set with Pull up from Thursday; then `later` (by default the next day), after
+    /// `touch`.
+    private func newDayAfterLaunch(
+        later: TimeInterval = 86400,
+        touch: (AppSession) -> Void,
+    ) async throws -> AppSession {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
         let wednesday = try #require(calendar.date(from: DateComponents(
@@ -160,7 +178,7 @@ struct AppSessionWeekTests {
             health: HealthSaving(client: .unavailable),
         )
         touch(session)
-        session.now = { wednesday.addingTimeInterval(86400) }
+        session.now = { wednesday.addingTimeInterval(later) }
         await session.newDay(weightUnit: .pounds, calendar: calendar)
         return session
     }
@@ -170,6 +188,13 @@ struct AppSessionWeekTests {
         let session = try await newDayAfterLaunch { _ in }
         #expect(session.current.id == pull.id)
         #expect(session.screen == .workout)
+    }
+
+    @Test("Back the same day, the workout launch opened, untouched, stays")
+    func sameDayKeeps() async throws {
+        // Wednesday at 9 p.m.: Pull is up from tomorrow, and a launch now would open it.
+        let session = try await newDayAfterLaunch(later: 12 * 3600) { _ in }
+        #expect(session.current.id == push.id)
     }
 
     @Test("Start on the workout a new day opened still brings up the Watch app")

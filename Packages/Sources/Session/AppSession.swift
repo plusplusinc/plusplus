@@ -262,9 +262,14 @@ public final class AppSession {
     /// started before a switch is dropped, since it may be missing the workout left.
     public func refreshRecent(weightUnit: WeightUnit) async {
         guard let store else { return }
+        await refreshRecent { try await store.workoutsByRecency(weightUnit: weightUnit) }
+    }
+
+    /// `refreshRecent(weightUnit:)` with the read `read` gives. Internal so a test can hold it.
+    func refreshRecent(reading read: () async throws -> [Workout]) async {
         let switchesBefore = switches
         do {
-            let read = try await store.workoutsByRecency(weightUnit: weightUnit)
+            let read = try await read()
             guard switches == switchesBefore else { return }
             saved = read
             keepSavedInWeekPlan()

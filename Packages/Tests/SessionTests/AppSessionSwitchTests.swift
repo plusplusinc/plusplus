@@ -1,0 +1,139 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import Session
+@testable import WorkoutStore
+
+/// A switch to another workout and a delete, against the saves and the list reads around them:
+/// which workout a relaunch opens, and what the Workouts list shows. A read or a landing is held
+/// where a test needs it to be overtaken, so no timing is involved. A relaunch is a second store
+/// over the same container.
+@Suite("Workout session switches")
+struct AppSessionSwitchTests {
+    private let container: ModelContainer
+    private let upper: Workout
+    private let lower: Workout
+
+    init() async throws {
+        container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
+        let bench = try WorkoutExercise(
+            exercise: #require(Exercise.builtIn(id: "barbell-bench-press")),
+            weightUnit: .pounds,
+        )
+        upper = Workout(name: "Upper", exercises: [bench])
+        lower = Workout(name: "Lower", exercises: [bench])
+        try await relaunch().save(upper, at: Date(timeIntervalSinceReferenceDate: 1))
+        try await relaunch().save(lower, at: Date(timeIntervalSinceReferenceDate: 2))
+    }
+
+    private func relaunch() -> Store {
+        Store(modelContainer: container)
+    }
+
+    /// A session open on Upper, the list read.
+    private func session() async -> AppSession {
+        let session = AppSession(workout: upper, store: relaunch(), namer: .muscleGroupsOnly)
+        await session.refreshRecent(weightUnit: .pounds)
+        return session
+    }
+
+    /// Something a test holds until it lets go: `waited()` returns once `letGo()` is called.
+    private struct Hold {
+        private let stream: AsyncStream<Void>
+        private let continuation: AsyncStream<Void>.Continuation
+
+        init() {
+            (stream, continuation) = AsyncStream.makeStream(of: Void.self)
+        }
+
+        func waited() async {
+            for await _ in stream {
+                break
+            }
+        }
+
+        func letGo() {
+            continuation.yield()
+        }
+    }
+
+    /// A read of the list, as the store gave it now, that returns only once the hold lets go.
+    /// Returns once the read has begun.
+    private func heldRead(in session: AppSession, hold: Hold) async throws -> Task<Void, Never> {
+        let read = try await relaunch().workoutsByRecency(weightUnit: .pounds)
+        let begun = Hold()
+        let reading = Task {
+            await session.refreshRecent {
+                begun.letGo()
+                await hold.waited()
+                return read
+            }
+        }
+        await begun.waited()
+        return reading
+    }
+
+    @Test("The workout left stays listed with its last edit, and a relaunch opens the one opened")
+    func switchKeepsBoth() async throws {
+        let session = await session()
+        var edited = upper
+        edited.name = "Upper two"
+        session.save(edited)
+        await session.open(lower.id, weightUnit: .pounds)
+        #expect(session.listed.map(\.name) == ["Lower", "Upper two"])
+        #expect(try await relaunch().launch(weightUnit: .pounds).workout?.id == lower.id)
+    }
+
+    @Test("An edit made while a switch lands the edit before it is saved too")
+    func editWhileSwitchLands() async throws {
+        let session = await session()
+        var first = upper
+        first.name = "Upper two"
+        session.save(first)
+        // The landing of the saves sent so far, held until the test lets go.
+        let hold = Hold()
+        let sending = session.saving
+        session.saving = Task {
+            await hold.waited()
+            await sending.value
+        }
+        let switching = Task { await session.open(lower.id, weightUnit: .pounds) }
+        // Under way, and still in its first landing, which the hold keeps it in.
+        #expect(await eventually { session.isSwitching })
+        var second = first
+        second.name = "Upper three"
+        session.save(second)
+        hold.letGo()
+        await switching.value
+        #expect(session.current.id == lower.id)
+        #expect(try await relaunch().openWorkout(upper.id, weightUnit: .pounds) == second)
+    }
+
+    @Test("A list read a switch overtook leaves the list as the switch left it")
+    func readOvertakenBySwitch() async throws {
+        let session = await session()
+        let hold = Hold()
+        // Read before the edit: it holds Upper by its old name.
+        let reading = try await heldRead(in: session, hold: hold)
+        var edited = upper
+        edited.name = "Upper two"
+        session.save(edited)
+        await session.open(lower.id, weightUnit: .pounds)
+        let shown = session.listed.map(\.name)
+        hold.letGo()
+        await reading.value
+        #expect(shown == ["Lower", "Upper two"])
+        #expect(session.listed.map(\.name) == shown)
+    }
+
+    @Test("A list read a delete overtook leaves the deleted workout off the list")
+    func readOvertakenByDelete() async throws {
+        let session = await session()
+        let hold = Hold()
+        let reading = try await heldRead(in: session, hold: hold)
+        await session.delete(lower.id)
+        hold.letGo()
+        await reading.value
+        #expect(session.listed.map(\.name) == ["Upper"])
+    }
+}
