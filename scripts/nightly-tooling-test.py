@@ -2247,6 +2247,52 @@ class PrePush(unittest.TestCase):
         self.assertIn("pre-push hook failed", result.stderr)
 
 
+class PushReminder(unittest.TestCase):
+    """.claude/hooks/pre-push, the day's hook: it reminds an agent to watch and never refuses."""
+
+    def setUp(self):
+        self.root = Path(os.path.realpath(tempfile.mkdtemp()))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        subprocess.run(["git", "init", "-q", "--bare", str(self.root / "origin.git")], check=True)
+        subprocess.run(["git", "init", "-q", "-b", "topic", str(self.root / "w")], check=True)
+        self.git("remote", "add", "origin", str(self.root / "origin.git"))
+        self.git("config", "core.hooksPath", str(SCRIPTS.parent / ".claude/hooks"))
+        self.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "base")
+
+    def git(self, *args, **env):
+        day = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "CLAUDE_CODE_REMOTE")}
+        return subprocess.run(["git", *args], cwd=self.root / "w", env={**day, **env}, check=True,
+                              capture_output=True, text=True)
+
+    def test_an_agents_branch_push_goes_and_names_the_watch_for_that_commit(self):
+        sha = self.git("rev-parse", "HEAD").stdout.strip()
+        said = self.git("push", "origin", "HEAD:refs/heads/fix", CLAUDECODE="1").stderr
+        self.assertIn(f"gh run list --commit {sha} ", said)
+        self.assertIn("gh pr checks fix --watch", said)
+        self.assertIn(sha, self.git("ls-remote", "origin", "refs/heads/fix").stdout)
+
+    def test_a_push_with_no_checks_to_watch_or_no_agent_says_nothing(self):
+        agent = {"CLAUDECODE": "1"}
+        for args, env in [(["topic"], {}), (["HEAD:refs/heads/x"], {**agent, "CLAUDE_CODE_REMOTE": "true"}),
+                          (["HEAD:refs/heads/pr-media"], agent), (["HEAD:refs/tags/v0"], agent),
+                          ([":topic"], agent)]:
+            with self.subTest(args):
+                self.assertNotIn("gh pr checks", self.git("push", "origin", *args, **env).stderr)
+
+    def test_tidy_turns_it_on_and_leaves_a_hooks_folder_someone_set(self):
+        root, run, tidy = scratch_clone(self)
+        main = root / "main"
+        set_to = lambda: subprocess.run(["git", "config", "core.hooksPath"], cwd=main, capture_output=True,
+                                        text=True).stdout.strip()
+        tidy("--dry-run")
+        self.assertEqual(set_to(), "")
+        tidy()
+        self.assertEqual(set_to(), str(main / ".claude/hooks"))
+        run("git", "config", "core.hooksPath", "/mine")
+        tidy()
+        self.assertEqual(set_to(), "/mine")
+
+
 class Malformed(unittest.TestCase):
     """Files the night reads but didn't write: none of them may crash it."""
 

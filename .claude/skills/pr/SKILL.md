@@ -50,13 +50,11 @@ git push -u origin <branch>
 gh pr create --title "<title>" --body-file - <<'BODY'   # or gh pr edit to update the body
 <body>
 BODY
-gh pr checks --watch --interval 60                     # "PR check" is the one that decides
-scripts/ci-times.py <branch>                           # the run's times against the budgets
+scripts/ci-times.py <branch>                           # once the checks end: their times against the budgets
 ```
 
-Right after a push, the watch can return at once with the previous commit's checks:
-trust its answer only once `gh run list --commit $(git rev-parse HEAD) --workflow pr-check.yml`
-lists a run for the pushed commit.
+The push prints the command that watches its checks; when it prints none, `gh pr checks <n>
+--watch --interval 60`. "PR check" is the one that decides.
 
 Merge a branch's PR from its own worktree with no number (`gh pr merge --squash --auto` takes
 the branch's): a number written before `gh pr create` prints it is a guess, and a wrong one
