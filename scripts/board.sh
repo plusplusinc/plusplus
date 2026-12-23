@@ -7,7 +7,7 @@
 #   scripts/board.sh readme                            # the board's README: the design per feature
 #   scripts/board.sh readme <feature>                  # one feature's section, "## Feature: <feature>"
 #   scripts/board.sh readme <<'README'                 # replace the README with stdin
-#   scripts/board.sh add <title> <<'CARD'              # a draft item in Definitely; prints its id
+#   scripts/board.sh add [--new] <title> <<'CARD'      # a draft item in Definitely; prints its id
 #   scripts/board.sh body <item-id> <<'CARD'           # replace a draft item's body
 #   scripts/board.sh title <item-id> <title>           # rename a draft item
 #   scripts/board.sh state <item-id> [--take] <<'STATE'  # replace or append its ## State section
@@ -18,7 +18,9 @@
 #
 # `add`, `body`, and `state` read from stdin, usually a quoted heredoc (quoted, so backticks stay
 # text), so no draft file exists to drift from the card or go missing. `add` with no body makes
-# an empty-bodied card; `body` and `state` refuse empty input rather than blank the card. `state`
+# an empty-bodied card, and refuses a title that shares most of its words with an open card's,
+# naming that card, until `--new` says it is a different thing (one more request). `body` and
+# `state` refuse empty input rather than blank the card. `state`
 # takes the section's content without its heading and replaces everything from `## State` to
 # the end of the body, State being the last section, or appends the section when there is none.
 # `body` refuses a body that is only a State section, which would drop the rest of the card.
@@ -334,8 +336,37 @@ case "$command" in
         printf '%s\n' "$section"
         ;;
     add)
+        new=false
+        if [ "${1:-}" = --new ]; then
+            new=true
+            shift
+        fi
         [ $# -eq 1 ] || usage
         body=$(stdin_body)
+        # A second card has been written for a thing the board already held, after a `find` whose
+        # words the first card happened not to use. So the write itself looks: an open card
+        # whose title shares four or more words of four letters or more with the new one, and
+        # at least three in five of the shorter title's, stops the add until --new says the
+        # two are different things.
+        if ! $new; then
+            like=$(pages false | jq -rs --arg title "$1" '
+                def words: ascii_downcase | [scan("[a-z0-9]{4,}")] | unique
+                    - ["from", "keep", "make", "more", "than", "that", "this", "when", "with", "your"];
+                ($title | words) as $new
+                | .[] | select(.status.name != "Done")
+                | ((.content.title // "") | words) as $old
+                | ($new - ($new - $old) | length) as $shared
+                | select($shared >= 4 and $shared * 5 >= ([$new, $old] | map(length) | min) * 3)
+                | '"$LINE") || exit
+            if [ -n "$like" ]; then
+                {
+                    echo "not added: an open card's title shares most of this one's words:"
+                    echo "$like"
+                    echo "If it is the same thing, add to that card (show, then body or state). If this is a different thing: scripts/board.sh add --new <title>"
+                } >&2
+                exit 1
+            fi
+        fi
         project=$(project_id) || exit
         response=$(gql -f query='
             mutation($project: ID!, $title: String!, $body: String) {

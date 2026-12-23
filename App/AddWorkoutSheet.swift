@@ -3,7 +3,7 @@ import SwiftUI
 import WorkoutStore
 
 /// The sheet Routine's "Add workout" opens, made as Add exercise's is (`ExercisePicker`): on a
-/// stack of its own, its inline title and Close drawn by the bar's search (`SearchField`,
+/// stack of its own, its inline title and Close drawn by the bar's search (`BarSearch`,
 /// `BarSearchField`), Close turning into the field as it opens and covering the title. Opening
 /// search, or tapping a filter's button, takes the sheet to full height through `onExpand`, in
 /// the tap's own transaction. A swipe down closes it at any time.
@@ -13,7 +13,7 @@ import WorkoutStore
 /// change one `.tapChange` move with its count told to VoiceOver; they start off at each
 /// opening. Typed words narrow it to the workouts whose names hold them.
 ///
-/// The rows are the saved workouts not in the order, most recently opened or edited first, each
+/// The rows are the saved workouts not in the order, in alphabetical order of their names, each
 /// drawn as a Workouts row is (`WorkoutRow`): name and length, then the muscles' bar, kind, and
 /// equipment, the bars scaled to the longest row shown, with a line under each. A tap adds the
 /// workout to the order's end and closes the sheet (`onAdd`). "Create workout" is the matches'
@@ -29,6 +29,8 @@ struct AddWorkoutSheet: View {
     /// The saved workouts not in the order, in the Workouts list's order.
     let workouts: [Workout]
     let namer: WorkoutNamer
+    /// Names and orders the workouts' equipment, and the Equipment filter's choices.
+    let equipment: EquipmentList
     let onAdd: (Workout.ID) -> Void
     let onCreate: () -> Void
     /// Deletes the workout; it is gone from `workouts` once stored.
@@ -36,8 +38,14 @@ struct AddWorkoutSheet: View {
     /// Runs as search opens or a filter's button is tapped, in the tap's own transaction.
     let onExpand: () -> Void
 
-    @State private var filter = WorkoutFilter()
+    @State private var chosenFilter = WorkoutFilter()
     @State private var choosing: WorkoutsSheet?
+
+    /// The filter as chosen, less a piece of equipment deleted since (`WorkoutsScreen.filter`).
+    private var filter: WorkoutFilter {
+        chosenFilter.pruned(to: equipment)
+    }
+
     @State private var query = ""
     /// The workout Delete last asked about, kept as the alert goes, so its title keeps the name.
     @State private var deleting: Workout?
@@ -52,14 +60,18 @@ struct AddWorkoutSheet: View {
             list
                 .scrollEdgeEffectStyle(.soft, for: .top)
                 .safeAreaBar(edge: .top) {
-                    WorkoutsFilterBar(filter: announcedFilter) { open($0) }
+                    WorkoutsFilterBar(filter: announcedFilter, equipment: equipment) { open($0) }
                 }
                 .sheet(item: $choosing) { sheet in
-                    WorkoutsFilterSheet(sheet: sheet, filter: announcedFilter) {
+                    WorkoutsFilterSheet(
+                        sheet: sheet,
+                        filter: announcedFilter,
+                        equipment: equipment,
+                    ) {
                         choosing = nil
                     }
                 }
-                .modifier(SearchField(
+                .modifier(BarSearch(
                     text: $query,
                     title: "Add workout",
                     leading: GlassCloseButton("Close") { dismiss() },
@@ -99,7 +111,9 @@ struct AddWorkoutSheet: View {
             workouts.compactMap { workout in workout.summary.map { (workout.id, $0) } },
             uniquingKeysWith: { first, _ in first },
         )
-        let items = Self.items(searched, filter: filter) { summaries[$0.id] }
+        let items = Self.items(searched, filter: filter, equipment: equipment) {
+            summaries[$0.id]
+        }
         let fullBar = WorkoutSummary.fullBarMinutes(among: items.compactMap {
             $0.workout.flatMap { summaries[$0.id] }
         })
@@ -112,7 +126,10 @@ struct AddWorkoutSheet: View {
                     case .create:
                         createRow
                     case let .needs(piece):
-                        NeedsHeader(needed: piece.needed, addTitle: piece.name) {
+                        NeedsHeader(
+                            needed: equipment.needed(piece) ?? "",
+                            addTitle: equipment.name(of: piece) ?? "",
+                        ) {
                             announcedFilter.wrappedValue.equipment.insert(.piece(piece))
                         }
                         .padding(.horizontal, Spacing.md)
@@ -135,9 +152,11 @@ struct AddWorkoutSheet: View {
     static func items(
         _ workouts: [Workout],
         filter: WorkoutFilter,
+        equipment: EquipmentList,
         summary: (Workout) -> WorkoutSummary?,
     ) -> [WorkoutsItem] {
-        let items = WorkoutsItem.items(filter.filtered(workouts, summary: summary), filter: filter)
+        let filtered = filter.filtered(workouts, equipment: equipment, summary: summary)
+        let items = WorkoutsItem.items(filtered, filter: filter)
         return filter.isOn ? items : items + [.create]
     }
 
@@ -159,7 +178,7 @@ struct AddWorkoutSheet: View {
     /// one move, and telling VoiceOver how many workouts show.
     private var announcedFilter: Binding<WorkoutFilter> {
         Binding { filter } set: { changed in
-            withAnimation(.filterChange(reduceMotion: reduceMotion)) { filter = changed }
+            withAnimation(.filterChange(reduceMotion: reduceMotion)) { chosenFilter = changed }
             let count = searched.count { changed.passes($0.summary) }
             AccessibilityNotification.Announcement(WorkoutFilter.countText(count)).post()
         }
@@ -183,7 +202,9 @@ struct AddWorkoutSheet: View {
         } label: {
             WorkoutRow(
                 name,
-                shape: summary.map { WorkoutRow.Shape($0, fill: $0.fill(of: fullBar)) },
+                shape: summary.map {
+                    WorkoutRow.Shape($0, fill: $0.fill(of: fullBar), equipment: equipment)
+                },
             )
             .padding(.horizontal, Spacing.md)
             .contentShape(.rect)
@@ -191,7 +212,7 @@ struct AddWorkoutSheet: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
-        .accessibilityValue(summary?.spoken ?? "")
+        .accessibilityValue(summary?.spoken(equipment) ?? "")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("week.addable")
         .workoutRowHold {
@@ -205,6 +226,7 @@ struct AddWorkoutSheet: View {
     AddWorkoutSheet(
         workouts: [Workout(name: "Upper body"), Workout(name: "Legs and core")],
         namer: .muscleGroupsOnly,
+        equipment: .builtIn,
         onAdd: { _ in },
         onCreate: { },
         onDelete: { _ in },

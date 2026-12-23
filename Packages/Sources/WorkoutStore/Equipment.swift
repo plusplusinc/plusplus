@@ -1,30 +1,122 @@
-/// A piece of kit an exercise uses. An exercise with none is bodyweight.
-///
-/// Cases are declared in display order, which is the order an exercise's equipment is listed
-/// in. Raw values are what a created exercise stores, written out so renaming a case never
-/// changes stored data.
-public enum Equipment: String, NamedCase {
-    case dumbbells
-    case kettlebell
-    case barbell
-    case medicineBall = "medicine-ball"
-    case bench
-    case band
-    case pullUpBar = "pull-up-bar"
-    case rings
-    case balanceBoard = "balance-board"
+import Foundation
 
-    public var name: String {
-        switch self {
-        case .dumbbells: "Dumbbells"
-        case .kettlebell: "Kettlebell"
-        case .barbell: "Barbell"
-        case .medicineBall: "Medicine ball"
-        case .bench: "Bench"
-        case .band: "Band"
-        case .pullUpBar: "Pull-up bar"
-        case .rings: "Rings"
-        case .balanceBoard: "Balance board"
+/// A piece of kit an exercise uses: one of the nine that ship, or one someone created. An
+/// exercise with none is bodyweight.
+///
+/// Identity only: a piece's name and its place in the order are its list's (`EquipmentList`),
+/// so renaming one changes a single entry there, and every exercise, filter, and form holding
+/// the piece still matches it. The raw value is what an exercise stores: a built-in's is written
+/// out, so renaming a constant never changes stored data; a created one's is "equipment:" and a
+/// UUID (`newID()`), which can't collide with a built-in's letters and hyphens and has no comma,
+/// the stored separator.
+public struct Equipment: Hashable, Sendable, RawRepresentable {
+    public let rawValue: String
+
+    public init(rawValue: String) {
+        self.rawValue = rawValue
+    }
+
+    public static let dumbbells = Self(rawValue: "dumbbells")
+    public static let kettlebell = Self(rawValue: "kettlebell")
+    public static let barbell = Self(rawValue: "barbell")
+    public static let medicineBall = Self(rawValue: "medicine-ball")
+    public static let bench = Self(rawValue: "bench")
+    public static let band = Self(rawValue: "band")
+    public static let pullUpBar = Self(rawValue: "pull-up-bar")
+    public static let rings = Self(rawValue: "rings")
+    public static let balanceBoard = Self(rawValue: "balance-board")
+
+    /// The pieces that ship, in the order an exercise's equipment is stored in (`Set.stored`);
+    /// lists show them by name (`EquipmentList`).
+    public static let builtIn = shipped.map(\.piece)
+
+    static let createdPrefix = "equipment:"
+
+    /// A new piece of someone's own, made once, never from its name.
+    public static func newID() -> Self {
+        Self(rawValue: createdPrefix + UUID().uuidString.lowercased())
+    }
+
+    /// Whether someone created it, rather than it shipping.
+    public var isCreated: Bool {
+        rawValue.hasPrefix(Self.createdPrefix)
+    }
+
+    /// What the built-ins ship with: the name, the piece as "Also needs …" reads it, in the
+    /// order an exercise stores them.
+    static let shipped: [Shipped] = [
+        Shipped(.dumbbells, "Dumbbells", "dumbbells"),
+        Shipped(.kettlebell, "Kettlebell", "a kettlebell"),
+        Shipped(.barbell, "Barbell", "a barbell"),
+        Shipped(.medicineBall, "Medicine ball", "a medicine ball"),
+        Shipped(.bench, "Bench", "a bench"),
+        Shipped(.band, "Band", "a band"),
+        Shipped(.pullUpBar, "Pull-up bar", "a pull-up bar"),
+        Shipped(.rings, "Rings", "rings"),
+        Shipped(.balanceBoard, "Balance board", "a balance board"),
+    ]
+
+    struct Shipped {
+        let piece: Equipment
+        let name: String
+        let needed: String
+
+        init(_ piece: Equipment, _ name: String, _ needed: String) {
+            self.piece = piece
+            self.name = name
+            self.needed = needed
         }
+    }
+}
+
+/// A piece of equipment someone created, as they named it, and what it has. Built-ins have no
+/// such record: their names ship (`Equipment.shipped`).
+public struct CreatedEquipment: Identifiable, Equatable, Sendable {
+    public let id: Equipment
+    public var name: String
+    public var createdAt: Date
+    /// What the piece has, nil for nothing: with `.weight`, an exercise using it holds a weight
+    /// (`Equipment.loadPiece(of:in:)`).
+    public var property: EquipmentProperty?
+
+    public init(
+        id: Equipment = .newID(),
+        name: String,
+        createdAt: Date = .now,
+        property: EquipmentProperty? = nil,
+    ) {
+        self.id = id
+        self.name = name
+        self.createdAt = createdAt
+        self.property = property
+    }
+
+    /// Whether an exercise using it gets a weight to plan and log.
+    public var hasWeight: Bool {
+        property == .weight
+    }
+}
+
+/// What a piece someone created has. Stored as its raw value, so one a newer build writes reads
+/// here as none.
+public enum EquipmentProperty: String, Sendable {
+    /// It holds a weight, as a sandbag or a weight vest does.
+    case weight
+}
+
+extension Set<Equipment> {
+    /// Raw values joined by commas: the built-ins in shipped order, then created ones by raw
+    /// value, so an exercise using only built-ins stores what it always has. A string, not an
+    /// array, which SwiftData would store, and CloudKit sync, as opaque bytes.
+    var stored: String {
+        let builtIn = Equipment.builtIn.filter(contains)
+        let others = subtracting(builtIn).map(\.rawValue).sorted()
+        return (builtIn.map(\.rawValue) + others).joined(separator: ",")
+    }
+
+    /// Every piece `stored` names, known to this build or not: a list leaves out the ones it
+    /// doesn't have (`ExerciseList`), and a save writes them back as they were.
+    init(stored: String) {
+        self.init(stored.split(separator: ",").map { Equipment(rawValue: String($0)) })
     }
 }

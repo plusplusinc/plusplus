@@ -1,24 +1,33 @@
-/// What kind of exercise one is, as Add exercise's Kind filter offers it. The one balance
-/// exercise reads Strength; a created exercise, which has no kind to set yet, reads Strength too.
-public enum ExerciseKind: CaseIterable, Sendable {
+/// What kind of exercise one is, as Add exercise's Kind filter offers it and Customize sets it.
+/// The one balance exercise reads Strength. Raw values are stored.
+public enum ExerciseKind: String, CaseIterable, Sendable {
     case strength
-    case stretch
+    /// Stored as "stretch", its name when V23 first wrote it: a store written before the
+    /// rename already holds that string, and a new raw value would read it as Strength.
+    case mobility = "stretch"
     case conditioning
 
     public var name: String {
         switch self {
         case .strength: "Strength"
-        case .stretch: "Stretch"
+        case .mobility: "Mobility"
         case .conditioning: "Conditioning"
         }
     }
 
-    /// The kind as a workout's row reads it: "Stretching" where the menu reads "Stretch".
-    public var workoutWord: String {
+    /// Every kind in alphabetical order of its name, as a menu shows them.
+    public static let alphabetical = allCases.alphabetical(by: \.name)
+}
+
+extension ExerciseKind {
+    /// The tag a kind set in Customize gives an exercise, which everything reading its kind
+    /// reads (rest, naming, the Kind filter, Apple Health's type). Strength is plain strength:
+    /// a built-in's balance tag stays only while its kind is unchanged.
+    var tag: ExerciseTags.Kind {
         switch self {
-        case .strength: "Strength"
-        case .stretch: "Stretching"
-        case .conditioning: "Conditioning"
+        case .strength: .strength
+        case .mobility: .stretch
+        case .conditioning: .conditioning
         }
     }
 }
@@ -27,7 +36,7 @@ extension Exercise {
     public var kind: ExerciseKind {
         switch tags.kind {
         case .strength, .balance: .strength
-        case .stretch: .stretch
+        case .stretch: .mobility
         case .conditioning: .conditioning
         }
     }
@@ -41,33 +50,27 @@ extension Exercise {
 extension [Exercise] {
     /// The kind most of these are, each counted once per place in the list, the rule a
     /// workout's row and the type Apple Health gets for it both read. A tie goes Strength,
-    /// Conditioning, Stretching; none is Strength.
+    /// Conditioning, Mobility; none is Strength.
     public var kind: ExerciseKind {
         var kinds: [ExerciseKind: Int] = [:]
         for exercise in self {
             kinds[exercise.kind, default: 0] += 1
         }
-        let order: [ExerciseKind] = [.strength, .conditioning, .stretch]
+        let order: [ExerciseKind] = [.strength, .conditioning, .mobility]
         return order.enumerated()
             .max { (kinds[$0.element] ?? 0, -$0.offset) < (kinds[$1.element] ?? 0, -$1.offset) }?
             .element ?? .strength
     }
 }
 
-/// One of the Equipment filter's choices: no equipment at all, or a piece. Declared in the
-/// filter's display order, No equipment first.
+/// One of the Equipment filter's choices: no equipment at all, or a piece. The list's order
+/// is its `EquipmentList.choices`, No equipment first.
 public enum EquipmentChoice: Hashable, Sendable {
     case none
     case piece(Equipment)
 
-    public static let allCases: [Self] = [.none] + Equipment.allCases.map(Self.piece)
-
-    public var name: String {
-        switch self {
-        case .none: "No equipment"
-        case let .piece(piece): piece.name
-        }
-    }
+    /// No equipment and the built-ins, as an offer to a filter names them (`FilterChoice`).
+    static let builtIn = EquipmentList.builtIn.choices
 }
 
 extension ExerciseTags.Muscle {
@@ -118,10 +121,10 @@ public struct ExerciseFilter: Hashable, Sendable {
         self.kind = self.kind == kind ? nil : kind
     }
 
-    /// The Muscle button's words while a group is chosen, in body order: "Chest, Back" for two,
-    /// "3 muscles" past two; nil while off.
+    /// The Muscle button's words while a group is chosen, in alphabetical order: "Back, Chest"
+    /// for two, "3 muscles" past two; nil while off.
     public var muscleLabel: String? {
-        Self.label(MuscleGroup.allCases.filter(muscleGroups.contains).map(\.name)) {
+        Self.label(MuscleGroup.alphabetical.filter(muscleGroups.contains).map(\.name)) {
             "\($0.count) muscles"
         }
     }
@@ -132,11 +135,25 @@ public struct ExerciseFilter: Hashable, Sendable {
     }
 
     /// The Equipment button's words while a choice is on, in display order: "Dumbbells, Bench"
-    /// for two, "Dumbbells +2" past two; nil while off.
-    public var equipmentLabel: String? {
-        Self.label(EquipmentChoice.allCases.filter(equipment.contains).map(\.name)) {
+    /// for two, "Dumbbells +2" past two; nil while off. Named and ordered by `list`.
+    public func equipmentLabel(_ list: EquipmentList) -> String? {
+        Self.label(list.choices.filter(equipment.contains).map(list.name(of:))) {
             "\($0[0]) +\($0.count - 1)"
         }
+    }
+
+    /// The filter without the pieces `list` no longer has, as after one is deleted: a chosen
+    /// piece no chip shows could never be turned off.
+    public func pruned(to list: EquipmentList) -> Self {
+        var pruned = self
+        pruned.equipment = equipment.filter { choice in
+            if case let .piece(piece) = choice {
+                list.contains(piece)
+            } else {
+                true
+            }
+        }
+        return pruned
     }
 
     private static func label(_ names: [String], past two: ([String]) -> String) -> String? {
@@ -194,12 +211,19 @@ extension ExerciseFilter {
         })
     }
 
-    /// What Create carries, as its row's detail line reads it: the chosen groups in body order,
-    /// then the pieces it carries in display order ("Chest, Dumbbells"), or "Bodyweight" where
-    /// No equipment is the only one chosen. Kind is never carried, so nil when only Kind is on.
-    public var carriedLine: String? {
-        let groups = MuscleGroup.allCases.filter(muscleGroups.contains).map(\.name)
-        let pieces = Equipment.allCases.filter(carriedEquipment.contains).map(\.name)
+    /// The kind Create gives the exercise it makes: the chosen one, so it stays in the list it
+    /// was made from; Strength with none.
+    public var carriedKind: ExerciseKind {
+        kind ?? .strength
+    }
+
+    /// What Create carries, as its row's detail line reads it: the chosen groups in alphabetical
+    /// order, then the pieces it carries in display order ("Chest, Dumbbells"), or "Bodyweight"
+    /// where No equipment is the only one chosen. The kind isn't read, so nil when only Kind is
+    /// on.
+    public func carriedLine(_ list: EquipmentList) -> String? {
+        let groups = MuscleGroup.alphabetical.filter(muscleGroups.contains).map(\.name)
+        let pieces = list.names(of: carriedEquipment)
         let kit = pieces.isEmpty && equipment.contains(.none) ? ["Bodyweight"] : pieces
         let names = groups + kit
         return names.isEmpty ? nil : names.joined(separator: ", ")
@@ -230,11 +254,12 @@ public struct NeedsSection<Item>: Identifiable {
     /// Among `candidates`, the items that pass every filter but equipment and fail it, each
     /// that uses a piece of `chosen` and misses exactly one goes in that piece's section, in
     /// `candidates`' order. Sections run by how many items each holds, most first, a tie in
-    /// display order. With no piece chosen (No equipment alone) there are none: nothing is
-    /// chosen to be one short of.
+    /// `list`'s order. With no piece chosen (No equipment alone) there are none: nothing is
+    /// chosen to be one short of. A piece `list` doesn't have heads no section.
     static func sections(
         of candidates: some Sequence<Item>,
         chosen: Set<Equipment>,
+        in list: EquipmentList,
         uses: (Item) -> Set<Equipment>,
     ) -> [Self] {
         var short: [Equipment: [Item]] = [:]
@@ -245,7 +270,7 @@ public struct NeedsSection<Item>: Identifiable {
                 short[piece, default: []].append(item)
             }
         }
-        let sections = Equipment.allCases.compactMap { piece in
+        let sections = list.all.compactMap { piece in
             short[piece].map { Self(piece: piece, items: $0) }
         }
         // A stable sort, so a tie keeps display order.
@@ -279,6 +304,7 @@ extension ExerciseList {
             alsoNeeds: NeedsSection.sections(
                 of: ordered.lazy.filter { !filter.passesEquipment($0) },
                 chosen: filter.carriedEquipment,
+                in: equipment,
                 uses: \.equipment,
             ),
         )
@@ -295,22 +321,5 @@ extension ExerciseList {
             number += 1
         }
         return "\(base) \(number)"
-    }
-}
-
-extension Equipment {
-    /// The piece as "Also needs …" reads it: "a bench", "dumbbells".
-    public var needed: String {
-        switch self {
-        case .dumbbells: "dumbbells"
-        case .kettlebell: "a kettlebell"
-        case .barbell: "a barbell"
-        case .medicineBall: "a medicine ball"
-        case .bench: "a bench"
-        case .band: "a band"
-        case .pullUpBar: "a pull-up bar"
-        case .rings: "rings"
-        case .balanceBoard: "a balance board"
-        }
     }
 }

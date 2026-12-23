@@ -55,9 +55,9 @@ struct WeekQueueTests {
         #expect(Array(coming(finishes, on: 26).prefix(3)) == [
             Entry(26, Week.pull), Entry(27, Week.legs), Entry(28, Week.push),
         ])
-        // Today is a day off, and the one up is still up: it is today's.
+        // Today is a day off: the missed one waits for the next day you train.
         #expect(Array(coming(finishes, on: 25).prefix(2)) == [
-            Entry(25, Week.pull), Entry(26, Week.legs),
+            Entry(26, Week.pull), Entry(27, Week.legs),
         ])
     }
 
@@ -134,10 +134,10 @@ struct WeekQueueTests {
         }
     }
 
-    @Test("The schedule starts today or later, a missed one up being today's")
+    @Test("The schedule starts on the next day you train, today if you train today")
     func scheduleFromToday() {
         let missed = schedule(Week.plan, [Week.done(Week.push, 23)], on: 25, count: 60)
-        #expect(missed.first == Entry(25, Week.pull))
+        #expect(missed.first == Entry(26, Week.pull))
         let off = schedule(Week.plan, [Week.done(Week.pull, 24)], on: 25, count: 60)
         #expect(off.first?.day == 26)
         #expect(missed.allSatisfy { $0.day >= 25 } && off.allSatisfy { $0.day >= 25 })

@@ -30,7 +30,7 @@ extension WorkoutDrawerUITests {
     /// workout stays gone after a relaunch `StoreDeleteTests`'.
     func workoutsDeleteWorkouts(in app: XCUIApplication, title: XCUIElement) {
         let delete = app.buttons["Delete"]
-        let listed = ["Chest day", "Back"]
+        let listed = ["Back", "Chest day"]
         XCTContext.runActivity(named: "A row's hold menu asks first, and Cancel keeps it") { _ in
             let row = app.listedWorkout(named: "Back")
             XCTAssertTrue(row.settles(), "The row kept moving")

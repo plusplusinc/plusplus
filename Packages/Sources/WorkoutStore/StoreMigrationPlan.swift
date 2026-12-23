@@ -28,6 +28,9 @@ enum StoreMigrationPlan: SchemaMigrationPlan {
             StoreSchemaV20.self,
             StoreSchemaV21.self,
             StoreSchemaV22.self,
+            StoreSchemaV23.self,
+            StoreSchemaV24.self,
+            StoreSchemaV25.self,
         ]
     }
 
@@ -64,9 +67,12 @@ enum StoreMigrationPlan: SchemaMigrationPlan {
             .lightweight(fromVersion: StoreSchemaV19.self, toVersion: StoreSchemaV20.self),
             .lightweight(fromVersion: StoreSchemaV20.self, toVersion: StoreSchemaV21.self),
             .lightweight(fromVersion: StoreSchemaV21.self, toVersion: StoreSchemaV22.self),
+            .lightweight(fromVersion: StoreSchemaV22.self, toVersion: StoreSchemaV23.self),
+            .lightweight(fromVersion: StoreSchemaV23.self, toVersion: StoreSchemaV24.self),
+            .lightweight(fromVersion: StoreSchemaV24.self, toVersion: StoreSchemaV25.self),
         ]
     }
 
     /// The current shape, the plan's last.
-    static let current = StoreSchemaV22.self
+    static let current = StoreSchemaV25.self
 }

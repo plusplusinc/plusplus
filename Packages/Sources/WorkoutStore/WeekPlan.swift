@@ -99,9 +99,10 @@ public struct WeekPlan: Equatable, Sendable {
     /// finished (`reorder(_:finishes:now:)`); in
     /// Shuffle, its next pick. Every finish of a workout in the order counts, whenever it was.
     /// It is up from the first day you train after the day the latest finished, and stays up
-    /// every day after, a day you train or not, until a workout in the order is finished. With
-    /// none finished, it is up today if you train today, else from the next day you train, so
-    /// a plan never done is never behind. With no days chosen nothing is ever up.
+    /// every day you train after, until a workout in the order is finished; with none finished,
+    /// from the first day you train, today or later, so a plan never done is never behind. On a
+    /// day you don't train nothing is up: a missed one comes up again the next day you train,
+    /// and `upFrom` is that day. With no days chosen nothing is ever up.
     public func upNext(finishes: [WorkoutFinish], now: Date, calendar: Calendar) -> UpNext? {
         let counted = counted(finishes)
         return upNext(
@@ -122,11 +123,14 @@ public struct WeekPlan: Equatable, Sendable {
     ) -> UpNext? {
         guard let next else { return nil }
         let today = calendar.startOfDay(for: now)
-        let upFrom = counted.last.map {
+        let due = counted.last.map {
             firstTrainingDay(after: calendar.startOfDay(for: $0.endedAt), calendar: calendar)
-        } ?? (isTrainingDay(today, calendar: calendar)
-            ? today
-            : firstTrainingDay(after: today, calendar: calendar))
+        } ?? today
+        let upFrom: Date? = if let due, due > today || isTrainingDay(today, calendar: calendar) {
+            due
+        } else {
+            firstTrainingDay(after: today, calendar: calendar)
+        }
         return UpNext(workoutID: next, upFrom: upFrom, isUp: upFrom.map { $0 <= today } ?? false)
     }
 
@@ -137,8 +141,9 @@ public struct WeekPlan: Equatable, Sendable {
     /// a day reads the same however many are asked for.
     ///
     /// The first is the one up (`upNext(finishes:now:calendar:)`), on the day it is up from,
-    /// or today once that day has come: a missed one that slid is up today, a day you train or
-    /// not, as its row reads "Today". Each day you train after it takes the next
+    /// or today once that day has come: a missed one that slid is up today, as its row reads
+    /// "Today", and on a day you don't train reads the next you do. Each day you train after it
+    /// takes the next
     /// (`coming(after:count:)`), as if each were done on its day.
     public func queue(
         finishes: [WorkoutFinish],

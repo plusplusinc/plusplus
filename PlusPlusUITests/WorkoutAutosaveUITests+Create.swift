@@ -3,8 +3,9 @@ import XCTest
 extension WorkoutAutosaveUITests {
     /// The created exercise's row, as the workout reads it.
     static let ringRow = "Ring row with rotation, 3 sets of 10 reps"
-    /// Its Equipment row on Customize, Rings carried from the filter and Bench checked there.
-    static let ringEquipment = "Equipment, Bench, rings"
+    /// Its Equipment row on Customize, Rings carried from the filter, Bench checked there, and
+    /// Blocks created there, keeping its capital.
+    static let ringEquipment = "Equipment, Bench, Blocks, rings"
 
     /// A search with no exact name offers Create as the list's last row, and one with no match
     /// narrows the list down to it; with Back and Rings chosen in the filters' sheets, the row
@@ -62,7 +63,7 @@ extension WorkoutAutosaveUITests {
                 // Carried from the filters, with no tap here.
                 XCTAssertTrue(app.buttons["Muscle groups, Back"].exists, "Back wasn't carried")
                 // In view in the half sheet, and holds no weight, so the row reads no load.
-                check("Bench", in: app, from: "Equipment, Rings")
+                check("Bench", andCreate: "Blocks", in: app, from: "Equipment, Rings")
                 XCTAssertTrue(app.buttons[Self.ringEquipment].exists)
                 XCTAssertTrue(app.buttons["Measure, Reps"].exists, "Measure reads no value")
                 XCTAssertEqual(app.switches["Per side"].value as? String, "0")
@@ -138,7 +139,7 @@ extension WorkoutAutosaveUITests {
         XCTAssertTrue(add.settles(), "The bench's button kept moving")
         add.tap()
         let equipment = app.buttons["Equipment"]
-        XCTAssertEqual(equipment.value(becoming: "Dumbbells, Bench"), "Dumbbells, Bench")
+        XCTAssertEqual(equipment.value(becoming: "Bench, Dumbbells"), "Bench, Dumbbells")
         XCTAssertTrue(add.disappears(), "The bench's section stayed with Bench chosen")
         let clear = app.buttons["Clear filters"]
         XCTAssertTrue(clear.settles(), "Clear kept moving")
@@ -146,9 +147,21 @@ extension WorkoutAutosaveUITests {
         XCTAssertTrue(clear.disappears(), "Clear left a filter on")
     }
 
-    /// Opens the row labeled `row`, checks `item` there, and comes back to the form.
+    /// Opens the row labeled `row`, checks `item` there, then creates a piece of equipment named
+    /// `created`: typed in the bar's search, lowercase, Create reads it capitalized and pushes
+    /// New equipment with it filled in and the keyboard down, and ✓ makes the piece, back on
+    /// the list, checked. Then comes back to the form. It runs the push from the open search,
+    /// where XCTest once lost track of UIKit's animations
+    /// (`LaunchOptions.turnsOffUIKitAnimations`). The list's rules and the session's writes are the
+    /// package's
+    /// (`EquipmentListTests`, `AppSessionAddExerciseTests`).
     @MainActor
-    private func check(_ item: String, in app: XCUIApplication, from row: String) {
+    private func check(
+        _ item: String,
+        andCreate created: String,
+        in app: XCUIApplication,
+        from row: String,
+    ) {
         app.buttons[row].tap()
         let button = app.buttons[item]
         XCTAssertTrue(button.appears(), "\(row) opened no list")
@@ -157,6 +170,57 @@ extension WorkoutAutosaveUITests {
             reading(button.isSelected, becoming: true, within: 2),
             "\(item) does not read as selected",
         )
+        // Search takes the half sheet to full height, and closing it, by its button here and by
+        // ✓ below, leaves the sheet there, as Add exercise's does.
+        let back = app.buttons["BackButton"]
+        let halfTop = back.frame.minY
+        app.searchButton.tap()
+        XCTAssertEqual(app.searchButton.label(becoming: "Close search"), "Close search")
+        let fullTop = reading(back.frame.minY, until: { $0 < halfTop }, within: 2)
+        XCTAssertLessThan(fullTop, halfTop, "Search left the sheet at half height")
+        // Open, the button's frame spans the field; its × is the 44 pt at the trailing end.
+        app.searchButton.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+            .withOffset(CGVector(dx: -22, dy: 0)).tap()
+        XCTAssertEqual(app.searchButton.label(becoming: "Search"), "Search")
+        XCTAssertTrue(app.keyboards.firstMatch.disappears(), "Closing search left the keyboard up")
+        XCTAssertTrue(back.settles(), "The sheet kept moving after search closed")
+        XCTAssertEqual(back.frame.minY, fullTop, "Closing search moved the sheet")
+        // A name no piece has narrows the list to Create, which reads it.
+        app.search(for: created.lowercased())
+        let create = app.buttons["checklist.create"]
+        let offer = "Create \u{201C}\(created)\u{201D}"
+        XCTAssertEqual(create.label(becoming: offer), offer, "Search offers no Create")
+        // A drag up the list drops the keyboard, the search staying open on what's typed. Tapped
+        // with the keyboard up, Create's push lands inside the keyboard's own going down, which
+        // UIKit animates even with UIKit's animations off; now and then it reported three of
+        // those animations started and never stopped, and XCTest then waited out 60 s at every
+        // step. The app itself was idle, with nothing drawing.
+        let start = create.center
+        start.press(
+            forDuration: 0.05,
+            thenDragTo: start.withOffset(CGVector(dx: 0, dy: -100)),
+            withVelocity: .slow,
+            thenHoldForDuration: 0,
+        )
+        XCTAssertTrue(app.keyboards.firstMatch.disappears(), "A drag left the keyboard up")
+        XCTAssertEqual(app.searchField.value as? String, created.lowercased())
+        create.tap()
+        // New equipment, the name brought from search, with the keyboard down for ✓.
+        let name = app.textFields["equipment.name"]
+        XCTAssertTrue(name.appears(), "Create pushed no New equipment")
+        XCTAssertEqual(name.value as? String, created)
+        XCTAssertTrue(app.keyboards.firstMatch.disappears(), "New equipment kept the keyboard up")
+        app.buttons["equipment.save"].tap()
+        // ✓ made it and went back to the list, the piece checked there; the form's Equipment
+        // row reads it back (`ringEquipment`).
+        let piece = app.buttons[created]
+        XCTAssertTrue(piece.appears(), "✓ left New equipment up")
+        XCTAssertTrue(
+            reading(piece.isSelected, becoming: true, within: 2),
+            "\(created) is not checked",
+        )
+        XCTAssertTrue(back.settles(), "The sheet kept moving after ✓")
+        XCTAssertEqual(back.frame.minY, fullTop, "✓ moved the sheet")
         app.tapBack()
         XCTAssertTrue(button.disappears(), "Back left the list up")
     }

@@ -179,9 +179,10 @@ struct RulerValueTests {
 
     @Test("Open, a time shows a zero unit too, and a minute its seconds")
     func dialedTimeZeros() {
-        #expect(WorkoutExercise.dialedTime(0, locale: Self.english) == "0m\u{00A0}0s")
-        #expect(WorkoutExercise.dialedTime(60, locale: Self.english) == "1m\u{00A0}0s")
-        #expect(WorkoutExercise.dialedTime(5995, locale: Self.english) == "99m\u{00A0}55s")
+        let texts = [0, 60, 5995].map {
+            WorkoutExercise.restParts($0, dialed: true, locale: Self.english).text
+        }
+        #expect(texts == ["0m\u{00A0}0s", "1m\u{00A0}0s", "99m\u{00A0}55s"])
     }
 
     @Test("A rest in a sentence reads condensed, and no rest at none; spoken, in words")

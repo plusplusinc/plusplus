@@ -327,7 +327,7 @@ struct SmallCapsuleLabel: View {
         FlowLayout(spacing: Spacing.sm) {
             ClearFiltersLabel()
             FilterLabel("Chest, Back", isOn: true)
-            FilterLabel("Stretch", isOn: true)
+            FilterLabel("Mobility", isOn: true)
             FilterLabel("Dumbbells, Bench", isOn: true)
         }
     }

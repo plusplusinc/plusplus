@@ -120,7 +120,7 @@ struct WorkoutFilterTests {
     }
 
     private static func filtered(_ filter: WorkoutFilter) throws -> FilteredWorkouts {
-        try filter.filtered(workouts(), summary: \.summary)
+        try filter.filtered(workouts(), equipment: .builtIn, summary: \.summary)
     }
 
     @Test("A workout one piece short goes under that piece, never also in the matches")
@@ -137,7 +137,7 @@ struct WorkoutFilterTests {
         #expect(!named.contains("Kettlebell"))
         let both = try Self.filtered(WorkoutFilter(equipment: [.piece(.dumbbells), .piece(.bench)]))
         #expect(both.matches.map(\.name) == ["Bench", "Rows"])
-        #expect(both.alsoNeeds.map(\.piece) == [.kettlebell, .barbell])
+        #expect(both.alsoNeeds.map(\.piece) == [.barbell, .kettlebell])
     }
 
     @Test("A workout that fails Muscle or Length is in no section")
@@ -159,7 +159,7 @@ struct WorkoutFilterTests {
             switch item {
             case let .workout(workout): workout.name
             case .create: "+"
-            case let .needs(piece): "needs \(piece)"
+            case let .needs(piece): "needs \(piece.rawValue)"
             }
         }
     }
@@ -190,7 +190,7 @@ struct WorkoutFilterTests {
     @Test("Labels and the count read the choice")
     func labels() {
         #expect(WorkoutFilter(muscleGroups: [.legs]).muscleLabel == "Legs")
-        #expect(WorkoutFilter(muscleGroups: [.back, .chest]).muscleLabel == "Chest, Back")
+        #expect(WorkoutFilter(muscleGroups: [.chest, .back]).muscleLabel == "Back, Chest")
         #expect(WorkoutFilter(length: LengthRange(lower: 25, upper: 45)).lengthLabel == "25–45 min")
         #expect(LengthRange.Preset.allCases.map(\.range.label) == [
             "≤ 20 min",
