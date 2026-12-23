@@ -107,6 +107,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
     /// The scroll view's edges, when it scrolls for a held row (`railAutoscroll`).
     @Environment(\.railEdges) var edges
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.scenePhase) var scenePhase
     /// Whether the rows are resizing on an animation, as at a workout's Start and End
     /// (`listResizes(_:)`): a stretch of loop changes length faster than a head grows over it,
     /// so its heads ease to their new places (`GroupLoop`).
@@ -341,6 +342,9 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
         .onChange(of: room) { _, new in edges?.aim(room: new, animated: !reduceMotion) }
         // A row deleted while swiped open, or after its loop flashed, reports nothing more.
         .onChange(of: data.map(\.id)) { _, ids in forget(rowsNotIn: Set(ids)) }
+        // The app leaving the front may never end the hold's touch, so it goes back now.
+        .onChange(of: scenePhase) { if $1 != .active { cancelHold() } }
+        .preference(key: RailHolding.self, value: isHolding)
         .sensoryFeedback(.rowPlaced, trigger: lifts)
         .sensoryFeedback(.slotPassed, trigger: ticks)
         .sensoryFeedback(.made, trigger: pairs)

@@ -63,6 +63,29 @@ extension Rail {
         }
     }
 
+    /// Whether a row is in the finger, as `RailHolding` reports it.
+    var isHolding: Bool {
+        RailDrag.isHolding(
+            drag: drag,
+            regrouping: regrouping,
+            in: Set(data.map(\.id)),
+            isActive: scenePhase == .active,
+        )
+    }
+
+    /// Lets go of whatever is held, back where it started, as a cancelled hold does.
+    func cancelHold() {
+        if let held = regrouping {
+            edges?.letGo()
+            letGoOfNode(held, goingBack: true)
+        }
+        if let held = drag, !held.isReleased {
+            edges?.letGo()
+            dwell = nil
+            settle(held, goingBack: true)
+        }
+    }
+
     /// The rail moved `distance` up the screen under the held finger: the card moves down it as
     /// far, staying under the finger. Only the finger moves the gap, or a pair: the list scrolling
     /// for it in an edge's band, `byEdge`, carries it through the rows; the room above the rail
