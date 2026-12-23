@@ -6,7 +6,8 @@
 #   scripts/device.sh                                  # the one available iPhone, else a link
 #   PLUSPLUS_DEVICE="<name or UDID>" scripts/device.sh
 #   scripts/device.sh --list                           # the iPhone it would use, and why others not
-#   PLUSPLUS_OLDER_SCHEMA=1 scripts/device.sh          # install over a newer store schema anyway
+#   scripts/device.sh --schema                         # this build's store versions and model hashes
+#   PLUSPLUS_OLDER_SCHEMA=1 scripts/device.sh          # install over the phone's store schema anyway
 #
 # No flag forces a link: a direct install needs no step from the maintainer.
 #
@@ -58,28 +59,55 @@ STAGING="$ROOT/.build/phone-link"
 SITE="$MAIN/.build/phone-link"
 mkdir -p "$STAGING"
 
-# Every worktree installs on the same phone, and a build whose store schema is older than the
-# one on the phone can't read its store, so the app opens with no workouts (a build from main
-# over another session's branch did, 2026-11-02). The main checkout's .build/phone-schema
-# records the newest schema installed or linked, with its branch, and a build older than it is
-# refused, before building, unless PLUSPLUS_OLDER_SCHEMA=1, for when that branch was dropped.
+# Every worktree installs on the same phone, and a build that can't read the phone's store opens
+# with no workouts: staged migration refuses a store whose shape matches none of its versions.
+# A build from main over another session's newer schema did, 2026-11-02, and so would two
+# branches that each add the same version with different models, a branch that changes an
+# unshipped version between rounds, or one that adds a version over another branch's. The main
+# checkout's .build/phone-schema records what was installed or linked last: its newest version,
+# its branch, and every version with a hash of its model. A build that doesn't declare each of
+# those versions with the same model is refused, before building, unless PLUSPLUS_OLDER_SCHEMA=1,
+# for when that work was dropped. A record with no hashes, written before they were kept, is
+# checked by its version alone.
 SCHEMA_RECORD="$MAIN/.build/phone-schema"
 
-# The newest Schema.Version the store declares, as 1.2.3.
-schema_version() {
-    grep -ho 'Schema\.Version([0-9, ]*)' "$PACKAGE"/Sources/WorkoutStore/*.swift |
-        tr -d 'SchemaVersion.() ' | tr , . | sort -V | tail -n 1
+# Every Schema.Version the store declares, oldest first, each with a hash of its model, as
+# "1.0.0=hash,2.0.0=hash". A version's model is its file's top-level `enum`, up to its closing
+# brace, without comments or blank lines, so an edit to a comment or to the file's extensions
+# changes nothing. A version borrows its predecessors' models, so a changed one shows in theirs.
+schema() {
+    local version file
+    grep -Ho 'Schema\.Version([0-9, ]*)' "$PACKAGE"/Sources/WorkoutStore/*.swift |
+        sed -E 's/^(.*):Schema\.Version\(([0-9]+), *([0-9]+), *([0-9]+)\)$/\2.\3.\4	\1/' |
+        sort -V | while IFS=$'\t' read -r version file; do
+        echo "$version=$(awk '/^enum /{on=1} on && !/^[[:space:]]*(\/\/.*)?$/{print}
+            on && /^}/{exit}' "$file" | shasum -a 256 | cut -c1-16)"
+    done | paste -sd , -
+}
+
+# Read before the build, so the record names what was built even if a file changes meanwhile.
+read_schema() {
+    SCHEMA=$(schema)
+    NEWEST=${SCHEMA##*,}
+    NEWEST=${NEWEST%%=*}
 }
 
 schema_guard() {
     [ -f "$SCHEMA_RECORD" ] && [ "${PLUSPLUS_OLDER_SCHEMA:-}" != 1 ] || return 0
-    local ours theirs branch
-    ours=$(schema_version)
-    IFS=$'\t' read -r theirs branch < "$SCHEMA_RECORD"
-    [ "$(printf '%s\n%s\n' "$ours" "$theirs" | sort -V | tail -n 1)" = "$ours" ] && return 0
-    echo "refusing: this build's store schema is $ours, and the phone has $theirs from" \
-        "$branch, which this build can't read, so the app would open with no workouts. Build" \
-        "on top of $branch, or, if that work was dropped, run again with" \
+    local theirs branch models model missing=""
+    IFS=$'\t' read -r theirs branch models < "$SCHEMA_RECORD"
+    if [ -n "$models" ]; then
+        for model in ${models//,/ }; do
+            [[ ",$SCHEMA," == *",$model,"* ]] || missing=${missing:-${model%%=*}}
+        done
+    elif [ "$(printf '%s\n%s\n' "$NEWEST" "$theirs" | sort -V | tail -n 1)" != "$NEWEST" ]; then
+        missing=$theirs
+    fi
+    [ -z "$missing" ] && return 0
+    echo "refusing: the phone's store has schema $theirs from $branch, and this build lacks" \
+        "its $missing or declares another model under that number, so it can't read that store" \
+        "and the app would open with no workouts. Merge $branch in (a version of this build's" \
+        "own goes after its versions), or, if that work was dropped, run again with" \
         "PLUSPLUS_OLDER_SCHEMA=1." >&2
     exit 65
 }
@@ -89,7 +117,7 @@ record_schema() {
     branch=$(git -C "$ROOT" branch --show-current)
     [ -n "$branch" ] || branch="commit $(git -C "$ROOT" rev-parse --short HEAD)"
     mkdir -p "$(dirname "$SCHEMA_RECORD")"
-    printf '%s\t%s\n' "$(schema_version)" "$branch" > "$SCHEMA_RECORD"
+    printf '%s\t%s\t%s\n' "$NEWEST" "$branch" "$SCHEMA" > "$SCHEMA_RECORD"
 }
 
 # A branch cut before a fix merged puts the bug that fix removed back on the phone, where it gets
@@ -352,13 +380,18 @@ case "${1:-}" in
         available_iphones
         exit
         ;;
+    --schema)
+        schema | tr , '\n'
+        exit
+        ;;
     *)
-        echo "usage: scripts/device.sh [--list]; it makes an install link itself when no iPhone" \
-            "is in reach" >&2
+        echo "usage: scripts/device.sh [--list | --schema]; it makes an install link itself when" \
+            "no iPhone is in reach" >&2
         exit 64
         ;;
 esac
 
+read_schema
 schema_guard
 IPHONES=$(available_iphones)
 COUNT=$(grep -c . <<< "$IPHONES" || true)
