@@ -20,6 +20,10 @@ extension WatchWorkout {
             if recovered, !isInProgress {
                 holdSession()
             }
+            if !hasSession {
+                // No session to send on, as when the app quit after a Finish out of reach.
+                queueHeld()
+            }
         } else if recovered, awaitedStart == nil {
             await endSession()
         }

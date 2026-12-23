@@ -92,6 +92,26 @@ struct LiveWorkoutLateTests {
         #expect(joined.endedAt == Self.at(600))
     }
 
+    @Test("A timed set the wrist had counting at the phone's Finish joins at the time done")
+    func countingSetJoinsAtTimeDone() {
+        let plank = WatchFixture.plankWorkout
+        let set = PlannedSet(row: plank.exercises[0].id, round: 1, side: nil)
+        let started = WorkoutSession(workoutID: plank.id, workoutName: "", startedAt: Self.start)
+        let live = LiveWorkout(workout: plank, workoutSession: started)
+        let count = WorkoutAction.beginCount(SetCount(set: set, startClock: 5))
+        let late = Self.wrist([Tap(action: count, at: 5)])
+
+        let inTime = live.applying(late[0]).flatMap {
+            LiveWorkout(workout: plank, workoutSession: $0)
+                .handling(.did(.finish), at: Self.at(45))?.workoutSession
+        }
+        let joined = LiveWorkout(workout: plank, workoutSession: started.finishing(at: Self.at(45)))
+            .joining(late)
+        #expect(joined.sets.map(\.numbers.target) == [.time(seconds: 40)])
+        #expect(joined.sets.map(\.numbers) == inTime?.sets.map(\.numbers))
+        #expect(joined.endedAt == Self.at(45))
+    }
+
     @Test("A wrist Continue ends there a pause the phone's Finish found open")
     func continueEndsPauseOpenAtFinish() {
         // The wrist's pause reached the phone, its Continue did not, and the phone finished.

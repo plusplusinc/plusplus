@@ -24,7 +24,8 @@ extension LiveWorkout {
     /// The finished workout session with the other device's `late` actions joined, as if heard
     /// in time: each done before the Finish, a set logged, its numbers changed, a pause, a
     /// Continue, or a count begun or added to. Each pause is kept as that device's own: to its
-    /// Continue, or to the Finish with none. It keeps its Finish time, and its sets and pauses
+    /// Continue, or to the Finish with none; a set still counting is logged as the Finish logs
+    /// one (`finishing(at:)`). It keeps its Finish time, and its sets and pauses
     /// already kept, so one heard twice changes nothing more. Another Finish or a Discard
     /// changes nothing, as the phone's Finish came first, nor does a rest's Skip or +15 s,
     /// which a finished workout no longer runs. Unchanged while in progress.
@@ -43,7 +44,7 @@ extension LiveWorkout {
                 continue
             }
         }
-        return open.workoutSession.finishing(at: end)
+        return open.finishing(at: end)
     }
 }
 

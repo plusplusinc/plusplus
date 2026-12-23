@@ -35,6 +35,10 @@ extension WatchWorkout {
         } catch {
             Logger.watch.error("The workout session did not begin again: \(error)")
             stop = stopped
+            // It may have got as far as running, sensors on; a Start's meanwhile is its own.
+            if awaitedStart == nil {
+                await mirror.end()
+            }
             return
         }
         hasSession = true

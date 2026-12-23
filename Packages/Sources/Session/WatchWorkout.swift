@@ -157,6 +157,8 @@ public final class WatchWorkout {
             return
         }
         hasSession = true
+        // The end of the session this one replaced, heard as it began, stops nothing.
+        stop = nil
         // What the wrist held with no session to send on goes at once.
         sendHeld()
         try? await timer.sleep(for: .seconds(Self.startWait))

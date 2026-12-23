@@ -45,6 +45,7 @@ extension WatchWorkout {
                 }
                 return
             }
+            linked = kept
         }
         // One held from before a waiting Start is over on the phone: the Start's session goes on.
         let startGoesOn = awaitedStart != nil && session == held
@@ -53,11 +54,20 @@ extension WatchWorkout {
             ended = end.finished && showsEnd ? end : ended
         }
         endedSession = session
-        linked = nil
-        write(nil)
+        letGo()
         clock?.cancel()
         guard !startGoesOn else { return }
         Task { await endSession() }
+    }
+
+    /// The workout is over with nothing of it left to send: only what earlier ones' still hold
+    /// for the phone stays (`LinkedWorkout.earlier`).
+    func letGo() {
+        linked?.leave()
+        if linked?.earlier.isEmpty != false {
+            linked = nil
+        }
+        write(linked.flatMap { try? JSONEncoder().encode($0) })
     }
 
     /// Holds `kept`, a workout over on the phone with actions it has yet to apply, and sends

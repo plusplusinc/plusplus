@@ -41,7 +41,8 @@ extension WatchWorkout {
             over.end(LinkEnd(phone, at: now(), watchSeq: state.watchSeq))
             if over.pending.isEmpty {
                 endedSession = session
-                self.linked = nil
+                self.linked = over
+                letGo()
                 Task { await endSession() }
             } else {
                 self.linked = over
