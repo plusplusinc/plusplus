@@ -3,7 +3,7 @@ import Testing
 import WorkoutStore
 
 /// Shuffle's pass through a change on Routine, in any pass: a workout added takes a place among
-/// those still to come, one removed drops out, and the rest keep their order.
+/// those still to come, each as likely, one removed drops out, and the rest keep their order.
 @Suite("What Shuffle keeps through an add or a remove")
 struct WeekShuffleChangeTests {
     typealias Week = WeekFixture
@@ -18,6 +18,14 @@ struct WeekShuffleChangeTests {
             mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
             mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
             return mixed ^ (mixed >> 31)
+        }
+
+        /// `count` ids: drawn too, since a workout's id is part of its deal.
+        mutating func ids(_ count: Int) -> [UUID] {
+            (0 ..< count).map { _ in
+                let words = (next(), next())
+                return withUnsafeBytes(of: words) { UUID(uuid: $0.load(as: uuid_t.self)) }
+            }
         }
     }
 
@@ -92,10 +100,50 @@ struct WeekShuffleChangeTests {
         #expect(repeated <= 4)
     }
 
-    @Test("A workout done, removed, and added back is not next")
-    func addedBackNotNext() {
+    /// Expects each of `tally`'s places drawn about as often as the others: within 0.07 of its
+    /// share of 600, over three standard deviations.
+    private static func expectEven(_ tally: [Int], _ comment: Comment) {
+        let runs = tally.reduce(0, +)
+        for count in tally {
+            let share = Double(count) / Double(runs)
+            #expect(abs(share - 1 / Double(tally.count)) < 0.07, "\(comment): \(tally)")
+        }
+    }
+
+    @Test(
+        "A workout added mid-pass is as likely at each place left in it, and so is a second",
+        arguments: 1 ... 4,
+    )
+    func addedAtAnEvenPlace(done: Int) throws {
+        var draws = Draws(state: UInt64(done))
+        // Five workouts, `done` of them done: a place before each one left, and one after.
+        var first = [Int](repeating: 0, count: 6 - done)
+        var second = [Int](repeating: 0, count: 7 - done)
+        for _ in 0 ..< 600 {
+            let ids = draws.ids(7)
+            var walk = Walk(plan: WeekPlan(
+                trainingDays: Set(1 ... 7),
+                order: Array(ids.prefix(5)),
+                seed: draws.next(),
+            ).choosing(.shuffle, finishes: [], now: Week.nov(23, 6)))
+            for _ in 0 ..< Int.random(in: 0 ... 2, using: &draws) * 5 + done {
+                walk.finish(walk.rest[0])
+            }
+            walk.plan.add(ids[5], finishes: walk.finishes, now: Week.nov(walk.day, 7))
+            try first[#require(walk.coming(first.count).firstIndex(of: ids[5]))] += 1
+            walk.plan.add(ids[6], finishes: walk.finishes, now: Week.nov(walk.day, 8))
+            try second[#require(walk.coming(second.count).firstIndex(of: ids[6]))] += 1
+        }
+        Self.expectEven(first, "the first added")
+        Self.expectEven(second, "the second added")
+    }
+
+    @Test("A workout done, removed, and added back is not next, and as likely at each place after")
+    func addedBackNotNext() throws {
         let ids = Self.ids(4)
-        for seed in UInt64(0) ..< 40 {
+        // Three are left, so it takes one of the three places after the first.
+        var places = [Int](repeating: 0, count: 3)
+        for seed in UInt64(0) ..< 1500 {
             var walk = Walk(
                 plan: WeekPlan(trainingDays: Set(1 ... 7), order: ids, seed: seed)
                     .choosing(.shuffle, finishes: [], now: Week.nov(23, 6)),
@@ -104,18 +152,17 @@ struct WeekShuffleChangeTests {
             let done = walk.finishes[0].workoutID
             walk.plan.remove(done, finishes: walk.finishes, now: Week.nov(walk.day, 7))
             walk.plan.add(done, finishes: walk.finishes, now: Week.nov(walk.day, 8))
-            #expect(walk.coming(1) != [done], "seed \(seed)")
+            let place = try #require(walk.coming(4).firstIndex(of: done))
+            try #require(place > 0, "seed \(seed)")
+            places[place - 1] += 1
         }
+        Self.expectEven(places, "added back")
     }
 
     @Test("Through adds and removes in passes 1 to 5, the rest of the pass keeps its order")
     func changesKeepThePass() {
         var draws = Draws(state: 3)
-        // Ids from the draws too: a workout's id is part of its deal.
-        let pool = (0 ..< 12).map { _ in
-            let (high, low) = (draws.next(), draws.next())
-            return withUnsafeBytes(of: (high, low)) { UUID(uuid: $0.load(as: uuid_t.self)) }
-        }
+        let pool = draws.ids(12)
         for run in 0 ..< 60 {
             let size = Int.random(in: 3 ... 6, using: &draws)
             var walk = Walk(plan: WeekPlan(
