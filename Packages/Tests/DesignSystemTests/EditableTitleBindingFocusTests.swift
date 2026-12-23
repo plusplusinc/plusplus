@@ -6,17 +6,17 @@ import Testing
 import UIKit
 @testable import DesignSystem
 
-/// The caller's binding starts and ends an edit (a tap below a short title, a touch outside an
-/// edited one), and the field takes or gives up focus only once SwiftUI's update has ended,
-/// as `TitleTextView.Coordinator.followFocus(of:)` says why. The dependency cycle a change
-/// inside it logs does not reach a test, so this checks where the focus changes instead.
+/// A tap below a short title asks for an edit and a touch outside an edited one asks for its end,
+/// and the field takes or gives up focus only once SwiftUI's update has ended, as
+/// `TitleTextView.Coordinator.moveFocus(of:)` says why. The dependency cycle a change inside it
+/// logs does not reach a test, so this checks where the focus changes instead.
 @MainActor
-@Suite("Editable title follows its binding's focus after SwiftUI's update")
+@Suite("Editable title moves its focus as asked, after SwiftUI's update")
 struct EditableTitleBindingFocusTests {
     @Observable
     final class Model {
         var name = "Leg"
-        var isEditing = false
+        var edit = TitleEdit()
     }
 
     private struct Host: View {
@@ -26,7 +26,7 @@ struct EditableTitleBindingFocusTests {
             @Bindable var model = model
             EditableTitle(
                 text: $model.name,
-                isEditing: $model.isEditing,
+                edit: $model.edit,
                 placeholder: "New workout",
                 accessibilityLabel: "Workout name",
                 accessibilityHint: "Renames the workout.",
@@ -77,8 +77,8 @@ struct EditableTitleBindingFocusTests {
         var seen: [(change: String, insideUpdate: Bool)] = []
     }
 
-    @Test("Setting the binding moves focus after SwiftUI's update, never inside it")
-    func focusFollowsBindingAfterUpdate() async throws {
+    @Test("Asking for an edit or its end moves focus after SwiftUI's update, never inside it")
+    func focusMovesAfterUpdate() async throws {
         let screen = try Screen()
         let field = screen.field
 
@@ -96,23 +96,21 @@ struct EditableTitleBindingFocusTests {
         }
         defer { observers.forEach(center.removeObserver) }
 
-        // Sets the binding, then runs SwiftUI's update for it, marked, and lets what follows run.
-        func set(_ isEditing: Bool) async {
-            screen.model.isEditing = isEditing
+        // Asks, then runs SwiftUI's update for it, marked, and lets what follows run.
+        func ask(_ request: (inout TitleEdit) -> Void, focuses: Bool) async {
+            request(&screen.model.edit)
             changes.insideUpdate = true
             screen.update()
-            // The update did run in the marked span: the field took the look the binding asks
-            // for. Without this, an update moved after the span would pass with nothing checked.
-            #expect(field.isEditingLook == isEditing, "SwiftUI's update ran outside the span")
             changes.insideUpdate = false
             await screen.nextTurn()
+            // The update did run in the marked span, as only it queues the change for this turn.
+            // Without this, an update moved after the span would pass with nothing checked.
+            #expect(field.isFirstResponder == focuses, "The update didn't move the focus")
             screen.window.settle()
         }
 
-        await set(true)
-        #expect(field.isFirstResponder, "Setting the binding to true did not focus the field")
-        await set(false)
-        #expect(!field.isFirstResponder, "Setting the binding to false kept the field focused")
+        await ask({ $0.begin() }, focuses: true)
+        await ask({ $0.end() }, focuses: false)
         #expect(changes.seen.map(\.change) == ["began", "ended"])
         for change in changes.seen {
             #expect(!change.insideUpdate, "Focus \(change.change) inside SwiftUI's update")
@@ -126,7 +124,7 @@ struct EditableTitleBindingFocusTests {
         try #require(field.becomeFirstResponder())
         screen.window.settle()
 
-        screen.model.isEditing = false
+        screen.model.edit.end()
         screen.update()
         try #require(field.isFirstResponder, "The field gave up focus before the key")
         field.insertText("s")

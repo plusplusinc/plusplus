@@ -4,7 +4,7 @@ import SwiftUI
 extension WorkoutScreen {
     /// Add exercise, a + floating above the key, which opens the picker.
     var addButton: some View {
-        AddExerciseButton(isEditingTitle: $isEditingTitle) { openPicker() }
+        AddExerciseButton(titleEdit: $titleEdit) { openPicker() }
     }
 
     /// Half up, however it opens, which puts Search within a thumb's reach; pulled up, it stays
@@ -30,7 +30,7 @@ extension WorkoutScreen {
     /// A touch outside the title ends its edit.
     func touchedDownOutsideTitle() {
         titleTap.touchDown(.outside)
-        isEditingTitle = false
+        titleEdit.end()
     }
 
     /// After `delay`, once the sheet that changed the workout has gone, brings the screen's foot
@@ -81,14 +81,14 @@ final class ListEnd {
 /// Add exercise's +. While the keyboard is up, as the title is edited, it fades out, keeping its
 /// place. It reads the edit through a binding, so a focus change redraws it and not the screen.
 struct AddExerciseButton: View {
-    @Binding var isEditingTitle: Bool
+    @Binding var titleEdit: TitleEdit
     let action: () -> Void
 
     var body: some View {
         Button("Add exercise", systemImage: "plus", action: action)
-            .opacity(isEditingTitle ? 0 : 1)
-            .allowsHitTesting(!isEditingTitle)
-            .accessibilityShown(!isEditingTitle)
-            .animation(.fade, value: isEditingTitle)
+            .opacity(titleEdit.isEditing ? 0 : 1)
+            .allowsHitTesting(!titleEdit.isEditing)
+            .accessibilityShown(!titleEdit.isEditing)
+            .animation(.fade, value: titleEdit.isEditing)
     }
 }
