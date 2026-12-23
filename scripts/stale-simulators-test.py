@@ -134,6 +134,15 @@ elif args[:2] == ["simctl", "list"]:
 elif args[:3] == ["simctl", "runtime", "list"]:
     print("{}")
 """
+# Stands in for lsof: the real one, but over the test's own child processes (tidy, and any the
+# test starts), since every process on the Mac takes it about a second, most of a tidy run.
+# pgrep leaves out its own ancestors, tidy among them, unless given -a. nightly-tooling-test.py
+# holds a copy.
+FAKE_LSOF = """#!/bin/sh
+pids=$(pgrep -a -P "$TIDY_TEST_PID" | paste -sd , -)
+[ -n "$pids" ] || { echo "fake lsof: no child of $TIDY_TEST_PID" >&2; exit 1; }
+exec /usr/sbin/lsof "$@" -p "$pids"
+"""
 READS = ("simctl list", "simctl runtime list", "--sdk")
 SWEEP = "simctl delete unavailable"  # tidy's last step, for simulators left without a runtime
 
@@ -154,7 +163,7 @@ class Tidy(unittest.TestCase):
         os.makedirs(self.fake)
         for script in ("tidy.sh", "sim.sh", "common.sh", "stale-simulators.py"):
             shutil.copy(ROOT / "scripts" / script, os.path.join(self.clone, "scripts"))
-        for name, text in (("xcrun", FAKE_XCRUN), ("gh", "#!/bin/sh\n")):  # gh: no merged PRs
+        for name, text in (("xcrun", FAKE_XCRUN), ("gh", "#!/bin/sh\n"), ("lsof", FAKE_LSOF)):  # gh: no merged PRs
             path = os.path.join(self.fake, name)
             Path(path).write_text(text)
             os.chmod(path, 0o755)
@@ -163,7 +172,7 @@ class Tidy(unittest.TestCase):
         self.env = {key: value for key, value in os.environ.items()
                     if not key.startswith(("PLUSPLUS_", "GIT_CONFIG_"))}
         self.env.update(
-            PATH=self.fake + os.pathsep + os.environ["PATH"],
+            PATH=self.fake + os.pathsep + os.environ["PATH"], TIDY_TEST_PID=str(os.getpid()),
             GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
             GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com",
             GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.com")
