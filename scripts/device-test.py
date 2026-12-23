@@ -23,6 +23,21 @@ esac
 """
 
 
+def device(kind, udid, name, transport):
+    return {"properties": {
+        "hardware": {"deviceType": kind, "udid": udid, "reality": "physical"},
+        "connection": {"pairingState": "paired", "transportType": transport,
+                       "state": "connected"},
+        "state": {"name": name},
+    }}
+
+
+PHONE_AND_WATCH = json.dumps({"result": {"devices": [
+    device("iPhone", "PHONE-1", "Test iPhone", "wired"),
+    device("appleWatch", "WATCH-1", "Test Watch", None),
+]}})
+
+
 class StandIns(unittest.TestCase):
     device = DEVICE
 
@@ -62,17 +77,7 @@ class Arguments(StandIns):
             self.assertEqual(self.calls.read_text(), "", argument)
 
     def test_the_list_holds_the_phone_in_reach_and_never_its_watch(self):
-        def device(kind, udid, name, transport, state):
-            return {"properties": {
-                "hardware": {"deviceType": kind, "udid": udid, "reality": "physical"},
-                "connection": {"pairingState": "paired", "transportType": transport,
-                               "state": state},
-                "state": {"name": name},
-            }}
-        self.env["DEVICES"] = json.dumps({"result": {"devices": [
-            device("iPhone", "PHONE-1", "Test iPhone", "wired", "connected"),
-            device("appleWatch", "WATCH-1", "Test Watch", None, "connected"),
-        ]}})
+        self.env["DEVICES"] = PHONE_AND_WATCH
         result = self.run_device("--list")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, "PHONE-1\tTest iPhone\n")
@@ -99,13 +104,12 @@ enum StoreSchemaV2: VersionedSchema {
 """
 
 
-class SchemaGuard(StandIns):
-    """The guard against a build that can't read the phone's store, run on a copy of the scripts
-    in a scratch repository whose store declares versions 1 and 2."""
+class ScratchRepository(StandIns):
+    """Runs a copy of the scripts in a repository whose store declares versions 1 and 2, so a
+    build leaves this checkout's results alone."""
 
     def setUp(self):
         super().setUp()
-        del self.env["PLUSPLUS_OLDER_SCHEMA"]
         root = Path(self.dir.name) / "repo"
         (root / "scripts").mkdir(parents=True)
         for name in ("device.sh", "common.sh"):
@@ -118,6 +122,25 @@ class SchemaGuard(StandIns):
         (self.store / "StoreSchemaV2.swift").write_text(MODEL)
         self.device = root / "scripts/device.sh"
         self.record = root / ".build/phone-schema"
+
+
+class Build(ScratchRepository):
+    def test_with_an_iphone_in_reach_it_builds_for_an_iphone_and_no_simulator(self):
+        self.env["DEVICES"] = PHONE_AND_WATCH
+        # No signing key there, so none is read.
+        self.env["HOME"] = self.dir.name
+        self.run_device()
+        builds = [c for c in self.calls.read_text().splitlines() if c.startswith("xcodebuild ")]
+        self.assertEqual(len(builds), 1, builds)
+        self.assertIn(" -destination generic/platform=iOS ", builds[0])
+
+
+class SchemaGuard(ScratchRepository):
+    """The guard against a build that can't read the phone's store."""
+
+    def setUp(self):
+        super().setUp()
+        del self.env["PLUSPLUS_OLDER_SCHEMA"]
 
     def record_this_build(self):
         versions = self.run_device("--schema").stdout.split()

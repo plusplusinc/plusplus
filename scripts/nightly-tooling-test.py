@@ -2439,7 +2439,7 @@ def scratch_clone(test):
     run("git", "config", "user.email", "t@example.com")
     run("git", "config", "user.name", "t")
     (root / "main/scripts").mkdir()
-    for name in ("tidy.sh", "common.sh"):
+    for name in ("tidy.sh", "common.sh", "shared-simulators.py"):
         shutil.copy(SCRIPTS / name, root / "main/scripts" / name)
     bin_dir = root / "bin"
     bin_dir.mkdir()
@@ -2447,7 +2447,7 @@ def scratch_clone(test):
     (bin_dir / "gh").write_text(f"#!/bin/bash\n[ \"$1 $2\" = 'pr list' ] && cat '{root / 'merged'}'\nexit 0\n")
     (bin_dir / "gh").chmod(0o755)
     fake_xcrun(root)
-    # As stale-simulators-test.py's FAKE_LSOF: lsof over this test's own children, not the Mac's.
+    # As tidy-test.py's FAKE_LSOF: lsof over this test's own children, not the Mac's.
     (bin_dir / "lsof").write_text('#!/bin/sh\n'
                                   '[ "$(uname)" = Darwin ] && all=-a lsof=/usr/sbin/lsof || all= lsof=/usr/bin/lsof\n'
                                   'pids=$(pgrep $all -P "$TIDY_TEST_PID" | paste -sd , -)\n'
@@ -2699,22 +2699,18 @@ class TidyWorktrees(unittest.TestCase):
         self.assertEqual(run("git", "branch", "--list", "worktree-agent-c1", "worktree-agent-d1"),
                          "worktree-agent-c1\n  worktree-agent-d1")
 
-    def recorded_simulator(self, root, name):
-        """A record of worktree <name>'s simulator, and a stand-in xcrun that lists that one simulator
-        and records each call in <root>/xcrun-calls. Returns the records folder."""
-        records = root / "main/.git/plusplus-simulators"
-        records.mkdir()
-        (records / name).write_text("")
-        fake_xcrun(root, {"name": f"PlusPlus {name}", "udid": "UDID-1", "state": "Shutdown"})
-        return records
-
     def test_a_locked_worktree_stays_and_the_run_goes_on_to_the_simulators(self):
         # A live agent's isolation worktree is locked, and `git worktree remove` refuses it; on
         # 2026-11-13 that failure ended a night's tidy before it deleted a scratch simulator.
         worktree, run, tidy = self.finished_worktree()
         root = worktree.parents[3]
         run("git", "worktree", "lock", "--reason", "claude agent agent-x1", str(worktree))
-        records = self.recorded_simulator(root, "gone-card")
+        # A simulator from before they were shared, last shut down in 1970.
+        (root / "device/data").mkdir(parents=True)
+        (root / "device/device.plist").touch()
+        os.utime(root / "device/device.plist", (0, 0))
+        fake_xcrun(root, {"name": "PlusPlus gone-card", "udid": "UDID-1", "state": "Shutdown",
+                          "dataPath": str(root / "device/data")})
         for args in (["--dry-run"], []):
             with self.subTest(args=args):
                 out = tidy(*args)
@@ -2724,21 +2720,14 @@ class TidyWorktrees(unittest.TestCase):
         self.assertTrue(worktree.exists())
         self.assertIn("done-card", run("git", "branch", "--list", "done-card"))
         self.assertIn("simctl delete UDID-1", (root / "xcrun-calls").read_text().splitlines())
-        self.assertEqual(list(records.iterdir()), [])
 
-    def test_an_agents_cleanup_removes_its_worktree_and_tidy_deletes_its_simulator(self):
+    def test_an_agents_cleanup_removes_its_worktree_and_tidy_deletes_its_branch(self):
         # The builder's and verifier's cleanup: `git worktree remove` from a shell still inside the
-        # worktree, then the main checkout's tidy. xcrun is a stand-in that lists one simulator, the
-        # worktree's, and records each call.
+        # worktree, then the main checkout's tidy.
         worktree, run, tidy = self.finished_worktree()
-        root = worktree.parents[3]
-        records = self.recorded_simulator(root, "done-card")
         run("git", "worktree", "remove", str(worktree), cwd=worktree)
         self.assertFalse(worktree.exists())
-        out = tidy()
-        self.assertIn('tidy: delete simulator "PlusPlus done-card"', out)
-        self.assertIn("simctl delete UDID-1", (root / "xcrun-calls").read_text().splitlines())
-        self.assertEqual(list(records.iterdir()), [])
+        tidy()
         self.assertEqual(run("git", "branch", "--list", "done-card"), "")
 
 
