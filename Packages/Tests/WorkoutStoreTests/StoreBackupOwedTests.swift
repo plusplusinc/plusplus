@@ -16,6 +16,7 @@ struct StoreBackupOwedTests {
     }
 
     /// Seeds every kind and marks all of it backed up for `owner`.
+    @discardableResult
     private func backedUp() async throws -> BackupFixture.Seeded {
         let seeded = try await fixture.seedEveryKind()
         let owed = try await fixture.store.backupOwed(to: Self.owner)
