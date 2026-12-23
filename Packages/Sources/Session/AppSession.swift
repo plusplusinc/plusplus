@@ -265,11 +265,11 @@ public final class AppSession {
         await refreshRecent { try await store.workoutsByRecency(weightUnit: weightUnit) }
     }
 
-    /// `refreshRecent(weightUnit:)` with the read `read` gives. Internal so a test can hold it.
-    func refreshRecent(reading read: () async throws -> [Workout]) async {
+    /// `refreshRecent(weightUnit:)` with the read `load` gives. Internal so a test can hold it.
+    func refreshRecent(reading load: () async throws -> [Workout]) async {
         let switchesBefore = switches
         do {
-            let read = try await read()
+            let read = try await load()
             guard switches == switchesBefore else { return }
             saved = read
             keepSavedInWeekPlan()

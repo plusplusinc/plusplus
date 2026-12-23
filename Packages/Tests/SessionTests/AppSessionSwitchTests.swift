@@ -6,8 +6,8 @@ import Testing
 
 /// A switch to another workout and a delete, against the saves and the list reads around them:
 /// which workout a relaunch opens, and what the Workouts list shows. A read or a landing is held
-/// where a test needs it to be overtaken, so no timing is involved. A relaunch is a second store
-/// over the same container.
+/// where a test needs it to be overtaken, so the order is forced rather than timed. A relaunch
+/// is a second store over the same container.
 @Suite("Workout session switches")
 struct AppSessionSwitchTests {
     private let container: ModelContainer
@@ -35,26 +35,6 @@ struct AppSessionSwitchTests {
         let session = AppSession(workout: upper, store: relaunch(), namer: .muscleGroupsOnly)
         await session.refreshRecent(weightUnit: .pounds)
         return session
-    }
-
-    /// Something a test holds until it lets go: `waited()` returns once `letGo()` is called.
-    private struct Hold {
-        private let stream: AsyncStream<Void>
-        private let continuation: AsyncStream<Void>.Continuation
-
-        init() {
-            (stream, continuation) = AsyncStream.makeStream(of: Void.self)
-        }
-
-        func waited() async {
-            for await _ in stream {
-                break
-            }
-        }
-
-        func letGo() {
-            continuation.yield()
-        }
     }
 
     /// A read of the list, as the store gave it now, that returns only once the hold lets go.
@@ -90,7 +70,8 @@ struct AppSessionSwitchTests {
         var first = upper
         first.name = "Upper two"
         session.save(first)
-        // The landing of the saves sent so far, held until the test lets go.
+        // The landing of the saves sent so far, held until the test lets go: a switch's first
+        // `landSaves()` waits on `saving` after closing the stream an edit then can't reach.
         let hold = Hold()
         let sending = session.saving
         session.saving = Task {

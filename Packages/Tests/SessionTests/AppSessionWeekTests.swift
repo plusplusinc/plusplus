@@ -44,26 +44,22 @@ struct AppSessionWeekTests {
         session.setWeekPlan(WeekPlan(trainingDays: [2]))
         session.setWeekPlan(WeekPlan(trainingDays: [2], order: [push.id]))
         let before = session.weekPlan
-        // The save before the last still on its way, held until the test lets go: only the
-        // saves' order keeps it from landing over the last.
-        let (released, letGo) = AsyncStream.makeStream(of: Void.self)
+        // A late save of the plan before the last, still on its way behind the saves before it:
+        // only the saves' order keeps it from landing over the last, which, sent at once,
+        // would land first.
         let landed = session.weekPlanSave
         let store = relaunch()
-        let held = Task {
+        let late = Task {
             await landed?.value
-            for await _ in released {
-                break
-            }
             try? await store.save(before)
         }
-        session.weekPlanSave = held
+        session.weekPlanSave = late
         var changed = session.weekPlan
         changed.trainingDays.insert(4)
         changed.add(pull.id)
         changed.reorder([pull.id, push.id])
         session.setWeekPlan(changed)
-        letGo.yield()
-        await held.value
+        await late.value
         await session.weekPlanLanded()
         let stored = try await relaunch().weekPlan()
         #expect(stored.trainingDays == [2, 4])
