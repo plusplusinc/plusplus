@@ -58,6 +58,43 @@ extension LinkBothEndsTests {
         _ = link
     }
 
+    @Test("A Discard heard after a takeover takes the stopped page away", arguments: [true, false])
+    func endHeardAfterStop(finished: Bool) async throws {
+        let link = try await start()
+        wire.takeOver()
+        #expect(await eventually { watch.stopped == .anotherApp })
+        let running = try #require(session.workoutSession)
+        let end = finished ? running.finishing(at: .now) : nil
+        try wire.toWatch(LinkMessage(session: running.id, body: .ended(LinkEnd(end, at: .now))))
+        #expect(await eventually { watch.linked == nil })
+        #expect(watch.stopped == nil)
+        #expect((watch.ended != nil) == finished)
+        _ = link
+    }
+
+    @Test("Leaving the stopped page holds the wrist's sets for the phone, and ends no workout")
+    func leaveAfterStop() async throws {
+        let link = try await start()
+        try logOnPhone()
+        #expect(await eventually { agree() })
+        wire.cut()
+        let second = try #require(watch.live?.currentSet)
+        watch.tap(.log(second))
+        let running = try #require(session.workoutSession)
+        wire.takeOver()
+        #expect(await eventually { watch.stopped == .anotherApp })
+
+        watch.leaveStopped()
+        #expect(watch.stopped == nil)
+        #expect(watch.live == nil)
+        #expect(wire.sessionBegins.withLock { $0 } == 0)
+        // Sent, as an earlier workout's are (`earlierHeldGoUntilJoined`), once a workout
+        // session links the two again.
+        #expect(watch.linked?.earlier.map(\.session) == [running.id])
+        #expect(watch.linked?.earlier.first?.actions.map(\.action.action) == [.log(second)])
+        _ = link
+    }
+
     @Test("Sets logged before a takeover are in Log after the phone's Finish")
     func setsBeforeTakeOverKept() async throws {
         let link = try await start()

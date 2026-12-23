@@ -24,8 +24,14 @@ public final class WatchWorkout {
     public internal(set) var isPhoneInReach = true
     /// The last workout's end, for the finished page, until Done.
     public internal(set) var ended: LinkEnd?
-    /// Why the workout session stopped while the workout ran, until Continue (`continueHere()`).
-    public internal(set) var stopped: WatchStop?
+    /// Why the workout session stopped while the workout ran, until Continue (`continueHere()`)
+    /// or Leave (`leaveStopped()`); nil once the workout is over, however the Watch hears it.
+    public var stopped: WatchStop? {
+        live?.workoutSession.isInProgress == true ? stop : nil
+    }
+
+    /// `stopped`, kept until a Continue, a Leave, or a Start clears it.
+    var stop: WatchStop?
     /// The workout session's newest heart rate, shown while fresh (`HeartRate.shown(at:)`).
     public private(set) var heartRate: HeartRate?
 
@@ -115,7 +121,7 @@ public final class WatchWorkout {
         ended = nil
         planAsked = nil
         isAlone = false
-        stopped = nil
+        stop = nil
         let start = UUID()
         awaitedStart = start
         do {
@@ -138,9 +144,14 @@ public final class WatchWorkout {
     }
 
     /// At launch: a workout session the system kept through a relaunch is taken back with the
-    /// workout saved, or ended with none, unless a Start the phone ran meanwhile now waits.
+    /// workout saved, or ended with none, unless a Start the phone ran meanwhile now waits. A
+    /// workout in progress saved with no session kept, as one another app's took over, has no
+    /// link: the Watch says it stopped (`WatchStop.unexplained`), once the system has answered.
     public func recover() async {
         let recovered = await mirror.recover()
+        if !recovered, awaitedStart == nil {
+            sessionStopped(byAnotherApp: false)
+        }
         if linked != nil {
             sendHeld()
             reschedule()

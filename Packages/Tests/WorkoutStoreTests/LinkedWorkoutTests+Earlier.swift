@@ -35,4 +35,23 @@ extension LinkedWorkoutTests {
         linked.endEarlier(LinkEnd(ended, at: start + 700, watchSeq: 1), for: joined)
         #expect(linked.earlier.map(\.session) == Array(held.dropFirst()))
     }
+
+    @Test("A workout left on the wrist and followed again holds its actions as pending again")
+    func leftThenFollowedAgain() {
+        let start = Date(timeIntervalSinceReferenceDate: 1000)
+        let (session, state) = Self.state(of: WatchFixture.benchWorkout, at: start)
+        var linked = LinkedWorkout()
+        linked.take(state, for: session)
+        linked.act(.pause, at: start + 60)
+        linked.act(.resume, at: start + 90)
+        linked.leave()
+        #expect(linked.live == nil)
+        #expect(linked.earlier.map(\.session) == [session])
+
+        linked.take(state, for: session)
+        #expect(linked.earlier.isEmpty)
+        #expect(linked.pending.map(\.seq) == [1, 2])
+        linked.act(.pause, at: start + 120)
+        #expect(linked.pending.map(\.seq) == [1, 2, 3])
+    }
 }

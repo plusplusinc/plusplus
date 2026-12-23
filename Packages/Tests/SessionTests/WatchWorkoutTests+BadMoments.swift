@@ -45,6 +45,31 @@ extension WatchWorkoutTests {
         #expect(wire.ends.withLock { $0 } == 0)
     }
 
+    @Test(
+        "Relaunched mid-workout, the Watch says it stopped only once the system kept no session",
+        arguments: [true, false],
+    )
+    func stoppedOnlyWithNoSessionRecovered(recovers: Bool) async throws {
+        let (live, at) = WatchFixture.set.live
+        var linked = LinkedWorkout()
+        let state = LinkState(rev: 1, watchSeq: 0, plan: live.workout, session: live.workoutSession)
+        linked.take(state, for: live.workoutSession.id)
+        let wire = Wire(recovers: recovers, late: (recover: 1, begin: 0))
+        let watch = try wire.watch(saved: JSONEncoder().encode(linked), now: at)
+        let recovering = Task { await watch.recover() }
+        await wire.slow.sleeper()
+        // A slow recovery shows the workout meanwhile, as before the relaunch.
+        #expect(watch.stopped == nil)
+        #expect(watch.live != nil)
+        wire.slow.advance(by: .seconds(1))
+        await recovering.value
+        #expect(watch.stopped == (recovers ? nil : .unexplained))
+        let set = try #require(live.currentSet)
+        watch.tap(.log(set))
+        // With no workout session, no link: a tap waits for Continue.
+        #expect(watch.live?.workoutSession.sets.isEmpty == !recovers)
+    }
+
     @Test("A Start whose workout session failed to begin leaves a late recovery to end its own")
     func recoveryAfterFailedBegin() async {
         let ends = Mutex(0)

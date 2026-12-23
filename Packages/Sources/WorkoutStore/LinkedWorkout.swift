@@ -102,13 +102,16 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
     /// but a Discard's.
     public mutating func take(_ state: LinkState, for session: UUID) {
         if session != sessionID {
-            let carried = sessionID.flatMap { id in
-                pending.isEmpty || isDiscarded ? nil : Held(session: id, actions: pending)
-            }
-            let kept = (earlier + [carried].compactMap(\.self)).suffix(Self.earlierLimit)
-            self = Self()
+            leave()
             sessionID = session
-            heldEarlier = kept.isEmpty ? nil : Array(kept)
+            // One left before (`leave()`), followed again: its held actions are pending again,
+            // and the wrist's next is numbered after them.
+            if let index = earlier.firstIndex(where: { $0.session == session }) {
+                pending = earlier[index].actions
+                nextSeq = (pending.map(\.seq).max() ?? 0) + 1
+                heldEarlier?.remove(at: index)
+                heldEarlier = earlier.isEmpty ? nil : heldEarlier
+            }
         }
         guard state.rev > base?.rev ?? -1 else { return }
         var state = state
@@ -120,6 +123,18 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
         base = state
         pending.removeAll { $0.seq <= state.watchSeq }
         nextSeq = max(nextSeq, state.watchSeq + 1)
+    }
+
+    /// The wrist stops following the workout without the phone's word, as when its state moves
+    /// the wrist to the next: what the phone has yet to confirm is held as an earlier
+    /// workout's, but a Discard's, and nothing else is kept.
+    public mutating func leave() {
+        let carried = sessionID.flatMap { id in
+            pending.isEmpty || isDiscarded ? nil : Held(session: id, actions: pending)
+        }
+        let kept = (earlier + [carried].compactMap(\.self)).suffix(Self.earlierLimit)
+        self = Self()
+        heldEarlier = kept.isEmpty ? nil : Array(kept)
     }
 
     /// Whether the phone's last state goes with a plan other than the one held, whose state was

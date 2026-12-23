@@ -22,22 +22,35 @@ extension WatchWorkout {
     func sessionStopped(byAnotherApp: Bool) {
         guard !isAlone, live?.workoutSession.isInProgress == true else { return }
         // The two can come in either order: another app's, once heard, is the reason.
-        stopped = byAnotherApp ? .anotherApp : stopped ?? .unexplained
+        stop = byAnotherApp ? .anotherApp : stop ?? .unexplained
     }
 
     /// Continue, after the workout session stopped: begins one again, which ends another app's,
     /// and sends what the wrist holds once the phone hears it.
     public func continueHere() async {
-        guard let stop = stopped else { return }
-        stopped = nil
+        guard let stopped else { return }
+        stop = nil
         do {
             try await mirror.begin()
         } catch {
             Logger.watch.error("The workout session did not begin again: \(error)")
-            stopped = stop
+            stop = stopped
             return
         }
         sendHeld()
+        reschedule()
+    }
+
+    /// Leave, after the workout session stopped: the wrist stops following the workout and
+    /// begins no workout session, so another app's goes on. What the phone has yet to confirm is
+    /// held as an earlier workout's (`LinkedWorkout.leave()`), sent once a workout session links
+    /// the two again; the phone's state for this workout, then, brings it back.
+    public func leaveStopped() {
+        guard stopped != nil, var linked else { return }
+        stop = nil
+        linked.leave()
+        self.linked = linked.earlier.isEmpty ? nil : linked
+        write(self.linked.flatMap { try? JSONEncoder().encode($0) })
         reschedule()
     }
 }

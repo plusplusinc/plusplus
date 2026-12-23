@@ -198,12 +198,13 @@ private struct LeavesTheBand: ViewModifier {
 }
 
 /// The Watch's workout session stopped while the workout ran (`WatchStop`): what happened, as
-/// far as the Watch was told, that the workout goes on on the phone, and Continue, which takes
-/// the Watch back, ending another app's workout where one took over. No set is taken here
-/// until then.
+/// far as the Watch was told, and nothing of the phone, which it no longer hears. Continue takes
+/// the Watch back, ending another app's workout where one took over; Close leaves it, ending
+/// none. No set is taken here until Continue.
 struct StoppedPage: View {
     let stop: WatchStop
     let continueHere: () -> Void
+    let close: () -> Void
 
     var body: some View {
         WatchScreen {
@@ -217,14 +218,23 @@ struct StoppedPage: View {
                 .clearOfClock()
                 Text(
                     stop == .anotherApp
-                        ? "Yours is still on your iPhone. Continuing here ends the other one."
-                        : "Your workout is still on your iPhone. Continue to follow it here again.",
+                        ? "Your Watch stopped following yours. Continue ends the other app's."
+                        : "Your Watch stopped following your workout. Continue to follow it again.",
                 )
                 .ppWatchFont(.body)
                 .foregroundStyle(Color.pp(.textSecondary))
             }
         } keys: {
-            WatchKey("Continue", isPrimary: true, action: continueHere)
+            KeyPair {
+                WatchKey("Close", isSmall: true, part: .leading, action: close)
+                WatchKey(
+                    "Continue",
+                    isPrimary: true,
+                    isSmall: true,
+                    part: .trailing,
+                    action: continueHere,
+                )
+            }
         }
     }
 }
