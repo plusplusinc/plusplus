@@ -44,6 +44,8 @@ public struct SetSteps {
     }
 
     let label: String
+    /// Whether the numbers are times, "18m 20s", which take more room between the keys.
+    let isTime: Bool
     let isVariable: Binding<Bool>
     let lines: [Line]
     let onStep: (Line.ID, StepKey) -> Void
@@ -54,11 +56,13 @@ public struct SetSteps {
     /// `lines` hold each set's own number while `isVariable`, else every one the shared number.
     public init(
         label: String,
+        isTime: Bool = false,
         isVariable: Binding<Bool>,
         lines: [Line],
         onStep: @escaping (Line.ID, StepKey) -> Void,
     ) {
         self.label = label
+        self.isTime = isTime
         self.isVariable = isVariable
         self.lines = lines
         self.onStep = onStep
@@ -116,6 +120,10 @@ struct SetStepLines: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// A number's room between its keys.
     @ScaledMetric(relativeTo: .body) private var valueWidth: CGFloat = 72
+    /// The same for a time: "18m 20s" with a clear gap on either side.
+    @ScaledMetric(relativeTo: .body) private var timeWidth: CGFloat = 104
+    /// A name's room before the keys, "Set 3", which they narrow to leave.
+    @ScaledMetric(relativeTo: .body) private var nameWidth: CGFloat = 64
 
     static let keyHeight: CGFloat = 48
     /// The keys' inset in the card, and what it takes off their corners, so the two are
@@ -158,7 +166,11 @@ struct SetStepLines: View {
     }
 
     private var columns: StepLineLayout.Columns {
-        .init(valueWidth: valueWidth, isStacked: dynamicTypeSize.isAccessibilitySize)
+        .init(
+            valueWidth: steps.isTime ? timeWidth : valueWidth,
+            nameWidth: nameWidth,
+            isStacked: dynamicTypeSize.isAccessibilitySize,
+        )
     }
 
     var body: some View {

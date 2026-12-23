@@ -12,23 +12,34 @@ struct StepLineLayout: Layout {
     struct Columns: Equatable {
         /// A number's room between its keys, at most what the width leaves it.
         let valueWidth: CGFloat
+        /// The name's room before the keys, unless it is stacked over them.
+        let nameWidth: CGFloat
         /// The name over the keys, which start at the line's leading edge, not its end.
         let isStacked: Bool
 
-        static let keyWidth: CGFloat = 76
+        /// A key's width with room to spare, and the least it narrows to at the larger text sizes.
+        static let keyWidths: ClosedRange<CGFloat> = 48 ... 76
+
+        /// Each key's width in a line `width` wide: what the number and the name leave.
+        func keyWidth(in width: CGFloat) -> CGFloat {
+            let left = (width - valueWidth - (isStacked ? 0 : nameWidth)) / 2
+            return min(max(left, Self.keyWidths.lowerBound), Self.keyWidths.upperBound)
+        }
 
         /// Where the − and the + keys start, in a line `width` wide.
         func keys(in width: CGFloat) -> (minus: CGFloat, plus: CGFloat) {
-            let apart = Self.keyWidth + max(0, min(valueWidth, width - Self.keyWidth * 2))
-            let minus = isStacked ? 0 : width - Self.keyWidth - apart
+            let key = keyWidth(in: width)
+            let apart = key + max(0, min(valueWidth, width - key * 2))
+            let minus = isStacked ? 0 : width - key - apart
             return (minus, minus + apart)
         }
 
         /// The key whose column holds `x` in a line `width` wide.
         func key(at x: CGFloat, width: CGFloat) -> StepKey? {
             let (minus, plus) = keys(in: width)
-            if (minus ... minus + Self.keyWidth).contains(x) { return .decrease }
-            return (plus ... plus + Self.keyWidth).contains(x) ? .increase : nil
+            let key = keyWidth(in: width)
+            if (minus ... minus + key).contains(x) { return .decrease }
+            return (plus ... plus + key).contains(x) ? .increase : nil
         }
     }
 
@@ -38,7 +49,7 @@ struct StepLineLayout: Layout {
     }
 
     private func lineHeight(_ subviews: Subviews) -> CGFloat {
-        subviews[2].sizeThatFits(.init(width: Columns.keyWidth, height: nil)).height
+        subviews[2].sizeThatFits(.init(width: Columns.keyWidths.upperBound, height: nil)).height
     }
 
     func sizeThatFits(
@@ -62,8 +73,9 @@ struct StepLineLayout: Layout {
             constant + (variable - constant) * spread
         }
         let apart = columns.keys(in: bounds.width)
+        let keyWidth = columns.keyWidth(in: bounds.width)
         let height = lineHeight(subviews)
-        let width = between((bounds.width - Spacing.sm) / 2, Columns.keyWidth)
+        let width = between((bounds.width - Spacing.sm) / 2, keyWidth)
         let minus = between(0, apart.minus)
         let plus = between(bounds.width - width, apart.plus)
         let middle = bounds.minY + nameHeight(subviews) + height / 2
@@ -81,7 +93,7 @@ struct StepLineLayout: Layout {
         subviews[1].place(
             at: CGPoint(x: bounds.minX + (minus + width + plus) / 2, y: middle),
             anchor: .center,
-            proposal: .init(width: apart.plus - apart.minus - Columns.keyWidth, height: height),
+            proposal: .init(width: apart.plus - apart.minus - keyWidth, height: height),
         )
         for (key, x) in [(subviews[2], minus), (subviews[3], plus)] {
             key.place(

@@ -71,6 +71,7 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
         let isVariable = row.isVariable(part)
         return SetSteps(
             label: row.label(of: part),
+            isTime: part == .target && row.plan.target.isTime,
             isVariable: Binding { isVariable } set: { isOn in
                 bySet.onVary { item.setVariable(isOn, part) }
             },
@@ -186,14 +187,15 @@ extension StepDirection {
 }
 
 extension ValueRuler {
-    /// Room for a "10:00" label each 30 s, six 5 s ticks apart, with a gap between labels.
+    /// Wide enough to drag a 5 s tick at a time.
     private static var timeSpacing: CGFloat {
         10
     }
 
     /// A ruler in seconds, a timed set's or a rest's: a tick each 5 s, so a drag can rest on any
-    /// 5 s (a rest's − / + still go to its 15 s marks), taller each 15 s, labeled each 30 s in
-    /// minutes and seconds as the open row reads.
+    /// 5 s (a rest's − / + still go to its 15 s marks), taller each 15 s and
+    /// tallest each 30 s, labeled at 30 s and each whole minute: "17m 30s" between "17m" and
+    /// "18m" ran into both.
     static func time(
         _ seconds: Int,
         range: ClosedRange<Int>,
@@ -207,7 +209,11 @@ extension ValueRuler {
             medium: 15,
             major: 30,
             spacing: timeSpacing,
-            label: { WorkoutExercise.rulerTime(Int($0), locale: locale) },
+            label: { mark in
+                let seconds = Int(mark)
+                guard seconds < 60 || seconds.isMultiple(of: 60) else { return "" }
+                return WorkoutExercise.rulerTime(seconds, locale: locale)
+            },
             onChange: { set(Int($0.rounded())) },
         )
     }
