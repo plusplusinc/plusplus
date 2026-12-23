@@ -27,25 +27,45 @@ extension WorkoutPhase {
         return true
     }
 
-    /// After any write of `live` under the screen at rest, whose set had `count` before it:
-    /// where an edit (a row added, deleted, moved, changed to reps or to a time) leaves the set
-    /// on a "Start in", in it, whose end the count's watch draws; where it took the count away,
-    /// or put another in its place already counting, up. Otherwise unchanged: a "Start in" just
-    /// run out is its watch's to end, so a name typed then leaves it be. Only at rest, never
-    /// mid-sequence, whose own landing takes the count.
+    /// After any write of `live` under the screen settled, at rest on a set or in a rest drawn
+    /// and settled, the screen up on `set` before it, with `count`: where the store now puts a
+    /// screen opening on it (`init(resuming:at:)`), so an edit (a row added, deleted, moved, its
+    /// sets, rest, reps or time changed) never leaves the screen in a rest the store has none
+    /// of, nor up on a set the store rests before. Three beats the store can't say stay as the
+    /// screen plays them:
+    /// - At rest on the same set, any rest before it is past, as the screen has landed on it
+    ///   (`LiveWorkout.landing(at:)`): a rest made longer never comes back.
+    /// - At rest, a "Start in" just run out ends with its light tap, so a name typed then leaves
+    ///   it be.
+    /// - In a rest, its end, with its move, as long as anything is left to do: the rest drawn
+    ///   again toward the set it now leads to, the next exercise's or its own exercise's next,
+    ///   its end played at once where the edit took the rest away.
+    ///
+    /// Never mid-sequence, whose own landing takes the count and the rest.
     @discardableResult
-    public mutating func settleCount(
+    public mutating func settleEdit(
         on live: LiveWorkout?,
+        upOn set: PlannedSet?,
         from count: SetCount?,
         at now: Date,
     ) -> Bool {
-        guard isAtRest else { return false }
         let settled: Self
-        if case .countingIn = live?.landing(at: now) {
-            settled = .countingIn
-        } else if live?.setCount == nil || live?.setCount != count {
-            settled = .running
-        } else {
+        switch self {
+        case .running, .countingIn:
+            if let live, live.currentSet == set {
+                settled = .atRest(in: live.landing(at: now))
+            } else {
+                settled = Self(resuming: live, at: now)
+            }
+            if self == .countingIn, settled == .running, live?.setCount != nil,
+               live?.setCount == count
+            {
+                return false
+            }
+        case let .resting(rest) where rest.beat == .settled:
+            settled = live.flatMap { Self.settledRest(after: rest.set, on: $0) }
+                .map(Self.resting) ?? Self(resuming: live, at: now)
+        default:
             return false
         }
         guard settled != self else { return false }

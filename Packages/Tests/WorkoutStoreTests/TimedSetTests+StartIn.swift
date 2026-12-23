@@ -171,7 +171,7 @@ extension TimedSetTests {
     An edit settles on its set's count under a rest made longer, which stays over, and on \
     another set's, up
     """)
-    func settleCountOfAnotherSet() throws {
+    func settleEditOfAnotherSet() throws {
         let logged = try Self.logged(Self.started(Self.workout()), at: 22)
         let arrived = try #require(logged.handling(.arrived, at: Self.at(23)))
         let count = try #require(arrived.setCount)
@@ -181,11 +181,12 @@ extension TimedSetTests {
         // The rest was over: the longer one never runs again (`LiveWorkout.keepingRestOver`).
         #expect(live.situation(at: Self.at(24)) == .countingIn(count))
         var running = WorkoutPhase.running
-        running.settleCount(on: live, from: nil, at: Self.at(24))
+        running.settleEdit(on: live, upOn: count.set, from: nil, at: Self.at(24))
         #expect(running == .countingIn, "Its Start in still runs")
         var countingIn = WorkoutPhase.countingIn
         let up = Self.at(count.startClock + 1)
-        countingIn.settleCount(on: live, from: SetCount(set: count.set, startClock: 99), at: up)
+        let other = SetCount(set: count.set, startClock: 99)
+        countingIn.settleEdit(on: live, upOn: count.set, from: other, at: up)
         #expect(countingIn == .running, "The edit put a count already running in its place")
     }
 }
