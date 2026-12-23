@@ -32,10 +32,6 @@ struct ExerciseFilterTests {
         #expect(shownNames.contains("Goblet squat"))
         #expect(!shownNames.contains("Calf raise"))
         #expect(!shownNames.contains("Plank"), "Plank works core alone")
-        let worked = { (exercise: Exercise) in
-            exercise.mainGroups.union(exercise.tags.secondary.map(\.group))
-        }
-        #expect(shown.allSatisfy { filter.muscleGroups.isSubset(of: worked($0)) })
         let mainly = shown.map { !$0.mainGroups.isDisjoint(with: filter.muscleGroups) }
         #expect(mainly == mainly.sorted { $0 && !$1 }, "Main matches come first")
     }

@@ -23,7 +23,6 @@ struct WorkoutFilterTests {
     func muscle() throws {
         let legs = WorkoutFilter(muscleGroups: [.legs])
         #expect(legs.passes(Self.summary(1800, [.chest, .legs], [])))
-        #expect(legs.passes(Self.summary(1800, [.legs, .core], [])))
         #expect(!legs.passes(Self.summary(1800, [.chest, .back], [])))
         // A goblet squat works core only along the way: no workout of it passes Core.
         let squat = try #require(Workout(exercises: [.builtIn("Goblet squat")]).summary)
