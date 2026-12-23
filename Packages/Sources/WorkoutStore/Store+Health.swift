@@ -7,14 +7,19 @@ extension Store {
     /// Every finished workout session Health has no id for and can have as it is
     /// (`WorkoutSession.healthWithheld`), the earliest finish first, a tie by id. Each withheld
     /// one stays stored without an id, so every catch-up looks at it again. The sets come in the
-    /// same fetch: a workout with no stored type takes its type from them.
+    /// same fetch: a workout with no stored type takes its type from them. One a backup's
+    /// restore brought back is never owed: Health most often brings its own copy back, and
+    /// sending it again would double it.
     public func owedToHealth() throws -> [WorkoutSession] {
         var unsent = FetchDescriptor<StoredWorkoutSession>(
             predicate: #Predicate { $0.endedAt != nil && $0.healthWorkoutID == nil },
             sortBy: [SortDescriptor(\.endedAt), SortDescriptor(\.id)],
         )
         unsent.relationshipKeyPathsForPrefetching = [\.sets]
-        let read = try modelContext.fetch(unsent).map(\.workoutSession)
+        let restored = try restoredSessions()
+        // Left out as rows, before their sets are read into values.
+        let read = try modelContext.fetch(unsent).filter { !restored.contains($0.id) }
+            .map(\.workoutSession)
         let owed = read.filter { $0.healthWithheld == nil }
         if owed.count < read.count {
             Logger.storage.notice("\(read.count - owed.count) workouts withheld from Apple Health")

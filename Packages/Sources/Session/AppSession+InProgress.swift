@@ -43,6 +43,7 @@ extension AppSession {
         deleteIfCleared()
         health.offerAtFinish()
         catchUpHealth()
+        backup?.backUp()
     }
 
     /// Ends the workout keeping nothing of it, as if Start never ran: Log has nothing to bring in.

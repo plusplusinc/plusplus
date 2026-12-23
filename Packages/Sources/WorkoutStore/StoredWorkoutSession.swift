@@ -2,8 +2,7 @@ import Foundation
 import OSLog
 import SwiftData
 
-/// The stored shape of a time through a workout, `WorkoutSession`, and of its sets. The class
-/// names will be CloudKit record types once sync is on.
+/// The stored shape of a time through a workout, `WorkoutSession`, and of its sets.
 typealias StoredWorkoutSession = StoreSchemaV21.StoredWorkoutSession
 typealias StoredLoggedSet = StoreSchemaV21.StoredLoggedSet
 

@@ -335,7 +335,7 @@ public actor Store {
 #if DEBUG
 extension Store {
     /// Empties the store, so a UI test starts from a new workout, no workout session, and no
-    /// exercise anyone created or customized.
+    /// exercise anyone created or customized, and no backup's receipts.
     public func deleteAll() throws {
         try saveOrRollback {
             for exercise in try modelContext.fetch(FetchDescriptor<StoredExercise>()) {
@@ -355,6 +355,9 @@ extension Store {
             }
             for weekPlan in try modelContext.fetch(FetchDescriptor<StoredWeekPlan>()) {
                 modelContext.delete(weekPlan)
+            }
+            for receipt in try modelContext.fetch(FetchDescriptor<StoredBackupReceipt>()) {
+                modelContext.delete(receipt)
             }
         }
     }

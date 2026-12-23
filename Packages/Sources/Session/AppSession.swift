@@ -108,6 +108,9 @@ public final class AppSession {
 
     /// Saving finished workouts to Apple Health.
     public let health: HealthSaving
+    /// Backing workouts up to the account signed in, asked to run after a finish or a delete
+    /// from Log, each run once the writes before it have landed.
+    @ObservationIgnored let backup: WorkoutBackup?
     /// Nil when the store didn't open: switching works in memory, and nothing saves.
     @ObservationIgnored let store: Store?
     /// Names a workout session after its workout, at Start and again at Finish.
@@ -138,9 +141,11 @@ public final class AppSession {
         store: Store?,
         namer: WorkoutNamer,
         health: HealthSaving = HealthSaving(client: .unavailable),
+        backup: WorkoutBackup? = nil,
     ) {
         self.namer = namer
         self.health = health
+        self.backup = backup
         opened = workout
         current = workout
         self.workoutSession = workoutSession
@@ -148,6 +153,7 @@ public final class AppSession {
         self.store = store
         (saves, saving) = Self.startSaving(to: store)
         workoutSessionWrites = Self.startWritingWorkoutSessions(to: store)
+        backup?.beforeRun = { [weak self] in await self?.workoutSessionWritesLanded() }
     }
 
     /// Every saved workout, the open one as it is now, in alphabetical order of the names they

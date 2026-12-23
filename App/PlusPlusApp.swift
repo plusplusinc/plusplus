@@ -15,6 +15,9 @@ struct PlusPlusApp: App {
     private let resetsStore: Bool
     /// The appearance chosen, read here so the first frame shows it.
     @State private var look: Look
+    /// Backing workouts up, here and not in the session, so a launch with no window could run
+    /// one. No build has a server yet, so it is unavailable and nothing leaves the phone.
+    @State private var backup: WorkoutBackup
 
     init() {
         do {
@@ -31,7 +34,7 @@ struct PlusPlusApp: App {
         // launch.
         // A launch argument (`-appearance light`) still answers, from its own domain.
         if resetsStore {
-            for key in Look.keys + HealthSaving.keys {
+            for key in Look.keys + HealthSaving.keys + WorkoutBackup.keys {
                 UserDefaults.standard.removeObject(forKey: key)
             }
         }
@@ -44,6 +47,7 @@ struct PlusPlusApp: App {
         resetsStore = false
         #endif
         _look = State(initialValue: Look())
+        _backup = State(initialValue: WorkoutBackup(client: .unavailable, store: store))
         // At launch, before anything else, so a mirrored session the Watch starts is never
         // missed (Apple's `workoutSessionMirroringStartHandler`).
         WorkoutMirror.listen()
@@ -51,19 +55,24 @@ struct PlusPlusApp: App {
 
     var body: some Scene {
         WindowGroup {
-            WorkoutLauncher(store: store, namer: namer, resetsStore: resetsStore)
-                // The window itself is held, so the bars, sheets, alerts, and keyboard follow;
-                // nil with Automatic on lets it follow the phone. Void draws only where the
-                // scheme is dark (`Color.pp`).
-                .preferredColorScheme(look.colorScheme)
-                .environment(\.isVoid, look.isVoid)
-                .environment(look)
-                #if DEBUG
-                // The public value can't be set; its underscored twin is what it reads.
-                .transformEnvironment(\._accessibilityReduceMotion) { reduces in
-                    reduces = reduces || LaunchOptions.reducesMotion
-                }
-                #endif
+            WorkoutLauncher(
+                store: store,
+                namer: namer,
+                resetsStore: resetsStore,
+                backup: backup,
+            )
+            // The window itself is held, so the bars, sheets, alerts, and keyboard follow;
+            // nil with Automatic on lets it follow the phone. Void draws only where the
+            // scheme is dark (`Color.pp`).
+            .preferredColorScheme(look.colorScheme)
+            .environment(\.isVoid, look.isVoid)
+            .environment(look)
+            #if DEBUG
+            // The public value can't be set; its underscored twin is what it reads.
+            .transformEnvironment(\._accessibilityReduceMotion) { reduces in
+                reduces = reduces || LaunchOptions.reducesMotion
+            }
+            #endif
         }
     }
 }

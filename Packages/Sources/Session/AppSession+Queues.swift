@@ -87,8 +87,7 @@ extension AppSession {
     /// ruler's ticks itself and writes them to the workout as the finger lifts and as the ruler
     /// rests, so the workout screen, the Watch, and the Live Activity follow at the lift. Any
     /// other change to the workout meanwhile reaches them at once, but the store gets only the
-    /// newest change each `heldSaveInterval`, and at rest the last, each a store transaction
-    /// (and, once the store syncs, a change for CloudKit to send).
+    /// newest change each `heldSaveInterval`, and at rest the last, each a store transaction.
     ///
     /// The finger lifting, another ruler taking hold, the row's sheet closing, Start, the person's
     /// actions (`.did`),
