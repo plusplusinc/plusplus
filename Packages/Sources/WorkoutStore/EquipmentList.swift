@@ -105,9 +105,14 @@ public struct EquipmentList: Equatable, Sendable {
 
     /// Whether a piece, other than `id` if given, is named `name`, by the one rule for a taken
     /// name, an exercise's too (`isName(_:among:)`): "pull up bar" is Pull-up bar's name, and
-    /// "Block" is not Blocks'. A rename may keep its own name, or change only its case.
+    /// "Block" is not Blocks'. A rename may keep its own name, or change only its case. Its own
+    /// name exactly is never taken, so two stored under names the rule judges the same, as before
+    /// a change to it, can each still save.
     public func hasPiece(named name: String, besides id: Equipment? = nil) -> Bool {
-        isName(name, among: all.filter { $0 != id }.compactMap(self.name(of:)))
+        if let id, self.name(of: id) == name.trimmingCharacters(in: .whitespacesAndNewlines) {
+            return false
+        }
+        return isName(name, among: all.filter { $0 != id }.compactMap(self.name(of:)))
     }
 
     /// Whether `name` can name a piece, or, `besides` a piece, rename it: something is typed, and

@@ -54,6 +54,22 @@ struct EquipmentListTests {
         #expect(named == ["Band 2", "Band 10"])
     }
 
+    @Test("Two pieces stored under names the rule judges the same can each keep their name")
+    func twinPiecesKeepNames() {
+        let pieces = ["Curl ❤️", "Curl ☀️"].enumerated().map { index, name in
+            CreatedEquipment(
+                id: Equipment(rawValue: "equipment:twin-\(index)"),
+                name: name,
+                createdAt: Date(timeIntervalSince1970: TimeInterval(index)),
+            )
+        }
+        let list = EquipmentList(created: pieces)
+        for piece in pieces {
+            #expect(list.canName(piece.name, besides: piece.id))
+        }
+        #expect(!list.canName(pieces[1].name, besides: pieces[0].id))
+    }
+
     @Test("A line lowercases built-ins after the first and keeps a created name's capitals")
     func line() {
         #expect(Self.list.line(of: [.bench, .dumbbells]) == "Bench, dumbbells")

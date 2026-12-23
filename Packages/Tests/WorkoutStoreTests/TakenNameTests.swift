@@ -37,6 +37,13 @@ struct TakenNameTests {
         Case(taken: "❤️", typed: "❤️", isTaken: true),
         Case(taken: "❤️", typed: " ❤️ ", isTaken: true),
         Case(taken: "Curl ❤️", typed: "Curl ☀️", isTaken: true),
+        Case(taken: "❤", typed: "❤️", isTaken: true),
+        Case(taken: "❤️", typed: "❤", isTaken: true),
+        // A keycap keeps only its enclosing mark, no letter or digit.
+        Case(taken: "❤️", typed: "#️⃣", isTaken: false),
+        Case(taken: "#️⃣", typed: "*️⃣", isTaken: false),
+        Case(taken: "💪", typed: "#️⃣", isTaken: false),
+        Case(taken: "1", typed: "1️⃣", isTaken: true),
         Case(taken: "Dowel", typed: "   ", isTaken: false),
         Case(taken: "Dowel", typed: "", isTaken: false),
     ]
