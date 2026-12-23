@@ -76,6 +76,22 @@ struct LiveWorkoutLateTests {
         #expect(joined.healthWithheld == nil)
     }
 
+    @Test("An older Watch's Continue, naming no pause, ends the one before it in its batch")
+    func olderContinueEndsItsPause() {
+        let late = Self.wrist([
+            Tap(action: .pause, at: 200),
+            Tap(action: .resume, at: 260),
+            Tap(action: .pause, at: 300),
+            Tap(action: .resume, at: 330),
+        ])
+        let joined = Self.finished().joining(late)
+        #expect(joined.pauses == [
+            DateInterval(start: Self.at(200), end: Self.at(260)),
+            DateInterval(start: Self.at(300), end: Self.at(330)),
+        ])
+        #expect(joined.endedAt == Self.at(600))
+    }
+
     @Test("A wrist Continue ends there a pause the phone's Finish found open")
     func continueEndsPauseOpenAtFinish() {
         // The wrist's pause reached the phone, its Continue did not, and the phone finished.

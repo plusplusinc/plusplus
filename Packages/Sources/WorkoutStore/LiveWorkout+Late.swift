@@ -32,8 +32,7 @@ extension LiveWorkout {
         guard let end = workoutSession.endedAt else { return workoutSession }
         var open = self
         open.workoutSession = workoutSession.reopening()
-        let before = late.filter { $0.at <= end }
-        let ended = LinkAction.pausesEnded(in: before)
+        let (before, ended) = LinkAction.pairingPauses(in: late.filter { $0.at <= end })
         for action in before where !ended.contains(action.seq) {
             switch action.action.action {
             case .log, .change, .resume, .beginCount, .extendCount:
@@ -49,19 +48,25 @@ extension LiveWorkout {
 }
 
 extension LinkAction {
-    /// Of `actions`, sent together in order, the numbers of the pauses a Continue among them
+    /// `actions`, sent together in order, and the numbers of the pauses a Continue among them
     /// ends. Each is kept whole, from that Continue (`LiveWorkout.isOwnPause(_:)`), and not
     /// applied as a pause first, which a pause in progress on the device hearing them would
-    /// drop.
-    public static func pausesEnded(in actions: [Self]) -> Set<Int> {
+    /// drop. A Continue names its pause by when it began; one from a Watch build before that
+    /// names none, and ends the nearest pause before it that no Continue ends yet, whose start
+    /// it is given.
+    public static func pairingPauses(in actions: [Self]) -> (actions: [Self], ended: Set<Int>) {
+        var paired = actions
         var ended: Set<Int> = []
-        for (index, action) in actions.enumerated() where action.action.action == .resume {
-            guard let since = action.action.since,
-                  let pause = actions[..<index]
-                      .last(where: { $0.action.action == .pause && $0.at == since })
-            else { continue }
+        for index in paired.indices where paired[index].action.action == .resume {
+            let open = paired[..<index]
+                .filter { $0.action.action == .pause && !ended.contains($0.seq) }
+            let since = paired[index].action.since
+            guard let pause = open.last(where: { since == nil || $0.at == since }) else {
+                continue
+            }
+            paired[index].action.since = pause.at
             ended.insert(pause.seq)
         }
-        return ended
+        return (paired, ended)
     }
 }

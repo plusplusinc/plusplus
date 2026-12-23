@@ -198,8 +198,7 @@ public final class PhoneLink {
         case let .actions(actions):
             let stored = applied(in: running.id)
             var highest = max(stored, heard[running.id] ?? 0)
-            let sorted = actions.sorted { $0.seq < $1.seq }
-            let ended = LinkAction.pausesEnded(in: sorted)
+            let (sorted, ended) = LinkAction.pairingPauses(in: actions.sorted { $0.seq < $1.seq })
             for action in sorted where action.seq > highest {
                 highest = action.seq
                 heard[running.id] = highest
