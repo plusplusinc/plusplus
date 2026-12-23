@@ -84,7 +84,9 @@ public final class PhoneLink {
             // The hello was for this workout: left running, its next round would find none
             // and send an end for another session, perhaps ahead of this one's.
             hello?.cancel()
-            sendEnd(end(of: running.id), for: running.id)
+            if isConnected {
+                sendEnd(end(of: running.id), for: running.id)
+            }
         }
         running = current
         guard let current else { return }
@@ -246,9 +248,9 @@ public final class PhoneLink {
     private static let appliedSessionKey = "watchLink.appliedSession"
     private static let appliedKey = "watchLink.applied"
 
-    /// The workout ended: three tries a second apart, as the Watch may be a moment away.
+    /// The workout ended: three tries a second apart, as the Watch may be a moment away. Tried
+    /// whether or not the link is up, as `isConnected` can trail it: a send with no link fails.
     private func sendEnd(_ end: LinkEnd, for id: UUID) {
-        guard isConnected else { return }
         Task { [weak self] in
             for _ in 0 ..< 3 {
                 self?.send(.ended(end), session: id)
