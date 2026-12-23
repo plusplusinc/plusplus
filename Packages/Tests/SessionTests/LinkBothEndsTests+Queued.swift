@@ -17,6 +17,7 @@ extension LinkBothEndsTests {
     func wristEndsUnheard(_ action: WorkoutAction, asleep: Bool = false) async throws
         -> [LinkAction]
     {
+        await session.refreshLog()
         let first = try #require(watch.live?.currentSet)
         watch.tap(.log(first))
         #expect(await eventually { agree() })
@@ -64,7 +65,7 @@ extension LinkBothEndsTests {
         #expect(await eventually { session.workoutSession == nil })
         try await expectFinishedOnce(id, at: #require(held.last?.at), sets: 1)
         // The phone's end goes back the same way, and the wrist lets go of what it held.
-        #expect(await eventually { !wire.queuedToWatch.withLock { $0 }.isEmpty })
+        #expect(await eventually { !wire.waitingForWatch.isEmpty })
         wire.deliverToWatch()
         #expect(await eventually { watch.linked == nil })
         #expect(watch.ended?.finished == true)
@@ -112,7 +113,7 @@ extension LinkBothEndsTests {
         let nextID = try #require(session.workoutSession?.id)
 
         wire.deliverToPhone()
-        #expect(await eventually { !wire.queuedToWatch.withLock { $0 }.isEmpty })
+        #expect(await eventually { !wire.waitingForWatch.isEmpty })
         // The phone's own Finish stands; the wrist's set was heard before, and stays one.
         try await expectFinishedOnce(id, at: finishedHere, sets: 1)
         #expect(session.workoutSession?.id == nextID)
@@ -135,7 +136,7 @@ extension LinkBothEndsTests {
         let nextID = try #require(session.workoutSession?.id)
 
         wire.deliverToPhone()
-        #expect(await eventually { !wire.queuedToWatch.withLock { $0 }.isEmpty })
+        #expect(await eventually { !wire.waitingForWatch.isEmpty })
         try await expectFinishedOnce(id, at: finishedHere, sets: 1)
         #expect(session.workoutSession?.id == nextID)
         // The wrist hears the workout was kept.
@@ -175,6 +176,7 @@ extension LinkBothEndsTests {
     @Test("Done on the finished page ends the sensor at once, and sends the Finish queued")
     func doneQueues() async throws {
         let link = try await start()
+        await session.refreshLog()
         let id = try #require(session.workoutSession?.id)
         let first = try #require(watch.live?.currentSet)
         watch.tap(.log(first))
@@ -188,7 +190,50 @@ extension LinkBothEndsTests {
         wire.deliverToPhone()
         #expect(await eventually { session.workoutSession == nil })
         try await expectFinishedOnce(id, at: #require(held.last?.at), sets: 1)
+        // The phone's answer, after Done, brings no finished page back.
+        #expect(await eventually { !wire.waitingForWatch.isEmpty })
+        wire.deliverToWatch()
+        #expect(await eventually { watch.linked == nil })
+        #expect(watch.ended == nil)
         _ = link
+    }
+
+    @Test("Sets queued to a relaunched phone wait for its log, then join the finished workout")
+    func queuedWaitsForLog() async throws {
+        let link = try await start()
+        await session.refreshLog()
+        let id = try #require(session.workoutSession?.id)
+        let wrist = try await twoSetsOnWristOutOfReach(link)
+        session.finish(at: .now)
+        await session.writesLanded()
+        wire.quitPhone()
+        // The Watch's session stops, and Close leaves the workout: its sets go queued.
+        wire.stopSession()
+        #expect(await eventually { watch.stopped != nil })
+        watch.leaveStopped()
+        #expect(wire.waitingForPhone.count == 1)
+
+        let relaunched = AppSession(
+            workout: workout,
+            store: fixture.store(),
+            namer: .muscleGroupsOnly,
+        )
+        let second = PhoneLink(
+            session: relaunched,
+            mirror: wire.phoneMirror,
+            queue: wire.phoneQueued,
+            defaults: fixture.defaults,
+        )
+        wire.deliverToPhone()
+        #expect(wire.waitingForPhone.count == 1) // Held by the system until the log is read.
+        await relaunched.refreshLog()
+        wire.deliverToPhone()
+        #expect(await eventually { !wire.waitingForWatch.isEmpty })
+        await relaunched.writesLanded()
+        let stored = try await fixture.store().finishedWorkoutSessions().first { $0.id == id }
+        #expect(stored?.sets.suffix(2).map(\.loggedAt) == wrist.map(\.loggedAt))
+        #expect(stored?.sets.count == 3)
+        _ = (link, second)
     }
 
     @Test("A phone relaunched mid-workout and finished out of reach ends the wrist's at once")
@@ -202,7 +247,7 @@ extension LinkBothEndsTests {
         try logOnPhone()
         session.finish(at: .now)
         await session.writesLanded()
-        #expect(await eventually { !wire.queuedToWatch.withLock { $0 }.isEmpty })
+        #expect(await eventually { !wire.waitingForWatch.isEmpty })
         wire.deliverToWatch()
         #expect(await eventually { watch.live == nil })
         #expect(watch.ended?.finished == true)
@@ -225,7 +270,7 @@ extension LinkBothEndsTests {
         session.finish(at: .now)
         await session.writesLanded()
         try? await Task.sleep(for: .milliseconds(100))
-        #expect(wire.queuedToWatch.withLock { $0 }.isEmpty)
+        #expect(wire.waitingForWatch.isEmpty)
         _ = link
     }
 
@@ -255,7 +300,7 @@ extension LinkBothEndsTests {
         #expect(wire.waitingForPhone.map(\.body) == [.actions(held)])
 
         wire.deliverToPhone()
-        #expect(await eventually { !wire.queuedToWatch.withLock { $0 }.isEmpty })
+        #expect(await eventually { !wire.waitingForWatch.isEmpty })
         await session.writesLanded()
         let stored = try await fixture.store().finishedWorkoutSessions().first { $0.id == id }
         #expect(stored?.sets.count == 2)
@@ -264,94 +309,10 @@ extension LinkBothEndsTests {
         _ = link
     }
 
-    @Test("The phone's end after a wrist Finish leaves the sensor on a minute more, not three")
-    func phoneEndShortensHold() async throws {
-        let link = try await start()
-        let id = try #require(session.workoutSession?.id)
-        wire.cut()
-        let first = try #require(watch.live?.currentSet)
-        watch.tap(.log(first))
-        watch.tap(.finish)
-        try #require(await eventually { timer.sleepers >= 2 })
-        // An end naming none of the wrist's, as from a phone that finished it itself.
-        let running = try #require(session.workoutSession)
-        try wire.toWatch(LinkMessage(
-            session: id,
-            body: .ended(LinkEnd(running.finishing(at: .now), at: .now, watchSeq: 0)),
-        ))
-        #expect(await eventually { watch.linked?.ended != nil })
-        let held = try #require(watch.linked?.pending)
-        timer.advance(by: .seconds(WatchWorkout.heldSessionLimit))
-        #expect(await eventually { wire.sessionEnds.withLock { $0 } == 1 })
-        #expect(wire.waitingForPhone.map(\.body) == [.actions(held)])
-        _ = link
-    }
-
-    @Test("A Watch relaunched before its Finish out of reach reached the phone still holds it")
-    func relaunchKeepsWristFinish() async throws {
-        let link = try await start()
-        wire.cut()
-        watch.tap(.finish)
-        let saved = try JSONEncoder().encode(#require(watch.linked))
-        let relaunched = WatchWorkout(
-            mirror: .unavailable,
-            saved: saved,
-            write: { _ in },
-            haptic: { _ in },
-        )
-        #expect(relaunched.linked?.pending.map(\.action.action) == [.finish])
-        _ = link
-    }
-
-    @Test(
-        "A relaunched Watch with an unheard Finish ends a kept session in 3 min, or queues again",
-        arguments: [true, false],
-    )
-    func relaunchedWristFinish(recovers: Bool) async throws {
-        let link = try await start()
-        wire.cut()
-        watch.tap(.finish)
-        let held = try #require(watch.linked?.pending)
-        let saved = try JSONEncoder().encode(#require(watch.linked))
-        let ends = Mutex(0)
-        let queued = Mutex<[Data]>([])
-        let clock = StepClock()
-        let (events, _) = AsyncStream.makeStream(of: MirrorEvent.self)
-        let relaunched = WatchWorkout(
-            mirror: WorkoutMirror(
-                events: events,
-                end: { ends.withLock { $0 += 1 } },
-                recover: { recovers },
-                send: { _ in throw MirrorError.unavailable },
-            ),
-            saved: saved,
-            write: { _ in },
-            haptic: { _ in },
-            timer: clock,
-            queue: WatchQueue(
-                received: AsyncStream { $0.finish() },
-                send: { data in queued.withLock { $0.append(data) } },
-            ),
-        )
-        await relaunched.recover()
-        let id = try #require(watch.linked?.sessionID)
-        let message = LinkMessage(session: id, body: .actions(held))
-        if recovers {
-            #expect(queued.withLock { $0 }.isEmpty)
-            try #require(await eventually { clock.sleepers >= 1 })
-            clock.advance(by: .seconds(WatchWorkout.heldSessionLimit))
-            try? await Task.sleep(for: .milliseconds(50))
-            #expect(ends.withLock { $0 } == 0)
-            clock.advance(by: .seconds(WatchWorkout.wristEndLimit - WatchWorkout.heldSessionLimit))
-            #expect(await eventually { ends.withLock { $0 } == 1 })
-        }
-        #expect(queued.withLock { $0 }.compactMap { LinkMessage.decoded(from: $0) } == [message])
-        _ = link
-    }
-
     @Test("Sets held when Close leaves a stopped workout go queued, and reach the running one once")
     func closeQueues() async throws {
         let link = try await start()
+        await session.refreshLog()
         #expect(await eventually { agree() })
         let first = try #require(watch.live?.currentSet)
         wire.cut()

@@ -37,15 +37,17 @@ final nonisolated class LinkWire: Sendable {
     let fromPhone = Mutex<[LinkMessage]>([])
 
     /// The queued way (`WatchQueue`): what each side queued and the other has yet to take,
-    /// delivered only when a test says, in order, however long after.
+    /// delivered only when a test says, in order, however long after, and only to an app that
+    /// opened its end, as the system holds it until then.
     private let phoneQueue = Mutex(QueueEnd())
     private let watchQueue = Mutex(QueueEnd())
-    let queuedToPhone = Mutex<[Data]>([])
-    let queuedToWatch = Mutex<[Data]>([])
 
     private struct QueueEnd {
         var received: AsyncStream<Data>
         var feed: AsyncStream<Data>.Continuation
+        var isOpen = false
+        /// What the other side queued for this one, not yet taken.
+        var waiting: [Data] = []
 
         init() {
             (received, feed) = AsyncStream.makeStream(of: Data.self)
@@ -53,47 +55,57 @@ final nonisolated class LinkWire: Sendable {
     }
 
     var phoneQueued: WatchQueue {
-        WatchQueue(
-            received: phoneQueue.withLock { $0.received },
-            send: { data in self.queuedToWatch.withLock { $0.append(data) } },
-        )
+        queued(onPhone: true)
     }
 
     var watchQueued: WatchQueue {
+        queued(onPhone: false)
+    }
+
+    /// The phone's end of the queue, or the Watch's.
+    private func queueEnd<R>(onPhone: Bool, _ body: (inout QueueEnd) -> R) -> R {
+        onPhone ? phoneQueue.withLock { body(&$0) } : watchQueue.withLock { body(&$0) }
+    }
+
+    private func queued(onPhone: Bool) -> WatchQueue {
         WatchQueue(
-            received: watchQueue.withLock { $0.received },
-            send: { data in self.queuedToPhone.withLock { $0.append(data) } },
+            received: queueEnd(onPhone: onPhone) { $0.received },
+            open: { self.queueEnd(onPhone: onPhone) { $0.isOpen = true } },
+            send: { data in self.queueEnd(onPhone: !onPhone) { $0.waiting.append(data) } },
         )
     }
 
-    /// The messages the Watch queued that the phone has yet to take.
+    /// The messages each side queued that the other has yet to take.
     var waitingForPhone: [LinkMessage] {
-        queuedToPhone.withLock { $0 }.compactMap { LinkMessage.decoded(from: $0) }
+        queueEnd(onPhone: true) { $0.waiting }.compactMap { LinkMessage.decoded(from: $0) }
     }
 
-    /// Delivers what the Watch queued to the phone app running now.
+    var waitingForWatch: [LinkMessage] {
+        queueEnd(onPhone: false) { $0.waiting }.compactMap { LinkMessage.decoded(from: $0) }
+    }
+
+    /// `message` waits for the Watch as if the phone queued it: a copy queued long ago.
+    func queueToWatch(_ message: LinkMessage) throws {
+        let data = try message.encoded()
+        queueEnd(onPhone: false) { $0.waiting.append(data) }
+    }
+
+    /// Delivers what the Watch queued to the phone app running now, if it opened its end.
     func deliverToPhone() {
-        let data = queuedToPhone.withLock { queued in
-            defer { queued = [] }
-            return queued
-        }
-        phoneQueue.withLock { end in
-            for item in data {
-                end.feed.yield(item)
-            }
-        }
+        deliver(onPhone: true)
     }
 
-    /// Delivers what the phone queued to the Watch.
     func deliverToWatch() {
-        let data = queuedToWatch.withLock { queued in
-            defer { queued = [] }
-            return queued
-        }
-        watchQueue.withLock { end in
-            for item in data {
-                end.feed.yield(item)
+        deliver(onPhone: false)
+    }
+
+    private func deliver(onPhone: Bool) {
+        queueEnd(onPhone: onPhone) { end in
+            guard end.isOpen else { return }
+            for data in end.waiting {
+                end.feed.yield(data)
             }
+            end.waiting = []
         }
     }
 
@@ -201,7 +213,9 @@ final nonisolated class LinkWire: Sendable {
         }
         phoneQueue.withLock { end in
             end.feed.finish()
+            let waiting = end.waiting
             end = QueueEnd()
+            end.waiting = waiting
         }
     }
 
