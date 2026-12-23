@@ -150,6 +150,33 @@ struct WeekRowsTests {
         #expect(plan.shuffle == nil)
         #expect(rows(plan, finishes, on: 24) == rows(Self.plan, finishes, on: 24))
     }
+
+    @Test("An add that leaves the top one next lets a finish not read yet move the order on")
+    func finishReadAfterAdd() {
+        var plan = Week.plan
+        plan.add(UUID(), finishes: [], now: Week.nov(23, 19))
+        #expect(Week.upNext(plan, [Week.done(Week.push, 23, 18)], on: 24)?.workoutID == Week.pull)
+    }
+
+    @Test("A row held on top stays held through a second change, a finish read late or not")
+    func holdKeptThroughSecondChange() {
+        let before = [Week.done(Week.push, 22)]
+        var plan = Week.plan
+        plan.reorder([Week.legs, Week.pull, Week.push], finishes: before, now: Week.nov(23, 9))
+        plan.reorder([Week.legs, Week.push, Week.pull], finishes: before, now: Week.nov(23, 10))
+        // Done before the drag to the top, and read only after it.
+        let late = before + [Week.done(Week.legs, 23, 8)]
+        #expect(Week.upNext(plan, late, on: 23)?.workoutID == Week.legs)
+    }
+
+    @Test("One done twice today is listed once, by its last finish")
+    func doneTwiceToday() {
+        let finishes = [
+            Week.done(Week.push, 23, 8), Week.done(Week.pull, 23, 9), Week.done(Week.push, 23, 10),
+        ]
+        #expect(WeekPlan.finished(on: Week.nov(23), finishes: finishes, calendar: Week.calendar)
+            == [Week.pull, Week.push])
+    }
 }
 
 /// A day whose edges a calendar check and a comparison against the day's start and end could
