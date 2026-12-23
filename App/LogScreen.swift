@@ -264,8 +264,10 @@ struct LogScreen: View {
         session.showThroughDrawer(.workouts, reduceMotion: reduceMotion)
     }
 
+    /// Today as the session reads it, so a new day redraws Log as it does Routine
+    /// (`AppSession.newDay(weightUnit:calendar:)`), and a launch argument's day reaches it too.
     var now: Date {
-        .now
+        session.now()
     }
 
     var calendar: Calendar {
