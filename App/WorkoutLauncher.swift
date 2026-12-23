@@ -78,6 +78,7 @@ struct WorkoutLauncher: View {
                     .publisher(for: UIApplication.willResignActiveNotification),
             ) { _ in session.saveHeld() }
             .onChange(of: scenePhase) { _, phase in
+                // Fed every phase, the background included, or it never knows the app left.
                 let comesBack = sceneReturn.comesBack(at: phase)
                 if phase != .active {
                     session.finishThroughDrawer()
