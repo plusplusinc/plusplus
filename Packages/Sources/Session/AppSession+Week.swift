@@ -5,7 +5,7 @@ import WorkoutStore
 extension AppSession {
     /// Shows Week and closes the drawer.
     public func showWeek() {
-        endThroughDrawer()
+        endTrip(showing: .week)
         screen = .week
         closeDrawer()
     }
