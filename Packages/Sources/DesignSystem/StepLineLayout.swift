@@ -17,8 +17,9 @@ struct StepLineLayout: Layout {
         /// The name over the keys, which start at the line's leading edge, not its end.
         let isStacked: Bool
 
-        /// A key's width with room to spare, and the least it narrows to at the larger text sizes.
-        static let keyWidths: ClosedRange<CGFloat> = 48 ... 76
+        /// A key's width with room to spare, and the least it narrows to at the larger text sizes:
+        /// its glyph's at the largest.
+        static let keyWidths: ClosedRange<CGFloat> = 60 ... 76
 
         /// Each key's width in a line `width` wide: what the number and the name leave.
         func keyWidth(in width: CGFloat) -> CGFloat {

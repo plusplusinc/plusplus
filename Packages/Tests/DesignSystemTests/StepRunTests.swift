@@ -30,9 +30,9 @@ struct StepRunTests {
             .init(valueWidth: value, nameWidth: name, isStacked: false)
         }
         #expect(columns(value: 104, name: 64).keyWidth(in: 330) == 76)
-        let large = columns(value: 140, name: 86)
-        #expect(large.keyWidth(in: 330) == 52)
-        #expect(large.keys(in: 330).minus == 86)
-        #expect(columns(value: 200, name: 120).keyWidth(in: 330) == 48)
+        let large = columns(value: 130, name: 76)
+        #expect(large.keyWidth(in: 330) == 62)
+        #expect(large.keys(in: 330).minus == 76)
+        #expect(columns(value: 200, name: 120).keyWidth(in: 330) == 60)
     }
 }
