@@ -145,4 +145,54 @@ extension LinkBothEndsTests {
         #expect(health.inHealth.withLock { $0 } == [id])
         _ = link
     }
+
+    @Test(
+        """
+        Sets planned each at its own numbers join the finished workout at them, one changed on \
+        the wrist at its change, on the mirrored session or queued
+        """,
+        arguments: [false, true],
+    )
+    func setsThatDifferJoin(queued: Bool) async throws {
+        func numbers(_ reps: Int, _ pounds: Double) -> SetNumbers {
+            SetNumbers(target: .reps(reps), weight: Weight(pounds, .pounds))
+        }
+        session.current.exercises[0].plan.sets = 3
+        session.current.exercises[0].plan.repsBySet = .init(isVariable: true, values: [12, 10, 8])
+        session.current.exercises[0].plan.weightBySet = .init(
+            isVariable: true,
+            values: [30, 35, 40],
+        )
+        let link = try await start()
+        await session.refreshLog()
+        try logOnPhone()
+        #expect(await eventually { agree() })
+        wire.cut()
+        #expect(await eventually { !link.isConnected })
+        try watch.tap(.log(#require(watch.live?.currentSet)))
+        watch.tap(.skipRest)
+        let third = try #require(watch.live?.currentSet)
+        watch.tap(.change(third, to: numbers(9, 40)))
+        watch.tap(.log(third))
+        if queued {
+            wire.stopSession()
+            #expect(await eventually { watch.stopped != nil })
+            watch.leaveStopped()
+        }
+        session.finish(at: .now)
+        if queued {
+            wire.deliverToPhone()
+        } else {
+            wire.connect()
+        }
+
+        #expect(await eventually { session.log?.workoutSessions.last?.sets.count == 3 })
+        await session.writesLanded()
+        let stored = try #require(try await fixture.store().finishedWorkoutSessions().first)
+        #expect(stored.sets.map(\.plannedNumbers) == [
+            numbers(12, 30), numbers(10, 35), numbers(8, 40),
+        ])
+        #expect(stored.sets.map(\.numbers) == [numbers(12, 30), numbers(10, 35), numbers(9, 40)])
+        _ = link
+    }
 }
