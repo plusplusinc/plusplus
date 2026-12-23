@@ -1288,6 +1288,180 @@ class Decide(unittest.TestCase):
         self.assertFalse([c for c in self.calls if "--auto " in c])
 
 
+class RetroHolds(unittest.TestCase):
+    """Which files keep a retro PR from merging at night: the ones that could loosen its limits."""
+
+    LINT = "CLAUDE_MD_WORDS=1698\nAGENT_DOCS_WORDS=27336\nswiftlint --strict\n"
+    AGENT = "---\nname: builder\ndescription: Builds.\ntools: Read, Edit\nmodel: claude-opus-5-5\n---\n\nBuild it.\n"
+
+    def holds(self, path, before="x\n", after="y\n"):
+        return nightly.retro_holds([path], lambda f: before, lambda f: after) == [path]
+
+    def test_instructions_docs_and_the_boards_script_may_merge(self):
+        for path in ("CLAUDE.md", "README.md", "docs/pr-check.md", ".claude/rules/testing.md", ".claude/skills/onward/SKILL.md",
+                     ".claude/agents/builder.md", "scripts/board.sh", "scripts/test.sh"):
+            self.assertFalse(self.holds(path), path)
+
+    def test_what_limits_the_night_waits(self):
+        for path in ("scripts/nightly-tooling.py", "scripts/nightly-retro.sh", ".claude/hooks/night-guard.sh", ".claude/settings.json",
+                     ".claude/skills/night/SKILL.md", ".claude/skills/nightly-card/SKILL.md", ".claude/skills/retro/SKILL.md",
+                     ".claude/agents/reviewer.md", ".claude/agents/verifier.md", ".claude/skills/run/drive.sh", ".github/workflows/pr-check.yml",
+                     "scripts/pr-check.sh", "scripts/lint.sh", ".swiftlint.yml", ".mcp.json"):
+            self.assertTrue(self.holds(path), path)
+
+    def test_the_app_and_its_tests_wait(self):
+        for path in ("App/PlusPlusApp.swift", "Packages/Sources/Session/AppSession.swift",
+                     "Packages/Tests/WorkoutStoreTests/T.swift", "PlusPlusUITests/A.swift"):
+            self.assertTrue(self.holds(path), path)
+
+    def test_a_lower_word_budget_may_merge_and_a_higher_one_or_any_other_lint_change_waits(self):
+        path = "scripts/lint.sh"
+        self.assertFalse(self.holds(path, self.LINT, self.LINT.replace("27336", "27300")))
+        self.assertTrue(self.holds(path, self.LINT, self.LINT.replace("27336", "27337")))
+        self.assertTrue(self.holds(path, self.LINT, self.LINT.replace("27336", "27300").replace(" --strict", "")))
+        self.assertTrue(self.holds(path, self.LINT, self.LINT.replace("AGENT_DOCS_WORDS=27336\n", "")))
+
+    def test_an_agents_or_skills_prose_may_merge_and_its_tools_may_not(self):
+        path = ".claude/agents/builder.md"
+        self.assertFalse(self.holds(path, self.AGENT, self.AGENT.replace("Builds.", "Builds it.").replace("Build it", "Build")))
+        self.assertTrue(self.holds(path, self.AGENT, self.AGENT.replace("Read, Edit", "Read, Edit, Bash")))
+        self.assertTrue(self.holds(path, self.AGENT, self.AGENT.replace("model:", "permissionMode: bypassPermissions\nmodel:")))
+        # With no tools line, an agent has them all.
+        self.assertTrue(self.holds(".claude/agents/new.md", "", "---\nname: new\ndescription: x\n---\nx\n"))
+        self.assertTrue(self.holds(".claude/skills/new/SKILL.md", "", "---\nname: new\nallowed-tools: Bash\n---\nx\n"))
+        self.assertFalse(self.holds(".claude/skills/new/SKILL.md", "", "---\nname: new\ndescription: x\n---\nx\n"))
+        self.assertFalse(self.holds(".claude/rules/swiftui.md", "---\npaths: a\n---\nx\n", "---\npaths: b\n---\nx\n"))
+
+
+class RetroMerge(unittest.TestCase):
+    """`retro` on the night's retro PR, with git, gh, and the wait recorded instead of called."""
+
+    HEAD = "a" * 40
+
+    def setUp(self):
+        self.night = night_folder(self)
+        self.calls, self.files = [], "CLAUDE.md\0"
+        self.views = [{"state": "MERGED", "mergeCommit": {"oid": "f" * 40}, "statusCheckRollup": []}]
+        self.prs = [self.pr()]
+        stub(self, sh=self.sh, gh_json=self.gh, MERGE_POLL=timedelta(0))
+
+    def pr(self, review=None, author="me", **fields):
+        review = f"Retro review at {self.HEAD[:9]}\n\nSound.\n\nVerdict: merge" if review is None else review
+        return {"number": 7, "title": "Retro of #1: x", "headRefName": "retro/2026-10-28", "headRefOid": self.HEAD,
+                "comments": [{"body": review, "author": {"login": author}}], **fields}
+
+    def sh(self, *args, **kwargs):
+        self.calls.append(" ".join(args))
+        return {"diff": self.files, "merge-base": "base\n", "api": "me\n"}.get(args[1], "")
+
+    def gh(self, *args):
+        return self.views[0] if args[:2] == ("pr", "view") else self.prs
+
+    def retro(self, session=SESSION):
+        return nightly.run_retro(self.night, datetime.now().astimezone(), session)
+
+    def armed(self):
+        return [c for c in self.calls if "--auto " in c]
+
+    def digest(self):
+        return "\n".join(nightly.night_digest(self.night.dir))
+
+    def test_a_reviewed_pr_merges_at_its_head_and_the_digest_says_how_to_undo_it(self):
+        self.assertEqual(self.retro(), (0, "#7 merged as fffffff."))
+        self.assertEqual(self.armed(), [f"gh pr merge 7 --auto --squash --match-head-commit {self.HEAD}"])
+        self.assertIn("Retro: #7 Retro of #1: x — fffffff — CLAUDE.md", self.digest())
+        self.assertIn("undo: git revert fffffff", self.digest())
+
+    def test_no_pr_merges_without_the_reviewers_pass_on_its_newest_commit(self):
+        for pr, why in [(self.pr(comments=[]), "no reviewer's comment"),
+                        (self.pr(author="stranger"), "no reviewer's comment"),
+                        (self.pr(f"Retro review at {'b' * 9}\nVerdict: merge"), "doesn't name the PR's newest commit"),
+                        (self.pr(f"Retro review at {self.HEAD}\nLooks fine."), "ends on no verdict"),
+                        (self.pr(f"Retro review at {self.HEAD}\nVerdict: wait: line 3 is false"), "said to wait: line 3 is false")]:
+            with self.subTest(why):
+                self.night.set_state(retro=None)
+                self.prs = [pr]
+                self.assertEqual(self.retro()[0], 0)
+                self.assertEqual(self.armed(), [])
+                self.assertIn("gh pr merge 7 --disable-auto", self.calls)
+                self.assertIn(why, self.digest())
+
+    def test_a_pr_that_could_loosen_the_nights_limits_waits_though_it_passed(self):
+        self.files = "CLAUDE.md\0scripts/pr-check.sh\0"
+        self.assertEqual(self.retro(), (0, "#7 waits for a day session: it touches scripts/pr-check.sh, "
+                                           "which a retro may not merge at night."))
+        self.assertEqual(self.armed(), [])
+
+    def test_only_a_retro_prs_branch_and_title_count(self):
+        self.prs = [self.pr(headRefName="feature"), self.pr(title="Fix x")]
+        self.assertEqual(self.retro(), (0, "No retro PR to decide on."))
+
+    def test_an_armed_pr_asks_to_be_run_again_and_is_armed_once(self):
+        self.views = [{"state": "OPEN", "statusCheckRollup": []}]
+        self.assertEqual(self.retro(), (3, "armed: run retro again"))
+        self.assertEqual(self.retro()[0], 3)
+        self.assertEqual(len(self.armed()), 1)
+
+    def test_a_failed_check_turns_auto_merge_off(self):
+        self.views = [{"state": "OPEN", "statusCheckRollup": [{"name": "PR check", "conclusion": "FAILURE"}]}]
+        self.assertEqual(self.retro()[0], 0)
+        self.assertEqual(self.calls[-2:][0], "gh pr merge 7 --disable-auto")
+        self.assertIn("its PR check failed", self.digest())
+
+    def test_an_error_leaves_the_pr_to_the_day(self):
+        self.views = [{"state": "OPEN", "mergeCommit": None}]
+        self.poll_fails()
+        self.assertEqual(self.retro()[0], 2)
+        self.assertIn("gh pr merge 7 --disable-auto", self.calls)
+        self.assertIn("waits for a day session: deciding on the retro PR failed: RuntimeError: HTTP 502", self.digest())
+
+    def poll_fails(self):
+        stub(self, poll_merge=lambda *a: (_ for _ in ()).throw(RuntimeError("HTTP 502")))
+
+    def test_a_merge_the_wait_missed_is_still_reported_as_one(self):
+        self.poll_fails()
+        self.assertEqual(self.retro()[0], 2)
+        self.assertIn("undo: git revert fffffff", self.digest())
+
+    def test_the_lead_may_not_end_its_turn_while_the_pr_is_armed(self):
+        self.assertIsNone(nightly.stop_decision(self.night, {}))
+        self.views = [{"state": "OPEN", "statusCheckRollup": []}]
+        self.retro()
+        self.assertIn(f"retro {self.night.dir}", nightly.stop_decision(self.night, {}))
+        self.assertIsNone(nightly.stop_decision(self.night, {"stop_hook_active": True}))
+
+    def test_a_begin_that_cannot_turn_it_off_says_so_parks_the_card_and_tries_again(self):
+        self.views = [{"state": "OPEN", "statusCheckRollup": []}]
+        self.retro()
+        open_card(self.night)
+        stub(self, clear_night_hooks=lambda main: [], put_back=lambda *a: None, still_open=lambda *a: None,
+             disable_auto=lambda n: (_ for _ in ()).throw(RuntimeError("HTTP 502")))
+        tonight = nightly.Night(self.night.dir.with_name("2026-10-29"))
+        nightly.begin(tonight, NIGHT + timedelta(days=1), "next-session")
+        self.assertIn("left armed (HTTP 502)", "\n".join(tonight.notes()["unchecked"]))
+        self.assertEqual(self.night.entry("PVTI_1")["decision"], "parked")
+        self.assertEqual(self.night.state()["retro"]["decision"], "armed")
+
+    def test_another_session_decides_nothing(self):
+        self.assertEqual(self.retro("day-session")[0], 2)
+        self.assertEqual(self.calls, [])
+
+    def test_begin_turns_auto_merge_off_on_one_a_dead_session_left_armed(self):
+        self.views = [{"state": "OPEN", "statusCheckRollup": []}]
+        self.retro()
+        stub(self, clear_night_hooks=lambda main: [])
+        tonight = nightly.Night(self.night.dir.with_name("2026-10-29"))
+        lines = nightly.begin(tonight, NIGHT + timedelta(days=1), "next-session")
+        self.assertIn("gh pr merge 7 --disable-auto", self.calls)
+        self.assertIn("#7 waits for a day session: the night's session ended before it merged.", "\n".join(lines))
+
+    def test_the_retros_merge_has_its_own_line_not_the_other_merges(self):
+        self.retro()
+        stub(self, gh_json=lambda *a: [{"number": n, "title": "x", "headRefName": "y"} for n in (7, 9)])
+        nightly.audit(self.night)
+        self.assertEqual([pr["number"] for pr in self.night.notes()["others"]], [9])
+
+
 class Armed(unittest.TestCase):
     """`decide` on an armed PR: it waits inside the call, then asks to be run again, never arming twice."""
 
