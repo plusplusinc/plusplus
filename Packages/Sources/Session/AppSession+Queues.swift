@@ -142,11 +142,13 @@ extension AppSession {
     }
 
     /// Returns once every change sent so far has landed in the store: the workout's edits, as a
-    /// switch lets them land, then the workout session's writes, in their order. A save held for
-    /// a moving edit is not sent yet, and stays held. For tests, which wait on it rather than on
-    /// time.
-    func writesLanded() async {
+    /// switch lets them land, the week plan's, then the workout session's writes, in their order.
+    /// A save held for a moving edit is not sent yet, and stays held. For the app leaving the
+    /// front, which holds off suspension until it returns, since a write can wait behind a long
+    /// read on the store's queue; and for tests, which wait on it rather than on time.
+    public func writesLanded() async {
         await landSaves()
+        await weekPlanSave?.value
         await workoutSessionWritesLanded()
     }
 

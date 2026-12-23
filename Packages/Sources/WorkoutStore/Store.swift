@@ -4,9 +4,19 @@ import SwiftData
 
 /// Saves workouts and workout sessions, and finds what the app opens with. Values in, values out:
 /// the stored models never leave the actor.
+///
+/// Its work runs on a queue of its own, so a long read, as of the whole log, never holds the main
+/// thread. SwiftData's default executor ran it on whatever thread awaited it, the main one for the
+/// app. The model context, made in `init`, is used only on that queue.
 @ModelActor
 public actor Store {
     static let schema = Schema(versionedSchema: StoreMigrationPlan.current)
+
+    private let queue = DispatchSerialQueue(label: "fit.plusplus.store")
+
+    public nonisolated var unownedExecutor: UnownedSerialExecutor {
+        queue.asUnownedSerialExecutor()
+    }
 
     /// On disk, through `StoreRenameBackup`, which keeps a copy of a store under the old names
     /// until its rename is checked.
