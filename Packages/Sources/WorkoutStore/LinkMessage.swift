@@ -22,6 +22,10 @@ public struct LinkMessage: Codable, Equatable, Sendable {
         case ended(LinkEnd)
     }
 
+    /// The session the phone's end goes under when it runs no workout: all zeros, which no
+    /// workout session's random id is. Older builds read it as another workout's end.
+    public static let noWorkout = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+
     public var wire: Int
     /// The workout session it is about (`WorkoutSession.id`); one for another is dropped.
     public var session: UUID
