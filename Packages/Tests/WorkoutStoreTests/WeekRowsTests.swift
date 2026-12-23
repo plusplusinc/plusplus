@@ -47,6 +47,20 @@ struct WeekRowsTests {
             .isEmpty)
     }
 
+    @Test(
+        "A finish counts on the day its local clock read, midnight included, when clocks change",
+        arguments: DayEdge.all,
+    )
+    func finishedOnTheDay(edge: DayEdge) throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: edge.zone))
+        let day = try Date(edge.day, strategy: .iso8601)
+        let finishes = try edge.finishes.map {
+            try WorkoutFinish(workoutID: $0.workout, endedAt: Date($0.at, strategy: .iso8601))
+        }
+        #expect(WeekPlan.finished(on: day, finishes: finishes, calendar: calendar) == edge.today)
+    }
+
     @Test("A row dragged to the top is next, the rows as dropped, until a workout is finished")
     func dragToTop() {
         let finishes = [Week.done(Week.pull, 23)]
@@ -136,4 +150,90 @@ struct WeekRowsTests {
         #expect(plan.shuffle == nil)
         #expect(rows(plan, finishes, on: 24) == rows(Self.plan, finishes, on: 24))
     }
+}
+
+/// A day whose edges a calendar check and a comparison against the day's start and end could
+/// read differently: each finish at a local time with its offset, and those that count, in order.
+struct DayEdge: CustomTestStringConvertible {
+    let testDescription: String
+    let zone: String
+    /// Noon on the day, local.
+    let day: String
+    let finishes: [(workout: UUID, at: String)]
+    let today: [UUID]
+
+    private init(
+        _ name: String,
+        zone: String,
+        day: String,
+        finishes: [(workout: UUID, at: String)],
+        today: [UUID],
+    ) {
+        testDescription = name
+        self.zone = zone
+        self.day = day
+        self.finishes = finishes
+        self.today = today
+    }
+
+    private static let (push, pull, legs) = (WeekFixture.push, WeekFixture.pull, WeekFixture.legs)
+
+    static let all = [
+        Self(
+            "An ordinary day: it starts at midnight, and the next midnight is the next day",
+            zone: "America/New_York",
+            day: "2026-11-24T12:00:00-05:00",
+            finishes: [
+                (push, "2026-11-23T23:59:59-05:00"),
+                (pull, "2026-11-24T00:00:00-05:00"),
+                (legs, "2026-11-25T00:00:00-05:00"),
+            ],
+            today: [pull],
+        ),
+        Self(
+            "Clocks go forward: 23 hours, either side of the skipped hour",
+            zone: "America/New_York",
+            day: "2026-03-08T12:00:00-04:00",
+            finishes: [
+                (push, "2026-03-08T01:59:00-05:00"),
+                (pull, "2026-03-08T23:59:00-04:00"),
+                (legs, "2026-03-09T00:00:00-04:00"),
+            ],
+            today: [push, pull],
+        ),
+        Self(
+            "Clocks go back: 25 hours, the repeated hour twice and the last one",
+            zone: "America/New_York",
+            day: "2026-11-01T12:00:00-05:00",
+            finishes: [
+                (push, "2026-11-01T01:30:00-04:00"),
+                (pull, "2026-11-01T01:30:00-05:00"),
+                (legs, "2026-11-01T23:30:00-05:00"),
+                (push, "2026-11-02T00:00:00-05:00"),
+            ],
+            today: [push, pull, legs],
+        ),
+        Self(
+            "Clocks skip midnight: the day starts at 1 and ends at the next midnight",
+            zone: "America/Sao_Paulo",
+            day: "2018-11-04T12:00:00-02:00",
+            finishes: [
+                (push, "2018-11-03T23:59:00-03:00"),
+                (pull, "2018-11-04T01:00:00-02:00"),
+                (legs, "2018-11-05T00:30:00-02:00"),
+            ],
+            today: [pull],
+        ),
+        Self(
+            "Clocks go back at midnight: the hour before it twice",
+            zone: "America/Sao_Paulo",
+            day: "2019-02-16T12:00:00-02:00",
+            finishes: [
+                (push, "2019-02-16T23:30:00-02:00"),
+                (pull, "2019-02-16T23:30:00-03:00"),
+                (legs, "2019-02-17T00:00:00-03:00"),
+            ],
+            today: [push, pull],
+        ),
+    ]
 }
