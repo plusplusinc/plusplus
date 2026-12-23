@@ -60,6 +60,9 @@ public final class AppSession {
     var finishesBeforeLog: [WorkoutFinish]?
     /// A read of the log failed and none has landed since, so the log may never come.
     @ObservationIgnored var hasLogFailed = false
+    /// Called as each read of the log ends, landed or failed: how the Watch's link answers what
+    /// it was asked before the log was read (`PhoneLink`).
+    @ObservationIgnored var onLogRead: [() -> Void] = []
     /// Counts the finishes, so a read of the log begun before one reads again (`refreshLog()`).
     @ObservationIgnored var finishes = 0
     /// The workout session in progress on the open workout, from Start until Finish or Discard.
@@ -72,9 +75,6 @@ public final class AppSession {
     /// Called after every change to the workout or its session, at the write, with the session's
     /// write: how the Watch (`PhoneLink`) and the Live Activity (`followWorkout(_:)`) hear of it.
     @ObservationIgnored var onWorkoutChange: [(WorkoutSessionWrite?) -> Void] = []
-    /// Called once a read of the log has settled, read or failed (`refreshLog()`): how the Watch
-    /// hears the answers `PhoneLink` held while `awaitsLog`.
-    @ObservationIgnored var onLogSettled: [() -> Void] = []
     /// The workout screen showing the open workout (`attach(_:)`).
     @ObservationIgnored var shownScreen: ShownScreen?
 

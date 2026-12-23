@@ -8,6 +8,38 @@ import Testing
 /// How a workout ends and pauses on a phone and a Watch joined: Finish and Discard from each,
 /// what reaches Apple Health, the Watch's own workout session, and a phone with no Watch.
 extension LinkBothEndsTests {
+    @Test("Asked before its log is read, a relaunched phone ends the wrist's workout once it is")
+    func askedBeforeLog() async throws {
+        let link = try await start()
+        let id = try #require(session.workoutSession?.id)
+        // Finished on the phone with the Watch out of reach, which never hears the end.
+        wire.cut()
+        #expect(await eventually { !link.isConnected })
+        session.finish(at: .now)
+        await session.writesLanded()
+        wire.quitPhone()
+
+        let relaunched = AppSession(
+            workout: workout,
+            store: fixture.store(),
+            namer: .muscleGroupsOnly,
+        )
+        #expect(relaunched.awaitsLog)
+        let second = PhoneLink(
+            session: relaunched,
+            mirror: wire.phoneMirror,
+            defaults: fixture.defaults,
+        )
+        wire.connect()
+        // The Watch asks about the workout it holds, once, and the phone can't answer yet.
+        #expect(await eventually { second.askedBeforeLog.contains(id) })
+        #expect(watch.live != nil)
+        await relaunched.refreshLog()
+        #expect(await eventually { watch.live == nil }, "the wrist still runs the finished one")
+        #expect(watch.ended?.finished == true)
+        _ = second
+    }
+
     @Test("Finish on the wrist ends both: the phone saves one workout to Health, the Watch none")
     func finishOnWrist() async throws {
         let link = try await start()

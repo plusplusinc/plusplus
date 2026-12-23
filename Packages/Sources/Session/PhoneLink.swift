@@ -25,6 +25,9 @@ public final class PhoneLink {
     private var rev: Int
     /// The workout session last finished, from its write: `log` may not hold it yet.
     private var finished: WorkoutSession?
+    /// The workout sessions the Watch asked about before the log was read, each answered once
+    /// it is: the Watch may not ask again.
+    private(set) var askedBeforeLog: Set<UUID> = []
     /// Where the highest Watch action applied is kept, so a relaunch does not apply one twice.
     private let defaults: UserDefaults
     /// Whether the next state carries the plan: after a (re)connect, and after an edit.
@@ -33,9 +36,6 @@ public final class PhoneLink {
     private var pendingState: Task<Void, Never>?
     private var hello: Task<Void, Never>?
     private var listening: Task<Void, Never>?
-    /// The workout sessions the Watch asked about while the log was still to come, each
-    /// answered with its end once the log is in (`answerAfterLog()`).
-    private var awaitingLog: Set<UUID> = []
 
     /// The least time between two states, so a burst of taps sends the newest only.
     static let stateSpacing = 0.15
@@ -53,7 +53,7 @@ public final class PhoneLink {
         rev = Int(now().timeIntervalSince1970 * 1000)
         running = session.workoutSession
         session.onWorkoutChange.append { [weak self] write in self?.workoutChanged(write) }
-        session.onLogSettled.append { [weak self] in self?.answerAfterLog() }
+        session.onLogRead.append { [weak self] in self?.answerAskedBeforeLog() }
         let events = mirror.events
         listening = Task { [weak self] in
             for await event in events {
@@ -120,6 +120,7 @@ public final class PhoneLink {
             receive(data)
         case .disconnected:
             isConnected = false
+            hello?.cancel()
         case .ended:
             isConnected = false
             hello?.cancel()
@@ -156,10 +157,11 @@ public final class PhoneLink {
             return
         }
         guard let running, message.session == running.id else {
-            // Until the log is read the phone can't tell a finish from a discard, so the answer
-            // waits for it: a Watch holding nothing to send again asks only once.
+            // Until the log is read the phone can't tell a finish from a discard, so it says
+            // nothing then, and answers once the log is in (`answerAskedBeforeLog()`): the
+            // Watch's hello is not sent again.
             guard finished?.id == message.session || session?.awaitsLog != true else {
-                awaitingLog.insert(message.session)
+                askedBeforeLog.insert(message.session)
                 return
             }
             send(.ended(end(of: message.session)), session: message.session)
@@ -181,19 +183,6 @@ public final class PhoneLink {
             sendStateSoon()
         case .state, .ended:
             break
-        }
-    }
-
-    /// A read of the log has settled: once one has read it, each workout session the Watch asked
-    /// about meanwhile gets its end, as `receive(_:)` would have answered with the log in, sent
-    /// as a workout's end is, since the Watch asked once and asks no more. After a failed read
-    /// they wait for one that reads: a finish told as a discard would take the finished page.
-    private func answerAfterLog() {
-        guard session?.log != nil else { return }
-        let asked = awaitingLog
-        awaitingLog = []
-        for id in asked where id != running?.id {
-            sendEnd(end(of: id), for: id)
         }
     }
 
@@ -222,6 +211,16 @@ public final class PhoneLink {
             sendsPlan = false
         }
         send(.state(state), session: running.id)
+    }
+
+    /// Answers what the Watch asked about before the log was read, as the read ends: from the
+    /// log, or as discarded where the read failed, as with no log at all.
+    private func answerAskedBeforeLog() {
+        let asked = askedBeforeLog
+        askedBeforeLog = []
+        for id in asked where id != running?.id {
+            send(.ended(end(of: id)), session: id)
+        }
     }
 
     /// How workout session `id` ended: finished if it is the one just finished or in the log,

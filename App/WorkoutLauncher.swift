@@ -21,6 +21,9 @@ struct WorkoutLauncher: View {
     /// A finish's two impacts, held here so they outlive the workout screen, which a finish
     /// with VoiceOver takes away at once.
     @State private var finishBeats = FinishBeats()
+    /// Whether the app has been in the background since it was last active, so the Watch is
+    /// asked for what it holds as it comes back.
+    @State private var sceneReturn = SceneReturn()
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
 
@@ -74,12 +77,14 @@ struct WorkoutLauncher: View {
                 NotificationCenter.default
                     .publisher(for: UIApplication.willResignActiveNotification),
             ) { _ in session.saveHeld() }
-            .onChange(of: scenePhase) { old, phase in
+            .onChange(of: scenePhase) { _, phase in
+                // Fed every phase, the background included, or it never knows the app left.
+                let comesBack = sceneReturn.comesBack(at: phase)
                 if phase != .active {
                     session.finishThroughDrawer()
                 } else {
                     session.catchUpHealth()
-                    if old == .background {
+                    if comesBack {
                         link?.comeForward()
                     }
                     // A rest or count may have moved on while the app was away.

@@ -73,7 +73,6 @@ extension AppSession {
     /// landed, so a Log shown just after a finish lists it. A read that fails leaves the last one.
     public func refreshLog() async {
         guard let store else { return }
-        defer { onLogSettled.forEach { $0() } }
         // A finish while the store is read puts its workout in the log at once (`finish(at:)`),
         // which the read, begun before its write, would take back out: read again after it.
         var finishesRead: Int
@@ -90,9 +89,11 @@ extension AppSession {
             } catch {
                 Logger.session.error("The log didn't load: \(error)")
                 hasLogFailed = true
+                onLogRead.forEach { $0() }
                 return
             }
         } while finishesRead != finishes
+        onLogRead.forEach { $0() }
     }
 
     /// Whether the log is still to come: not read yet, with a store to read it from and no read
