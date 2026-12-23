@@ -117,7 +117,7 @@ extension Rail {
             nodes: points.map(\.y),
             joined: flags,
             spine: top ... max(top, last.y, restY(ids.last) ?? last.y),
-            shape: AnyHashable(ids.map(AnyHashable.init) + flags.map(AnyHashable.init)),
+            shape: AnyHashable(ids.map { AnyHashable($0) } + flags.map(AnyHashable.init)),
         )
     }
 

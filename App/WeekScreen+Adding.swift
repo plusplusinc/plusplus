@@ -120,9 +120,10 @@ extension WeekScreen {
     }
 
     /// The list's content, where a row's place is measured for the list's scroll.
-    static let listSpace = "week.list"
+    /// Nonisolated, as both are read in `ArrivalPlace`, from a Sendable geometry closure.
+    nonisolated static let listSpace = "week.list"
     /// The page's content, where it is measured for the page's scroll.
-    static let pageSpace = "week.page"
+    nonisolated static let pageSpace = "week.page"
 }
 
 /// Where the arriving row's place is: the room the whole row takes once it has entered, from its
