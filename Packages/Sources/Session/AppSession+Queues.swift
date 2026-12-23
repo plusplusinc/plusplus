@@ -124,8 +124,10 @@ extension AppSession {
     }
 
     /// Lets the last edit sent land: a finished stream still hands over what it holds. An edit
-    /// made while it lands reaches only `current`, so it is saved after. Then saving starts
-    /// again, so no edit ever goes to a finished stream.
+    /// made while it lands reaches only `current`, so it is saved after, until none came in, a
+    /// moving edit's steps included: a caller compares `current` with what landed, and a switch
+    /// drops the held step of the workout it leaves. Then saving starts again, so no edit ever
+    /// goes to a finished stream.
     private func landSaves() async {
         var landed = current
         saves.finish()
@@ -148,6 +150,21 @@ extension AppSession {
     func writesLanded() async {
         await landSaves()
         await workoutSessionWritesLanded()
+    }
+
+    /// As the app leaves the front, which holds off its suspension until this returns: sends a
+    /// moving edit's held step, then returns once every write sent has landed. The store's queue
+    /// can hold a write behind a long read, as of the log. After any switch or exercise change
+    /// under way, and as one, so none lands its edits at the same time: the workout's edits, the
+    /// week plan's, the workout session's writes, then any other store call already made.
+    public func landWritesForLeaving() async {
+        await afterSwitching()
+        isSwitching = true
+        defer { isSwitching = false }
+        await finishSaving()
+        await weekPlanLanded()
+        await workoutSessionWritesLanded()
+        await store?.callsLanded()
     }
 
     /// Returns once every workout session write sent so far has landed, or failed.
