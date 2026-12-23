@@ -236,11 +236,15 @@ in_any_merged_pr() {
     [ -n "$LOCAL_HEADS" ] && [ -z "$(printf '%s\n--not\n%s\n' "$1" "$LOCAL_HEADS" | git rev-list --stdin -n 1)" ]
 }
 
+# stat's flags for a modification time: the Mac's, or Linux's, where "PR check" runs the tests.
+MODIFIED=(-f %m)
+[ "$(uname)" = Darwin ] || MODIFIED=(-c %Y)
+
 # Seconds since anything in a worktree's git state changed (index, HEAD, a commit).
 idle_seconds() {
     local git_dir newest
     git_dir=$(git -C "$1" rev-parse --absolute-git-dir)
-    newest=$(stat -f %m "$git_dir/HEAD" "$git_dir/index" "$git_dir/logs/HEAD" 2> /dev/null | sort -n | tail -1)
+    newest=$(stat "${MODIFIED[@]}" "$git_dir/HEAD" "$git_dir/index" "$git_dir/logs/HEAD" 2> /dev/null | sort -n | tail -1)
     echo $(($(date +%s) - ${newest:-0}))
 }
 

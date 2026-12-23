@@ -61,11 +61,12 @@ jobs:
           route=$(bash "$check" route "$PR")
           echo "route=$route" >> "$GITHUB_OUTPUT"
 
-  # The scripts' own tests, on a Mac because the scripts run on one: they call macOS's stat, plutil,
-  # and bash. It runs the PR's scripts, with a token that only reads.
+  # The scripts' own tests, on Linux though the scripts run on a Mac: GitHub's free Mac runners can
+  # leave a job waiting 15 minutes and then cancel it. It runs the PR's scripts, with a token that
+  # only reads.
   scripts:
     name: Script tests
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -62,7 +62,7 @@ for path in sys.argv[split + 1:]:
         mv "$folder/listing.stderr" "$folder/listing.failed"
         return 0
     }
-    LOGS="$folder" xargs -P "$(sysctl -n hw.ncpu)" -L 1 sh -c \
+    LOGS="$folder" xargs -P "$(getconf _NPROCESSORS_ONLN)" -L 1 sh -c \
         'out="$LOGS/$1"; shift; python3 -I "$@" > "$out.log" 2>&1 || mv "$out.log" "$out.failed"' sh \
         < "$folder/groups"
 }

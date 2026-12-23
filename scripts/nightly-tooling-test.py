@@ -2108,6 +2108,7 @@ def scratch_clone(test):
     (root / "merged").write_text("")
     (bin_dir / "gh").write_text(f"#!/bin/bash\n[ \"$1 $2\" = 'pr list' ] && cat '{root / 'merged'}'\nexit 0\n")
     (bin_dir / "gh").chmod(0o755)
+    fake_xcrun(root)
     run("git", "commit", "-q", "--allow-empty", "-m", "base")
     run("git", "push", "-q", "origin", "main")
     env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
@@ -2117,6 +2118,24 @@ def scratch_clone(test):
         test.assertEqual(out.returncode, 0, out.stderr)
         return out.stdout
     return root, run, tidy
+
+
+def fake_xcrun(root, *simulators):
+    """A stand-in xcrun that lists these simulators and the runtime they need, and records each
+    call in <root>/xcrun-calls: tidy never reaches this machine's own simulators."""
+    devices = {"devices": {"iOS": simulators}}
+    runtimes = {"runtimes": [{"platform": "iOS", "isAvailable": True, "version": "1.0", "supportedDeviceTypes": [
+        {"identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17"}]}]}
+    (root / "bin/xcrun").write_text(f"""#!/bin/bash
+echo "$*" >> '{root / "xcrun-calls"}'
+case "$*" in
+    "--sdk iphonesimulator --show-sdk-version") echo 1.0 ;;
+    "simctl list --json runtimes") echo '{json.dumps(runtimes)}' ;;
+    "simctl runtime list -j") echo '{{}}' ;;
+    "simctl list devices"*) echo '{json.dumps(devices)}' ;;
+esac
+""")
+    (root / "bin/xcrun").chmod(0o755)
 
 
 def fake_board(main, rows="", fails=False):
@@ -2342,19 +2361,7 @@ class TidyWorktrees(unittest.TestCase):
         records = root / "main/.git/plusplus-simulators"
         records.mkdir()
         (records / name).write_text("")
-        devices = {"devices": {"iOS": [{"name": f"PlusPlus {name}", "udid": "UDID-1", "state": "Shutdown"}]}}
-        runtimes = {"runtimes": [{"platform": "iOS", "isAvailable": True, "version": "1.0", "supportedDeviceTypes": [
-            {"identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17"}]}]}
-        (root / "bin/xcrun").write_text(f"""#!/bin/bash
-echo "$*" >> '{root / "xcrun-calls"}'
-case "$*" in
-    "--sdk iphonesimulator --show-sdk-version") echo 1.0 ;;
-    "simctl list --json runtimes") echo '{json.dumps(runtimes)}' ;;
-    "simctl runtime list -j") echo '{{}}' ;;
-    "simctl list devices"*) echo '{json.dumps(devices)}' ;;
-esac
-""")
-        (root / "bin/xcrun").chmod(0o755)
+        fake_xcrun(root, {"name": f"PlusPlus {name}", "udid": "UDID-1", "state": "Shutdown"})
         return records
 
     def test_a_locked_worktree_stays_and_the_run_goes_on_to_the_simulators(self):

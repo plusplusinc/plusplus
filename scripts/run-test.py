@@ -6,6 +6,7 @@ simulator.
     python3 scripts/run-test.py
 """
 import os
+import plistlib
 import re
 import shlex
 import shutil
@@ -20,6 +21,12 @@ STAND_IN = """#!/bin/bash
 printf '%q ' "$(basename "$0")" "$@" >> "$CALLS"
 echo >> "$CALLS"
 """
+# Reads one key, as `plutil -extract <key> raw -o - <plist>` does.
+PLUTIL = """#!/usr/bin/env python3
+import plistlib, sys
+_, key, _, _, _, path = sys.argv[1:]
+print(plistlib.load(open(path, "rb"))[key])
+"""
 
 
 class Arguments(unittest.TestCase):
@@ -31,14 +38,15 @@ class Arguments(unittest.TestCase):
             shutil.copy2(SCRIPTS / name, root / "scripts" / name)
         app = root / ".build/DerivedData/Build/Products/Debug-iphonesimulator/PlusPlus.app"
         app.mkdir(parents=True)
-        subprocess.run(["plutil", "-create", "xml1", str(app / "Info.plist")], check=True)
-        subprocess.run(["plutil", "-insert", "CFBundleIdentifier", "-string", "test.bundle",
-                        str(app / "Info.plist")], check=True)
+        (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "test.bundle"}))
         tools = root / "bin"
         tools.mkdir()
         for name in ("xcrun", "xcodebuild"):
             (tools / name).write_text(STAND_IN)
             (tools / name).chmod(0o755)
+        if not shutil.which("plutil"):  # Linux, where "PR check" runs this
+            (tools / "plutil").write_text(PLUTIL)
+            (tools / "plutil").chmod(0o755)
         # The wait for the first frame, which has none to wait for here.
         (tools / "sleep").write_text("#!/bin/bash\n")
         (tools / "sleep").chmod(0o755)
