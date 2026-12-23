@@ -143,7 +143,9 @@ public struct ValueRuler: View {
                             )
                         }
                     }
-                    .scrollTargetLayout()
+                    // Not a `scrollTargetLayout`: `TickSnap` does the snapping, and with one, the
+                    // first layout after a finger's scroll put the tick's own edge at the ruler's,
+                    // 1m 30s past the time, as Constant turned Variable (iOS 27).
                     // Laid out again at a new spacing, as the text size changes live, a lazy stack
                     // puts back the scroll offset it had, which overrides the scroll anchor below:
                     // the line sat 30 under a 60 s time at AX5, and the further off the larger the
