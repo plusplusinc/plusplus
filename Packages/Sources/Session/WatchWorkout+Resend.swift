@@ -18,6 +18,14 @@ extension WatchWorkout {
         return (session, linked.pending)
     }
 
+    /// Sends the actions the phone has not confirmed, and again each `resendInterval` until a
+    /// state confirms them (`LinkedWorkout.take(_:for:)`).
+    func sendHeld() {
+        guard let held else { return }
+        send(.actions(held.actions), session: held.session)
+        resendHeld()
+    }
+
     /// While actions are held, sends them again each `resendInterval`, in reach or not: the
     /// phone applies each once (`PhoneLink`), so a resend it already has changes nothing.
     func resendHeld() {

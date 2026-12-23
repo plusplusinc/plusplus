@@ -322,6 +322,9 @@ extension WatchWorkout {
             let before = live
             var linked = linked ?? LinkedWorkout()
             linked.take(state, for: message.session)
+            if linked.lacksPlan { // Its plan's state was lost or overtaken: the phone resends.
+                send(.hello, session: message.session)
+            }
             self.linked = linked.live == nil ? nil : linked
             if self.linked != nil { // A state with no plan leaves none, and Start waiting.
                 awaitedStart = nil
@@ -369,15 +372,7 @@ extension WatchWorkout {
         Task { await mirror.end() }
     }
 
-    /// Sends the actions the phone has not confirmed, and again each `resendInterval` until a
-    /// state confirms them (`LinkedWorkout.take(_:for:)`).
-    func sendHeld() {
-        guard let held else { return }
-        send(.actions(held.actions), session: held.session)
-        resendHeld()
-    }
-
-    private func send(_ body: LinkMessage.Body, session: UUID) {
+    func send(_ body: LinkMessage.Body, session: UUID) {
         guard !isAlone, let data = try? LinkMessage(session: session, body: body).encoded()
         else { return }
         let mirror = mirror
