@@ -41,3 +41,6 @@ CLAUDE.local.md
 
 # Snapshot-test failure diffs.
 **/__Snapshots__/**/*.failed.png
+
+# Python bytecode, which running the script tests writes beside the scripts on Linux.
+__pycache__/
