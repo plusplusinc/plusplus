@@ -132,7 +132,9 @@ extension TimedSetTests {
 
     /// Unsettled after either edit, "Start in" would sit at 0:00 with no key, or hold over a
     /// count already running.
-    @Test("An edit settles on its set's count under a rest run again, and on another set's, up")
+    /// Whether the store runs the longer rest again is the store's: either way the screen has
+    /// landed on the set.
+    @Test("An edit settles on its set's count under a rest made longer, and on another set's, up")
     func settleEditOfAnotherSet() throws {
         let logged = try Self.logged(Self.started(Self.workout()), at: 22)
         let arrived = try #require(logged.handling(.arrived, at: Self.at(23)))
@@ -140,16 +142,13 @@ extension TimedSetTests {
         var longer = arrived.workout
         longer.exercises[0].setRest(60)
         let live = try #require(arrived.handling(.edited(longer), at: Self.at(24)))
-        guard case .resting = live.situation(at: Self.at(24)) else {
-            Issue.record("The longer rest did not run again")
-            return
-        }
         var running = WorkoutPhase.running
-        running.settleEdit(on: live, from: nil, at: Self.at(24))
+        running.settleEdit(on: live, upOn: count.set, from: nil, at: Self.at(24))
         #expect(running == .countingIn, "Its Start in still runs")
         var countingIn = WorkoutPhase.countingIn
         let up = Self.at(count.startClock + 1)
-        countingIn.settleEdit(on: live, from: SetCount(set: count.set, startClock: 99), at: up)
+        let other = SetCount(set: count.set, startClock: 99)
+        countingIn.settleEdit(on: live, upOn: count.set, from: other, at: up)
         #expect(countingIn == .running, "The edit put a count already running in its place")
     }
 }

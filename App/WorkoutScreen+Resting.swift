@@ -193,6 +193,7 @@ extension WorkoutScreen {
                 return sequence.run {
                     try await crossfade { phase.endRest() }
                     phase.settleReturn(in: arrive())
+                    letRoomGo()
                 }
             }
             withAnimation(SetMotion.restSwap) { phase.endRest() }
@@ -201,6 +202,8 @@ extension WorkoutScreen {
                 withTransaction(\.disablesAnimations, true) {
                     phase.settleReturn(in: arrive())
                 }
+                // A rest between exercises an edit turned into one within: its room goes now.
+                letRoomGo()
             }
         }
         // Not again while its fade waits for its turn to start.

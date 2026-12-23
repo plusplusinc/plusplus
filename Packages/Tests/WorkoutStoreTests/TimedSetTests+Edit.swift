@@ -29,10 +29,15 @@ extension TimedSetTests {
         return try #require(live.handling(.edited(workout), at: at(30)))
     }
 
-    /// `phase` settled after an edit that left `live`, at 30 on the clock: nil where it stays.
-    static func settled(_ phase: WorkoutPhase, on live: LiveWorkout) -> WorkoutPhase? {
+    /// `phase` settled after an edit that left `live`, the screen up on `set` before it, at 30
+    /// on the clock: nil where it stays.
+    static func settled(
+        _ phase: WorkoutPhase,
+        on live: LiveWorkout,
+        upOn set: PlannedSet? = nil,
+    ) -> WorkoutPhase? {
         var settled = phase
-        return settled.settleEdit(on: live, from: nil, at: at(30)) ? settled : nil
+        return settled.settleEdit(on: live, upOn: set, from: nil, at: at(30)) ? settled : nil
     }
 
     /// Unsettled, the green dot waited at a rest that was gone, the room under the list stayed,
@@ -66,12 +71,31 @@ extension TimedSetTests {
         #expect(Self.settled(resting, on: raised)?.resting?.isWithinExercise == true)
     }
 
-    /// Up a row moved above, the rest's end moves the way the rows now lie.
+    /// Up a row moved above, the rest's end moves the way the rows now lie; a relaunch then
+    /// opens on the same rest.
     @Test("An edit mid-rest that moves the next row above rests toward it, back up the rail")
     func editRestsBackUp() throws {
         let (live, resting) = try Self.resting(Self.plankThenPushUps())
         let moved = try Self.edited(live) { $0.exercises.reverse() }
-        #expect(Self.settled(resting, on: moved)?.resting?.isBack == true)
+        let settled = try #require(Self.settled(resting, on: moved))
+        #expect(settled.resting?.isBack == true)
+        #expect(WorkoutPhase(resuming: moved, at: Self.at(30)) == settled)
+    }
+
+    /// Unsettled, Log set swapped for Skip rest under a rest already rested, and its end tapped
+    /// again.
+    @Test("A rest made longer while up on the next set stays over")
+    func longerRestStaysOver() throws {
+        var push = try WorkoutExercise.builtIn("Push-up") { $0.sets = 2 }
+        push.setRest(60)
+        let live = try Self.landed(
+            Self.logged(Self.started(Workout(exercises: [push])), at: 22),
+            at: 84,
+        )
+        let set = try #require(live.currentSet)
+        #expect(live.setCount == nil, "A reps set with no Start in begins no count")
+        let longer = try Self.edited(live) { $0.exercises[0].setRest(120) }
+        #expect(Self.settled(.running, on: longer, upOn: set) == nil)
     }
 
     /// The rest's watch ends it, as at its time: a rest set to 0 moves on at once, with its
@@ -89,7 +113,9 @@ extension TimedSetTests {
     /// to come, while the Watch and the Lock Screen said Rest; a log then stored its full time.
     @Test("An exercise added in the rest after the last set shows the rest, its end the count")
     func addAfterLastSetRests() throws {
-        let (live, allLogged) = try Self.resting(Self.workout(rest: 60).withOnlyFirstSet())
+        var plank = try Self.plankThenPushUps()
+        plank.exercises.removeLast()
+        let (live, allLogged) = try Self.resting(plank)
         #expect(allLogged == .running, "All logged: Finish")
         let side = try WorkoutExercise.builtIn("Side plank") { $0.sets = 1 }
         let added = try Self.edited(live) { $0.exercises.append(side) }
@@ -107,15 +133,5 @@ extension TimedSetTests {
         let leave = 82 + LiveWorkout.restHold
         let begun = Self.landed(added, at: leave + 0.5)
         #expect(begun.setCount?.startClock == leave + Self.lead, "Its end begins Start in")
-    }
-}
-
-extension Workout {
-    /// The workout with its first row alone, done in one set.
-    fileprivate func withOnlyFirstSet() -> Self {
-        var only = self
-        only.exercises = [exercises[0]]
-        only.exercises[0].plan.sets = 1
-        return only
     }
 }
