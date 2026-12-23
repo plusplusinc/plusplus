@@ -18,15 +18,15 @@ project board.
    (`get_session` with that id, and its worktree's processes) is left to it, and you take the
    next Definitely card; one naming this session's own id is yours.
 2. Retitle the session for the card (`set_session_title`, with the `session_id` that
-   `get_session` with no arguments returns), so the maintainer can find it later.
+   `get_session` with no arguments returns).
 3. An open nightly retro PR (`gh pr list --search "Retro of in:title"`) comes first: update it
    from `main`, check each hunk against `main`, then trim, merge, or close it, and say in a line
    what it changed.
-4. Read the feature's settled design, `scripts/board.sh readme <feature>` (never the whole
-   README, which is hundreds of lines), and the `.slices/` files State names. Quote a settled
-   rule in the README's words; a paraphrase drifts.
+4. Read the feature's settled design, `scripts/board.sh readme <feature>`, and State's `.slices/`
+   files. Quote a settled rule in the README's words; a paraphrase drifts.
 5. This session leads one card. A card with a `Nightly:` line (`/brief`) is the night's. One
-   that can't wait for it (it blocks this card, or `main` is failing) gets a session of its
+   that can't wait for it (it blocks this card, or `main` is failing), or that it parked (at each
+   start, those In Progress in `scripts/board.sh find "a daytime /onward"`), gets a session of its
    own: propose one (`start_session`) briefed to run `/onward` on it.
 6. A product card not yet started is aligned with the maintainer first, as `/brief`'s "Align"
    says. Restate it as what they will see and do, reading what the app does today from
