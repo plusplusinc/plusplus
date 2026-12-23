@@ -104,17 +104,17 @@ public struct SideDrawer<Drawer: View, Content: View>: View {
                         reduceMotion: reduceMotion,
                     ))
             }
-            // Played as the drawer starts toward a new side: the phase's changes only then, so a
-            // swipe that springs back, or a finger still dragging, plays nothing.
+            // Played as the drawer starts toward a new side: `phase.isOpen` changes only then, so
+            // a swipe that springs back, or a finger still dragging, plays nothing.
             .sensoryFeedback(trigger: phase.isOpen) { _, open in
                 open ? .drawerOpened : .drawerClosed
             }
             #if os(iOS)
-            .gesture(DrawerSwipe(opens: true, isEnabled: swipeOpens && !isOpen) { phase in
-                follow(phase, width: drawerWidth)
+            .gesture(DrawerSwipe(opens: true, isEnabled: swipeOpens && !isOpen) { swipe in
+                follow(swipe, width: drawerWidth)
             })
-            .gesture(DrawerSwipe(opens: false, isEnabled: isOpen) { phase in
-                follow(phase, width: drawerWidth)
+            .gesture(DrawerSwipe(opens: false, isEnabled: isOpen) { swipe in
+                follow(swipe, width: drawerWidth)
             })
             #endif
         }

@@ -38,9 +38,9 @@ nonisolated enum DrawerPhase: Equatable {
         }
     }
 
-    /// Whether the drawer shows, drawn `drawn` open: always, but closed, or closing with so
-    /// little of the way left that nothing in the drawer is uncovered (`uncovered`), or with
-    /// Reduce Motion, once it has faded out.
+    /// Whether the drawer shows, drawn `drawn` open. Open, opening, or held, it always does.
+    /// Closing, it does until only `uncovered` of the way is left, or with Reduce Motion, until
+    /// it has faded out.
     func showsDrawer(drawn: CGFloat, reduceMotion: Bool) -> Bool {
         self != .side(open: false) || drawn > (reduceMotion ? 0 : Self.uncovered)
     }
@@ -52,7 +52,7 @@ nonisolated enum DrawerPhase: Equatable {
         return showsDrawer(drawn: drawn, reduceMotion: true) ? 1 : 0
     }
 
-    /// The closing spring's last stretch, about 4 pt, narrower than the drawer's margin: what it
+    /// The closing spring's last stretch, under 5 pt, narrower than the drawer's margin: what it
     /// uncovers is ground, the same with the drawer or without. The spring is this near its end
     /// after its duration, and takes about as long again to stop; a drawer kept until then would
     /// still be up, its last mark and all, for a ++ tapped in between.

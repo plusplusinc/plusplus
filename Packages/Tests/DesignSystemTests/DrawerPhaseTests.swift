@@ -32,6 +32,13 @@ struct DrawerPhaseTests {
         #expect(DrawerPhase.uncovered * (440 - DrawerMetrics.sliver) < Spacing.sm)
     }
 
+    @Test("The drawer leaves where the closing spring is after its duration")
+    func leavesAtTheSpringsDuration() {
+        let spring = DrawerMetrics.slide
+        let left = 1 - spring.value(target: CGFloat(1), time: spring.duration)
+        #expect(abs(left - DrawerPhase.uncovered) < 0.0005, "The spring has \(left) left")
+    }
+
     @Test("A drawer under a finger shows however little it is open")
     func heldShows() {
         let held = DrawerPhase.held(progress: 0, start: 0, side: false)

@@ -140,7 +140,9 @@ struct DrawerSlideTests {
             RunLoop.main.run(mode: .default, before: .now.addingTimeInterval(0.005))
         }
         let left = try #require(keeper.leftAt.first, "The drawer never left")
-        #expect(left < Spacing.sm, "It left with the screen's edge at \(left)")
+        // Loose, since the edge read may be a frame or more old: left as its close began, the
+        // drawer goes with the edge still near `open`.
+        #expect(left < open / 2, "It left with the screen's edge at \(left)")
 
         keeper.isOpen = true
         window.settle()
