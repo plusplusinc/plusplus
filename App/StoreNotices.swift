@@ -29,8 +29,8 @@ struct UnreadScreen: View {
 
     var body: some View {
         NoticeScreen(
-            title: "Your workouts didn't open",
-            message: "PlusPlus couldn't read them just now, and will change nothing until it can.",
+            title: "Your workouts didn’t open",
+            message: "PlusPlus couldn’t read them just now, and will change nothing until it can.",
             key: "Try again",
             action: tryAgain,
         )
