@@ -42,6 +42,38 @@ struct AppSessionJoinTests {
         #expect(stored?.healthActivity == .functionalStrength)
     }
 
+    @Test("A late join heard while a delete from Log lands doesn't bring the workout back")
+    func joinDuringDeleteKeepsItGone() async throws {
+        let fixture = try HealthFixture()
+        let session = fixture.launched(FakeHealth(.off, store: fixture.store()))
+        let finished = try await fixture.seedFinished(0, 600)
+        await session.refreshLog()
+        // A read of the log held open, which the delete's own read waits for, so Log lists the
+        // workout while the Watch's late pause comes in.
+        let (opened, open) = AsyncStream.makeStream(of: Void.self)
+        let store = fixture.store()
+        let reading = Task {
+            await session.refreshLog {
+                for await _ in opened { }
+                return try await store.finishedWorkoutSessions()
+            }
+        }
+        #expect(await eventually { session.logRead != nil })
+        let before = session.finishes
+        let deleting = Task { await session.deleteWorkoutSession(finished.id) }
+        #expect(await eventually { session.finishes == before + 1 })
+        let listed = try #require(session.log?.workoutSession(id: finished.id))
+        let pause = LinkAction(seq: 1, at: HealthFixture.at(200), action: .pause)
+        _ = await session.join([pause], to: listed)
+        open.finish()
+        await reading.value
+        await deleting.value
+        await session.writesLanded()
+        #expect(try await fixture.store().finishedWorkoutSessions().isEmpty)
+        await session.refreshLog()
+        #expect(session.log?.workoutSessions.isEmpty == true)
+    }
+
     @Test("A late pause whose write failed leaves Log as stored, so its resend owes Health again")
     func failedJoinLeavesLogAsStored() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
