@@ -109,7 +109,7 @@ check says the month's Xcode Cloud hours are likely spent, which is the maintain
    once the full pass, the verifier when one ran, and CI pass, merge and tell them in a line. Ask
    again, with the build on their phone, only when they would see something they haven't tried. A
    wait for checks also ends when `gh pr view --json mergeable` reads `CONFLICTING`.
-2. Move the card to Done and delete the slice's `.slices/` files.
+2. Move the card to Done, or put what's left in its State, and delete the slice's `.slices/` files.
 3. Record the slice's decisions in the feature's section of the board README
    (`scripts/board.sh readme > .slices/readme.md`, edit that section, write the whole file back,
    delete it), and re-plan later cards they changed.
