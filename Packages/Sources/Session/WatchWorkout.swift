@@ -117,7 +117,7 @@ public final class WatchWorkout {
             return
         }
         try? await timer.sleep(for: .seconds(Self.startWait))
-        guard !Task.isCancelled, awaitedStart == start, linked == nil else { return }
+        guard !Task.isCancelled, awaitedStart == start, live == nil else { return }
         awaitedStart = nil
         Logger.watch.error("No word from the phone after Start; ending")
         await mirror.end()
@@ -322,8 +322,8 @@ extension WatchWorkout {
             let before = live
             var linked = linked ?? LinkedWorkout()
             linked.take(state, for: message.session)
-            self.linked = linked.live == nil ? nil : linked
-            if self.linked != nil { // A state with no plan leaves none, and Start waiting.
+            self.linked = linked.live == nil && !linked.isDiscarded ? nil : linked
+            if live != nil { // No plan leaves none and Start waiting; a held Discard stays.
                 awaitedStart = nil
             }
             if let before {
