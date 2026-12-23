@@ -39,6 +39,21 @@ struct EquipmentListTests {
         #expect(list.choices.last == .piece(Self.trx.id))
     }
 
+    @Test("Numbers in names list by their value, as exercises do: Band 2 before Band 10")
+    func numberOrder() {
+        let pieces = [10, 2].map { number in
+            CreatedEquipment(
+                id: Equipment(rawValue: "equipment:band-\(number)"),
+                name: "Band \(number)",
+                createdAt: Date(timeIntervalSince1970: TimeInterval(number)),
+            )
+        }
+        let named = EquipmentList(created: pieces).all.compactMap { piece in
+            pieces.first { $0.id == piece }?.name
+        }
+        #expect(named == ["Band 2", "Band 10"])
+    }
+
     @Test("A line lowercases built-ins after the first and keeps a created name's capitals")
     func line() {
         #expect(Self.list.line(of: [.bench, .dumbbells]) == "Bench, dumbbells")

@@ -17,8 +17,12 @@ func isName(_ name: String, among names: some Sequence<String>) -> Bool {
 }
 
 /// A name's letters and digits alone, as search and `isName(_:among:)` compare names; a typed
-/// word's offer folds the same way (`FilterOffer`).
+/// word's offer folds the same way (`FilterOffer`). The marks letters carry stay, as Hindi and
+/// Arabic need them, but not a variation selector: the invisible mark after many emoji, such
+/// as ❤️ and ☀️, would leave two names of emoji alone folded to the same mark.
 func lettersAndDigits(_ text: String) -> String {
-    let kept = text.unicodeScalars.filter(CharacterSet.alphanumerics.contains)
+    let kept = text.unicodeScalars.filter {
+        CharacterSet.alphanumerics.contains($0) && !$0.properties.isVariationSelector
+    }
     return String(String.UnicodeScalarView(kept))
 }

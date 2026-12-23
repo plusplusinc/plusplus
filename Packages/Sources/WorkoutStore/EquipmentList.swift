@@ -4,8 +4,9 @@ import Foundation
 /// display order: alphabetical by name. The one place a piece gets its name and its place, so
 /// every line, filter, and checklist lists pieces in the same order.
 public struct EquipmentList: Equatable, Sendable {
-    /// Every piece by name, localized and case-insensitive; a tie by id, so the order is stable
-    /// if two pieces ever share a name.
+    /// Every piece by name, as Finder sorts, case-insensitive with numbers by value, as exercises
+    /// list: Band 2 before Band 10. A tie by id, so the order is stable if two pieces ever share
+    /// a name.
     public let all: [Equipment]
     private let createdByID: [Equipment: CreatedEquipment]
 
@@ -23,7 +24,7 @@ public struct EquipmentList: Equatable, Sendable {
         let named = Equipment.shipped.map { ($0.piece, $0.name) }
             + createdByID.values.map { ($0.id, $0.name) }
         all = named.sorted { one, other in
-            switch one.1.localizedCaseInsensitiveCompare(other.1) {
+            switch one.1.localizedStandardCompare(other.1) {
             case .orderedAscending: true
             case .orderedDescending: false
             case .orderedSame: one.0.rawValue < other.0.rawValue

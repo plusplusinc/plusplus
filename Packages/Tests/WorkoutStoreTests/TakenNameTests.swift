@@ -31,6 +31,12 @@ struct TakenNameTests {
         Case(taken: "💪", typed: " 💪 ", isTaken: true),
         Case(taken: "💪", typed: "💪💪", isTaken: false),
         Case(taken: "💪 day", typed: "💪", isTaken: false),
+        // Emoji drawn as emoji by a variation selector, an invisible mark the fold would keep.
+        Case(taken: "❤️", typed: "☀️", isTaken: false),
+        Case(taken: "🏋️", typed: "🏌️", isTaken: false),
+        Case(taken: "❤️", typed: "❤️", isTaken: true),
+        Case(taken: "❤️", typed: " ❤️ ", isTaken: true),
+        Case(taken: "Curl ❤️", typed: "Curl ☀️", isTaken: true),
         Case(taken: "Dowel", typed: "   ", isTaken: false),
         Case(taken: "Dowel", typed: "", isTaken: false),
     ]
