@@ -5,7 +5,8 @@ import SwiftUI
 /// SF Mono and `done` purple, as `SetLine` labels a logged set, with chevrons where a tap opens
 /// it. A tap opens the set's own sheet, as a tap on its label does at the other sizes
 /// (`setTargets()`), and VoiceOver reads each as its own button there, "Set 1, logged, 5 reps, 45
-/// pounds" (decided 2026-12-23). Every set keeps its line, unseen until it is logged, so the
+/// pounds" (as drawn and picked 2026-12-23). Every set keeps its line, unseen until it is logged,
+/// so the
 /// exercise stands one height through its sets and nothing below moves as one is logged: the
 /// set's line fades in on the log's own transaction.
 struct LoggedSets: View {

@@ -9,10 +9,12 @@ import SwiftUI
 /// written, and the detail gives way to, top to bottom, its sets as a bar of segments, each
 /// labeled under it (`SetLine`), the set's own figures, large, side by side, with chevrons
 /// (`CurrentFigures`, in `SetRoom`), and what follows the set under them, "then rest 1:00" or
-/// "last set", the label growing to their height. At the accessibility sizes, and for an
-/// exercise done a side at a time, the segments go unlabeled (`SetSegments`) over a caption
-/// line, "Set 1 of 3" (`ProgressLine`) with what follows at its end (`CaptionLine`), and the
-/// figures stand alone. A tap on a set or a figure opens the set's sheet (`setTargets()`), on
+/// "last set", the label growing to their height. For an exercise done a side at a time, the
+/// segments go unlabeled (`SetSegments`) over a caption line, "Set 1 of 3 · Left"
+/// (`ProgressLine`) with what follows at its end (`CaptionLine`), and the figures stand alone.
+/// At the accessibility sizes the caption is "1 of 3" alone, its side on a line under it, the
+/// figures stand one over the other, and the logged sets are listed under them (`LoggedSets`).
+/// A tap on a set or a figure opens the set's sheet (`setTargets()`), on
 /// any other part the row's own. Changed in an animation, the
 /// name scales between its two sizes (`GrowingName`), and the parts under it come in, and go, in
 /// turn (`SetMotion`).

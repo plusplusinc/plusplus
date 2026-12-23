@@ -3,7 +3,8 @@ import SwiftUI
 /// Which set or round the current exercise is on, as its caption line shows it at the
 /// accessibility sizes and for a set done a side at a time (`SetLine` labels the sets otherwise):
 /// "Set 2 of 3",
-/// and while resting after that set, "Set 2 of 3 done".
+/// and while resting after that set, "Set 2 of 3 done". At the accessibility sizes, "2 of 3"
+/// alone, the bars over it saying what it counts.
 public struct SetPlace: Equatable {
     /// The word that names where it is: "Set", or "Round" in a superset.
     public var word: String
@@ -141,7 +142,7 @@ struct ProgressLine: View {
 
     /// "done", kept laid out while `keepsDoneRoom`, fading on `animation`. None at the
     /// accessibility sizes, where it took a line of its own under "1 of 3" through every set:
-    /// the bar turning purple says it (decided 2026-12-23).
+    /// the bar turning purple says it (as drawn and picked 2026-12-23).
     @ViewBuilder
     private func done(_ isShown: Bool, on animation: Animation?) -> some View {
         if keepsDoneRoom, !dynamicTypeSize.isAccessibilitySize {
@@ -164,7 +165,8 @@ struct ProgressLine: View {
 
     /// "Set 1 of 3 ", a word to a part, each with the space after it, so each is its own part of
     /// the flow it is put in; at the accessibility sizes "1 of 3 ", the bars over it saying what
-    /// it counts (decided 2026-12-23). The number's digits are of one width, so "of 3" holds
+    /// it counts (as drawn and picked 2026-12-23). The number's digits are of one width, so "of 3"
+    /// holds
     /// still as it rolls.
     @ViewBuilder
     private func placeWords(_ words: ProgressWords) -> some View {
