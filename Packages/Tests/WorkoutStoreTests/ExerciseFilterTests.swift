@@ -24,6 +24,17 @@ struct ExerciseFilterTests {
         #expect(!shown.contains("Calf raise"))
     }
 
+    @Test("Farmer's carry is a main match under Back, and under Core only along the way")
+    func farmersCarryUnderBack() {
+        let carry = "Farmer\u{2019}s carry"
+        let back = list.filtered(by: ExerciseFilter(muscleGroups: [.back]), matching: "").matches
+        let mainlyBack = back.prefix { !$0.mainGroups.isDisjoint(with: [.back]) }
+        #expect(mainlyBack.map(\.name).contains(carry))
+        let core = list.filtered(by: ExerciseFilter(muscleGroups: [.core]), matching: "").matches
+        let mainlyCore = core.prefix { !$0.mainGroups.isDisjoint(with: [.core]) }
+        #expect(!mainlyCore.map(\.name).contains(carry))
+    }
+
     @Test("Those that mainly work a chosen group come first, then those that work it along the way")
     func mainlyFirst() {
         let shown = list.filtered(by: ExerciseFilter(muscleGroups: [.back]), matching: "").matches
