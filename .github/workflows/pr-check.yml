@@ -1,8 +1,9 @@
 # The one required check on every pull request to main, "PR check" (docs/pr-check.md). A PR whose
 # changed files all match the base branch's .github/no-code-paths gets scripts/lint.sh on those
 # files and passes; any other waits for Xcode Cloud's result on the same commit and passes or
-# fails with it. Either way, it first fails a PR whose diff undoes a recent commit on main, or
-# whose body lacks the Card, Verified, and Friction lines the nightly retro reads.
+# fails with it. Either way, it first fails a PR whose scripts fail their own tests, whose diff
+# undoes a recent commit on main, or whose body lacks the Card, Verified, and Friction lines the
+# nightly retro reads.
 # The main ruleset (.github/rulesets/main.json) names only "PR check"; renaming it means updating
 # the ruleset.
 name: PR check
@@ -60,10 +61,27 @@ jobs:
           route=$(bash "$check" route "$PR")
           echo "route=$route" >> "$GITHUB_OUTPUT"
 
+  # The scripts' own tests, on a Mac because the scripts run on one: they call macOS's stat, plutil,
+  # and bash. It runs the PR's scripts, with a token that only reads.
+  scripts:
+    name: Script tests
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Some tests read origin/main, which a checkout of the PR alone doesn't have.
+      - run: |
+          git fetch --quiet --depth=1 origin main:refs/remotes/origin/main
+          scripts/test.sh scripts
+        env:
+          PR_CHECK_BASE: origin/main
+
   pr-check:
     name: PR check
-    needs: route
-    # Runs even when Route fails, since a skipped required check counts as passed.
+    needs: [route, scripts]
+    # Runs even when Route or Script tests fails, since a skipped required check counts as passed.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     # Above the longest Xcode Cloud PR run so far (about 20 min, queue included), and above
@@ -71,6 +89,7 @@ jobs:
     timeout-minutes: 45
     env:
       ROUTE: ${{ needs.route.outputs.route }}
+      SCRIPTS: ${{ needs.scripts.result }}
     steps:
       - name: Route
         run: |
@@ -79,6 +98,13 @@ jobs:
             exit 1
           fi
           echo "$ROUTE"
+
+      - name: Script tests
+        run: |
+          if [ "$SCRIPTS" != success ]; then
+            echo "::error title=PR check::Script tests: $SCRIPTS; that job's log says why"
+            exit 1
+          fi
 
       # The whole history, which the revert guard reads back through main's recent commits.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

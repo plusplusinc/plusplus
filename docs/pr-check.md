@@ -15,7 +15,11 @@ Every pull request to `main` runs one required GitHub Actions check, "PR check"
   they are. Once the hours are back, start the run again (`asc xcode-cloud run`, or push) and
   re-run the check.
 
-Either way, "PR check" first fails a PR whose diff undoes a recent commit on `main`
+Either way, "PR check" first fails a PR when the scripts' own tests fail. The "Script tests" job
+runs them, `scripts/test.sh scripts`, on every PR, since some read the agent docs and the app's
+sources too. It runs on a Mac because the scripts do: they call macOS's `stat` and `plutil`.
+
+It then fails a PR whose diff undoes a recent commit on `main`
 (`scripts/pr-check.sh reverts <base> <head>`): for each of the merge base's last 30 commits, it
 looks at the files the PR's diff also changes, and fails when, in one of them, every line that
 commit changed is undone (a line it added gone, a line it removed back) or a binary file is back
@@ -41,9 +45,10 @@ check runs again when the body is edited, so `gh pr edit` that adds them clears 
 PRs (`.github/dependabot.yml`) pass it: the workflow hands the script the PR's author, and
 `dependabot[bot]`'s body is the bot's own, with no session behind it.
 
-A first job, "Route", reads which of the two a PR is; "PR check" then lints or waits. Both run
-on `ubuntu-24.04`, free on a public repository, and when Route fails, "PR check" fails too,
-pointing to Route's log. The docs-only lint needs no Swift tools: `scripts/lint.sh` given paths
+A first job, "Route", reads which of the two a PR is, beside "Script tests"; "PR check" then
+lints or waits. Script tests runs on `macos-26` and the other two on `ubuntu-24.04`, all free on
+a public repository, and when either of the first two fails, "PR check" fails too, pointing to
+its log. The docs-only lint needs no Swift tools: `scripts/lint.sh` given paths
 with no Swift file runs only the US English check, and Swift, `.swiftformat`, and
 `.swiftlint.yml` all count as app code, which Xcode Cloud lints whole in
 `ci_scripts/ci_post_clone.sh`. The jobs read and nothing more (`contents`, `pull-requests`,
