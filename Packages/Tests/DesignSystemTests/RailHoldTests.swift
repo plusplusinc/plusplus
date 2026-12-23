@@ -3,8 +3,8 @@ import Testing
 @testable import DesignSystem
 
 /// When the rail says a row is in the finger, which holds the workout screen's list still: only
-/// while a lift or a node's hold is on, on a row still in the rail, with the app in front. Every
-/// other way a hold can end lets the list go.
+/// while a lift or a node's hold is on, on a row still in the rail. Every other way a hold can
+/// end lets the list go.
 @Suite("Rail hold")
 struct RailHoldTests {
     private let ids: Set<String> = ["a", "b", "c"]
@@ -19,24 +19,24 @@ struct RailHoldTests {
         RailRegroupState(held: id, reach: id, fingerY: 0)
     }
 
-    @Test("A row lifted, or a node held, holds the list while the app is in front")
-    func holding() {
-        #expect(RailDrag.isHolding(drag: lifted("b"), regrouping: nil, in: ids, isActive: true))
-        #expect(RailDrag.isHolding(drag: nil, regrouping: held("b"), in: ids, isActive: true))
+    private func isHolding(
+        _ drag: RailDragState<String>?,
+        _ regrouping: RailRegroupState<String>?,
+    ) -> Bool {
+        RailDrag.isHolding(drag: drag, regrouping: regrouping, has: ids.contains)
     }
 
-    @Test("A drop, a row removed mid-hold, or the app leaving the front lets the list go")
+    @Test("A row lifted, or a node held, holds the list")
+    func holding() {
+        #expect(isHolding(lifted("b"), nil))
+        #expect(isHolding(nil, held("b")))
+    }
+
+    @Test("A drop, or a row removed mid-hold, lets the list go")
     func lettingGo() {
-        #expect(!RailDrag.isHolding(drag: nil, regrouping: nil, in: ids, isActive: true))
-        #expect(!RailDrag.isHolding(
-            drag: lifted("b", released: true),
-            regrouping: nil,
-            in: ids,
-            isActive: true,
-        ))
-        #expect(!RailDrag.isHolding(drag: lifted("gone"), regrouping: nil, in: ids, isActive: true))
-        #expect(!RailDrag.isHolding(drag: nil, regrouping: held("gone"), in: ids, isActive: true))
-        #expect(!RailDrag.isHolding(drag: lifted("b"), regrouping: nil, in: ids, isActive: false))
-        #expect(!RailDrag.isHolding(drag: nil, regrouping: held("b"), in: ids, isActive: false))
+        #expect(!isHolding(nil, nil))
+        #expect(!isHolding(lifted("b", released: true), nil))
+        #expect(!isHolding(lifted("gone"), nil))
+        #expect(!isHolding(nil, held("gone")))
     }
 }

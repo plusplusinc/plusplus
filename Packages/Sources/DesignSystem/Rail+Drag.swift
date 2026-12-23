@@ -49,41 +49,29 @@ extension Rail {
             }
             follow(id)
         case .ended, .cancelled:
-            if let held = regrouping, held.held == id {
-                edges?.letGo()
-                let goesBack = phase == .cancelled || isOverBar(finger)
-                return letGoOfNode(held, goingBack: goesBack)
-            }
-            guard let released = drag, released.lifted == id, !released.isReleased else { return }
-            edges?.letGo()
-            dwell = nil
+            guard regrouping?.held == id || drag?.lifted == id else { return }
             // Let go over a bar, or past the screen's edge, the row goes back.
-            let goesBack = phase == .cancelled || isOverBar(finger)
-            settle(released, goingBack: goesBack)
+            letGo(goingBack: phase == .cancelled || isOverBar(finger))
         }
     }
 
     /// Whether a row is in the finger, as `RailHolding` reports it.
     var isHolding: Bool {
-        RailDrag.isHolding(
-            drag: drag,
-            regrouping: regrouping,
-            in: Set(data.map(\.id)),
-            isActive: scenePhase == .active,
-        )
+        RailDrag.isHolding(drag: drag, regrouping: regrouping) { id in
+            data.contains { $0.id == id }
+        }
     }
 
-    /// Lets go of whatever is held, back where it started, as a cancelled hold does.
-    func cancelHold() {
+    /// Lets go of what is held, a node or a row, `goingBack` where it started.
+    func letGo(goingBack: Bool) {
         if let held = regrouping {
             edges?.letGo()
-            letGoOfNode(held, goingBack: true)
+            return letGoOfNode(held, goingBack: goingBack)
         }
-        if let held = drag, !held.isReleased {
-            edges?.letGo()
-            dwell = nil
-            settle(held, goingBack: true)
-        }
+        guard let released = drag, !released.isReleased else { return }
+        edges?.letGo()
+        dwell = nil
+        settle(released, goingBack: goingBack)
     }
 
     /// The rail moved `distance` up the screen under the held finger: the card moves down it as

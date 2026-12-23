@@ -121,9 +121,8 @@ struct WorkoutScreen: View {
     /// and the taps on Skip rest, each a new count figure (`RestBlock.figureKey(skips:)`).
     @State var restEnds = 0
     @State var restSkips = 0
-    /// An exercise is in the finger, lifted or held by its node (`RailHolding`): a rest ending
-    /// waits until it is let go, so the list never moves on under the finger (decided 2026-12-23).
-    @State var isRowHeld = false
+    /// An exercise in the finger, which a rest's end waits on (`RowHold`).
+    @State var rowHold = RowHold()
     /// A set's beats: "Start in" ending, and the set running out (`WorkoutScreen+Timing`).
     @State var countBeats = CountBeats()
     /// Where the workout is in its sequence: out of one, starting, at rest, showing a set just
@@ -278,7 +277,6 @@ struct WorkoutScreen: View {
                                 $0.frame(in: .global).minY
                             } action: { listEnd.top = $0 }
                     }
-                    .onPreferenceChange(RailHolding.self) { isRowHeld = $0 }
                 }
                 .padding(.horizontal, Spacing.md)
                 // With the floating +'s room above it, so at the end of a long list the last row
@@ -313,6 +311,8 @@ struct WorkoutScreen: View {
             }
             // Outside the list's identity, so the copy going out reads it too.
             .environment(\.captionInPlace, captionInPlace)
+            // Outside it too, so a list rebuilt mid-hold reports its own rail's.
+            .onPreferenceChange(RailHolding.self) { noteHold($0) }
         }
         .scrollPosition($scrollPosition)
         .railAutoscroll($scrollPosition)

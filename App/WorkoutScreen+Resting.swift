@@ -174,6 +174,21 @@ extension WorkoutScreen {
         return restRow(of: rest, in: shown.workoutSession)
     }
 
+    /// Whether an exercise is in the finger (`RowHold`).
+    var isRowHeld: Bool {
+        rowHold.isHeld
+    }
+
+    /// An exercise held or let go: let go, the screen settles on what the Watch moved on to
+    /// meanwhile.
+    func noteHold(_ isHeld: Bool) {
+        let wasCut = rowHold.isCut && !isHeld
+        rowHold = RowHold(isHeld: isHeld, isCut: rowHold.isCut && isHeld)
+        if wasCut {
+            settleAtOnce()
+        }
+    }
+
     /// The rest is over: the move to the next exercise plays as one with no rest from its log,
     /// its pulse setting off from the dot. Not while an exercise is in the finger: the rest's
     /// watch ends it once it is let go, however the hold ends.
@@ -337,4 +352,14 @@ struct RestWatch: Equatable {
     let leaveClock: Double
     let isPaused: Bool
     let isRowHeld: Bool
+}
+
+/// An exercise in the finger, lifted or held by its node (`RailHolding`): a rest's end waits
+/// until it is let go, as does the Watch's moving the screen on (`isCut`), so the list never
+/// moves on from a rest under the finger (decided 2026-12-23). A timed set running out still
+/// logs.
+struct RowHold: Equatable {
+    var isHeld = false
+    /// The Watch moved the workout on while it was held: the screen settles at the release.
+    var isCut = false
 }
