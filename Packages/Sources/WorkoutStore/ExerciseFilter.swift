@@ -90,9 +90,10 @@ extension ExerciseTags.Muscle {
 /// What Add exercise's list is narrowed by: muscle groups, a kind, and equipment, each off
 /// while empty. Every filter that is on must hold, and the search with them.
 ///
-/// - Muscle, all of: an exercise shows when it works every chosen group, each mainly (its own
-///   groups, or a primary muscle's) or along the way (a secondary muscle's). Those that mainly
-///   work one of them come first, A to Z within each.
+/// - Muscle, any of: an exercise shows when it works a chosen group mainly (its own groups, or
+///   a primary muscle's) or along the way (a secondary muscle's). Those that work every chosen
+///   group come first, then the rest; in each, those that mainly work a chosen group, then
+///   those that only do along the way, A to Z.
 /// - Kind, one at a time.
 /// - Equipment: everything an exercise uses is among the chosen pieces; a bodyweight exercise
 ///   shows only with No equipment chosen.
@@ -164,15 +165,18 @@ public struct ExerciseFilter: Hashable, Sendable {
         }
     }
 
-    /// Whether `exercise` passes the muscle filter, and whether it mainly works a chosen group:
-    /// nil when it doesn't pass.
+    /// Where `exercise` comes among those that pass the muscle filter; nil when it doesn't pass.
     fileprivate func muscleMatch(_ exercise: Exercise) -> MuscleMatch? {
-        guard !muscleGroups.isEmpty else { return .mainly }
-        let main = exercise.mainGroups
-        guard muscleGroups.isSubset(of: main.union(exercise.tags.secondary.map(\.group))) else {
-            return nil
+        guard !muscleGroups.isEmpty else { return .everyGroupMainly }
+        let mainly = exercise.mainGroups
+        let worked = mainly.union(exercise.tags.secondary.map(\.group))
+        guard !worked.isDisjoint(with: muscleGroups) else { return nil }
+        let isMain = !mainly.isDisjoint(with: muscleGroups)
+        return if muscleGroups.isSubset(of: worked) {
+            isMain ? .everyGroupMainly : .everyGroupAlongTheWay
+        } else {
+            isMain ? .someGroupsMainly : .someGroupsAlongTheWay
         }
-        return main.isDisjoint(with: muscleGroups) ? .alongTheWay : .mainly
     }
 
     fileprivate func passesKind(_ exercise: Exercise) -> Bool {
@@ -185,9 +189,13 @@ public struct ExerciseFilter: Hashable, Sendable {
         return exercise.equipment.allSatisfy { equipment.contains(.piece($0)) }
     }
 
-    fileprivate enum MuscleMatch {
-        case mainly
-        case alongTheWay
+    /// How an exercise works the chosen groups, in the list's order: every one or only some,
+    /// and at least one of them mainly or all along the way.
+    fileprivate enum MuscleMatch: CaseIterable {
+        case everyGroupMainly
+        case everyGroupAlongTheWay
+        case someGroupsMainly
+        case someGroupsAlongTheWay
     }
 }
 
@@ -230,8 +238,7 @@ extension ExerciseFilter {
 
 /// What a filtered list shows.
 public struct FilteredExercises: Equatable, Sendable {
-    /// The exercises every filter and the search hold for: those that mainly work a chosen
-    /// group first, then those that work them all only along the way, A to Z within each.
+    /// The exercises every filter and the search hold for, in the order `ExerciseFilter` gives.
     public let matches: [Exercise]
     /// The exercises one piece short of the chosen equipment, a section per missing piece.
     public let alsoNeeds: [NeedsSection<Exercise>]
@@ -287,16 +294,13 @@ extension ExerciseList {
     /// kind (`NeedsSection`), inside a section in the matches' order. An exercise is in the
     /// matches or in one section, never both.
     public func filtered(by filter: ExerciseFilter, matching query: String) -> FilteredExercises {
-        var mainly: [Exercise] = []
-        var alongTheWay: [Exercise] = []
+        var byMatch: [ExerciseFilter.MuscleMatch: [Exercise]] = [:]
         for exercise in matching(query) where filter.passesKind(exercise) {
-            switch filter.muscleMatch(exercise) {
-            case .mainly: mainly.append(exercise)
-            case .alongTheWay: alongTheWay.append(exercise)
-            case nil: break
+            if let match = filter.muscleMatch(exercise) {
+                byMatch[match, default: []].append(exercise)
             }
         }
-        let ordered = mainly + alongTheWay
+        let ordered = ExerciseFilter.MuscleMatch.allCases.flatMap { byMatch[$0, default: []] }
         return FilteredExercises(
             matches: ordered.filter(filter.passesEquipment),
             alsoNeeds: NeedsSection.sections(

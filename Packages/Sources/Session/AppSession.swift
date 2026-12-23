@@ -347,7 +347,7 @@ public final class AppSession {
     }
 
     /// New from the Workouts list's Create workout row, shown while any of its filters is on:
-    /// `startNew()`, then Add exercise starts on what the list's filters carry (`carried`), its
+    /// `startNew()`, then Add exercise starts on the list's Muscle and Equipment filters, its
     /// Length carrying nothing, and comes up by itself once the workout screen has arrived and
     /// the new workout has rested (`takeAddExerciseOnShow(after:isTouched:)`), with no filter if
     /// none

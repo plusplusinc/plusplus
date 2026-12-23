@@ -320,9 +320,8 @@ struct WorkoutsScreen: View {
 extension WorkoutsScreen {
     /// "Create workout", while any filter is on, after the matches and before "Also needs", as
     /// Add exercise places its Create row: a new blank workout, whose Add exercise rises by
-    /// itself on what the list's filters carry (`WorkoutFilter.carried`: Equipment, and Muscle
-    /// while one group is chosen), which the gray line names as Add exercise's Create row names
-    /// its own. Length carries nothing, so alone it gives no line.
+    /// itself on the list's Muscle and Equipment filters, which the gray line names as Add
+    /// exercise's Create row names its own. Length carries nothing, so alone it gives no line.
     private var createRow: some View {
         Button {
             Task { await session.startNew(from: filter) }

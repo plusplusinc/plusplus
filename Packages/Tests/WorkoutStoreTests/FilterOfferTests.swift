@@ -108,22 +108,6 @@ struct FilterOfferTests {
         #expect(filter.muscleLabel == "Back, Legs")
     }
 
-    @Test("With a group chosen, another group's name is still offered, and taking it narrows")
-    func offerNarrows() throws {
-        let list = ExerciseList.builtIn
-        var filter = ExerciseFilter(muscleGroups: [.legs])
-        let offer = try #require(FilterOffer.offers(in: "core", given: filter).first)
-        #expect(offer.choice == .muscle(.core))
-        let before = Set(list.filtered(by: filter, matching: "").matches.map(\.name))
-        filter.turnOn(offer.choice)
-        let after = Set(
-            list.filtered(by: filter, matching: offer.remainingText).matches
-                .map(\.name),
-        )
-        #expect(after.isStrictSubset(of: before))
-        #expect(after.contains("Goblet squat"))
-    }
-
     @Test("Search stays names only: an offer's word still finds names alone")
     func searchStaysNames() {
         let list = ExerciseList.builtIn
