@@ -11,7 +11,6 @@ struct AboutScreen: View {
     static let supportEmail = URL(string: "mailto:support@plusplus.fit")!
 
     @Environment(\.openURL) private var openURL
-    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         ScrollView {
@@ -31,13 +30,13 @@ struct AboutScreen: View {
                     openURL(Self.privacyPolicy)
                 },
             )
-            separator
+            CardSeparator()
             InfoRow(
                 "Contact",
                 value: Self.supportAddress,
                 destination: .outside(hint: "Starts an email") { openURL(Self.supportEmail) },
             )
-            separator
+            CardSeparator()
             InfoRow("Version", value: Self.version)
         }
         .settingsCard()
@@ -49,13 +48,6 @@ struct AboutScreen: View {
         let version = info?["CFBundleShortVersionString"] as? String ?? ""
         let build = info?["CFBundleVersion"] as? String ?? ""
         return "\(version) (\(build))"
-    }
-
-    /// As the Appearance card's (`AppearanceChoice`): two pixels thick.
-    private var separator: some View {
-        Rectangle()
-            .fill(.pp(.separator))
-            .frame(height: 2 / displayScale)
     }
 }
 

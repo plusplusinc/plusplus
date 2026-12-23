@@ -99,7 +99,6 @@ struct AppearanceChoice: View {
     let phone: ColorScheme?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         let shown = look.shown(phone: phone)
@@ -118,7 +117,7 @@ struct AppearanceChoice: View {
             }
             .padding(.vertical, Spacing.md)
             .sensoryFeedback(.picked, trigger: shown)
-            separator
+            CardSeparator()
             SwitchRow(
                 "Automatic",
                 hint: "Follows your phone's light or dark",
@@ -126,7 +125,7 @@ struct AppearanceChoice: View {
             )
             if look.offersVoid {
                 VStack(spacing: 0) {
-                    separator
+                    CardSeparator()
                     SwitchRow(
                         "Void",
                         hint: "True black whenever the app is dark",
@@ -138,13 +137,6 @@ struct AppearanceChoice: View {
         }
         .settingsCard()
         .animation(reduceMotion ? .fade : .snappy, value: look.offersVoid)
-    }
-
-    /// A Settings group's divider, as the exercise sheet's are (`ValueRow`): two pixels thick.
-    private var separator: some View {
-        Rectangle()
-            .fill(.pp(.separator))
-            .frame(height: 2 / displayScale)
     }
 }
 
@@ -255,6 +247,17 @@ private struct GroupLabel: View {
             // content does.
             .padding(.leading, Spacing.md)
             .padding(.bottom, Spacing.sm)
+    }
+}
+
+/// A Settings group's divider, as the exercise sheet's are (`ValueRow`): two pixels thick.
+struct CardSeparator: View {
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        Rectangle()
+            .fill(.pp(.separator))
+            .frame(height: 2 / displayScale)
     }
 }
 
