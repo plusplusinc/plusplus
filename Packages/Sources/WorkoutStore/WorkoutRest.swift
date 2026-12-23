@@ -77,8 +77,7 @@ public struct WorkoutRest: Equatable, Sendable {
     public let length: Int
     /// The clock at the log.
     public let startClock: Double
-    /// The clock at the Skip rest tap, or where an edit marked it over (`LoggedSet.restSkippedAt`);
-    /// nil for a rest not skipped.
+    /// The clock at the Skip rest tap (`LoggedSet.restSkippedAt`); nil for a rest not skipped.
     public var skippedAt: Double?
 
     /// Whether it leads to another exercise, a superset's next round included, rather than the

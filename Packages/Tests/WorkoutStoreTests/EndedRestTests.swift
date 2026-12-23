@@ -117,7 +117,7 @@ struct EndedRestTests {
         #expect(edited.exercises[0].rest > rest.length)
         let after = try #require(live.handling(.edited(edited), at: now))
         #expect(after.situation(at: now) == .doing(set, nil))
-        #expect(after.rest()?.leaveClock == rest.leaveClock)
+        #expect(after.rest() == nil, "Over, nothing of it is left to draw, run, or tap")
         guard case .log = after.watchFace(at: now)?.key else {
             Issue.record("the Watch's key is \(String(describing: after.watchFace(at: now)?.key))")
             return

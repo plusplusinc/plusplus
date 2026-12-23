@@ -22,6 +22,7 @@ extension EndedRestTests {
         // 0:45, past it.
         let taps: [(WorkoutAction, Date)] = [
             (.extendRest(by: 15), live.workoutSession.date(ofClock: 35)),
+            (.pause, live.workoutSession.date(ofClock: 35)),
             (.log(set), live.workoutSession.date(ofClock: 45)),
         ]
         for (tap, at) in taps {
@@ -48,9 +49,14 @@ extension EndedRestTests {
             switch tap {
             case .extendRest:
                 // Heard first, the rest ran on and the edit lengthened it; heard late, the
-                // edit had found it over, and it takes no tap, as a skipped one takes none.
+                // edit had found it over and put it away, so there is no rest for it to lengthen.
                 #expect(phone.situation(at: editAt) == .doing(set, nil))
                 #expect(heardFirst.rest()?.length == 135)
+            case .pause:
+                // Paused back inside the rest the edit put away: paused on the set, no rest
+                // frozen with keys that do nothing.
+                #expect(phone.situation(at: editAt) == .doing(set, nil))
+                #expect(phone.workoutSession.isPaused)
             default:
                 #expect(phone.situation(at: editAt) == heardFirst.situation(at: editAt))
                 #expect(phone.rest()?.length == 120)

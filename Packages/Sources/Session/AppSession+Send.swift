@@ -16,7 +16,7 @@ extension AppSession {
             launchPick = nil
             change(.save(WorkoutSession(workoutID: id, workoutName: shownName, startedAt: now)))
             closeDrawer()
-        case let .edited(workout, _, _):
+        case let .edited(workout, _):
             // Worked out against the workout before the edit, but stored after it is in place,
             // so what follows the change (the Watch, the Live Activity) reads the two together.
             let edited = live?.handling(event, at: now)?.workoutSession

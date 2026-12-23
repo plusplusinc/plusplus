@@ -132,23 +132,19 @@ extension TimedSetTests {
 
     /// Unsettled after either edit, "Start in" would sit at 0:00 with no key, or hold over a
     /// count already running.
-    @Test("An edit settles on its set's count under a rest run again, and on another set's, up")
+    @Test("""
+    An edit settles on its set's count under a rest made longer, which stays over, and on \
+    another set's, up
+    """)
     func settleCountOfAnotherSet() throws {
         let logged = try Self.logged(Self.started(Self.workout()), at: 22)
         let arrived = try #require(logged.handling(.arrived, at: Self.at(23)))
         let count = try #require(arrived.setCount)
         var longer = arrived.workout
         longer.exercises[0].setRest(60)
-        // A ruler dragged from within the rest, below the time rested and back up: it alone
-        // runs a rest over again (`WorkoutEvent.edited`).
-        let live = try #require(arrived.handling(
-            .edited(longer, keepsRestOver: false),
-            at: Self.at(24),
-        ))
-        guard case .resting = live.situation(at: Self.at(24)) else {
-            Issue.record("The longer rest did not run again")
-            return
-        }
+        let live = try #require(arrived.handling(.edited(longer), at: Self.at(24)))
+        // The rest was over: the longer one never runs again (`LiveWorkout.keepingRestOver`).
+        #expect(live.situation(at: Self.at(24)) == .countingIn(count))
         var running = WorkoutPhase.running
         running.settleCount(on: live, from: nil, at: Self.at(24))
         #expect(running == .countingIn, "Its Start in still runs")

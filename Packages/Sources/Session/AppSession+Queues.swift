@@ -85,7 +85,6 @@ extension AppSession {
         heldSaveBeat = nil
         holdsSaves = holds
         guard holds else { return }
-        holdKeepsRestOver = live?.isRestOver(at: .now) ?? true
         let clock = beatClock
         heldSaveBeat = Task { [weak self] in
             while await (try? clock.sleep(for: Self.heldSaveInterval, tolerance: .zero)) != nil,

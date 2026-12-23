@@ -28,7 +28,7 @@ public struct LoggedSet: Identifiable, Equatable, Sendable {
     public var restAdjustment = 0
     /// Where the workout's clock stood at a Skip rest tap on the rest after this set
     /// (`LiveWorkout.skippingRest(at:)`), or, once an edit found that rest over, a skip's hold
-    /// before where it left, or before the log for none, so no edit brings it back
+    /// before the log, which reads as none, so no edit brings it back
     /// (`LiveWorkout.keepingRestOver(for:at:)`); nil for a rest neither skipped nor kept.
     public var restSkippedAt: Double?
     /// The +15 s taps on this set's own count, a timed set's, in seconds.
