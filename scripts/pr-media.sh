@@ -28,33 +28,45 @@ REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
-# Ready each file under the name it will have on the branch.
+# The name each file will have on the branch: its own, with hyphens for spaces, which a Markdown
+# image link can't hold, and a recording's as a GIF. Two files that would share one are refused,
+# since the second would replace the first.
 NAMES=()
+FILES=()
 for file in "$@"; do
     [ -f "$file" ] || { echo "no such file: $file" >&2; exit 66; }
     base=$(basename "$file")
-    stem=${base%.*}
+    base=${base// /-}
     case "$(echo "${base##*.}" | tr '[:upper:]' '[:lower:]')" in
-        mov | mp4)
-            name="$stem.gif"
-            ffmpeg -v error -y -i "$file" -filter_complex \
-                "fps=20,scale=300:-2,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4" \
-                -loop 0 "$WORK/$name"
-            ;;
-        png | jpg | jpeg)
-            name=$base
-            sips -Z 1200 "$file" --out "$WORK/$name" >/dev/null
-            ;;
-        gif)
-            name=$base
-            cp "$file" "$WORK/$name"
-            ;;
+        mov | mp4) name="${base%.*}.gif" ;;
+        png | jpg | jpeg | gif) name=$base ;;
         *)
             echo "can't put $base in a PR: use .png, .jpg, .gif, .mov or .mp4" >&2
             exit 65
             ;;
     esac
+    for i in "${!NAMES[@]}"; do
+        if [ "${NAMES[$i]}" = "$name" ]; then
+            echo "$file and ${FILES[$i]} would both be $PR/$name on pr-media; rename one" >&2
+            exit 65
+        fi
+    done
     NAMES+=("$name")
+    FILES+=("$file")
+done
+
+# Ready each file under that name.
+for i in "${!NAMES[@]}"; do
+    file=${FILES[$i]} name=${NAMES[$i]}
+    case "$(echo "${file##*.}" | tr '[:upper:]' '[:lower:]')" in
+        mov | mp4)
+            ffmpeg -v error -y -i "$file" -filter_complex \
+                "fps=20,scale=300:-2,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4" \
+                -loop 0 "$WORK/$name"
+            ;;
+        gif) cp "$file" "$WORK/$name" ;;
+        *) sips -Z 1200 "$file" --out "$WORK/$name" >/dev/null ;;
+    esac
 done
 
 # Commit onto the branch through a scratch index, so no checkout changes. Another session may
@@ -72,7 +84,7 @@ for attempt in 1 2 3; do
         blob=$(git hash-object -w "$WORK/$name")
         git update-index --add --cacheinfo "100644,${blob},${PR}/${name}"
     done
-    commit=$(git commit-tree "$(git write-tree)" "${parent[@]}" -m "Media for PR #$PR")
+    commit=$(git commit-tree "$(git write-tree)" ${parent[@]+"${parent[@]}"} -m "Media for PR #$PR")
     if git push -q origin "${commit}:refs/heads/pr-media" 2>/dev/null; then
         for name in "${NAMES[@]}"; do
             echo "![${name%.*}](https://raw.githubusercontent.com/$REPO/pr-media/$PR/$name)"

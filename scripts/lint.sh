@@ -44,6 +44,36 @@ fi
 
 scripts/check-us-english.sh "$@" || status=1
 
+# Every shell and Python script parses: most route as docs, so nothing else in CI reads them.
+# Python's compile() writes no __pycache__.
+shells=() pythons=()
+if $whole_tree; then
+    while IFS= read -r path; do
+        case "$path" in *.sh) shells+=("$path") ;; *.py) pythons+=("$path") ;; esac
+    done < <(git ls-files '*.sh' '*.py')
+else
+    for path in "$@"; do
+        [ -f "$path" ] || continue
+        case "$path" in *.sh) shells+=("$path") ;; *.py) pythons+=("$path") ;; esac
+    done
+fi
+for path in ${shells[@]+"${shells[@]}"}; do
+    bash -n "$path" || status=1
+done
+if [ "${#pythons[@]}" -gt 0 ]; then
+    python3 -I -c '
+import sys
+failed = False
+for path in sys.argv[1:]:
+    try:
+        compile(open(path, "rb").read(), path, "exec")
+    except SyntaxError as error:
+        print(f"{path}:{error.lineno}: {error.msg}", file=sys.stderr)
+        failed = True
+sys.exit(failed)
+' "${pythons[@]}" || status=1
+fi
+
 if $whole_tree; then
     # Every build setting lives in Config/*.xcconfig; the project file carries none. Xcode's
     # wizards sometimes write one in (the Xcode Cloud setup wrote PRODUCT_NAME); move it out.
