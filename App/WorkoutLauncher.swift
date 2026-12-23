@@ -133,6 +133,9 @@ struct WorkoutLauncher: View {
                         health: HealthSaving(client: healthClient),
                     )
                     session.now = now
+                    // Read before anything can be added or edited; it is one small row for each
+                    // exercise ever set.
+                    await session.readLastNumbers()
                     // With a plan, the finishes are read before the first frame, so the line
                     // under the workout up shows with it rather than after; the whole log, its
                     // sets with it, only after.

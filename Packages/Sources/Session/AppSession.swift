@@ -101,14 +101,14 @@ public final class AppSession {
     public var now: () -> Date = { .now }
     /// The saved workouts as of the last read, with each workout left since.
     var saved: [Workout] = []
+    @ObservationIgnored var lastNumbers = LastNumbersKept()
     var isSwitching = false {
         didSet { if !isSwitching { endSwitchWaits() } }
     }
 
     /// Writes waiting for the switch or exercise change under way to end (`afterSwitching()`).
     @ObservationIgnored var switchEndWaiters: [CheckedContinuation<Void, Never>] = []
-    /// How many times the workout showing or the list has changed, so a read that one overtook
-    /// is dropped.
+    /// Counts the changes of the workout showing or the list, so a read one overtook is dropped.
     @ObservationIgnored var switches = 0
     /// The workout launch opened, and the day it did, while it shows untouched: no edit, no
     /// Start, no other workout shown since. A new day may open another (`newDay(weightUnit:)`).
@@ -279,7 +279,7 @@ public final class AppSession {
     /// any cleared workout is.
     func deleteIfCleared() {
         if current.isEmpty {
-            saves.yield(WorkoutSave(workout: current, keepsEmpty: false))
+            saves.yield(WorkoutSave(workout: current, lastNumbers: numbersSet, keepsEmpty: false))
         }
     }
 

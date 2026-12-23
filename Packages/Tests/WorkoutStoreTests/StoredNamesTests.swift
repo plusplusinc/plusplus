@@ -39,6 +39,7 @@ struct StoredNamesTests {
         25: StoreSchemaV25.self,
         26: StoreSchemaV26.self,
         27: StoreSchemaV27.self,
+        28: StoreSchemaV28.self,
     ]
 
     /// Every stored entity's properties and the version each first shipped in, written down from
@@ -74,6 +75,18 @@ struct StoredNamesTests {
             "muscleGroups": 15,
             "name": 8,
             "note": 22,
+        ],
+        "StoredLastNumbers": [
+            "exerciseID": 28,
+            "reps": 28,
+            "seconds": 28,
+            "setAt": 28,
+            "setReps": 28,
+            "setSeconds": 28,
+            "setWeights": 28,
+            "sets": 28,
+            "weight": 28,
+            "weightUnit": 28,
         ],
         "StoredLoggedSet": [
             "clockWhenLogged": 15,
