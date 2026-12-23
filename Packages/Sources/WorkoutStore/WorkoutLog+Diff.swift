@@ -20,19 +20,20 @@ extension WorkoutLog {
     /// rest; inside each, the most recently done first, a tie A to Z.
     public func diff(in list: ExerciseList, now: Date, calendar: Calendar) -> [DiffItem] {
         history(of: inPeriod(now: now, calendar: calendar), in: list)
-            .filter { $0.topSets.count >= 2 }
-            .map { history in
-                let first = history.topSets[0]
-                let latest = history.topSets[history.topSets.count - 1]
+            .compactMap { times in
+                guard times.count >= 2, let newest = times.first, let oldest = times.last else {
+                    return nil
+                }
+                let (first, latest) = (oldest.exercise.topSet, newest.exercise.topSet)
                 return DiffItem(
-                    id: history.id,
-                    name: history.name,
-                    exercise: history.exercise,
-                    isPerSide: history.isPerSide,
+                    id: newest.exercise.id,
+                    name: newest.exercise.name,
+                    exercise: newest.exercise.exercise,
+                    isPerSide: newest.exercise.isPerSide,
                     first: first,
                     latest: latest,
                     change: latest.change(from: first),
-                    lastDone: history.lastDone,
+                    lastDone: newest.endedAt,
                 )
             }
             .sorted { one, other in

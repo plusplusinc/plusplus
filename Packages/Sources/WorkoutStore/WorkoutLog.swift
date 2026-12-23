@@ -8,9 +8,11 @@ import Foundation
 public struct WorkoutLog: Equatable, Sendable {
     /// Finished workout sessions, the latest finish first.
     public let workoutSessions: [WorkoutSession]
+    /// Each exercise's workout sessions (`positions(in:)`).
+    let positions: [String: [Int]]
 
     public init(workoutSessions: [WorkoutSession]) {
-        self.workoutSessions = workoutSessions
+        let finished = workoutSessions
             .filter { !$0.isInProgress }
             .sorted { one, other in
                 let (oneEnd, otherEnd) = (
@@ -20,6 +22,13 @@ public struct WorkoutLog: Equatable, Sendable {
                 return oneEnd != otherEnd ? oneEnd > otherEnd : one.id.uuidString < other.id
                     .uuidString
             }
+        self.workoutSessions = finished
+        positions = Self.positions(in: finished)
+    }
+
+    /// The index follows from the workout sessions, so it takes no part.
+    public static func == (one: Self, other: Self) -> Bool {
+        one.workoutSessions == other.workoutSessions
     }
 
     /// The log without `id`'s workout session, as History shows it until a workout just finished
@@ -39,18 +48,9 @@ public struct WorkoutLog: Equatable, Sendable {
         of workoutSession: WorkoutSession,
         in list: ExerciseList,
     ) -> [(exercise: LoggedExercise, change: Change)] {
-        let before = workoutSessions.filter {
-            ($0.endedAt ?? .distantFuture) < workoutSession.startedAt
-        }
-        var earlier: [String: TopSet] = [:]
-        // Oldest first, so the newest before wins.
-        for previous in before.reversed() {
-            for exercise in previous.loggedExercises(in: list) {
-                earlier[exercise.id] = exercise.topSet
-            }
-        }
-        return workoutSession.loggedExercises(in: list).map { exercise in
-            (exercise, exercise.topSet.change(from: earlier[exercise.id]))
+        workoutSession.loggedExercises(in: list).map { exercise in
+            let earlier = lastTime(of: exercise.id, before: workoutSession.startedAt, in: list)
+            return (exercise, exercise.topSet.change(from: earlier?.exercise.topSet))
         }
     }
 
@@ -73,40 +73,19 @@ public struct WorkoutLog: Equatable, Sendable {
         LogPeriod(workoutSessions: workoutSessions, calendar: calendar, now: now)
     }
 
-    /// Every exercise in the workout sessions, by id, with its top set in each, oldest workout
-    /// session first, and the name and sides the newest logged it with.
-    func history(of workoutSessions: [WorkoutSession], in list: ExerciseList) -> [ExerciseHistory] {
+    /// Every exercise in the workout sessions, each its times in them, newest first; the
+    /// exercises in the order the oldest workout session first did them.
+    func history(of workoutSessions: [WorkoutSession], in list: ExerciseList) -> [[ExerciseTime]] {
         var order: [String] = []
-        var byID: [String: ExerciseHistory] = [:]
+        var times: [String: [ExerciseTime]] = [:]
         for workoutSession in workoutSessions.reversed() {
             for exercise in workoutSession.loggedExercises(in: list) {
-                if byID[exercise.id] == nil {
+                if times[exercise.id] == nil {
                     order.append(exercise.id)
-                    byID[exercise.id] = ExerciseHistory(
-                        id: exercise.id,
-                        name: exercise.name,
-                        exercise: exercise.exercise,
-                        isPerSide: exercise.isPerSide,
-                    )
                 }
-                byID[exercise.id]?.name = exercise.name
-                byID[exercise.id]?.isPerSide = exercise.isPerSide
-                byID[exercise.id]?.topSets.append(exercise.topSet)
-                byID[exercise.id]?.lastDone = workoutSession.endedAt ?? .distantPast
+                times[exercise.id, default: []].append(ExerciseTime(workoutSession, exercise))
             }
         }
-        return order.compactMap { byID[$0] }
+        return order.compactMap { times[$0]?.reversed() }
     }
-}
-
-/// One exercise across several workout sessions.
-struct ExerciseHistory {
-    let id: String
-    var name: String
-    let exercise: Exercise?
-    /// As the newest logged it, as `name` is.
-    var isPerSide: Bool
-    /// Oldest workout session first.
-    var topSets: [TopSet] = []
-    var lastDone = Date.distantPast
 }
