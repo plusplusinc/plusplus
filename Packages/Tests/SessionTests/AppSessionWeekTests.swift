@@ -248,10 +248,11 @@ struct AppSessionWeekTests {
         #expect(try await relaunch().weekPlan().order == [pull.id, push.id])
     }
 
-    @Test("A launch whose week plan didn't load never saves over the stored one")
+    @Test("Edits after a launch whose week plan didn't load are made to the stored one")
     func unreadPlanKeepsStored() async throws {
-        let stored = WeekPlan(trainingDays: [2, 4], order: [push.id, pull.id])
-        try await relaunch().save(stored)
+        let legs = Workout(name: "Legs")
+        try await relaunch().save(legs, at: Date(timeIntervalSinceReferenceDate: 1))
+        try await relaunch().save(WeekPlan(trainingDays: [2, 4], order: [push.id, pull.id]))
         let session = AppSession(
             launch: .workout(push),
             weekPlan: nil,
@@ -259,13 +260,21 @@ struct AppSessionWeekTests {
             namer: .muscleGroupsOnly,
             health: HealthSaving(client: .unavailable),
         )
+        // Tapped on the empty plan showing: each chooses, and is made so to the stored one.
+        session.toggleTrainingDay(2)
         session.toggleTrainingDay(3)
-        session.addToWeek(push.id)
-        #expect(session.weekPlan.trainingDays == [3])
+        session.addToWeek(legs.id)
+        #expect(session.weekPlan.trainingDays == [2, 3])
         await session.weekPlanLanded()
+        #expect(session.weekPlan.trainingDays == [2, 3, 4])
+        #expect(session.weekPlan.order == [push.id, pull.id, legs.id])
         let read = try await relaunch().weekPlan()
-        #expect(read.trainingDays == [2, 4])
-        #expect(read.order == [push.id, pull.id])
+        #expect(read.trainingDays == [2, 3, 4])
+        #expect(read.order == [push.id, pull.id, legs.id])
+        // Read once, the plan saves as any does.
+        session.toggleTrainingDay(4)
+        await session.weekPlanLanded()
+        #expect(try await relaunch().weekPlan().trainingDays == [2, 3])
     }
 
     @Test("Add to routine on a workout already in the order moves nothing")

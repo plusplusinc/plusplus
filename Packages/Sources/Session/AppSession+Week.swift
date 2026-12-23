@@ -37,12 +37,14 @@ extension AppSession {
     }
 
     /// Chooses `day`, a calendar weekday number, as a day you train, or clears it if chosen.
+    /// What it does is fixed at the tap, so made again to a plan read later it does the same.
     public func toggleTrainingDay(_ day: Int) {
+        let chooses = !weekPlan.trainingDays.contains(day)
         editWeekPlan { plan in
-            if plan.trainingDays.contains(day) {
-                plan.trainingDays.remove(day)
-            } else {
+            if chooses {
                 plan.trainingDays.insert(day)
+            } else {
+                plan.trainingDays.remove(day)
             }
         }
     }
@@ -50,22 +52,52 @@ extension AppSession {
     /// Puts the order in the order of `ids`, the rows as dropped on Routine, the top one next
     /// even where they are the order as stored (`WeekPlan.reorder(_:finishes:)`).
     public func reorderWeek(_ ids: [Workout.ID]) {
-        editWeekPlan { $0.reorder(ids, finishes: logFinishes, now: now()) }
+        editWeekPlan { [finishes = logFinishes, now = now()] in
+            $0.reorder(ids, finishes: finishes, now: now)
+        }
     }
 
     /// Takes `workout` out of the order, as Routine's Remove does: with Loop, the rest stay as
     /// they showed (`WeekPlan.remove(_:finishes:)`).
     public func removeFromWeek(_ workout: Workout.ID) {
-        editWeekPlan { $0.remove(workout, finishes: logFinishes, now: now()) }
+        editWeekPlan { [finishes = logFinishes, now = now()] in
+            $0.remove(workout, finishes: finishes, now: now)
+        }
     }
 
     /// Makes `edit` to the week plan, first giving a plan the store never gave a seed, as one
-    /// with no store, one kept from then on, so a hold or a draw the edit makes is stored.
-    private func editWeekPlan(_ edit: (inout WeekPlan) -> Void) {
+    /// with no store, one kept from then on, so a hold or a draw the edit makes is stored. After
+    /// a launch whose read of the plan failed, the edit shows at once, unstored, and the stored
+    /// plan is read again: once it loads, it takes the place of the one showing, with every
+    /// edit made since launch made to it, and is stored.
+    private func editWeekPlan(_ edit: @escaping (inout WeekPlan) -> Void) {
         var plan = weekPlan
         plan.giveSeed(.random(in: .min ... .max))
         edit(&plan)
         setWeekPlan(plan)
+        guard isWeekPlanUnread, let store else { return }
+        unreadWeekEdits.append(edit)
+        guard unreadWeekEdits.count == 1 else { return }
+        let previous = weekPlanSave
+        weekPlanSave = Task {
+            await previous?.value
+            let stored: WeekPlan
+            do {
+                stored = try await store.weekPlan()
+            } catch {
+                Logger.session.error("The week plan still didn't load: \(error)")
+                unreadWeekEdits = []
+                return
+            }
+            isWeekPlanUnread = false
+            var plan = stored
+            for edit in unreadWeekEdits {
+                edit(&plan)
+            }
+            unreadWeekEdits = []
+            weekPlan = stored
+            setWeekPlan(plan)
+        }
     }
 
     /// Sets the week plan, started now if this gives it its first day and workout, shown at
@@ -73,8 +105,8 @@ extension AppSession {
     /// even before the workout itself is stored, so one made on Week and then built is in the
     /// order after a relaunch, whichever save lands first; the store reads only saved workouts
     /// back. A plan with no seed keeps the one before it, or gets one. After a launch whose read
-    /// of the plan failed (`isWeekPlanUnread`), the change shows and is never stored: the empty
-    /// plan it starts from would overwrite the stored one.
+    /// of the plan failed (`isWeekPlanUnread`), the change shows and isn't stored: the empty plan
+    /// it starts from would overwrite the stored one (`editWeekPlan(_:)` reads it again).
     func setWeekPlan(_ plan: WeekPlan) {
         var plan = plan
         plan.giveSeed(weekPlan.seed ?? .random(in: .min ... .max))
@@ -100,7 +132,9 @@ extension AppSession {
     /// on, and Loop goes on from the last finish (`WeekPlan.choose(_:finishes:now:calendar:)`).
     /// A plan with no seed yet is given one first, so the draw is the one stored.
     public func chooseOrdering(_ ordering: WeekPlan.Ordering) {
-        editWeekPlan { $0.choose(ordering, finishes: logFinishes, now: now()) }
+        editWeekPlan { [finishes = logFinishes, now = now()] in
+            $0.choose(ordering, finishes: finishes, now: now)
+        }
     }
 
     /// The plan as Routine and the rows' day lines read it now
@@ -136,7 +170,9 @@ extension AppSession {
     /// (`WeekPlan.add(_:finishes:)`). One in the order already stays where it is.
     public func addToWeek(_ workout: Workout.ID) {
         guard !weekPlan.order.contains(workout) else { return }
-        editWeekPlan { $0.add(workout, finishes: logFinishes, now: now()) }
+        editWeekPlan { [finishes = logFinishes, now = now()] in
+            $0.add(workout, finishes: finishes, now: now)
+        }
     }
 
     /// Takes a workout no longer saved, deleted or cleared to nothing, out of the order, as the
@@ -177,6 +213,10 @@ extension AppSession {
 
     /// Returns once every week plan change so far has been stored. For tests.
     func weekPlanLanded() async {
-        await weekPlanSave?.value
+        // A read of a plan that didn't load at launch queues the save it makes behind it.
+        while let save = weekPlanSave {
+            await save.value
+            if weekPlanSave == save { return }
+        }
     }
 }

@@ -6,7 +6,8 @@ extension AppSession {
     /// An `AppSession` where the app opens (`Store.Launch`): on its workout, the workout session in
     /// progress with it, or on the Workouts screen over a new workout after a finish. A new
     /// workout otherwise. The week plan is as stored, or nil when its read failed: then it shows
-    /// empty, and no change to it is stored. A workout launch opened, not in progress, is marked
+    /// empty, and no change to it is stored until it is read (`editWeekPlan(_:)`). A workout
+    /// launch opened, not in progress, is marked
     /// picked on `today`, for `newDay(weightUnit:)`.
     public convenience init(
         launch: Store.Launch,
