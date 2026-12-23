@@ -88,7 +88,7 @@ with the feature.
   `SuggestionTiming`. The exercise sheet: `ValueRow`, `ValueRuler` (`RulerScale`), `TimePiece`,
   `PlanValueRow`, `ExerciseSheet.swift`, its note `NoteCard` and `NoteSheet`; a set's own, `SetSheet`. The current exercise's
   large numbers: `CurrentFigures`, sized by `CurrentFigure`.
-- Settings: `SettingsSheet` (`AppearanceChoice`, `HealthChoice`), `AboutCard`, `SettingRow`, `InfoRow`, `AppearancePicture`, `PhoneScheme`,
+- Settings: `SettingsSheet` (`AppearanceChoice`, `HealthChoice`), `AboutScreen`, `SettingRow`, `InfoRow`, `AppearancePicture`, `PhoneScheme`,
   `Appearance`, `Look`, `Palette`, `sheetGround(filled:)`.
 
 ## Pitfalls

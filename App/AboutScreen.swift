@@ -1,11 +1,11 @@
 import DesignSystem
 import SwiftUI
 
-/// Settings' About card, its rows (`InfoRow`) split by the separator: the privacy policy, which
-/// opens in the browser; Contact, the support address, which starts an email to it; and the
-/// version with its build in parentheses, to quote in one. App Review asks for the first two
-/// inside the app (guidelines 5.1.1 and 1.5).
-struct AboutCard: View {
+/// About, pushed from its row at the bottom of Settings: one card, its rows (`InfoRow`) split by
+/// the separator: the privacy policy, which opens in the browser; Contact, the support address,
+/// which starts an email to it; and the version with its build in parentheses, to quote in one.
+/// App Review asks for the first two inside the app (guidelines 5.1.1 and 1.5).
+struct AboutScreen: View {
     static let privacyPolicy = URL(string: "https://plusplus.fit/privacy/")!
     static let supportAddress = "support@plusplus.fit"
     static let supportEmail = URL(string: "mailto:support@plusplus.fit")!
@@ -14,16 +14,26 @@ struct AboutCard: View {
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
+        ScrollView {
+            card
+                .padding(Spacing.md)
+        }
+        .background { Color.pp(.background).ignoresSafeArea() }
+        .navigationTitle("About")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var card: some View {
         VStack(spacing: 0) {
             InfoRow(
                 "Privacy policy",
-                destination: .init(hint: "Opens in your browser") { openURL(Self.privacyPolicy) },
+                destination: .outside(hint: "Opens in your browser") { openURL(Self.privacyPolicy) },
             )
             separator
             InfoRow(
                 "Contact",
                 value: Self.supportAddress,
-                destination: .init(hint: "Starts an email") { openURL(Self.supportEmail) },
+                destination: .outside(hint: "Starts an email") { openURL(Self.supportEmail) },
             )
             separator
             InfoRow("Version", value: Self.version)
@@ -48,8 +58,8 @@ struct AboutCard: View {
 }
 
 #Preview {
-    AboutCard()
-        .padding(Spacing.md)
-        .frame(maxHeight: .infinity)
-        .sheetGround()
+    NavigationStack {
+        AboutScreen()
+    }
+    .sheetGround()
 }

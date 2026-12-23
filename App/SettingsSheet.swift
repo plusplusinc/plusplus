@@ -7,9 +7,9 @@ import SwiftUI
 /// the drawer, with an inline title and the system's Close leading and the drag indicator, as the
 /// exercise sheet has. Groups under labels in the headings' style, each starting where its
 /// card's content does: Appearance (`AppearanceChoice`): Light and Dark, Automatic, and Void;
-/// then, where the phone has Apple Health, Apple Health (`HealthChoice`); then About
-/// (`AboutCard`). A choice takes at once, with no Save: the sheet and the app behind it recolor
-/// under the finger.
+/// then, where the phone has Apple Health, Apple Health (`HealthChoice`); then, with no
+/// label, a row that pushes About (`AboutScreen`). A choice takes at once, with no Save: the sheet
+/// and the app behind it recolor under the finger.
 struct SettingsSheet: View {
     let health: HealthSaving
     let askToSaveToHealth: () async -> Void
@@ -21,6 +21,7 @@ struct SettingsSheet: View {
     /// Whether the phone can open the Health app (`HealthChoice.healthApp`), read with Health's
     /// access.
     @State private var opensHealth = true
+    @State private var isAboutOpen = false
 
     var body: some View {
         NavigationStack {
@@ -37,9 +38,9 @@ struct SettingsSheet: View {
                             ask: askToSaveToHealth,
                         )
                     }
-                    GroupLabel("About")
+                    InfoRow("About", destination: .screen { isAboutOpen = true })
+                        .settingsCard()
                         .padding(.top, Spacing.lg)
-                    AboutCard()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Spacing.md)
@@ -49,6 +50,7 @@ struct SettingsSheet: View {
             .background { Color.pp(.background).ignoresSafeArea() }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(isPresented: $isAboutOpen) { AboutScreen() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(role: .close) { dismiss() }

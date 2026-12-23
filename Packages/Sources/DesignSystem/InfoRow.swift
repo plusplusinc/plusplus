@@ -1,25 +1,42 @@
 import SwiftUI
 
-/// A row of a Settings card that says something or leads out of the app, with no state of its
-/// own: its name at a row title's size and, trailing, an optional value, quieter, its numbers in
-/// SF Mono. With somewhere to go (`Destination`), the whole row is the button, an arrow at its
-/// trailing edge, which VoiceOver hears in the button's hint. Where the name and the value won't
-/// fit side by side, the value goes under the name (`LineOrStack`), and an address too long for
-/// a line of its own breaks after its @, never inside a word. VoiceOver reads the name and the
-/// value as one element.
+/// A row of a Settings card that says something or leads somewhere, with no state of its own:
+/// its name at a row title's size and, trailing, an optional value, quieter, its numbers in
+/// SF Mono. With somewhere to go (`Destination`), the whole row is the button, a mark at its
+/// trailing edge: a chevron for a screen of the app's, an arrow for what opens outside it, which
+/// VoiceOver hears in the button's hint. Where the name and the value won't fit side by side, the
+/// value goes under the name (`LineOrStack`), and an address too long for a line of its own
+/// breaks after its @, never inside a word. VoiceOver reads the name and the value as one element.
 public struct InfoRow: View {
     private let title: String
     private let value: String?
     private let destination: Destination?
 
-    /// Where a tap goes: what opens, as VoiceOver's hint says it, and what opens it.
-    public struct Destination {
-        let hint: String
-        let open: () -> Void
+    /// Where a tap goes.
+    public enum Destination {
+        /// A screen of the app's own, pushed.
+        case screen(open: () -> Void)
+        /// Out of the app: what opens, as VoiceOver's hint says it, and what opens it.
+        case outside(hint: String, open: () -> Void)
 
-        public init(hint: String, open: @escaping () -> Void) {
-            self.hint = hint
-            self.open = open
+        var symbol: String {
+            switch self {
+            case .screen: "chevron.forward"
+            case .outside: "arrow.up.forward"
+            }
+        }
+
+        var hint: String {
+            switch self {
+            case .screen: ""
+            case let .outside(hint, _): hint
+            }
+        }
+
+        var open: () -> Void {
+            switch self {
+            case let .screen(open), let .outside(_, open): open
+            }
         }
     }
 
@@ -57,8 +74,8 @@ public struct InfoRow: View {
                 name
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if destination != nil {
-                Image(systemName: "arrow.up.forward")
+            if let destination {
+                Image(systemName: destination.symbol)
                     .font(.ppRowTitle)
                     .imageScale(.small)
                     .foregroundStyle(.pp(.textSecondary))
@@ -93,11 +110,12 @@ private struct InfoRowStyle: ButtonStyle {
 
 #Preview {
     VStack(spacing: 0) {
-        InfoRow("Privacy policy", destination: .init(hint: "Opens in your browser") { })
+        InfoRow("About", destination: .screen { })
+        InfoRow("Privacy policy", destination: .outside(hint: "Opens in your browser") { })
         InfoRow(
             "Contact",
             value: "support@plusplus.fit",
-            destination: .init(hint: "Starts an email") { },
+            destination: .outside(hint: "Starts an email") { },
         )
         InfoRow("Version", value: "1.0.0 (640)")
     }
