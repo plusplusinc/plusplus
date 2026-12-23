@@ -64,7 +64,7 @@ extension LiveWorkout {
         let logged = Set(workoutSession.sets.lazy.filter { $0.row == row }.map(\.planned))
         return (1 ... max(item.plan.sets, 1)).map { round in
             let sets = item.sides.map { PlannedSet(row: row, round: round, side: $0) }
-            let done = sets.filter(logged.contains)
+            let done = sets.filter { $0.isDone(in: logged) }
             let state: LineSet.State = if done.count == sets.count {
                 .logged
             } else if let currentSet, sets.contains(currentSet) {
@@ -84,13 +84,14 @@ extension LiveWorkout {
 
     /// What `set`'s own sheet steps, in order: its reps or time, then its weight where its row
     /// holds one; empty where it opens no sheet. A timed set not yet logged steps its weight
-    /// alone, since its count gives its time; one done a side at a time opens nothing yet, its
-    /// two sides' numbers not settled.
+    /// alone, since its count gives its time; one done a side at a time, now or before Per side
+    /// was turned off, opens nothing yet, its two sides' numbers not settled.
     public func sheetParts(of set: PlannedSet) -> [PlanPart] {
-        guard set.side == nil,
+        let done = workoutSession.loggedSets(doing: set)
+        guard set.side == nil, done.allSatisfy({ $0.planned == set }),
               let row = workout.exercises.first(where: { $0.id == set.row })
         else { return [] }
-        let isLogged = workoutSession.sets.contains { $0.planned == set }
+        let isLogged = !done.isEmpty
         let target: [PlanPart] = row.plan.target.isTime && !isLogged ? [] : [.target]
         return target + (row.plan.weight == nil ? [] : [.weight])
     }

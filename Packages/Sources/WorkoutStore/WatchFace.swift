@@ -316,7 +316,7 @@ extension LiveWorkout {
         return (1 ... max(1, item.plan.sets)).map { round in
             item.sides.map { side in
                 let set = PlannedSet(row: id, round: round, side: side)
-                if logged.contains(set) {
+                if set.isDone(in: logged) {
                     return .done
                 }
                 return set == current ? .current : .toDo
