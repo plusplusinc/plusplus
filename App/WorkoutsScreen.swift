@@ -86,7 +86,11 @@ struct WorkoutsScreen: View {
         let next = WorkoutNext(session, calendar: .current)
         return NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
+                // Not a lazy stack with a pinned header: once a filter left all it held above the
+                // scroll's place, it guessed its height, thousands of points for a few rows', so
+                // the scroll stayed past the last row, on a blank screen. The rows are all built
+                // either way.
+                VStack(alignment: .leading, spacing: 0) {
                     Text("Workouts")
                         .ppFixedTitleFont()
                         .foregroundStyle(.pp(.textPrimary))
@@ -102,39 +106,40 @@ struct WorkoutsScreen: View {
                                 isTitleUnderBar = !isVisible
                             }
                         }
-                    Section {
-                        // One ForEach for matches and sections alike, so a workout whose
-                        // piece is added keeps its identity and moves up into the matches.
-                        // With Reduce Motion a new filter is a new list, which crossfades
-                        // rather than rows sliding to close up.
-                        VStack(alignment: .leading, spacing: 0) {
-                            ForEach(items) { item in
-                                switch item {
-                                case let .workout(workout):
-                                    row(
-                                        workout,
-                                        summary: summaries[workout.id],
-                                        next: next,
-                                        fullBar: fullBar,
-                                    )
-                                case .create:
-                                    createRow
-                                case let .needs(piece):
-                                    needsHeader(piece)
-                                }
+                    // Pinned under the bar once the title scrolls away, as Add exercise's: moved
+                    // down by what has scrolled past, over the rows. "Also needs" headings are rows
+                    // that scroll under it.
+                    WorkoutsFilterBar(filter: announcedFilter, equipment: equipment) {
+                        choosing = $0
+                    }
+                    .background(Color.pp(.background))
+                    .visualEffect { bar, place in
+                        bar.offset(y: max(0, -place.frame(in: .scrollView(axis: .vertical)).minY))
+                    }
+                    .zIndex(1)
+                    // One ForEach for matches and sections alike, so a workout whose
+                    // piece is added keeps its identity and moves up into the matches.
+                    // With Reduce Motion a new filter is a new list, which crossfades
+                    // rather than rows sliding to close up.
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(items) { item in
+                            switch item {
+                            case let .workout(workout):
+                                row(
+                                    workout,
+                                    summary: summaries[workout.id],
+                                    next: next,
+                                    fullBar: fullBar,
+                                )
+                            case .create:
+                                createRow
+                            case let .needs(piece):
+                                needsHeader(piece)
                             }
                         }
-                        .crossfadesWithReduceMotion(on: filter)
-                        FloatingButtonRoom()
-                    } header: {
-                        // Pinned under the bar once the title scrolls away, as Add exercise's.
-                        // The only pinned view: "Also needs" headings are rows that scroll
-                        // under it, as a second pinned header would push the bar away.
-                        WorkoutsFilterBar(filter: announcedFilter, equipment: equipment) {
-                            choosing = $0
-                        }
-                        .background(Color.pp(.background))
                     }
+                    .crossfadesWithReduceMotion(on: filter)
+                    FloatingButtonRoom()
                 }
                 // The scroll view takes its content's width, so with no row to stretch it the
                 // title alone would set it.
