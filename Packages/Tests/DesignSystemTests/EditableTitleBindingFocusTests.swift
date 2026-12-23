@@ -17,6 +17,8 @@ struct EditableTitleBindingFocusTests {
     final class Model {
         var name = "Leg"
         var edit = TitleEdit()
+        /// Changed to draw the title as a new copy, as a crossfading list does.
+        var copy = 0
     }
 
     private struct Host: View {
@@ -32,6 +34,8 @@ struct EditableTitleBindingFocusTests {
                 accessibilityHint: "Renames the workout.",
             )
             .frame(width: 370)
+            .id(model.copy)
+            .transition(.opacity)
         }
     }
 
@@ -46,10 +50,16 @@ struct EditableTitleBindingFocusTests {
             host.safeAreaRegions = []
             window = .sceneless(hosting: host, at: .large)
             window.settle()
-            func field(in view: UIView) -> TitleFieldView? {
-                view as? TitleFieldView ?? view.subviews.lazy.compactMap(field(in:)).first
-            }
-            self.field = try #require(field(in: host.view))
+            field = try #require(Self.fields(in: host.view).first)
+        }
+
+        /// The fields of every copy of the title on screen.
+        var fields: [TitleFieldView] {
+            Self.fields(in: window)
+        }
+
+        private static func fields(in view: UIView) -> [TitleFieldView] {
+            (view as? TitleFieldView).map { [$0] } ?? view.subviews.flatMap(fields(in:))
         }
 
         isolated deinit {
@@ -134,6 +144,29 @@ struct EditableTitleBindingFocusTests {
         try #require(!field.isFirstResponder, "The edit didn't end")
         try #require(field.text == "Legs", "The title doesn't show the key")
         #expect(screen.model.name == "Legs", "The title shows a key the name doesn't hold")
+    }
+
+    @Test("An edit goes on in the copy of the title that crossfades in, and ends there when asked")
+    func editMovesToTheNewCopy() async throws {
+        let screen = try Screen()
+        try #require(screen.field.becomeFirstResponder())
+        screen.window.settle()
+
+        withAnimation(.linear(duration: 60)) { screen.model.copy += 1 }
+        screen.update()
+        await screen.nextTurn()
+        screen.window.settle()
+        try #require(screen.fields.count == 2, "The two copies aren't on screen together")
+        let new = try #require(screen.fields.first { $0 !== screen.field })
+        #expect(new.isFirstResponder, "The new copy didn't take over the edit")
+        #expect(screen.model.edit.isEditing)
+
+        screen.model.edit.end()
+        screen.update()
+        await screen.nextTurn()
+        screen.window.settle()
+        #expect(!screen.fields.contains { $0.isFirstResponder }, "A copy kept focus")
+        #expect(!screen.model.edit.isEditing)
     }
 }
 
