@@ -121,7 +121,7 @@ motion() {
             }'
 }
 
-# Captures main beside this checkout's commit on its own simulator: checks origin/main out here,
+# Captures main beside this checkout's commit on the same simulator: checks origin/main out here,
 # detached, runs main's scripts/run.sh, keeps its screenshot as <name>.main.png, then checks the
 # branch (or the detached commit) out again, on failure too, and runs run.sh there. No second
 # worktree or simulator, so nothing is left to remove, and a detached HEAD's unpushed commits

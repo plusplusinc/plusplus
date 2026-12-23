@@ -2461,7 +2461,7 @@ def scratch_clone(test):
     run("git", "config", "user.email", "t@example.com")
     run("git", "config", "user.name", "t")
     (root / "main/scripts").mkdir()
-    for name in ("tidy.sh", "common.sh"):
+    for name in ("tidy.sh", "common.sh", "shared-simulators.py"):
         shutil.copy(SCRIPTS / name, root / "main/scripts" / name)
     bin_dir = root / "bin"
     bin_dir.mkdir()
@@ -2469,7 +2469,7 @@ def scratch_clone(test):
     (bin_dir / "gh").write_text(f"#!/bin/bash\n[ \"$1 $2\" = 'pr list' ] && cat '{root / 'merged'}'\nexit 0\n")
     (bin_dir / "gh").chmod(0o755)
     fake_xcrun(root)
-    # As stale-simulators-test.py's FAKE_LSOF: lsof over this test's own children, not the Mac's.
+    # As tidy-test.py's FAKE_LSOF: lsof over this test's own children, not the Mac's.
     (bin_dir / "lsof").write_text('#!/bin/sh\n'
                                   '[ "$(uname)" = Darwin ] && all=-a lsof=/usr/sbin/lsof || all= lsof=/usr/bin/lsof\n'
                                   'pids=$(pgrep $all -P "$TIDY_TEST_PID" | paste -sd , -)\n'
