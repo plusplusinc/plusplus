@@ -73,6 +73,34 @@ extension LinkBothEndsTests {
         _ = link
     }
 
+    @Test("A Watch relaunched holding sets past the phone's end keeps its session only a while")
+    func relaunchedHeldSessionEnds() async throws {
+        let link = try await start()
+        _ = try await wristHoldsAfterEnd()
+        let saved = try JSONEncoder().encode(#require(watch.linked))
+        let ends = Mutex(0)
+        let clock = StepClock()
+        let (events, _) = AsyncStream.makeStream(of: MirrorEvent.self)
+        let relaunched = WatchWorkout(
+            mirror: WorkoutMirror(
+                events: events,
+                end: { ends.withLock { $0 += 1 } },
+                recover: { true },
+                send: { _ in },
+            ),
+            saved: saved,
+            write: { _ in },
+            haptic: { _ in },
+            timer: clock,
+        )
+        await relaunched.recover()
+        #expect(await eventually { clock.sleepers >= 2 }) // The resend, and the limit.
+        clock.advance(by: .seconds(WatchWorkout.heldSessionLimit))
+        #expect(await eventually { ends.withLock { $0 } == 1 })
+        #expect(relaunched.linked?.pending.count == 1)
+        _ = link
+    }
+
     @Test("A copy of the same end changes nothing more and sends nothing")
     func sameEndAgainSendsNothing() async throws {
         let link = try await start()

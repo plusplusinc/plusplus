@@ -160,6 +160,9 @@ public final class WatchWorkout {
         if linked != nil {
             sendHeld()
             reschedule()
+            if recovered, linked?.ended != nil {
+                holdSession()
+            }
         } else if recovered, awaitedStart == nil {
             await mirror.end()
         }
