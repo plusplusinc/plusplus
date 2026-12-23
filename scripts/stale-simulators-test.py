@@ -136,8 +136,12 @@ elif args[:3] == ["simctl", "runtime", "list"]:
 """
 # Stands in for lsof: the real one, but over the test's own child processes (tidy, and any the
 # test starts), since every process on the Mac takes it about a second, most of a tidy run.
+# pgrep leaves out its own ancestors, tidy among them, unless given -a. nightly-tooling-test.py
+# holds a copy.
 FAKE_LSOF = """#!/bin/sh
-exec /usr/sbin/lsof "$@" -p "$(pgrep -P "$TIDY_TEST_PID" | paste -sd , -)"
+pids=$(pgrep -a -P "$TIDY_TEST_PID" | paste -sd , -)
+[ -n "$pids" ] || { echo "fake lsof: no child of $TIDY_TEST_PID" >&2; exit 1; }
+exec /usr/sbin/lsof "$@" -p "$pids"
 """
 READS = ("simctl list", "simctl runtime list", "--sdk")
 SWEEP = "simctl delete unavailable"  # tidy's last step, for simulators left without a runtime

@@ -28,37 +28,41 @@ REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
-# The name each file will have on the branch: its own, with hyphens for spaces, which a Markdown
-# image link can't hold, and a recording's as a GIF. Two files that would share one are refused,
-# since the second would replace the first.
+# The name each file will have on the branch: its own, with a hyphen for each character a URL or
+# a Markdown image link can't hold as is (a space, a parenthesis), and a recording's as a GIF.
+# Two files that would share one, in any case (the scratch folder's disk ignores it), are
+# refused, since the second would replace the first.
 NAMES=()
 FILES=()
+KINDS=()
 for file in "$@"; do
     [ -f "$file" ] || { echo "no such file: $file" >&2; exit 66; }
-    base=$(basename "$file")
-    base=${base// /-}
-    case "$(echo "${base##*.}" | tr '[:upper:]' '[:lower:]')" in
+    base=$(basename "$file" | tr -c 'A-Za-z0-9._\n-' '-')
+    kind=$(echo "${base##*.}" | tr '[:upper:]' '[:lower:]')
+    case "$kind" in
         mov | mp4) name="${base%.*}.gif" ;;
         png | jpg | jpeg | gif) name=$base ;;
         *)
-            echo "can't put $base in a PR: use .png, .jpg, .gif, .mov or .mp4" >&2
+            echo "can't put $(basename "$file") in a PR: use .png, .jpg, .gif, .mov or .mp4" >&2
             exit 65
             ;;
     esac
+    lower=$(echo "$name" | tr '[:upper:]' '[:lower:]')
     for i in "${!NAMES[@]}"; do
-        if [ "${NAMES[$i]}" = "$name" ]; then
+        if [ "$(echo "${NAMES[$i]}" | tr '[:upper:]' '[:lower:]')" = "$lower" ]; then
             echo "$file and ${FILES[$i]} would both be $PR/$name on pr-media; rename one" >&2
             exit 65
         fi
     done
     NAMES+=("$name")
     FILES+=("$file")
+    KINDS+=("$kind")
 done
 
 # Ready each file under that name.
 for i in "${!NAMES[@]}"; do
     file=${FILES[$i]} name=${NAMES[$i]}
-    case "$(echo "${file##*.}" | tr '[:upper:]' '[:lower:]')" in
+    case "${KINDS[$i]}" in
         mov | mp4)
             ffmpeg -v error -y -i "$file" -filter_complex \
                 "fps=20,scale=300:-2,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4" \

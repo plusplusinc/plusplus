@@ -62,18 +62,18 @@ class PrMedia(unittest.TestCase):
         return listed.stdout.split()
 
     def test_two_files_that_would_share_a_name_are_refused_and_nothing_is_pushed(self):
-        before, after = self.files("before/app.png", "after/app.png")
+        before, after = self.files("before/App.png", "after/app.png")
         result = self.pr_media(before, after)
         self.assertEqual(result.returncode, 65, result.stderr)
         self.assertIn(f"{after} and {before} would both be 7/app.png", result.stderr)
         self.assertEqual(self.on_branch(), [])
 
-    def test_a_name_with_spaces_gets_hyphens_and_the_first_push_makes_the_branch(self):
-        result = self.pr_media(*self.files("my shot.png"))
+    def test_a_name_s_spaces_and_brackets_become_hyphens_and_the_first_push_makes_the_branch(self):
+        result = self.pr_media(*self.files("my shot (dark).png"))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout,
-                         "![my-shot](https://raw.githubusercontent.com/owner/repo/pr-media/7/my-shot.png)\n")
-        self.assertEqual(self.on_branch(), ["7/my-shot.png"])
+        self.assertEqual(result.stdout, "![my-shot--dark-](https://raw.githubusercontent.com/"
+                                        "owner/repo/pr-media/7/my-shot--dark-.png)\n")
+        self.assertEqual(self.on_branch(), ["7/my-shot--dark-.png"])
 
 
 if __name__ == "__main__":
