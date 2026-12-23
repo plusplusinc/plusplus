@@ -159,10 +159,11 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
             resumed.startedAt += pause.duration
         } else {
             resumed.pauses = Self.merging(pause, into: pauses)
-            // The time paused before pauses kept their times (V14), then the kept pauses' total,
-            // summed as `healthWithheld` sums it: a moment paused on both devices counts once.
-            resumed.pausedSeconds = (pausedSeconds - Self.total(pauses))
-                + Self.total(resumed.pauses)
+            // Paused before pauses kept their times (V14): zero, exactly, for every later one.
+            let unkept = pausedSeconds - Self.total(pauses)
+            // The kept pauses summed as `healthWithheld` sums them, so its `==` holds; a moment
+            // paused on both devices counts once.
+            resumed.pausedSeconds = unkept + Self.total(resumed.pauses)
         }
         return resumed
     }

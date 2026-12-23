@@ -107,7 +107,7 @@ struct WorkoutSessionLatePauseTests {
         return pauses
     }
 
-    @Test("Pauses from two devices, heard in any order, give the same time paused, and Health")
+    @Test("Whole pauses from two devices, in any order, give the same time paused, and Health")
     func anyOrder() throws {
         let row = try WorkoutExercise.builtIn("Push-up")
         // A set logged at once, so the time has started before any pause.
@@ -126,10 +126,12 @@ struct WorkoutSessionLatePauseTests {
                 Self.paused($0, from: Double($1.0), to: Double($1.1))
             }
             let finished = heard.finishing(at: Self.at(600))
-            let what = "pauses heard in the order \(pauses)"
-            #expect(finished.pausedSeconds == Double(covered), "\(what)")
-            #expect(finished.healthWithheld == nil, "\(what)")
-            #expect(finished.elapsed(at: Self.at(600)) == .seconds(600 - covered), "\(what)")
+            #expect(finished.pausedSeconds == Double(covered), "heard in the order \(pauses)")
+            #expect(finished.healthWithheld == nil, "heard in the order \(pauses)")
+            #expect(
+                finished.elapsed(at: Self.at(600)) == .seconds(600 - covered),
+                "heard in the order \(pauses)",
+            )
         }
     }
 }
