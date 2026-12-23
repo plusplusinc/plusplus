@@ -18,7 +18,8 @@ import WorkoutStore
 /// the slot. On a timed set the set's time in words stands at the caption line's end; a timed
 /// set with no "Start in" due counts from where the rest before it moved on, a quarter second
 /// after a Skip rest's tap (`LiveWorkout.skipHold`). VoiceOver reads "Start in" and its time
-/// left, "0 seconds" through its hold, and finds no key. The set's count then runs in the
+/// left, "0 seconds" through its hold, finds no key, and hears "Go" as the set begins. The set's
+/// count then runs in the
 /// figures' slot, with no word over
 /// it, "then rest 0:30" at the caption line's end, the set's segment green, and the key is
 /// "Log early", gray, filling with the done purple from its leading edge,
@@ -47,6 +48,7 @@ extension WorkoutScreen {
     /// through its "Start in" and starts as the set begins, so the two tick together.
     func landStartCount() -> WorkoutSituation {
         session.landOnFirstSet()
+        announce(.startLanded)
         return live?.landing(at: .now) ?? .notStarted
     }
 
@@ -100,6 +102,7 @@ extension WorkoutScreen {
             // the screen off rest, where a log is refused, and the store would run ahead of it.
             guard phase.isAtRest, editing == nil else { return }
             session.log(set, at: tapped)
+            announce(.logged(set, byTime: false))
             play(set, leadingTo: step)
         }
     }
@@ -303,6 +306,7 @@ extension WorkoutScreen {
         withAnimation(SetMotion.restSwap) {
             if phase.startCount() {
                 countBeats.starts += 1
+                announce(.countBegan, due: watch.startClock)
             }
         }
     }
