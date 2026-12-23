@@ -122,4 +122,33 @@ struct AppSessionNoteTests {
         #expect(read.name == "Flat dumbbell press")
         #expect(read.note == "Seat on 4")
     }
+
+    /// As a ruler still coasting, or a stepper tapped, while a sheet's note saves: its step is
+    /// held, so it reaches only the open workout before the change reads the workout back.
+    @Test("An edit to the open workout made while an exercise change is stored is kept")
+    func editDuringChangeKept() async throws {
+        let workout = try Self.workout()
+        let store = relaunch()
+        try await store.save(workout, at: Self.at(0))
+        let session = AppSession(workout: workout, store: store, namer: .muscleGroupsOnly)
+        session.beatClock = StepClock()
+        session.holdSaves(true)
+        var edited = workout
+        edited.exercises[0].plan.sets = 9
+        await session.changeExercises(
+            weightUnit: .pounds,
+            storing: { store in
+                try await store.saveNote("Seat on 4", ofBuiltIn: "dumbbell-bench-press")
+                session.save(edited)
+            },
+            listing: { $0.noting("dumbbell-bench-press", "Seat on 4") },
+        )
+        session.holdSaves(false)
+        #expect(session.current.exercises.map(\.plan.sets) == [9, workout.exercises[1].plan.sets])
+        #expect(session.current.exercises[1].exercise.note == "Seat on 4")
+        await session.writesLanded()
+        let relaunched = try #require(try await relaunch().launch(weightUnit: .pounds).workout)
+        #expect(relaunched.exercises.map(\.plan.sets) == [9, workout.exercises[1].plan.sets])
+        #expect(relaunched.exercises[1].exercise.note == "Seat on 4")
+    }
 }

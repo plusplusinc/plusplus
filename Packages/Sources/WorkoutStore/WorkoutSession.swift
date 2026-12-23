@@ -15,9 +15,9 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     public var pausedAt: Date?
     /// The length of every pause already resumed.
     public private(set) var pausedSeconds: Double
-    /// Every pause already resumed, from when it began to when it ended, in order; a pause in
-    /// progress at Finish is one. Empty for those resumed before the store kept their times
-    /// (V14), whose length `pausedSeconds` still holds.
+    /// Every pause already resumed, from when it began to when it ended, in order, those that
+    /// overlap joined into one; a pause in progress at Finish is one. Empty for those resumed
+    /// before the store kept their times (V14), whose length `pausedSeconds` still holds.
     public private(set) var pauses: [DateInterval]
     /// When it finished; nil while in progress.
     public var endedAt: Date?
@@ -158,10 +158,35 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
         if sets.isEmpty, clock(at: pausedAt) < 0 {
             resumed.startedAt += pause.duration
         } else {
-            resumed.pausedSeconds += pause.duration
-            resumed.pauses.append(pause)
+            resumed.pauses = Self.merging(pause, into: pauses)
+            // Paused before pauses kept their times (V14): zero, exactly, for every later one.
+            let unkept = pausedSeconds - Self.total(pauses)
+            // The kept pauses summed as `healthWithheld` sums them, so its `==` holds; a moment
+            // paused on both devices counts once.
+            resumed.pausedSeconds = unkept + Self.total(resumed.pauses)
         }
         return resumed
+    }
+
+    /// `pauses` with `pause` in its place by its start, joined into one with any it overlaps,
+    /// so a pause heard late, as from the other device out of reach, keeps them in order.
+    private static func merging(
+        _ pause: DateInterval,
+        into pauses: [DateInterval],
+    ) -> [DateInterval] {
+        var merged: [DateInterval] = []
+        for next in (pauses + [pause]).sorted(by: { $0.start < $1.start }) {
+            if let last = merged.last, next.start < last.end {
+                merged[merged.count - 1].end = max(last.end, next.end)
+            } else {
+                merged.append(next)
+            }
+        }
+        return merged
+    }
+
+    private static func total(_ pauses: [DateInterval]) -> Double {
+        pauses.reduce(0) { $0 + $1.duration }
     }
 
     /// Why Apple Health can't have it as it is, or nil when it can: finished, its end after
@@ -175,8 +200,7 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
             guard pause.start >= earliest, pause.end <= endedAt else { return .timesNotKept }
             earliest = pause.end
         }
-        let total = pauses.reduce(0) { $0 + $1.duration }
-        return total == pausedSeconds ? nil : .timesNotKept
+        return Self.total(pauses) == pausedSeconds ? nil : .timesNotKept
     }
 
     /// With `planned` logged at `now`, planned at the numbers `row` plans now, and done at
@@ -227,12 +251,13 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     /// Finished at `now`, a pause in progress counting as paused, with no count kept. A set
     /// counting is logged first by `LiveWorkout.finishing(at:)`, which knows its row, and is the
     /// one way to finish from outside the package; here it is dropped. Unchanged if already
-    /// finished. Never before its last set or its pause: a Finish from the Watch carries the
-    /// wrist's time, which can trail a set logged on the phone, or the phone's clock.
+    /// finished. Never before its last set or any pause's end: a Finish from the Watch carries
+    /// the wrist's time, which can trail a set logged or a pause made on the phone, or the
+    /// phone's clock.
     func finishing(at date: Date) -> Self {
         guard isInProgress else { return self }
-        let now = ([date, startedAt] + [pausedAt].compactMap(\.self) + sets.map(\.loggedAt))
-            .max() ?? date
+        let now = ([date, startedAt] + [pausedAt].compactMap(\.self) + pauses.map(\.end)
+            + sets.map(\.loggedAt)).max() ?? date
         var finished = resuming(at: now)
         finished.endedAt = now
         finished.count = nil

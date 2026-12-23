@@ -8,7 +8,7 @@ import Testing
 @Suite("Add exercise's openings and kept filter")
 struct AppSessionAddExerciseTests {
     private let store: Store
-    private let saved = Workout(name: "Lower")
+    let saved = Workout(name: "Lower")
     private let legs = ExerciseFilter(muscleGroups: [.legs])
 
     init() async throws {
@@ -22,7 +22,7 @@ struct AppSessionAddExerciseTests {
 
     /// A session on a workout of one bench press row, with Legs chosen in Add exercise and the
     /// sheet closed by a pick.
-    private func sessionKeepingLegs() throws -> AppSession {
+    func sessionKeepingLegs() throws -> AppSession {
         let exercise = try #require(Exercise.builtIn(id: "barbell-bench-press"))
         let row = WorkoutExercise(exercise: exercise, weightUnit: .pounds)
         let session = AppSession(
@@ -243,6 +243,26 @@ struct AppSessionAddExerciseTests {
         #expect(session.exercises.exercise(id: bench.id)?.equipment == bench.equipment)
         #expect(session.addExerciseFilter.equipment == [.piece(.bench)])
         #expect(try await store.exercises().exercises(using: blocks).isEmpty)
+    }
+
+    @Test("A piece deleted just before its edit stays deleted")
+    func editAfterDeleteStoresNothing() async throws {
+        let session = try sessionKeepingLegs()
+        let blocks = try #require(await session.createEquipment(named: "Blocks"))
+        // The main actor runs these in order: the edit is called while the delete is under way.
+        let delete = Task { await session.deleteEquipment(blocks, weightUnit: .pounds) }
+        let edit = Task {
+            await session.editEquipment(
+                blocks,
+                name: "Yoga blocks",
+                property: .weight,
+                weightUnit: .pounds,
+            )
+        }
+        _ = await delete.value
+        await edit.value
+        #expect(!session.exercises.equipment.contains(blocks))
+        #expect(try await store.exercises().equipment.created(blocks) == nil)
     }
 
     @Test("A rename to a built-in's name, another piece's, or nothing leaves the piece's name")

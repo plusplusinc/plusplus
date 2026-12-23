@@ -113,8 +113,7 @@ extension Workout {
         guard let index = exercises.firstIndex(where: { $0.id == id }) else { return nil }
         let passed = wentUp ? index + 1 : index - 1
         guard exercises.indices.contains(passed) else { return nil }
-        let name = exercises[passed].exercise.name
-        return wentUp ? "Moved above \(name)" : "Moved below \(name)"
+        return movedPast(exercises[passed].exercise.name, wentUp: wentUp)
     }
 
     /// The slot just after the row at `index`.
@@ -123,4 +122,10 @@ extension Workout {
             ? .before(exercises[index + 1].id, joining: joining)
             : WorkoutSlot(.end, joining: joining)
     }
+}
+
+/// What VoiceOver says once a row has moved one place, up or down with Move up or Move down,
+/// past the row named `name`.
+public func movedPast(_ name: String, wentUp: Bool) -> String {
+    wentUp ? "Moved above \(name)" : "Moved below \(name)"
 }

@@ -205,6 +205,22 @@ struct AppSessionWeekTests {
         #expect(session.current.id == push.id)
     }
 
+    @Test("At a new day, a workout with Add exercise open stays, and so does the sheet")
+    func newDayKeepsAddExercise() async throws {
+        let session = try await newDayAfterLaunch { $0.openAddExercise() }
+        #expect(session.current.id == push.id)
+        #expect(session.addExercise != nil)
+    }
+
+    @Test("At a new day, a workout with a row's sheet open stays, and so does the sheet")
+    func newDayKeepsRowSheet() async throws {
+        let session = try await newDayAfterLaunch { session in
+            session.openRowSheet(RowSheet(id: session.current.exercises[0].id))
+        }
+        #expect(session.current.id == push.id)
+        #expect(session.rowSheet != nil)
+    }
+
     @Test("At a new day away from the workout screen, the workout up is not marked opened")
     func newDayAwayMarksNothing() async throws {
         let session = try await newDayAfterLaunch { $0.showWeek() }

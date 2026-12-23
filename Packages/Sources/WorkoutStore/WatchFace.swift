@@ -154,7 +154,7 @@ extension LiveWorkout {
         case .notStarted, .nothingToDo:
             return nil
         case let .comingUp(set):
-            let left = Double(workout.startIn(before: set))
+            let left = Double(startIn(before: set))
             return setFace(set, locale: locale, middle: startIn(left, locale: locale), key: nil)
                 .counting(left)
         case let .countingIn(count):

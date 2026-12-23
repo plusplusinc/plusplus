@@ -81,7 +81,7 @@ extension WorkoutPhase {
                 return count.startClock > rest.leaveClock
                     ? .countingIn(count) : .doing(shown.timedSet)
             }
-            return shown.workout.startIn(before: set) > 0 ? .comingUp : .doing(nil)
+            return shown.startIn(before: set) > 0 ? .comingUp : .doing(nil)
         }
         guard isMovingOn || isOnWayIn else { return nil }
         return shown.isCountDue ? .comingUp : .doing(nil)

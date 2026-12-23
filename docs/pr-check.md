@@ -44,7 +44,7 @@ PRs (`.github/dependabot.yml`) pass it: the workflow hands the script the PR's a
 A first job, "Route", reads which of the two a PR is; "PR check" then lints or waits. Both run
 on `ubuntu-24.04`, free on a public repository, and when Route fails, "PR check" fails too,
 pointing to Route's log. The docs-only lint needs no Swift tools: `scripts/lint.sh` given paths
-with no Swift file runs only the US English check, and Swift, `.swiftformat`, and
+with no Swift file runs only its checks that need none (US English, scripts that parse), and Swift, `.swiftformat`, and
 `.swiftlint.yml` all count as app code, which Xcode Cloud lints whole in
 `ci_scripts/ci_post_clone.sh`. The jobs read and nothing more (`contents`, `pull-requests`,
 `statuses`, `checks`), the token reaches only the steps that run the base's script, their one

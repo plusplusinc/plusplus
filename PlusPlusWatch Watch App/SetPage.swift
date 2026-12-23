@@ -351,6 +351,7 @@ struct WatchBars: View {
     }
 }
 
+#if DEBUG
 #Preview("Set") {
     let (live, now) = WatchFixture.set.live
     if let face = live.watchFace(at: now) {
@@ -359,3 +360,4 @@ struct WatchBars: View {
             .preferredColorScheme(.dark)
     }
 }
+#endif
