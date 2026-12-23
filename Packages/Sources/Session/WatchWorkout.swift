@@ -22,7 +22,7 @@ public final class WatchWorkout {
     /// The workout, once the phone's first state has come, or the demo's.
     public private(set) var linked: LinkedWorkout?
     /// Whether the phone answered the last thing sent.
-    public private(set) var isPhoneInReach = true
+    public internal(set) var isPhoneInReach = true
     /// The last workout's end, for the finished page, until Done.
     public private(set) var ended: LinkEnd?
     /// The workout session's newest heart rate reading, shown while fresh
@@ -40,6 +40,8 @@ public final class WatchWorkout {
     private var clock: Task<Void, Never>?
     private var listening: Task<Void, Never>?
     var resending: Task<Void, Never>?
+    /// The workout session whose plan the phone's last state named and the Watch lacks.
+    var planAsked: UUID?
     /// The set a count is due on, and when it came up: the Watch waits `countGrace` for the
     /// phone's own count before beginning one. Its workout session's too, as a set is named by
     /// its row and round, the same each time a workout runs.
@@ -48,7 +50,10 @@ public final class WatchWorkout {
     /// too, as every workout's first "Start in" ends at the same clock.
     private var chimed: (session: UUID, clock: Double)?
     /// The workout session last ended, whose late states and repeated ends are dropped.
-    private var endedSession: UUID?
+    private var endedSession: UUID? {
+        didSet { planAsked = nil }
+    }
+
     /// The Start still waiting for the phone's first workout or end, so its wait gives up on
     /// its own Start only, and not once a later Start, a workout, or an end has come.
     private var awaitedStart: UUID?
@@ -119,6 +124,7 @@ public final class WatchWorkout {
         try? await timer.sleep(for: .seconds(Self.startWait))
         guard !Task.isCancelled, awaitedStart == start, linked == nil else { return }
         awaitedStart = nil
+        planAsked = nil
         Logger.watch.error("No word from the phone after Start; ending")
         await mirror.end()
     }
@@ -322,7 +328,13 @@ extension WatchWorkout {
             let before = live
             var linked = linked ?? LinkedWorkout()
             linked.take(state, for: message.session)
+            // Its plan's state was lost or overtaken: asked for until it comes.
+            planAsked = linked.lacksPlan ? message.session : nil
             self.linked = linked.live == nil ? nil : linked
+            if let planAsked {
+                send(.hello, session: planAsked)
+                resendHeld()
+            }
             if self.linked != nil { // A state with no plan leaves none, and Start waiting.
                 awaitedStart = nil
             }
@@ -367,29 +379,6 @@ extension WatchWorkout {
         write(nil)
         clock?.cancel()
         Task { await mirror.end() }
-    }
-
-    /// Sends the actions the phone has not confirmed, and again each `resendInterval` until a
-    /// state confirms them (`LinkedWorkout.take(_:for:)`).
-    func sendHeld() {
-        guard let held else { return }
-        send(.actions(held.actions), session: held.session)
-        resendHeld()
-    }
-
-    private func send(_ body: LinkMessage.Body, session: UUID) {
-        guard !isAlone, let data = try? LinkMessage(session: session, body: body).encoded()
-        else { return }
-        let mirror = mirror
-        Task { [weak self] in
-            do {
-                try await mirror.send(data)
-                self?.isPhoneInReach = true
-            } catch {
-                self?.isPhoneInReach = false
-                self?.resendHeld()
-            }
-        }
     }
 }
 

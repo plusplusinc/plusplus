@@ -41,6 +41,9 @@ public final class PhoneLink {
     /// Whether the next state carries the plan: after a (re)connect, and after an edit.
     private var sendsPlan = true
     private var planSent: Workout?
+    /// The `rev` of the state that last carried the plan, named by every state after it
+    /// (`LinkState.planRev`), so a Watch that missed that state asks for it.
+    private var planSentRev: Int?
     private var pendingState: Task<Void, Never>?
     private var hello: Task<Void, Never>?
     private var listening: Task<Void, Never>?
@@ -234,16 +237,18 @@ public final class PhoneLink {
         else { return }
         rev += 1
         let plan = sendsPlan ? session.current : nil
+        if plan != nil {
+            planSent = plan
+            planSentRev = rev
+            sendsPlan = false
+        }
         let state = LinkState(
             rev: rev,
             watchSeq: applied(in: running.id),
             plan: plan,
+            planRev: planSentRev,
             session: running,
         )
-        if plan != nil {
-            planSent = plan
-            sendsPlan = false
-        }
         send(.state(state), session: running.id)
     }
 

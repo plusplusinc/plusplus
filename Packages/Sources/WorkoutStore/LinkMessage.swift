@@ -65,16 +65,27 @@ public struct LinkAction: Codable, Equatable, Sendable {
 /// The phone's workout as it stands. `rev` rises with every one it sends, and the Watch keeps
 /// only the highest; `watchSeq` is the highest Watch action in it. The plan rides along after a
 /// (re)connect and after an edit to the workout; otherwise the Watch keeps the last one.
+/// `planRev` names the plan it goes with, the `rev` of the state that last carried it, so a
+/// Watch whose copy of that state was lost, or came after a later one, asks for it again.
+/// Nil from a phone build before it, whose Watch never asks.
 public struct LinkState: Codable, Equatable, Sendable {
     public var rev: Int
     public var watchSeq: Int
     public var plan: WirePlan?
+    public var planRev: Int?
     public var session: WireSession
 
-    public init(rev: Int, watchSeq: Int, plan: Workout?, session: WorkoutSession) {
+    public init(
+        rev: Int,
+        watchSeq: Int,
+        plan: Workout?,
+        planRev: Int? = nil,
+        session: WorkoutSession,
+    ) {
         self.rev = rev
         self.watchSeq = watchSeq
         self.plan = plan.map(WirePlan.init)
+        self.planRev = planRev
         self.session = WireSession(session)
     }
 }
