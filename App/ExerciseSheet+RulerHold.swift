@@ -9,15 +9,21 @@ extension ExerciseSheet {
     /// over it. A change lands in the hold while a ruler moves, in the workout at once otherwise.
     var held: Binding<WorkoutExercise> {
         Binding {
-            guard let edit = hold.edit else { return item }
             var row = item
-            row.plan = item.plan.merging(edit.to.plan, since: edit.from.plan)
+            row.plan = plan(with: hold.edit)
             return row
         } set: { changed in
             if let changed = hold.change(changed, stored: item) {
                 item = changed
             }
         }
+    }
+
+    /// The stored plan with what `edit` changed over it: the row may have changed under a drag,
+    /// a set logged on the Watch, the exercise stored anew by its note or Customize.
+    private func plan(with edit: RulerHold<WorkoutExercise>.Edit?) -> ExercisePlan {
+        guard let edit else { return item.plan }
+        return item.plan.merging(edit.to.plan, since: edit.from.plan)
     }
 
     func number(of part: SheetPart) -> Double {
@@ -43,18 +49,31 @@ extension ExerciseSheet {
             Binding {
                 roundRestHold.edit == nil && rounds.isAuto.wrappedValue
             } set: { isAuto in
+                writeHeldRoundRest()
                 rounds.isAuto.wrappedValue = isAuto
             }
         }
     }
 
+    /// A superset's rest stepped by − or +, landing on what its ruler holds mid-flick, which the
+    /// changed value then ends.
+    func stepRoundRest(_ key: StepKey) {
+        writeHeldRoundRest()
+        rounds?.step(StepDirection(key))
+    }
+
+    /// Writes what the superset's rest ruler holds now, and lets it go.
+    private func writeHeldRoundRest() {
+        if let edit = roundRestHold.take() {
+            rounds?.set(edit.to)
+        }
+    }
+
     /// Writes what a drag has changed as it lifts and as the ruler rests, then tells
-    /// `onRulerMotion`, whose lift saves at once. Only what the drag changed is written: the row
-    /// may have changed under it, a set logged on the Watch, the exercise stored anew by its
-    /// note or Customize.
+    /// `onRulerMotion`, whose lift saves at once. Only what the drag changed is written.
     func rulerMoved(_ motion: RulerMotion) {
         if let edit = hold.move(motion) {
-            let plan = item.plan.merging(edit.to.plan, since: edit.from.plan)
+            let plan = plan(with: edit)
             if plan != item.plan {
                 item.plan = plan
             }

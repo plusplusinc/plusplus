@@ -207,7 +207,7 @@ struct ExerciseSheet<Customize: View>: View {
                 canDecrease: rounds?.canStep(.down) ?? false,
                 canIncrease: rounds?.canStep(.up) ?? false,
                 onToggle: onToggle,
-                onStep: { rounds?.step(StepDirection($0)) },
+                onStep: stepRoundRest,
                 ruler: rounds.map { rounds in
                     ValueRuler.time(
                         Int(number(of: part)),

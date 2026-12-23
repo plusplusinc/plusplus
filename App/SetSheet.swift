@@ -50,11 +50,7 @@ struct SetSheet: View {
         }
         .onAppear { open = opensOn }
         // Swiped down while a ruler coasts: what it showed last goes out.
-        .onDisappear {
-            if hold.isMoving {
-                rulerMoved(.resting)
-            }
-        }
+        .onDisappear { rulerMoved(.resting) }
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { sheetHeight = $0 }
         .presentationDetents([detent], selection: $detent)
         .presentationDragIndicator(.visible)
@@ -128,7 +124,8 @@ struct SetSheet: View {
         }
     }
 
-    /// A drag's value goes out at the lift and again as the ruler comes to rest.
+    /// A drag's value goes out at the lift and again as the ruler comes to rest, whole: what goes
+    /// out is the set's numbers alone, so nothing else on the row is written over.
     private func rulerMoved(_ motion: RulerMotion) {
         if let edit = hold.move(motion) {
             item = edit.to

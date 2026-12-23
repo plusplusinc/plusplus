@@ -96,8 +96,9 @@ extension AppSession {
         }
     }
 
-    /// How often a moving edit's newest step is saved: about three saves a second rather than
-    /// sixty, and a kill or crash mid-drag or mid-coast loses at most this much of it.
+    /// How often a change made while an edit moves is saved: about three saves a second rather
+    /// than sixty. A ruler's own ticks wait in its sheet until the lift, so a kill or crash
+    /// under the finger loses the drag since it began.
     static let heldSaveInterval = Duration.milliseconds(300)
 
     /// Sends the workout's save, or holds it while the edit is still moving.

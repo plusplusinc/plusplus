@@ -4,7 +4,8 @@
 /// once. What is held is written as the finger lifts and again as the ruler rests, after which
 /// nothing is held. Kept in the sheet's `@State`.
 public struct RulerHold<Value> {
-    /// The stored value as the first held change found it, and the value as changed since.
+    /// The stored value as the held changes found it, as the lift left it once it has lifted, and
+    /// the value as changed since.
     public struct Edit {
         public let from: Value
         public let to: Value
@@ -18,26 +19,37 @@ public struct RulerHold<Value> {
     public init() { }
 
     /// The value to show: as held, else as stored.
-    public func shown(_ stored: Value) -> Value {
-        edit?.to ?? stored
+    public func shown(_ stored: @autoclosure () -> Value) -> Value {
+        edit?.to ?? stored()
     }
 
     /// A change to the shown value: held while a ruler moves, and nil returned; at rest,
     /// returned to be written now.
-    public mutating func change(_ value: Value, stored: Value) -> Value? {
+    public mutating func change(_ value: Value, stored: @autoclosure () -> Value) -> Value? {
         guard isMoving else { return value }
-        edit = Edit(from: edit?.from ?? stored, to: value)
+        edit = Edit(from: edit?.from ?? stored(), to: value)
         return nil
     }
 
     /// The ruler's motion: the held edit to write as the finger lifts and as the ruler rests,
-    /// nil while a finger drags it or with nothing held.
+    /// nil while a finger drags it or with nothing held. Once the lift's edit is written, it is
+    /// where the next one starts from, so a value brought back to where the drag began still
+    /// counts as a change.
     public mutating func move(_ motion: RulerMotion) -> Edit? {
         isMoving = motion != .resting
-        let written = motion == .dragging ? nil : edit
-        if motion == .resting {
-            edit = nil
+        let written = edit
+        switch motion {
+        case .dragging: return nil
+        case .coasting: edit = edit.map { Edit(from: $0.to, to: $0.to) }
+        case .resting: edit = nil
         }
         return written
+    }
+
+    /// Lets go of what is held while the ruler goes on moving, to be written now: a change made
+    /// beside the ruler mid-flick lands on it.
+    public mutating func take() -> Edit? {
+        defer { edit = nil }
+        return edit
     }
 }

@@ -22,13 +22,38 @@ struct RulerHoldTests {
         let lifted = hold.move(.coasting)
         #expect(lifted?.from == 1)
         #expect(lifted?.to == 3)
-        // Written at the lift, the stored value is 3; the edit still began at 1.
+        // Written at the lift, the stored value is 3, where the coast's edit starts.
         #expect(hold.change(4, stored: 3) == nil)
         let rested = hold.move(.resting)
-        #expect(rested?.from == 1)
+        #expect(rested?.from == 3)
         #expect(rested?.to == 4)
         #expect(!hold.isMoving)
         #expect(hold.shown(4) == 4)
+        #expect(hold.move(.resting) == nil)
+    }
+
+    @Test("A flick back to where the drag began, after the lift wrote another value, is a change")
+    func flickBackToTheStartIsAChange() {
+        var hold = RulerHold<Int>()
+        _ = hold.move(.dragging)
+        _ = hold.change(60, stored: 45)
+        _ = hold.move(.coasting)
+        _ = hold.change(45, stored: 60)
+        let rested = hold.move(.resting)
+        #expect(rested?.from == 60)
+        #expect(rested?.to == 45)
+    }
+
+    @Test("Taken mid-flick, what is held is let go while the ruler still moves")
+    func takeLetsGoMidFlick() {
+        var hold = RulerHold<Int>()
+        _ = hold.move(.dragging)
+        _ = hold.change(2, stored: 1)
+        _ = hold.move(.coasting)
+        _ = hold.change(3, stored: 2)
+        #expect(hold.take()?.to == 3)
+        #expect(hold.shown(4) == 4)
+        #expect(hold.isMoving)
         #expect(hold.move(.resting) == nil)
     }
 
