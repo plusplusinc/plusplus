@@ -298,7 +298,7 @@ extension WorkoutKeyCountTests {
     func fromRestAfterTimeAway() throws {
         let logged = try Self.loggedFirst()
         let next = try #require(logged.currentSet)
-        #expect(logged.workout.startIn(before: next) == 0, "None due before a later set")
+        #expect(logged.startIn(before: next) == 0, "None due before a later set")
         let rest = try #require(logged.rest())
         var move = WorkoutPhase.Move(set: next, way: .onward, beat: .shown)
         move.isFromRest = true

@@ -20,6 +20,9 @@ extension AppSession {
         finished.workoutName = shownName
         finished.healthActivity = HealthActivity(logged: finished.sets, in: exercises)
         change(.save(finished))
+        // Log follows a finish, the Watch's too, so Add exercise goes with the workout, or the
+        // next workout shown would come up with it open.
+        addExercise = nil
         // In the log from the finish, not from the read after its write lands, so Log's first
         // frame after it already holds it, and the Health prompt is there with it
         // (`healthPrompt`); History leaves it out until it comes in (`justFinished`).

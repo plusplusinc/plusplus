@@ -76,6 +76,26 @@ extension LinkBothEndsTests {
         _ = link
     }
 
+    @Test("Finish on the phone out of reach ends the wrist's workout once back, with no tap")
+    func finishOnPhoneOutOfReach() async throws {
+        let link = try await start()
+        try logOnPhone()
+        #expect(await eventually { agree() })
+        wire.cut()
+        // The phone has heard the link went: its end goes unsent.
+        #expect(await eventually { !link.isConnected })
+        session.finish(at: .now)
+        #expect(session.workoutSession == nil)
+        #expect(watch.live != nil)
+
+        wire.connect()
+        #expect(await eventually { watch.live == nil })
+        #expect(watch.ended?.finished == true)
+        #expect(watch.ended?.sets == 1)
+        #expect(await eventually { wire.sessionEnds.withLock { $0 } == 1 })
+        _ = link
+    }
+
     @Test(
         "Discard on either device leaves no workout on both, nothing in Health, no finished page",
         arguments: [true, false],

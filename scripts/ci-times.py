@@ -44,12 +44,25 @@ def find_run(runs, branch=None, number=None):
         log = git("rev-list", "--max-count=50", branch)
     if log.returncode != 0:
         sys.exit(f"no branch {branch!r} here; fetch it, or pass --run <number>")
+    newest = newest_by_commit(runs)
+    return next((newest[sha] for sha in log.stdout.split() if sha in newest), None)
+
+
+def newest_by_commit(runs):
+    """Each commit's newest run, by run number; a run with no source commit counts for none.
+
+    >>> run = lambda number, sha=None: {"attributes": {"number": number, **(
+    ...     {"sourceCommit": {"commitSha": sha}} if sha else {})}}
+    >>> {sha: r["attributes"]["number"] for sha, r in newest_by_commit(
+    ...     [run(9), run(10, "a"), run(12, "a"), run(11, "a"), run(13)]).items()}
+    {'a': 12}
+    """
     newest = {}
     for r in runs:
         sha = (r["attributes"].get("sourceCommit") or {}).get("commitSha")
-        if sha and sha not in newest or r["attributes"]["number"] > newest[sha]["attributes"]["number"]:
+        if sha and (sha not in newest or r["attributes"]["number"] > newest[sha]["attributes"]["number"]):
             newest[sha] = r
-    return next((newest[sha] for sha in log.stdout.split() if sha in newest), None)
+    return newest
 
 
 def target_of(class_name, package_types):

@@ -38,7 +38,8 @@ import WorkoutStore
 /// moves nothing; otherwise a row held anywhere lifts and drags to a new place as an exercise
 /// does on the workout screen (`ReorderStack`), and lets go without opening; VoiceOver reads it as
 /// a button that opens the
-/// workout and moves it with Move up and Move down; swiped left it shows a gray Remove, as the
+/// workout and moves it with Move up and Move down, saying which workout it passed; swiped left it
+/// shows a gray Remove, as the
 /// workout stays in Workouts: tapped, the row fades out quickly and the rows below close the gap
 /// on `.snappy`, as a Workouts row's delete does. "Add workout", always there, opens its sheet
 /// (`AddWorkoutSheet`), the saved workouts not in the order: a tap adds one to the end and closes
@@ -196,7 +197,7 @@ struct WeekScreen: View {
                                             ),
                                             of: workout.id,
                                             at: place,
-                                            in: isMovable ? ids : [],
+                                            in: isMovable ? ordered : [],
                                         )
                                         .onGeometryChange(for: CGFloat.self, of: \.size.height) {
                                             if place == 0 {
@@ -316,7 +317,7 @@ struct WeekScreen: View {
         ))
     }
 
-    /// A workout's `row` with its tap, VoiceOver's moves through `movable`, the order's ids
+    /// A workout's `row` with its tap, VoiceOver's moves through `movable`, the order's workouts
     /// (none while Shuffle is on), and its gray Remove, outermost, as the workout screen's swipe
     /// is, so the stack's hold goes outside it. The tap sits inside the swipe and the hold, as an
     /// exercise row's does: the hold's UIKit press, once it begins, cancels the tap, and a swipe
@@ -325,7 +326,7 @@ struct WeekScreen: View {
         on row: OrderRow,
         of id: Workout.ID,
         at place: Int,
-        in movable: [Workout.ID],
+        in movable: [Workout],
     ) -> some View {
         row
             .onTapGesture { open(id) }
@@ -334,10 +335,10 @@ struct WeekScreen: View {
             // None where it would do nothing: at an end, with one row, or while Shuffle is on.
             .accessibilityActions {
                 if !movable.isEmpty, place > 0 {
-                    Button("Move up") { reorder(movable.moving(place, to: place - 1)) }
+                    Button("Move up") { step(movable, at: place, wentUp: true) }
                 }
                 if place + 1 < movable.count {
-                    Button("Move down") { reorder(movable.moving(place, to: place + 1)) }
+                    Button("Move down") { step(movable, at: place, wentUp: false) }
                 }
             }
             // The system draws a swiped action `WorkoutsScreen.swipeInset` from the end of the
@@ -359,15 +360,6 @@ struct WeekScreen: View {
 extension WeekScreen {
     private func open(_ id: Workout.ID) {
         Task { await session.open(id, weightUnit: WeightUnit(region: locale), from: .week) }
-    }
-}
-
-extension Array {
-    /// The array with the element at `from` moved to `to`.
-    fileprivate func moving(_ from: Index, to: Index) -> Self {
-        var moved = self
-        moved.insert(moved.remove(at: from), at: to)
-        return moved
     }
 }
 

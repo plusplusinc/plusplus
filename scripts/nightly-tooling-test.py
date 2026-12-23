@@ -2350,9 +2350,15 @@ def scratch_clone(test):
     (bin_dir / "gh").write_text(f"#!/bin/bash\n[ \"$1 $2\" = 'pr list' ] && cat '{root / 'merged'}'\nexit 0\n")
     (bin_dir / "gh").chmod(0o755)
     fake_xcrun(root)
+    # As stale-simulators-test.py's FAKE_LSOF: lsof over this test's own children, not the Mac's.
+    (bin_dir / "lsof").write_text('#!/bin/sh\n'
+                                  '[ "$(uname)" = Darwin ] && all=-a lsof=/usr/sbin/lsof || all= lsof=/usr/bin/lsof\n'
+                                  'pids=$(pgrep $all -P "$TIDY_TEST_PID" | paste -sd , -)\n'
+                                  '[ -n "$pids" ] || exit 1\nexec "$lsof" "$@" -p "$pids"\n')
+    (bin_dir / "lsof").chmod(0o755)
     run("git", "commit", "-q", "--allow-empty", "-m", "base")
     run("git", "push", "-q", "origin", "main")
-    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "TIDY_TEST_PID": str(os.getpid())}
     def tidy(*args):
         out = subprocess.run([str(root / "main/scripts/tidy.sh"), *args], cwd=root / "main", env=env,
                              capture_output=True, text=True)
