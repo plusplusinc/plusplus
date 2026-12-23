@@ -212,6 +212,67 @@ class Reverts(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
+class Push(unittest.TestCase):
+    """`push` in Reverts's repository, its branch and main's #134 pushed to a temporary origin."""
+
+    git, write, commit = Reverts.git, Reverts.write, Reverts.commit
+
+    def setUp(self):
+        Reverts.setUp(self)
+        self.origin = tempfile.TemporaryDirectory()
+        self.addCleanup(self.origin.cleanup)
+        self.addCleanup(self.dir.cleanup)
+        origin = self.origin.name
+        subprocess.run(["git", "init", "-q", "--bare", origin], check=True)
+        self.git("remote", "add", "origin", origin)
+        self.git("push", "-q", "origin", "main", "tooling")
+        self.git("fetch", "-q", "origin")
+
+    def push_check(self, *branch):
+        return subprocess.run(["bash", str(CHECK), "push", *branch], cwd=self.repo,
+                              capture_output=True, text=True)
+
+    def test_a_detached_head_names_its_branch_and_is_checked_against_it(self):
+        self.git("checkout", "-q", "--detach", "origin/main")
+        result = self.push_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("name the branch", result.stderr)
+        result = self.push_check("tooling")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("lacks commits that are on origin/tooling", result.stderr)
+
+    def test_a_branch_brought_up_to_date_by_a_merge_passes_listing_its_files(self):
+        self.git("merge", "-q", "--no-edit", "origin/main")
+        result = self.push_check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("common.sh", result.stdout)
+        self.assertNotIn("RailRow.swift", result.stdout)
+
+    def test_a_rebase_of_the_pushed_branch_fails(self):
+        self.git("rebase", "-q", "origin/main")
+        result = self.push_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("lacks commits that are on origin/tooling", result.stderr)
+
+    def test_a_commit_someone_else_pushed_fails_until_merged(self):
+        self.git("switch", "-q", "-c", "verifier", "origin/tooling")
+        self.write("test.swift", "func testIt() {}\n")
+        self.commit("Add a test")
+        self.git("push", "-q", "origin", "verifier:tooling")
+        self.git("switch", "-q", "tooling")
+        self.assertEqual(self.push_check().returncode, 1)
+        self.git("merge", "-q", "--no-edit", "origin/tooling")
+        self.assertEqual(self.push_check().returncode, 0)
+
+    def test_a_squash_onto_the_newer_main_fails_before_the_push(self):
+        self.git("switch", "-q", "-c", "fresh")
+        self.git("reset", "-q", "--soft", "origin/main")
+        self.commit("Cap how many boot at once")
+        result = self.push_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Keep the dot in place (#134)", result.stderr)
+
+
 class Body(unittest.TestCase):
     """`scripts/pr-check.sh body`: the Card, Verified, and Friction lines the retro reads."""
 
