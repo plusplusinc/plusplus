@@ -135,8 +135,8 @@ struct SetRoom: View, Animatable {
     @ScaledMetric(relativeTo: CurrentFigure.textStyle) private var size = CurrentFigure.size
     /// `ppFigureCaption`'s point size, the body style's at the default size.
     @ScaledMetric(relativeTo: .body) private var captionSize: CGFloat = 17
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize.isAccessibilitySize) private var isLarge
 
     init(figures: [RowFocus.Figure], rest: SetRest?, under: RowFocus? = nil) {
         self.figures = figures
@@ -203,9 +203,9 @@ struct SetRoom: View, Animatable {
                         .going(Self.underGoing(going, rest: rest))
                 }
                 .padding(.top, Spacing.sm)
-            } else if rest != nil, !dynamicTypeSize.isAccessibilitySize {
+            } else if let rest, rest.isRunning || rest.kind != .rest || !isLarge {
                 // Under a wait's countdown, an unseen line, so a timed slot keeps its height as a
-                // rest gives way to its count; none where the figures stand over each other.
+                // rest gives way to its count; at the largest sizes none under a rest not begun.
                 Text(verbatim: " ")
                     .font(.ppFigureCaption)
                     .padding(.top, Spacing.sm)
