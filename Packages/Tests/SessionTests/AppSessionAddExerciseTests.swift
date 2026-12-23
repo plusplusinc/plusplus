@@ -60,6 +60,15 @@ struct AppSessionAddExerciseTests {
         #expect(!session.addExerciseFilter.isOn)
     }
 
+    @Test("Another workout shown closes Add exercise, so a pick never lands in it")
+    func anotherWorkoutClosesAddExercise() throws {
+        let session = try sessionKeepingLegs()
+        session.openAddExercise()
+        session.show(saved, on: .workout)
+        #expect(session.current.id == saved.id)
+        #expect(session.addExercise == nil)
+    }
+
     @Test("A new workout starts Add exercise with no filter")
     func newWorkoutStartsClear() async throws {
         let session = try sessionKeepingLegs()

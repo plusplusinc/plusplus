@@ -359,6 +359,8 @@ public final class AppSession {
             addExerciseFilter = ExerciseFilter()
         }
         opensAddExerciseOnShow = false
+        // Add exercise goes with the workout it was opened on, as at `popWorkout()`.
+        addExercise = nil
         opened = workout
         current = workout
         screen = shown

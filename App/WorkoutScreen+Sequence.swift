@@ -38,9 +38,12 @@ extension WorkoutScreen {
     /// The screen going away: the sequence playing stops, and the phase settles at once to what
     /// the store holds, so the key never waits on a workout that is gone, or ignores one there,
     /// a rest still running settled in place, as a relaunch opens on it.
-    /// A row's sheet still set closes: with no screen to show it, it kept the drawer shut.
+    /// A row's sheet still set closes: with no screen to show it, it kept the drawer shut. So
+    /// does Add exercise, as a Finish on the Watch goes to Log: the next workout shown would
+    /// read it open.
     func stopSequence() {
         session.closeRowSheet()
+        session.closeAddExercise()
         settleAtOnce()
     }
 
