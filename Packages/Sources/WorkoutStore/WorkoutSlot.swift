@@ -124,17 +124,8 @@ extension Workout {
     }
 }
 
-/// What VoiceOver says once the row at `from` in `names`, the rows' names in order before the
-/// move, has moved one place to `to` with Move up or Move down, as on Routine: the name of the
-/// row it passed. Nil when either place is not in `names`, or the two are not one apart.
-public func moveAnnouncement(in names: [String], from: Int, to: Int) -> String? {
-    guard names.indices.contains(from), names.indices.contains(to), abs(to - from) == 1 else {
-        return nil
-    }
-    return movedPast(names[to], wentUp: to < from)
-}
-
-/// The words for a row moved one place past `name`'s row, the workout screen's and Routine's.
-func movedPast(_ name: String, wentUp: Bool) -> String {
+/// What VoiceOver says once a row has moved one place, up or down with Move up or Move down,
+/// past the row named `name`.
+public func movedPast(_ name: String, wentUp: Bool) -> String {
     wentUp ? "Moved above \(name)" : "Moved below \(name)"
 }

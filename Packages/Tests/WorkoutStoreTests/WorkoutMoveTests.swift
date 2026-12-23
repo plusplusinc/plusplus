@@ -99,16 +99,6 @@ struct WorkoutMoveTests {
         #expect(workout.moveAnnouncement(for: rows[0].id, wentUp: false) == nil)
         #expect(workout.moveAnnouncement(for: rows[3].id, wentUp: true) == nil)
     }
-
-    @Test("A move in a list of names, as Routine's, is announced by the row it passed")
-    func announcementInNames() {
-        let names = ["Push", "Pull", "Legs"]
-        #expect(moveAnnouncement(in: names, from: 1, to: 0) == "Moved above Push")
-        #expect(moveAnnouncement(in: names, from: 1, to: 2) == "Moved below Legs")
-        #expect(moveAnnouncement(in: names, from: 0, to: -1) == nil)
-        #expect(moveAnnouncement(in: names, from: 2, to: 3) == nil)
-        #expect(moveAnnouncement(in: names, from: 0, to: 2) == nil)
-    }
 }
 
 extension Workout {

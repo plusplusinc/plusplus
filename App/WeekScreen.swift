@@ -335,10 +335,10 @@ struct WeekScreen: View {
             // None where it would do nothing: at an end, with one row, or while Shuffle is on.
             .accessibilityActions {
                 if !movable.isEmpty, place > 0 {
-                    Button("Move up") { step(movable, from: place, to: place - 1) }
+                    Button("Move up") { step(movable, at: place, wentUp: true) }
                 }
                 if place + 1 < movable.count {
-                    Button("Move down") { step(movable, from: place, to: place + 1) }
+                    Button("Move down") { step(movable, at: place, wentUp: false) }
                 }
             }
             // The system draws a swiped action `WorkoutsScreen.swipeInset` from the end of the

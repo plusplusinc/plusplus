@@ -222,6 +222,7 @@ extension LogScreen {
         .overlay(alignment: .bottom) { RowLine() }
     }
 
+    /// Balance: its "Sets" caption, a heading for VoiceOver's rotor, over the muscle groups.
     @ViewBuilder
     func balanceTab(_ log: WorkoutLog) -> some View {
         let balance = log.balance(in: session.exercises, now: now, calendar: calendar)

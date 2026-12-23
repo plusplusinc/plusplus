@@ -81,21 +81,16 @@ extension WeekScreen {
         session.reorderWeek(ids)
     }
 
-    /// Moves the workout at `from` in `movable`, the order's workouts, one place to `to` with
+    /// Moves the workout at `place` in `movable`, the order's workouts, one place with
     /// VoiceOver's Move up or Move down, and says which workout it passed, by the name its row
-    /// shows, as the workout screen's rows do.
-    func step(_ movable: [Workout], from: Int, to: Int) {
-        let announcement = moveAnnouncement(
-            in: movable.map { namer.listedName(of: $0) },
-            from: from,
-            to: to,
-        )
+    /// shows, as the workout screen's rows do. Offered only where that place is in the order.
+    func step(_ movable: [Workout], at place: Int, wentUp: Bool) {
+        let to = wentUp ? place - 1 : place + 1
+        let passed = namer.listedName(of: movable[to])
         var ids = movable.map(\.id)
-        ids.insert(ids.remove(at: from), at: to)
+        ids.insert(ids.remove(at: place), at: to)
         reorder(ids)
-        if let announcement {
-            AccessibilityNotification.Announcement(announcement).post()
-        }
+        AccessibilityNotification.Announcement(movedPast(passed, wentUp: wentUp)).post()
     }
 
     var calendar: Calendar {
