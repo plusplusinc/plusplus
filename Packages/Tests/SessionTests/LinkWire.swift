@@ -26,6 +26,9 @@ final nonisolated class LinkWire: Sendable {
     /// The Watch's sends return as sent and never arrive, as one to a phone app that took it
     /// and did nothing with it.
     let dropsWatchSends = Mutex(false)
+    /// The Watch app a wire version behind the phone's, as between the two installs of an
+    /// update: each side's sends arrive under a version the other does not read.
+    let watchIsBehind = Mutex(false)
     /// Whether the Watch's workout session is paused, and how often it was ended.
     let isSessionPaused = Mutex(false)
     let sessionEnds = Mutex(0)
@@ -51,6 +54,7 @@ final nonisolated class LinkWire: Sendable {
                 if let message {
                     self.fromPhone.withLock { $0.append(message) }
                 }
+                let data = self.asSentAcrossVersions(data)
                 _ = self.watch.withLock { $0.feed.yield(.received(data)) }
             },
         )
@@ -65,6 +69,7 @@ final nonisolated class LinkWire: Sendable {
             send: { data in
                 guard !self.isCut.withLock({ $0 }) else { throw MirrorError.unavailable }
                 guard !self.dropsWatchSends.withLock({ $0 }) else { return }
+                let data = self.asSentAcrossVersions(data)
                 let isHeld = self.held.withLock { held in
                     held?.append(data)
                     return held != nil
@@ -74,6 +79,16 @@ final nonisolated class LinkWire: Sendable {
                 }
             },
         )
+    }
+
+    /// `data` as it arrives: while the Watch is a version behind, under the version before this
+    /// build's, which neither end reads, as the older end does not read this build's.
+    private func asSentAcrossVersions(_ data: Data) -> Data {
+        guard watchIsBehind.withLock({ $0 }),
+              var message = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return data }
+        message["wire"] = LinkMessage.version - 1
+        return (try? JSONSerialization.data(withJSONObject: message)) ?? data
     }
 
     /// The link comes up: each side hears of it.
