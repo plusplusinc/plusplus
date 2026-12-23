@@ -20,6 +20,9 @@ extension AppSession {
         case write(WorkoutSessionWrite)
         /// A finished workout session deleted from Log, after any write of it still on its way.
         case delete(WorkoutSession.ID)
+        /// A finished workout session with the Watch's late actions joined (`join(_:to:)`),
+        /// owing Apple Health again where its times changed; `done` hears whether it landed.
+        case late(WorkoutSession, owesHealth: Bool, done: CheckedContinuation<Bool, Never>)
         /// Every write before it has landed, or failed: true when the last write landed, which
         /// holds the whole workout session, so everything sent of it is stored.
         case landed(CheckedContinuation<Bool, Never>)
@@ -63,6 +66,12 @@ extension AppSession {
                         }
                     }
                 case let .delete(id): await Self.land { try await store?.deleteWorkoutSession(id) }
+                case let .late(joined, owesHealth, done):
+                    // Apart from `lastLanded`, which speaks for the workout in progress.
+                    let landed = await Self.land {
+                        try await store?.save(joined, owesHealth: owesHealth)
+                    }
+                    done.resume(returning: landed)
                 case let .landed(done): done.resume(returning: lastLanded)
                 }
             }

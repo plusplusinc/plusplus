@@ -32,9 +32,9 @@ public final class PhoneLink {
     /// Only an action whose workout session write has landed goes there, and only it is
     /// confirmed to the Watch: one applied by a phone app killed before the write is sent again.
     private let defaults: UserDefaults
-    /// The highest Watch action applied by this launch, stored or not, so one the Watch sends
-    /// again while its write lands is not applied twice.
-    private var heard: (session: UUID, seq: Int)?
+    /// The highest Watch action applied by this launch to each workout session, stored or not,
+    /// so one the Watch sends again while its write lands is not applied twice.
+    private var heard: [UUID: Int] = [:]
     /// How many applied actions wait on their write: no state goes out meanwhile, as its
     /// workout session would hold an action it doesn't yet confirm.
     private var storing = 0
@@ -96,7 +96,7 @@ public final class PhoneLink {
             // and send an end for another session, perhaps ahead of this one's.
             hello?.cancel()
             if isConnected {
-                sendEnd(end(of: running.id), for: running.id)
+                sendEnd(for: running.id, confirmsHeard: true)
             }
         }
         running = current
@@ -179,9 +179,13 @@ public final class PhoneLink {
                 askedBeforeLog.insert(message.session)
                 return
             }
+            if case let .actions(actions) = message.body {
+                join(actions, to: message.session)
+                return
+            }
             // Three tries for a hello, which the Watch sends once; held taps are sent again.
             let tries = if case .hello = message.body { 3 } else { 1 }
-            sendEnd(end(of: message.session), for: message.session, tries: tries)
+            sendEnd(for: message.session, tries: tries)
             return
         }
         switch message.body {
@@ -190,11 +194,18 @@ public final class PhoneLink {
             sendStateSoon()
         case let .actions(actions):
             let stored = applied(in: running.id)
-            var highest = heard?.session == running.id ? max(stored, heard?.seq ?? 0) : stored
-            for action in actions.sorted(by: { $0.seq < $1.seq }) where action.seq > highest {
+            var highest = max(stored, heard[running.id] ?? 0)
+            let sorted = actions.sorted { $0.seq < $1.seq }
+            let ended = LinkAction.pausesEnded(in: sorted)
+            for action in sorted where action.seq > highest {
                 highest = action.seq
-                heard = (running.id, highest)
-                if let wanted = action.action.action {
+                heard[running.id] = highest
+                guard let wanted = action.action.action, !ended.contains(action.seq) else {
+                    continue
+                }
+                if session?.live?.isOwnPause(action) == true {
+                    session?.receiveOwnPause(action)
+                } else {
                     session?.receive(wanted, at: action.at)
                 }
             }
@@ -225,11 +236,8 @@ public final class PhoneLink {
         storing += 1
         let (session, defaults) = (session, defaults)
         Task { [weak self] in
-            if await session?.workoutSessionWritesLanded() == true,
-               seq > Self.applied(in: id, defaults)
-            {
-                defaults.set(id.uuidString, forKey: Self.appliedSessionKey)
-                defaults.set(seq, forKey: Self.appliedKey)
+            if await session?.workoutSessionWritesLanded() == true {
+                Self.keepApplied(seq, in: id, defaults)
             }
             self?.storing -= 1
             self?.sendStateSoon()
@@ -256,53 +264,9 @@ public final class PhoneLink {
         send(.state(state), session: running.id)
     }
 
-    /// Answers what the Watch asked about before the log was read, as the read ends: from the
-    /// log, or as discarded where the read failed, as with no log at all. Sent as a workout's
-    /// end is, three tries: the Watch asked once, and a lost answer would leave it in the workout.
-    private func answerAskedBeforeLog() {
-        let asked = askedBeforeLog
-        askedBeforeLog = []
-        for id in asked where id != running?.id {
-            sendEnd(end(of: id), for: id)
-        }
-    }
-
-    /// How workout session `id` ended: finished if it is the one just finished or in the log,
-    /// else discarded.
-    private func end(of id: UUID) -> LinkEnd {
-        let ended = finished?.id == id ? finished : session?.log?.workoutSessions
-            .last { $0.id == id }
-        return LinkEnd(ended, at: now())
-    }
-
-    /// The highest Watch action of workout session `id` stored; one session is kept at a time.
+    /// The highest Watch action of workout session `id` stored.
     private func applied(in id: UUID) -> Int {
         Self.applied(in: id, defaults)
-    }
-
-    private static func applied(in id: UUID, _ defaults: UserDefaults) -> Int {
-        defaults.string(forKey: appliedSessionKey) == id.uuidString
-            ? defaults.integer(forKey: appliedKey) : 0
-    }
-
-    private static let appliedSessionKey = "watchLink.appliedSession"
-    private static let appliedKey = "watchLink.applied"
-
-    /// Workout session `id` ended, or is not the one running: `tries` sends a second apart, as
-    /// the Watch may be a moment away, whether or not the link is up, as `isConnected` can
-    /// trail it: a send with no link fails. Sent once the workout session writes have landed, as
-    /// the Watch drops what it holds on hearing it: a phone app killed before then has the Watch
-    /// send its Finish again. Sent too when a write failed, which a resend can't mend, or the
-    /// Watch would stay in a workout the phone has ended.
-    private func sendEnd(_ end: LinkEnd, for id: UUID, tries: Int = 3) {
-        let session = session
-        Task { [weak self] in
-            await session?.workoutSessionWritesLanded()
-            for _ in 0 ..< tries {
-                self?.send(.ended(end), session: id)
-                try? await Task.sleep(for: .seconds(1))
-            }
-        }
     }
 
     private func send(_ body: LinkMessage.Body, session id: UUID) {
@@ -313,6 +277,81 @@ public final class PhoneLink {
                 try await mirror.send(data)
             } catch {
                 Logger.link.info("A send to the Watch failed: \(error)")
+            }
+        }
+    }
+}
+
+// MARK: Workouts ended here
+
+extension PhoneLink {
+    /// The Watch's actions for workout session `id`, which has ended here: those not yet applied
+    /// join it if it was finished (`AppSession.join(_:to:)`), and its end goes back once their
+    /// write has landed, naming the highest applied, so the Watch drops them; a discarded one
+    /// keeps none. One end, as held actions are sent again.
+    private func join(_ actions: [LinkAction], to id: UUID) {
+        let ended = endedSession(id)
+        let highest = max(applied(in: id), heard[id] ?? 0)
+        let late = actions.sorted { $0.seq < $1.seq }.filter { $0.seq > highest }
+        guard let ended, let last = late.last?.seq else {
+            sendEnd(for: id, tries: 1)
+            return
+        }
+        heard[id] = last
+        let (session, defaults) = (session, defaults)
+        Task { [weak self] in
+            guard let joined = await session?.join(late, to: ended) else {
+                // Not stored: the Watch sends them again, and their next arrival tries again.
+                self?.heard[id] = highest
+                return
+            }
+            Self.keepApplied(last, in: id, defaults)
+            if self?.finished?.id == id {
+                self?.finished = joined
+            }
+            self?.sendEnd(for: id, tries: 1)
+        }
+    }
+
+    /// Answers what the Watch asked about before the log was read, as the read ends: from the
+    /// log, or as discarded where the read failed, as with no log at all. Sent as a workout's
+    /// end is, three tries: the Watch asked once, and a lost answer would leave it in the workout.
+    private func answerAskedBeforeLog() {
+        let asked = askedBeforeLog
+        askedBeforeLog = []
+        for id in asked where id != running?.id {
+            sendEnd(for: id)
+        }
+    }
+
+    /// Workout session `id` as it ended: the one just finished, or in the log; nil for one
+    /// discarded.
+    private func endedSession(_ id: UUID) -> WorkoutSession? {
+        finished?.id == id ? finished : session?.log?.workoutSessions.last { $0.id == id }
+    }
+
+    /// Workout session `id` ended, or is not the one running: `tries` sends a second apart, as
+    /// the Watch may be a moment away, whether or not the link is up, as `isConnected` can
+    /// trail it: a send with no link fails. Sent once the workout session writes have landed, as
+    /// the Watch drops what it holds on hearing it, up to the highest action stored as applied
+    /// (`LinkEnd.watchSeq`): a phone app killed before then has the Watch send its Finish
+    /// again. With `confirmsHeard`, as the workout ends here, every action applied to it so far
+    /// was sent to be stored before the wait, so it counts once the writes landed. The workout
+    /// is read as it stands then, with what joined it meanwhile, so its sets and `watchSeq`
+    /// agree. Sent too when a write failed, which a resend can't mend, or the Watch would stay
+    /// in a workout the phone has ended.
+    private func sendEnd(for id: UUID, tries: Int = 3, confirmsHeard: Bool = false) {
+        let ended = endedSession(id)
+        let at = now()
+        let heard = confirmsHeard ? heard[id] ?? 0 : 0
+        let (session, defaults) = (session, defaults)
+        Task { [weak self] in
+            let landed = await session?.workoutSessionWritesLanded() == true
+            let applied = max(Self.applied(in: id, defaults), landed ? heard : 0)
+            let end = LinkEnd(self?.endedSession(id) ?? ended, at: at, watchSeq: applied)
+            for _ in 0 ..< tries {
+                self?.send(.ended(end), session: id)
+                try? await Task.sleep(for: .seconds(1))
             }
         }
     }

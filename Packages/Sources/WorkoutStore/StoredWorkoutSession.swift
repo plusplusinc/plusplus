@@ -42,8 +42,8 @@ extension StoredWorkoutSession {
         if workoutSession.healthActivity != nil || !holdsUnreadActivity {
             update(\.healthActivity, to: workoutSession.healthActivity?.rawValue)
         }
-        // Not `healthWorkoutID`: only `Store.markInHealth` writes it, so a save from a copy
-        // read before it was kept never clears it.
+        // Not `healthWorkoutID`: only `Store.markInHealth` sets it, so a save from a copy read
+        // before it was kept never clears it; only a save asked to owe Health again does.
     }
 
     /// Whether the stored type is one this version doesn't know.

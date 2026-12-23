@@ -41,22 +41,26 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
     }
 
     /// The workout as it stands on the wrist: the phone's, with every pending action applied.
-    /// Nil before the phone's first state with its plan, or once discarded.
+    /// Nil before the phone's first state with its plan, or once discarded or ended.
     public var live: LiveWorkout? {
-        guard !isDiscarded, let base, let plan = base.plan else { return nil }
+        guard !isDiscarded, ended == nil, let base, let plan = base.plan else { return nil }
         var live = LiveWorkout(workout: plan.workout, workoutSession: base.session.session)
         for action in pending {
-            guard let wanted = action.action.action,
-                  let handled = live.handling(.did(wanted), at: action.at)
-            else { return nil }
-            live = handled
+            guard action.action.action != nil, let handled = live.applying(action) else {
+                return nil
+            }
+            live.workoutSession = handled
         }
         return live
     }
 
     /// The wrist did `action` at `date`: numbered, held, and shown at once.
     public mutating func act(_ action: WorkoutAction, at date: Date) {
-        pending.append(LinkAction(seq: nextSeq, at: date, action: action))
+        var link = LinkAction(seq: nextSeq, at: date, action: action)
+        if action == .resume {
+            link.action.since = live?.workoutSession.pausedAt
+        }
+        pending.append(link)
         nextSeq += 1
         if action == .discard {
             isDiscarded = true
@@ -90,9 +94,15 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
         return wanted != planRev
     }
 
-    /// The phone's workout is over.
+    /// The phone's workout is over: what it says it has applied (`LinkEnd.watchSeq`) is
+    /// dropped, and what it has not stays, to be sent again, while it was finished. A discard,
+    /// or an end from a phone build before it, which says nothing of it, drops everything.
     public mutating func end(_ end: LinkEnd) {
         ended = end
-        pending.removeAll()
+        if end.finished, let applied = end.watchSeq {
+            pending.removeAll { $0.seq <= applied }
+        } else {
+            pending.removeAll()
+        }
     }
 }

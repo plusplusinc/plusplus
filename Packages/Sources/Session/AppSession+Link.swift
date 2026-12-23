@@ -14,6 +14,43 @@ extension AppSession {
         }
     }
 
+    /// A Continue from the Watch that ends its own pause, not the one in progress here
+    /// (`LiveWorkout.isOwnPause(_:)`): that pause is kept, and one in progress here goes on.
+    func receiveOwnPause(_ action: LinkAction) {
+        guard let workoutSession, let live else { return }
+        var paused = live
+        paused.workoutSession = live.applying(action) ?? workoutSession
+        store(paused, over: workoutSession)
+    }
+
+    /// The Watch's `late` actions, heard after `finished` ended here, joined to it
+    /// (`LiveWorkout.joining(_:)`) on its workout as the phone holds it: Log shows it so at
+    /// once, and the store and Apple Health follow, Health only where its times changed.
+    /// Returns it as joined once its write has landed; nil if the write failed.
+    func join(_ late: [LinkAction], to finished: WorkoutSession) async -> WorkoutSession? {
+        let plan = current.id == finished.workoutID ? current
+            : saved.first { $0.id == finished.workoutID } ?? Workout(id: finished.workoutID)
+        let joined = LiveWorkout(workout: plan, workoutSession: finished).joining(late)
+        guard joined != finished else { return finished }
+        let owesHealth = (try? HealthWorkout(joined, in: exercises))
+            != (try? HealthWorkout(finished, in: exercises))
+        log = log.map { log in
+            WorkoutLog(
+                workoutSessions: log.workoutSessions
+                    .map { $0.id == joined.id ? joined : $0 },
+            )
+        }
+        // A read of the log under way, begun before this write, reads again after it.
+        finishes += 1
+        let landed = await withCheckedContinuation { done in
+            workoutSessionWrites.yield(.late(joined, owesHealth: owesHealth, done: done))
+        }
+        if landed, owesHealth {
+            catchUpHealth()
+        }
+        return landed ? joined : nil
+    }
+
     /// Calls `follower` after every change to the workout or its session from now on, at the
     /// write rather than from a view's reaction, which SwiftUI can skip for a second change in
     /// one frame.

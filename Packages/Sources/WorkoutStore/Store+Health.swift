@@ -33,7 +33,8 @@ extension Store {
     }
 
     /// Keeps `healthID` as the Health workout saved for the workout session `id`; nothing if it
-    /// is gone. The one write of the id: a save of a workout session never changes it.
+    /// is gone. The one write of an id: a save of a workout session only clears it, when asked
+    /// to (`save(_:owesHealth:)`).
     public func markInHealth(_ id: WorkoutSession.ID, as healthID: UUID) throws {
         guard let stored = try storedWorkoutSession(id: id) else { return }
         try saveOrRollback { stored.update(\.healthWorkoutID, to: healthID) }

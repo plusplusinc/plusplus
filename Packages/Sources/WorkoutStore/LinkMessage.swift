@@ -101,19 +101,26 @@ public struct LinkEnd: Codable, Equatable, Sendable {
     public var name: String
     public var sets: Int
     public var elapsed: Double
+    /// The highest Watch action the phone has applied to the finished workout, those the Watch
+    /// did before its Finish joining it however late they are heard; the Watch sends again any
+    /// above it. Nil from a phone build before it, and for a discard, which keeps none.
+    public var watchSeq: Int?
 
-    public init(finished: Bool, name: String, sets: Int, elapsed: Double) {
+    public init(finished: Bool, name: String, sets: Int, elapsed: Double, watchSeq: Int? = nil) {
         self.finished = finished
         self.name = name
         self.sets = sets
         self.elapsed = elapsed
+        self.watchSeq = watchSeq
     }
 
-    /// `session` as it ended at `date`; nil `session` for one discarded or not running.
-    public init(_ session: WorkoutSession?, at date: Date) {
+    /// `session` as it ended at `date`, with the Watch's actions up to `watchSeq` applied; nil
+    /// `session` for one discarded or not running.
+    public init(_ session: WorkoutSession?, at date: Date, watchSeq: Int? = nil) {
         finished = session?.endedAt != nil
         name = session?.workoutName ?? ""
         sets = session?.sets.count ?? 0
         elapsed = session.map { Double($0.elapsed(at: date).components.seconds) } ?? 0
+        self.watchSeq = finished ? watchSeq : nil
     }
 }
