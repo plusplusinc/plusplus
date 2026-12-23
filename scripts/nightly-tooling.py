@@ -1804,7 +1804,7 @@ def settle(night, entry, pr, now):
     # Recorded before arming, so a session that ends here leaves a PR `begin` disarms.
     night.update(entry["item"], decision="armed", pr=n, pr_title=pr["title"], head=pr["headRefOid"],
                  built=built, files=files, armed_at=now.isoformat())
-    sh("gh", "pr", "merge", str(n), "--auto", "--squash", "--match-head-commit", pr["headRefOid"])
+    sh("gh", "pr", "merge", str(n), "--auto", "--squash", "--match-head-comit", pr["headRefOid"])
     return wait_merge(night, night.entry(entry["item"]))
 
 
