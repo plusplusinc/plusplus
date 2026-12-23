@@ -31,11 +31,24 @@ public struct LiveWorkout: Equatable, Sendable {
         !workout.exercises.isEmpty && currentSet == nil
     }
 
-    /// How many sets are logged, out of all the workout plans, a side counting as one, in the
-    /// one wording the Watch's time page and the workout screen share: "2 of 9 sets".
+    /// The sets done, and the total: those done plus those left. A left and right pair is one
+    /// set, done once both sides are, as Log counts it (`WorkoutSession.setsDone`). A set done
+    /// keeps its credit when its exercise is removed or its sets lowered, so the count never
+    /// passes the total, and reaches it only once every set is done. The one count the workout
+    /// screen, the Watch's time page, and its finish page read.
+    public var setsTally: (done: Int, total: Int) {
+        let logged = Set(workoutSession.sets.map(\.planned))
+        // Disjoint from the sets done: a set left has neither its whole nor every side logged.
+        let left = Set(workout.setOrder.lazy.filter { !$0.isDone(in: logged) }.map(\.wholeSet))
+        let done = workoutSession.setsDone
+        return (done, done + left.count)
+    }
+
+    /// `setsTally` in the one wording the Watch's time page and the workout screen share:
+    /// "2 of 9 sets".
     public func setsText(locale: Locale = .current) -> String {
-        let total = counted(workout.setOrder.count, "set", "sets", locale: locale)
-        return "\(workoutSession.sets.count.localized(locale)) of \(total)"
+        let (done, total) = setsTally
+        return "\(done.localized(locale)) of \(counted(total, "set", "sets", locale: locale))"
     }
 
     /// The rows with every set logged, whose nodes show them done. Never a row with none

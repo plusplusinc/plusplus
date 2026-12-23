@@ -67,6 +67,10 @@ extension Rail {
             }
             drag = nil
         }
+        if let held = regrouping, !ids.contains(held.held) || !ids.contains(held.reach) {
+            edges?.letGo()
+            regrouping = nil
+        }
         swiped.formIntersection(ids)
         flashes = flashes.filter { ids.contains($0.key) }
         heights.frames = heights.frames.filter { ids.contains($0.key) }

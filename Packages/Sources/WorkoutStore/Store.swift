@@ -27,9 +27,7 @@ public actor Store {
         switch mode {
         case .local:
             Logger.storage.info("Opening store in local mode")
-            return try Store(modelContainer: StoreRenameBackup.open(
-                at: WorkoutStoreContainer.localURL(schema: schema),
-            ))
+            return try open(at: WorkoutStoreContainer.localURL(schema: schema))
         case .inMemory:
             return try Store(modelContainer: WorkoutStoreContainer.make(
                 mode: mode,

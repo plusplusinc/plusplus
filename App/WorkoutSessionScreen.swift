@@ -16,7 +16,7 @@ struct WorkoutSessionScreen: View {
 
     var body: some View {
         let rows = log.exercises(of: workoutSession, in: exercises)
-        let sets = rows.reduce(0) { $0 + $1.exercise.rounds.count }
+        let sets = workoutSession.setsDone
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text(AttributedString.monoNumbers(

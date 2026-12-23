@@ -13,7 +13,7 @@ struct MuscleGroupTests {
             ],
             .back: [
                 "Pull-up", "Chin-up", "Inverted row", "Dumbbell row", "Barbell row", "Dead hang",
-                "Child\u{2019}s pose", "Cat-cow", "Thoracic rotation",
+                "Child\u{2019}s pose", "Cat-cow", "Thoracic rotation", "Farmer\u{2019}s carry",
             ],
             .shoulders: [
                 "Overhead press", "Barbell overhead press", "Lateral raise", "Face pull",
@@ -32,7 +32,7 @@ struct MuscleGroupTests {
             ],
             .core: [
                 "Plank", "Side plank", "Dead bug", "Hanging knee raise", "Pallof press",
-                "Turkish get-up", "Farmer\u{2019}s carry", "Mountain climber",
+                "Turkish get-up", "Mountain climber",
             ],
         ]
         #expect(Exercise.builtIn.allSatisfy { $0.muscleGroups.count == 1 })
@@ -40,6 +40,17 @@ struct MuscleGroupTests {
             (group, Set(Exercise.builtIn.filter { $0.muscleGroups == [group] }.map(\.name)))
         })
         #expect(actual == expected)
+    }
+
+    @Test("Every built-in's group is one its own primary muscles belong to")
+    func groupFromPrimaryMuscles() {
+        for exercise in Exercise.builtIn {
+            let primary = Set(exercise.tags.primary.map(\.group))
+            #expect(
+                exercise.muscleGroups.isSubset(of: primary),
+                "\(exercise.name) is \(exercise.muscleGroups), its primary muscles \(primary)",
+            )
+        }
     }
 
     @Test("Every muscle group has a display name, in body order")
