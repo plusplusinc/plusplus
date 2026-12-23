@@ -96,6 +96,16 @@ extension WorkoutExercise {
         return row
     }
 
+    /// Whether a part can be Variable: the reps or time, and the weight of an exercise that
+    /// holds one.
+    public func canVary(_ part: PlanPart) -> Bool {
+        switch part {
+        case .target: true
+        case .weight: shownWeight != nil
+        case .sets, .rest: false
+        }
+    }
+
     /// Whether a part is Variable: its sets each at their own number, which can still be alike.
     public func isVariable(_ part: PlanPart) -> Bool {
         switch part {

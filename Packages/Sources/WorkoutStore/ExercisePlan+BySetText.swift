@@ -7,6 +7,9 @@ extension WorkoutExercise {
     /// Up to this many sets read one by one, "12, 10, 8"; more read as their range, "6–12".
     private static let mostListed = 5
 
+    /// The same in its rulers' shapes, which are wider.
+    private static let mostListedDialed = 3
+
     /// Whether its sets are few enough to read one by one.
     var isListed: Bool {
         plan.sets <= Self.mostListed
@@ -30,17 +33,44 @@ extension WorkoutExercise {
 
     /// The sets that differ as one value: "12, 10, 8", "30, 35, 40 lb", "30s, 45s, 1m"; as a
     /// range for more than `mostListed` of them or with `isRange`, "8–12", "30–40 lb"; nil where
-    /// every set is alike.
-    func variedText(of part: PlanPart, isRange: Bool = false, locale: Locale) -> String? {
-        guard let amounts = variedAmounts(of: part) else { return nil }
-        let shown = shownRounds(amounts, isRange: isRange)
-        return shown.enumerated().map { index, round in
-            let numbers = plannedNumbers(round: round)
-            guard part == .weight else { return numbers.target.number(locale: locale) }
-            return index == shown.count - 1 ? numbers.weight?.text(locale: locale) ?? ""
-                : numbers.weight?.number(locale: locale) ?? ""
+    /// every set is alike. With `dialed`, in the shape each keeps while a ruler sets it, "30.0,
+    /// 35.0, 40.0 lb", and listed even where they are alike, so a drag past another set's number
+    /// doesn't fold the list up.
+    func variedText(
+        of part: PlanPart,
+        isRange: Bool = false,
+        dialed: Bool = false,
+        locale: Locale,
+    ) -> String? {
+        guard isVariable(part) else { return nil }
+        let isRange = isRange || plan.sets > (dialed ? Self.mostListedDialed : Self.mostListed)
+        guard let amounts = variedAmounts(of: part) ??
+            (dialed && !isRange ? amounts(of: part) : nil)
+        else { return nil }
+        let text = shownRounds(amounts, isRange: isRange)
+            .map { lineValue(of: part, round: $0, dialed: dialed, locale: locale) }
+            .joined(separator: isRange ? "–" : ", ")
+        guard part == .weight, let weight = plan.weight else { return text }
+        return text + weight.unitText(locale: locale)
+    }
+
+    /// A set's number alone, as its line in the row's sheet reads it: "12", "35", "1m 30s"; with
+    /// `dialed`, in the one shape it keeps while a ruler sets it, "35.0", "1m 0s".
+    public func lineValue(
+        of part: PlanPart,
+        round: Int,
+        dialed: Bool = false,
+        locale: Locale = .current,
+    ) -> String {
+        let numbers = plannedNumbers(round: round)
+        if part == .weight {
+            let decimals = dialed ? 1 ... 2 : 0 ... 2
+            return numbers.weight?.number(locale: locale, decimals: decimals) ?? ""
         }
-        .joined(separator: isRange || !isListed ? "–" : ", ")
+        if dialed, case let .time(seconds) = numbers.target {
+            return Self.dialedTimeParts(seconds, locale: locale).text
+        }
+        return numbers.target.number(locale: locale)
     }
 
     /// The reps or time, or the weight, in words, for VoiceOver, with nothing of what it is for:
@@ -48,7 +78,7 @@ extension WorkoutExercise {
     /// reps", "30, 35, and 40 pounds", "30 seconds, 45 seconds, and 1 minute"; or their range,
     /// "6 to 12 reps".
     func spokenText(of part: PlanPart, locale: Locale) -> String {
-        let shown = variedAmounts(of: part).map { shownRounds($0) } ?? [1]
+        let shown = variedAmounts(of: part).map { shownRounds($0, isRange: !isListed) } ?? [1]
         let texts = shown.enumerated().map { index, round in
             let numbers = plannedNumbers(round: round)
             let isLast = index == shown.count - 1
@@ -63,10 +93,10 @@ extension WorkoutExercise {
             : texts.joined(separator: " to ")
     }
 
-    /// The rounds a value reads, whose numbers are `amounts`: every one, or its lowest then its
-    /// highest.
-    private func shownRounds(_ amounts: [Double], isRange: Bool = false) -> [Int] {
-        guard isRange || !isListed else { return Array(rounds) }
+    /// The rounds a value reads, whose numbers are `amounts`: every one, or, as a range, its
+    /// lowest then its highest.
+    private func shownRounds(_ amounts: [Double], isRange: Bool) -> [Int] {
+        guard isRange else { return Array(rounds) }
         let byAmount = amounts.indices.sorted { amounts[$0] < amounts[$1] }
         return [byAmount.first, byAmount.last].compactMap { $0.map { $0 + 1 } }
     }

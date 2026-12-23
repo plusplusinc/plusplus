@@ -89,7 +89,8 @@ extension WorkoutExercise {
     }
 
     /// A timed set's time or a rest in its parts, as `value(of:)` reads it, or with `dialed`,
-    /// as `dialedValue(of:)` does; nil for sets, reps, and a weight. A time done one side at a
+    /// as `dialedValue(of:)` does; nil for sets, reps, a weight, and a time that is Variable,
+    /// which reads as text. A time done one side at a
     /// time ends "per side".
     public func timeParts(
         of part: PlanPart,
@@ -98,7 +99,7 @@ extension WorkoutExercise {
     ) -> TimeParts? {
         switch part {
         case .target:
-            guard case let .time(seconds) = plan.target else { return nil }
+            guard case let .time(seconds) = plan.target, !isVariable(part) else { return nil }
             let time = dialed ? Self.dialedTimeParts(seconds, locale: locale)
                 : TimeText.parts(seconds: seconds, locale: locale)
             return exercise.isPerSide ? time.with(words: "per side") : time
@@ -216,8 +217,13 @@ extension WorkoutExercise {
     }
 
     /// A part's value as its open row reads it while a ruler sets it: a weight with one decimal,
-    /// a time or a rest in `dialedTimeParts`' shape; reps and sets as they read anywhere.
+    /// a time or a rest in `dialedTimeParts`' shape; reps and sets as they read anywhere; each
+    /// set's so where it is Variable, "30.0, 35.0, 40.0 lb".
     public func dialedValue(of part: PlanPart, locale: Locale = .current) -> String {
+        if isVariable(part) {
+            return variedText(of: part, dialed: true, locale: locale).map { qualified($0, part) }
+                ?? at(round: 1).dialedValue(of: part, locale: locale)
+        }
         if part == .weight {
             return dialedWeight(locale: locale)
         }

@@ -104,6 +104,15 @@ public struct ValueRuler: View {
         return ruler
     }
 
+    /// Tells `action` of the ruler's motion too, beside whoever is told already.
+    func alsoOnMotionChange(_ action: @escaping (RulerMotion) -> Void) -> Self {
+        let told = onMotionChange
+        return onMotionChange { motion in
+            told(motion)
+            action(motion)
+        }
+    }
+
     /// The scroll view, with the state that lives only as long as it does.
     private struct Track: View {
         let ruler: ValueRuler

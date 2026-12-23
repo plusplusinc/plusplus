@@ -75,8 +75,13 @@ extension SetTarget {
 extension Weight {
     /// The number alone, as the current exercise shows it large beside its unit: "50",
     /// "142.5", "1.25", no trailing zeros, at most two decimals.
-    func number(locale: Locale) -> String {
-        amount.formatted(.number.precision(.fractionLength(0 ... 2)).locale(locale))
+    func number(locale: Locale, decimals: ClosedRange<Int> = 0 ... 2) -> String {
+        amount.formatted(.number.precision(.fractionLength(decimals)).locale(locale))
+    }
+
+    /// What follows the number in `text`: its unit, joined by its no-break space.
+    func unitText(locale: Locale) -> String {
+        String(text(locale: locale).dropFirst(number(locale: locale).count))
     }
 
     /// As the system writes a mass at the abbreviated width, in its own unit: "50 lb",
