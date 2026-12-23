@@ -130,6 +130,8 @@ struct WorkoutScreen: View {
     /// The timed beats of the sequence playing, Start's, a logged set's, or End's, which End and
     /// the screen going away stop.
     @State var sequence = SequenceTask()
+    /// What VoiceOver has been told (`announce(_:due:)`).
+    @State var cues = SpokenCues()
     @State var rowFrames = RowFrames()
     @State var keptNextLine = KeptNextLine()
     @State var routineAdds = 0
@@ -359,6 +361,7 @@ struct WorkoutScreen: View {
         .task(id: createdWait) { await showCreated() }
         .task(id: restWatch) { await watchRest() }
         .timedSets(self)
+        .announcesReturn(self)
         // One row open at a time, closed by a scroll or a tap anywhere else, Start included,
         // so the container holds Start's bar as well as the scroll view.
         .swipeActionsContainer()
