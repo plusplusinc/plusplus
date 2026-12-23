@@ -27,7 +27,9 @@ struct AboutScreen: View {
         VStack(spacing: 0) {
             InfoRow(
                 "Privacy policy",
-                destination: .outside(hint: "Opens in your browser") { openURL(Self.privacyPolicy) },
+                destination: .outside(hint: "Opens in your browser") {
+                    openURL(Self.privacyPolicy)
+                },
             )
             separator
             InfoRow(
