@@ -141,6 +141,9 @@ struct LinkBothEndsTests {
         watch.tap(.extendRest(by: 15))
         #expect(await eventually { session.workoutSession?.sets.first?.restAdjustment == 15 })
         #expect(watch.linked?.pending.count == 2)
+        // Stored before the quit: one not yet stored is applied again, as
+        // `PhoneLinkStoredTests` checks.
+        await session.workoutSessionWritesLanded()
         wire.quitPhone()
         wire.losesPhoneSends.withLock { $0 = false }
         let sent = wire.fromPhone.withLock { $0.count }
