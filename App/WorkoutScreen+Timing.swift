@@ -56,11 +56,13 @@ extension WorkoutScreen {
     /// found it as the key goes; else full, as a set just logged holds it, early or run out, and
     /// as the count's keys leave in the bar's swap.
     var keyFill: KeyFill {
-        guard case let .doing(timed?) = drawnStatus,
-              let workoutSession = shown?.workoutSession,
+        // The count is read from the workout: as an edit takes away the rest a timed set comes out
+        // of, the status is up with no count, and the fill waits empty on the "Start in" begun.
+        guard case .doing = drawnStatus, let shown, let timed = shown.timedSet,
               // "Log early" runs the fill on to full, unless End comes first.
               countBeats.earlyLog == nil || phase.endingTookOver != nil
         else { return .over }
+        let workoutSession = shown.workoutSession
         return KeyFill(
             length: Double(timed.length),
             ends: workoutSession.date(ofClock: timed.endClock),
