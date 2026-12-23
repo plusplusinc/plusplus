@@ -14,6 +14,7 @@
 # plan includes the package test targets, so `sim` covers the package tests `fast` runs.
 #
 # Each run prints its times against the budgets in scripts/xcresult.py, and never fails on them.
+# A simulator run then prints the SwiftUI faults the app logged during it, if any.
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 MODE="${1:-fast}"
@@ -82,6 +83,19 @@ report_script_tests() {
     return 1
 }
 
+# Prints the SwiftUI faults the app logged since the time given, in seconds since 1970: nothing
+# else reads its log during a run, and no test can.
+report_faults() {
+    local log="$RESULTS/faults.log"
+    if xcrun simctl spawn "$SIMULATOR_UDID" log show --start "@$1" --style compact --predicate \
+        "process == \"$SCHEME\" AND subsystem == \"com.apple.SwiftUI\" AND messageType == fault" \
+        > "$log" 2>&1; then
+        xcresult faults "$log"
+    else
+        echo "could not read the app's log for SwiftUI faults: see $log"
+    fi
+}
+
 case "$MODE" in
     scripts)
         scripts="$RESULTS/scripts"
@@ -140,6 +154,7 @@ case "$MODE" in
             only+=(-only-testing:"$identifier")
         done
         status=0
+        started=$(date +%s)
         run_xcodebuild test test ${only[@]+"${only[@]}"} || status=$?
         # The summary also fails a run that executed no tests, or none a filter names;
         # xcodebuild's own failure wins.
@@ -147,6 +162,7 @@ case "$MODE" in
             status=1
         fi
         xcresult times "$RESULTS/test.xcresult"
+        report_faults "$started"
         [ "$status" -eq 0 ] || failed "$status" "$(xcresult failed "$RESULTS/test.xcresult")"
         ;;
     *)
