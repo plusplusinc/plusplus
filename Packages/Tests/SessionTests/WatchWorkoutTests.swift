@@ -140,16 +140,20 @@ struct WatchWorkoutTests {
 
     /// A workout session that pauses and runs again as a real one does: each change it makes
     /// comes back as an event, as `HKWorkoutSessionDelegate` reports it; a call that changes
-    /// nothing reports nothing. With `holdsReports`, the reports wait for `release()`.
+    /// nothing reports nothing. With `holdsReports`, the reports wait for `release()`; with
+    /// `skipsWhileChanging` too, a call made while a report waits is skipped, as a session
+    /// still changing may skip it.
     final nonisolated class FakeSession: Sendable {
         let calls = Mutex<[String]>([])
         let isPaused = Mutex(false)
         let held = Mutex<[MirrorEvent]?>(nil)
+        let skipsWhileChanging: Bool
         let events: AsyncStream<MirrorEvent>
         let system: AsyncStream<MirrorEvent>.Continuation
 
-        init(holdsReports: Bool = false) {
+        init(holdsReports: Bool = false, skipsWhileChanging: Bool = false) {
             (events, system) = AsyncStream.makeStream(of: MirrorEvent.self)
+            self.skipsWhileChanging = skipsWhileChanging
             if holdsReports {
                 held.withLock { $0 = [] }
             }
@@ -182,6 +186,9 @@ struct WatchWorkoutTests {
         @discardableResult
         private func set(paused: Bool, call: String) -> Bool {
             calls.withLock { $0.append(call) }
+            if skipsWhileChanging, held.withLock({ $0?.isEmpty == false }) {
+                return false
+            }
             let changed = isPaused.withLock { isPaused in
                 defer { isPaused = paused }
                 return isPaused != paused
