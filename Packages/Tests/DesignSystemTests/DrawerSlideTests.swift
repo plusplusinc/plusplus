@@ -16,7 +16,7 @@ import UIKit
 struct DrawerSlideTests {
     @Observable
     final class Drawer {
-        var progress: CGFloat = 1
+        var phase = DrawerPhase.side(open: true)
     }
 
     private struct Host: View {
@@ -25,7 +25,12 @@ struct DrawerSlideTests {
 
         var body: some View {
             Color.clear
-                .modifier(DrawerSlide(progress: drawer.progress, width: 324, drawn: drawn))
+                .modifier(DrawerSlide(
+                    phase: drawer.phase,
+                    width: 324,
+                    drawn: drawn,
+                    reduceMotion: false,
+                ))
         }
     }
 
@@ -61,7 +66,7 @@ struct DrawerSlideTests {
         let link = CADisplayLink(target: frames, selector: #selector(Frames.frame(_:)))
         link.add(to: .main, forMode: .common)
         defer { link.invalidate() }
-        withAnimation(.linear(duration: Self.duration)) { drawer.progress = 0 }
+        withAnimation(.linear(duration: Self.duration)) { drawer.phase = .side(open: false) }
         // Real time is what's tested: the frames the settle draws, until it lands or well past
         // its end.
         let deadline = Date.now.addingTimeInterval(Self.duration + 0.6)
@@ -76,6 +81,73 @@ struct DrawerSlideTests {
             "A settle from 1 to 0 read, frame by frame, \(reads)",
         )
         #expect(drawn.value == 0, "Landed reads \(drawn.value)")
+    }
+
+    /// A drawer opened and closed by what keeps it, noting each drawer built and where the
+    /// screen's leading edge was drawn as one left.
+    @Observable
+    final class Keeper {
+        var isOpen = true
+        @ObservationIgnored var edge: CGFloat = 0
+        @ObservationIgnored var arrived: [UUID] = []
+        @ObservationIgnored var leftAt: [CGFloat] = []
+    }
+
+    private struct Menu: View {
+        let keeper: Keeper
+        @State private var id = UUID()
+
+        var body: some View {
+            Color.clear
+                .onAppear { keeper.arrived.append(id) }
+                .onDisappear { keeper.leftAt.append(keeper.edge) }
+        }
+    }
+
+    private struct Screen: View {
+        @Bindable var keeper: Keeper
+
+        var body: some View {
+            SideDrawer(isOpen: $keeper.isOpen) {
+                Menu(keeper: keeper)
+            } content: {
+                Color.clear
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: {
+                        keeper.edge = $0
+                    }
+            }
+        }
+    }
+
+    /// The drawer once left from an animation's completion, which can run before the first frame.
+    @Test("A closing drawer leaves once the screen is over it, and the next open builds it anew")
+    func leavesAsItIsCovered() throws {
+        let keeper = Keeper()
+        let window = UIWindow.sceneless(
+            hosting: UIHostingController(rootView: Screen(keeper: keeper)),
+            at: .large,
+        )
+        defer { window.isHidden = true }
+        window.settle()
+        try #require(keeper.arrived.count == 1)
+        let open = keeper.edge
+        try #require(open > 100, "Open, the screen's edge is at \(open)")
+
+        // Real time is what's tested: the frames of the close.
+        keeper.isOpen = false
+        let deadline = Date.now.addingTimeInterval(1)
+        while Date.now < deadline, keeper.leftAt.isEmpty {
+            RunLoop.main.run(mode: .default, before: .now.addingTimeInterval(0.005))
+        }
+        let left = try #require(keeper.leftAt.first, "The drawer never left")
+        // Loose, since the edge read may be a frame or more old: left as its close began, the
+        // drawer goes with the edge still near `open`.
+        #expect(left < open / 2, "It left with the screen's edge at \(left)")
+
+        keeper.isOpen = true
+        window.settle()
+        #expect(keeper.arrived.count == 2)
+        #expect(Set(keeper.arrived).count == 2, "The next open kept the last one's state")
     }
 }
 

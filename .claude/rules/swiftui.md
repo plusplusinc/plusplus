@@ -78,7 +78,7 @@ with the feature.
   `ActivityParts.swift` (`NextText`, `rolls(on:reduceMotion:)`), `WorkoutActivityWidget`, in
   `WorkoutActivity/`, which links no package: its colorsets copy `DesignSystem`'s. What they
   show is `LiveWorkout.activityState(at:locale:)`'s.
-- Drawer, Workouts: `SideDrawer`, `DrawerSwipe`, `DrawerMenu`, `DrawerButtonStyle`,
+- Drawer, Workouts: `SideDrawer`, `DrawerPhase`, `DrawerSwipe`, `DrawerMenu`, `DrawerButtonStyle`,
   `WorkoutsScreen`, `WorkoutRow`, `LengthSheet`, `NeedsHeader`. The drawer's mark and a trip through it: `drawerMarks()`, `DrawerTripMotion`,
   `AppSession.show(_:after:throughDrawer:markWait:)`. Routine: `WeekScreen`, `DayToggles`, `OrderRow`, `RowArrival`, `OrderTurn`, `WorkoutNext`, `WorkoutScreen+Week.swift` (`NextMenu`).
 - Log: `LogScreen`, `LogScreen+Tabs.swift`, `WorkoutSessionScreen`, `DayGrid`, `LogRow`,
