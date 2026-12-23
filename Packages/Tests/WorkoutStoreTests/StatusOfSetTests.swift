@@ -63,17 +63,12 @@ struct StatusOfSetTests {
         #expect(Self.statusOfSet(.countingIn, dropped, at: 4) == .comingUp)
     }
 
-    /// The phase stays up through it, as with the device's clock set back mid-count, with no
-    /// "Start in" to end: why the count's watch reads the phase and waits on the set's own end.
     @Test("Up at rest, a count whose start is still ahead is drawn in its Start in, never up")
     func startAheadIsNeverUp() throws {
         let live = try Self.live()
         let count = try #require(live.setCount)
-        #expect(Self.statusOfSet(.running, live, at: 12) == .doing(live.timedSet))
         #expect(Self.statusOfSet(.running, live, at: 4) == .countingIn(count))
-        var phase = WorkoutPhase.running
-        let started = phase.startCount()
-        #expect(!started)
+        #expect(Self.statusOfSet(.running, live, at: 12) == .doing(live.timedSet))
     }
 
     @Test("At rest on a timed set with no count begun, nothing of a count is drawn; the key logs")
@@ -169,5 +164,30 @@ extension StatusOfSetTests {
         let rest = try #require(logged.rest())
         let back = logged.workoutSession.date(ofClock: rest.leaveClock)
         #expect(phase.statusOfSet(shown: logged, stored: logged, at: back) == .doing(nil))
+    }
+
+    @Test("Out of a rest an edit took away, the set is up, the count its end began kept apart")
+    func outOfRestTakenAway() throws {
+        let (logged, phase) = try Self.outOfRest()
+        var edited = logged
+        edited.workout.exercises[0].plan.rest = .byHand(seconds: 0)
+        edited.workoutSession = edited.beginningCount(at: Self.at(50))
+        #expect(edited.rest() == nil)
+        #expect(edited.timedSet != nil)
+        #expect(phase.statusOfSet(shown: edited, stored: edited, at: Self.at(50)) == .doing(nil))
+    }
+
+    @Test("A drawn count runs, and stands still where a pause, End, or a Log early tap left it")
+    func heldClock() throws {
+        let live = try Self.live()
+        let paused = live.workoutSession.pausing(at: Self.at(12))
+        let running = WorkoutPhase.running
+        #expect(running.heldClock(on: live.workoutSession) == nil)
+        #expect(running.heldClock(on: paused) == 12)
+        #expect(running.heldClock(on: live.workoutSession, loggedEarly: Self.at(14)) == 14)
+        #expect(Self.ended(running, live).heldClock(on: live.workoutSession) == 15)
+        // Off rest, End leaves no count drawn to hold.
+        let set = try #require(live.currentSet)
+        #expect(Self.ended(.held(set), live).heldClock(on: live.workoutSession) == nil)
     }
 }

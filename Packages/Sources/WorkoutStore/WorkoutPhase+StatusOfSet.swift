@@ -12,7 +12,8 @@ public enum StatusOfSet: Equatable, Sendable {
     case comingUp
     /// "Start in" runs, or holds where a pause or End found it.
     case countingIn(SetCount)
-    /// Up: a timed set counts, nil for a reps set, which takes its log.
+    /// Up: a timed set counts, nil for a reps set, which takes its log. Nil for a timed set too
+    /// out of a rest with no count begun, or whose rest an edit took away.
     case doing(TimedSet?)
 }
 
@@ -52,7 +53,7 @@ extension WorkoutPhase {
 
     /// At rest on a set, as it is drawn at `moment` and as End then finds it: in its "Start in"
     /// where the phase says so or `workoutSession`'s count has its start still ahead, else up.
-    /// Nil off rest.
+    /// Nil off rest. The count may be another set's: the status reads only the current set's.
     func atRestStatus(on workoutSession: WorkoutSession, at moment: Date) -> Ending.AtRest? {
         switch self {
         case .countingIn: return .countingIn

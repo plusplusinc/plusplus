@@ -27,6 +27,18 @@ extension WorkoutPhase {
         drawnEnd ?? .now
     }
 
+    /// The clock the count drawn at rest on a set stands still at, nil while it runs:
+    /// `loggedEarly`, the "Log early" tap that stopped it, while the log has yet to show; ended,
+    /// where End found it (`drawnMoment`), as the workout's time holds; or paused.
+    public func heldClock(
+        on workoutSession: WorkoutSession,
+        loggedEarly: Date? = nil,
+    ) -> Double? {
+        guard workoutSession.isPaused || endingTookOver != nil || loggedEarly != nil
+        else { return nil }
+        return workoutSession.clock(at: loggedEarly ?? drawnMoment)
+    }
+
     /// The rest the screen draws: the one under way, or the one End came in, while the list still
     /// draws the workout, so End shrinks the list from the rest as drawn. Dropped at End, the
     /// rest went on the frame and the next exercise stood grown before it shrank.

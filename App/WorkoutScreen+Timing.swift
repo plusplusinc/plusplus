@@ -30,9 +30,8 @@ import WorkoutStore
 /// as "Log early" then would; Finish during a timed set's "Start in" logs nothing for the set
 /// (`LiveWorkout.finishing(at:)`). The status of the drawn set is one answer
 /// (`WorkoutPhase.statusOfSet(shown:stored:at:)`), which the key, its fill, and the slot read; the
-/// phase holds only "Start in" until its watch, which reads the phase, ends it. The count runs on
-/// the workout's clock (`TimedSet`), so a pause stops it, and a
-/// count that ran out while the app was away is logged at launch (`catchUp`).
+/// phase holds only "Start in" until its watch ends it. The count runs on the workout's clock
+/// (`TimedSet`), so a pause stops it, and a count that ran out while the app was away is logged at launch (`catchUp`).
 extension WorkoutScreen {
     /// Begins the current set's count as the screen comes to rest on it, when one is due and
     /// none is begun, and says the situation it lands in (`LiveWorkout.landing(at:)`): what each
@@ -56,8 +55,8 @@ extension WorkoutScreen {
     /// found it as the key goes; else full, as a set just logged holds it, early or run out, and
     /// as the count's keys leave in the bar's swap.
     var keyFill: KeyFill {
-        // The count is read from the workout: as an edit takes away the rest a timed set comes out
-        // of, the status is up with no count, and the fill waits empty on the "Start in" begun.
+        // Any `.doing`, its count read from the workout: `.doing(nil)` too can have one begun, its
+        // start ahead, as an edit takes away the rest the set comes out of. The fill is then empty.
         guard case .doing = drawnStatus, let shown, let timed = shown.timedSet,
               // "Log early" runs the fill on to full, unless End comes first.
               countBeats.earlyLog == nil || phase.endingTookOver != nil
@@ -66,7 +65,7 @@ extension WorkoutScreen {
         return KeyFill(
             length: Double(timed.length),
             ends: workoutSession.date(ofClock: timed.endClock),
-            pausedLeft: heldClock(on: workoutSession).map { timed.remaining(atClock: $0) },
+            pausedLeft: phase.heldClock(on: workoutSession).map { timed.remaining(atClock: $0) },
         )
     }
 
@@ -166,7 +165,8 @@ extension WorkoutScreen {
         }
         switch drawnStatus {
         case let .countingIn(count):
-            let time = RestBlock.spoken(Double(seconds + count.added), locale: locale)
+            let length = shown.timedSet?.length ?? seconds
+            let time = RestBlock.spoken(Double(length), locale: locale)
             return startIn(count, on: shown, time: time, loggedEarly: countBeats.earlyLog)
         case let .doing(timed?):
             let workoutSession = shown.workoutSession
@@ -174,7 +174,7 @@ extension WorkoutScreen {
                 isRunning: true,
                 length: timed.length,
                 ends: workoutSession.date(ofClock: timed.endClock),
-                pausedLeft: heldClock(on: workoutSession, loggedEarly: countBeats.earlyLog)
+                pausedLeft: phase.heldClock(on: workoutSession, loggedEarly: countBeats.earlyLog)
                     .map { timed.remaining(atClock: $0) },
                 turns: true,
                 kind: .count,
@@ -199,18 +199,6 @@ extension WorkoutScreen {
         phase.statusOfSet(shown: shown, stored: live, at: phase.drawnMoment)
     }
 
-    /// The clock the drawn count stands still at, nil while it runs: `loggedEarly`, the "Log
-    /// early" tap that stopped it, as its fill runs on; ended, where End found it
-    /// (`drawnMoment`), as the workout's time holds; or paused.
-    private func heldClock(
-        on workoutSession: WorkoutSession,
-        loggedEarly: Date? = nil,
-    ) -> Double? {
-        guard workoutSession.isPaused || phase.endingTookOver != nil || loggedEarly != nil
-        else { return nil }
-        return workoutSession.clock(at: loggedEarly ?? phase.drawnMoment)
-    }
-
     /// A reps set's "Start in" in the figures' slot, as a timed set's: running at rest on it or
     /// out of a rest; held at its full count on the way to it (Start, a move) where one is due;
     /// else nil, and the set's figures stand.
@@ -230,8 +218,8 @@ extension WorkoutScreen {
             ? fullStartIn(on: shown) : nil
     }
 
-    /// "Start in" over `count`, running or held (`heldClock(on:loggedEarly:)`), reading 0:00 for
-    /// its hold before the set begins; `time`, a timed set's own time in words.
+    /// "Start in" over `count`, running or held (`WorkoutPhase.heldClock(on:loggedEarly:)`),
+    /// reading 0:00 for its hold before the set begins; `time`, a timed set's own time in words.
     private func startIn(
         _ count: SetCount,
         on shown: LiveWorkout,
@@ -244,7 +232,7 @@ extension WorkoutScreen {
             isRunning: true,
             length: shown.startInLength,
             ends: workoutSession.date(ofClock: zero),
-            pausedLeft: heldClock(on: workoutSession, loggedEarly: loggedEarly)
+            pausedLeft: phase.heldClock(on: workoutSession, loggedEarly: loggedEarly)
                 .map { max(0, zero - $0) },
             turns: true,
             kind: .startIn(time: time),
