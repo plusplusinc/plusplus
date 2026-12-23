@@ -346,10 +346,10 @@ extension WatchWorkout {
         }
     }
 
-    /// The phone's end of workout session `session`. It sends each three times: a copy after
-    /// the first would end the next Start's session, or bring the finished page back after Done.
+    /// The phone's end of `session`, sent three times: a later copy would end the next Start's
+    /// session or bring back the finished page. `LinkMessage.noWorkout`'s is the same each time.
     private func take(_ end: LinkEnd, for session: UUID) {
-        guard session != endedSession else { return }
+        guard session != endedSession || session == LinkMessage.noWorkout else { return }
         if let held = linked?.sessionID, held != session {
             // Another workout's end: a phone that ended this one out of reach could not say so,
             // and answers this hello with this one's end, or its state.

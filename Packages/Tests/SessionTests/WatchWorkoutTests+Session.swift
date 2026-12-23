@@ -101,6 +101,23 @@ extension WatchWorkoutTests {
         #expect(wire.ends.withLock { $0 } == 2)
     }
 
+    @Test("Two Starts the phone runs no workout for each end on its no-workout end")
+    func noWorkoutEndsEachStart() async throws {
+        let wire = Wire()
+        let watch = wire.watch()
+        let none = LinkMessage.Body.ended(LinkEnd(nil, at: .now))
+        for start in 1 ... 2 {
+            _ = Task { await watch.start() }
+            try #require(await eventually { wire.timer.sleepers == start })
+            try wire.phoneSends(none, session: LinkMessage.noWorkout)
+            #expect(await eventually { wire.ends.withLock { $0 } == start }, "Start \(start)")
+        }
+        // Its later copies, with no Start waiting, end nothing more.
+        try wire.phoneSends(none, session: LinkMessage.noWorkout)
+        #expect(try await wire.handledAll(session: LinkMessage.noWorkout))
+        #expect(wire.ends.withLock { $0 } == 2)
+    }
+
     @Test("Ended by the phone while the Watch still holds its workout, it asks which ended")
     func endForAnotherSession() async throws {
         let wire = Wire()
