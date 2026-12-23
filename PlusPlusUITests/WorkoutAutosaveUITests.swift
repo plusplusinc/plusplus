@@ -118,7 +118,7 @@ final nonisolated class WorkoutAutosaveUITests: XCTestCase {
             increase.tapAtCenter()
             XCTAssertEqual(reps.value(becoming: "8 reps"), "8 reps")
             app.buttons["Variable"].tap()
-            let second = app.sliders["Set 2"]
+            let second = app.descendants(matching: .any)["Set 2"]
             XCTAssertTrue(second.appears(), "Variable opened no line for each set")
             second.buttons["Increase"].tapAtCenter()
             let varied = "8, 9, and 8 reps"
