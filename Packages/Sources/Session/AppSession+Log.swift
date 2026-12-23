@@ -87,9 +87,11 @@ extension AppSession {
             } catch {
                 Logger.session.error("The log didn't load: \(error)")
                 hasLogFailed = true
+                onLogRead.forEach { $0() }
                 return
             }
         } while finishesRead != finishes
+        onLogRead.forEach { $0() }
     }
 
     /// Whether the log is still to come: not read yet, with a store to read it from and no read

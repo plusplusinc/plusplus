@@ -55,6 +55,9 @@ public final class AppSession {
     var finishesBeforeLog: [WorkoutFinish]?
     /// A read of the log failed and none has landed since, so the log may never come.
     @ObservationIgnored var hasLogFailed = false
+    /// Called as each read of the log ends, landed or failed: how the Watch's link answers what
+    /// it was asked before the log was read (`PhoneLink`).
+    @ObservationIgnored var onLogRead: [() -> Void] = []
     /// Counts the finishes, so a read of the log begun before one reads again (`refreshLog()`).
     @ObservationIgnored var finishes = 0
     /// The workout session in progress on the open workout, from Start until Finish or Discard.
