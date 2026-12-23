@@ -111,6 +111,25 @@ struct AppSessionLogReadTests {
         #expect(session.log?.workoutSessions.map(\.id) == [kept.id])
     }
 
+    @Test("A delete while a read runs that fails still reads again, the deleted workout gone")
+    func deleteAfterFailedRead() async {
+        let reads = Reads()
+        let hold = Hold()
+        let first = await started {
+            await session.refreshLog(reading: reader(
+                counting: reads,
+                holding: hold,
+                failsFirst: true,
+            ))
+        }
+        let delete = await started { await session.deleteWorkoutSession(deleted.id) }
+        hold.letGo()
+        await first.value
+        await delete.value
+        #expect(reads.value == 2)
+        #expect(session.log?.workoutSessions.map(\.id) == [kept.id])
+    }
+
     @Test("A read that fails leaves the next one to read afresh")
     func failedFreesTheNext() async {
         let reads = Reads()

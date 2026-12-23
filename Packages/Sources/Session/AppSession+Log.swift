@@ -112,6 +112,8 @@ extension AppSession {
                 }
             } catch {
                 Logger.session.error("The log didn't load: \(error)")
+                // One a call waits on for its own change is still owed: read again for it.
+                guard finishesRead == finishes else { continue }
                 hasLogFailed = true
                 onLogRead.forEach { $0() }
                 return
