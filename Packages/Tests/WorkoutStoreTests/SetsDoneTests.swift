@@ -86,4 +86,26 @@ struct SetsDoneTests {
         #expect(live.workoutSession.loggedExercises(in: .builtIn).flatMap(\.rounds).count == 2)
         #expect(LinkEnd(live.workoutSession, at: Self.start + 60).sets == 2)
     }
+
+    @Test("A walking lunge's left and right are one set; one logged per side before still reads")
+    func walkingLunge() throws {
+        let lunge = try WorkoutExercise.builtIn("Walking lunge") { $0.sets = 2 }
+        #expect(!lunge.exercise.isPerSide, "Its sides alternate within a set")
+        var live = Self.live([lunge])
+        #expect(live.logText == "Log set")
+        // Logged left and right, as before this change, then carried on with no side.
+        for side in Side.allCases {
+            live.workoutSession = live.workoutSession.logging(
+                PlannedSet(row: lunge.id, round: 1, side: side),
+                of: lunge,
+                at: Self.start,
+            )
+        }
+        #expect(live.currentSet == PlannedSet(row: lunge.id, round: 2, side: nil))
+        #expect(Self.counts(live) == ["1 of 2 sets", "1 of 2 sets"])
+        let logged = try #require(live.workoutSession.loggedExercises(in: .builtIn).first)
+        #expect(logged.rounds.count == 1)
+        #expect(logged.isPerSide, "Log says how it was done")
+        #expect(live.workoutSession.setsDone == 1)
+    }
 }

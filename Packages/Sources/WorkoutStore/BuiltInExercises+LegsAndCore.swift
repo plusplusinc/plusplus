@@ -222,7 +222,7 @@ extension Exercise {
             plan: .init(sets: 3, target: .reps(10)),
             load: .pair,
             startsAt: StartingWeight(pounds: 20, kilograms: 8),
-            perSide: true,
+            // Not per side: its sides alternate within a set.
             tags: .init(.lunge, [.quads, .glutes], [.hamstrings]),
         ),
         Self(
