@@ -62,7 +62,7 @@ extension WorkoutScreen {
                 // measured, the list stayed put (13 Starts, 2026-11-01).
                 phase.fadeIn()
             }
-            return keyReturns { phase.run(on: startingCount()) }
+            return keyReturns { phase.run(in: landStartCount()) }
         }
         try await bringFirstIntoView()
         try check(pressed)
@@ -81,7 +81,7 @@ extension WorkoutScreen {
         // On a later turn of the run loop, once Start has gone: in the same update, away and
         // back cancel out, and the key jumped back up from its drop.
         try await laterTurn()
-        keyReturns { phase.run(on: startingCount()) }
+        keyReturns { phase.run(in: landStartCount()) }
     }
 
     /// If the first exercise is scrolled away, scrolls the list to its top, then gives the

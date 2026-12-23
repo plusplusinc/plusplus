@@ -57,9 +57,9 @@ struct WorkoutSituationTests {
         let stage = live.countStage(at: now)
         switch situation(live, at: now) {
         case .countingIn:
-            #expect(phase == .timing(.startIn) && stage == .startIn)
+            #expect(phase == .countingIn && stage == .startIn)
         case .doing(_, .some):
-            #expect(phase == .timing(.counting) && stage == .counting)
+            #expect(phase == .running && stage == .counting)
         case .doing(_, nil):
             #expect(phase == .running && stage == nil)
         case let .resting(rest):
