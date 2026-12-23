@@ -57,17 +57,20 @@ extension LinkBothEndsTests {
         #expect(await eventually { watch.stopped != nil })
         watch.leaveStopped()
         #expect(wire.waitingForPhone.count == 1)
-        // The first launch's own end, queued as it finished.
-        let ends = wire.waitingForWatch.count
+        let through = try #require(queuedThrough)
 
         wire.deliverToPhone()
         try? await Task.sleep(for: .milliseconds(100))
         #expect(wire.waitingForPhone.count == 1) // Held by the system until a read succeeds.
-        #expect(wire.waitingForWatch.count == ends)
+        // No answer naming the wrist's sets: only the first launch's own end, if any.
+        #expect(!wire.waitingForWatch.contains {
+            guard case let .ended(end) = $0.body else { return false }
+            return end.watchSeq == through
+        })
 
         await relaunch.session.refreshLog()
         wire.deliverToPhone()
-        #expect(await eventually { wire.waitingForWatch.count > ends })
+        #expect(await endQueued(for: relaunch.id, through: through))
         try await expectJoined(relaunch.id, relaunch.wrist, in: relaunch.session)
         wire.deliverToWatch()
         #expect(await eventually { watch.linked == nil })

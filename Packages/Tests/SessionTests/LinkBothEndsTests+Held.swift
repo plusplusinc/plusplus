@@ -76,7 +76,9 @@ extension LinkBothEndsTests {
         if done {
             watch.dismissEnded()
         } else {
-            #expect(await eventually { timer.sleepers >= 2 }) // The resend, and the limit.
+            try #require(await eventually {
+                timer.isAsleep(until: .seconds(WatchWorkout.heldSessionLimit))
+            })
             timer.advance(by: .seconds(WatchWorkout.heldSessionLimit))
         }
         #expect(await eventually { wire.sessionEnds.withLock { $0 } == 1 })
@@ -129,7 +131,9 @@ extension LinkBothEndsTests {
             timer: clock,
         )
         await relaunched.recover()
-        #expect(await eventually { clock.sleepers >= 2 }) // The resend, and the limit.
+        try #require(await eventually {
+            clock.isAsleep(until: .seconds(WatchWorkout.heldSessionLimit))
+        })
         clock.advance(by: .seconds(WatchWorkout.heldSessionLimit))
         #expect(await eventually { ends.withLock { $0 } == 1 })
         #expect(relaunched.linked?.pending.count == 1)

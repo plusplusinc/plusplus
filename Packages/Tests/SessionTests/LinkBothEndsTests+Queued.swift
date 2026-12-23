@@ -29,7 +29,10 @@ extension LinkBothEndsTests {
         watch.tap(action)
         let held = try #require(watch.linked?.pending)
         #expect(held.last?.action.action == action)
-        try #require(await eventually { timer.sleepers >= 2 }) // The resend, and the limit.
+        // The limit's sleep, beside the resend: moved on before it, the limit would never come.
+        try #require(await eventually {
+            timer.isAsleep(until: .seconds(WatchWorkout.wristEndLimit))
+        })
         timer.advance(by: .seconds(WatchWorkout.wristEndLimit - 1))
         await watchCaughtUp()
         #expect(wire.sessionEnds.withLock { $0 } == 0)
@@ -40,6 +43,28 @@ extension LinkBothEndsTests {
         // Held still, until the phone's end says it has them.
         #expect(watch.linked?.pending == held)
         return held
+    }
+
+    /// The highest of the wrist's actions queued for the phone.
+    var queuedThrough: Int? {
+        wire.waitingForPhone.flatMap { message -> [Int] in
+            guard case let .actions(actions) = message.body else { return [] }
+            return actions.map(\.seq)
+        }.max()
+    }
+
+    /// Whether the phone queues its end of `id` for the Watch, naming the wrist's actions as
+    /// stored through `seq` (any end, with none): an end it queued before, or a hello, is not
+    /// the answer a test waits for.
+    func endQueued(for id: UUID, through seq: Int? = nil) async -> Bool {
+        await eventually {
+            wire.waitingForWatch.contains { message in
+                guard message.session == id, case let .ended(end) = message.body else {
+                    return false
+                }
+                return seq == nil || end.watchSeq == seq
+            }
+        }
     }
 
     /// The finished workout `id` is stored once, ended at `at`, with `sets` sets, and is in
@@ -65,7 +90,7 @@ extension LinkBothEndsTests {
         #expect(await eventually { session.workoutSession == nil })
         try await expectFinishedOnce(id, at: #require(held.last?.at), sets: 1)
         // The phone's end goes back the same way, and the wrist lets go of what it held.
-        #expect(await eventually { !wire.waitingForWatch.isEmpty })
+        #expect(await endQueued(for: id, through: held.last?.seq))
         wire.deliverToWatch()
         #expect(await eventually { watch.linked == nil })
         #expect(watch.ended?.finished == true)
@@ -113,7 +138,7 @@ extension LinkBothEndsTests {
         let nextID = try #require(session.workoutSession?.id)
 
         wire.deliverToPhone()
-        #expect(await eventually { !wire.waitingForWatch.isEmpty })
+        #expect(await endQueued(for: id, through: held.last?.seq))
         // The phone's own Finish stands; the wrist's set was heard before, and stays one.
         try await expectFinishedOnce(id, at: finishedHere, sets: 1)
         #expect(session.workoutSession?.id == nextID)
@@ -128,7 +153,7 @@ extension LinkBothEndsTests {
         let link = try await start()
         await session.refreshLog()
         let id = try #require(session.workoutSession?.id)
-        _ = try await wristEndsUnheard(.discard)
+        let held = try await wristEndsUnheard(.discard)
         let finishedHere = Date.now.addingTimeInterval(60)
         session.finish(at: finishedHere)
         await session.writesLanded()
@@ -136,7 +161,7 @@ extension LinkBothEndsTests {
         let nextID = try #require(session.workoutSession?.id)
 
         wire.deliverToPhone()
-        #expect(await eventually { !wire.waitingForWatch.isEmpty })
+        #expect(await endQueued(for: id, through: held.last?.seq))
         try await expectFinishedOnce(id, at: finishedHere, sets: 1)
         #expect(session.workoutSession?.id == nextID)
         // The wrist hears the workout was kept.
@@ -191,7 +216,7 @@ extension LinkBothEndsTests {
         #expect(await eventually { session.workoutSession == nil })
         try await expectFinishedOnce(id, at: #require(held.last?.at), sets: 1)
         // The phone's answer, after Done, brings no finished page back.
-        #expect(await eventually { !wire.waitingForWatch.isEmpty })
+        #expect(await endQueued(for: id, through: held.last?.seq))
         wire.deliverToWatch()
         #expect(await eventually { watch.linked == nil })
         #expect(watch.ended == nil)
@@ -224,11 +249,12 @@ extension LinkBothEndsTests {
             queue: wire.phoneQueued,
             defaults: fixture.defaults,
         )
+        let through = queuedThrough
         wire.deliverToPhone()
         #expect(wire.waitingForPhone.count == 1) // Held by the system until the log is read.
         await relaunched.refreshLog()
         wire.deliverToPhone()
-        #expect(await eventually { !wire.waitingForWatch.isEmpty })
+        #expect(await endQueued(for: id, through: through))
         await relaunched.writesLanded()
         let stored = try await fixture.store().finishedWorkoutSessions().first { $0.id == id }
         #expect(stored?.sets.suffix(2).map(\.loggedAt) == wrist.map(\.loggedAt))
@@ -239,6 +265,7 @@ extension LinkBothEndsTests {
     @Test("A phone relaunched mid-workout and finished out of reach ends the wrist's at once")
     func relaunchedPhoneEndQueued() async throws {
         var link = try await start()
+        let id = try #require(session.workoutSession?.id)
         #expect(await eventually { agree() })
         wire.cut()
         wire.quitPhone()
@@ -247,7 +274,7 @@ extension LinkBothEndsTests {
         try logOnPhone()
         session.finish(at: .now)
         await session.writesLanded()
-        #expect(await eventually { !wire.waitingForWatch.isEmpty })
+        #expect(await endQueued(for: id))
         wire.deliverToWatch()
         #expect(await eventually { watch.live == nil })
         #expect(watch.ended?.finished == true)
@@ -300,7 +327,7 @@ extension LinkBothEndsTests {
         #expect(wire.waitingForPhone.map(\.body) == [.actions(held)])
 
         wire.deliverToPhone()
-        #expect(await eventually { !wire.waitingForWatch.isEmpty })
+        #expect(await endQueued(for: id, through: held.last?.seq))
         await session.writesLanded()
         let stored = try await fixture.store().finishedWorkoutSessions().first { $0.id == id }
         #expect(stored?.sets.count == 2)

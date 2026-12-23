@@ -38,7 +38,9 @@ extension LinkBothEndsTests {
         let held = try #require(watch.linked?.pending)
         let start = Task { await watch.start() }
         // The Start's wait asleep, beside the resend, in place of the Finish's limit.
-        try #require(await eventually { watch.holding == nil && timer.sleepers == 2 })
+        try #require(await eventually {
+            watch.holding == nil && timer.isAsleep(until: .seconds(WatchWorkout.startWait))
+        })
         timer.advance(by: .seconds(WatchWorkout.startWait))
         await start.value
         #expect(wire.sessionEnds.withLock { $0 } == 1)
@@ -63,6 +65,10 @@ extension LinkBothEndsTests {
         ))
         #expect(await eventually { watch.linked?.ended != nil })
         let held = try #require(watch.linked?.pending)
+        // The shorter hold's own sleep: moved on before it is asleep, it would sleep past it.
+        try #require(await eventually {
+            timer.isAsleep(until: .seconds(WatchWorkout.heldSessionLimit))
+        })
         timer.advance(by: .seconds(WatchWorkout.heldSessionLimit))
         #expect(await eventually { wire.sessionEnds.withLock { $0 } == 1 })
         #expect(wire.waitingForPhone.map(\.body) == [.actions(held)])
@@ -168,7 +174,9 @@ extension LinkBothEndsTests {
         let id = try #require(watch.linked?.sessionID)
         let message = LinkMessage(session: id, body: .actions(held))
         #expect(queued.withLock { $0 }.isEmpty)
-        try #require(await eventually { clock.sleepers >= 1 })
+        try #require(await eventually {
+            clock.isAsleep(until: .seconds(WatchWorkout.wristEndLimit))
+        })
         clock.advance(by: .seconds(WatchWorkout.wristEndLimit - 1))
         #expect(ends.withLock { $0 } == 0)
         clock.advance(by: .seconds(1))
