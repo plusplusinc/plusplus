@@ -1,0 +1,66 @@
+#if os(iOS)
+import SwiftUI
+
+/// A button in the bar's own look, drawn outside the bar's own items: its label centered in its
+/// own interactive glass, as tall as the search button and `width` wide, a circle when the two
+/// match, all of it taking the tap. The label keeps its own colors: the bar's style tints nothing.
+public struct BarGlassButtonStyle: ButtonStyle {
+    let width: CGFloat
+
+    @ScaledMetric(relativeTo: .body) private var height = Touch.minimum
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(width: max(width, height), height: height)
+            .contentShape(.capsule)
+            .glassEffect(.regular.interactive(), in: .capsule)
+    }
+}
+
+extension ButtonStyle where Self == BarGlassButtonStyle {
+    /// `.buttonStyle(.barGlass(width: 0))`: a circle as tall as the search button.
+    public static func barGlass(width: CGFloat) -> Self {
+        BarGlassButtonStyle(width: width)
+    }
+}
+
+/// The system's Close in its glass circle, as the bar draws it, in the label's own primary
+/// white, not the search button's cream: Add exercise's Close and a chip sheet's ×. `label`
+/// is what VoiceOver reads.
+public struct GlassCloseButton: View {
+    let label: String
+    let action: () -> Void
+    @Environment(\.displayScale) private var displayScale
+
+    public init(_ label: String, action: @escaping () -> Void) {
+        self.label = label
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(role: .close, action: action) {
+            Label(label, systemImage: "xmark")
+                .labelStyle(.iconOnly)
+                .font(.ppBarGlyph)
+                // The bar sets the X a pixel left of the circle's middle and a pixel lower;
+                // centered here, it sat that pixel off from the bar's own Close.
+                .offset(x: -1 / displayScale, y: 1 / displayScale)
+        }
+        .buttonStyle(.barGlass(width: 0))
+    }
+}
+
+#Preview {
+    NavigationStack {
+        Color.clear
+            .navigationTitle("Add exercise")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    GlassCloseButton("Close") { }
+                }
+                .sharedBackgroundVisibility(.hidden)
+            }
+    }
+}
+#endif

@@ -7,7 +7,7 @@ public enum StepKey: Sendable, Hashable {
 }
 
 /// The rounded fill a `ValueRow` sits on, and the inset of everything in it; the note above a
-/// sheet's rows (`NoteField`) sits on the same, so the two read as one stack.
+/// sheet's rows (`NoteCard`) sits on the same, so the two read as one stack.
 enum ValueRowFill {
     static let inset = Spacing.md
     /// Tighter than concentric with the keys (inset + `Radius.key`), which made a closed row
@@ -33,13 +33,14 @@ extension View {
 /// VoiceOver reads the row as one element, its value in words and then its tag while
 /// it shows, and steps it with a swipe up or down. An optional `ValueRuler` sits under the keys,
 /// edge to edge of the fill; with one, the value's digits roll up or down by the way `number`
-/// went (`.quickChange`), a time's units each kept in place as its shape changes (`TimePiece`), a
+/// went (`.quickChange`), a time's units, handed over as `RowValue.time`, each kept in place as its
+/// shape changes (`TimePiece`), a
 /// weight's number apart from its unit. With Reduce Motion a new number crossfades, the old value
 /// and the new each at its own place, and nothing beside it moves.
 public struct ValueRow<Accessory: View, Footer: View>: View {
     private let label: String
     private let note: String?
-    private let value: String
+    private let value: RowValue
     private let number: Double?
     private let tag: String?
     private let showsTag: Bool
@@ -76,7 +77,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
     public init(
         label: String,
         note: String? = nil,
-        value: String,
+        value: RowValue,
         number: Double? = nil,
         tag: String? = nil,
         showsTag: Bool = true,
@@ -260,13 +261,13 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         if ruler != nil {
             RulerValue(value: value, number: number)
         } else {
-            ValueText(text: value, number: number)
+            ValueText(text: value.text, number: number)
                 .multilineTextAlignment(stacked ? .leading : .trailing)
         }
     }
 
     private var changeKey: ValueChange {
-        ValueChange(number: number, value: value)
+        ValueChange(number: number, value: value.text)
     }
 
     /// Always laid out, so nothing moves as it shows or hides; hidden, VoiceOver skips it.
@@ -328,7 +329,7 @@ extension ValueRow where Accessory == EmptyView, Footer == EmptyView {
     public init(
         label: String,
         note: String? = nil,
-        value: String,
+        value: RowValue,
         number: Double? = nil,
         tag: String? = nil,
         showsTag: Bool = true,

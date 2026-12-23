@@ -28,11 +28,11 @@ struct ValueText: View {
 /// The value of a row with a ruler, as it turns: a time in its pieces, a weight's number apart
 /// from its unit.
 struct RulerValue: View {
-    let value: String
+    let value: RowValue
     let number: Double?
 
     var body: some View {
-        if let pieces = TimePiece.pieces(of: value) {
+        if let pieces = value.pieces {
             timeValue(pieces)
         } else {
             weightValue
@@ -55,7 +55,7 @@ struct RulerValue: View {
                     ValueText(text: piece.text, number: nil)
                         .transition(.opacity)
                 } else {
-                    numberAndUnit(piece.text)
+                    numberAndUnit(piece.number, piece.unit)
                         .transition(Self.timePieceTransition)
                 }
             }
@@ -78,18 +78,18 @@ struct RulerValue: View {
     /// own frame as the row opens and slides under its edge as it closes. In one text, the going
     /// ".0" faded over the unit while the number slid into it.
     private var weightValue: some View {
-        numberAndUnit(value)
+        let digits = value.text.prefix { $0.isNumber || $0 == "." || $0 == "," }
+        return numberAndUnit(String(digits), String(value.text.dropFirst(digits.count)))
     }
 
-    /// A number in its own frame, clipped on its trailing side, then the rest of `text` beside it.
-    private func numberAndUnit(_ text: String) -> some View {
-        let digits = text.prefix { $0.isNumber || $0 == "." || $0 == "," }
-        return HStack(spacing: 0) {
-            ValueText(text: String(digits), number: number)
+    /// A number in its own frame, clipped on its trailing side, then its unit beside it.
+    private func numberAndUnit(_ digits: String, _ unit: String) -> some View {
+        HStack(spacing: 0) {
+            ValueText(text: digits, number: number)
                 // Only the trailing side clips: the digits roll above and below the line, and
                 // as the row opens they slide in from past the frame's leading edge.
                 .mask(Rectangle().padding([.vertical, .leading], -Spacing.xl))
-            ValueText(text: String(text.dropFirst(digits.count)), number: nil)
+            ValueText(text: unit, number: nil)
         }
     }
 }
@@ -150,9 +150,14 @@ struct PieceFlow: Layout {
 #Preview {
     VStack(alignment: .trailing, spacing: Spacing.md) {
         RulerValue(value: "27.5\u{00A0}lb/side", number: 27.5)
-        RulerValue(value: "0m\u{00A0}45s", number: 45)
-        RulerValue(value: "1m\u{00A0}0s per side", number: 60)
-        RulerValue(value: "None", number: 0)
+        RulerValue(
+            value: .time([
+                TimePiece(id: "minutes", number: "0", unit: "m\u{00A0}"),
+                TimePiece(id: "seconds", number: "45", unit: "s"),
+            ]),
+            number: 45,
+        )
+        RulerValue(value: .time([], words: "None"), number: 0)
     }
     .padding()
     .background(Color.pp(.background))

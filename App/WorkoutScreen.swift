@@ -37,7 +37,7 @@ struct WorkoutScreen: View {
     /// drawn there, lands on it; it ignores taps until it has landed.
     @State var entering: WorkoutExercise.ID?
     /// A created row landed, its sheet waiting out `createdHold` (`showCreated()`).
-    @State var createdWait: CreatedWait?
+    @State var createdWait: AddArrival?
     /// Whether the list's end, the room it leaves for the floating +, is fully in view.
     @State var isEndInView = true
     /// While an added row's place opens, the list's end stays put on screen: as the content grows
@@ -137,7 +137,6 @@ struct WorkoutScreen: View {
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) var voiceOver
-    static let defaultName = String(localized: "New workout")
 
     /// Shows the workout the session opened. A switch to another gives a new screen.
     init(
@@ -233,7 +232,7 @@ struct WorkoutScreen: View {
                     EditableTitle(
                         text: Binding { workout.name } set: { workout.name = $0 },
                         isEditing: $isEditingTitle,
-                        placeholder: Self.defaultName,
+                        placeholder: WorkoutNamer.unnamed,
                         suggestion: generatedName,
                         accessibilityLabel: "Workout name",
                         accessibilityHint: "Renames the workout.",

@@ -34,11 +34,6 @@ extension Workout {
         return row.roundRest.seconds(derived: derivedRestAfterRound(of: id))
     }
 
-    /// "None", "15s", "2m 30s"; empty for a plain row.
-    public func restAfterRoundText(of id: WorkoutExercise.ID, locale: Locale = .current) -> String {
-        restAfterRound(of: id).map { WorkoutExercise.restText($0, locale: locale) } ?? ""
-    }
-
     /// The rest in words, for VoiceOver.
     public func spokenRestAfterRound(of id: WorkoutExercise.ID, locale: Locale = .current)
         -> String

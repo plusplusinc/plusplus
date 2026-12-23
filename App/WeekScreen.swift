@@ -108,7 +108,7 @@ struct WeekScreen: View {
 
     var body: some View {
         let byID = Dictionary(
-            session.recent.map { ($0.id, $0) },
+            session.listed.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first },
         )
         let outlook = session.weekOutlook()
@@ -183,9 +183,14 @@ struct WeekScreen: View {
                                                 next: line?.next,
                                                 spokenNext: line?.spoken,
                                                 shape: summary.map {
-                                                    WorkoutRow.Shape($0, fill: $0.fill(of: fullBar))
+                                                    WorkoutRow.Shape(
+                                                        $0,
+                                                        fill: $0.fill(of: fullBar),
+                                                        equipment: session.exercises.equipment,
+                                                    )
                                                 },
-                                                spokenShape: summary?.spoken ?? "",
+                                                spokenShape: summary?
+                                                    .spoken(session.exercises.equipment) ?? "",
                                                 // The last row's line is Add workout's, fixed.
                                                 hasLine: workout.id != lastShown,
                                             ),
@@ -284,8 +289,9 @@ struct WeekScreen: View {
             }
             .sheet(isPresented: $isAdding) {
                 AddWorkoutSheet(
-                    workouts: session.recent.filter { !session.weekPlan.order.contains($0.id) },
+                    workouts: session.listed.filter { !session.weekPlan.order.contains($0.id) },
                     namer: namer,
+                    equipment: session.exercises.equipment,
                     onAdd: add,
                     onCreate: create,
                     onDelete: { await session.delete($0) },

@@ -33,7 +33,7 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
         pauseAndResume(in: app)
         aSetChangesAlone(in: app)
         let renamed = try editsStayOn(in: app, title: title)
-        aNoteSavesWithNoReturn(in: app)
+        aNoteKeepsItsLines(in: app)
         anEditAtRestReachesThePhase(in: app)
         XCTContext.runActivity(named: "The drawer is locked") { _ in
             XCTAssertFalse(app.buttons["Menu"].exists, "++ shows in a workout")
@@ -269,14 +269,20 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
                     "Balance board hold", "Barbell back squat", "Calf raise", "Step-up",
                     "Inverted row", "Chin-up", "Biceps curl", "Push-up",
                 ])
-                // The note came back, and a tap on it opens the sheet writing it.
+                // The note came back, and a tap on it opens its sheet, writing it.
                 app.buttons["Note, Seat on 4"].tap()
                 let note = app.textViews["Note"]
                 XCTAssertTrue(app.keyboards.element.appears(), "A tap on the note wrote nothing")
                 XCTAssertTrue(note.value(forKey: "hasKeyboardFocus") as? Bool == true)
                 XCTAssertEqual(note.value as? String, "Seat on 4")
+                // Unchanged, the × closes it without asking.
+                app.buttons["noteSheet.discard"].tap()
+                XCTAssertTrue(note.disappears(), "The × left the note's sheet up")
                 app.buttons["Close"].tap()
-                XCTAssertTrue(note.disappears(), "Close left the exercise's sheet up")
+                XCTAssertTrue(
+                    app.buttons["Reps"].disappears(),
+                    "Close left the exercise's sheet up",
+                )
                 return renamed
             }
     }

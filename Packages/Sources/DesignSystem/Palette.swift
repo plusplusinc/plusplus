@@ -64,6 +64,7 @@ nonisolated struct Palette: Sendable {
         colors = [
             .background: background.resolved(),
             .textPrimary: white.resolved(),
+            .barTitle: white.resolved(),
             .primaryKey: white.resolved(),
             .onPrimaryKey: background.resolved(),
             .surface: surface.resolved(),
