@@ -176,15 +176,15 @@ struct SetRoom: View, Animatable {
                             .opacity(Self.word(rest.kind) == nil ? 0 : 1)
                             .accessibilityHidden(Self.word(rest.kind) == nil)
                         // With Reduce Motion the figure changes at once.
-                        WaitCountdown(
-                            block: block,
-                            size: size,
-                            turns: rest.turnsFigure && !reduceMotion,
-                            shown: rest.kind.shown(length: rest.length),
-                            label: rest.kind.spokenAs,
-                        )
-                        .figureBox(size: size)
-                        .clearOfFloatingButton()
+                        CountdownFit(size: size, seconds: rest.length) { size in
+                            WaitCountdown(
+                                block: block,
+                                size: size,
+                                turns: rest.turnsFigure && !reduceMotion,
+                                shown: rest.kind.shown(length: rest.length),
+                                label: rest.kind.spokenAs,
+                            )
+                        }
                     }
                     .id(rest.kind.swapID)
                     .transition(Self.kindSwap)

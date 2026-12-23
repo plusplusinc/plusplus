@@ -1,7 +1,4 @@
 import SwiftUI
-#if canImport(UIKit)
-import UIKit
-#endif
 
 /// A round button floating over a screen's content: its label's icon alone, dark on a solid
 /// green 56 pt circle, the same on every state of the screen. Green is for data and the +. A
@@ -33,41 +30,13 @@ enum FloatingButton {
     static let diameter: CGFloat = 56
     static let textStyle = Font.TextStyle.title2
     static let largestTextSize = DynamicTypeSize.xxxLarge
-
-    /// The room a line keeps at its trailing end, at the accessibility sizes, so what it holds
-    /// stays clear of the button floating at the screen's trailing edge: the button as wide as
-    /// it stops growing, and a small gap (`clearOfFloatingButton()`).
-    static let accessibilityClearance: CGFloat = {
-        #if canImport(UIKit) && !os(watchOS)
-        // `textStyle` and `largestTextSize`, as UIKit names them.
-        let largest = UITraitCollection(preferredContentSizeCategory: .extraExtraExtraLarge)
-        let width = UIFontMetrics(forTextStyle: .title2)
-            .scaledValue(for: diameter, compatibleWith: largest)
-        #else
-        let width = diameter
-        #endif
-        return width + Spacing.xs
-    }()
 }
 
-extension View {
-    /// At the accessibility sizes, this view's trailing end kept clear of the floating button at
-    /// the screen's trailing edge, as a rest's countdown shrinks to keep every digit clear of
-    /// the +; at other sizes, nothing.
-    func clearOfFloatingButton() -> some View {
-        modifier(ClearOfFloatingButton())
-    }
-}
-
-private struct ClearOfFloatingButton: ViewModifier {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    func body(content: Content) -> some View {
-        content.padding(
-            .trailing,
-            dynamicTypeSize.isAccessibilitySize ? FloatingButton.accessibilityClearance : 0,
-        )
-    }
+extension EnvironmentValues {
+    /// The leading edge, in the window, of the button floating over this content, as its place
+    /// measures it (`FloatingPlace`), so what the content holds can keep clear of it
+    /// (`CountdownFit`); nil with none.
+    @Entry var floatingButtonLeading: CGFloat?
 }
 
 /// The circle and its icon, at the text size it is given.
@@ -120,11 +89,17 @@ struct FloatingPlace<Floating: View>: View {
     let bottom: CGFloat
     var lift: CGFloat = 0
     let isLow: Bool
+    /// Given the button's leading edge in the window as it changes, for the content under it
+    /// (`floatingButtonLeading`).
+    var leading: (CGFloat) -> Void = { _ in }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         floating
             .buttonStyle(.floating)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: {
+                leading($0)
+            }
             .hiddenBehindDrawer()
             .animation(nil) { $0.offset(y: -lift) }
             // Another button in each place, so it crossfades rather than travels; inside the
@@ -171,10 +146,12 @@ extension View {
 private struct FloatingButtonPlacement<Floating: View>: ViewModifier {
     let button: Floating
     @State private var bottomInset: CGFloat = 0
+    @State private var leading: CGFloat?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     func body(content: Content) -> some View {
         content
+            .environment(\.floatingButtonLeading, leading)
             .overlay {
                 FloatingPlace(
                     floating: button,
@@ -184,6 +161,7 @@ private struct FloatingButtonPlacement<Floating: View>: ViewModifier {
                     ),
                     bottom: KeyInsets.ledgeLift(bottomInset: bottomInset) - bottomInset,
                     isLow: true,
+                    leading: { leading = $0 },
                 )
             }
             .background {
