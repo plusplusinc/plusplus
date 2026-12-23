@@ -11,15 +11,13 @@ They are kept, never made afresh: a new simulator's first boot took 21 s and 356
 time, an old one's 4 s and 151 s (2026-12-23), and the Claude app asks the maintainer to approve
 each new one by its id, which an update to a newer runtime keeps.
 
-    python3 scripts/shared-simulators.py <checkout> claim [<device type>]  # "<udid> <state> <new|kept> <name>"; waits
+    python3 scripts/shared-simulators.py <checkout> claim [<type or name>] # "<udid> <state> <new|kept> <name>"; waits
     python3 scripts/shared-simulators.py <checkout> held [<name>]          # "<udid> <name>", or fails saying why
     python3 scripts/shared-simulators.py <checkout> cleaned <name>         # a new holder's cleaning is done
     python3 scripts/shared-simulators.py <checkout> any                    # an iPhone's name to build for, unheld
     python3 scripts/shared-simulators.py <checkout> release                # shuts down and gives back all it holds
     python3 scripts/shared-simulators.py <checkout> list
-    python3 scripts/shared-simulators.py <checkout> udid <name>            # any simulator's id, held or not
     python3 scripts/shared-simulators.py <checkout> tidy [--dry-run]       # for scripts/tidy.sh
-    python3 scripts/shared-simulators.py <checkout> behind                 # those still on an older runtime
 
 scripts/common.sh and scripts/sim.sh call it. A claim is a file named for the simulator in
 "<git common dir>/plusplus-shared-simulators": who holds it, and, by its modification time, when
@@ -177,8 +175,9 @@ class Claims:
                 for name in self.names() if (claim := self.read(name))]
 
 
-def claim(claims, kind=IPHONE):
-    names = [f"{PREFIX}{n}" for n in range(1, IPHONES + 1)] if kind == IPHONE else [PREFIX + kind]
+def claim(claims, wanted=IPHONE):
+    kind = kind_of(wanted)
+    names = [wanted] if wanted.startswith(PREFIX) else [f"{PREFIX}{n}" for n in range(1, IPHONES + 1)] if kind == IPHONE else [PREFIX + kind]
     deadline, told = time.monotonic() + WAIT_SECONDS, False
     while not (name := claims.take(names)):
         holders = "\n".join(claims.holders())
@@ -190,7 +189,7 @@ def claim(claims, kind=IPHONE):
             print(f"waiting for {kind}, all in use:\n{holders}", file=sys.stderr)
             told = True
         # Only a holder's own shutdown frees one, and nothing announces it, so look again.
-        time.sleep(min(15, max(0.1, deadline - time.monotonic())))
+        time.sleep(min(2, max(0.1, deadline - time.monotonic())))
     new = claims.read(name)["new"]
     try:
         with claims.lock():  # or a build's any_iphone() could make it at the same moment
@@ -204,6 +203,9 @@ def claim(claims, kind=IPHONE):
 
 
 def held(claims, name=None):
+    if name and not name.startswith(PREFIX):  # a person's, which is never borrowed
+        device = device_named(name)
+        return print(device["udid"], name) if device else sys.exit(f'no simulator is named "{name}"')
     with claims.lock():
         mine = claims.mine()
         name = name or next((n for n in mine if kind_of(n) == IPHONE), None)
@@ -219,13 +221,6 @@ def cleaned(claims, name):
     with claims.lock():
         if name in claims.mine():
             claims.write(name, new=False)
-
-
-def udid(claims, name):
-    device = device_named(name)
-    if not device:
-        sys.exit(f'no simulator is named "{name}"')
-    print(device["udid"])
 
 
 def any_iphone(claims):
@@ -271,16 +266,6 @@ def tidy(claims, dry_run):
                 simctl("delete", device["udid"])
 
 
-def behind(claims):
-    """The shared simulators tidy() left on an older runtime, since they are held: deleting that
-    runtime would delete them. One already without a runtime has nothing left to keep."""
-    for device in devices():
-        name = device["name"]
-        if name.startswith(PREFIX) and device.get("isAvailable", True):
-            if device["runtime"] != newest_runtime(kind_of(name))[1]:
-                print(name)
-
-
 def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
@@ -290,7 +275,7 @@ def main():
         if command == "tidy":
             return tidy(claims, "--dry-run" in args)
         {"claim": claim, "held": held, "cleaned": cleaned, "release": release, "list": list_all,
-         "any": any_iphone, "udid": udid, "behind": behind}[command](claims, *args)
+         "any": any_iphone}[command](claims, *args)
     except subprocess.CalledProcessError as error:
         sys.exit(f"{' '.join(error.cmd)} failed: {(error.stderr or '').strip()}")
 

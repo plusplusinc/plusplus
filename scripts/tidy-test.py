@@ -40,6 +40,7 @@ elif args[:2] == ["simctl", "list"]:
     print(json.dumps({"devices": listed, "runtimes": runtimes}))
 elif args[:3] == ["simctl", "runtime", "list"]:
     print(json.dumps({"old": {"identifier": "OLD-IMAGE", "version": "27.0",
+                              "runtimeIdentifier": "iOS-27-0",
                               "platformIdentifier": "com.apple.platform.iphonesimulator"}}
                      if os.path.exists(os.path.join(here, "old-runtime")) else {}))
 """
@@ -114,20 +115,16 @@ class Tidy(unittest.TestCase):
     def worktree(self, name):
         return os.path.join(self.clone, ".claude", "worktrees", name)
 
-    def run_script(self, script, *args, checkout=None, status=0, **env):
-        """Runs a checkout's copy of a script, the main checkout's unless one is given; returns
+    def tidy(self, *args, checkout=None):
+        """Runs a checkout's copy of tidy, the main checkout's unless one is given; returns
         what it printed and the xcrun calls that were not reads."""
         Path(self.fake, "devices.json").write_text(json.dumps(self.devices))
         log = Path(self.fake, "xcrun.log")
         log.write_text("")
-        result = subprocess.run([os.path.join(checkout or self.clone, "scripts", script), *args],
-                                env={**self.env, **env}, capture_output=True, text=True, timeout=60)
-        self.assertEqual(result.returncode, status, result.stderr)
+        result = subprocess.run([os.path.join(checkout or self.clone, "scripts/tidy.sh"), *args],
+                                env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout + result.stderr, [c for c in log.read_text().splitlines() if not c.startswith(READS)]
-
-    def tidy(self, *args, **env):
-        """Runs tidy; returns what it printed and the xcrun calls that were not reads."""
-        return self.run_script("tidy.sh", *args, **env)
 
     def test_a_push_hook_in_the_environment_does_not_reach_the_scratch_clone(self):
         hooks = os.path.join(self.tmp, "hooks")
@@ -144,7 +141,7 @@ class Tidy(unittest.TestCase):
     def test_tidy_run_from_a_worktree_tidies_through_the_main_checkout(self):
         self.simulator("topic")
         self.topic("runner")
-        out, acts = self.run_script("tidy.sh", checkout=self.worktree("runner"))
+        out, acts = self.tidy(checkout=self.worktree("runner"))
         self.assertIn('tidy: delete simulator "PlusPlus topic"', out)
         self.assertEqual(acts, ["simctl delete UDID-topic", SWEEP])
 
@@ -156,8 +153,8 @@ class Tidy(unittest.TestCase):
         claim = claims / "PlusPlus Shared 1"
         claim.write_text(json.dumps({"checkout": self.clone, "new": False}))
         out, acts = self.tidy()
-        self.assertIn("tidy: kept the older simulator runtimes: PlusPlus Shared 1", out)
-        self.assertEqual(acts, [])
+        self.assertIn("tidy: kept the iOS 27.0 simulator runtime", out)
+        self.assertEqual(acts, [SWEEP])
         self.devices[-1]["runtime"] = "iOS-27-2"
         out, acts = self.tidy()
         self.assertEqual(acts, ["simctl runtime delete OLD-IMAGE", SWEEP])
@@ -210,7 +207,7 @@ class Tidy(unittest.TestCase):
         self.agent("binary", {"art.bin": b"\0\2"})
         self.agent("mode", {"a.txt": "base\n}\n"}, executable=True)
         topic = self.worktree("topic")  # a person's, so the rule leaves it to its PR
-        self.git("worktree", "add", "--quiet", "-b", "topic", topic)
+        self.topic("topic")
         self.commit(topic, landed)
         self.commit(self.clone, {**landed, "a.txt": f"main's own line\nbase\n}}\n{long}}}\n"})
         self.git("push", "--quiet", "origin", "main")
@@ -262,7 +259,7 @@ class Tidy(unittest.TestCase):
         for name in names:
             self.agent(name, unlanded, age=HOUR if name == "fresh" else 2 * DAY)
         topic = self.worktree("topic")  # a session's, never an agent's
-        self.git("worktree", "add", "--quiet", "-b", "topic", topic)
+        self.topic("topic")
         build = ("DerivedData/Build/x", "DerivedData/Logs/x", "dd-sim/Build/x", "dd-sim/Logs/x",
                  "spm/workspace-state.json", ".freeing-old/x", "screenshots/a.png", "rec/Build/x")
         for path in [self.worktree(f"agent-{name}") for name in names] + [topic]:

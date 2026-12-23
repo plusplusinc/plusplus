@@ -69,9 +69,9 @@ boot_simulator
 if [ -n "$TEXT_SIZE" ]; then
     "$ROOT/scripts/sim.sh" content-size "$TEXT_SIZE"
 fi
-xcrun simctl install "$SIMULATOR_NAME" "$APP"
-xcrun simctl terminate "$SIMULATOR_NAME" "$BUNDLE_ID" 2> /dev/null || true
-xcrun simctl launch "$SIMULATOR_NAME" "$BUNDLE_ID" ${ARGS[@]+"${ARGS[@]}"} > /dev/null
+xcrun simctl install "$SIMULATOR_UDID" "$APP"
+xcrun simctl terminate "$SIMULATOR_UDID" "$BUNDLE_ID" 2> /dev/null || true
+xcrun simctl launch "$SIMULATOR_UDID" "$BUNDLE_ID" ${ARGS[@]+"${ARGS[@]}"} > /dev/null
 
 # Give the first frame a moment to settle before capturing.
 sleep 2

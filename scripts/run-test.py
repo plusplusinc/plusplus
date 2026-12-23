@@ -21,6 +21,7 @@ ROOT = SCRIPTS.parent
 STAND_IN = """#!/bin/bash
 printf '%q ' "$(basename "$0")" "$@" >> "$CALLS"
 echo >> "$CALLS"
+[ "${3:-}" != devices ] || echo '{"devices": {"ios": [{"name": "Test", "udid": "Test", "state": "Booted"}]}}'
 """
 # Reads one key, as `plutil -extract <key> raw -o - <plist>` does.
 PLUTIL = """#!/usr/bin/env python3
@@ -35,7 +36,8 @@ class Arguments(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         root = Path(self.dir.name)
         (root / "scripts").mkdir()
-        for name in ("run.sh", "common.sh", "build.sh", "sim.sh"):
+        subprocess.run(["git", "init", "--quiet", str(root)], check=True)
+        for name in ("run.sh", "common.sh", "build.sh", "sim.sh", "shared-simulators.py"):
             shutil.copy2(SCRIPTS / name, root / "scripts" / name)
         app = root / ".build/DerivedData/Build/Products/Debug-iphonesimulator/PlusPlus.app"
         app.mkdir(parents=True)
@@ -54,7 +56,7 @@ class Arguments(unittest.TestCase):
         self.run_sh = root / "scripts" / "run.sh"
         self.calls = root / "calls"
         self.calls.touch()
-        # A simulator other than the checkout's own skips creating and counting simulators.
+        # A person's simulator is never borrowed, so nothing is created or waited for.
         self.env = {"PATH": f"{tools}:/usr/bin:/bin", "HOME": os.environ["HOME"],
                     "CALLS": str(self.calls), "PLUSPLUS_SIMULATOR": "Test"}
 

@@ -233,7 +233,7 @@ read_cwds
 # it or a folder inside it, or that it could not be checked; nothing when no process uses it. Tidy's
 # own callers are not exempt: a subagent runs inside its lead's process, so the process that ran
 # tidy may be the live session the worktree belongs to. An agent done with a worktree removes it
-# with `git worktree remove` and leaves tidy its simulator.
+# with `git worktree remove`.
 in_use_by() {
     local path
     if [ -z "$CWDS" ] || ! path=$(cd "$1" && pwd -P); then
@@ -310,7 +310,7 @@ if [ -n "$candidates" ] && ! AGENT_LINES=$(lines_on_main <<< "$candidates"); the
 fi
 
 # A worktree folder deleted by hand stays listed until `git worktree prune`, and every git
-# command in it fails. Prune first, so its simulator goes below. Prune leaves a locked one alone,
+# command in it fails, so prune first. Prune leaves a locked one alone,
 # so one left detached at a commit no branch or tag holds is locked first, naming the commit,
 # which pruning would leave to git's garbage collection.
 while IFS=$'\t' read -r gone_path head; do
@@ -476,9 +476,17 @@ runs = any(r["platform"] == "iOS" and r["isAvailable"] and version(r["version"])
            and any(t["identifier"] == iphone for t in r["supportedDeviceTypes"])
            for r in simctl("list", "--json", "runtimes")["runtimes"])
 print("ready" if runs else "missing")
+# A shared simulator still on one is held, or tidy above would have moved it; deleting its runtime
+# would delete it, and its id with it.
+shared = {runtime for runtime, devices in simctl("list", "devices", "--json")["devices"].items()
+          if any(d["name"].startswith("PlusPlus Shared ") for d in devices)}
 for image in simctl("runtime", "list", "-j").values():
     if image["platformIdentifier"] == "com.apple.platform.iphonesimulator" and version(image["version"]) < sdk:
-        print(image["identifier"], image["version"])
+        if image["runtimeIdentifier"] in shared:
+            print("tidy: kept the iOS", image["version"], "simulator runtime: a shared simulator in use is on it",
+                  file=sys.stderr)
+        else:
+            print(image["identifier"], image["version"])
 ' "$sdk")
 read -r current <<< "$plan"
 if [ "$current" = missing ]; then
@@ -491,9 +499,6 @@ log = open(sys.argv[1], "a")
 subprocess.Popen(sys.argv[2:], start_new_session=True, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
 ' "$ROOT/.build/runtime-download.log" lockf -t 0 "$ROOT/.build/runtime-download.lock" \
         xcodebuild -downloadPlatform iOS
-elif ! behind=$(shared_simulators behind) || [ -n "$behind" ]; then
-    # Deleting its runtime would delete a simulator in use, and its id with it.
-    echo "tidy: kept the older simulator runtimes: ${behind:-a shared simulator} may still need one"
 else
     while read -r id version; do
         [ -n "$id" ] || continue

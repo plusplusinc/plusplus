@@ -35,43 +35,34 @@ beautify() {
     fi
 }
 
-# Whether the scripts are on a shared iPhone, the only simulator they reset or erase; false when
-# PLUSPLUS_SIMULATOR names one.
+# Whether the scripts are on a shared simulator, the only kind they reset or erase. Before one is
+# borrowed or looked up the name is empty, which means a shared iPhone.
 is_shared_simulator() {
-    [ -z "${PLUSPLUS_SIMULATOR:-}" ]
+    [[ -z "$SIMULATOR_NAME" || "$SIMULATOR_NAME" == "PlusPlus Shared "* ]]
 }
 
 # Points the scripts at the simulator this checkout holds and counts as a use of it. Fails when it
 # holds none, or another checkout took it over: what is on that one's screen is not this one's.
+# A person's simulator needs no holding.
 held_simulator() {
     local held
-    if is_shared_simulator; then
-        held=$(shared_simulators held) || return 1
-        read -r SIMULATOR_UDID SIMULATOR_NAME <<< "$held"
-    elif [[ "$SIMULATOR_NAME" == "PlusPlus Shared "* ]]; then
-        held=$(shared_simulators held "$SIMULATOR_NAME") || return 1
-        SIMULATOR_UDID=${held%% *}
-    fi
+    held=$(shared_simulators held ${SIMULATOR_NAME:+"$SIMULATOR_NAME"}) || return 1
+    read -r SIMULATOR_UDID SIMULATOR_NAME <<< "$held"
 }
 
-# Fills in SIMULATOR_UDID for a person's simulator, which nothing borrowed or looked up.
-find_simulator_udid() {
-    [ -n "$SIMULATOR_UDID" ] || SIMULATOR_UDID=$(shared_simulators udid "$SIMULATOR_NAME")
-}
-
-# Borrows a shared iPhone, waiting while all are in use, boots it, and points the scripts at it.
-# One this checkout did not already hold is put back to the defaults first. Given a device type,
-# it borrows the shared simulator of that type instead.
+# Borrows a shared simulator, waiting while all are in use, boots it, and points the scripts at it:
+# the one PLUSPLUS_SIMULATOR names, or one of the device type given, or an iPhone. One this
+# checkout did not already hold is put back to the defaults first. A person's is only booted.
 #
 #   boot_simulator [device type]
 boot_simulator() {
     if ! is_shared_simulator; then
         held_simulator || return 1
-        xcrun simctl bootstatus "$SIMULATOR_NAME" -b > /dev/null
+        xcrun simctl bootstatus "$SIMULATOR_UDID" -b > /dev/null
         return
     fi
-    local claimed state age
-    claimed=$(shared_simulators claim "$@") || return
+    local claimed state age wanted="${1:-$SIMULATOR_NAME}"
+    claimed=$(shared_simulators claim ${wanted:+"$wanted"}) || return
     read -r SIMULATOR_UDID state age SIMULATOR_NAME <<< "$claimed"
     [ "$state" = Booted ] || boot_shut_down_simulator || return 1
     xcrun simctl bootstatus "$SIMULATOR_UDID" > /dev/null
@@ -106,7 +97,11 @@ for bundle_id, app in plistlib.loads(xml).items():
     for bundle_id in $bundle_ids; do
         xcrun simctl uninstall "$SIMULATOR_UDID" "$bundle_id" || return 1
     done
-    # A Watch has none of these to put back.
+    simulator_defaults
+}
+
+# Puts the booted simulator's settings back. A Watch has none of these.
+simulator_defaults() {
     [[ "$SIMULATOR_NAME" != *Watch* ]] || return 0
     xcrun simctl ui "$SIMULATOR_UDID" appearance light
     xcrun simctl ui "$SIMULATOR_UDID" content_size large
@@ -116,7 +111,6 @@ for bundle_id, app in plistlib.loads(xml).items():
 
 # Reboots the simulator with keyboard minimization off.
 reboot_simulator() {
-    find_simulator_udid || return 1
     xcrun simctl shutdown "$SIMULATOR_UDID"
     boot_shut_down_simulator || return 1
     xcrun simctl bootstatus "$SIMULATOR_UDID" > /dev/null
@@ -152,7 +146,7 @@ keyboard_minimization_off() {
 
 # Whether the booted simulator has keyboard minimization off; an unset key counts as on.
 keyboard_minimization_is_off() {
-    [ "$(xcrun simctl spawn "$SIMULATOR_NAME" defaults read "$KEYBOARD_PREFERENCES" "$KEYBOARD_MINIMIZATION" 2> /dev/null)" = 0 ]
+    [ "$(xcrun simctl spawn "$SIMULATOR_UDID" defaults read "$KEYBOARD_PREFERENCES" "$KEYBOARD_MINIMIZATION" 2> /dev/null)" = 0 ]
 }
 
 # Compact summaries of a result bundle; see scripts/xcresult.py.

@@ -191,10 +191,10 @@ class Shared(unittest.TestCase):
         self.run_from(self.b, "cleaned", ONE)
         self.assertEqual(self.claim(self.a)[2], "new")
 
-    def test_udid_reads_any_simulator_and_fails_for_a_missing_one(self):
+    def test_a_persons_simulator_needs_no_holding_and_a_missing_one_fails(self):
         self.devices([self.old("iPhone 17 Pro")])
-        self.assertEqual(self.run_from(self.a, "udid", "iPhone 17 Pro"), "OLD-iPhone 17 Pro\n")
-        self.assertIn("no simulator is named", self.run_from(self.a, "udid", "iPhone 3G", status=1))
+        self.assertEqual(self.run_from(self.a, "held", "iPhone 17 Pro"), "OLD-iPhone 17 Pro iPhone 17 Pro\n")
+        self.assertIn("no simulator is named", self.run_from(self.a, "held", "iPhone 3G", status=1))
 
     def test_builds_and_claims_at_once_make_one_simulator_of_each_name(self):
         runs = [subprocess.Popen([sys.executable, "-I", str(SCRIPT), str(checkout), command], env=self.env,
@@ -238,7 +238,9 @@ class Shared(unittest.TestCase):
         self.assertEqual(self.claim(self.a, WATCH)[3], name)
         self.assertIn(ONE, self.run_from(self.a, "held"))
         self.assertIn(name, self.run_from(self.a, "held", name))
+        self.assertEqual(self.claim(self.a, name)[3], name)
         self.run_from(self.b, "claim", WATCH, status=75)
+        self.run_from(self.b, "claim", ONE, status=75)  # by name it never gets the free one instead
         self.run_from(self.a, "release")
         self.assertEqual(self.claim(self.b, WATCH)[3], name)
 
@@ -282,10 +284,6 @@ class Shared(unittest.TestCase):
         self.assertIn(f'tidy: give back simulator "{ONE}", unused for 45m', out)
         self.assertEqual(self.log(), [f"shutdown {udid}", f"upgrade {udid} iOS-27.3"])
         self.assertIn(TWO, self.run_from(self.b, "held"))
-        self.assertEqual(self.run_from(self.c, "behind"), f"{TWO}\n")
-        self.run_from(self.b, "release")
-        self.run_from(self.c, "tidy")
-        self.assertEqual(self.run_from(self.c, "behind"), "")
 
 
 if __name__ == "__main__":

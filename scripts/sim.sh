@@ -47,14 +47,14 @@ settle() {
 }
 
 ui() {
-    xcrun simctl ui "$SIMULATOR_NAME" "$@"
+    xcrun simctl ui "$SIMULATOR_UDID" "$@"
 }
 
 # Runs a command inside the simulator. Each invocation prints one spurious "getpwuid_r did not
 # find a match" line on stderr; drop only that, so a real failure (the device is shut down, say)
 # still explains itself.
 device() {
-    xcrun simctl spawn "$SIMULATOR_NAME" "$@" 2> >(grep -v getpwuid_r >&2)
+    xcrun simctl spawn "$SIMULATOR_UDID" "$@" 2> >(grep -v getpwuid_r >&2)
 }
 
 # A shared iPhone boots with keyboard minimization off (see common.sh); `reset`
@@ -73,7 +73,7 @@ screenshot() {
     local path="$SHOTS/$1.png"
     # simctl narrates the capture on stderr; keep it for the failure case only.
     local output
-    if ! output=$(xcrun simctl io "$SIMULATOR_NAME" screenshot --type=png -- "$path" 2>&1); then
+    if ! output=$(xcrun simctl io "$SIMULATOR_UDID" screenshot --type=png -- "$path" 2>&1); then
         echo "$output" >&2
         return 1
     fi
@@ -170,7 +170,7 @@ if isinstance(event, dict) and event.get("agent_type") in ("builder", "verifier"
 ') || return 0
     [ -n "$dir" ] && root=$(git -C "$dir" rev-parse --show-toplevel 2> /dev/null) || return 0
     [ -x "$root/scripts/sim.sh" ] || return 0
-    env -u PLUSPLUS_SIMULATOR "$root/scripts/sim.sh" shutdown || true
+    "$root/scripts/sim.sh" shutdown || true
 }
 
 # These work on the simulator as this checkout left it, so they need the one it holds.
@@ -194,12 +194,11 @@ case "${1:-}" in
             echo 'usage: scripts/sim.sh borrow <device type>; `xcrun simctl list devicetypes` names the types' >&2
             exit 64
         fi
-        PLUSPLUS_SIMULATOR=
+        SIMULATOR_NAME=
         boot_simulator "$2"
         echo "$SIMULATOR_NAME"
         ;;
     udid)
-        find_simulator_udid
         echo "$SIMULATOR_UDID"
         ;;
     list)
@@ -237,13 +236,12 @@ case "${1:-}" in
         ;;
     reset)
         reset_keyboard
-        ui appearance light
-        ui content_size large
+        simulator_defaults
         settle
         ;;
     erase)
         if ! is_shared_simulator; then
-            echo "erase acts only on a shared iPhone, not \"$SIMULATOR_NAME\"" >&2
+            echo "erase acts only on a shared simulator, not \"$SIMULATOR_NAME\"" >&2
             exit 1
         fi
         boot_simulator
@@ -254,8 +252,8 @@ case "${1:-}" in
     relaunch)
         boot_simulator
         bundle_id=$(app_bundle_id)
-        xcrun simctl terminate "$SIMULATOR_NAME" "$bundle_id" 2> /dev/null || true
-        xcrun simctl launch "$SIMULATOR_NAME" "$bundle_id" > /dev/null
+        xcrun simctl terminate "$SIMULATOR_UDID" "$bundle_id" 2> /dev/null || true
+        xcrun simctl launch "$SIMULATOR_UDID" "$bundle_id" > /dev/null
         ;;
     log)
         device log show --last "${2:-5}m" --style compact \

@@ -129,7 +129,7 @@ case "$MODE" in
             # then ends that process and can fail on it ("No such process"). Uninstalling ends
             # the process and its activities; the test run installs the app afresh.
             if bundle_id=$(app_bundle_id 2> /dev/null); then
-                xcrun simctl uninstall "$SIMULATOR_NAME" "$bundle_id"
+                xcrun simctl uninstall "$SIMULATOR_UDID" "$bundle_id"
             fi
         else
             held_simulator
