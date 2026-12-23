@@ -50,6 +50,13 @@ SWIFT_EMIT_LOC_STRINGS = YES
 SWIFT_APPROACHABLE_CONCURRENCY = YES
 SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor
 
+// A warning fails the build, as the package's `strict` makes it do there: the scripts print
+// only a failed build's diagnostics, so a warning that passes is never read. Deprecations stay
+// warnings, so a new SDK deprecating an API doesn't stop every build. Flags, not
+// SWIFT_TREAT_WARNINGS_AS_ERRORS: the compiler applies them in order, the last that names a
+// warning winning, and Xcode puts that setting's flag after SWIFT_WARNINGS_AS_WARNINGS_GROUPS'.
+OTHER_SWIFT_FLAGS = $(inherited) -warnings-as-errors -Wwarning DeprecatedDeclaration
+
 // MARK: - Signing
 //
 // The team ID is not a secret (it is in every shipped bundle's signature), and Xcode Cloud
