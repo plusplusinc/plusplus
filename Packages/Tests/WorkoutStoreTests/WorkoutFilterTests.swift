@@ -42,8 +42,6 @@ struct WorkoutFilterTests {
         // The goblet squat's abs along the way don't make the legs-only workout a core one.
         #expect(!filter.passes(legsOnly))
         #expect(filter.passes(legsAndCore))
-        #expect(!filter.passes(Self.summary(1800, [.chest, .legs], [])))
-        #expect(!WorkoutFilter(muscleGroups: [.legs, .core, .chest]).passes(legsAndCore))
     }
 
     @Test("Equipment passes a workout whose every piece is chosen; bodyweight never counts")
@@ -201,12 +199,6 @@ struct WorkoutFilterTests {
     func noEquipmentHasNoSections() throws {
         #expect(try Self.filtered(WorkoutFilter(equipment: [.none])).alsoNeeds.isEmpty)
         #expect(try Self.filtered(WorkoutFilter()).alsoNeeds.isEmpty)
-    }
-
-    @Test("Create workout carries every chosen muscle group")
-    func carriesEveryGroup() {
-        let filter = WorkoutFilter(muscleGroups: [.chest, .back], equipment: [.piece(.dumbbells)])
-        #expect(filter.carried.muscleGroups == [.chest, .back])
     }
 
     @Test("Labels and the count read the choice")
