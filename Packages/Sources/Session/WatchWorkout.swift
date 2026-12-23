@@ -33,7 +33,7 @@ public final class WatchWorkout {
     private let haptic: @MainActor (WatchHaptic) -> Void
     private let write: @MainActor (Data?) -> Void
     private let now: () -> Date
-    /// What the resends of held actions wait on (`resendInterval`).
+    /// What held actions' resends (`resendInterval`) and Start's wait (`startWait`) run on.
     let timer: any Clock<Duration>
     /// Runs alone, with no phone: the demo.
     private(set) var isAlone = false
@@ -49,8 +49,8 @@ public final class WatchWorkout {
     private var chimed: (session: UUID, clock: Double)?
     /// The workout session last ended, whose late states and repeated ends are dropped.
     private var endedSession: UUID?
-    /// The Start still waiting for the phone's first word, so its wait gives up on its own
-    /// Start only.
+    /// The Start still waiting for the phone's first workout or end, so its wait gives up on
+    /// its own Start only, and not once a later Start, a workout, or an end has come.
     private var awaitedStart: UUID?
     /// What the app last asked the workout session for, until the session reports it
     /// (`sessionChanged(to:)`).
@@ -102,8 +102,7 @@ public final class WatchWorkout {
     }
 
     /// The phone started a workout and brought the app up for it: begins the workout session
-    /// that mirrors to the phone, and waits for the phone's first state. A later Start, or the
-    /// phone's first state or end, ends the wait.
+    /// that mirrors to the phone, and waits for the phone's first state (`awaitedStart`).
     public func start() async {
         ended = nil
         isAlone = false
@@ -320,11 +319,13 @@ extension WatchWorkout {
         case let .state(state):
             // A state sent before the end can arrive after it and bring the workout back.
             guard message.session != endedSession else { return }
-            awaitedStart = nil
             let before = live
             var linked = linked ?? LinkedWorkout()
             linked.take(state, for: message.session)
             self.linked = linked.live == nil ? nil : linked
+            if self.linked != nil { // A state with no plan leaves none, and Start waiting.
+                awaitedStart = nil
+            }
             if let before {
                 // A pause or Continue on the phone reaches the workout session too.
                 followPause(from: before)
@@ -349,14 +350,14 @@ extension WatchWorkout {
     /// the first would end the next Start's session, or bring the finished page back after Done.
     private func take(_ end: LinkEnd, for session: UUID) {
         guard session != endedSession else { return }
-        guard linked?.sessionID == session || linked == nil else {
+        if let held = linked?.sessionID, held != session {
             // Another workout's end: a phone that ended this one out of reach could not say so,
             // and answers this hello with this one's end, or its state.
-            if let held = linked?.sessionID {
-                send(.hello, session: held)
-            }
+            send(.hello, session: held)
             return
         }
+        // With no workout, only a Start still waiting has a workout session to end.
+        guard linked != nil || awaitedStart != nil else { return }
         awaitedStart = nil
         if end.finished {
             ended = end

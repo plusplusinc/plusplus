@@ -62,10 +62,7 @@ extension WatchWorkoutTests {
     func repeatedEnd() async throws {
         let wire = Wire()
         let watch = wire.watch()
-        let (live, _) = WatchFixture.resting.live
-        let id = live.workoutSession.id
-        let state = LinkState(rev: 1, watchSeq: 0, plan: live.workout, session: live.workoutSession)
-        try wire.phoneSends(.state(state), session: id)
+        let id = try wire.phoneSendsState(of: WatchFixture.resting.live.live)
         let end = LinkEnd(finished: true, name: "Push day", sets: 1, elapsed: 60)
         try wire.phoneSends(.ended(end), session: id)
         #expect(await eventually { watch.ended != nil })
@@ -108,15 +105,70 @@ extension WatchWorkoutTests {
     func endForAnotherSession() async throws {
         let wire = Wire()
         let watch = wire.watch()
-        let (live, _) = WatchFixture.resting.live
-        let id = live.workoutSession.id
-        let state = LinkState(rev: 1, watchSeq: 0, plan: live.workout, session: live.workoutSession)
-        try wire.phoneSends(.state(state), session: id)
+        let id = try wire.phoneSendsState(of: WatchFixture.resting.live.live)
         #expect(await eventually { watch.live != nil })
         try wire.phoneSends(.ended(LinkEnd(nil, at: .now)), session: UUID())
         #expect(await eventually { wire.sent(.hello, session: id) == 1 })
         #expect(watch.live != nil)
         #expect(wire.ends.withLock { $0 } == 0)
+    }
+
+    @Test("A late copy of the last workout's end leaves the next workout running")
+    func lateEndLeavesNext() async throws {
+        let wire = Wire()
+        let watch = wire.watch()
+        let workout = WatchFixture.benchWorkout
+        func begin() throws -> UUID {
+            let running = WorkoutSession(workoutID: workout.id, workoutName: "", startedAt: .now)
+            return try wire.phoneSendsState(of: LiveWorkout(
+                workout: workout,
+                workoutSession: running,
+            ))
+        }
+        let last = try begin()
+        let end = LinkMessage.Body.ended(LinkEnd(nil, at: .now))
+        try wire.phoneSends(end, session: last)
+        let next = try begin()
+        try wire.phoneSends(end, session: last)
+        #expect(try await wire.handledAll(session: next))
+        #expect(watch.live?.workoutSession.id == next)
+        #expect(wire.ends.withLock { $0 } == 1)
+    }
+
+    @Test("A Start whose first state comes without its plan still gives up on the phone")
+    func startWaitsForAPlan() async throws {
+        let wire = Wire()
+        let watch = wire.watch()
+        let start = Task { await watch.start() }
+        try #require(await eventually { wire.timer.sleepers == 1 })
+        let (live, _) = WatchFixture.resting.live
+        let state = LinkState(rev: 1, watchSeq: 0, plan: nil, session: live.workoutSession)
+        try wire.phoneSends(.state(state), session: live.workoutSession.id)
+        #expect(try await wire.handledAll(session: live.workoutSession.id))
+        #expect(watch.live == nil)
+        wire.timer.advance(by: .seconds(WatchWorkout.startWait))
+        await start.value
+        #expect(wire.ends.withLock { $0 } == 1)
+    }
+
+    @Test("The phone's workout is kept for a relaunch, and cleared by the phone's end")
+    func keptForRelaunch() async throws {
+        let wire = Wire()
+        let watch = wire.watch()
+        let id = try wire.phoneSendsState(of: WatchFixture.resting.live.live)
+        #expect(await eventually { watch.live != nil })
+        func relaunched() -> WatchWorkout {
+            WatchWorkout(
+                mirror: .unavailable,
+                saved: wire.kept.withLock { $0 },
+                write: { _ in },
+                haptic: { _ in },
+            )
+        }
+        #expect(relaunched().live?.workoutSession.id == id)
+        try wire.phoneSends(.ended(LinkEnd(nil, at: .now)), session: id)
+        #expect(await eventually { watch.linked == nil })
+        #expect(relaunched().live == nil)
     }
 
     @Test("Relaunched with no workout session kept, the Watch does nothing")
@@ -169,8 +221,9 @@ extension WatchWorkoutTests {
         private let phone: AsyncStream<MirrorEvent>.Continuation
         private let sendsFail: Bool
         private let recovers: Bool
-        /// How often the Watch ended its workout session.
+        /// How often the Watch ended its workout session, and what it last kept for a relaunch.
         let ends = Mutex(0)
+        let kept = Mutex<Data?>(nil)
         let timer = StepClock()
 
         init(sendsFail: Bool = false, recovers: Bool = false) {
@@ -196,7 +249,7 @@ extension WatchWorkoutTests {
             let watch = WatchWorkout(
                 mirror: mirror,
                 saved: saved,
-                write: { _ in },
+                write: { [self] data in kept.withLock { $0 = data } },
                 haptic: { _ in },
                 now: { now ?? .now },
                 timer: timer,
@@ -207,6 +260,20 @@ extension WatchWorkoutTests {
 
         func phoneSends(_ body: LinkMessage.Body, session: UUID) throws {
             try phone.yield(.received(LinkMessage(session: session, body: body).encoded()))
+        }
+
+        /// The phone's first state of `live`, with its plan; its workout session's id.
+        @discardableResult
+        func phoneSendsState(of live: LiveWorkout) throws -> UUID {
+            let id = live.workoutSession.id
+            let state = LinkState(
+                rev: 1,
+                watchSeq: 0,
+                plan: live.workout,
+                session: live.workoutSession,
+            )
+            try phoneSends(.state(state), session: id)
+            return id
         }
 
         /// How many times the Watch sent `body` for `session`.
