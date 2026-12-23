@@ -22,27 +22,37 @@ struct CountdownFit<Content: View>: View {
     @State private var start: CGFloat?
 
     var body: some View {
-        let fitted = fitted
-        content(fitted)
-            .figureBox(size: fitted)
+        let fit = fit
+        // Drawn in its font at `size`, held to the room, where its own `minimumScaleFactor`
+        // shrinks it: a font set smaller here reads, to the accessibility audit, as text that
+        // does not follow the text size.
+        content(size)
+            // The bearing the box takes off is drawn in the frame, so the frame holds it too.
+            .frame(
+                maxWidth: fit.map { $0.room + $0.size * CurrentFigure.bearing },
+                alignment: .leading,
+            )
+            .figureBox(size: fit?.size ?? size)
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: {
                 start = $0
             }
     }
 
-    private var fitted: CGFloat {
+    /// The room short of the button and the size the countdown shrinks to in it; nil where it
+    /// fits at `size`.
+    private var fit: (room: CGFloat, size: CGFloat)? {
         guard dynamicTypeSize.isAccessibilitySize, let start, let floatingLeading else {
-            return size
+            return nil
         }
         let room = floatingLeading - Spacing.xs - start
         let natural = Self.width(RestBlock.text(Double(seconds), locale: locale), size: size)
-        guard natural > room, room > 0 else { return size }
-        return max(size * room / natural, size * Self.leastScale)
+        guard natural > room, room > 0 else { return nil }
+        return (room, max(size * room / natural, size * Self.leastScale))
     }
 
-    /// The least a countdown shrinks to; past it, its own `minimumScaleFactor` takes over.
+    /// The least a countdown shrinks to, its own `minimumScaleFactor`.
     static var leastScale: CGFloat {
-        0.4
+        0.5
     }
 
     /// `text`'s width in the countdown's font at `size`, less the side bearing its box takes off.
