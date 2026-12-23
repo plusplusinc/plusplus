@@ -57,20 +57,19 @@ public struct RailHolding: PreferenceKey {
 /// lifted row could take, each at the y in the rail where its gap would open.
 nonisolated enum RailDrag {
     /// Whether a row is in the finger (`RailHolding`): lifted and not yet let go, or its node
-    /// held, its row still among `ids`, with the app in front. Read from the state rather than
-    /// told at each end, so a hold that ends any way at all, a drop, a cancel, its row removed,
-    /// the rail torn down, or the app leaving the front, lets go.
+    /// held, its row still one the rail `has`. Read from the state rather than told at each end,
+    /// so a hold that ends any way at all, a drop, a cancel, the app leaving the front
+    /// (`Rail.letGo(goingBack:)`), its row removed, or the rail torn down, lets go, even on the
+    /// pass before the rail forgets a removed row.
     @MainActor static func isHolding<ID: Hashable>(
         drag: RailDragState<ID>?,
         regrouping: RailRegroupState<ID>?,
-        in ids: Set<ID>,
-        isActive: Bool,
+        has: (ID) -> Bool,
     ) -> Bool {
-        guard isActive else { return false }
-        if let drag, !drag.isReleased, ids.contains(drag.lifted) {
+        if let drag, !drag.isReleased, has(drag.lifted) {
             return true
         }
-        return regrouping.map { ids.contains($0.held) } ?? false
+        return regrouping.map { has($0.held) } ?? false
     }
 
     /// A step of the drag, as the gesture reports it.
