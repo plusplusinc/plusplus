@@ -24,6 +24,7 @@ extension AppSession {
         // frame after it already holds it, and the Health prompt is there with it
         // (`healthPrompt`); History leaves it out until it comes in (`justFinished`).
         log = log.map { WorkoutLog(workoutSessions: $0.workoutSessions + [finished]) }
+        finishesBeforeLog?.append(contentsOf: WorkoutLog(workoutSessions: [finished]).finishes)
         finishes += 1
         justFinished = finished.id
         deleteIfCleared()

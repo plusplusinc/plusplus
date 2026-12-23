@@ -70,23 +70,45 @@ extension AppSession {
     /// Reads the finished workout sessions again, for Log, once the workout session's writes have
     /// landed, so a Log shown just after a finish lists it. A read that fails leaves the last one.
     public func refreshLog() async {
-        guard let store else { return }
-        // A finish while the store is read puts its workout in the log at once (`finish(at:)`),
-        // which the read, begun before its write, would take back out: read again after it.
-        var finishesRead: Int
-        repeat {
-            finishesRead = finishes
+        guard let store, let read = await readAfterFinishes("log", {
+            try await WorkoutLog(workoutSessions: store.finishedWorkoutSessions())
+        }) else { return }
+        log = read
+        finishesBeforeLog = nil
+    }
+
+    /// Reads the finishes alone, each workout and its end, for what is up and its line before
+    /// the whole log is read: launch's first frame waits on these, not on every set ever
+    /// logged. Does nothing once the log is read, which holds them too.
+    public func refreshFinishes() async {
+        guard let store, log == nil, let read = await readAfterFinishes("finishes", {
+            try await store.finishes()
+        }) else { return }
+        if log == nil {
+            finishesBeforeLog = read
+        }
+    }
+
+    /// `read` from the store once the workout session's writes have landed; nil if it fails.
+    /// A finish while the store is read puts its workout in at once (`finish(at:)`), which the
+    /// read, begun before its write, would take back out: read again after it.
+    private func readAfterFinishes<Value>(
+        _ what: String,
+        _ read: () async throws -> Value,
+    ) async -> Value? {
+        while true {
+            let finishesRead = finishes
             await workoutSessionWritesLanded()
             do {
-                let read = try await WorkoutLog(workoutSessions: store.finishedWorkoutSessions())
+                let value = try await read()
                 if finishesRead == finishes {
-                    log = read
+                    return value
                 }
             } catch {
-                Logger.session.error("The log didn't load: \(error)")
-                return
+                Logger.session.error("The \(what, privacy: .public) didn't load: \(error)")
+                return nil
             }
-        } while finishesRead != finishes
+        }
     }
 }
 

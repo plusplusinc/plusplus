@@ -50,6 +50,9 @@ public final class AppSession {
     /// The finished workout sessions as of the last read (`refreshLog()`), with any finished since
     /// (`finish(at:)`); nil until the first read.
     public internal(set) var log: WorkoutLog?
+    /// The finishes alone, as launch reads them before its first frame (`refreshFinishes()`),
+    /// with any finished since, until the whole log is read; nil otherwise.
+    var finishesBeforeLog: [WorkoutFinish]?
     /// Counts the finishes, so a read of the log begun before one reads again (`refreshLog()`).
     @ObservationIgnored var finishes = 0
     /// The workout session in progress on the open workout, from Start until Finish or Discard.
