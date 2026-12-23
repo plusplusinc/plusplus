@@ -71,8 +71,7 @@ extension AppSession {
     /// while its flick coasts (true), or has come to rest (false). Every step still shows, and
     /// reaches the Watch and the Live Activity, at once, but the store gets only the newest step
     /// each `heldSaveInterval`, and at rest the last: a flick saves about 7 times rather than
-    /// 40, the once a tick it saved on `main`, each a store transaction (and, once the store
-    /// syncs, a change for CloudKit to send).
+    /// 40, the once a tick it saved on `main`, each a store transaction.
     ///
     /// The finger lifting, another ruler taking hold, the row's sheet closing, Start, the person's
     /// actions (`.did`),

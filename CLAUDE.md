@@ -1,6 +1,6 @@
 # PlusPlus
 
-A native iOS and watchOS workout tracker. Swift 6, SwiftUI, SwiftData + CloudKit. iOS 27 is the
+A native iOS and watchOS workout tracker. Swift 6, SwiftUI, SwiftData. iOS 27 is the
 minimum and new platform APIs are adopted freely. It gets used mid-set, one-handed. What the
 product believes, what the work aims for (the right product, built right, mostly autonomous),
 and who owns what are in `docs/principles.md`: the maintainer owns the product and its
@@ -32,21 +32,19 @@ the arrows; SwiftLint custom rules catch the imports and idioms it cannot.
 ```
 App ──> DesignSystem   (SwiftUI only, no domain code)
  ├────> Session ──> WorkoutStore   (the open workout and its logged sets, observable; no UI)
- │         └────> Health ──> WorkoutStore   (Apple Health, via HealthKit)
+ │         ├────> Health ──> WorkoutStore   (Apple Health, via HealthKit)
+ │         └────> Backup ──> WorkoutStore   (the backup server's client; none live yet)
  ├────> Health
  └────> WorkoutStore   (domain types, SwiftData, and workout naming; no UI)
 ```
-
-`Session` and `Health` ship inside the `WorkoutStore` product, so the app links them with no
-project change.
 
 **These arrows are the rule, not a description.** New code goes in the lowest layer that can
 hold it, and a new layer gets a target when it has code. Nothing imports `App`.
 
 Plain SwiftUI, no view-model layer: views hold presentation logic, `@Observable` stores hold
 state, stateless services hold side effects, free functions hold the math. The app,
-`DesignSystem`, and `Session` are main-actor by default; `WorkoutStore` and `Health` are
-nonisolated.
+`DesignSystem`, and `Session` are main-actor by default; `WorkoutStore`, `Health`, and `Backup`
+are nonisolated.
 
 ## How we work
 
