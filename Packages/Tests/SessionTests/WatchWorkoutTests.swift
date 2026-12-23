@@ -208,13 +208,18 @@ struct WatchWorkoutTests {
 
     /// A Watch linked to the phone, on `fake`, its workout on its first set.
     static func linkedWatch(_ fake: FakeSession) throws -> WatchWorkout {
+        var now = WatchFixture.start + 10
         let linked = LinkedWorkout(alone: WatchFixture.benchWorkout, startedAt: WatchFixture.start)
         let watch = try WatchWorkout(
             mirror: fake.mirror,
             saved: JSONEncoder().encode(linked),
             write: { _ in },
             haptic: { _ in },
-            now: { WatchFixture.start + 10 },
+            // Later at each read, so a pause has a length, and is kept.
+            now: {
+                now += 0.1
+                return now
+            },
         )
         watch.listen()
         return watch

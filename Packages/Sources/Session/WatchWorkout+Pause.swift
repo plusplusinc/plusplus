@@ -73,7 +73,7 @@ extension WatchWorkout {
             return
         }
         Logger.watch.notice("Session \(state.rawValue): the workout follows")
-        act(state == .paused ? .pause : .resume, followsSession: true)
+        act(state == .paused ? .pause : .resume, followsSession: true, at: now())
     }
 
     /// A request this near a change of the session from outside the app is the same tap, by the
@@ -94,6 +94,6 @@ extension WatchWorkout {
             return
         }
         Logger.watch.notice("Pause or resume asked, paused now: \(session.isPaused)")
-        act(session.isPaused ? .resume : .pause, followsSession: false)
+        act(session.isPaused ? .resume : .pause, followsSession: false, at: now())
     }
 }

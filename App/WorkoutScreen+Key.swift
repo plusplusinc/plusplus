@@ -119,13 +119,18 @@ extension WorkoutScreen {
         }
     }
 
-    /// Pauses or resumes the workout, from the time key at the top or from Continue. Where that
+    /// Pauses or resumes the workout, from the time key at the top or from Continue.
+    func togglePause() {
+        movingKey { session.togglePause() }
+    }
+
+    /// A pause or a resume, `change`, with the key's motion for it. Where it
     /// brings the key in or takes it away (`WorkoutKey.pauseMovesKey`), as in a set's "Start in",
     /// Continue comes up in and goes down out on the swap that brings the set's key in as "Start
     /// in" ends (`SetMotion.restSwap`), the + riding on it; with Reduce Motion, the bar fades
     /// it. Elsewhere the key changes kind, which the bar swaps on its own.
-    func togglePause() {
-        withAnimation(liveKey.pauseMovesKey ? SetMotion.restSwap : nil) { session.togglePause() }
+    func movingKey(_ change: () -> Void) {
+        withAnimation(liveKey.pauseMovesKey ? SetMotion.restSwap : nil, change)
     }
 
     /// The fill of Skip rest: running while the rest runs, held where it stood while paused, in

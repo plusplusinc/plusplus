@@ -30,9 +30,7 @@ extension WorkoutScreen {
         case .discard:
             _ = end(session.discard)
         case .pause, .resume:
-            withAnimation(liveKey.pauseMovesKey ? SetMotion.restSwap : nil) {
-                session.send(.did(action), at: date)
-            }
+            movingKey { session.send(.did(action), at: date) }
         default:
             session.send(.did(action), at: date)
             if phase.isCut(by: action, in: live) {
