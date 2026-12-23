@@ -41,14 +41,30 @@ struct HealthSavingTests {
         #expect(read.healthWorkoutID != nil)
     }
 
-    @Test("A finish of created exercises, paused twice, hands Health their type and each pause")
-    func finishCreatedPaused() async throws {
+    /// Created exercises count as the kind they are set to: strength, with no weight held,
+    /// is functional; stretches are flexibility.
+    @Test(
+        "A finish of created exercises, paused twice, hands Health their kind's type and pauses",
+        arguments: [
+            (ExerciseKind.strength, HealthActivity.functionalStrength),
+            (.mobility, .flexibility),
+        ],
+    )
+    func finishCreatedPaused(kind: ExerciseKind, activity: HealthActivity) async throws {
         let store = fixture.store()
-        // Created exercises have no kind of their own, so they count as strength; with no
-        // weight held, functional.
         let created = [
-            CreatedExercise(name: "Couch stretch", muscleGroups: [.legs], measure: .time),
-            CreatedExercise(name: "Doorway stretch", muscleGroups: [.chest], measure: .time),
+            CreatedExercise(
+                name: "Couch stretch",
+                muscleGroups: [.legs],
+                kind: kind,
+                measure: .time,
+            ),
+            CreatedExercise(
+                name: "Doorway stretch",
+                muscleGroups: [.chest],
+                kind: kind,
+                measure: .time,
+            ),
         ]
         for exercise in created {
             try await store.save(exercise)
@@ -73,13 +89,13 @@ struct HealthSavingTests {
         session.finish(at: HealthFixture.at(90))
         await session.healthJobsLanded()
         let saved = try #require(health.saves.withLock { $0.first?.workout })
-        #expect(saved.activity == .functionalStrength)
+        #expect(saved.activity == activity)
         #expect(saved.pauses == [
             DateInterval(start: HealthFixture.at(40), end: HealthFixture.at(50)),
             DateInterval(start: HealthFixture.at(60), end: HealthFixture.at(90)),
         ])
         let stored = try #require(try await store.finishedWorkoutSessions().first)
-        #expect(stored.healthActivity == .functionalStrength)
+        #expect(stored.healthActivity == activity)
         #expect(stored.pauses == saved.pauses)
     }
 

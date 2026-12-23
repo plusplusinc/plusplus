@@ -1,15 +1,17 @@
 import DesignSystem
 import SwiftUI
 
-/// Customize's Name row (`ExerciseForm`): the label and the name on one line, the name
-/// trailing, while the name fits beside it. A longer name, or any at the accessibility sizes,
-/// goes under the label, leading, and wraps, measured from a hidden copy of the name. One field
-/// either way, so typing across the line keeps the keyboard up. Return ends the editing rather
-/// than starting a line.
+/// Customize's Name row (`ExerciseForm`), and New equipment's (`EquipmentEditor`): the label
+/// and the name on one line, the name trailing, while the name fits beside it. A longer name, or
+/// any at the accessibility sizes, goes under the label, leading, and wraps, measured from a
+/// hidden copy of the name. One field either way, so typing across the line keeps the keyboard
+/// up. Return ends the editing rather than starting a line, then runs `onReturn`.
 struct ExerciseNameRow: View {
     @Binding var name: String
     @Binding var selection: TextSelection?
     var isFocused: FocusState<Bool>.Binding
+    var identifier = "customize.name"
+    var onReturn: () -> Void = { }
 
     /// The label and the name on one line, and the row they have: either can change alone.
     @State private var lineWidth: CGFloat = 0
@@ -53,6 +55,7 @@ struct ExerciseNameRow: View {
             if typed.contains(where: \.isNewline) {
                 name = typed.filter { !$0.isNewline }
                 isFocused.wrappedValue = false
+                onReturn()
             } else {
                 name = typed
             }
@@ -60,10 +63,12 @@ struct ExerciseNameRow: View {
         return TextField("Name", text: oneLine, selection: $selection, axis: .vertical)
             .multilineTextAlignment(wraps ? .leading : .trailing)
             .submitLabel(.done)
+            // The caret in the text's color, as every field's.
+            .tint(.pp(.textPrimary))
             .focused(isFocused)
             // A field that wraps takes no label from its title.
             .accessibilityLabel("Name")
-            .accessibilityIdentifier("customize.name")
+            .accessibilityIdentifier(identifier)
     }
 }
 

@@ -202,7 +202,8 @@ class Paths(unittest.TestCase):
 
 
 class OpenPRs(unittest.TestCase):
-    """A card waits for an open PR changing a file it names, unless that is a retro PR's Markdown."""
+    """A card waits for an open PR changing a file it names, unless that is a retro PR's Markdown
+    or the PR has had no activity for two days."""
 
     REPO = "CLAUDE.md\n.claude/rules/testing.md\nscripts/nightly-tooling.py\nPackages/Sources/App/Row.swift\ndocs/pr-check.md\n"
     BODY = "## Problem\nx\n\nNightly: faster CI; its time\n\n## Success\nRun it.\n\n## Plan\n- Edit `{}`.\n"
@@ -210,14 +211,24 @@ class OpenPRs(unittest.TestCase):
     def choose(self, prs, names):
         cards = [(f"PVTI_{i}", "Definitely", "-", f"card {i}", self.BODY.format(name)) for i, name in enumerate(names)]
         stub(self, board_rows=lambda: [], board_cards=lambda rows: cards, xcode_cloud_runs=lambda: [],
-             gh_json=lambda *a: prs if a[-1] == "number,files,title" else self.fail(a), classify=lambda files: "docs",
+             gh_json=lambda *a: prs if a[-1] == "number,files,title,updatedAt" else self.fail(a), classify=lambda files: "docs",
              sh=lambda *a, **k: self.REPO)
-        card, _, held = nightly.choose(night_folder(self), NIGHT, set())
+        card, _, held, self.stale = nightly.choose(night_folder(self), NIGHT, set())
         return card, held
 
     @staticmethod
-    def pr(n, title, *files):
-        return {"number": n, "title": title, "files": [{"path": f} for f in files]}
+    def pr(n, title, *files, idle=timedelta(hours=1)):
+        updated = (NIGHT - idle).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return {"number": n, "title": title, "files": [{"path": f} for f in files], "updatedAt": updated}
+
+    def test_a_pr_idle_for_two_days_holds_no_card_back_and_is_named_to_finish_or_close(self):
+        file = "scripts/nightly-tooling.py"
+        card, held = self.choose([self.pr(161, "Parked", file, idle=timedelta(hours=48))], [file])
+        self.assertEqual((card[1], held), ("card 0", []))
+        self.assertEqual(self.stale, ["#161 Parked, no activity since Oct 26"])
+        card, held = self.choose([self.pr(161, "Parked", file, idle=timedelta(hours=47))], [file])
+        self.assertIsNone(card)
+        self.assertEqual((len(held), self.stale), (1, []))
 
     def test_a_retro_prs_markdown_holds_no_card_back(self):
         retro = self.pr(161, "Retro of #150: x", ".claude/rules/testing.md", "docs/pr-check.md")
@@ -685,23 +696,40 @@ echo "$tag"
         self.assertIn("could not read swiftformat's latest release", result.stderr)
 
 
+class ParkedCards(unittest.TestCase):
+    def test_onward_looks_for_the_words_a_parked_card_carries(self):
+        skill = (Path(__file__).resolve().parent.parent / ".claude/skills/onward/SKILL.md").read_text()
+        words = re.search(r'board\.sh find "([^"]+)"', skill)[1]
+        self.assertIn(words, nightly.PARKED_NEXT)
+
+
 class Verifier(unittest.TestCase):
     def test_the_newest_record_decides(self):
-        comments = ["Verifier record, abc1234\n- criterion, new: it failed",
+        comments = ["Verifier record, abc1234\n- failed, new: it broke",
                     "a reply", "Verifier record, def5678\n- test, new: x, unit, 0.1 s\n- design, known: y"]
         self.assertEqual(nightly.verifier_record(comments), ("def5678", [], []))
 
     def test_a_failed_criterion_or_a_crash_fails(self):
-        _, failures, unread = nightly.verifier_record(["Verifier record, abc1234\n- criterion, new: a\n- crash, new: b\n- No findings"])
+        _, failures, unread = nightly.verifier_record(["Verifier record, abc1234\n- failed, new: a\n- crash, new: b\n- No findings"])
         self.assertEqual((len(failures), unread), (2, []))
+
+    def test_a_criterion_that_passed_is_read_and_not_a_failure(self):
+        record = "Verifier record, abc1234\n- passed, known: the test read 44.3 s, under the 45 s asked for"
+        self.assertEqual(nightly.verifier_record([record]), ("abc1234", [], []))
+        failed = "- failed, known: the test read 49.3 s, over the 45 s asked for"
+        self.assertEqual(nightly.verifier_record([f"{record}\n{failed}"]), ("abc1234", [failed], []))
+
+    def test_a_criterion_line_that_says_neither_passed_nor_failed_is_unread(self):
+        line = "- criterion, known: the test read 44.3 s, under the 45 s asked for"
+        self.assertEqual(nightly.verifier_record([f"Verifier record, abc1234\n{line}"]), ("abc1234", [], [line]))
 
     def test_an_other_line_is_read_and_not_a_failure(self):
         _, failures, unread = nightly.verifier_record(["Verifier record, abc1234\n- other, known: a tier over budget on main"])
         self.assertEqual((failures, unread), ([], []))
 
     def test_a_line_off_the_format_is_unread_never_a_pass(self):
-        for line in ["- Criterion, new: it failed", "  - criterion, new: it failed", "- criterion new: it failed",
-                     "* criterion, new: it failed", "- criterion, New: it failed", "it failed"]:
+        for line in ["- Failed, new: it broke", "  - failed, new: it broke", "- failed new: it broke",
+                     "* failed, new: it broke", "- failed, New: it broke", "it failed"]:
             self.assertEqual(nightly.verifier_record([f"Verifier record, abc1234\n{line}"])[2], [line], line)
         self.assertEqual(nightly.verifier_record(["Verifier record, abc1234\n\n"])[2], ["(no lines)"])
 
@@ -1208,12 +1236,16 @@ class Decide(unittest.TestCase):
         self.assertIn("Waiting: #7 Card: it touches .swiftlint.yml", "\n".join(nightly.night_digest(self.night.dir)))
 
     def test_a_failed_card_goes_to_draft_with_auto_merge_off_and_its_state_says_why(self):
-        pr = self.pr(lambda: self.write("scripts/a.py", "y\n"), record="- criterion, new: it broke")
+        pr = self.pr(lambda: self.write("scripts/a.py", "y\n"), record="- failed, new: it broke")
         self.assertEqual(self.settle(pr), "parked")
         self.assertIn("gh pr merge 7 --disable-auto", self.calls)
         self.assertIn("gh pr ready 7 --undo", self.calls)
         self.assertTrue(any(c.endswith("board.sh state PVTI_1") for c in self.calls))
         self.assertIn("it broke", self.why())
+
+    def test_a_record_of_a_criterion_that_passed_merges(self):
+        pr = self.pr(lambda: self.write("scripts/a.py", "y\n"), record="- passed, known: 44.3 s, under the 45 s asked for")
+        self.assertEqual(self.settle(pr), "merged")
 
     def test_no_merge_without_a_verifier_record(self):
         pr = self.pr(lambda: self.write("scripts/a.py", "y\n"), record=None)
@@ -1236,7 +1268,7 @@ class Decide(unittest.TestCase):
         self.assertEqual(self.settle(pr), "merged")
 
     def test_a_record_off_the_format_parks(self):
-        pr = self.pr(lambda: self.write("scripts/a.py", "y\n"), record="- Criterion, new: it broke")
+        pr = self.pr(lambda: self.write("scripts/a.py", "y\n"), record="- Failed, new: it broke")
         self.assertEqual(self.settle(pr), "parked")
         self.assertFalse([c for c in self.calls if "--auto" in c])
         self.assertIn("can't read", self.why())
@@ -1406,7 +1438,7 @@ class Next(unittest.TestCase):
             next((a for a in args if a in ("ls-tree", "symbolic-ref")), ""), "")
 
     def gh(self, *args):
-        return self.prs if args[-1] == "number,files,title" else []
+        return self.prs if args[-1] == "number,files,title,updatedAt" else []
 
     def board(self, *args, stdin=None):
         self.calls.append(" ".join(("board.sh",) + args))
@@ -1541,10 +1573,12 @@ class Next(unittest.TestCase):
         self.assertIn("Not checked: which lint tools have a newer release (could not read swiftformat's", digest)
 
     def test_the_held_cards_open_the_digest(self):
-        self.prs = [{"number": 164, "title": "Keep the +1 out", "files": [{"path": "scripts/a.py"}]}]
+        self.prs = [OpenPRs.pr(164, "Keep the +1 out", "scripts/a.py"),
+                    OpenPRs.pr(150, "Parked", "scripts/a.py", idle=timedelta(days=5))]
         self.assertEqual(self.next()[0], 1)
         digest = nightly.night_digest(self.night.dir)
-        self.assertEqual(digest[1], 'Waits on an open PR: "card 0": merge or close #164 so a night can take it')
+        self.assertEqual(digest[1], "Finish or close: #150 Parked, no activity since Oct 23")
+        self.assertEqual(digest[2], 'Waits on an open PR: "card 0": merge or close #164 so a night can take it')
         self.assertEqual(len([line for line in digest if line.startswith("Waits on")]), 5)
         # A later `next`, once the PR has merged, leaves no card waiting on it.
         self.prs = []
@@ -2037,6 +2071,52 @@ class PrePush(unittest.TestCase):
         result = self.push_from_python("App/X.swift")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("pre-push hook failed", result.stderr)
+
+
+class PushReminder(unittest.TestCase):
+    """.claude/hooks/pre-push, the day's hook: it reminds an agent to watch and never refuses."""
+
+    def setUp(self):
+        self.root = Path(os.path.realpath(tempfile.mkdtemp()))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        subprocess.run(["git", "init", "-q", "--bare", str(self.root / "origin.git")], check=True)
+        subprocess.run(["git", "init", "-q", "-b", "topic", str(self.root / "w")], check=True)
+        self.git("remote", "add", "origin", str(self.root / "origin.git"))
+        self.git("config", "core.hooksPath", str(SCRIPTS.parent / ".claude/hooks"))
+        self.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "base")
+
+    def git(self, *args, **env):
+        day = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "CLAUDE_CODE_REMOTE")}
+        return subprocess.run(["git", *args], cwd=self.root / "w", env={**day, **env}, check=True,
+                              capture_output=True, text=True)
+
+    def test_an_agents_branch_push_goes_and_names_the_watch_for_that_commit(self):
+        sha = self.git("rev-parse", "HEAD").stdout.strip()
+        said = self.git("push", "origin", "HEAD:refs/heads/fix", CLAUDECODE="1").stderr
+        self.assertIn(f"gh run list --commit {sha} ", said)
+        self.assertIn("gh pr checks fix --watch", said)
+        self.assertIn(sha, self.git("ls-remote", "origin", "refs/heads/fix").stdout)
+
+    def test_a_push_with_no_checks_to_watch_or_no_agent_says_nothing(self):
+        agent = {"CLAUDECODE": "1"}
+        for args, env in [(["topic"], {}), (["HEAD:refs/heads/x"], {**agent, "CLAUDE_CODE_REMOTE": "true"}),
+                          (["HEAD:refs/heads/pr-media"], agent), (["HEAD:refs/tags/v0"], agent),
+                          ([":topic"], agent)]:
+            with self.subTest(args):
+                self.assertNotIn("gh pr checks", self.git("push", "origin", *args, **env).stderr)
+
+    def test_tidy_turns_it_on_and_leaves_a_hooks_folder_someone_set(self):
+        root, run, tidy = scratch_clone(self)
+        main = root / "main"
+        set_to = lambda: subprocess.run(["git", "config", "core.hooksPath"], cwd=main, capture_output=True,
+                                        text=True).stdout.strip()
+        tidy("--dry-run")
+        self.assertEqual(set_to(), "")
+        tidy()
+        self.assertEqual(set_to(), str(main / ".claude/hooks"))
+        run("git", "config", "core.hooksPath", "/mine")
+        tidy()
+        self.assertEqual(set_to(), "/mine")
 
 
 class Malformed(unittest.TestCase):

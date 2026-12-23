@@ -71,7 +71,7 @@ struct AppSessionExerciseTests {
         await session.customize(renamed.id, to: renamed.settings, weightUnit: .pounds)
         #expect(session.exercises.created(id: created.id) == renamed)
         #expect(session.current.exercises.map(\.exercise.name) == ["Hammer curl", "Push-up"])
-        let saved = try #require(session.recent.first { $0.id == other.id })
+        let saved = try #require(session.listed.first { $0.id == other.id })
         #expect(saved.exercises.map(\.exercise.name) == ["Hammer curl"])
     }
 
@@ -92,14 +92,14 @@ struct AppSessionExerciseTests {
         await session.customize(bench.id, to: settings, weightUnit: .pounds)
         #expect(session.exercises.customization(id: bench.id)?.changed == [.name])
         #expect(session.current.exercises.map(\.exercise.name) == ["Bench press"])
-        let saved = try #require(session.recent.first { $0.id == other.id })
+        let saved = try #require(session.listed.first { $0.id == other.id })
         #expect(saved.exercises.map(\.exercise.name) == ["Bench press"])
         #expect(try await relaunch().exercises().exercise(id: bench.id)?.name == "Bench press")
 
         await session.clearCustomizations(bench.id, weightUnit: .pounds)
         #expect(session.exercises == .builtIn)
         #expect(session.current.exercises.map(\.exercise) == [bench])
-        let cleared = try #require(session.recent.first { $0.id == other.id })
+        let cleared = try #require(session.listed.first { $0.id == other.id })
         #expect(cleared.exercises.map(\.exercise) == [bench])
         #expect(try await relaunch().exercises() == .builtIn)
     }
@@ -112,7 +112,7 @@ struct AppSessionExerciseTests {
         #expect(session.exercises == .builtIn)
         #expect(session.current.exercises.map(\.exercise.name) == ["Push-up"])
         #expect(session.workouts(using: created.id).isEmpty)
-        let saved = try #require(session.recent.first { $0.id == other.id })
+        let saved = try #require(session.listed.first { $0.id == other.id })
         #expect(saved.exercises.isEmpty)
     }
 

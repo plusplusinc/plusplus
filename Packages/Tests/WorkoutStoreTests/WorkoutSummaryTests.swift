@@ -139,10 +139,9 @@ struct WorkoutSummaryTests {
             .builtIn("Hamstring stretch"),
         ]).summary)
         #expect(summary.kind == .strength)
-        #expect(Set(summary.equipment).isSuperset(of: [.dumbbells, .kettlebell]))
-        #expect(summary.equipment == Equipment.allCases.filter(summary.equipment.contains))
+        #expect(summary.equipment.isSuperset(of: [.dumbbells, .kettlebell]))
         let stretch = try #require(Workout(exercises: [.builtIn("Pigeon stretch")]).summary)
-        #expect(stretch.kind.workoutWord == "Stretching")
+        #expect(stretch.kind.name == "Mobility")
         #expect(stretch.equipment.isEmpty)
         #expect(Workout().summary == nil)
     }
@@ -190,7 +189,7 @@ struct WorkoutSummaryTests {
             seconds: seconds,
             muscles: groups.map { .init(group: $0, share: 1 / Double(groups.count)) },
             kind: .strength,
-            equipment: equipment,
+            equipment: Set(equipment),
         )
     }
 }

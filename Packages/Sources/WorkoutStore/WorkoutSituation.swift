@@ -52,4 +52,16 @@ extension LiveWorkout {
         }
         return isCountDue ? .comingUp(set) : .doing(set, nil)
     }
+
+    /// The situation a screen comes to rest on the set in at `now`: as `situation(at:)`, but a
+    /// rest still running over a count already begun, as through Skip rest's hold, gives way
+    /// to the count, since the screen is past drawing the rest once it lands.
+    public func landing(at now: Date) -> WorkoutSituation {
+        let situation = situation(at: now)
+        guard case .resting = situation, let set = currentSet, let count = setCount else {
+            return situation
+        }
+        return count.startClock > workoutSession.clock(at: now)
+            ? .countingIn(count) : .doing(set, timedSet)
+    }
 }

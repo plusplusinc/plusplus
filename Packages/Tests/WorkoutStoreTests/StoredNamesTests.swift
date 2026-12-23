@@ -34,6 +34,9 @@ struct StoredNamesTests {
         20: StoreSchemaV20.self,
         21: StoreSchemaV21.self,
         22: StoreSchemaV22.self,
+        23: StoreSchemaV23.self,
+        24: StoreSchemaV24.self,
+        25: StoreSchemaV25.self,
     ]
 
     /// Every stored entity's properties and the version each first shipped in, written down from
@@ -46,16 +49,24 @@ struct StoredNamesTests {
             "equipment": 10,
             "exerciseID": 10,
             "isPerSide": 10,
+            "kind": 23,
             "measure": 10,
             "muscleGroups": 10,
             "name": 10,
             "note": 22,
+        ],
+        "StoredEquipment": [
+            "createdAt": 24,
+            "id": 24,
+            "name": 24,
+            "property": 25,
         ],
         "StoredExercise": [
             "createdAt": 8,
             "equipment": 8,
             "id": 8,
             "isPerSide": 8,
+            "kind": 23,
             "measure": 8,
             "muscleGroup": 8,
             "muscleGroups": 15,

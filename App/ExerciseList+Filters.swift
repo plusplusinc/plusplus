@@ -19,6 +19,8 @@ import WorkoutStore
 /// read alone they would lose which filter it is.
 struct FilterBar: View {
     @Binding var filter: ExerciseFilter
+    /// Names the Equipment button's choices.
+    let equipment: EquipmentList
     let onOpen: (FilterSheet) -> Void
     /// What the typed words offer (`FilterOffer`), on a line right under the buttons.
     let offers: [FilterOffer]
@@ -37,7 +39,7 @@ struct FilterBar: View {
                 .buttonStyle(.plain)
                 kindMenu
                 Button { onOpen(.equipment) } label: {
-                    label("Equipment", choice: filter.equipmentLabel)
+                    label("Equipment", choice: filter.equipmentLabel(equipment))
                 }
                 .buttonStyle(.plain)
             }
@@ -68,7 +70,7 @@ struct FilterBar: View {
     /// checked; picking it again clears it. It leaves Add exercise at the height it has.
     private var kindMenu: some View {
         Menu {
-            ForEach(ExerciseKind.allCases, id: \.self) { kind in
+            ForEach(ExerciseKind.alphabetical, id: \.self) { kind in
                 Toggle(kind.name, isOn: Binding {
                     filter.kind == kind
                 } set: { _ in

@@ -39,6 +39,14 @@ public struct WorkoutNamer: Sendable {
             : workout.name
     }
 
+    /// What a workout with no name to show is called.
+    public static let unnamed = String(localized: "New workout")
+
+    /// A workout's name where workouts are listed: the name it shows, else New workout.
+    public func listedName(of workout: Workout) -> String {
+        shownName(of: workout) ?? Self.unnamed
+    }
+
     private static func unique(_ exercises: [Exercise]) -> [Exercise] {
         var seen = Set<Exercise.ID>()
         return exercises.filter { seen.insert($0.id).inserted }

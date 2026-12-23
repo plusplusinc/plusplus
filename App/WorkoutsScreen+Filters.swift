@@ -9,6 +9,8 @@ import WorkoutStore
 /// Equipment of chips, Length of presets and wheels.
 struct WorkoutsFilterBar: View {
     @Binding var filter: WorkoutFilter
+    /// Names the Equipment button's choices.
+    let equipment: EquipmentList
     let onOpen: (WorkoutsSheet) -> Void
 
     var body: some View {
@@ -16,7 +18,7 @@ struct WorkoutsFilterBar: View {
             filter = WorkoutFilter()
         } buttons: {
             button("Muscle", choice: filter.muscleLabel, opens: .muscle)
-            button("Equipment", choice: filter.equipmentLabel, opens: .equipment)
+            button("Equipment", choice: filter.equipmentLabel(equipment), opens: .equipment)
             button(
                 "Length",
                 choice: filter.lengthLabel,
@@ -53,6 +55,8 @@ struct WorkoutsFilterBar: View {
 struct WorkoutsFilterSheet: View {
     let sheet: WorkoutsSheet
     @Binding var filter: WorkoutFilter
+    /// Equipment's chips: No equipment, then every piece in display order.
+    let equipment: EquipmentList
     let onDone: () -> Void
 
     var body: some View {
@@ -60,7 +64,7 @@ struct WorkoutsFilterSheet: View {
         case .muscle:
             ChipSheet(
                 title: "Muscle",
-                items: MuscleGroup.allCases,
+                items: MuscleGroup.alphabetical,
                 chosen: $filter.muscleGroups,
                 name: \.name,
                 onDone: onDone,
@@ -68,9 +72,9 @@ struct WorkoutsFilterSheet: View {
         case .equipment:
             ChipSheet(
                 title: "Equipment",
-                items: EquipmentChoice.allCases,
+                items: equipment.choices,
                 chosen: $filter.equipment,
-                name: \.name,
+                name: equipment.name(of:),
                 onDone: onDone,
             )
         case .length:
@@ -107,13 +111,14 @@ enum WorkoutsSheet: Identifiable {
 }
 
 extension WorkoutRow.Shape {
-    /// A workout's row shape from its summary, its bar `fill` of the column.
-    init(_ summary: WorkoutSummary, fill: Double) {
+    /// A workout's row shape from its summary, its bar `fill` of the column, its equipment named
+    /// and ordered by `list`.
+    init(_ summary: WorkoutSummary, fill: Double, equipment list: EquipmentList) {
         let (named, rest) = summary.segments(limit: 3)
         self.init(
             length: "\(summary.minutes) min",
-            kind: summary.kind.workoutWord,
-            equipment: summary.equipment.map(\.name),
+            kind: summary.kind.name,
+            equipment: list.names(of: summary.equipment),
             segments: named.map { ($0.group.name, $0.share) },
             more: rest.map(\.share),
             fill: fill,
@@ -123,9 +128,10 @@ extension WorkoutRow.Shape {
 
 extension WorkoutSummary {
     /// What VoiceOver reads after a row's name: "35 min, Strength, Legs, Core, Dumbbells".
-    var spoken: String {
-        let kit = equipment.isEmpty ? ["No equipment"] : equipment.map(\.name)
-        return (["\(minutes) min", kind.workoutWord] + muscles.map(\.group.name) + kit)
+    func spoken(_ list: EquipmentList) -> String {
+        let names = list.names(of: equipment)
+        let kit = names.isEmpty ? ["No equipment"] : names
+        return (["\(minutes) min", kind.name] + muscles.map(\.group.name) + kit)
             .joined(separator: ", ")
     }
 }

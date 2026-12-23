@@ -26,12 +26,7 @@ extension WorkoutScreen {
     func roundSteps(of id: WorkoutExercise.ID) -> RoundSteps? {
         guard workout.isInSuperset(id) else { return nil }
         return RoundSteps(
-            value: {
-                (
-                    workout.restAfterRoundText(of: id, locale: locale),
-                    workout.spokenRestAfterRound(of: id, locale: locale),
-                )
-            },
+            spoken: { workout.spokenRestAfterRound(of: id, locale: locale) },
             seconds: { Double(workout.restAfterRound(of: id) ?? 0) },
             canStep: { workout.canStepRestAfterRound(of: id, by: $0) },
             step: { workout.stepRestAfterRound(of: id, by: $0) },
@@ -81,6 +76,8 @@ extension WorkoutScreen {
         if let item = row(id) {
             ExerciseSheet(
                 item: item,
+                equipment: session.exercises.equipment
+                    .names(of: item.wrappedValue.exercise.equipment),
                 partners: workout.partnerNames(of: id),
                 parts: workout.sheetParts(of: id),
                 rounds: roundSteps(of: id),
@@ -144,9 +141,7 @@ extension WorkoutScreen {
                 if session.addExercise?.id == opening.id {
                     session.closeAddExercise()
                 }
-                add(exercise) {
-                    createdWait = CreatedWait(row: $0, wasIdle: wasIdle, needsName: needsName)
-                }
+                add(exercise, created: .init(wasIdle: wasIdle, needsName: needsName))
             },
             deleteMessage: { id in
                 DeleteQuestion.message(
@@ -166,6 +161,8 @@ extension WorkoutScreen {
             },
         )
         .id(opening.id)
+        // Search in a pushed Customize's Equipment list, as Add exercise's own search.
+        .environment(\.expandSheet) { pickerDetent = .large }
         // A fixed set: one worked out from `pickerDetent` was read from the opening before.
         .presentationDetents([.medium, .large], selection: $pickerDetent)
         .sheetGround(filled: false)
@@ -198,14 +195,16 @@ extension WorkoutScreen {
     /// place: asked for while the row went in, it stopped at the end the list had before. Once
     /// Start is pressed, it enters where it is, with no scroll: the end is then Start's room
     /// under the list, out of sight, and a scroll to it took the list off the screen just as
-    /// Start went to land on the first exercise. `landed` runs once the row has landed.
-    func add(_ exercise: Exercise, landed: @escaping (WorkoutExercise.ID) -> Void = { _ in }) {
+    /// Start went to land on the first exercise. Each beat moves the session's `AddArrival` on
+    /// a step; after a Create (`created`), the landed row is held for its sheet (`showCreated()`).
+    func add(_ exercise: Exercise, created: AddArrival.Created? = nil) {
         let added = ContinuousClock.now
         let row = WorkoutExercise(exercise: exercise, weightUnit: WeightUnit(region: locale))
+        let arrival = session.beginAdd(of: row.id, created: created)
         arriving = row.id
         entering = row.id
         // Under Start's room or a move's, the row enters where it is (`keepEndInView`).
-        endFollow = isMakingRoom ? nil : .waiting
+        endFollow = session.entersWhereItIs(arrival, isMakingRoom: isMakingRoom) ? nil : .waiting
         // The row goes in with no space yet, so nothing moves; its fade, of a row that draws
         // nothing yet, starts the wait for the list's end a moment into the sheet's slide.
         withAnimation(.linear(duration: RailArrival.appendFade)) {
@@ -215,39 +214,36 @@ extension WorkoutScreen {
         // Beats on deadlines, not this animation's completion, which once never came, and the
         // row stayed arriving for good (`RailArrival`).
         Task {
+            // A later add can take over: this row enters with its row (`beginAdd(of:created:)`).
             await RailArrival.play(pausing: Self.addPause) {
-                arriving == row.id
+                session.isArriving(arrival)
             } reachEnd: {
-                await reachEnd(added: added)
+                await reachEnd(added: added, arrival: arrival)
+                session.arrive(arrival, at: .resting)
             } enter: {
+                session.arrive(arrival, at: .entering)
                 letArrivingEnter()
             } entered: {
                 hasEntered(row)
-                landed(row.id)
+                session.endArrival(arrival)
+                if created != nil {
+                    createdWait = arrival
+                }
             }
         }
     }
 
     /// After Create, `createdHold` after its row has landed, the row's own sheet comes up, as a
     /// tap on the row brings it, already on Customize: the row is seen landing, then its sheet
-    /// rises. Not if a sheet is up by then, a later add's row is still going in, or the row has
-    /// gone, or Start was pressed since the Create (`wasIdle` and no longer idle): the sheet
-    /// rose over the first exercise growing, and the press says the workout comes first. A
-    /// Create during a workout still opens it, as a tap on the row there does. The drawer and
-    /// the sheet keep each other out as a tap's sheet does (`AppSession.openRowSheet(_:)`).
-    /// The wait is the screen's own task (`createdWait`), so it ends with the screen, and the
-    /// session drops it if the app has left this screen or workout by then.
+    /// rises. Whatever is under way as the hold ends keeps it down, as the arrival's table says
+    /// (`AppSession.openCreatedSheet(_:after:isIdle:)`); Start pressed since an idle Create
+    /// among them: the sheet rose over the first exercise growing, and the press says the
+    /// workout comes first. A Create during a workout still opens it, as a tap on the row there
+    /// does. The wait is the screen's own task (`createdWait`), so it ends with the screen.
     func showCreated() async {
-        guard let wait = createdWait else { return }
-        let id = wait.row
-        await session.openRowSheet(
-            RowSheet(id: id, opensCustomizing: true, namesIt: wait.needsName),
-            after: Self.createdHold,
-        ) {
-            editing == nil && session.addExercise == nil && entering == nil && row(id) != nil
-                && (!wait.wasIdle || phase == .idle)
-        }
-        if !Task.isCancelled, createdWait == wait {
+        guard let arrival = createdWait else { return }
+        await session.openCreatedSheet(arrival, after: Self.createdHold) { phase == .idle }
+        if !Task.isCancelled, createdWait?.id == arrival.id {
             createdWait = nil
         }
     }
@@ -258,13 +254,14 @@ extension WorkoutScreen {
     /// scroll's
     /// completion or its phase: the phase reported idle only about 0.3 s after the list had
     /// stopped, and the row waited on a still list.
-    private func reachEnd(added: ContinuousClock.Instant) async {
-        guard !isMakingRoom else { return }
+    private func reachEnd(added: ContinuousClock.Instant, arrival: AddArrival) async {
+        guard !session.entersWhereItIs(arrival, isMakingRoom: isMakingRoom) else { return }
         endFollow = .ready
         guard !isEndInView else { return }
         try? await Task.sleep(until: added + Self.pickerGone, tolerance: .zero, clock: .continuous)
+        session.arrive(arrival, at: .reachingEnd)
         // Start pressed meanwhile: the row enters where it is.
-        guard !isMakingRoom else { return }
+        guard !session.entersWhereItIs(arrival, isMakingRoom: isMakingRoom) else { return }
         withAnimation(.scroll) {
             scrollPosition.scrollTo(edge: .bottom)
         }
@@ -359,15 +356,6 @@ extension WorkoutScreen {
             entering = nil
         }
     }
-}
-
-/// A created row that has landed, its sheet waiting out `createdHold`, and whether the workout
-/// was idle at the Create, so a Start pressed since keeps the sheet down.
-struct CreatedWait: Equatable {
-    let row: WorkoutExercise.ID
-    let wasIdle: Bool
-    /// Made with nothing typed, so Customize opens with its name to type over.
-    var needsName = false
 }
 
 /// Opens Add exercise on a new workout made from the Workouts list's filters, once its push has

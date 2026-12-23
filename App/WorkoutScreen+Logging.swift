@@ -284,7 +284,7 @@ extension WorkoutScreen {
                     landings += 1
                 }
             }
-            phase.settle(on: arrivingCount())
+            phase.settle(in: arrive())
             letRoomGo()
             if next != nil, target == nil {
                 scrollToCurrent()
@@ -316,7 +316,7 @@ extension WorkoutScreen {
                 phase.roll()
             }
             try await beat(until: start + .seconds(SetMotion.move(way)))
-            phase.settle(on: arrivingCount())
+            phase.settle(in: arrive())
             letRoomGo()
             if target == nil {
                 withAnimation(SetMotion.rolling, scrollToCurrent)
@@ -342,7 +342,7 @@ extension WorkoutScreen {
             let start = ContinuousClock.now
             try await beat(until: start + .seconds(SetMotion.closeStart + SetMotion.close))
             closingRoomTop = nil
-            phase.settle(on: arrivingCount())
+            phase.settle(in: arrive())
             letRoomGo()
             settleWayBack()
         }

@@ -3,9 +3,9 @@ import XCTest
 /// A workout across real taps and relaunches: Start growing the first exercise into the
 /// current one with the next in view, tapping the key to log its sets until the next exercise
 /// is current, the key going back to it once scrolled away, pause and Continue's resume,
-/// edits staying on, the time, the next set, and a note held through a relaunch while paused, the
-/// drawer
-/// locked, Finish offered, and Discard. Elapsed time, the time counted while the app was closed,
+/// edits staying on, the time, the next set, and a note held through a relaunch while paused, a
+/// measure switched at rest opening on "Start in", the drawer locked, Finish offered, and
+/// Discard. Elapsed time, the time counted while the app was closed,
 /// every saved field's round trip, the order of sets, the launch rule after Discard and Finish,
 /// and the schema upgrade are unit-tested in the package, and `TitleWrappingUITests` relaunches a
 /// running workout; this holds what only
@@ -33,7 +33,8 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
         pauseAndResume(in: app)
         aSetChangesAlone(in: app)
         let renamed = try editsStayOn(in: app, title: title)
-        aNoteSavesWithNoReturn(in: app)
+        aNoteKeepsItsLines(in: app)
+        anEditAtRestReachesThePhase(in: app)
         XCTContext.runActivity(named: "The drawer is locked") { _ in
             XCTAssertFalse(app.buttons["Menu"].exists, "++ shows in a workout")
             app.edgeSwipe()
@@ -268,14 +269,20 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
                     "Balance board hold", "Barbell back squat", "Calf raise", "Step-up",
                     "Inverted row", "Chin-up", "Biceps curl", "Push-up",
                 ])
-                // The note came back, and a tap on it opens the sheet writing it.
+                // The note came back, and a tap on it opens its sheet, writing it.
                 app.buttons["Note, Seat on 4"].tap()
                 let note = app.textViews["Note"]
                 XCTAssertTrue(app.keyboards.element.appears(), "A tap on the note wrote nothing")
                 XCTAssertTrue(note.value(forKey: "hasKeyboardFocus") as? Bool == true)
                 XCTAssertEqual(note.value as? String, "Seat on 4")
+                // Unchanged, the × closes it without asking.
+                app.buttons["noteSheet.discard"].tap()
+                XCTAssertTrue(note.disappears(), "The × left the note's sheet up")
                 app.buttons["Close"].tap()
-                XCTAssertTrue(note.disappears(), "Close left the exercise's sheet up")
+                XCTAssertTrue(
+                    app.buttons["Reps"].disappears(),
+                    "Close left the exercise's sheet up",
+                )
                 return renamed
             }
     }

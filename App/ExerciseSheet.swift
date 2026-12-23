@@ -3,10 +3,9 @@ import SwiftUI
 import WorkoutStore
 
 /// A workout row's values, a `ValueRow` for each part its exercise has, under the exercise's
-/// equipment and its note (`NoteField`). Writing the note raises the sheet to full height,
-/// and closes an open value row; the note saves as the writing ends, with nothing to confirm: by
-/// Return, a drag on the sheet's content, the close button, a tap on a value row, or the sheet
-/// going.
+/// equipment and its note (`NoteCard`). A tap on the note opens it for writing in its own sheet
+/// over this one (`NoteSheet`), whose checkmark saves it, trimmed, and whose × throws the
+/// changes away.
 /// A row's stepper opens one at a time. Changes apply as they're made. The More menu
 /// holds Customize…, which pushes the exercise's Customize form inside the sheet (its back
 /// chevron returns to the sheet, the change showing), and Remove. Each opening starts afresh,
@@ -14,6 +13,8 @@ import WorkoutStore
 /// row's sheet opens with that form already pushed.
 struct ExerciseSheet<Customize: View>: View {
     @Binding var item: WorkoutExercise
+    /// The names of the equipment the exercise uses, in display order.
+    let equipment: [String]
     /// The names of the exercises in a superset with it, which share its round count, or nil.
     let partners: String?
     /// The values it steps, in order (`Workout.sheetParts(of:)`).
@@ -30,14 +31,12 @@ struct ExerciseSheet<Customize: View>: View {
     var opensCustomizing = false
     /// Saves the note as written, trimmed; told only when it differs from the stored one.
     let onNote: (String) -> Void
-    /// Whether it opens at full height with the note being written, as a tap on the note does.
+    /// Whether it opens with the note being written over it, as a tap on the note does.
     var opensEditingNote = false
 
     @State private var isCustomizing = false
-    /// The note as written, shown in place of the stored one from the first keystroke until the
-    /// sheet goes, so the words never flash back while the save lands.
-    @State private var noteDraft: String?
-    /// The note last sent to `onNote`, so ending the writing twice saves once.
+    /// The note as last saved, shown in place of the stored one until the sheet goes, so the
+    /// words never flash back while the save lands.
     @State private var savedNote: String?
     /// `shown` once changed; nil reads as it opened, so the first layout is already final: set
     /// from `onAppear`, the sheet laid out twice in its first frame, an `OnScrollGeometryChange`
@@ -61,13 +60,15 @@ struct ExerciseSheet<Customize: View>: View {
             ScrollViewReader { scroller in
                 ScrollView {
                     VStack(alignment: .leading, spacing: Spacing.sm) {
-                        let equipment = [item.exercise].equipment
                         if !equipment.isEmpty {
-                            Tags(equipment.map(\.name))
+                            Tags(equipment)
                                 .padding(.bottom, Spacing.xs)
                         }
                         // A card in the rows' stack, as far from the first as they are apart.
-                        NoteField(text: noteText, isFocused: writingNote)
+                        NoteCard(text: note) {
+                            open = nil
+                            isWritingNote = true
+                        }
                         ForEach(parts, id: \.self) { part in
                             row(part) { toggle(part, scroller) }
                                 .id(part)
@@ -76,7 +77,6 @@ struct ExerciseSheet<Customize: View>: View {
                     .padding(.horizontal, Spacing.md)
                     .padding(.vertical, Spacing.md)
                 }
-                .scrollDismissesKeyboard(.interactively)
                 .onScrollGeometryChange(for: CGFloat.self, of: \.endY) { _, overflow in
                     fit(overflow)
                 }
@@ -98,19 +98,22 @@ struct ExerciseSheet<Customize: View>: View {
                         .accessibilityShowsLargeContentViewer()
                 }
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .close) {
-                        endNote()
-                        dismiss()
-                    }
+                    Button(role: .close) { dismiss() }
                 }
                 ToolbarItem(placement: .primaryAction) {
                     moreMenu
                 }
             }
         }
+        // Search in Customize's Equipment list takes the sheet to full height. Set on the stack,
+        // above every pushed screen: set on Customize, it never reached Equipment, which
+        // Customize pushes, and the sheet rose only with the keyboard and fell back with it.
+        .environment(\.expandSheet) { detent = .large }
         .onAppear(perform: pushCustomizeIfOpening)
-        .onDisappear(perform: endNote)
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { sheetHeight = $0 }
+        .sheet(isPresented: Binding { isWritingNote } set: { isWritingNote = $0 }) {
+            NoteSheet(note: note, onSave: save)
+        }
         .presentationDetents(detents, selection: Binding { detent } set: { detent = $0 })
         .presentationDragIndicator(.visible)
         .sheetGround()
@@ -167,13 +170,17 @@ struct ExerciseSheet<Customize: View>: View {
                 label: "Rest",
                 note: note(on: part),
                 // While its ruler shows, both its units, as `PlanValueRow` says.
-                value: isOpen && rounds != nil
-                    ? WorkoutExercise.dialedTime(Int(number(of: part)), locale: locale)
-                    : rounds?.value().text ?? "",
+                value: rounds.map { rounds in
+                    RowValue(WorkoutExercise.restParts(
+                        Int(rounds.seconds()),
+                        dialed: isOpen,
+                        locale: locale,
+                    ))
+                } ?? "",
                 number: number(of: part),
                 tag: auto == nil ? nil : "Auto",
                 showsTag: auto?.wrappedValue == true,
-                spokenValue: rounds?.value().spoken ?? "",
+                spokenValue: rounds?.spoken() ?? "",
                 isOpen: isOpen,
                 canDecrease: rounds?.canStep(.down) ?? false,
                 canIncrease: rounds?.canStep(.up) ?? false,
@@ -267,7 +274,6 @@ struct ExerciseSheet<Customize: View>: View {
     /// it takes to show the whole row, its keys below its edge included, so a row in view stays
     /// put.
     private func toggle(_ part: SheetPart, _ scroller: ScrollViewProxy) {
-        endNote()
         let opening = open != part
         growsToFit = opening && detent != .large
         withAnimation(.tapChange) {
@@ -289,17 +295,15 @@ extension ExerciseSheet {
         var detent: PresentationDetent
     }
 
-    /// As changed, else as it opened: after a tap on the note, at full height with the note
-    /// being written.
+    /// As changed, else as it opened: after a tap on the note, with the note being written.
     private var shown: Shown {
         changed ?? Shown(
             isWritingNote: opensEditingNote,
-            detent: opensEditingNote ? .large : .medium,
+            detent: .medium,
         )
     }
 
-    /// The note's field is the title's UIKit text view, which follows a binding, not a
-    /// `FocusState`.
+    /// Whether the note's sheet shows over this one.
     private var isWritingNote: Bool {
         get { shown.isWritingNote }
         nonmutating set {
@@ -329,11 +333,9 @@ extension ExerciseSheet {
     private var moreMenu: some View {
         Menu("More", systemImage: "ellipsis") {
             Button("Customize…", systemImage: "slider.horizontal.3") {
-                endNote()
                 isCustomizing = true
             }
             Button("Remove", systemImage: "minus.circle", role: .destructive) {
-                endNote()
                 dismiss()
                 onDelete()
             }
@@ -341,44 +343,17 @@ extension ExerciseSheet {
         .accessibilityIdentifier("exerciseSheet.more")
     }
 
-    /// The note field's text: the draft while there is one, else the stored note.
-    private var noteText: Binding<String> {
-        Binding {
-            noteDraft ?? item.exercise.note
-        } set: {
-            noteDraft = $0
-        }
+    /// The note as last saved here, else the stored one.
+    private var note: String {
+        savedNote ?? item.exercise.note
     }
 
-    /// Whether the note is being written, started and ended at the write, by a tap, Return, or
-    /// a drag on the content alike: an `onChange` can skip a second change in one frame, and a
-    /// skipped end would leave the words unsaved until the sheet goes.
-    private var writingNote: Binding<Bool> {
-        Binding { isWritingNote } set: { $0 ? startNote() : endNote() }
-    }
-
-    /// As writing starts: the sheet rises to full height, and an open value row closes.
-    private func startNote() {
-        withAnimation(.tapChange) {
-            isWritingNote = true
-            detent = .large
-            open = nil
-        }
-    }
-
-    /// Ends the writing and saves the note, trimmed, if it differs from the one stored or last
-    /// saved. Called from every way out, so it may run more than once; it saves once.
-    private func endNote() {
-        // Animated, as the note's own writes are, so the rows below follow its helper going.
-        withAnimation(.tapChange) {
-            isWritingNote = false
-        }
-        guard let draft = noteDraft else { return }
-        let note = draft.trimmedNote
-        noteDraft = note
-        guard note != (savedNote ?? item.exercise.note) else { return }
-        savedNote = note
-        onNote(note)
+    /// Saves the note, trimmed, if it differs from the one shown.
+    private func save(_ draft: String) {
+        let trimmed = draft.trimmedNote
+        guard trimmed != note else { return }
+        savedNote = trimmed
+        onNote(trimmed)
     }
 
     /// After Create, Customize is pushed before the sheet's first frame, so the sheet rises on

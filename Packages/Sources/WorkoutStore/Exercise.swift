@@ -83,13 +83,8 @@ public struct Exercise: Identifiable, Equatable, Sendable {
         return noted
     }
 
-    /// The equipment as a line of text in display order, "Dumbbells, bench", or nil for
-    /// bodyweight, which shows no line at all.
-    public var equipmentLine: String? {
-        equipment.line
-    }
-
-    /// Its five settings as Customize shows them, its measure read from its plan's target.
+    /// Its six settings as Customize shows them, its kind read from its tags and its measure
+    /// from its plan's target.
     public var settings: ExerciseSettings {
         let measure: Measure = switch plan.target {
         case .reps: .reps
@@ -99,6 +94,7 @@ public struct Exercise: Identifiable, Equatable, Sendable {
             name: name,
             muscleGroups: muscleGroups,
             equipment: equipment,
+            kind: kind,
             measure: measure,
             isPerSide: isPerSide,
         )
@@ -107,22 +103,36 @@ public struct Exercise: Identifiable, Equatable, Sendable {
 
 extension Exercise {
     /// A built-in as someone customized it: each setting theirs where they changed it, else as
-    /// shipped. It keeps the shipped tags and rest kind, so a workout still names it for its
-    /// movement and its automatic rest stays by its kind of lift whatever its groups (equipment
-    /// changed to none still rests one step shorter, as any bodyweight built-in does). Its load
-    /// and start are the shipped ones until Per side or the piece that holds the weight changes
-    /// (adding a bench changes neither), then derived as a created exercise's are; its plan is the
-    /// shipped one until its measure changes, then a
-    /// created exercise's for that measure.
-    init(builtIn shipped: Exercise, customized customization: Customization) {
+    /// shipped. It keeps the shipped tags, their kind too until its kind changes (so a balance
+    /// built-in stays balance), and its rest kind, so a workout still names it for its movement
+    /// and its automatic rest stays by its kind of lift whatever its groups, unless it is set to
+    /// Stretch, which rests none (equipment changed to none still rests one step shorter, as any
+    /// bodyweight built-in does). Its load and start
+    /// are the shipped ones until Per side or the piece that holds the weight changes (adding a
+    /// bench changes neither), then derived as a created exercise's are; its plan is the shipped
+    /// one until its measure changes, then a created exercise's for that measure. `equipment`
+    /// says which of someone's own pieces hold a weight.
+    init(
+        builtIn shipped: Exercise,
+        customized customization: Customization,
+        equipment list: EquipmentList = .builtIn,
+    ) {
         let original = shipped.settings
         let settings = customization.applied(to: original)
-        let keepsLoad = Equipment.loadPiece(of: settings.equipment)
-            == Equipment.loadPiece(of: original.equipment)
+        let keepsLoad = Equipment.loadPiece(of: settings.equipment, in: list)
+            == Equipment.loadPiece(of: original.equipment, in: list)
             && settings.isPerSide == original.isPerSide
         let (load, startsAt) = keepsLoad
             ? (shipped.load, shipped.startsAt)
-            : Self.derivedLoad(equipment: settings.equipment, isPerSide: settings.isPerSide)
+            : Self.derivedLoad(
+                equipment: settings.equipment,
+                isPerSide: settings.isPerSide,
+                in: list,
+            )
+        var tags = shipped.tags
+        if settings.kind != original.kind {
+            tags.kind = settings.kind.tag
+        }
         self.init(
             id: shipped.id,
             name: settings.name,
@@ -133,7 +143,7 @@ extension Exercise {
             load: load,
             startsAt: startsAt,
             perSide: settings.isPerSide,
-            tags: shipped.tags,
+            tags: tags,
             rests: shipped.restKind,
         )
     }
@@ -148,9 +158,10 @@ extension String {
 }
 
 extension [Exercise] {
-    /// Every piece of equipment these exercises use, once each, in display order.
-    public var equipment: [Equipment] {
-        Equipment.allCases.filter { piece in contains { $0.equipment.contains(piece) } }
+    /// Every piece of equipment these exercises use, once each; `EquipmentList` orders and names
+    /// them.
+    public var equipment: Set<Equipment> {
+        Set(flatMap(\.equipment))
     }
 
     /// The exercises whose names contain the query, in order, ignoring case, diacritics, and

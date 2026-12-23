@@ -105,8 +105,10 @@ extension WorkoutFocus {
         _ region: String,
         for work: Work,
     ) -> Names {
-        let plain = ["\(implement.name) \(region)"]
-        guard implement == .barbell else { return (plain, ["\(implement.name) day"]) }
+        // Barbell or kettlebell (`sharedImplement`), whose names ship.
+        let name = EquipmentList.builtIn.name(of: implement) ?? ""
+        let plain = ["\(name) \(region)"]
+        guard implement == .barbell else { return (plain, ["\(name) day"]) }
         if Set(work.exercises.map(\.id)) == bigFive {
             return (plain, ["The big five"])
         }

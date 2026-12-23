@@ -4,7 +4,8 @@ import WorkoutStore
 /// A superset's rest after each round, read and stepped through the workout, since every member
 /// holds it.
 struct RoundSteps {
-    let value: () -> (text: String, spoken: String)
+    /// The rest in words, for VoiceOver.
+    let spoken: () -> String
     /// The rest in seconds, which its digits roll up or down by.
     let seconds: () -> Double
     let canStep: (StepDirection) -> Bool

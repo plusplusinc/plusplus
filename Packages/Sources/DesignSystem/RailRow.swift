@@ -24,20 +24,39 @@ struct RailPlace {
     /// Whether the row's stretch of loop is hidden: a row of its group is swiped open, which
     /// slides that row's stretch away from the rest.
     var isLoopHidden = false
-    /// The row a workout is on: its node is larger and a steady green.
-    var isCurrent = false
-    /// A row whose sets are all done in a workout: its node is filled purple.
-    var isDone = false
-    /// The current row with a set logged that stays on it, until the key is back at the start:
-    /// its node rests small and gray (`SetBeat`). It is a value on the place, set by the rail, as
-    /// `isCurrent` is: an environment value set on the row's label never reaches its node, a
-    /// sibling inside `railRow()`.
-    var isSetHeld = false
+    /// How the row's node shows where a workout is. A value on the place, set by the rail: an
+    /// environment value set on the row's label never reaches its node, a sibling inside
+    /// `railRow()`.
+    var look = RailNodeLook.resting
     /// How far below the row's bottom the next row's node is, as the rail last measured it at
     /// rest, and whether the row's group ends there: the row draws its group's loop from its node
     /// to that one.
     var nodeBelow: CGFloat?
     var groupEndsBelow = false
+}
+
+/// How a row's node shows where a workout is: one of four looks, so a done row that is also
+/// current, or a set held on a row that is not, cannot be written.
+enum RailNodeLook: Equatable {
+    /// Neither current nor done: the node at its plain size, in the rail's color.
+    case resting
+    /// The row a workout is on: its node is larger and a steady green.
+    case current
+    /// The current row with a set logged that stays on it, until the key is back at the start:
+    /// its node rests small and gray (`SetBeat`).
+    case setHeld
+    /// A row whose sets are all done in a workout: its node is filled purple.
+    case done
+
+    /// A row's look: current if the workout is on it, with a set held there if `isSetHeld`;
+    /// otherwise done or resting. Current wins over done, as the node was always drawn.
+    init(isCurrent: Bool, isSetHeld: Bool, isDone: Bool) {
+        self = if isCurrent {
+            isSetHeld ? .setHeld : .current
+        } else {
+            isDone ? .done : .resting
+        }
+    }
 }
 
 /// Where a row is in a group of rows next to each other on a rail, a superset: on its own, or
@@ -81,17 +100,17 @@ private struct RailNode: View {
     var body: some View {
         let pop = RailEntry.pop(reduceMotion: reduceMotion)
         let landing = RailEntry.popStart(reduceMotion: reduceMotion)
-        let drawnSize = place.isCurrent ? currentSize : size
-        // Only ever on the current row (`Rail`'s `isSetHeld`).
-        let isHeld = place.isSetHeld && !reduceMotion
+        // A raised card's node is in the color of the text, unless it is the current one.
+        let (drawnSize, color): (CGFloat, ColorToken) = switch place.look {
+        case .current, .setHeld: (currentSize, .accent)
+        case .done: (size, place.isRaised ? .textPrimary : .done)
+        case .resting: (size, place.isRaised ? .textPrimary : .rail)
+        }
+        let isHeld = place.look == .setHeld && !reduceMotion
         let beat = SetBeat(held: isHeld)
         RailNodeColumn {
             Circle()
-                .joiningRail(
-                    when: place.isArriving,
-                    settlingTo: place.isCurrent ? .accent
-                        : place.isRaised ? .textPrimary : place.isDone ? .done : .rail,
-                )
+                .joiningRail(when: place.isArriving, settlingTo: color)
                 // Laid out at the current node's size in every state and drawn smaller
                 // (below), so becoming current changes no layout: a frame that grew as the
                 // blob landed re-laid the row out unanimated, and the node jumped to the row's
