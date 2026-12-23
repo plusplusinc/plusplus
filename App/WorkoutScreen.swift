@@ -97,6 +97,9 @@ struct WorkoutScreen: View {
     /// `landingRoomTop` holds the landing. While it is on, the list's end is that room, so an
     /// added row's scroll to the end must not run.
     @State var isMakingRoom = false
+    /// Whether a rest before another exercise is over, at 0:00 or skipped, and holds its count
+    /// before the screen moves on (`watchRest()`).
+    @State var isRestUp = false
     /// Where the first exercise, the current one in a workout, is against the part showing.
     @State var currentPlace: CurrentPlace?
     /// The list's height between the bars, 0 until the list first has one. Read only in actions,
@@ -213,6 +216,7 @@ struct WorkoutScreen: View {
         let tracking = RowTracking(
             isOn: shown != nil || isStarting,
             growing: growingID(in: shown, current: currentID),
+            comingUp: comingUp,
         )
         let underBar = underBarCut
         let captionInPlace = captionInPlace(in: shown, current: currentID, rows: rows)
