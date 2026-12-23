@@ -65,7 +65,7 @@ extension LiveWorkout {
             return logged.numbers
         }
         guard let row = workout.exercises.first(where: { $0.id == set.row }) else { return nil }
-        let plan = row.plannedNumbers
+        let plan = row.plannedNumbers(round: set.round)
         guard let own = workoutSession.ownNumbers, own.set == set else { return plan }
         return own.numbers(over: plan)
     }
@@ -81,7 +81,7 @@ extension LiveWorkout {
         guard workoutSession.isInProgress, set == currentSet,
               let row = workout.exercises.first(where: { $0.id == set.row })
         else { return workoutSession }
-        let plan = row.plannedNumbers
+        let plan = row.plannedNumbers(round: set.round)
         guard numbers.fits(plan) else { return workoutSession }
         var changed = workoutSession
         changed.ownNumbers = SetOwnNumbers(set: set, numbers: numbers, over: plan)
@@ -99,7 +99,7 @@ extension LiveWorkout {
             .currentSet == own.set
         var dropped = workoutSession
         dropped.ownNumbers = if let row, stillCurrent, own.set.round <= row.plan.sets {
-            own.fitting(row.plannedNumbers)
+            own.fitting(row.plannedNumbers(round: own.set.round))
         } else {
             nil
         }

@@ -53,9 +53,28 @@ extension View {
         finish: @escaping () -> Void,
         discard: @escaping () -> Void,
     ) -> some View {
-        confirmationDialog(
-            "End this workout?",
+        modifier(EndWorkoutDialog(
             isPresented: isPresented,
+            session: session,
+            finish: finish,
+            discard: discard,
+        ))
+    }
+}
+
+/// End's dialog, a modifier with a body of its own: the dialog's buttons are built as that body
+/// runs, open or not, and they read the workout session, which each set logged changes. Read in
+/// the screen's body, every set drew that whole screen again, the list a workout covers included.
+private struct EndWorkoutDialog: ViewModifier {
+    @Binding var isPresented: Bool
+    let session: AppSession
+    let finish: () -> Void
+    let discard: () -> Void
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(
+            "End this workout?",
+            isPresented: $isPresented,
             titleVisibility: .visible,
         ) {
             // Only with something to keep: until a set is done, it can only be discarded.

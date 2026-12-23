@@ -130,16 +130,28 @@ extension WatchWorkoutTests {
         #expect(await eventually { watch.live != nil })
     }
 
-    @Test("The phone's next Start drops a Discard still held, whose end would end the new session")
-    func startDropsHeldDiscard() async throws {
-        let wire = Wire(sendsFail: true)
+    @Test("A Discard held through the phone's next Start is kept, and its end ends no Start")
+    func heldDiscardThroughStart() async throws {
+        let wire = Wire()
         let watch = wire.watch()
-        _ = try await discardCrossedByState(wire, watch)
+        let id = try await discardCrossedByState(wire, watch)
+        let asleep = wire.timer.sleepers
         let start = Task { await watch.start() }
-        #expect(await eventually { watch.linked == nil })
-        try #require(await eventually { wire.timer.sleepers >= 1 })
+        try #require(await eventually { wire.timer.sleepers == asleep + 1 })
+        #expect(watch.linked?.holdsDiscard == true)
+        for _ in 1 ... 3 {
+            try wire.phoneSends(.ended(LinkEnd(nil, at: .now)), session: id)
+        }
+        #expect(try await wire.handledAll(session: id))
+        #expect(wire.ends.withLock { $0 } == 0)
+        #expect(watch.linked == nil)
+        let (live, _) = WatchFixture.resting.live
+        let state = LinkState(rev: 1, watchSeq: 0, plan: live.workout, session: live.workoutSession)
+        try wire.phoneSends(.state(state), session: UUID())
+        #expect(await eventually { watch.live != nil })
         wire.timer.advance(by: .seconds(WatchWorkout.startWait))
         await start.value
+        #expect(wire.ends.withLock { $0 } == 0)
     }
 
     @Test("An end the phone sends again ends nothing more, nor brings the finished page back")
@@ -311,83 +323,5 @@ extension WatchWorkoutTests {
         #expect(wire.ends.withLock { $0 } == 0)
         #expect(watch.live?.workoutSession.sets.count == 1)
         #expect(watch.wake != nil)
-    }
-
-    /// The link from the phone's side: what it sends the Watch, and what the Watch sends back,
-    /// every send failing with `sendsFail`, as out of reach. The Watch's waits run on `timer`,
-    /// and `recovers` is whether the system kept a workout session through a relaunch.
-    final class Wire: Sendable {
-        private let sent = Mutex<[LinkMessage]>([])
-        private let events: AsyncStream<MirrorEvent>
-        private let phone: AsyncStream<MirrorEvent>.Continuation
-        private let sendsFail: Bool
-        private let recovers: Bool
-        /// How often the Watch ended its workout session, and what it last kept for a relaunch.
-        let ends = Mutex(0)
-        let kept = Mutex<Data?>(nil)
-        let timer = StepClock()
-
-        init(sendsFail: Bool = false, recovers: Bool = false) {
-            (events, phone) = AsyncStream.makeStream(of: MirrorEvent.self)
-            self.sendsFail = sendsFail
-            self.recovers = recovers
-        }
-
-        @MainActor func watch(saved: Data? = nil, now: Date? = nil) -> WatchWorkout {
-            let mirror = WorkoutMirror(
-                events: events,
-                end: { [self] in ends.withLock { $0 += 1 } },
-                recover: { [recovers] in recovers },
-                send: { [self] data in
-                    if let message = LinkMessage.decoded(from: data) {
-                        sent.withLock { $0.append(message) }
-                    }
-                    if sendsFail {
-                        throw MirrorError.unavailable
-                    }
-                },
-            )
-            let watch = WatchWorkout(
-                mirror: mirror,
-                saved: saved,
-                write: { [self] data in kept.withLock { $0 = data } },
-                haptic: { _ in },
-                now: { now ?? .now },
-                timer: timer,
-            )
-            watch.listen()
-            return watch
-        }
-
-        func phoneSends(_ body: LinkMessage.Body, session: UUID) throws {
-            try phone.yield(.received(LinkMessage(session: session, body: body).encoded()))
-        }
-
-        /// The phone's first state of `live`, with its plan; its workout session's id.
-        @discardableResult
-        func phoneSendsState(of live: LiveWorkout) throws -> UUID {
-            let id = live.workoutSession.id
-            let state = LinkState(
-                rev: 1,
-                watchSeq: 0,
-                plan: live.workout,
-                session: live.workoutSession,
-            )
-            try phoneSends(.state(state), session: id)
-            return id
-        }
-
-        /// How many times the Watch sent `body` for `session`.
-        func sent(_ body: LinkMessage.Body, session: UUID) -> Int {
-            sent.withLock { $0.count { $0.body == body && $0.session == session } }
-        }
-
-        /// Whether the Watch has handled all the phone sent: it takes the phone's messages in
-        /// order, so once it answers a hello sent last, it has handled those before it.
-        @MainActor func handledAll(session: UUID) async throws -> Bool {
-            let answers = sent(.hello, session: session)
-            try phoneSends(.hello, session: session)
-            return await eventually { sent(.hello, session: session) > answers }
-        }
     }
 }

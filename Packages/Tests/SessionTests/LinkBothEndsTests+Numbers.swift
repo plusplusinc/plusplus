@@ -24,7 +24,7 @@ extension LinkBothEndsTests {
         #expect(logged.numbers == own)
         #expect(logged.plannedNumbers == plan)
         #expect(session.workoutSession?.ownNumbers == nil)
-        #expect(session.current.exercises.first?.plannedNumbers == plan)
+        #expect(session.current.exercises.first?.plannedNumbers(round: 1) == plan)
         #expect(await eventually { agree() })
         _ = link
     }

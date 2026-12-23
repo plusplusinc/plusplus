@@ -97,7 +97,7 @@ extension WorkoutScreen {
             focus.after = afterText(for: last, in: shown, after: [set])?.text
             focus.showsAfter = false
         }
-        timedCaption(&focus, of: item)
+        timedCaption(&focus, of: item, on: set)
         // Resting between two sets, the line says the set just done, "Set 1 of 3 done", until
         // the next set's number rolls in as "done" goes; the caption line's end still says the
         // rest it went to as it fades, not what follows the next set.

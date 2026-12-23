@@ -94,4 +94,19 @@ extension PhoneLinkTests {
         #expect(Self.ends(for: stray, in: fake).first?.finished == false)
         _ = linked.link
     }
+
+    @Test("A Watch's question about another workout is answered three times; its held taps once")
+    func answersAboutAnother() async throws {
+        let (store, _) = try await Self.storeWithFinish()
+        let linked = Linked(over: store)
+        let (session, fake) = (linked.session, linked.fake)
+        await session.refreshLog()
+        let (asked, tapped) = (UUID(), UUID())
+        // Held taps are sent again every few seconds, which asks again; a hello is not.
+        try fake.watch.yield(.received(LinkMessage(session: tapped, body: .actions([])).encoded()))
+        try fake.watch.yield(.received(LinkMessage(session: asked, body: .hello).encoded()))
+        #expect(await eventually { Self.ends(for: asked, in: fake).count == 3 })
+        #expect(Self.ends(for: tapped, in: fake).count == 1)
+        _ = linked.link
+    }
 }
