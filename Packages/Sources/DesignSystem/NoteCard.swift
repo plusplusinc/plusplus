@@ -4,8 +4,8 @@ import SwiftUI
 /// the exercise in every workout.
 ///
 /// A card on the same rounded fill and inset as the value rows beneath it (`ValueRow`). With no
-/// note it reads "Add a note" in the tertiary gray, which is all that says what it's for; with
-/// one, the whole note in plain body text, secondary, its line breaks and empty lines as
+/// note it reads "Add a note", which is all that says what it's for; with one, the whole note in
+/// plain body text. Both are in the secondary gray, the note's line breaks and empty lines as
 /// written. A tap anywhere on it opens the note for writing in a sheet of its own
 /// (`NoteSheet`), which the exercise's sheet presents.
 public struct NoteCard: View {
@@ -14,6 +14,9 @@ public struct NoteCard: View {
 
     static let label = "Note"
     static let placeholder = "Add a note"
+    /// The regular gray, as the note itself: the tertiary gray read at 3.0:1 in Light
+    /// (2026-12-23).
+    static let placeholderInk = ColorToken.textSecondary
 
     public init(text: String, onTap: @escaping () -> Void) {
         self.text = text
@@ -24,7 +27,7 @@ public struct NoteCard: View {
         Button(action: onTap) {
             Text(verbatim: text.isEmpty ? Self.placeholder : text)
                 .font(.ppNote)
-                .foregroundStyle(.pp(text.isEmpty ? .textTertiary : .textSecondary))
+                .foregroundStyle(.pp(text.isEmpty ? Self.placeholderInk : .textSecondary))
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(ValueRowFill.inset)

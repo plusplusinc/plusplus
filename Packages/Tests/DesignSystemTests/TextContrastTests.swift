@@ -1,0 +1,73 @@
+import SwiftUI
+import Testing
+@testable import DesignSystem
+
+/// Words read at WCAG 2's 4.5:1 on the ground they are drawn on, in every look: Light, Dark, and
+/// Void on the screen and on a sheet. Each pair names the words' own color as their view draws
+/// them, so a view moved to a fainter token fails here, as does a token made fainter. In Light,
+/// "No exercises" once read at 1.8:1, "Add a note" at 3.0, "Today" at 3.6, and "Done today" at
+/// 4.2, with every snapshot matching.
+@Suite("Text contrast")
+nonisolated struct TextContrastTests {
+    struct Look: CustomTestStringConvertible, Sendable {
+        let name: String
+        let scheme: ColorScheme
+        let isVoid: Bool
+        let onSheet: Bool
+
+        var testDescription: String {
+            name
+        }
+
+        func color(_ token: ColorToken) -> Color.Resolved {
+            var environment = EnvironmentValues()
+            environment.colorScheme = scheme
+            environment.isVoid = isVoid
+            environment.isOnSheet = onSheet
+            return TokenColor(token: token).resolve(in: environment)
+        }
+    }
+
+    static let looks = [
+        Look(name: "Light", scheme: .light, isVoid: false, onSheet: false),
+        Look(name: "Dark", scheme: .dark, isVoid: false, onSheet: false),
+        Look(name: "Void", scheme: .dark, isVoid: true, onSheet: false),
+        Look(name: "Void, on a sheet", scheme: .dark, isVoid: true, onSheet: true),
+    ]
+
+    /// Words, their color, and their ground.
+    private struct Pair {
+        let words: String
+        let drawn: ColorToken
+        let ground: ColorToken
+    }
+
+    @MainActor private static let pairs: [Pair] = {
+        var pairs = [
+            Pair(words: "No exercises", drawn: EmptyNote.ink, ground: .background),
+            Pair(words: "Add a note", drawn: NoteCard.placeholderInk, ground: .surface),
+        ]
+        // The workout's day capsule is iOS's alone, so the simulator run holds it.
+        #if os(iOS)
+        pairs += [
+            Pair(words: "Today", drawn: NextMenu.color(of: .up("Today")), ground: .pill),
+            Pair(words: "Done today", drawn: NextMenu.color(of: .doneToday), ground: .pill),
+        ]
+        #endif
+        return pairs
+    }()
+
+    @Test("The faintest words read at 4.5:1 on their ground", arguments: looks)
+    @MainActor func wordsRead(look: Look) {
+        for pair in Self.pairs {
+            let ratio = wcagContrast(look.color(pair.drawn), look.color(pair.ground))
+            #expect(
+                ratio >= 4.5,
+                """
+                \(look.name): "\(pair.words)", \(pair.drawn) on \(pair.ground), is \
+                \(String(format: "%.2f", ratio)):1
+                """,
+            )
+        }
+    }
+}
