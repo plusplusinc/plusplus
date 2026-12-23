@@ -27,8 +27,8 @@ failed() {
     exit "$1"
 }
 
-# The scripts' own tests, every scripts/*-test.py and the doctests of xcresult.py and
-# conversations.py, into the folder given. Nothing else runs them, CI included, and they need no
+# The scripts' own tests, every scripts/*-test.py and the doctests of xcresult.py,
+# conversations.py, and ci-times.py, into the folder given. Nothing else runs them, CI included, and they need no
 # simulator or network. One after another they took over a minute, most of it the git and shell
 # scripts each test starts, so each file's tests are dealt into groups of about six that run
 # side by side, a process a core. A group's output is its log, <name>.log, or <name>.failed when
@@ -57,6 +57,7 @@ for path, names in sorted(files, key=lambda f: -len(f[1])):
 for path in sys.argv[split + 1:]:
     print(shlex.quote(path.rsplit("/", 1)[-1]), "-m doctest -v", shlex.quote(path))
 ' "$ROOT"/scripts/*-test.py -- "$ROOT/scripts/xcresult.py" "$ROOT/scripts/conversations.py" \
+        "$ROOT/scripts/ci-times.py" \
         > "$folder/groups" 2> "$folder/listing.stderr" || {
         mv "$folder/listing.stderr" "$folder/listing.failed"
         return 0
@@ -124,8 +125,11 @@ case "$MODE" in
         done
         status=0
         run_xcodebuild test test ${only[@]+"${only[@]}"} || status=$?
-        # The summary also fails a run that executed no tests; xcodebuild's own failure wins.
-        if ! xcresult tests "$RESULTS/test.xcresult" && [ "$status" -eq 0 ]; then status=1; fi
+        # The summary also fails a run that executed no tests, or none a filter names;
+        # xcodebuild's own failure wins.
+        if ! xcresult tests "$RESULTS/test.xcresult" ${ONLY[@]+"${ONLY[@]}"} && [ "$status" -eq 0 ]; then
+            status=1
+        fi
         xcresult times "$RESULTS/test.xcresult"
         [ "$status" -eq 0 ] || failed "$status" "$(xcresult failed "$RESULTS/test.xcresult")"
         ;;

@@ -12,7 +12,8 @@ public struct LinkMessage: Codable, Equatable, Sendable {
     public enum Body: Codable, Equatable, Sendable {
         /// Sent by the phone as a mirrored session is handed to it, until the Watch answers;
         /// answered by the Watch with its own hello and the actions it holds, and by the phone
-        /// with a full state.
+        /// with a full state, or its end for a session it does not hold. The Watch sends one too
+        /// for the workout it holds when it hears another's end.
         case hello
         case actions([LinkAction])
         case state(LinkState)

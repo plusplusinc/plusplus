@@ -95,28 +95,18 @@ public struct EquipmentList: Equatable, Sendable {
     /// The pieces whose names contain the query, in display order, by the exercise search's
     /// folding; a query with nothing left to match matches them all.
     public func matching(_ query: String) -> [Equipment] {
-        let query = [Exercise].lettersAndDigits(query)
+        let query = lettersAndDigits(query)
         guard !query.isEmpty else { return all }
         return all.filter { piece in
-            name(of: piece).map { [Exercise].lettersAndDigits($0).localizedStandardContains(query) }
-                ?? false
+            name(of: piece).map { lettersAndDigits($0).localizedStandardContains(query) } ?? false
         }
     }
 
-    /// Whether a piece, other than `id` if given, is named `name`, by the exercises' folding:
-    /// "pull up bar" is Pull-up bar's name, and "Block" is not Blocks'. A rename may keep its own
-    /// name, or change only its case.
+    /// Whether a piece, other than `id` if given, is named `name`, by the one rule for a taken
+    /// name, an exercise's too (`isName(_:among:)`): "pull up bar" is Pull-up bar's name, and
+    /// "Block" is not Blocks'. A rename may keep its own name, or change only its case.
     public func hasPiece(named name: String, besides id: Equipment? = nil) -> Bool {
-        let folded = [Exercise].lettersAndDigits(name)
-        let others = all.filter { $0 != id }.compactMap(self.name(of:))
-        guard !folded.isEmpty else {
-            let whole = name.trimmingCharacters(in: .whitespacesAndNewlines)
-            return !whole.isEmpty && others.contains(whole)
-        }
-        return others.contains {
-            [Exercise].lettersAndDigits($0)
-                .compare(folded, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
-        }
+        isName(name, among: all.filter { $0 != id }.compactMap(self.name(of:)))
     }
 
     /// Whether `name` can name a piece, or, `besides` a piece, rename it: something is typed, and

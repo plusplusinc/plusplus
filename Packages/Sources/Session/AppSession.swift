@@ -73,7 +73,8 @@ public final class AppSession {
     /// The week planned on Week (`AppSession+Week.swift`), and its saves, each after the last.
     public internal(set) var weekPlan = WeekPlan()
     @ObservationIgnored var weekPlanSave: Task<Void, Never>?
-    /// Today, for the week plan; a launch argument sets another day. `newDay()` redraws with it.
+    /// Today, for the week plan and Log; a launch argument sets another day. `newDay()` redraws
+    /// with it.
     public var now: () -> Date = { .now }
     /// The saved workouts as of the last read, with each workout left since.
     var saved: [Workout] = []
@@ -360,6 +361,8 @@ public final class AppSession {
             addExerciseFilter = ExerciseFilter()
         }
         opensAddExerciseOnShow = false
+        // Add exercise goes with the workout it was opened on, as at `popWorkout()`.
+        addExercise = nil
         opened = workout
         current = workout
         screen = shown

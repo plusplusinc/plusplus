@@ -251,7 +251,7 @@ extension WorkoutEventTests {
         let arrived = try #require(onTheWay.handling(.arrived, at: landing))
         let fromLanding = try #require(arrived.setCount)
         #expect(fromLanding.set.side != nil)
-        let startIn = Double(arrived.workout.startIn(before: fromLanding.set))
+        let startIn = Double(arrived.startIn(before: fromLanding.set))
         #expect(startIn > 0)
         #expect(fromLanding.startClock >= arrived.workoutSession.clock(at: landing) + startIn)
 
