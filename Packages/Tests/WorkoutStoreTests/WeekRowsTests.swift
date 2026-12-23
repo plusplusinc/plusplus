@@ -56,7 +56,8 @@ struct WeekRowsTests {
         calendar.timeZone = try #require(TimeZone(identifier: edge.zone))
         let day = try Date(edge.day, strategy: .iso8601)
         let finishes = try edge.finishes.map {
-            try WorkoutFinish(workoutID: $0.workout, endedAt: Date($0.at, strategy: .iso8601))
+            let at = try Date($0.at, strategy: .iso8601)
+            return WorkoutFinish(workoutID: $0.workout, startedAt: at, endedAt: at)
         }
         #expect(WeekPlan.finished(on: day, finishes: finishes, calendar: calendar) == edge.today)
     }

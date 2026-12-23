@@ -98,7 +98,7 @@ public struct WeekPlan: Equatable, Sendable {
     /// that after a change to the order on Routine the first listed is next until a workout is
     /// finished (`reorder(_:finishes:now:)`); in
     /// Shuffle, its next pick. Every finish of a workout in the order counts, whenever it was.
-    /// It is up from the first day you train after the day the latest finished, and stays up
+    /// It is up from the first day you train after the day the latest finished began, and stays up
     /// every day you train after, until a workout in the order is finished; with none finished,
     /// from the first day you train, today or later, so a plan never done is never behind. On a
     /// day you don't train nothing is up: a missed one comes up again the next day you train,
@@ -124,7 +124,7 @@ public struct WeekPlan: Equatable, Sendable {
         guard let next else { return nil }
         let today = calendar.startOfDay(for: now)
         let due = counted.last.map {
-            firstTrainingDay(after: calendar.startOfDay(for: $0.endedAt), calendar: calendar)
+            firstTrainingDay(after: calendar.startOfDay(for: $0.startedAt), calendar: calendar)
         } ?? today
         let upFrom: Date? = if let due, due > today || isTrainingDay(today, calendar: calendar) {
             due
@@ -251,7 +251,8 @@ public struct WeekPlan: Equatable, Sendable {
         return rows.filter { !sunk.contains($0) } + sunk
     }
 
-    /// The workouts finished on `day`'s day, each once, in the order they last finished.
+    /// The workouts finished on `day`'s day, each once, in the order they last finished; one
+    /// that ran past midnight is the day it began's.
     public static func finished(
         on day: Date,
         finishes: [WorkoutFinish],
@@ -261,7 +262,7 @@ public struct WeekPlan: Equatable, Sendable {
         // whose midnight the clocks skip ends at the next midnight, not 24 hours after it starts.
         guard let bounds = calendar.dateInterval(of: .day, for: day) else { return [] }
         let today = finishes
-            .filter { $0.endedAt >= bounds.start && $0.endedAt < bounds.end }
+            .filter { $0.startedAt >= bounds.start && $0.startedAt < bounds.end }
             .sorted { $0.endedAt < $1.endedAt }
             .map(\.workoutID)
         return today.enumerated()
@@ -313,14 +314,18 @@ public struct WeekPlan: Equatable, Sendable {
     }
 }
 
-/// A finished time through a workout, as the week plan reads it: which workout, and when it
-/// ended. Finish workout makes one; Discard does not.
+/// A finished time through a workout, as the week plan reads it: which workout, when it began,
+/// and when it ended. Finish workout makes one; Discard does not.
 public struct WorkoutFinish: Equatable, Sendable {
     public let workoutID: Workout.ID
+    /// What day it counts for, as Log lists it: one ending after midnight is the day it began's.
+    public let startedAt: Date
+    /// What order it comes in among the others.
     public let endedAt: Date
 
-    public init(workoutID: Workout.ID, endedAt: Date) {
+    public init(workoutID: Workout.ID, startedAt: Date, endedAt: Date) {
         self.workoutID = workoutID
+        self.startedAt = startedAt
         self.endedAt = endedAt
     }
 }
@@ -330,7 +335,11 @@ extension WorkoutLog {
     public var finishes: [WorkoutFinish] {
         workoutSessions.compactMap { workoutSession in
             workoutSession.endedAt.map {
-                WorkoutFinish(workoutID: workoutSession.workoutID, endedAt: $0)
+                WorkoutFinish(
+                    workoutID: workoutSession.workoutID,
+                    startedAt: workoutSession.startedAt,
+                    endedAt: $0,
+                )
             }
         }
     }
