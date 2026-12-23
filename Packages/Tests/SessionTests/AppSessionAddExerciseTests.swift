@@ -8,7 +8,7 @@ import Testing
 @Suite("Add exercise's openings and kept filter")
 struct AppSessionAddExerciseTests {
     private let store: Store
-    private let saved = Workout(name: "Lower")
+    let saved = Workout(name: "Lower")
     private let legs = ExerciseFilter(muscleGroups: [.legs])
 
     init() async throws {
@@ -22,7 +22,7 @@ struct AppSessionAddExerciseTests {
 
     /// A session on a workout of one bench press row, with Legs chosen in Add exercise and the
     /// sheet closed by a pick.
-    private func sessionKeepingLegs() throws -> AppSession {
+    func sessionKeepingLegs() throws -> AppSession {
         let exercise = try #require(Exercise.builtIn(id: "barbell-bench-press"))
         let row = WorkoutExercise(exercise: exercise, weightUnit: .pounds)
         let session = AppSession(
@@ -58,25 +58,6 @@ struct AppSessionAddExerciseTests {
         await session.open(saved.id, weightUnit: .pounds)
         #expect(session.current.id == saved.id)
         #expect(!session.addExerciseFilter.isOn)
-    }
-
-    @Test("Another workout shown closes Add exercise, so a pick never lands in it")
-    func anotherWorkoutClosesAddExercise() throws {
-        let session = try sessionKeepingLegs()
-        session.openAddExercise()
-        session.show(saved, on: .workout)
-        #expect(session.current.id == saved.id)
-        #expect(session.addExercise == nil)
-    }
-
-    @Test("A finish, as the Watch's while Add exercise is open, closes Add exercise")
-    func finishClosesAddExercise() throws {
-        let session = try sessionKeepingLegs()
-        session.start(on: session.current.id)
-        session.openAddExercise()
-        session.finish()
-        #expect(session.workoutSession == nil)
-        #expect(session.addExercise == nil)
     }
 
     @Test("A new workout starts Add exercise with no filter")
