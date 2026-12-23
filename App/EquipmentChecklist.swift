@@ -19,7 +19,7 @@ struct EquipmentChecklist: View {
     let editing: EquipmentEditing
 
     @State private var query = ""
-    @State private var isSearchOpen = false
+    @State private var searchPhase = BarSearchPhase.closed
     /// The piece last created, scrolled into view as search closes and the list fills back in.
     @State private var revealed: Equipment?
     /// New equipment or Edit…, pushed.
@@ -61,14 +61,14 @@ struct EquipmentChecklist: View {
             text: $query,
             title: "Equipment",
             leading: EmptyView(),
-            onOpen: expandSheet.expand,
-            leadingRoom: Touch.minimum + Spacing.sm,
             // Opening search ends a reveal, so a search that hides the piece and brings it
             // back doesn't scroll to it again.
-            isOpenByHost: Binding { isSearchOpen } set: { isOpen in
-                isSearchOpen = isOpen
-                if isOpen { revealed = nil }
+            onOpen: {
+                revealed = nil
+                expandSheet.expand()
             },
+            leadingRoom: Touch.minimum + Spacing.sm,
+            phaseByHost: $searchPhase,
             onSubmit: {
                 if let typed = list.createName(for: query) {
                     createNew(named: typed)
@@ -115,7 +115,7 @@ struct EquipmentChecklist: View {
                         checked.insert(piece)
                         revealed = piece
                         query = ""
-                        isSearchOpen = false
+                        searchPhase = .closed
                     }
                 }
             },
