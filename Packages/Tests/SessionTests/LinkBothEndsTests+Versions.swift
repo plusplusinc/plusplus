@@ -1,31 +1,46 @@
 import Foundation
-import Health
 import Testing
 @testable import Session
 @testable import WorkoutStore
 
-/// A phone and a Watch a wire version apart, as between the two installs of an update: neither
-/// reads the other (`LinkMessage.version`), and what the wrist did meanwhile is not lost.
+/// A phone and a Watch apart by the build that let a plan's sets differ, as between the two
+/// installs of an update.
 extension LinkBothEndsTests {
-    @Test("A set logged on a Watch a wire version behind is held, and lands once it is updated")
+    @Test("""
+    A Watch build without sets' own numbers shows the one number, and every set it logs is in \
+    the finished workout, planned and done at its own
+    """)
     func watchBehind() async throws {
-        let link = try await start()
+        let numbers = [(12, 30.0), (10, 35), (8, 40)].map { reps, pounds in
+            SetNumbers(target: .reps(reps), weight: Weight(pounds, .pounds))
+        }
+        session.current.exercises[0].plan.sets = 3
+        session.current.exercises[0].plan.repsBySet = .init(isVariable: true, values: [12, 10, 8])
+        session.current.exercises[0].plan.weightBySet = .init(
+            isVariable: true,
+            values: [30, 35, 40],
+        )
         wire.watchIsBehind.withLock { $0 = true }
-        let first = try #require(watch.live?.currentSet)
-        watch.tap(.log(first))
-        // Sent, and sent again on the timer: the phone reads neither.
-        try await resend()
-        try await resendWaits()
-        #expect(session.workoutSession?.sets.isEmpty == true)
-        #expect(watch.linked?.pending.count == 1)
-        let wrist = try #require(watch.live?.workoutSession.sets.map(\.loggedAt))
-        #expect(wrist.count == 1)
+        let link = try await start()
+        let plan = session.current.exercises[0].plan
+        let one = SetNumbers(target: plan.target, weight: plan.weight)
 
-        wire.watchIsBehind.withLock { $0 = false }
-        try await resend()
-        #expect(await eventually { agree() })
-        #expect(session.workoutSession?.sets.map(\.planned) == [first])
-        #expect(session.workoutSession?.sets.map(\.loggedAt) == wrist)
+        for round in 1 ... 3 {
+            let set = try #require(watch.live?.currentSet)
+            #expect(set.round == round)
+            #expect(watch.live?.numbers(of: set) == one)
+            watch.tap(.log(set))
+            #expect(await eventually { session.workoutSession?.sets.count == round })
+            #expect(await eventually { agree() })
+            watch.tap(.skipRest)
+        }
+        await session.refreshLog()
+        session.finish(at: .now)
+        await session.writesLanded()
+
+        let finished = try #require(try await fixture.store().finishedWorkoutSessions().first)
+        #expect(finished.sets.map(\.plannedNumbers) == numbers)
+        #expect(finished.sets.map(\.numbers) == numbers)
         _ = link
     }
 }

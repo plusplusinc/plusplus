@@ -17,7 +17,10 @@ public struct WirePlan: Codable, Equatable, Sendable {
         var target: WireTarget
         var weight: WireWeight?
         /// Each set's own reps or seconds, as `target` is, the first set's first, where they are
-        /// Variable; nil where every set takes `target`.
+        /// Variable; nil, and left out of the message, where every set takes `target`. A Watch
+        /// build without the field shows `target` for every set, and its log, sent with no
+        /// numbers, the phone logs at the set's own; so the wire's version stays, and no set
+        /// logged between two installs is dropped.
         var setTargets: [Int]?
         /// Each set's own weight, in `weight`'s unit, likewise.
         var setWeights: [Double]?

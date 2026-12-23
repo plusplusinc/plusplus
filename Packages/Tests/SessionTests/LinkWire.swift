@@ -26,8 +26,8 @@ final nonisolated class LinkWire: Sendable {
     /// The Watch's sends return as sent and never arrive, as one to a phone app that took it
     /// and did nothing with it.
     let dropsWatchSends = Mutex(false)
-    /// The Watch app a wire version behind the phone's, as between the two installs of an
-    /// update: each side's sends arrive under a version the other does not read.
+    /// The Watch app from before a plan carried each set's numbers, as between the two installs
+    /// of an update: it reads the phone's plan without them.
     let watchIsBehind = Mutex(false)
     /// Whether the Watch's workout session is paused, and how often it was ended.
     let isSessionPaused = Mutex(false)
@@ -54,7 +54,7 @@ final nonisolated class LinkWire: Sendable {
                 if let message {
                     self.fromPhone.withLock { $0.append(message) }
                 }
-                let data = self.asSentAcrossVersions(data)
+                let data = self.asOlderWatchReads(data)
                 _ = self.watch.withLock { $0.feed.yield(.received(data)) }
             },
         )
@@ -69,7 +69,6 @@ final nonisolated class LinkWire: Sendable {
             send: { data in
                 guard !self.isCut.withLock({ $0 }) else { throw MirrorError.unavailable }
                 guard !self.dropsWatchSends.withLock({ $0 }) else { return }
-                let data = self.asSentAcrossVersions(data)
                 let isHeld = self.held.withLock { held in
                     held?.append(data)
                     return held != nil
@@ -81,14 +80,20 @@ final nonisolated class LinkWire: Sendable {
         )
     }
 
-    /// `data` as it arrives: while the Watch is a version behind, under the version before this
-    /// build's, which neither end reads, as the older end does not read this build's.
-    private func asSentAcrossVersions(_ data: Data) -> Data {
+    /// `data` as the Watch reads it: while it is behind, with no set's own numbers in the plan,
+    /// keys its decoder ignores.
+    private func asOlderWatchReads(_ data: Data) -> Data {
         guard watchIsBehind.withLock({ $0 }),
-              var message = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+              var message = LinkMessage.decoded(from: data),
+              case var .state(state) = message.body, var plan = state.plan
         else { return data }
-        message["wire"] = LinkMessage.version - 1
-        return (try? JSONSerialization.data(withJSONObject: message)) ?? data
+        for index in plan.rows.indices {
+            plan.rows[index].setTargets = nil
+            plan.rows[index].setWeights = nil
+        }
+        state.plan = plan
+        message.body = .state(state)
+        return (try? message.encoded()) ?? data
     }
 
     /// The link comes up: each side hears of it.
