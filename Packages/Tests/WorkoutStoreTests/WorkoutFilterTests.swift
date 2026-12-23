@@ -203,6 +203,16 @@ struct WorkoutFilterTests {
         #expect(try Self.filtered(WorkoutFilter()).alsoNeeds.isEmpty)
     }
 
+    @Test("Create workout's line names only what it carries: one muscle group, never two")
+    func carriedLine() {
+        let dumbbells: Set<EquipmentChoice> = [.piece(.dumbbells)]
+        let one = WorkoutFilter(muscleGroups: [.legs], equipment: dumbbells)
+        #expect(one.carried.carriedLine(.builtIn) == "Legs, Dumbbells")
+        let two = WorkoutFilter(muscleGroups: [.chest, .back], equipment: dumbbells)
+        #expect(two.carried.carriedLine(.builtIn) == "Dumbbells")
+        #expect(WorkoutFilter(muscleGroups: [.chest, .back]).carried.carriedLine(.builtIn) == nil)
+    }
+
     @Test("Labels and the count read the choice")
     func labels() {
         #expect(WorkoutFilter(muscleGroups: [.legs]).muscleLabel == "Legs")

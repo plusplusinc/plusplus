@@ -106,6 +106,17 @@ struct AppSessionAddExerciseTests {
         #expect(session.addExercise == nil, "Add exercise rises by itself once, not each arrival")
     }
 
+    @Test("New from two muscle groups carries no Muscle, only the equipment")
+    func newFromTwoGroupsCarriesNoMuscle() async {
+        let session = AppSession(workout: Workout(), store: store, namer: .muscleGroupsOnly)
+        session.showWorkouts()
+        await session.startNew(from: WorkoutFilter(
+            muscleGroups: [.chest, .back],
+            equipment: [.piece(.dumbbells)],
+        ))
+        #expect(session.addExerciseFilter == ExerciseFilter(equipment: [.piece(.dumbbells)]))
+    }
+
     @Test("New from Length alone carries no filter and still raises Add exercise")
     func newFromLengthAloneRaisesClear() async {
         let session = AppSession(workout: Workout(), store: store, namer: .muscleGroupsOnly)

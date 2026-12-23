@@ -28,8 +28,14 @@ public struct WorkoutFilter: Hashable, Sendable {
 
     /// What the list's Create workout row carries into the new workout's Add exercise, and names
     /// on its gray line: Muscle and Equipment. Length has no counterpart there and carries nothing.
+    /// Muscle carries only one group: here different exercises can cover the chosen groups, and
+    /// there each exercise must work them all, so two or more would leave the new workout's
+    /// list nearly empty.
     public var carried: ExerciseFilter {
-        ExerciseFilter(muscleGroups: muscleGroups, equipment: equipment)
+        ExerciseFilter(
+            muscleGroups: muscleGroups.count == 1 ? muscleGroups : [],
+            equipment: equipment,
+        )
     }
 
     /// The Muscle button's words, as Add exercise's: "Chest, Back", "3 muscles"; nil while off.
