@@ -291,12 +291,12 @@ extension EnvironmentValues {
     @Entry var isBehindOpenDrawer = false
 }
 
-/// Going to a place by way of the drawer: the mark of the place showing slides to the place
-/// chosen and rests there, and then the drawer closes, so the change is seen before the drawer
-/// goes. A drawer row tapped starts at the slide; Log's Go to Workouts, and a finish once its
-/// "++" has gone, first open the drawer with its own motion. The beats a keeper of the drawer
+/// The motion of a trip to a place by way of the drawer: the mark of the place showing slides to
+/// the place chosen and rests there, and then the drawer closes, so the change is seen before the
+/// drawer goes. A drawer row tapped starts at the slide; Log's Go to Workouts, and a finish once
+/// its "++" has gone, first open the drawer with its own motion. The beats a keeper of the drawer
 /// sleeps to, from the start.
-public enum DrawerWay {
+public enum DrawerTripMotion {
     /// When the drawer's opening has visibly arrived: its slide's duration, after which the
     /// spring's tail is too small to see, or with Reduce Motion its fade's.
     public static func arrival(reduceMotion: Bool) -> Duration {
@@ -310,7 +310,7 @@ public enum DrawerWay {
     /// neither: the person chose, and the drawer closes once the mark has rested `landedHold`.
     public static let holdBefore = Duration.milliseconds(450)
     public static let holdAfter = Duration.milliseconds(400)
-    /// On every way, a row tapped included: the mark rests on its new place this long before the
+    /// On every trip, a row tapped included: the mark rests on its new place this long before the
     /// drawer closes, on top of `holdAfter` where the drawer was opened for the person. Closing
     /// as the mark arrived read as too fast (Dave, 2026-11-23).
     public static let landedHold = Duration.milliseconds(270)

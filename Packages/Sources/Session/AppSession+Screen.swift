@@ -43,13 +43,6 @@ extension AppSession {
         return trip?.step == .lead
     }
 
-    /// The workout a finish ended, which Log has yet to bring into History: the finish's trip
-    /// carries it, from Finish until Log takes it (`takeJustFinished()`) or the app shows
-    /// another place (`endTrip(showing:)`). Read once, as Log shows, so unobserved.
-    public var justFinished: WorkoutSession.ID? {
-        trip?.finished
-    }
-
     /// Shows the Workouts screen and closes the drawer. A finish's trip to Log that this cuts
     /// short leaves no workout for Log to bring in (`endTrip(showing:)`).
     public func showWorkouts() {
@@ -69,7 +62,7 @@ extension AppSession {
     /// the start.
     ///
     /// One plays at a time; another asked for meanwhile is ignored. Anything that closes the
-    /// drawer mid-way, a tap beside it or a swipe, ends it on `place` (`closeDrawer()`). Where
+    /// drawer mid-trip, a tap beside it or a swipe, ends it on `place` (`closeDrawer()`). Where
     /// the drawer is kept shut it goes straight there.
     ///
     /// With a `lead`, as after a finish's "++", the trip waits that long before the drawer
@@ -77,26 +70,25 @@ extension AppSession {
     /// the lead the screen holds still (`isHeldStill`), so only the trip opens the drawer.
     ///
     /// The lead, the opening, the mark, and the close are one task on `beatClock`, the trip's
-    /// step moving on with it (`DrawerTrip`). A trip to Log carries a finish's workout awaiting
-    /// Log; one anywhere else leaves none.
+    /// step moving on with it (`DrawerTrip`). A trip to Log leaves a finish's workout waiting for
+    /// it (`justFinished`); one anywhere else leaves none.
     public func show(
         _ place: Showing,
         after lead: Duration = .zero,
         throughDrawer opening: DrawerOpening,
         markWait: Duration,
     ) {
-        if let trip, trip.isUnderWay { return }
+        guard trip == nil else { return }
         // Here, since the trip's own opening keeps its mark (`startShowingDrawer()`): a mark a
         // trip before left goes, so the drawer opens marking what shows.
         if !isDrawerOpen {
             drawerMark = nil
         }
+        if place != .log {
+            justFinished = nil
+        }
         let hasLead = lead > .zero
-        trip = DrawerTrip(
-            place: place,
-            finished: place == .log ? trip?.finished : nil,
-            step: hasLead ? .lead : .drawer,
-        )
+        trip = DrawerTrip(place: place, step: hasLead ? .lead : .drawer)
         let timing = TripTiming(opening: opening, markWait: markWait)
         var opened: TripBeats?
         if !hasLead {
@@ -164,13 +156,13 @@ extension AppSession {
     /// the foreground: it lands where it was going with the drawer closed. Does nothing when none
     /// is under way.
     public func finishThroughDrawer() {
-        guard let trip, trip.isUnderWay else { return }
+        guard trip != nil else { return }
         closeDrawer()
     }
 
     /// A drawer starting to show marks what shows now, not where a finished trip went.
     func startShowingDrawer() {
-        if !isDrawerOpen, trip?.isUnderWay != true {
+        if !isDrawerOpen, trip == nil {
             drawerMark = nil
         }
     }
@@ -181,10 +173,9 @@ extension AppSession {
     /// History, then brought in.
     func endTrip(showing place: Showing) {
         trip?.beats?.cancel()
-        if place == .log, let finished = trip?.finished {
-            trip = DrawerTrip(place: .log, finished: finished, step: .awaitingLog)
-        } else {
-            trip = nil
+        trip = nil
+        if place != .log {
+            justFinished = nil
         }
     }
 
