@@ -36,6 +36,67 @@ final nonisolated class LinkWire: Sendable {
     /// What the phone sent that arrived.
     let fromPhone = Mutex<[LinkMessage]>([])
 
+    /// The queued way (`WatchQueue`): what each side queued and the other has yet to take,
+    /// delivered only when a test says, in order, however long after.
+    private let phoneQueue = Mutex(QueueEnd())
+    private let watchQueue = Mutex(QueueEnd())
+    let queuedToPhone = Mutex<[Data]>([])
+    let queuedToWatch = Mutex<[Data]>([])
+
+    private struct QueueEnd {
+        var received: AsyncStream<Data>
+        var feed: AsyncStream<Data>.Continuation
+
+        init() {
+            (received, feed) = AsyncStream.makeStream(of: Data.self)
+        }
+    }
+
+    var phoneQueued: WatchQueue {
+        WatchQueue(
+            received: phoneQueue.withLock { $0.received },
+            send: { data in self.queuedToWatch.withLock { $0.append(data) } },
+        )
+    }
+
+    var watchQueued: WatchQueue {
+        WatchQueue(
+            received: watchQueue.withLock { $0.received },
+            send: { data in self.queuedToPhone.withLock { $0.append(data) } },
+        )
+    }
+
+    /// The messages the Watch queued that the phone has yet to take.
+    var waitingForPhone: [LinkMessage] {
+        queuedToPhone.withLock { $0 }.compactMap { LinkMessage.decoded(from: $0) }
+    }
+
+    /// Delivers what the Watch queued to the phone app running now.
+    func deliverToPhone() {
+        let data = queuedToPhone.withLock { queued in
+            defer { queued = [] }
+            return queued
+        }
+        phoneQueue.withLock { end in
+            for item in data {
+                end.feed.yield(item)
+            }
+        }
+    }
+
+    /// Delivers what the phone queued to the Watch.
+    func deliverToWatch() {
+        let data = queuedToWatch.withLock { queued in
+            defer { queued = [] }
+            return queued
+        }
+        watchQueue.withLock { end in
+            for item in data {
+                end.feed.yield(item)
+            }
+        }
+    }
+
     var phoneMirror: WorkoutMirror {
         WorkoutMirror(
             events: phone.withLock { $0.events },
@@ -137,6 +198,10 @@ final nonisolated class LinkWire: Sendable {
         phone.withLock { end in
             end.feed.finish()
             end = End()
+        }
+        phoneQueue.withLock { end in
+            end.feed.finish()
+            end = QueueEnd()
         }
     }
 
