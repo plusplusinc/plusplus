@@ -110,6 +110,46 @@ extension WatchWorkoutTests {
         #expect(watch.hasSession)
     }
 
+    @Test("A session another app's workout ends as it is taken back leaves the Watch stopped")
+    func takenOverDuringRecovery() async throws {
+        let (live, at) = WatchFixture.set.live
+        var linked = LinkedWorkout()
+        let state = LinkState(rev: 1, watchSeq: 0, plan: live.workout, session: live.workoutSession)
+        linked.take(state, for: live.workoutSession.id)
+        let wire = Wire(recovers: true, late: (recover: 1, begin: 0))
+        let watch = try wire.watch(saved: JSONEncoder().encode(linked), now: at)
+        let recovering = Task { await watch.recover() }
+        await wire.slow.sleeper()
+        wire.takeOver()
+        #expect(await eventually { watch.stopped == .anotherApp })
+        wire.slow.advance(by: .seconds(1))
+        await recovering.value
+        #expect(watch.stopped == .anotherApp)
+        #expect(!watch.hasSession)
+    }
+
+    @Test("Continue holds, though a recovery asked meanwhile finds no session but its own")
+    func continueDuringRecovery() async throws {
+        let (live, at) = WatchFixture.set.live
+        var linked = LinkedWorkout()
+        let state = LinkState(rev: 1, watchSeq: 0, plan: live.workout, session: live.workoutSession)
+        linked.take(state, for: live.workoutSession.id)
+        let wire = Wire(recovers: false, late: (recover: 1, begin: 2))
+        let watch = try wire.watch(saved: JSONEncoder().encode(linked), now: at)
+        wire.takeOver()
+        #expect(await eventually { watch.stopped == .anotherApp })
+        let continuing = Task { await watch.continueHere() }
+        await wire.slow.sleeper()
+        let recovering = Task { await watch.recover() }
+        try #require(await eventually { wire.slow.sleepers == 2 })
+        wire.slow.advance(by: .seconds(1))
+        await recovering.value
+        wire.slow.advance(by: .seconds(1))
+        await continuing.value
+        #expect(watch.stopped == nil)
+        #expect(watch.hasSession)
+    }
+
     @Test("A Start that holds its session while the recovery finds none isn't called stopped")
     func startHoldsSessionAsRecoveryFindsNone() async throws {
         let wire = Wire(recovers: false, late: (recover: 2, begin: 1))

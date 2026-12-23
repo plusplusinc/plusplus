@@ -22,7 +22,9 @@ extension WatchWorkout {
     /// link: the Watch says it stopped (`WatchStop.unexplained`), once the system has answered,
     /// unless a session runs by then, as a Start's that began meanwhile.
     private func takeBack() async {
-        let recovered = await mirror.recover()
+        let before = stop
+        // One that stopped as it was taken back, as another app's workout began, is gone again.
+        let recovered = await mirror.recover() && stop == before
         if recovered {
             hasSession = true
             stop = nil // A first answer of none, then the session after all.

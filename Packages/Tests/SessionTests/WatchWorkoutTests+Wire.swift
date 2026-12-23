@@ -70,6 +70,11 @@ extension WatchWorkoutTests {
             try phone.yield(.received(LinkMessage(session: session, body: body).encoded()))
         }
 
+        /// Another app's workout begins, which ends ours.
+        func takeOver() {
+            phone.yield(.takenOver)
+        }
+
         /// The workout session reads a heart rate.
         func beat(_ reading: HeartRate) {
             phone.yield(.heartRate(reading))

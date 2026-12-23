@@ -204,11 +204,8 @@ private actor MirrorLink {
 /// new one connected, which read as the new one's and cut the link.
 private final class MirrorRelay: NSObject, HKWorkoutSessionDelegate, Sendable {
     let continuation: AsyncStream<MirrorEvent>.Continuation
-    private let current = Mutex<ObjectIdentifier?>(nil)
-    #if os(watchOS)
-    /// Whether the session followed has had a heart rate, so its first is logged once.
-    private let hasHeartRate = Mutex(false)
-    #endif
+    /// The session followed, and whether it has had a heart rate, so its first is logged once.
+    private let current = Mutex<(id: ObjectIdentifier?, hasHeartRate: Bool)>((nil, false))
 
     init(continuation: AsyncStream<MirrorEvent>.Continuation) {
         self.continuation = continuation
@@ -216,14 +213,11 @@ private final class MirrorRelay: NSObject, HKWorkoutSessionDelegate, Sendable {
 
     /// Takes `session`'s calls from now on, and no other's.
     func follow(_ session: HKWorkoutSession) {
-        current.withLock { $0 = ObjectIdentifier(session) }
-        #if os(watchOS)
-        hasHeartRate.withLock { $0 = false }
-        #endif
+        current.withLock { $0 = (ObjectIdentifier(session), false) }
     }
 
     private func isCurrent(_ session: HKWorkoutSession) -> Bool {
-        current.withLock { $0 == ObjectIdentifier(session) }
+        current.withLock { $0.id == ObjectIdentifier(session) }
     }
 
     func workoutSession(
@@ -281,9 +275,9 @@ extension MirrorRelay: HKLiveWorkoutBuilderDelegate {
               let quantity = statistics.mostRecentQuantity(),
               let interval = statistics.mostRecentQuantityDateInterval()
         else { return }
-        let isFirst = hasHeartRate.withLock { has in
-            defer { has = true }
-            return !has
+        let isFirst = current.withLock { current in
+            defer { current.hasHeartRate = true }
+            return !current.hasHeartRate
         }
         if isFirst {
             Logger.mirror.notice("First heart rate of the workout session")
