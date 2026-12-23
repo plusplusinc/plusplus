@@ -69,6 +69,16 @@ struct AppSessionAddExerciseTests {
         #expect(session.addExercise == nil)
     }
 
+    @Test("A finish, as the Watch's while Add exercise is open, closes Add exercise")
+    func finishClosesAddExercise() throws {
+        let session = try sessionKeepingLegs()
+        session.start(on: session.current.id)
+        session.openAddExercise()
+        session.finish()
+        #expect(session.workoutSession == nil)
+        #expect(session.addExercise == nil)
+    }
+
     @Test("A new workout starts Add exercise with no filter")
     func newWorkoutStartsClear() async throws {
         let session = try sessionKeepingLegs()
