@@ -149,6 +149,7 @@ UI test budget, each a series of named `XCTContext.runActivity` checks:
 `testWorkoutAndFiltersAtLargestTextSize`,
 `WorkoutAutosaveUITests/testWorkoutSurvivesRelaunch`,
 `WorkoutDrawerUITests/testDrawerSwitchesWorkouts` (a workout seeded),
+`RowSwipeUITests/testRowSwipedOpenClosesAsItBecomesCurrent`,
 `LiveWorkoutUITests/testLiveWorkoutSurvivesRelaunch`,
 `WorkoutFinishUITests/testFinishKeyKeepsTheWorkout` (one exercise of one set seeded),
 `RestAfterAddUITests/testRowsStayThroughARestAfterAnAdd`, and
