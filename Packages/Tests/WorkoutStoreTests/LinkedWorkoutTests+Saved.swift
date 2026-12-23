@@ -3,9 +3,9 @@ import Testing
 @testable import WorkoutStore
 
 /// JSON written by the build before a set could carry its own numbers, in `Fixtures/WireV1`,
-/// kept as it was written: a message from a Watch or phone on that build, and a copy the Watch
-/// saved on it, still read. Never edit those files; a change that needs to is a change to the
-/// wire's version.
+/// kept as it was written: the values in it, and a copy the Watch saved on that build, still
+/// read, though a message of that version is now dropped (`LinkMessage.version`). Never edit
+/// those files; a change that needs to is a change to the wire's version.
 extension LinkedWorkoutTests {
     static let row = UUID(uuidString: "00000000-0000-0000-0000-00000000000B")!
 

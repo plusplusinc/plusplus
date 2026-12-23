@@ -64,6 +64,7 @@ enum LaunchOptions {
             loggedSets: defaults.string(forKey: "seedWorkout").flatMap { Int($0) }
                 .map { max($0, 0) },
             time: defaults.string(forKey: "seedTime").flatMap { Int($0) }.map { max($0, 1) },
+            varies: defaults.bool(forKey: "seedVaried"),
         )
     }
 
@@ -108,7 +109,7 @@ enum LaunchOptions {
 }
 
 /// The workout, and the workout session on it, that `-seedExercises`, `-seedName`,
-/// `-seedSuperset`, `-seedSets`, and `-seedWorkout` ask for.
+/// `-seedSuperset`, `-seedSets`, `-seedVaried`, and `-seedWorkout` ask for.
 struct SeededWorkout {
     let name: String
     let exercises: [Exercise]
@@ -120,6 +121,26 @@ struct SeededWorkout {
     let loggedSets: Int?
     /// `-seedTime <seconds>`: every timed row's time, so a timed set runs out in seconds.
     let time: Int?
+    /// `-seedVaried YES`: every row's reps or time, and its weight, Variable, each set stepped
+    /// away from the row's own number, reps down and time and weight up: 10 reps at 35 lb over
+    /// three sets is 12, 10, 8 at 30, 35, 40 lb.
+    let varies: Bool
+
+    /// `row` with each set at its own numbers.
+    private static func varied(_ row: WorkoutExercise) -> WorkoutExercise {
+        var row = row
+        for part in [PlanPart.target, .weight] {
+            row.setVariable(true, part)
+            for round in row.rounds {
+                let fallsBy = part == .target && row.plan.repsBySet.isVariable ? 2 : -1
+                let steps = (2 - round) * fallsBy
+                for _ in 0 ..< abs(steps) {
+                    row.step(part, round: round, by: steps > 0 ? .up : .down)
+                }
+            }
+        }
+        return row
+    }
 
     func workout(weightUnit: WeightUnit) -> Workout {
         var workout = Workout(
@@ -132,7 +153,7 @@ struct SeededWorkout {
                 if let time, case .time = row.plan.target {
                     row.plan.target = .time(seconds: time)
                 }
-                return row
+                return varies ? Self.varied(row) : row
             },
         )
         if let superset {

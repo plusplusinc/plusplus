@@ -6,8 +6,9 @@ import Foundation
 /// late changes nothing, and a reconnect needs only each side's "here is what I hold".
 public struct LinkMessage: Codable, Equatable, Sendable {
     /// The wire's version: a message of another is dropped. The two apps install together, so
-    /// a mismatch lasts only between two installs.
-    public static let version = 1
+    /// a mismatch lasts only between two installs. 2 since a plan carries each set's numbers
+    /// (`WirePlan.Row.setTargets`): a Watch that ignored them would show every set the same.
+    public static let version = 2
 
     public enum Body: Codable, Equatable, Sendable {
         /// Sent by the phone as a mirrored session is handed to it, until the Watch answers;

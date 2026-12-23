@@ -45,13 +45,3 @@ extension Weight {
         abs(kilograms - other.kilograms) <= Self.sameMass
     }
 }
-
-extension WorkoutExercise {
-    /// The numbers its plan gives its sets of `round`: the plan's reps or time, and its weight
-    /// where the exercise holds one. Every set of an exercise is planned alike today, so each
-    /// round's are the same; asked by round so that no reader reads a set's plan off its
-    /// exercise once its sets can differ.
-    public func plannedNumbers(round _: Int) -> SetNumbers {
-        SetNumbers(target: plan.target, weight: shownWeight)
-    }
-}

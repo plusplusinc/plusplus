@@ -84,17 +84,21 @@ extension WorkoutExercise {
     /// The plan in one short line for the Watch's list and its rest before an exercise, its
     /// values as its sheet reads them (`value(of:locale:)`) joined by "×", but for one side
     /// "/side", as a pair's weight reads, not the sheet's "per side": "3 × 12",
-    /// "3 × 10/side × 25 lb", "3 × 1m".
+    /// "3 × 10/side × 25 lb", "3 × 1m"; where its sets differ, their range, since the line is
+    /// short however few they are: "3 × 8–12 × 30–40 lb".
     func compactPlan(locale: Locale) -> String {
         var parts: [PlanPart] = [.sets, .target]
         if shownWeight != nil {
             parts.append(.weight)
         }
+        let first = at(round: 1)
         return parts.map { part in
-            guard part == .target,
-                  exercise.isPerSide else { return value(of: part, locale: locale) }
+            let range = variedText(of: part, isRange: true, locale: locale)
+            guard part == .target, exercise.isPerSide else {
+                return range.map { qualified($0, part) } ?? first.value(of: part, locale: locale)
+            }
             // Word joiners keep "8/side" whole where a line breaks: it broke after the slash.
-            return plan.target.number(locale: locale) + "\u{2060}/\u{2060}side"
+            return (range ?? first.plan.target.number(locale: locale)) + "\u{2060}/\u{2060}side"
         }
         .joined(separator: "\(noBreakSpace)× ")
     }

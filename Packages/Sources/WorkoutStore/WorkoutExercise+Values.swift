@@ -56,15 +56,24 @@ extension WorkoutExercise {
     }
 
     /// A part's value in words, for VoiceOver: "3 sets", "10 reps per side", "20 pounds per
-    /// side".
+    /// side", "30, 35, and 40 pounds".
     public func spokenValue(of part: PlanPart, locale: Locale = .current) -> String {
         switch part {
         case .sets:
             counted(plan.sets, "set", "sets", locale: locale)
         case .target:
-            qualified(plan.target.spokenText(locale: locale), .target)
+            qualified(
+                spokenVariedText(of: .target, locale: locale)
+                    ?? plannedNumbers(round: 1).target.spokenText(locale: locale),
+                .target,
+            )
         case .weight:
-            qualified(plan.weight?.spokenText(locale: locale) ?? "", .weight, spoken: true)
+            qualified(
+                spokenVariedText(of: .weight, locale: locale)
+                    ?? plannedNumbers(round: 1).weight?.spokenText(locale: locale) ?? "",
+                .weight,
+                spoken: true,
+            )
         case .rest:
             Self.spokenRest(rest, locale: locale)
         }

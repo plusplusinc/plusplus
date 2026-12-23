@@ -4,8 +4,8 @@ import Testing
 
 /// The current set's own numbers on the link: `Fixtures/WireV1/state-own-numbers.json` is
 /// `state.json` with the session's `own` as the build that added it sends it, the first of the
-/// wire's fields a build before it does not know. Never edit the file: a Watch and a phone on
-/// different builds meet over it.
+/// wire's fields a build before it does not know. Never edit the file: a Watch's saved copy can
+/// hold it.
 extension LinkedWorkoutTests {
     @Test("""
     A state whose current set holds its own numbers reads, is sent whole, and logs at them on \
