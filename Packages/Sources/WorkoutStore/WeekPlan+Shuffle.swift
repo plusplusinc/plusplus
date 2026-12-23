@@ -24,6 +24,45 @@ extension WeekPlan {
         /// listed is held next until a finish after it (`heldFirst(after:)`). Nil: every finish
         /// is done in the deck.
         public let roundStart: Date?
+        /// The workouts still to come in the pass at `roundStart`, in order, where an add or a
+        /// remove on Routine (`carrying(from:to:after:at:)`) started the draw there: the deck
+        /// starts from them, one no longer in the order left out, and deals afresh once they
+        /// are done. Nil: the deck starts from a deal.
+        public let carried: [Workout.ID]?
+
+        public init(seed: UInt64, round: Int, roundStart: Date?, carried: [Workout.ID]? = nil) {
+            self.seed = seed
+            self.round = round
+            self.roundStart = roundStart
+            self.carried = carried
+        }
+
+        /// The draw after a change to the order, from `old` to `new`, at `start`, after the
+        /// `counted` finishes, all before it: the pass as it stands carried from `start`, one
+        /// removed out of it and one added in the place the pass's deal gives it among the rest,
+        /// so the rest keep their order.
+        func carrying(
+            from old: [Workout.ID],
+            to new: [Workout.ID],
+            after counted: [WorkoutFinish],
+            at start: Date,
+        ) -> Self {
+            let deck = Deck(order: old, counted: counted, shuffle: self)
+            let dealt = Deck(order: new, counted: [], shuffle: self).sorted(deck.pass)
+            var left = deck.left.filter(new.contains)
+            for added in new where !old.contains(added) {
+                let place = dealt.firstIndex(of: added) ?? 0
+                left.insert(
+                    added,
+                    at: left.firstIndex { (dealt.firstIndex(of: $0) ?? 0) > place } ?? left.count,
+                )
+            }
+            // One removed may leave the one that ended the last pass first: it trades places.
+            if left.count > 1, left.first == counted.last?.workoutID {
+                left.swapAt(0, 1)
+            }
+            return Self(seed: seed, round: round, roundStart: start, carried: left)
+        }
 
         /// Whether `finish` came after `roundStart`, so it is done in the deck, or with Loop ends
         /// the hold; with no start, every finish does.
@@ -58,9 +97,22 @@ extension WeekPlan {
                 self.order = order
                 self.shuffle = shuffle
                 let played = counted.filter(shuffle.isPlayed)
-                let before = counted.last { !shuffle.isPlayed($0) }
+                let before = counted.last { !shuffle.isPlayed($0) }?.workoutID
                 left = []
-                left = deal(0, after: before?.workoutID)
+                if let carried = shuffle.carried {
+                    // A workout deleted since drops out, and the one just done never moves up to
+                    // first.
+                    left = carried.filter(order.contains)
+                    if left.count > 1, left.count < carried.count, left.first == before {
+                        left.swapAt(0, 1)
+                    }
+                    if left.isEmpty {
+                        pass = 1
+                        left = deal(pass, after: before)
+                    }
+                } else {
+                    left = deal(0, after: before)
+                }
                 for finish in played {
                     done(finish.workoutID)
                 }
@@ -77,19 +129,24 @@ extension WeekPlan {
 
             /// The order dealt for `pass`, `justDone` not first unless it is the only one.
             func deal(_ pass: Int, after justDone: Workout.ID?) -> [Workout.ID] {
+                var dealt = sorted(pass)
+                if dealt.count > 1, dealt.first == justDone {
+                    dealt.swapAt(0, 1)
+                }
+                return dealt
+            }
+
+            /// The order sorted by the keys `pass` draws, before the one just done is moved.
+            func sorted(_ pass: Int) -> [Workout.ID] {
                 let salt = Shuffle.mix(shuffle.salt ^ Shuffle.mix(UInt64(bitPattern: Int64(pass))))
                 // A tie, all but impossible, goes by id, so it too is the same each launch.
-                var dealt = order.sorted { first, second in
+                return order.sorted { first, second in
                     let (one, two) = (
                         Shuffle.mix(salt ^ Shuffle.key(first)),
                         Shuffle.mix(salt ^ Shuffle.key(second)),
                     )
                     return one != two ? one < two : Shuffle.key(first) < Shuffle.key(second)
                 }
-                if dealt.count > 1, dealt.first == justDone {
-                    dealt.swapAt(0, 1)
-                }
-                return dealt
             }
         }
 
@@ -203,26 +260,41 @@ extension WeekPlan {
     }
 
     /// Routine's add: `id` at the end of the order, unless it is in it already. With Loop, the
-    /// rest stay as they showed, the top one held next (`reorder(_:finishes:now:)`).
+    /// rest stay as they showed, the top one held next (`reorder(_:finishes:now:)`); with
+    /// Shuffle, it takes its dealt place among those still to come in the pass.
     public mutating func add(_ id: Workout.ID, finishes: [WorkoutFinish], now: Date) {
         guard !order.contains(id) else { return }
         keepingRowsShown(finishes, now: now) { $0.add(id) }
     }
 
     /// Routine's remove: `id` out of the order. With Loop, the rest stay as they showed, the top
-    /// one held next (`reorder(_:finishes:now:)`).
+    /// one held next (`reorder(_:finishes:now:)`); with Shuffle, the rest of the pass keeps its
+    /// order.
     public mutating func remove(_ id: Workout.ID, finishes: [WorkoutFinish], now: Date) {
         guard order.contains(id) else { return }
         keepingRowsShown(finishes, now: now) { $0.remove(id) }
     }
 
     /// Makes `change` to the order; with Loop, then puts the order as the rows showed before it,
-    /// one added at the end, and holds the top one next.
+    /// one added at the end, and holds the top one next. With Shuffle, the pass as it stood is
+    /// carried from the change (`Shuffle.carried`): a replay of every finish against the new
+    /// order would deal one added into passes long done and hold them open for it.
     private mutating func keepingRowsShown(
         _ finishes: [WorkoutFinish],
         now: Date,
         _ change: (inout Self) -> Void,
     ) {
+        if ordering == .shuffle, let shuffle {
+            let (old, counted) = (order, counted(finishes))
+            change(&self)
+            self.shuffle = shuffle.carrying(
+                from: old,
+                to: order,
+                after: counted,
+                at: Self.start(after: self.counted(finishes), now: now),
+            )
+            return
+        }
         guard ordering == .loop, seed != nil else { return change(&self) }
         let shown = loopRows(next: coming(after: counted(finishes), count: 1).first)
         holdingFirst(finishes, now: now) { plan in

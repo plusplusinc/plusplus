@@ -37,6 +37,7 @@ struct StoredNamesTests {
         23: StoreSchemaV23.self,
         24: StoreSchemaV24.self,
         25: StoreSchemaV25.self,
+        26: StoreSchemaV26.self,
     ]
 
     /// Every stored entity's properties and the version each first shipped in, written down from
@@ -147,6 +148,7 @@ struct StoredNamesTests {
             "editedAt": 18,
             "id": 18,
             "ordering": 19,
+            "shuffleCarried": 26,
             "shuffleRound": 19,
             "shuffleRoundStart": 19,
             "shuffleSeed": 19,
