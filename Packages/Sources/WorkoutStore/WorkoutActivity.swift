@@ -364,7 +364,9 @@ extension LiveWorkout {
 
     /// A timed set's length now, its +15 s taps in; nil for a reps set.
     private func timedLength(of set: PlannedSet) -> Double? {
-        guard let item = row(of: set), case let .time(seconds) = item.plan.target else {
+        guard let item = row(of: set),
+              case let .time(seconds) = item.plannedNumbers(round: set.round).target
+        else {
             return nil
         }
         let added = setCount?.set == set ? setCount?.added ?? 0 : 0

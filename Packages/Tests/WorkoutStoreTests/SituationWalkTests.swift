@@ -207,7 +207,10 @@ extension SituationWalkTests {
             if let current = live.currentSet {
                 actions.append(.log(current))
                 if let row = live.currentExercise {
-                    actions.append(.log(current, done: Self.more(row.plannedNumbers)))
+                    actions.append(.log(
+                        current,
+                        done: Self.more(row.plannedNumbers(round: current.round)),
+                    ))
                 }
                 let after = live.workout.nextSet(
                     notIn: Set(live.workoutSession.sets.map(\.planned)).union([current]),

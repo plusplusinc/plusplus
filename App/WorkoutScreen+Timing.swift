@@ -110,8 +110,8 @@ extension WorkoutScreen {
     /// at the line's trailing end where it fits beside the counter, else under it, as "then rest
     /// 0:30" will once it counts; the change comes in the same update as the slot's, so the line
     /// changes once, with it.
-    func timedCaption(_ focus: inout RowFocus, of item: WorkoutExercise) {
-        guard case let .time(seconds) = item.plan.target else { return }
+    func timedCaption(_ focus: inout RowFocus, of item: WorkoutExercise, on set: PlannedSet) {
+        guard case let .time(seconds) = item.plannedNumbers(round: set.round).target else { return }
         focus.afterRoom = [focus.after, RestBlock.spoken(Double(seconds), locale: locale)]
             .compactMap(\.self)
         if case let .startIn(time?) = setWait(of: item.id, current: item.id)?.kind {
@@ -153,7 +153,7 @@ extension WorkoutScreen {
         {
             return rest
         }
-        guard case let .time(seconds) = row.plan.target else {
+        guard case let .time(seconds) = plannedNumbers(of: row, in: shown).target else {
             return repsStartIn(of: row, in: shown) ?? rest
         }
         let time = RestBlock.spoken(Double(seconds), locale: locale)
@@ -210,6 +210,13 @@ extension WorkoutScreen {
             kind: .startIn(time: RestBlock.spoken(Double(timed.length), locale: locale)),
             isPaused: workoutSession.isPaused,
         )
+    }
+
+    /// What `row` plans for the set it is up to in `shown`: the current set where it is the
+    /// row's, else its first.
+    private func plannedNumbers(of row: WorkoutExercise, in shown: LiveWorkout) -> SetNumbers {
+        let round = shown.currentSet.flatMap { $0.row == row.id ? $0.round : nil } ?? 1
+        return row.plannedNumbers(round: round)
     }
 
     /// The current set's status as drawn, Start's beats included, which the key leaves out

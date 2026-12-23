@@ -63,7 +63,7 @@ extension Workout {
         for (index, set) in order.enumerated() {
             if let row = rows[set.row] {
                 total += Self.startIn(before: set, after: index > 0 ? order[index - 1] : nil)
-                switch row.plan.target {
+                switch row.plannedNumbers(round: set.round).target {
                 case let .reps(reps): total += reps * WorkoutSummary.secondsPerRep
                 case let .time(seconds): total += seconds
                 }
