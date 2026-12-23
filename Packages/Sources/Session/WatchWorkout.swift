@@ -118,6 +118,7 @@ public final class WatchWorkout {
         } catch {
             // It may have got as far as running, which would keep it running until next launch.
             Logger.watch.error("The workout session did not begin: \(error)")
+            awaitedStart = nil
             await mirror.end()
             return
         }
@@ -130,14 +131,14 @@ public final class WatchWorkout {
     }
 
     /// At launch: a workout session the system kept through a relaunch is taken back with the
-    /// workout saved, or ended with none.
+    /// workout saved, or ended with none, unless a Start the phone ran meanwhile now waits.
     public func recover() async {
         guard await mirror.recover() else { return }
-        if linked == nil {
-            await mirror.end()
-        } else {
+        if linked != nil {
             sendHeld()
             reschedule()
+        } else if awaitedStart == nil {
+            await mirror.end()
         }
     }
 
@@ -362,7 +363,8 @@ extension WatchWorkout {
     /// session or bring back the finished page. `LinkMessage.noWorkout`'s is the same each time.
     private func take(_ end: LinkEnd, for session: UUID) {
         guard session != endedSession || session == LinkMessage.noWorkout else { return }
-        if let held = linked?.sessionID, held != session {
+        let held = linked?.sessionID
+        if let held, held != session, awaitedStart == nil {
             // Another workout's end: a phone that ended this one out of reach could not say so,
             // and answers this hello with this one's end, or its state.
             send(.hello, session: held)
@@ -370,6 +372,15 @@ extension WatchWorkout {
         }
         // With no workout, only a Start still waiting has a workout session to end.
         guard linked != nil || awaitedStart != nil else { return }
+        if awaitedStart != nil, session == held {
+            // Held from before the Start, so over on the phone: the Start's session goes on.
+            endedSession = session
+            linked = nil
+            write(nil)
+            clock?.cancel()
+            return
+        }
+        // Any other end while a Start waits is the Start's, and ends what was held with it.
         awaitedStart = nil
         if end.finished {
             ended = end
