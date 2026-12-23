@@ -8,7 +8,8 @@ Swift 6 language mode, strict concurrency, approachable concurrency, and `Existe
 everywhere.
 
 - In main-actor-default modules, do not sprinkle `@MainActor` on types: it is already implied.
-  Leave the main actor deliberately with `@concurrent` (for CPU work) or `nonisolated`.
+  Leave the main actor deliberately with `@concurrent` (for CPU work) or `nonisolated`, never to
+  quiet a concurrency error.
 - In nonisolated modules, make types `Sendable` value types or actors.
 - `@unchecked Sendable` needs a comment justifying why it is safe. Last resort.
 - State is `@Observable`.

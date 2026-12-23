@@ -8,7 +8,7 @@ repo. Everything here is committed and shared; per-developer overrides go in
 
 `scripts/` is the single source of truth for building, testing, linting, and running. The
 project skills in `.claude/skills/` wrap them with the judgment an agent needs (what to check in
-a screenshot, when `fast` is enough). Xcode Cloud runs `scripts/lint.sh` too, so the agent, a
+a screenshot). Xcode Cloud runs `scripts/lint.sh` too, so the agent, a
 human, and CI cannot disagree about what "clean" means.
 
 ## CLI, script, or MCP

@@ -140,6 +140,9 @@ moment of motion is drawn through an internal initializer, as a held row is thro
 and the drawer through `SideDrawer`'s `progress:`; a suggestion's arrival comes from
 `typingFrame(of:at:)`'s values.
 
+A failed snapshot's images are attachments in the result bundle: `xcrun xcresulttool export
+attachments --path .build/results/test.xcresult --output-path <folder>`.
+
 ## UI tests
 
 There is one UI test per launch configuration, split by feature where one test would pass the
