@@ -46,6 +46,11 @@ nonisolated struct TextContrastTests {
         var pairs = [
             Pair(words: "No exercises", drawn: EmptyNote.ink, ground: .background),
             Pair(words: "Add a note", drawn: NoteCard.ink, ground: .surface),
+            Pair(
+                words: "Not scheduled",
+                drawn: WorkoutRow.Next.notScheduled.color,
+                ground: .background,
+            ),
         ]
         // The workout's day capsule and the note's sheet are iOS's alone, so the simulator run
         // holds them.
