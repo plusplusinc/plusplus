@@ -234,6 +234,26 @@ struct AppSessionAddExerciseTests {
         #expect(try await store.exercises().exercises(using: blocks).isEmpty)
     }
 
+    @Test("A piece deleted just before its edit stays deleted")
+    func editAfterDeleteStoresNothing() async throws {
+        let session = try sessionKeepingLegs()
+        let blocks = try #require(await session.createEquipment(named: "Blocks"))
+        // The main actor runs these in order: the edit is called while the delete is under way.
+        let delete = Task { await session.deleteEquipment(blocks, weightUnit: .pounds) }
+        let edit = Task {
+            await session.editEquipment(
+                blocks,
+                name: "Yoga blocks",
+                property: .weight,
+                weightUnit: .pounds,
+            )
+        }
+        await delete.value
+        await edit.value
+        #expect(!session.exercises.equipment.contains(blocks))
+        #expect(try await store.exercises().equipment.created(blocks) == nil)
+    }
+
     @Test("A rename to a built-in's name, another piece's, or nothing leaves the piece's name")
     func renameRefusesATakenName() async throws {
         let session = try sessionKeepingLegs()
