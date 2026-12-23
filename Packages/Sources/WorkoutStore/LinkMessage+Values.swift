@@ -16,9 +16,39 @@ public struct WirePlan: Codable, Equatable, Sendable {
         var sets: Int
         var target: WireTarget
         var weight: WireWeight?
+        /// Each set's own reps or seconds, as `target` is, the first set's first, where they are
+        /// Variable; nil, and left out of the message, where every set takes `target`. A Watch
+        /// build without the field shows `target` for every set, and its log, sent with no
+        /// numbers, the phone logs at the set's own; so the wire's version stays, and no set
+        /// logged between two installs is dropped.
+        var setTargets: [Int]?
+        /// Each set's own weight, in `weight`'s unit, likewise.
+        var setWeights: [Double]?
         var rest: Int
         var supersetID: UUID?
         var roundRest: Int?
+
+        /// The plan these numbers spell, its rest set by hand to the seconds it came as.
+        var plan: ExercisePlan {
+            var plan = ExercisePlan(
+                sets: sets,
+                target: target.target,
+                weight: weight?.weight,
+                rest: .byHand(seconds: rest),
+            )
+            if let setTargets {
+                let bySet = SetValues(isVariable: true, values: setTargets)
+                if plan.target.isTime {
+                    plan.secondsBySet = bySet
+                } else {
+                    plan.repsBySet = bySet
+                }
+            }
+            if let setWeights {
+                plan.weightBySet = SetValues(isVariable: true, values: setWeights)
+            }
+            return plan
+        }
     }
 
     var id: UUID
@@ -38,6 +68,9 @@ public struct WirePlan: Codable, Equatable, Sendable {
                 sets: row.plan.sets,
                 target: WireTarget(row.plan.target),
                 weight: row.plan.weight.map(WireWeight.init),
+                setTargets: row.isVariable(.target)
+                    ? row.amounts(of: .target).map { Int($0) } : nil,
+                setWeights: row.isVariable(.weight) ? row.amounts(of: .weight) : nil,
                 rest: row.rest,
                 supersetID: row.supersetID,
                 roundRest: workout.restAfterRound(of: row.id),
@@ -59,12 +92,7 @@ public struct WirePlan: Codable, Equatable, Sendable {
                     perSide: row.isPerSide,
                     tags: .groupOnly,
                 ),
-                plan: ExercisePlan(
-                    sets: row.sets,
-                    target: row.target.target,
-                    weight: row.weight?.weight,
-                    rest: .byHand(seconds: row.rest),
-                ),
+                plan: row.plan,
                 supersetID: row.supersetID,
                 roundRest: row.roundRest.map { Rest.byHand(seconds: $0) } ?? .neverSet,
             )

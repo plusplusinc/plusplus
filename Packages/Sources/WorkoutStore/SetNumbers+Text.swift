@@ -62,7 +62,7 @@ extension LiveWorkout {
         // Worked out once: each is a walk of the whole workout.
         let currentSet = currentSet
         let logged = Set(workoutSession.sets.lazy.filter { $0.row == row }.map(\.planned))
-        return (1 ... max(item.plan.sets, 1)).map { round in
+        return item.rounds.map { round in
             let sets = item.sides.map { PlannedSet(row: row, round: round, side: $0) }
             let done = sets.filter { $0.isDone(in: logged) }
             let state: LineSet.State = if done.count == sets.count {
