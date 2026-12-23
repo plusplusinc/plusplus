@@ -57,6 +57,7 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
             XCTAssertEqual(title.value as? String, "Chest")
         }
         rowCustomizes(in: app)
+        customizedNameSurvivesLeaving(in: app)
         builtInHoldMenuCustomizes(in: app)
         customizeInPickerDeletes(in: app)
         workoutsScreenDrillsIn(in: app, title: title)
