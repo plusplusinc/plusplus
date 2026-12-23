@@ -210,10 +210,12 @@ struct WeekScreen: View {
                                                 lastRowHeight = $0
                                             }
                                         }
-                                        .onGeometryChange(for: ArrivalPlace?.self) { proxy in
+                                        // Sendable: it takes the arriving row's id, not the
+                                        // screen's state.
+                                        .onGeometryChange(for: ArrivalPlace?.self) { [arriving] in
                                             workout.id == arriving ? ArrivalPlace(
                                                 of: workout.id,
-                                                proxy,
+                                                $0,
                                             ) : nil
                                         } action: { place in
                                             if let place {

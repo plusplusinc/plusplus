@@ -233,7 +233,7 @@ extension WorkoutScreen {
             let start = ContinuousClock.now
             try await beat(until: start + .seconds(SetMotion.heldRoll))
             withAnimation(SetMotion.rolling) {
-                phase.rollOn(in: arrive(lead: SetMotion.roll))
+                _ = phase.rollOn(in: arrive(lead: SetMotion.roll))
             }
         }
     }
