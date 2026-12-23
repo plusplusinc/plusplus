@@ -26,6 +26,9 @@ final nonisolated class LinkWire: Sendable {
     /// The Watch's sends return as sent and never arrive, as one to a phone app that took it
     /// and did nothing with it.
     let dropsWatchSends = Mutex(false)
+    /// The Watch app from before a plan carried each set's numbers, as between the two installs
+    /// of an update: it reads the phone's plan without them.
+    let watchIsBehind = Mutex(false)
     /// Whether the Watch's workout session is paused, and how often it was ended.
     let isSessionPaused = Mutex(false)
     let sessionEnds = Mutex(0)
@@ -51,6 +54,7 @@ final nonisolated class LinkWire: Sendable {
                 if let message {
                     self.fromPhone.withLock { $0.append(message) }
                 }
+                let data = self.asOlderWatchReads(data)
                 _ = self.watch.withLock { $0.feed.yield(.received(data)) }
             },
         )
@@ -74,6 +78,22 @@ final nonisolated class LinkWire: Sendable {
                 }
             },
         )
+    }
+
+    /// `data` as the Watch reads it: while it is behind, with no set's own numbers in the plan,
+    /// keys its decoder ignores.
+    private func asOlderWatchReads(_ data: Data) -> Data {
+        guard watchIsBehind.withLock({ $0 }),
+              var message = LinkMessage.decoded(from: data),
+              case var .state(state) = message.body, var plan = state.plan
+        else { return data }
+        for index in plan.rows.indices {
+            plan.rows[index].setTargets = nil
+            plan.rows[index].setWeights = nil
+        }
+        state.plan = plan
+        message.body = .state(state)
+        return (try? message.encoded()) ?? data
     }
 
     /// The link comes up: each side hears of it.

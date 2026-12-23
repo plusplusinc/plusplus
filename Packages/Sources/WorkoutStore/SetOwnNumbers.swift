@@ -108,17 +108,3 @@ extension LiveWorkout {
         return dropped
     }
 }
-
-extension WorkoutExercise {
-    /// The row with its plan's reps or time, and its weight where it holds one, set to
-    /// `numbers`: a set's own numbers read as the row's plan reads.
-    public func at(_ numbers: SetNumbers?) -> Self {
-        guard let numbers else { return self }
-        var row = self
-        row.plan.target = numbers.target
-        if let weight = numbers.weight, row.plan.weight != nil {
-            row.plan.weight = weight
-        }
-        return row
-    }
-}

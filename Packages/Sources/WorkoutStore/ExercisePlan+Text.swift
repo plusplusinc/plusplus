@@ -8,37 +8,29 @@ let noBreakSpace = "\u{00A0}"
 
 extension WorkoutExercise {
     /// The row's detail line in parts: the plan, then the weight if it holds one.
-    /// "3 × 10 reps per side", "50 lb".
+    /// "3 × 10 reps per side", "50 lb"; where its sets differ, each set's number, which count the
+    /// sets themselves, "12, 10, 8 reps", "30, 35, 40 lb", or for more than `mostListed` sets
+    /// their range after the count, "6 × 6–12 reps".
     public func detailParts(locale: Locale = .current) -> [String] {
-        let sets = plan.sets.localized(locale)
-        return line(
-            amount: plan.target.text(locale: locale),
-            sets: "\(sets)\(noBreakSpace)×\(noBreakSpace)",
-            weight: shownWeight?.text(locale: locale),
-            spoken: false,
-        )
+        let sets = "\(plan.sets.localized(locale))\(noBreakSpace)×\(noBreakSpace)"
+        let first = plannedNumbers(round: 1)
+        let amount = variedText(of: .target, locale: locale).map {
+            (isListed ? "" : sets) + $0 + (plan.target.isTime ? "" : noBreakSpace + "reps")
+        } ?? (plan.sets > 1 ? sets : "") + first.target.text(locale: locale)
+        let weight = variedText(of: .weight, locale: locale)
+            ?? first.weight?.text(locale: locale)
+        return [qualified(amount, .target)] + (weight.map { [qualified($0, .weight)] } ?? [])
     }
 
-    /// The detail line in words, for VoiceOver: "3 sets of 10 reps per side, 50 pounds".
+    /// The detail line in words, for VoiceOver: "3 sets of 10 reps per side, 50 pounds"; where
+    /// its sets differ, "3 sets: 12, 10, and 8 reps; 30, 35, and 40 pounds".
     public func spokenDetail(locale: Locale = .current) -> String {
-        let sets = plan.sets.localized(locale)
-        return line(
-            amount: plan.target.spokenText(locale: locale),
-            sets: "\(sets) sets of ",
-            weight: shownWeight?.spokenText(locale: locale),
-            spoken: true,
-        )
-        .joined(separator: ", ")
-    }
-
-    /// The amount, after the sets count unless there is one set, and per side when it is, then
-    /// the weight, per side when it is a pair's.
-    private func line(amount: String, sets: String, weight: String?, spoken: Bool) -> [String] {
-        var parts = [qualified(plan.sets > 1 ? sets + amount : amount, .target)]
-        if let weight {
-            parts.append(qualified(weight, .weight, spoken: spoken))
-        }
-        return parts
+        let varies = variedAmounts(of: .target) != nil
+        let sets = plan.sets.localized(locale) + (varies ? " sets: " : " sets of ")
+        let amount = (plan.sets > 1 ? sets : "") + spokenValue(of: .target, locale: locale)
+        guard shownWeight != nil else { return amount }
+        let isListOfLists = varies || variedAmounts(of: .weight) != nil
+        return amount + (isListOfLists ? "; " : ", ") + spokenValue(of: .weight, locale: locale)
     }
 
     /// `text` followed by what a part's number is for, if anything: "per side" after reps or a
