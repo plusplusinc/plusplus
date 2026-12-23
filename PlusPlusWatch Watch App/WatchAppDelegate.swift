@@ -16,6 +16,7 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
         saved: try? Data(contentsOf: WatchAppDelegate.savedURL),
         write: WatchAppDelegate.save,
         haptic: WatchAppDelegate.play,
+        queue: .live,
     )
 
     func applicationDidFinishLaunching() {

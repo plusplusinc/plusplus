@@ -89,8 +89,10 @@ public actor Store {
     }
 
     /// Saves the workout session as it is now, every field. Once it has ended, its workout, if
-    /// cleared to nothing while it ran, goes in the same save.
-    public func save(_ workoutSession: WorkoutSession) throws {
+    /// cleared to nothing while it ran, goes in the same save. With `owesHealth`, as for a
+    /// finished one whose times changed, the Health workout kept for it is forgotten in the same
+    /// save, so the next catch-up saves it again in place of the one Health holds.
+    public func save(_ workoutSession: WorkoutSession, owesHealth: Bool = false) throws {
         try saveOrRollback {
             let target = try storedWorkoutSession(id: workoutSession.id) ?? {
                 let new = StoredWorkoutSession(id: workoutSession.id)
@@ -98,6 +100,9 @@ public actor Store {
                 return new
             }()
             target.write(workoutSession)
+            if owesHealth {
+                target.update(\.healthWorkoutID, to: nil)
+            }
             writeSets(workoutSession.sets, of: target)
             if !workoutSession.isInProgress {
                 try deleteIfCleared(workoutID: workoutSession.workoutID)

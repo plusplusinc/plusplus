@@ -226,6 +226,11 @@ private final class MirrorRelay: NSObject, HKWorkoutSessionDelegate, Sendable {
 
     func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: any Error) {
         Logger.mirror.error("Workout session failed: \(error)")
+        if isCurrent(workoutSession),
+           (error as? HKError)?.code == .errorAnotherWorkoutSessionStarted
+        {
+            continuation.yield(.takenOver)
+        }
     }
 
     func workoutSession(

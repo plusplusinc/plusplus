@@ -1,3 +1,4 @@
+import Health
 import Session
 import SwiftUI
 import WorkoutStore
@@ -14,6 +15,11 @@ struct PlusPlusWatchApp: App {
             WatchRoot(workout: delegate.workout)
                 .readsScreenCorners()
                 .preferredColorScheme(.dark)
+        }
+        // The phone's queued end wakes the app in the background: the wake ends once it is
+        // taken, as one left open spends the app's background time until watchOS ends it.
+        .backgroundTask(.watchConnectivity) {
+            await WatchQueue.live.drained()
         }
     }
 }
@@ -89,6 +95,12 @@ struct WatchRoot: View {
     private var running: some View {
         if let ended = workout.ended {
             FinishedPage(end: ended) { workout.dismissEnded() }
+        } else if let stop = workout.stopped {
+            StoppedPage(stop: stop) {
+                Task { await workout.continueHere() }
+            } close: {
+                workout.leaveStopped()
+            }
         } else if let live = workout.live, live.workoutSession.isInProgress {
             WorkoutPages(
                 live: live,
@@ -109,6 +121,10 @@ struct WatchRoot: View {
         let (live, at) = fixture.live
         if fixture == .finished {
             FinishedPage(end: LinkEnd(live.finishing(at: at), at: at), plays: false) { }
+        } else if fixture == .takenOver {
+            StoppedPage(stop: .anotherApp) { } close: { }
+        } else if fixture == .stopped {
+            StoppedPage(stop: .unexplained) { } close: { }
         } else {
             WorkoutPages(
                 live: live,

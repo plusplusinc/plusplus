@@ -87,7 +87,7 @@ with the feature.
 - The title and a generated name typing in: `TitleTextView`, `EditableTitle+Typing.swift`,
   `SuggestionTiming`. The exercise sheet: `ValueRow`, `ValueRuler` (`RulerScale`), `TimePiece`,
   `PlanValueRow`, `ExerciseSheet.swift`, its note `NoteCard` and `NoteSheet`; a set's own, `SetSheet`. The current exercise's
-  large numbers: `CurrentFigures`, sized by `CurrentFigure`.
+  numbers: `CurrentFigures`, sized by `CurrentFigure`; `LoggedSets`.
 - Settings: `SettingsSheet` (`AppearanceChoice`, `HealthChoice`), `AboutScreen`, `SettingRow`, `InfoRow`, `AppearancePicture`, `PhoneScheme`,
   `Appearance`, `Look`, `Palette`, `sheetGround(filled:)`.
 

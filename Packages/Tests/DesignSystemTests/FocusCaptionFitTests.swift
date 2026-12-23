@@ -68,31 +68,20 @@ struct FocusCaptionFitTests {
         }
     }
 
-    @Test("At AX5, done's own line is then rest's first, and no blank line is kept for it")
+    @Test("At AX5, the caption is the lead alone, no done and no then rest, with a set and resting")
     func largestSize() {
         let current = Self.focus(word: "Set", isDone: false)
         let bare = ProgressLine(focus: current, keepsDoneRoom: false)
-        // As narrow as the lead without "done", so "done" needs a line of its own.
         let width = ceil(Self.size(bare, type: .accessibility5).width)
         let lead = Self.size(bare, width: width, type: .accessibility5)
-        let resting = Self.focus(word: "Set", isDone: true)
-        let withDone = Self.size(ProgressLine(focus: resting), width: width, type: .accessibility5)
-        #expect(withDone.height > lead.height)
-        let end = Self.size(Self.endWords, width: width, type: .accessibility5)
-        #expect(end.height > 0)
         for isDone in [false, true] {
             let caption = FocusCaption(
                 focus: Self.focus(word: "Set", isDone: isDone),
                 isResting: isDone,
             )
             let height = Self.size(caption, width: width, type: .accessibility5).height
-            #expect(height == lead.height + end.height, "done \(isDone)")
+            #expect(height == lead.height, "done \(isDone)")
         }
-        // With no rest after the set, nothing follows "of 3": the line is the lead alone.
-        var noRest = current
-        noRest.after = nil
-        let caption = FocusCaption(focus: noRest, isResting: false)
-        #expect(Self.size(caption, width: width, type: .accessibility5).height == lead.height)
     }
 
     /// Not only at the accessibility sizes: "done" on a row of its own shares it with the end

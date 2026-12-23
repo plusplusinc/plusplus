@@ -132,6 +132,14 @@ final class StepClock: Clock {
         state.withLock { !$0.sleepers.isEmpty }
     }
 
+    /// Whether something sleeps until `offset` from now: a beat that sleeps after the clock
+    /// moves on would sleep past an `advance` made before it, so a test waits for this first.
+    func isAsleep(until offset: Duration) -> Bool {
+        state.withLock { state in
+            state.sleepers.contains { $0.deadline == state.now.advanced(by: offset) }
+        }
+    }
+
     /// How many are asleep on the clock.
     var sleepers: Int {
         state.withLock(\.sleepers.count)

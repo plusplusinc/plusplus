@@ -3,7 +3,8 @@ import SwiftUI
 /// Which set or round the current exercise is on, as its caption line shows it at the
 /// accessibility sizes and for a set done a side at a time (`SetLine` labels the sets otherwise):
 /// "Set 2 of 3",
-/// and while resting after that set, "Set 2 of 3 done".
+/// and while resting after that set, "Set 2 of 3 done". At the accessibility sizes, "2 of 3"
+/// alone, the bars over it saying what it counts.
 public struct SetPlace: Equatable {
     /// The word that names where it is: "Set", or "Round" in a superset of more than one.
     public var word: String
@@ -71,9 +72,10 @@ struct ProgressWords: Equatable {
 /// which fade while it shows (`CaptionLine`), so "then rest 0:05" stays beside "Round 1 of 3"
 /// at the default size, as before "done". Changed with no animation, as a relaunch or End's
 /// set-back does, every part changes at once. With Reduce Motion the number changes in place and
-/// "done" shows or goes at once. The words wrap between words, as at the accessibility sizes,
-/// "done" with them; a side, or "done" in its place, goes beside the set where it fits, else
-/// under it (`FigureLayout`).
+/// "done" shows or goes at once. The words wrap between words, "done" with them; a side, or
+/// "done" in its place, goes beside the set where it fits, else under it (`FigureLayout`). At
+/// the accessibility sizes, "1 of 3", the side under it with no dot, and no "done"
+/// (`FocusCaption`).
 struct ProgressLine: View {
     let focus: RowFocus
     /// Whether "done" keeps its room; without it, the line as it reads while a set is current,
@@ -82,22 +84,33 @@ struct ProgressLine: View {
     var keepsDoneRoom = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Whether "done", with no side, starts a row of its own, read from where the flow put it.
     @State private var doneHasOwnRow = false
+
+    /// At the accessibility sizes: "1 of 3" with no word before it, a side on a line of its own.
+    private var isLarge: Bool {
+        dynamicTypeSize.isAccessibilitySize
+    }
 
     var body: some View {
         let words = ProgressWords(focus)
         let showsDone = words.end == .done
         if let side = focus.side {
             let showsSide = !showsDone
-            FigureLayout(spacing: 0) {
+            // At the accessibility sizes, the side on a line of its own, with no dot.
+            (
+                isLarge
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                    : AnyLayout(FigureLayout(spacing: 0)),
+            ) {
                 FlowLayout(spacing: 0) {
                     placeWords(words)
                 }
                 // The side laid out while hidden too, so the line keeps its room through a rest.
                 ZStack(alignment: .topLeading) {
                     done(showsDone, on: sharedDoneFade)
-                    SideWord(side: side)
+                    SideWord(side: side, isDotted: !isLarge)
                         // Within a set, Left fades to Right; a side changed as it hides, the
                         // next set's taking the place of the one just done, changes at once.
                         .transaction(value: side) {
@@ -106,13 +119,16 @@ struct ProgressLine: View {
                             }
                         }
                         // It goes at once as "done" comes in, and comes back once "done" has gone.
-                        .fading(showsSide, on: reduceMotion || !showsSide ? nil : Fade.inAfterOut)
+                        .fading(
+                            showsSide,
+                            on: reduceMotion || !showsSide ? nil : Fade.inAfterOut,
+                        )
                 }
             }
         } else {
             // "done" one more word, kept laid out: beside "of 3" where it fits, else on a row of
             // its own, which the caption line's end words, faded while it shows, share
-            // (`CaptionLine`), at the accessibility sizes or in a narrow column.
+            // (`CaptionLine`), in a narrow column.
             FlowLayout(spacing: 0) {
                 placeWords(words)
                 done(showsDone, on: doneHasOwnRow ? sharedDoneFade : plainFade)
@@ -151,11 +167,14 @@ struct ProgressLine: View {
     }
 
     /// "Set 1 of 3 ", a word to a part, each with the space after it, so each is its own part of
-    /// the flow it is put in. The number's digits are of one width, so "of 3" holds still as it
-    /// rolls.
+    /// the flow it is put in; at the accessibility sizes "1 of 3 ", the bars over it saying what
+    /// it counts (as drawn and picked 2026-12-23). The number's digits are of one width, so "of 3"
+    /// holds still as it rolls.
     @ViewBuilder
     private func placeWords(_ words: ProgressWords) -> some View {
-        word("\(words.word) ")
+        if !isLarge {
+            word("\(words.word) ")
+        }
         word("\(words.number) ")
             .monospacedDigit()
             // Its own roll, whatever curve else the update animates on.
@@ -203,13 +222,17 @@ extension View {
 /// frames. With Reduce Motion the side changes in place.
 private struct SideWord: View {
     let side: String
+    /// Whether the dot sets it off: not on a line of its own.
+    let isDotted: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(verbatim: "·\(noBreakSpace)")
-                .foregroundStyle(.pp(.textSecondary))
+            if isDotted {
+                Text(verbatim: "·\(noBreakSpace)")
+                    .foregroundStyle(.pp(.textSecondary))
+            }
             ZStack(alignment: .topLeading) {
                 Text(verbatim: side)
                     .foregroundStyle(.pp(.textPrimary))

@@ -5,4 +5,6 @@ extension Logger {
     static let session = Logger(subsystem: "com.plusplusinc.plusplus", category: "session")
     /// The Watch's workout and its link to the phone.
     static let watch = Logger(subsystem: "com.plusplusinc.plusplus", category: "watch")
+    /// The phone's end of the link (`PhoneLink`).
+    static let link = Logger(subsystem: "com.plusplusinc.plusplus", category: "link")
 }

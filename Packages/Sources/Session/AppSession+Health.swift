@@ -156,7 +156,7 @@ extension AppSession {
             }
             guard let healthID else { continue }
             do {
-                try await store.markInHealth(finished.id, as: healthID)
+                try await store.markInHealth(finished, as: healthID)
             } catch {
                 Logger.session.error("A workout's Apple Health id didn't save: \(error)")
             }

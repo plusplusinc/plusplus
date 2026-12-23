@@ -311,6 +311,9 @@ public struct WireAction: Codable, Equatable, Sendable {
     /// A set's numbers: a log's own, when it has them, and a change's.
     var target: WireTarget?
     var weight: WireWeight?
+    /// A Continue's: when the pause it ends began, as the device that tapped it saw it, so the
+    /// other keeps a pause it heard late as one (`WorkoutSession.resuming(at:since:)`).
+    public internal(set) var since: Date?
 
     init(_ action: WorkoutAction) {
         switch action {
