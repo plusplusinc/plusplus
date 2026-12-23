@@ -93,7 +93,7 @@ public struct ExerciseList: Equatable, Sendable {
         all.matching(query)
     }
 
-    /// Whether an exercise, other than `id` if given, is named `name`, by the search's folding:
+    /// Whether an exercise, other than `id` if given, is named `name`, by `isName(_:among:)`:
     /// a rename may keep its own name, or change only its case. A renamed built-in's shipped name
     /// stays taken, so clearing its customizations can never leave two exercises with one name.
     public func hasExercise(named name: String, besides id: String? = nil) -> Bool {
