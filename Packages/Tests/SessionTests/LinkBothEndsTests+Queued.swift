@@ -303,6 +303,51 @@ extension LinkBothEndsTests {
         _ = link
     }
 
+    @Test(
+        "A relaunched Watch holding an unheard Finish ends a kept session in 3 min, or queues again",
+        arguments: [true, false],
+    )
+    func relaunchedWristFinish(recovers: Bool) async throws {
+        let link = try await start()
+        wire.cut()
+        watch.tap(.finish)
+        let held = try #require(watch.linked?.pending)
+        let saved = try JSONEncoder().encode(#require(watch.linked))
+        let ends = Mutex(0)
+        let queued = Mutex<[Data]>([])
+        let clock = StepClock()
+        let (events, _) = AsyncStream.makeStream(of: MirrorEvent.self)
+        let relaunched = WatchWorkout(
+            mirror: WorkoutMirror(
+                events: events,
+                end: { ends.withLock { $0 += 1 } },
+                recover: { recovers },
+                send: { _ in throw MirrorError.unavailable },
+            ),
+            saved: saved,
+            write: { _ in },
+            haptic: { _ in },
+            timer: clock,
+            queue: WatchQueue(
+                received: AsyncStream { $0.finish() },
+                send: { data in queued.withLock { $0.append(data) } },
+            ),
+        )
+        await relaunched.recover()
+        let message = try LinkMessage(session: #require(watch.linked?.sessionID), body: .actions(held))
+        if recovers {
+            #expect(queued.withLock { $0 }.isEmpty)
+            try #require(await eventually { clock.sleepers >= 1 })
+            clock.advance(by: .seconds(WatchWorkout.heldSessionLimit))
+            try? await Task.sleep(for: .milliseconds(50))
+            #expect(ends.withLock { $0 } == 0)
+            clock.advance(by: .seconds(WatchWorkout.wristEndLimit - WatchWorkout.heldSessionLimit))
+            #expect(await eventually { ends.withLock { $0 } == 1 })
+        }
+        #expect(queued.withLock { $0 }.compactMap { LinkMessage.decoded(from: $0) } == [message])
+        _ = link
+    }
+
     @Test("Sets held when Close leaves a stopped workout go queued, and reach the running one once")
     func closeQueues() async throws {
         let link = try await start()

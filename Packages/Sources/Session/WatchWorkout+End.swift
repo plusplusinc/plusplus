@@ -53,7 +53,7 @@ extension WatchWorkout {
         clock?.cancel()
         guard !startGoesOn else { return }
         stopHolding()
-        Task { await mirror.end() }
+        Task { await endSession() }
     }
 
     /// Holds `kept`, a workout over on the phone with actions it has yet to apply, and sends
@@ -109,7 +109,7 @@ extension WatchWorkout {
         guard awaitedStart == nil, linked != nil, live?.workoutSession.isInProgress != true
         else { return }
         queueHeld()
-        Task { await mirror.end() }
+        Task { await endSession() }
     }
 
     /// Queues what the wrist holds, as `sendHeld()` sends it, the second way to the phone
