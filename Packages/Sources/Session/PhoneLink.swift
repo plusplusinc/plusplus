@@ -214,12 +214,13 @@ public final class PhoneLink {
     }
 
     /// Answers what the Watch asked about before the log was read, as the read ends: from the
-    /// log, or as discarded where the read failed, as with no log at all.
+    /// log, or as discarded where the read failed, as with no log at all. Sent as a workout's
+    /// end is, three tries: the Watch asked once, and a lost answer would leave it in the workout.
     private func answerAskedBeforeLog() {
         let asked = askedBeforeLog
         askedBeforeLog = []
         for id in asked where id != running?.id {
-            send(.ended(end(of: id)), session: id)
+            sendEnd(end(of: id), for: id)
         }
     }
 
