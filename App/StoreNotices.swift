@@ -34,7 +34,8 @@ struct UpdateScreen: View {
 enum UpdateSource {
     case appStore
     case testFlight
-    /// StoreKit hasn't said, or couldn't.
+    /// StoreKit hasn't said, or couldn't: TestFlight is tried first, then the App Store, so a
+    /// tester is never sent to a page without their build.
     case unknown
 
     static func current() async -> Self {
