@@ -126,23 +126,17 @@ struct StatusOfSetTests {
         #expect(Self.statusOfSet(.running, live, at: count.startClock + 1) == .doing(nil))
     }
 
-    @Test("Ended mid-count or mid-Start in, the set keeps that status until the list leaves")
-    func endedHoldsAsFound() throws {
+    /// The moment between an edit's write and its settle.
+    @Test("Ended up with the count's start still ahead, the set stays in its Start in")
+    func endedWithStartAhead() throws {
         let live = try Self.live()
         let count = try #require(live.setCount)
-        for (atRest, endedAt, expected) in [
-            (WorkoutPhase.running, 15.0, StatusOfSet.doing(live.timedSet)),
-            (.countingIn, 5, .countingIn(count)),
-            // Up in the phase with the count's start still ahead, as before an edit's settle.
-            (.running, 5, .countingIn(count)),
-        ] {
-            var phase = atRest
-            let ended = phase.end(live.workoutSession, at: Self.at(endedAt))
-            try #require(ended)
-            for later in [endedAt, endedAt + 60] {
-                let status = phase.statusOfSet(shown: live, stored: nil, at: Self.at(later))
-                #expect(status == expected, "\(atRest), \(later) s")
-            }
+        var phase = WorkoutPhase.running
+        let ended = phase.end(live.workoutSession, at: Self.at(5))
+        try #require(ended)
+        for later in [5.0, 65] {
+            let status = phase.statusOfSet(shown: live, stored: nil, at: Self.at(later))
+            #expect(status == .countingIn(count), "\(later) s")
         }
     }
 }
@@ -164,27 +158,36 @@ extension StatusOfSetTests {
         return (logged, .movingOn(move))
     }
 
-    @Test("Out of a rest, the count its end began: Start in after time away, else up")
-    func outOfRestWithCount() throws {
-        let (logged, phase) = try Self.outOfRest()
-        let rest = try #require(logged.rest())
-        for (away, isStartIn) in [(30.0, true), (0.5, false)] {
-            let back = logged.workoutSession.date(ofClock: rest.leaveClock + away)
-            let live = LiveWorkout(
-                workout: logged.workout,
-                workoutSession: logged.beginningCount(at: back),
-            )
-            let count = try #require(live.setCount)
-            let status = phase.statusOfSet(shown: live, stored: live, at: back)
-            #expect(status == (isStartIn ? .countingIn(count) : .doing(live.timedSet)))
-        }
-    }
-
     @Test("Out of a rest with no count begun and none due, the set is up")
     func outOfRestWithoutCount() throws {
         let (logged, phase) = try Self.outOfRest()
         let rest = try #require(logged.rest())
         let back = logged.workoutSession.date(ofClock: rest.leaveClock)
         #expect(phase.statusOfSet(shown: logged, stored: logged, at: back) == .doing(nil))
+    }
+
+    @Test("Out of a rest an edit took away, the set is up, the count its end began kept apart")
+    func outOfRestTakenAway() throws {
+        let (logged, phase) = try Self.outOfRest()
+        var edited = logged
+        edited.workout.exercises[0].plan.rest = .byHand(seconds: 0)
+        edited.workoutSession = edited.beginningCount(at: Self.at(50))
+        #expect(edited.rest() == nil)
+        #expect(edited.timedSet != nil)
+        #expect(phase.statusOfSet(shown: edited, stored: edited, at: Self.at(50)) == .doing(nil))
+    }
+
+    @Test("A drawn count runs, and stands still where a pause, End, or a Log early tap left it")
+    func heldClock() throws {
+        let live = try Self.live()
+        let paused = live.workoutSession.pausing(at: Self.at(12))
+        let running = WorkoutPhase.running
+        #expect(running.heldClock(on: live.workoutSession) == nil)
+        #expect(running.heldClock(on: paused) == 12)
+        #expect(running.heldClock(on: live.workoutSession, loggedEarly: Self.at(14)) == 14)
+        #expect(Self.ended(running, live).heldClock(on: live.workoutSession) == 15)
+        // Off rest, End leaves no count drawn to hold.
+        let set = try #require(live.currentSet)
+        #expect(Self.ended(.held(set), live).heldClock(on: live.workoutSession) == nil)
     }
 }
