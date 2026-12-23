@@ -230,12 +230,12 @@ struct LiveWorkoutTests {
             #expect(took)
         }
         func finishStep() {
-            phase.rollOn(on: nil)
+            phase.rollOn(in: stored.situation(at: .now))
             phase.show()
             phase.land()
             phase.shift()
             phase.roll()
-            phase.settle(on: nil)
+            phase.settle(in: stored.situation(at: .now))
             #expect(phase == .running)
             expectDrawnWhereTaken()
         }
