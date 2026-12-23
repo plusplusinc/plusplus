@@ -17,7 +17,7 @@ public final class PhoneLink {
     /// The workout session running, as last seen: its end is sent once it goes.
     private var running: WorkoutSession?
     /// Whether a mirrored session is up.
-    private var isConnected = false
+    private(set) var isConnected = false
     /// Whether the Watch has answered on the mirrored session since it was handed over.
     private var isAnswered = false
     /// Rises with every state sent; the Watch keeps only the highest. It starts from the clock,
