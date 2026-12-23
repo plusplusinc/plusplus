@@ -17,7 +17,7 @@ alone, nothing piped or chained: past 7:45 the guard passes only such a call. In
    in this session's folder. `<n> usage <night> <that file>`; when it exits 1, `<n> outcome
    <night> failed usage "<its line>"` and go to step 8.
 3. **Catch up.** `scripts/nightly-retro.sh catch-up <night>`, then
-   `scripts/nightly-retro.sh release <night>` (600000 ms timeout).
+   `scripts/nightly-retro.sh release <night>` (timeout 600000).
 4. **Tally.** `<n> tally <night>`.
 5. **Retro.** Run the Skill tool with `retro`, args `nightly`, and follow it to its end. When
    `--last-run` now prints other than at step 1, `<n> outcome <night> ran`; otherwise
@@ -50,5 +50,5 @@ alone, nothing piped or chained: past 7:45 the guard passes only such a call. In
 
 Steps 3 and 4 never stop the night: a failed catch-up or build tops the digest, and the retro reports a
 failed tally. Any other step that can't be done runs `outcome <night> failed <step> "<why>"`.
-A call the guard denies says why: do so. After the retro's report, write no text
+A call the guard denies says why: do as it says. After the retro's report, write no text
 but the recap: `scripts/nightly-retro.sh show` prints that reply.
