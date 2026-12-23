@@ -98,6 +98,8 @@ extension HealthActivity {
         case .traditionalStrength: .traditionalStrengthTraining
         case .functionalStrength: .functionalStrengthTraining
         case .highIntensityIntervals: .highIntensityIntervalTraining
+        case .cycling: .cycling
+        case .jumpRope: .jumpRope
         case .flexibility: .flexibility
         }
     }

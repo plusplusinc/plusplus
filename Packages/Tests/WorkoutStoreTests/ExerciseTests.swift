@@ -46,6 +46,7 @@ struct ExerciseTests {
         ("Incline push-up", "Bench"),
         ("Incline reverse fly", "Bench, dumbbells"),
         ("Inverted row", "Rings"),
+        ("Jump rope", "Jump rope"),
         ("Jumping jacks", nil),
         ("Kettlebell swing", "Kettlebell"),
         ("Kneeling hip flexor stretch", nil),
@@ -63,6 +64,7 @@ struct ExerciseTests {
         ("Ring push-up", "Rings"),
         ("Romanian deadlift", "Dumbbells"),
         ("Side plank", nil),
+        ("Stationary bike ride", "Exercise bike"),
         ("Step-up", "Bench, dumbbells"),
         ("Thoracic rotation", nil),
         ("Triceps extension", "Dumbbells"),
@@ -72,10 +74,10 @@ struct ExerciseTests {
         ("World\u{2019}s greatest stretch", nil),
     ]
 
-    @Test("There are 64 built-in exercises with unique ids and names")
+    @Test("There are 66 built-in exercises with unique ids and names")
     func builtInCount() {
         let all = Exercise.builtIn
-        #expect(all.count == 64)
+        #expect(all.count == 66)
         #expect(Set(all.map(\.id)).count == all.count)
         #expect(Set(all.map(\.name)).count == all.count)
     }
@@ -95,7 +97,7 @@ struct ExerciseTests {
             #expect(tags.primary.isDisjoint(with: tags.secondary), "\(exercise.name)")
         }
         #expect(Exercise.builtIn.count { $0.tags.kind == .balance } == 1)
-        #expect(Exercise.builtIn.count { $0.tags.kind == .conditioning } == 4)
+        #expect(Exercise.builtIn.count { $0.tags.kind == .conditioning } == 6)
     }
 
     @Test("Built-ins are sorted A to Z")
@@ -163,8 +165,8 @@ struct ExerciseTests {
     @Test("Every equipment has a display name")
     func equipmentNames() {
         #expect(EquipmentList.builtIn.names(of: Equipment.builtIn) == [
-            "Balance board", "Band", "Barbell", "Bench", "Dumbbells", "Kettlebell", "Medicine ball",
-            "Pull-up bar", "Rings",
+            "Balance board", "Band", "Barbell", "Bench", "Dumbbells", "Exercise bike", "Jump rope",
+            "Kettlebell", "Medicine ball", "Pull-up bar", "Rings",
         ])
     }
 
