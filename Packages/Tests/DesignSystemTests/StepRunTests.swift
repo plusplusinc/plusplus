@@ -8,10 +8,9 @@ struct StepRunTests {
     @Test("A tap counts as another step only just after the last one")
     func window() {
         let stepped = ContinuousClock.now
-        let run = StepRun.stepping(since: stepped)
-        #expect(run.isStepping(at: stepped))
-        #expect(!run.isStepping(at: stepped + StepRun.length))
-        #expect(!StepRun.settled.isStepping(at: stepped))
+        #expect(StepRun.isRunning(since: stepped, at: stepped))
+        #expect(!StepRun.isRunning(since: stepped, at: stepped + StepRun.length))
+        #expect(!StepRun.isRunning(since: nil, at: stepped))
     }
 
     @Test("A tap lands on the key in its column, and on none between them")

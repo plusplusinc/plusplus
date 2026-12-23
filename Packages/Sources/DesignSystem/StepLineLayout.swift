@@ -9,7 +9,7 @@ struct StepLineLayout: Layout {
     let nameInset: CGFloat
 
     /// Where a line's keys and number stand once they are apart.
-    struct Columns {
+    struct Columns: Equatable {
         /// A number's room between its keys, at most what the width leaves it.
         let valueWidth: CGFloat
         /// The name over the keys, which start at the line's leading edge, not its end.

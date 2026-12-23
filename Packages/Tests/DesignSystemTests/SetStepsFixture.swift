@@ -47,7 +47,7 @@ struct SetStepsFixture {
 
     /// The lines alone, on a row's fill, with `picked` on the card.
     func lines(picked: Int) -> some View {
-        SetStepLines(steps: steps, isOpen: true, constantKeyHeight: 60, picked: picked)
+        SetStepLines(steps: steps, isOpen: true, picked: picked)
             .padding(Spacing.sm)
             .valueRowFill()
     }

@@ -47,11 +47,20 @@ extension WorkoutExercise {
         guard let amounts = variedAmounts(of: part) ??
             (dialed && !isRange ? amounts(of: part) : nil)
         else { return nil }
-        let text = shownRounds(amounts, isRange: isRange)
-            .map { lineValue(of: part, round: $0, dialed: dialed, locale: locale) }
-            .joined(separator: isRange ? "–" : ", ")
-        guard part == .weight, let weight = plan.weight else { return text }
-        return text + weight.unitText(locale: locale)
+        let shown = shownRounds(amounts, isRange: isRange)
+        return shown.enumerated().map { index, round in
+            // The last weight brings the unit for them all.
+            if index == shown.count - 1, part == .weight {
+                return plannedNumbers(round: round).weight?
+                    .text(locale: locale, decimals: Self.decimals(dialed: dialed)) ?? ""
+            }
+            return lineValue(of: part, round: round, dialed: dialed, locale: locale)
+        }
+        .joined(separator: isRange ? "–" : ", ")
+    }
+
+    private static func decimals(dialed: Bool) -> ClosedRange<Int> {
+        dialed ? 1 ... 2 : 0 ... 2
     }
 
     /// A set's number alone, as its line in the row's sheet reads it: "12", "35", "1m 30s"; with
@@ -64,8 +73,8 @@ extension WorkoutExercise {
     ) -> String {
         let numbers = plannedNumbers(round: round)
         if part == .weight {
-            let decimals = dialed ? 1 ... 2 : 0 ... 2
-            return numbers.weight?.number(locale: locale, decimals: decimals) ?? ""
+            return numbers.weight?
+                .number(locale: locale, decimals: Self.decimals(dialed: dialed)) ?? ""
         }
         if dialed, case let .time(seconds) = numbers.target {
             return Self.dialedTimeParts(seconds, locale: locale).text

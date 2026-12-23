@@ -79,11 +79,6 @@ extension Weight {
         amount.formatted(.number.precision(.fractionLength(decimals)).locale(locale))
     }
 
-    /// What follows the number in `text`: its unit, joined by its no-break space.
-    func unitText(locale: Locale) -> String {
-        String(text(locale: locale).dropFirst(number(locale: locale).count))
-    }
-
     /// As the system writes a mass at the abbreviated width, in its own unit: "50 lb",
     /// "2.5 kg"; with `decimals` 1 ... 2, "50.0 lb"; "27,5 lb" in de_DE. Joined by a no-break
     /// space.

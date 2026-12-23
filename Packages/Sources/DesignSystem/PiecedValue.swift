@@ -8,12 +8,13 @@ import SwiftUI
 struct PiecedValue: View {
     let text: String
 
-    private struct Piece: Identifiable {
+    struct Piece: Identifiable {
         enum Kind: Hashable {
             /// A number, by how many follow it in its entry, or by its unit of time, so "1m"
-            /// stays as "0s" joins it.
+            /// stays as "0s" joins it, and how many more of that unit follow, as in the first
+            /// end of the range "0m 25s–1m 0s".
             case number(Int)
-            case time(Character)
+            case time(Character, Int)
             case words(Int)
             case unit
             case comma
@@ -25,7 +26,7 @@ struct PiecedValue: View {
     }
 
     /// A set's number, by how many entries follow it, with the comma after it.
-    private struct Entry: Identifiable {
+    struct Entry: Identifiable {
         let id: Int
         let pieces: [Piece]
     }
@@ -80,7 +81,9 @@ struct PiecedValue: View {
         )
     }
 
-    private static func entries(of text: String) -> [Entry] {
+    private static let number = /\d+(?:[.,]\d+)?/
+
+    static func entries(of text: String) -> [Entry] {
         let entries = text.components(separatedBy: ", ")
         return entries.enumerated().map { index, entry in
             let place = entries.count - 1 - index
@@ -90,7 +93,7 @@ struct PiecedValue: View {
     }
 
     private static func pieces(of entry: String) -> [Piece] {
-        let numbers = entry.ranges(of: /\d+(?:[.,]\d+)?/)
+        let numbers = entry.ranges(of: number)
         guard let first = numbers.first else {
             return [Piece(id: .unit, digits: "", words: entry)]
         }
@@ -111,7 +114,7 @@ struct PiecedValue: View {
             if let letter = words.first, "hms".contains(letter),
                words.dropFirst().first.map({ $0.isWhitespace }) ?? true
             {
-                kind = .time(letter)
+                kind = .time(letter, entry[range.upperBound...].count { $0 == letter } - 1)
                 unit = isLast ? String(letter) : String(words)
                 words = isLast ? words.dropFirst() : ""
             } else if !isLast {

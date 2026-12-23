@@ -82,17 +82,14 @@ public struct SetSteps {
 /// Whether the keys were just tapped: for `length` after a step, a tap where the key was still
 /// steps. A step on a line below the ruler's brings the ruler to it at once, which moves the line
 /// up, out from under the finger, and leaves its own ruler there.
-enum StepRun: Equatable {
-    case settled
-    case stepping(since: ContinuousClock.Instant)
-
+enum StepRun {
     static let length = Duration.seconds(1)
 
-    func isStepping(at now: ContinuousClock.Instant) -> Bool {
-        switch self {
-        case .settled: false
-        case let .stepping(since): since.duration(to: now) < Self.length
-        }
+    /// Whether one begun by the step at `last` still runs at `now`.
+    static func isRunning(since last: ContinuousClock.Instant?, at now: ContinuousClock.Instant)
+        -> Bool
+    {
+        last.map { $0.duration(to: now) < length } ?? false
     }
 }
 
@@ -106,12 +103,10 @@ struct SetStepLines: View {
     let steps: SetSteps
     /// Whether its row is open; a ruler is built only while it is.
     let isOpen: Bool
-    /// The keys' height where they stand alone.
-    let constantKeyHeight: CGFloat
 
     /// The line on the card, whose ruler shows.
     @State private var picked: SetSteps.Line.ID
-    @State private var run = StepRun.settled
+    @State private var lastStep: ContinuousClock.Instant?
     @State private var rulerWidth: CGFloat = 0
     @State private var isRulerMoving = false
     @State private var rulerBuild = 0
@@ -131,12 +126,10 @@ struct SetStepLines: View {
     init(
         steps: SetSteps,
         isOpen: Bool,
-        constantKeyHeight: CGFloat,
         picked: SetSteps.Line.ID = 1,
     ) {
         self.steps = steps
         self.isOpen = isOpen
-        self.constantKeyHeight = constantKeyHeight
         _picked = State(initialValue: picked)
     }
 
@@ -210,8 +203,8 @@ struct SetStepLines: View {
                 line: line,
                 isVariable: isVariable,
                 isPicked: isPicked,
-                constantKeyHeight: constantKeyHeight,
                 columns: columns,
+                onPick: { pick(line) },
                 onStep: { step($0, line) },
             )
             .equatable()
@@ -275,7 +268,7 @@ struct SetStepLines: View {
     private func step(_ key: StepKey, _ line: SetSteps.Line) {
         guard key == .increase ? line.canIncrease : line.canDecrease else { return }
         pick(line)
-        run = .stepping(since: .now)
+        lastStep = .now
         withAnimation(.quickChange) {
             steps.onStep(line.id, key)
         }
@@ -284,7 +277,7 @@ struct SetStepLines: View {
     /// A tap on the ruler, right after a step, in the column of one of its line's keys.
     private func stepOn(at x: CGFloat) {
         let inset = ValueRowFill.controlInset + Self.cardInset
-        guard isVariable, run.isStepping(at: .now), let line = shownLine,
+        guard isVariable, StepRun.isRunning(since: lastStep, at: .now), let line = shownLine,
               let key = columns.key(at: x - inset, width: rulerWidth - inset * 2)
         else { return }
         step(key, line)
@@ -312,7 +305,6 @@ struct SetStepLines: View {
             onStep: { set, key in reps[set - 1] += key == .increase ? 1 : -1 },
         ),
         isOpen: true,
-        constantKeyHeight: 60,
     )
     .padding(Spacing.sm)
     .valueRowFill()

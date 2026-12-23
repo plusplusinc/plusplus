@@ -45,16 +45,14 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// How much larger the type is than at the default size.
+    @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
 
     /// One inset on every side of the fill for the words in it: the label, the value, the
     /// accessory. The keys sit closer to its sides (`ValueRowFill.controlInset`). Siblings, the
     /// keys here and a sheet's rows and chips, sit `Spacing.sm` apart.
     private static var inset: CGFloat {
         ValueRowFill.inset
-    }
-
-    private static var keyHeight: CGFloat {
-        60
     }
 
     /// `onStep` gets the key that stepped, each only while its `can` is true.
@@ -218,7 +216,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
                 sets.choice
                     .accessibilityShown(isOpen)
                     .padding([.bottom, .horizontal], ValueRowFill.controlInset)
-                SetStepLines(steps: sets, isOpen: isOpen, constantKeyHeight: Self.keyHeight)
+                SetStepLines(steps: sets, isOpen: isOpen)
                     .accessibilityShown(isOpen)
                     .padding([.bottom, .horizontal], ValueRowFill.controlInset)
             } else {
@@ -261,9 +259,9 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
 
     private var keys: some View {
         HStack(spacing: Spacing.sm) {
-            stepKey("Decrease", "minus", .decrease)
+            stepKey(.decrease)
                 .disabled(!canDecrease)
-            stepKey("Increase", "plus", .increase)
+            stepKey(.increase)
                 .disabled(!canIncrease)
         }
     }
@@ -281,15 +279,16 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         }
     }
 
-    /// The longest value its header's one line holds beside a label, in characters.
-    private static var mostPieced: Int {
-        28
+    /// The longest value its header's one line holds beside a label, in characters: fewer as the
+    /// type grows.
+    private var mostPieced: Int {
+        Int(28 / max(typeScale, 1))
     }
 
     /// Whether the value is one its sets can each have, short enough for one line, where each
     /// number changes in its own place.
     private var isPieced: Bool {
-        sets != nil && !dynamicTypeSize.isAccessibilitySize && value.text.count <= Self.mostPieced
+        sets != nil && !dynamicTypeSize.isAccessibilitySize && value.text.count <= mostPieced
     }
 
     private var changeKey: ValueChange {
@@ -307,11 +306,10 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         return "\(spokenValue), \(tag)"
     }
 
-    private func stepKey(_ title: String, _ image: String, _ key: StepKey) -> some View {
+    private func stepKey(_ key: StepKey) -> some View {
         StepKeyButton(
-            title: title,
-            image: image,
-            height: Self.keyHeight,
+            key: key,
+            height: ValueRowFill.keyHeight,
             cornerRadius: Radius.key,
         ) { step(key) }
     }

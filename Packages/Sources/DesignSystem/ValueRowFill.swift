@@ -6,6 +6,8 @@ enum ValueRowFill {
     static let inset = Spacing.md
     /// The controls' own inset, at which a key's corners are concentric with the fill's.
     static let controlInset = Spacing.sm
+    /// The height of the − and + keys where one pair stands alone.
+    static let keyHeight: CGFloat = 60
     static let cornerRadius = controlInset + Radius.key
 }
 

@@ -44,7 +44,7 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
         // Read once: a set's sheet works its row out on each read of the binding.
         let row = item
         let isVariable = row.isVariable(part)
-        let ruler = ruler(row) { item.dial(part, to: $0) }
+        let ruler = ruler(row) { item.set(part, to: $0) }
         ValueRow(
             label: label ?? row.label(of: part),
             note: note,
@@ -88,7 +88,7 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
                         if isVariable {
                             item.set(part, round: round, to: amount)
                         } else {
-                            item.dial(part, to: amount)
+                            item.set(part, to: amount)
                         }
                     }?
                         .onMotionChange(onRulerMotion),
@@ -143,18 +143,6 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
             }
         case .sets:
             return nil
-        }
-    }
-}
-
-extension WorkoutExercise {
-    /// Sets a part to where its ruler was dragged.
-    fileprivate mutating func dial(_ part: PlanPart, to amount: Double) {
-        switch part {
-        case .weight: setWeight(amount)
-        case .target: setTime(Int(amount))
-        case .rest: setRest(Int(amount))
-        case .sets: break
         }
     }
 }
