@@ -301,23 +301,26 @@ extension WorkoutScreen {
 }
 
 extension WorkoutScreen {
-    /// `write`, a write of the workout on screen, then, at rest, the phase settled on the count
-    /// (`WorkoutPhase.settleCount(on:from:at:)`): the edit's own transition dropped the count with
-    /// the set it was begun for and began the one due (`WorkoutEvent.edited`), a set made
-    /// current, or changed to reps or to a time, opening on the "Start in" due before it from
-    /// the edit, a timed one on "Start in" in any case. Settled at the write, never from a
+    /// `write`, a write of the workout on screen, then, at rest on a set or in a settled rest,
+    /// the phase settled where the workout now puts it (`WorkoutPhase.settleEdit(on:from:at:)`):
+    /// the edit's own transition dropped the count with the set it was begun for and began the
+    /// one due (`WorkoutEvent.edited`), a set made current, or changed to reps or to a time,
+    /// opening on the "Start in" due before it from the edit, a timed one on "Start in" in any
+    /// case; a rest the edit runs is drawn, its end beginning the next count, and one with
+    /// nothing left after it goes, its room with it. Settled at the write, never from a
     /// reaction to it, which SwiftUI can skip for a second change in one frame; worked out on a
     /// copy, so a write that changes nothing of it, as a name typed, opens no transaction. A
     /// time changed mid-count needs nothing: the count's length follows the row, its start kept,
     /// and its watch wakes to the new end.
-    func settlingCount(after write: () -> Void) {
+    func settlingPhase(after write: () -> Void) {
         let count = live?.setCount
         write()
         var settled = phase
-        guard settled.settleCount(on: live, from: count, at: .now) else { return }
+        guard settled.settleEdit(on: live, from: count, at: .now) else { return }
         withAnimation(SetMotion.restSwap) {
             phase = settled
         }
+        letRoomGo()
     }
 }
 

@@ -93,7 +93,7 @@ extension WorkoutScreen {
     /// row does; with Reduce Motion, the list crossfades to them gone. Not saved again: it is
     /// the stored workout.
     func showStored(_ stored: Workout, storing: () -> Void = { }) {
-        guard stored != workout else { return settlingCount(after: storing) }
+        guard stored != workout else { return settlingPhase(after: storing) }
         let kept = Set(stored.exercises.map(\.id))
         let isCrossfade = reduceMotion
             && workout.exercises.contains(where: { !kept.contains($0.id) })
@@ -101,7 +101,7 @@ extension WorkoutScreen {
             if isCrossfade {
                 listChanges += 1
             }
-            settlingCount {
+            settlingPhase {
                 shownWorkout = stored
                 storing()
             }

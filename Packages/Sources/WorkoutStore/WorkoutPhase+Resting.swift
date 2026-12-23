@@ -50,24 +50,37 @@ extension WorkoutPhase {
         case .notStarted:
             self = .idle
         case let .resting(rest):
-            let step = live.hiding([rest.after]).step(logging: rest.after)
-            guard live.rests(after: rest.after, leadingTo: step) else {
+            guard let drawn = Self.settledRest(after: rest.after, on: live, drawnOnly: true) else {
                 self = .atRest(in: live.landing(at: now))
                 return
             }
-            var isBack = false
-            if case let .nextExercise(_, way) = step {
-                isBack = way.isBack
-            }
-            self = .resting(Resting(
-                set: rest.after,
-                isBack: isBack,
-                isWithinExercise: step == .nextSet,
-                beat: .settled,
-            ))
+            self = .resting(drawn)
         case let situation:
             self = .atRest(in: situation)
         }
+    }
+
+    /// The rest after `set`, drawn and settled, toward the set `live` now leads to from it: the
+    /// next exercise's, above or below, or the same exercise's next. Nil with nothing left to
+    /// do, or, `drawnOnly`, toward a row moved above the set it follows, which the screen draws
+    /// no rest for (`LiveWorkout.rests(after:leadingTo:)`).
+    static func settledRest(after set: PlannedSet, on live: LiveWorkout, drawnOnly: Bool)
+        -> Resting?
+    {
+        let step = live.hiding([set]).step(logging: set)
+        guard step != .last, !drawnOnly || live.rests(after: set, leadingTo: step) else {
+            return nil
+        }
+        var isBack = false
+        if case let .nextExercise(_, way) = step {
+            isBack = way.isBack
+        }
+        return Resting(
+            set: set,
+            isBack: isBack,
+            isWithinExercise: step == .nextSet,
+            beat: .settled,
+        )
     }
 
     /// Within one exercise, the swap back is over: the next set is up, in `situation`, its count
