@@ -20,6 +20,9 @@ RESULTS="$ROOT/.build/results"
 # reset or erase, or one borrowed with `scripts/sim.sh borrow`.
 SIMULATOR_NAME="${PLUSPLUS_SIMULATOR:-}"
 SIMULATOR_UDID=
+# What run_xcodebuild builds for, when it isn't that simulator: scripts/device.sh sets it to any
+# iPhone.
+DESTINATION=
 
 shared_simulators() {
     python3 -I "$ROOT/scripts/shared-simulators.py" "$ROOT" "$@"
@@ -167,7 +170,7 @@ run_xcodebuild() {
     xcodebuild "$@" \
         -project "$PROJECT" \
         -scheme "$SCHEME" \
-        -destination "platform=iOS Simulator,name=$SIMULATOR_NAME" \
+        -destination "${DESTINATION:-platform=iOS Simulator,name=$SIMULATOR_NAME}" \
         -derivedDataPath "$DERIVED_DATA" \
         -resultBundlePath "$bundle" \
         -skipPackagePluginValidation \
