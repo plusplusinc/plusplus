@@ -19,7 +19,7 @@ time. Every `@Model` follows these from the start:
 
 `Store` is the one `@ModelActor`, opened by `Store.open` with its own schema, versioned: every
 stored shape shipped so far is a `VersionedSchema` (`RoutineSchemaV1` to `V14`, then
-`StoreSchemaV15` to `V25`), and `StoreMigrationPlan` runs a lightweight stage between each but
+`StoreSchemaV15` to `V26`), and `StoreMigrationPlan` runs a lightweight stage between each but
 the two moving rows to renamed models, since a plain rename drops them silently. Staged
 migration refuses a store whose shape matches none of the plan's versions, so a shipped version
 never changes: a stored change is a new version, a new stage, and a test that opens the last
@@ -35,9 +35,9 @@ exercise's starting weight in the region's unit, which `launch` is given. A
 saved weight keeps its own unit. Since V7 a row also carries its rest: `rest`, the seconds the
 user last set, nil if never, and `isRestAuto`, true while rest follows the reps or time, which
 keeps `rest` for when Auto goes off; and its superset's `roundRest` and `isRoundRestAuto`, the
-same on every member, nil and true on a plain row. A rest out of range reads as never set,
-and one set by hand with no seconds in range as Auto, never set; a store from before V7 opens
-with every rest automatic. Every save stores every row's plan, default or not, setting only
+same on every member, nil and true on a plain row. A rest out of range reads as never set.
+Since V26 it also holds each set's own reps, seconds, and weights, each with a flag for whether
+they count (`SetValues`). Every save stores every row's plan, default or not, setting only
 the fields that changed, so an unchanged row stays clean. A row's `supersetID`, optional,
 joins it to the rows next to it with the same id; a workout is normalized as it loads
 (`normalizeSupersets()`). Writes save through `saveOrRollback(_:)`, which undoes a failed

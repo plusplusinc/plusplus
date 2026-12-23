@@ -48,7 +48,7 @@ extension WorkoutScreen {
     /// `set` as its row's label reads it, at its own numbers in `live`.
     private func spokenUpNext(_ set: PlannedSet, in live: LiveWorkout) -> String {
         guard let item = workout.exercises.first(where: { $0.id == set.row }) else { return "" }
-        return item.at(live.numbers(of: set))
+        return item.at(set, in: live)
             .focus(on: set, inSuperset: workout.isInSuperset(item.id), locale: locale)
             .spokenUpNext(title: item.exercise.name)
     }
