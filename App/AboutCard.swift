@@ -8,7 +8,7 @@ import SwiftUI
 struct AboutCard: View {
     static let privacyPolicy = URL(string: "https://plusplus.fit/privacy/")!
     static let supportAddress = "support@plusplus.fit"
-    static let supportEmail = URL(string: "mailto:\(supportAddress)")!
+    static let supportEmail = URL(string: "mailto:support@plusplus.fit")!
 
     @Environment(\.openURL) private var openURL
     @Environment(\.displayScale) private var displayScale

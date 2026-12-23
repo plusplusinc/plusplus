@@ -6,10 +6,12 @@ import SwiftUI
 import Testing
 
 /// Settings' About rows on their card: one that leads out with no value, one with an address,
-/// and one that only says something. At AX5 the address goes under its name.
+/// and one that only says something. At AX5 the address goes under its name,
+/// broken after its @.
 @Suite("Info row snapshots")
 struct InfoRowSnapshotTests {
-    private static let width: CGFloat = 390
+    /// The narrowest iPhone's, where the address has the least room.
+    private static let width: CGFloat = 375
 
     @Test("A row that leads out, one with an address, and one with only a value")
     func rows() {

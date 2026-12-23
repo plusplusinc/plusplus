@@ -4,8 +4,9 @@ import SwiftUI
 /// own: its name at a row title's size and, trailing, an optional value, quieter, its numbers in
 /// SF Mono. With somewhere to go (`Destination`), the whole row is the button, an arrow at its
 /// trailing edge, which VoiceOver hears in the button's hint. Where the name and the value won't
-/// fit side by side, the value goes under the name (`LineOrStack`), so an address never breaks
-/// to make room. VoiceOver reads the name and the value as one element.
+/// fit side by side, the value goes under the name (`LineOrStack`), and an address too long for
+/// a line of its own breaks after its @, never inside a word. VoiceOver reads the name and the
+/// value as one element.
 public struct InfoRow: View {
     private let title: String
     private let value: String?
@@ -44,9 +45,13 @@ public struct InfoRow: View {
             if let value {
                 LineOrStack(spacing: Spacing.xs) {
                     name
-                    Text(AttributedString.monoNumbers(value, font: .ppRowTitleNumber))
-                        .font(.ppRowTitle)
-                        .foregroundStyle(.pp(.textSecondary))
+                    Text(AttributedString.monoNumbers(
+                        Self.breakable(value),
+                        font: .ppRowTitleNumber,
+                    ))
+                    .font(.ppRowTitle)
+                    .foregroundStyle(.pp(.textSecondary))
+                    .accessibilityLabel(value)
                 }
             } else {
                 name
@@ -64,6 +69,11 @@ public struct InfoRow: View {
         .padding(.vertical, Spacing.sm + Spacing.xs)
         .frame(minHeight: Touch.minimum)
         .contentShape(.rect)
+    }
+
+    /// The value with a zero-width space after an @, the one place an address may break.
+    private static func breakable(_ value: String) -> String {
+        value.replacing("@", with: "@\u{200B}")
     }
 
     private var name: some View {
