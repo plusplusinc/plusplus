@@ -13,9 +13,11 @@ extension AppSession {
     /// Draws again what reads today, at a new day or back from the background: what is up, its
     /// line, and Week's ringed day. Setting `now` again tells what observes it. On a day after
     /// the one launch opened its workout, while that workout shows untouched (`launchPick`),
-    /// opens what a launch would open now, if that is another workout.
+    /// opens what a launch would open now, if that is another workout. A week plan launch
+    /// couldn't read, with edits waiting for it, is read again (`readUnreadWeekPlan()`).
     public func newDay(weightUnit: WeightUnit, calendar: Calendar = .current) async {
         now = now
+        readUnreadWeekPlan()
         // Checked before the read too, which marks the workout up opened.
         guard let pick = launchPick, let store, pick.id == current.id,
               !calendar.isDate(pick.day, inSameDayAs: now()),
@@ -68,17 +70,25 @@ extension AppSession {
     /// Makes `edit` to the week plan, first giving a plan the store never gave a seed, as one
     /// with no store, one kept from then on, so a hold or a draw the edit makes is stored. After
     /// a launch whose read of the plan failed, the edit shows at once, unstored, and the stored
-    /// plan is read again: once it loads, it takes the place of the one showing, with every
-    /// edit made since launch made to it, and is stored. A read that fails keeps the edits for
-    /// the next edit's read.
+    /// plan is read again (`readUnreadWeekPlan()`).
     private func editWeekPlan(_ edit: @escaping (inout WeekPlan) -> Void) {
         var plan = weekPlan
         plan.giveSeed(.random(in: .min ... .max))
         edit(&plan)
         setWeekPlan(plan)
-        guard isWeekPlanUnread, let store else { return }
+        guard isWeekPlanUnread else { return }
         unreadWeekEdits.append((current.id, edit))
-        guard !isReadingWeekPlan else { return }
+        readUnreadWeekPlan()
+    }
+
+    /// Reads the week plan launch couldn't, when an edit since is waiting for it: once it
+    /// loads, it takes the place of the one showing, with every edit made since launch made to
+    /// it, and is stored. A read that fails keeps the edits for the next edit's read, or the next
+    /// return to the app's front (`newDay(weightUnit:calendar:)`).
+    func readUnreadWeekPlan() {
+        guard isWeekPlanUnread, !unreadWeekEdits.isEmpty, !isReadingWeekPlan,
+              let store
+        else { return }
         isReadingWeekPlan = true
         let previous = weekPlanSave
         weekPlanSave = Task {
@@ -96,7 +106,8 @@ extension AppSession {
             for unread in unreadWeekEdits {
                 unread.edit(&plan)
             }
-            let opens = Set(unreadWeekEdits.map(\.open))
+            // Only those still in the order: one deleted since is gone from it.
+            let opens = Set(unreadWeekEdits.map(\.open)).intersection(plan.order)
             unreadWeekEdits = []
             weekPlan = stored
             setWeekPlan(plan, keeping: opens)

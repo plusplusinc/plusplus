@@ -86,6 +86,32 @@ final class AppSessionUnreadWeekTests {
         #expect(read.order == [push.id, pull.id, legs.id])
     }
 
+    @Test("Back at the front, edits waiting for a read that failed are made and saved")
+    func frontReadsAgain() async throws {
+        let session = session()
+        try hidePlan()
+        session.toggleTrainingDay(3)
+        await session.weekPlanLanded()
+        try showPlan()
+        await session.newDay(weightUnit: .pounds)
+        await session.weekPlanLanded()
+        #expect(try await relaunch().weekPlan().trainingDays == [2, 3, 4])
+    }
+
+    @Test("A workout deleted while its add waits for the plan stays out of the order")
+    func deletedWhileWaiting() async throws {
+        let session = session()
+        try hidePlan()
+        session.addToWeek(legs.id)
+        await session.weekPlanLanded()
+        try showPlan()
+        await session.delete(legs.id)
+        session.toggleTrainingDay(3)
+        await session.weekPlanLanded()
+        #expect(session.weekPlan.order == [push.id, pull.id])
+        #expect(try await relaunch().weekPlan().order == [push.id, pull.id])
+    }
+
     private func hidePlan() throws {
         try execute("ALTER TABLE ZSTOREDWEEKPLAN RENAME TO HIDDENWEEKPLAN")
     }
