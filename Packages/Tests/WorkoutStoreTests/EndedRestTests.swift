@@ -76,8 +76,7 @@ struct EndedRestTests {
     func editKeepsRestOver() throws {
         for edit in try Self.edits() {
             let live = try Self.loggedFirst(edit.workout)
-            let leave = live.rest()?.leaveClock ?? 10
-            let now = live.at(clock: max(leave, 10) + 5)
+            let now = live.at(clock: (live.rest()?.leaveClock ?? 10) + 5)
             var edited = live.workout
             edit.edit(&edited)
             // The plan as edited would run the rest again, read on today's stored session.
@@ -118,7 +117,6 @@ struct EndedRestTests {
         #expect(edited.exercises[0].rest > rest.length)
         let after = try #require(live.handling(.edited(edited), at: now))
         #expect(after.situation(at: now) == .doing(set, nil))
-        #expect(after.rest()?.length == rest.length)
         #expect(after.rest()?.leaveClock == rest.leaveClock)
         guard case .log = after.watchFace(at: now)?.key else {
             Issue.record("the Watch's key is \(String(describing: after.watchFace(at: now)?.key))")
@@ -137,7 +135,7 @@ struct EndedRestTests {
         raised.exercises[0].setRest(120)
         let after = try #require(live.handling(.edited(raised), at: now))
         #expect(after.situation(at: now) == .doing(set, nil))
-        #expect(after.rest()?.isOver(atClock: 10) == true)
+        #expect(after.rest() == nil)
         // Nothing left to skip or lengthen.
         #expect(after.applying(.skipRest, at: now) == after.workoutSession)
         #expect(after.applying(.extendRest(by: 15), at: now) == after.workoutSession)
@@ -147,10 +145,7 @@ struct EndedRestTests {
     func timeRaisedMidCount() throws {
         var plank = try WorkoutExercise.builtIn("Plank") { $0.sets = 2 }
         plank.plan.target = .time(seconds: 30)
-        let landed = try #require(WorkoutSituationTests.started(Workout(exercises: [plank]))
-            .handling(.startLanded, at: Self.start))
-        let first = try #require(landed.currentSet)
-        let logged = try #require(landed.handling(.did(.log(first)), at: landed.at(clock: 10)))
+        let logged = try Self.loggedFirst(Workout(exercises: [plank]))
         let rest = try #require(logged.rest())
         let over = logged.at(clock: rest.leaveClock)
         let counting = try #require(logged.handling(.timePassed, at: over))

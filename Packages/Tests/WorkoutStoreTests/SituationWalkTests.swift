@@ -260,10 +260,11 @@ extension SituationWalkTests {
             // Past the last set, a set added rests as it should, without the rest raised. Nor is
             // it raised over a count begun before the rest's end, which an edit lengthening a
             // running rest leaves to run out under it (+15 s refuses that rest).
-            let rest = live.rest()
-            let countUnder = live.workoutSession.count.map { count in
-                rest.map { count.startClock < $0.leaveClock } ?? false
-            } ?? false
+            let countUnder = if let count = live.workoutSession.count, let rest = live.rest() {
+                count.startClock < rest.leaveClock
+            } else {
+                false
+            }
             if live.currentSet != nil, !countUnder,
                let rested = live.workoutSession.sets.last?.row,
                let index = added.exercises.firstIndex(where: { $0.id == rested })

@@ -77,7 +77,8 @@ public struct WorkoutRest: Equatable, Sendable {
     public let length: Int
     /// The clock at the log.
     public let startClock: Double
-    /// The clock at the Skip rest tap (`LoggedSet.restSkippedAt`); nil for a rest not skipped.
+    /// The clock at the Skip rest tap, or where an edit marked it over (`LoggedSet.restSkippedAt`);
+    /// nil for a rest not skipped.
     public var skippedAt: Double?
 
     /// Whether it leads to another exercise, a superset's next round included, rather than the
@@ -132,22 +133,24 @@ extension LiveWorkout {
     /// 2026-11-24).
     public static let skipHold = 0.25
 
-    /// The rest after the last set logged, while there is one: nil with no gap after it, a set
-    /// logged before its clock was kept, or nothing left to do. Whether it is over is the
-    /// caller's, at its moment.
+    /// The rest after the last set logged, while there is one: nil with no gap after it, one an
+    /// edit kept at none, a set logged before its clock was kept, or nothing left to do. Whether
+    /// it is over is the caller's, at its moment.
     public func rest() -> WorkoutRest? {
         guard let last = workoutSession.sets.last, let start = last.clockWhenLogged,
               let next = currentSet
         else { return nil }
         let gap = Self.running(rest: workout.rest(after: last.planned, before: next))
         guard gap > 0 else { return nil }
-        return WorkoutRest(
+        let rest = WorkoutRest(
             after: last.planned,
             next: next,
             length: max(0, gap + last.restAdjustment),
             startClock: start,
             skippedAt: last.restSkippedAt,
         )
+        // One that leaves at its log is one an edit kept at none (`keepingRestOver(for:at:)`).
+        return rest.leaveClock > start ? rest : nil
     }
 
     /// The rest after `set`, while it is the one after the last set logged: nil after any other.

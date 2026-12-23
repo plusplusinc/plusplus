@@ -139,7 +139,12 @@ extension TimedSetTests {
         let count = try #require(arrived.setCount)
         var longer = arrived.workout
         longer.exercises[0].setRest(60)
-        let live = try #require(arrived.handling(.edited(longer), at: Self.at(24)))
+        // A ruler dragged from within the rest, below the time rested and back up: it alone
+        // runs a rest over again (`WorkoutEvent.edited`).
+        let live = try #require(arrived.handling(
+            .edited(longer, keepsRestOver: false),
+            at: Self.at(24),
+        ))
         guard case .resting = live.situation(at: Self.at(24)) else {
             Issue.record("The longer rest did not run again")
             return

@@ -102,6 +102,10 @@ public final class AppSession {
     /// A moving edit, as a ruler dragged or coasting (`holdSaves(_:)`): its newest save held
     /// unsent, and the beat that sends it.
     @ObservationIgnored var holdsSaves = false
+    /// Whether the rest after the last set logged was over as the moving edit began
+    /// (`LiveWorkout.isRestOver(at:)`): only then do its steps keep it over, so a ruler dragged
+    /// from within a rest, below the time rested and back up, leaves it running.
+    @ObservationIgnored var holdKeepsRestOver = true
     @ObservationIgnored var heldSave: WorkoutSave?
     @ObservationIgnored var heldSaveBeat: Task<Void, Never>?
     /// Where every change to a workout session goes, saved in the order they happened. Each
@@ -142,7 +146,11 @@ public final class AppSession {
     /// Saves a change to the open workout, dropping a count whose set's measure it flips and,
     /// with the workout screen at rest, beginning the count due after it (`WorkoutEvent.edited`).
     public func save(_ workout: Workout) {
-        send(.edited(workout, isOnTheWay: isScreenOnTheWay))
+        send(.edited(
+            workout,
+            isOnTheWay: isScreenOnTheWay,
+            keepsRestOver: !holdsSaves || holdKeepsRestOver,
+        ))
     }
 
     var isScreenOnTheWay: Bool {

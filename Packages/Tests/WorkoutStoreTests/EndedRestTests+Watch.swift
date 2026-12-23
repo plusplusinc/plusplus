@@ -5,8 +5,8 @@ import Testing
 extension EndedRestTests {
     @Test("""
     A Watch tap made before the edit and heard after it: the phone and the Watch end on the \
-    same workout, a +15 s tapped in the rest still lengthens it, and a set logged then rests \
-    as it would have heard first
+    same workout, a +15 s tapped in the rest brings back no rest the edit found over, and a \
+    set logged then rests as it would have heard first
     """)
     func watchTapCrossesEdit() throws {
         var push = try WorkoutExercise.builtIn("Push-up") { $0.sets = 3 }
@@ -48,8 +48,8 @@ extension EndedRestTests {
             switch tap {
             case .extendRest:
                 // Heard first, the rest ran on and the edit lengthened it; heard late, the
-                // rest the tap lengthened runs, but the edit never brought it back.
-                #expect(phone.rest()?.length == 45)
+                // edit had found it over, and it takes no tap, as a skipped one takes none.
+                #expect(phone.situation(at: editAt) == .doing(set, nil))
                 #expect(heardFirst.rest()?.length == 135)
             default:
                 #expect(phone.situation(at: editAt) == heardFirst.situation(at: editAt))

@@ -1,32 +1,34 @@
 import Foundation
 
 extension LiveWorkout {
-    /// The workout session, edited from `before` at `now`, with the rest after the last set
-    /// logged kept over where `before` had it over: up on a set or coming up to one, a plan
-    /// that would run that rest again at `now`, a longer one, a row moved or removed, a
-    /// superset joined or left, keeps it the length it ran, through the set's
-    /// `LoggedSet.restAdjustment`, none where it had none. So it leaves where it left, and
-    /// every reader (the phone, the Watch, the Lock Screen card, a relaunch) finds the set it
-    /// was on, while a tap the other device made before the edit, heard after it, lands as it
-    /// would have. A rest running before the edit is the edit's to change. Past the last set,
-    /// a set added after it rests as it should (`WorkoutEvent`).
-    func keepingRestOver(from before: LiveWorkout, at now: Date) -> WorkoutSession {
-        switch before.situation(at: now) {
-        case .comingUp, .countingIn, .doing: break
-        case .notStarted, .resting, .allLogged, .nothingToDo: return workoutSession
+    /// Whether the rest after the last set logged is over at `now` for good, as an edit then
+    /// keeps it (`keepingRestOver(for:at:)`): up on a set, or coming up to one, it has ended,
+    /// or there was none. A rest still running, or past the last set, a set added after it, is the
+    /// edit's to change.
+    public func isRestOver(at now: Date) -> Bool {
+        switch situation(at: now) {
+        case .comingUp, .countingIn, .doing: true
+        case .notStarted, .resting, .allLogged, .nothingToDo: false
         }
-        guard case let .resting(rest) = situation(at: now) else { return workoutSession }
-        let gap = Self.running(rest: workout.rest(after: rest.after, before: rest.next))
+    }
+
+    /// The workout session with the rest after the last set logged marked over where it is
+    /// (`isRestOver(at:)`) and `edited` changes it, so no edit to the plan brings it back: an
+    /// edit that leaves it alone, a note or a weight, stores nothing. As a Skip rest tap marks it
+    /// (`LoggedSet.restSkippedAt`), dated to leave where it left (`WorkoutRest.leaveClock`), or,
+    /// with none, at its log, which reads as none (`rest()`). Unchanged once marked, so each
+    /// later edit, a ruler's every step, stores nothing new for it; and as a skipped rest takes
+    /// no taps, a +15 s the other device made before the mark, heard after it, changes nothing.
+    func keepingRestOver(for edited: Workout, at now: Date) -> WorkoutSession {
+        guard isRestOver(at: now), let last = workoutSession.sets.last,
+              last.restSkippedAt == nil, let start = last.clockWhenLogged
+        else { return workoutSession }
+        let ran = rest()
+        guard LiveWorkout(workout: edited, workoutSession: workoutSession).rest() != ran
+        else { return workoutSession }
         var kept = workoutSession
-        let last = kept.sets.count - 1
-        guard let ran = before.rest() else {
-            // None before: none after, as one skipped at the log leaves with it, so its 0:00
-            // holds for no one.
-            kept.sets[last].restAdjustment = -gap
-            kept.sets[last].restSkippedAt = rest.startClock - Self.skipHold
-            return kept
-        }
-        kept.sets[last].restAdjustment = ran.length - gap
+        let left = ran?.leaveClock ?? start
+        kept.sets[kept.sets.count - 1].restSkippedAt = left - Self.skipHold
         return kept
     }
 }
