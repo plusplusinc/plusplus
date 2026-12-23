@@ -108,7 +108,7 @@ struct ExerciseSheet<Customize: View>: View {
         // Search in Customize's Equipment list takes the sheet to full height. Set on the stack,
         // above every pushed screen: set on Customize, it never reached Equipment, which
         // Customize pushes, and the sheet rose only with the keyboard and fell back with it.
-        .environment(\.expandSheet) { detent = .large }
+        .environment(\.expandSheet, SheetExpansion { detent = .large })
         .onAppear(perform: pushCustomizeIfOpening)
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { sheetHeight = $0 }
         .sheet(isPresented: Binding { isWritingNote } set: { isWritingNote = $0 }) {
