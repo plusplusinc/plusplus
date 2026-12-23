@@ -12,7 +12,7 @@ import Testing
 struct AppSessionWeekTests {
     private let container: ModelContainer
     /// With a row, so it can start.
-    private let push = Workout(
+    let push = Workout(
         name: "Push",
         exercises: Exercise.builtIn(id: "push-up")
             .map { [WorkoutExercise(exercise: $0, weightUnit: .pounds)] } ?? [],
@@ -151,7 +151,7 @@ struct AppSessionWeekTests {
     /// Launched on a Wednesday onto Push, the latest edited, with no routine yet; a routine
     /// then set with Pull up from Thursday; then `later` (by default the next day), after
     /// `touch`.
-    private func newDayAfterLaunch(
+    func newDayAfterLaunch(
         later: TimeInterval = 86400,
         touch: (AppSession) -> Void,
     ) async throws -> AppSession {
@@ -186,13 +186,6 @@ struct AppSessionWeekTests {
         let session = try await newDayAfterLaunch { _ in }
         #expect(session.current.id == pull.id)
         #expect(session.screen == .workout)
-    }
-
-    @Test("Back the same day, the workout launch opened, untouched, stays")
-    func sameDayKeeps() async throws {
-        // Wednesday at 9 p.m.: Pull is up from tomorrow, and a launch now would open it.
-        let session = try await newDayAfterLaunch(later: 12 * 3600) { _ in }
-        #expect(session.current.id == push.id)
     }
 
     @Test("Start on the workout a new day opened still brings up the Watch app")
