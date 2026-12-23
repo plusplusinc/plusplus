@@ -1,0 +1,59 @@
+// Runs only where UIKit exists, so `swift test` on macOS compiles it away and stays fast.
+#if canImport(UIKit) && !os(watchOS)
+
+import SwiftUI
+import Testing
+@testable import DesignSystem
+
+/// A value row whose sets can differ: the choice over its keys, a line for each set in place of
+/// them, and the header listing them all. At AX5 a line's name goes over its keys.
+@MainActor
+@Suite("Constant or Variable")
+struct SetStepsSnapshotTests {
+    private static let width: CGFloat = 390
+
+    private func assertRow(
+        _ view: some View,
+        includingLight: Bool = false,
+        testName: String = #function,
+    ) {
+        assertThemedSnapshots(
+            of: view.padding(Spacing.sm).background(Color.pp(.background)),
+            width: Self.width,
+            includingLight: includingLight,
+            testName: testName,
+        )
+    }
+
+    @Test("Reps, Variable: each set's own keys, the first on its card")
+    func repsVariable() {
+        assertRow(SetStepsFixture().row("12, 10, 8"), includingLight: true)
+    }
+
+    @Test("Weight, Variable: the ruler under the set picked, on its card")
+    func weightOnTheSecondSet() {
+        assertRow(SetStepsFixture.weight().lines(picked: 2), includingLight: true)
+    }
+
+    @Test("Weight, Constant: the choice over the one pair of keys and their ruler")
+    func weightConstant() {
+        assertRow(SetStepsFixture.weight(isVariable: false).row("35.0 lb"), includingLight: true)
+    }
+
+    @Test("A superset's rounds, and numbers too long for one line at the largest size")
+    func rounds() {
+        var fixture = SetStepsFixture.weight()
+        fixture.word = "Round"
+        fixture.values = ["107.5", "110.0", "112.5"]
+        assertRow(fixture.row("107.5, 110.0, 112.5 lb/side"))
+    }
+
+    @Test("Closed, more sets than a line lists read their range")
+    func closedRange() {
+        var fixture = SetStepsFixture()
+        fixture.values = ["12", "12", "10", "10", "8", "6"]
+        assertRow(fixture.row("6–12", isOpen: false))
+    }
+}
+
+#endif

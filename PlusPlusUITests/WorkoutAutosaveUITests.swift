@@ -117,6 +117,12 @@ final nonisolated class WorkoutAutosaveUITests: XCTestCase {
             increase.tapAtCenter()
             increase.tapAtCenter()
             XCTAssertEqual(reps.value(becoming: "8 reps"), "8 reps")
+            app.buttons["Variable"].tap()
+            let second = app.sliders["Set 2"]
+            XCTAssertTrue(second.appears(), "Variable opened no line for each set")
+            second.buttons["Increase"].tapAtCenter()
+            let varied = "8, 9, and 8 reps"
+            XCTAssertEqual(reps.value(becoming: varied), varied)
             attach(named: "sheet-stepped")
             app.buttons["Close"].tap()
             XCTAssertTrue(reps.disappears(), "Close left the sheet up")
@@ -125,7 +131,7 @@ final nonisolated class WorkoutAutosaveUITests: XCTestCase {
                 [
                     "Barbell bench press, 3 sets of 5 reps, 45 pounds",
                     "Pull-up, 3 sets of 6 reps",
-                    "Pull-up, 3 sets of 8 reps",
+                    "Pull-up, 3 sets: 8, 9, and 8 reps",
                 ],
             )
         }
@@ -144,9 +150,10 @@ final nonisolated class WorkoutAutosaveUITests: XCTestCase {
         }
     }
 
-    /// The rows after `moveARow` and `joinASuperset`: the first two a superset with 4 rounds.
+    /// The rows after `moveARow` and `joinASuperset`: the first two a superset with 4 rounds,
+    /// the added one at the last set's number.
     private static let joined = [
-        "Pull-up, 4 sets of 8 reps",
+        "Pull-up, 4 sets: 8, 9, 8, and 8 reps",
         "Barbell bench press, 4 sets of 5 reps, 45 pounds",
         "Pull-up, 3 sets of 6 reps",
     ]
