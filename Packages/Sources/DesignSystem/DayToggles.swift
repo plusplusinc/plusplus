@@ -35,6 +35,9 @@ public struct DayToggles: View {
     let today: Int
     let toggle: (Int) -> Void
 
+    /// The letter of a day that is off, on the circle's gray.
+    static let offInk = ColorToken.textSecondary
+
     @ScaledMetric(relativeTo: .body) private var side = 44.0
     /// Today's green ring, outside the circle's edge, and the strip of ground inside it.
     private static let ring: CGFloat = 2.5
@@ -79,7 +82,7 @@ public struct DayToggles: View {
                                 .font(.ppButton)
                                 .minimumScaleFactor(0.5)
                                 .lineLimit(1)
-                                .foregroundStyle(.pp(isOn ? .background : .textSecondary))
+                                .foregroundStyle(.pp(isOn ? .background : Self.offInk))
                                 .padding(Spacing.xxs)
                         }
                         // The ground's strip just inside the circle's edge, and the green ring

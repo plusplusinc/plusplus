@@ -51,6 +51,7 @@ nonisolated struct TextContrastTests {
                 drawn: WorkoutRow.Next.notScheduled.color,
                 ground: .background,
             ),
+            Pair(words: "M, a day off", drawn: DayToggles.offInk, ground: .pill),
         ]
         // The workout's day capsule and the note's sheet are iOS's alone, so the simulator run
         // holds them.
