@@ -1,39 +1,8 @@
 import SwiftUI
 
-/// The one task that plays a workout's timed beats on the workout screen, Start's, a logged
-/// set's, and End's motion, held so that what stops a sequence can cancel it. Nothing stored
-/// waits on it: End's change to the store is made before its motion plays. Not observed, as
-/// `RowFrames` isn't: nothing is drawn from it.
-final class SequenceTask {
-    private var task: Task<Void, Never>?
-
-    /// Cancels the sequence playing, if one is, and plays `beats`. Made in the caller's turn, as
-    /// a `Task { }` would be, so its first statement runs on a later turn of the run loop.
-    func run(_ beats: @escaping @MainActor () async throws -> Void) {
-        task?.cancel()
-        task = Task { try? await beats() }
-    }
-
-    func cancel() {
-        task?.cancel()
-        task = nil
-    }
-}
-
-/// Sleeps to `deadline`, then throws if the sequence was cancelled meanwhile: a sleep that had
-/// already ended when it was cancelled resumes without throwing.
-func beat(until deadline: ContinuousClock.Instant) async throws {
-    try await Task.sleep(until: deadline, tolerance: .zero, clock: .continuous)
-    try Task.checkCancellation()
-}
-
-/// Resumes on a later turn of the run loop, after the update the caller's changes go into, or
-/// throws if the sequence was cancelled meanwhile.
-func laterTurn() async throws {
-    await Task.yield()
-    try Task.checkCancellation()
-}
-
+/// The timed beats of Start, a logged set, and End run on the screen's one `sequence`
+/// (`SequenceTask`). Nothing stored waits on it: End's change to the store is made before its
+/// motion plays.
 extension WorkoutScreen {
     /// The screen going away: the sequence playing stops, and the phase settles at once to what
     /// the store holds, so the key never waits on a workout that is gone, or ignores one there,

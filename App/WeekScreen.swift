@@ -62,16 +62,9 @@ struct WeekScreen: View {
     @State var isAdding = false
     /// Add workout's height: medium as it opens, full once search or a filter is tapped.
     @State var addDetent: PresentationDetent = .medium
-    /// The workout added whose row waits to enter.
-    @State var arriving: Workout.ID?
-    /// Whether an added row is entering, which holds its place in sight as it opens.
-    @State var isEntering = false
-    /// Where the arriving row's place is, laid out unseen, in the list and on the page.
-    @State var arrivalPlace: ArrivalPlace?
-    /// Whether the list waits to scroll to the arriving row's place, once it is laid out.
-    @State var isArrivalScrollDue = false
-    /// When that scroll lands, the entry waiting for it.
-    @State var arrivalScrollLands: ContinuousClock.Instant?
+    /// An added row's way in, from taking its place unseen to having entered
+    /// (`enterArriving(added:waitingFor:landsWithImpact:)`).
+    @State var arrival = RowArrival<Workout.ID, ArrivalPlace>()
     /// Counts an added row's light impacts: at the tap in Add workout, and as a created
     /// workout's row lands.
     @State var landings = 0
@@ -100,10 +93,8 @@ struct WeekScreen: View {
     /// The list as a pushed workout left it, while it covers Routine, as on Workouts
     /// (`WorkoutsScreen.held`).
     @State private var held: [Workout]?
-    /// Counts Shuffle's turns, so each one's end puts the cards down only if no turn came after.
-    @State var rearranges = 0
-    /// Where Shuffle's turn is, while one plays (`choose(_:)`).
-    @State var shuffleTurn: ShuffleTurn?
+    /// Shuffle's turn on or off (`choose(_:)`).
+    @State var shuffleTurn = OrderTurn<WeekPlan.Ordering>()
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
@@ -119,7 +110,8 @@ struct WeekScreen: View {
         let ordered = outlook.rows.compactMap { byID[$0] }
         let ids = ordered.map(\.id)
         let places = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { $1 })
-        let isMovable = shuffleTurn == nil && session.weekPlan.ordering == .loop
+        let arriving = arrival.arriving
+        let isMovable = !shuffleTurn.isPlaying && session.weekPlan.ordering == .loop
         let next = WorkoutNext(outlook, of: session, calendar: calendar)
         let summaries = Dictionary(
             ordered.compactMap { workout in workout.summary.map { (workout.id, $0) } },
@@ -172,7 +164,7 @@ struct WeekScreen: View {
                                 ReorderStack(
                                     ordered,
                                     isMovable: isMovable,
-                                    isRearranging: isRearranging,
+                                    isRearranging: shuffleTurn.isMoving,
                                     arriving: arriving,
                                     onMove: reorder,
                                     row: { workout in
@@ -212,15 +204,15 @@ struct WeekScreen: View {
                                         }
                                         // Sendable: it takes the arriving row's id, not the
                                         // screen's state.
-                                        .onGeometryChange(for: ArrivalPlace?.self) { [arriving] in
-                                            workout.id == arriving ? ArrivalPlace(
-                                                of: workout.id,
-                                                $0,
-                                            ) : nil
+                                        .onGeometryChange(for: ArrivalPlace?.self) {
+                                            workout.id == arriving ? ArrivalPlace($0) : nil
                                         } action: { place in
                                             if let place {
-                                                arrivalPlace = place
-                                                scrollToArrivalIfDue()
+                                                arrival.measured(
+                                                    place,
+                                                    of: workout.id,
+                                                    scroll: scrollToArrival,
+                                                )
                                             }
                                         }
                                     },
@@ -313,6 +305,11 @@ struct WeekScreen: View {
             }
         }
         .endWorkoutDialog(choosing: $pushedEnd, session: session)
+        // Routine left, which a push over it isn't: a created workout's row still waits then.
+        .onDisappear {
+            arrival.stop()
+            shuffleTurn.finish(choosing: session.chooseOrdering)
+        }
         .task {
             await session.refreshRecent(weightUnit: WeightUnit(region: locale))
             await session.refreshLog()
@@ -321,7 +318,7 @@ struct WeekScreen: View {
 
     private var orderingSwitch: some View {
         OrderingSwitch(chosen: Binding(
-            get: { switchShows ?? session.weekPlan.ordering },
+            get: { shuffleTurn.shown ?? session.weekPlan.ordering },
             set: { choose($0) },
         ))
     }
