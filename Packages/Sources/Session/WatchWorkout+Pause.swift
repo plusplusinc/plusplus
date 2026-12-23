@@ -4,16 +4,12 @@ import OSLog
 import WorkoutStore
 
 /// Where the Watch's workout session stands, or is asked to go: paused, or running.
-enum SessionPause: String, CustomStringConvertible {
+enum SessionPause: String {
     case paused
     case running
 
     init(paused: Bool) {
         self = paused ? .paused : .running
-    }
-
-    var description: String {
-        rawValue
     }
 }
 
@@ -30,6 +26,15 @@ extension WatchWorkout {
               after != before.workoutSession.isPaused
         else { return }
         askSession(SessionPause(paused: after))
+    }
+
+    /// Continue began a new workout session, which runs: the last one's unanswered ask is over,
+    /// and a workout paused before then pauses it.
+    func pauseContinuedSession() {
+        asked = nil
+        if live?.workoutSession.isPaused == true {
+            askSession(.paused)
+        }
     }
 
     /// Asks the workout session to pause or run, and waits for its report of it: until then a
@@ -52,7 +57,7 @@ extension WatchWorkout {
     /// was still changing.
     func sessionChanged(to state: SessionPause, at date: Date) {
         if let asked {
-            Logger.watch.notice("Session \(state): the app had asked for \(asked)")
+            Logger.watch.notice("Session \(state.rawValue): the app asked for \(asked.rawValue)")
             if asked == state {
                 self.asked = nil
             } else {
@@ -64,10 +69,10 @@ extension WatchWorkout {
         guard let session = live?.workoutSession, session.isInProgress,
               SessionPause(paused: session.isPaused) != state
         else {
-            Logger.watch.notice("Session \(state): no workout runs here, or it was so already")
+            Logger.watch.notice("Session \(state.rawValue): no workout here, or already so")
             return
         }
-        Logger.watch.notice("Session \(state): the workout follows")
+        Logger.watch.notice("Session \(state.rawValue): the workout follows")
         act(state == .paused ? .pause : .resume, followsSession: true)
     }
 

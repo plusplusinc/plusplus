@@ -146,7 +146,6 @@ public final class WatchWorkout {
         planAsked = nil
         isAlone = false
         stop = nil
-        asked = nil
         holding?.task.cancel()
         holding = nil
         let start = UUID()
@@ -162,6 +161,7 @@ public final class WatchWorkout {
             return
         }
         hasSession = true
+        asked = nil // The last session's, if it never answered.
         // What the wrist held with no session to send on goes at once.
         sendHeld()
         try? await timer.sleep(for: .seconds(Self.startWait))

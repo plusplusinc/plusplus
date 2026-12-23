@@ -61,11 +61,29 @@ extension WatchWorkoutTests {
         #expect(await eventually { fake.calls.withLock { $0 } == ["pause", "resume"] })
         #expect(watch.asked == .running)
         let start = Task { await watch.start() }
-        #expect(await eventually { watch.hasSession })
+        #expect(await eventually { watch.hasSession && watch.asked == nil })
         fake.system.yield(.paused(at: .now))
         #expect(await caughtUp(watch, fake))
         #expect(watch.live?.workoutSession.isPaused == true)
         start.cancel()
         await start.value
+    }
+
+    @Test("Continue on a workout paused before another app's began pauses its new session too")
+    func continuePausedWorkout() async throws {
+        let fake = FakeSession()
+        let watch = try Self.linkedWatch(fake)
+        watch.tap(.pause)
+        #expect(await eventually { fake.isPaused.withLock { $0 } })
+        fake.system.yield(.takenOver)
+        #expect(await eventually { watch.stopped == .anotherApp })
+        fake.isPaused.withLock { $0 = false } // The new session runs.
+        await watch.continueHere()
+        #expect(await eventually { fake.isPaused.withLock { $0 } })
+        #expect(await caughtUp(watch, fake))
+        #expect(watch.live?.workoutSession.isPaused == true)
+        fake.system.yield(.pauseOrResumeRequested(at: .now + 5))
+        #expect(await eventually { !fake.isPaused.withLock { $0 } })
+        #expect(watch.live?.workoutSession.isPaused == false)
     }
 }
