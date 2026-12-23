@@ -7,47 +7,86 @@ import UIKit
 /// `CurrentFigure.size`, with what it counts under it in a quiet caption, "reps", "lb/side",
 /// "seconds". Two fixed, equal halves of the text column (`FigureHalves`), so the second figure
 /// starts at the same place on every set and exercise; one figure takes the first half. Where a
-/// figure can't fit its half even shrunk a little, as at the accessibility sizes, they stack.
+/// figure can't fit its half even shrunk a little, they stack.
+///
+/// At the accessibility sizes, one over the other, reps over weight, each at full size with its
+/// unit beside it on its baseline, "10 reps", or under it where the two don't fit the width,
+/// "lb/side" whole on its own line (`FigureLayout`); no chevrons, the figure still opening on a
+/// tap (decided 2026-12-23).
 struct CurrentFigures: View {
     let figures: [RowFocus.Figure]
     /// Whether a figure that opens takes a tap: not while a wait has its place.
     var takesTaps = true
 
     @ScaledMetric(relativeTo: CurrentFigure.textStyle) private var size = CurrentFigure.size
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        FigureHalves(spacing: Spacing.md) {
-            ForEach(Array(figures.enumerated()), id: \.offset) { index, figure in
-                FigureStack(caption: figure.unit) {
-                    ChevronBeside(gap: Spacing.xs) {
-                        Text(figure.number)
-                            .font(.system(size: size, weight: .bold, design: .monospaced))
-                            .foregroundStyle(.pp(.textPrimary))
-                            .lineLimit(1)
-                            .minimumScaleFactor(FigureHalves.leastScale)
-                            .figureBox(size: size)
-                            .modifier(BaselineMark())
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.system(size: size * Self.chevronShare, weight: .semibold))
-                            .foregroundStyle(.pp(.rail))
-                            .opacity(figure.opens ? 1 : 0)
-                            .accessibilityHidden(true)
-                            .fixedSize()
-                            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                            .clipped()
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: Spacing.lg) {
+                ForEach(Array(figures.enumerated()), id: \.offset) { index, figure in
+                    FigureLayout(spacing: Spacing.sm, stackedSpacing: Spacing.sm) {
+                        number(figure, leastScale: Self.leastScaleOverOther)
+                        Text(figure.unit)
+                            .font(.ppFigureCaption)
+                            .foregroundStyle(.pp(.textSecondary))
                     }
+                    .opensSet(figure, index, takesTaps: takesTaps)
                 }
-                .setTarget(
-                    figure.opens && takesTaps ? .figure(index) : nil,
-                    spoken: figure.spoken,
-                    hint: String(localized: "Changes this set"),
-                )
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            FigureHalves(spacing: Spacing.md) {
+                ForEach(Array(figures.enumerated()), id: \.offset) { index, figure in
+                    FigureStack(caption: figure.unit) {
+                        ChevronBeside(gap: Spacing.xs) {
+                            number(figure, leastScale: FigureHalves.leastScale)
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.system(size: size * Self.chevronShare, weight: .semibold))
+                                .foregroundStyle(.pp(.rail))
+                                .opacity(figure.opens ? 1 : 0)
+                                .accessibilityHidden(true)
+                                .fixedSize()
+                                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                                .clipped()
+                        }
+                    }
+                    .opensSet(figure, index, takesTaps: takesTaps)
+                }
             }
         }
     }
 
+    private func number(_ figure: RowFocus.Figure, leastScale: CGFloat) -> some View {
+        Text(figure.number)
+            .font(.system(size: size, weight: .bold, design: .monospaced))
+            .foregroundStyle(.pp(.textPrimary))
+            .lineLimit(1)
+            .minimumScaleFactor(leastScale)
+            .figureBox(size: size)
+            .modifier(BaselineMark())
+    }
+
     /// The chevrons' type size against the digits': their glyph about half the digits' height.
     static let chevronShare: CGFloat = 0.32
+    /// The least a figure shrinks to, one over the other, so a long one, "102.5", still shows
+    /// whole: the whole width is its own, and nothing else gives way for it.
+    static let leastScaleOverOther: CGFloat = 0.5
+}
+
+extension View {
+    /// A figure that opens the set's sheet on a tap, where it opens and the figures take taps.
+    fileprivate func opensSet(
+        _ figure: RowFocus.Figure,
+        _ index: Int,
+        takesTaps: Bool,
+    ) -> some View {
+        setTarget(
+            figure.opens && takesTaps ? .figure(index) : nil,
+            spoken: figure.spoken,
+            hint: String(localized: "Changes this set"),
+        )
+    }
 }
 
 /// A large number with chevrons beside it, saying a tap changes it. The chevrons take no room

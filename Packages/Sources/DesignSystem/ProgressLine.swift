@@ -82,22 +82,29 @@ struct ProgressLine: View {
     var keepsDoneRoom = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Whether "done", with no side, starts a row of its own, read from where the flow put it.
     @State private var doneHasOwnRow = false
 
     var body: some View {
         let words = ProgressWords(focus)
         let showsDone = words.end == .done
+        let isLarge = dynamicTypeSize.isAccessibilitySize
         if let side = focus.side {
             let showsSide = !showsDone
-            FigureLayout(spacing: 0) {
+            // At the accessibility sizes, the side on a line of its own, with no dot.
+            (
+                isLarge
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                    : AnyLayout(FigureLayout(spacing: 0)),
+            ) {
                 FlowLayout(spacing: 0) {
                     placeWords(words)
                 }
                 // The side laid out while hidden too, so the line keeps its room through a rest.
                 ZStack(alignment: .topLeading) {
                     done(showsDone, on: sharedDoneFade)
-                    SideWord(side: side)
+                    SideWord(side: side, isDotted: !isLarge)
                         // Within a set, Left fades to Right; a side changed as it hides, the
                         // next set's taking the place of the one just done, changes at once.
                         .transaction(value: side) {
@@ -106,7 +113,10 @@ struct ProgressLine: View {
                             }
                         }
                         // It goes at once as "done" comes in, and comes back once "done" has gone.
-                        .fading(showsSide, on: reduceMotion || !showsSide ? nil : Fade.inAfterOut)
+                        .fading(
+                            showsSide,
+                            on: reduceMotion || !showsSide ? nil : Fade.inAfterOut,
+                        )
                 }
             }
         } else {
@@ -129,10 +139,12 @@ struct ProgressLine: View {
     /// Nonisolated, as the geometry closure that reads it is Sendable.
     private nonisolated static let flow = "ProgressLine.flow"
 
-    /// "done", kept laid out while `keepsDoneRoom`, fading on `animation`.
+    /// "done", kept laid out while `keepsDoneRoom`, fading on `animation`. None at the
+    /// accessibility sizes, where it took a line of its own under "1 of 3" through every set:
+    /// the bar turning purple says it (decided 2026-12-23).
     @ViewBuilder
     private func done(_ isShown: Bool, on animation: Animation?) -> some View {
-        if keepsDoneRoom {
+        if keepsDoneRoom, !dynamicTypeSize.isAccessibilitySize {
             word("done").fading(isShown, on: animation)
         }
     }
@@ -151,11 +163,14 @@ struct ProgressLine: View {
     }
 
     /// "Set 1 of 3 ", a word to a part, each with the space after it, so each is its own part of
-    /// the flow it is put in. The number's digits are of one width, so "of 3" holds still as it
-    /// rolls.
+    /// the flow it is put in; at the accessibility sizes "1 of 3 ", the bars over it saying what
+    /// it counts (decided 2026-12-23). The number's digits are of one width, so "of 3" holds
+    /// still as it rolls.
     @ViewBuilder
     private func placeWords(_ words: ProgressWords) -> some View {
-        word("\(words.word) ")
+        if !dynamicTypeSize.isAccessibilitySize {
+            word("\(words.word) ")
+        }
         word("\(words.number) ")
             .monospacedDigit()
             // Its own roll, whatever curve else the update animates on.
@@ -203,13 +218,17 @@ extension View {
 /// frames. With Reduce Motion the side changes in place.
 private struct SideWord: View {
     let side: String
+    /// Whether the dot sets it off: not on a line of its own.
+    let isDotted: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(verbatim: "·\(noBreakSpace)")
-                .foregroundStyle(.pp(.textSecondary))
+            if isDotted {
+                Text(verbatim: "·\(noBreakSpace)")
+                    .foregroundStyle(.pp(.textSecondary))
+            }
             ZStack(alignment: .topLeading) {
                 Text(verbatim: side)
                     .foregroundStyle(.pp(.textPrimary))

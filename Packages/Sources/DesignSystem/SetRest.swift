@@ -184,6 +184,7 @@ struct SetRoom: View, Animatable {
                             label: rest.kind.spokenAs,
                         )
                         .figureBox(size: size)
+                        .clearOfFloatingButton()
                     }
                     .id(rest.kind.swapID)
                     .transition(Self.kindSwap)

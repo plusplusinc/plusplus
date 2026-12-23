@@ -158,6 +158,10 @@ public struct RowLabel: View {
                             under: focus.showsSetLine(bars, size: dynamicTypeSize) ? focus : nil,
                         )
                         .part(.figures)
+                        if dynamicTypeSize.isAccessibilitySize, !focus.sets.isEmpty {
+                            LoggedSets(marks: focus.sets)
+                                .part(.figures)
+                        }
                     }
                 }
             }
@@ -192,6 +196,15 @@ public struct RowLabel: View {
                         : isNextUp ? SetMotion.detailOutOfRest
                         : SetMotion.detailOut(way: exerciseMoveWay),
                     value: showsDetail,
+                )
+                // At the accessibility sizes, a part to a line, the detail stood taller than the
+                // caption line taking its place, and its room, unseen, held the figures a line
+                // or two lower: on the current exercise it takes none, drawn from the top as it
+                // fades.
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(
+                    height: dynamicTypeSize.isAccessibilitySize && !showsDetail ? 0 : nil,
+                    alignment: .top,
                 )
             }
             if let focus {
@@ -270,20 +283,6 @@ public struct RowLabel: View {
 }
 
 let noBreakSpace = "\u{00A0}"
-
-/// Everything above a view's bottom edge, however far it reaches up or to either side: the cut
-/// is the bottom edge alone.
-private nonisolated struct BottomClip: Shape {
-    func path(in rect: CGRect) -> Path {
-        let far = max(rect.width, rect.height) * 4
-        return Path(CGRect(
-            x: rect.minX - far,
-            y: rect.minY - far,
-            width: rect.width + far * 2,
-            height: rect.height + far,
-        ))
-    }
-}
 
 /// A row grown into the current exercise of a workout: its note, its set, its figures.
 public struct RowFocus: Equatable {
