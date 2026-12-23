@@ -49,8 +49,14 @@ held_simulator() {
         held=$(shared_simulators held) || return 1
         read -r SIMULATOR_UDID SIMULATOR_NAME <<< "$held"
     elif [[ "$SIMULATOR_NAME" == "PlusPlus Shared "* ]]; then
-        shared_simulators held "$SIMULATOR_NAME" > /dev/null
+        held=$(shared_simulators held "$SIMULATOR_NAME") || return 1
+        SIMULATOR_UDID=${held%% *}
     fi
+}
+
+# Fills in SIMULATOR_UDID for a person's simulator, which nothing borrowed or looked up.
+find_simulator_udid() {
+    [ -n "$SIMULATOR_UDID" ] || SIMULATOR_UDID=$(shared_simulators udid "$SIMULATOR_NAME")
 }
 
 # Borrows a shared iPhone, waiting while all are in use, boots it, and points the scripts at it.
@@ -70,7 +76,7 @@ boot_simulator() {
     [ "$state" = Booted ] || boot_shut_down_simulator || return 1
     xcrun simctl bootstatus "$SIMULATOR_UDID" > /dev/null
     if [ "$age" = new ]; then
-        clean_simulator
+        clean_simulator || return 1
         shared_simulators cleaned "$SIMULATOR_NAME"
     fi
 }
@@ -86,10 +92,9 @@ boot_shut_down_simulator() {
 # Takes the last holder's apps, with their data and permissions, and its settings off the booted
 # simulator. A Health sample or a photo it left stays; `scripts/sim.sh erase` clears those.
 clean_simulator() {
-    local bundle_id
-    while read -r bundle_id; do
-        xcrun simctl uninstall "$SIMULATOR_UDID" "$bundle_id"
-    done < <(xcrun simctl listapps "$SIMULATOR_UDID" | python3 -I -c '
+    local bundle_id bundle_ids
+    # Read first, so a failure stops here and the simulator still counts as uncleaned.
+    bundle_ids=$(xcrun simctl listapps "$SIMULATOR_UDID" | python3 -I -c '
 import plistlib, subprocess, sys
 # simctl prints an old-style property list, which only plutil reads.
 xml = subprocess.run(["plutil", "-convert", "xml1", "-o", "-", "-"], input=sys.stdin.buffer.read(),
@@ -97,7 +102,10 @@ xml = subprocess.run(["plutil", "-convert", "xml1", "-o", "-", "-"], input=sys.s
 for bundle_id, app in plistlib.loads(xml).items():
     if app.get("ApplicationType") == "User":
         print(bundle_id)
-')
+') || return 1
+    for bundle_id in $bundle_ids; do
+        xcrun simctl uninstall "$SIMULATOR_UDID" "$bundle_id" || return 1
+    done
     # A Watch has none of these to put back.
     [[ "$SIMULATOR_NAME" != *Watch* ]] || return 0
     xcrun simctl ui "$SIMULATOR_UDID" appearance light
@@ -106,8 +114,9 @@ for bundle_id, app in plistlib.loads(xml).items():
     xcrun simctl status_bar "$SIMULATOR_UDID" clear
 }
 
-# Reboots the shared iPhone this checkout holds, with keyboard minimization off.
+# Reboots the simulator with keyboard minimization off.
 reboot_simulator() {
+    find_simulator_udid || return 1
     xcrun simctl shutdown "$SIMULATOR_UDID"
     boot_shut_down_simulator || return 1
     xcrun simctl bootstatus "$SIMULATOR_UDID" > /dev/null

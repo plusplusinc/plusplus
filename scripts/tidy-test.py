@@ -27,14 +27,21 @@ here, args = os.path.dirname(os.path.abspath(__file__)), sys.argv[1:]
 with open(os.path.join(here, "xcrun.log"), "a") as log:
     print(*args, file=log)
 iphone = {"identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17"}
-runtimes = [{"platform": "iOS", "isAvailable": True, "version": "27.2", "supportedDeviceTypes": [iphone]}]
+iphone["name"] = "iPhone 17"
+runtimes = [{"platform": "iOS", "isAvailable": True, "version": "27.2", "identifier": "iOS-27-2",
+             "supportedDeviceTypes": [iphone]}]
 if args == ["--sdk", "iphonesimulator", "--show-sdk-version"]:
     print("27.2")
 elif args[:2] == ["simctl", "list"]:
     devices = json.load(open(os.path.join(here, "devices.json")))
-    print(json.dumps({"devices": {"iOS-27-2": devices}, "runtimes": runtimes}))
+    listed = {}
+    for device in devices:
+        listed.setdefault(device.pop("runtime", "iOS-27-2"), []).append(device)
+    print(json.dumps({"devices": listed, "runtimes": runtimes}))
 elif args[:3] == ["simctl", "runtime", "list"]:
-    print("{}")
+    print(json.dumps({"old": {"identifier": "OLD-IMAGE", "version": "27.0",
+                              "platformIdentifier": "com.apple.platform.iphonesimulator"}}
+                     if os.path.exists(os.path.join(here, "old-runtime")) else {}))
 """
 # Stands in for lsof: the real one, but over the test's own child processes (tidy, and any the
 # test starts), since every process on the Mac takes it about a second, most of a tidy run.
@@ -140,6 +147,20 @@ class Tidy(unittest.TestCase):
         out, acts = self.run_script("tidy.sh", checkout=self.worktree("runner"))
         self.assertIn('tidy: delete simulator "PlusPlus topic"', out)
         self.assertEqual(acts, ["simctl delete UDID-topic", SWEEP])
+
+    def test_an_older_runtime_stays_while_a_held_shared_simulator_is_on_it(self):
+        Path(self.fake, "old-runtime").touch()
+        self.devices.append({"name": "PlusPlus Shared 1", "udid": "HELD", "state": "Booted", "runtime": "iOS-27-0"})
+        claims = Path(self.clone, ".git", "plusplus-shared-simulators")
+        claims.mkdir()
+        claim = claims / "PlusPlus Shared 1"
+        claim.write_text(json.dumps({"checkout": self.clone, "new": False}))
+        out, acts = self.tidy()
+        self.assertIn("tidy: kept the older simulator runtimes: PlusPlus Shared 1", out)
+        self.assertEqual(acts, [])
+        self.devices[-1]["runtime"] = "iOS-27-2"
+        out, acts = self.tidy()
+        self.assertEqual(acts, ["simctl runtime delete OLD-IMAGE", SWEEP])
 
     def commit(self, checkout, files, executable=False):
         """Writes `files`, a name's text or bytes, or None to delete it, and commits them."""

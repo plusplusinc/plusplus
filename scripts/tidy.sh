@@ -491,6 +491,9 @@ log = open(sys.argv[1], "a")
 subprocess.Popen(sys.argv[2:], start_new_session=True, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
 ' "$ROOT/.build/runtime-download.log" lockf -t 0 "$ROOT/.build/runtime-download.lock" \
         xcodebuild -downloadPlatform iOS
+elif ! behind=$(shared_simulators behind) || [ -n "$behind" ]; then
+    # Deleting its runtime would delete a simulator in use, and its id with it.
+    echo "tidy: kept the older simulator runtimes: ${behind:-a shared simulator} may still need one"
 else
     while read -r id version; do
         [ -n "$id" ] || continue

@@ -17,7 +17,9 @@ each new one by its id, which an update to a newer runtime keeps.
     python3 scripts/shared-simulators.py <checkout> any                    # an iPhone's name to build for, unheld
     python3 scripts/shared-simulators.py <checkout> release                # shuts down and gives back all it holds
     python3 scripts/shared-simulators.py <checkout> list
+    python3 scripts/shared-simulators.py <checkout> udid <name>            # any simulator's id, held or not
     python3 scripts/shared-simulators.py <checkout> tidy [--dry-run]       # for scripts/tidy.sh
+    python3 scripts/shared-simulators.py <checkout> behind                 # those still on an older runtime
 
 scripts/common.sh and scripts/sim.sh call it. A claim is a file named for the simulator in
 "<git common dir>/plusplus-shared-simulators": who holds it, and, by its modification time, when
@@ -120,7 +122,10 @@ class Claims:
             return None
 
     def write(self, name, new):
-        (self.folder / name).write_text(json.dumps({"checkout": self.checkout, "new": new}))
+        """Whole or not at all, since holders() reads outside the lock."""
+        written = self.folder / ".writing"
+        written.write_text(json.dumps({"checkout": self.checkout, "new": new}))
+        written.replace(self.folder / name)
 
     def names(self):
         return sorted(p.name for p in self.folder.iterdir() if p.name.startswith(PREFIX))
@@ -134,8 +139,9 @@ class Claims:
             return "its checkout is gone"
         if claim["idle"] <= IDLE_SECONDS:
             return None
-        # A long test run marks its use only as it starts.
-        running = re.compile(f"xcodebuild.*{re.escape(claim['checkout'])}/")
+        # A long test run marks its use only as it starts. The worktrees sit inside the main
+        # checkout, and their runs are not its own.
+        running = re.compile(f"xcodebuild.*{re.escape(claim['checkout'])}/(?!\\.claude/worktrees/)")
         commands = subprocess.run(["ps", "-axww", "-o", "command="], capture_output=True, text=True).stdout
         if any(running.search(command) for command in commands.splitlines()):
             return None
@@ -187,7 +193,8 @@ def claim(claims, kind=IPHONE):
         time.sleep(min(15, max(0.1, deadline - time.monotonic())))
     new = claims.read(name)["new"]
     try:
-        device = ready(name, kind)
+        with claims.lock():  # or a build's any_iphone() could make it at the same moment
+            device = ready(name, kind)
     except BaseException:
         # Nothing was borrowed, so leave the next checkout nothing to wait for.
         if new:
@@ -210,13 +217,22 @@ def held(claims, name=None):
 
 def cleaned(claims, name):
     with claims.lock():
-        claims.write(name, new=False)
+        if name in claims.mine():
+            claims.write(name, new=False)
 
 
-def any_iphone():
+def udid(claims, name):
+    device = device_named(name)
+    if not device:
+        sys.exit(f'no simulator is named "{name}"')
+    print(device["udid"])
+
+
+def any_iphone(claims):
     name = f"{PREFIX}1"
-    if not device_named(name):
-        ready(name, IPHONE)
+    with claims.lock():
+        if not device_named(name):
+            ready(name, IPHONE)
     print(name)
 
 
@@ -255,17 +271,26 @@ def tidy(claims, dry_run):
                 simctl("delete", device["udid"])
 
 
+def behind(claims):
+    """The shared simulators tidy() left on an older runtime, since they are held: deleting that
+    runtime would delete them. One already without a runtime has nothing left to keep."""
+    for device in devices():
+        name = device["name"]
+        if name.startswith(PREFIX) and device.get("isAvailable", True):
+            if device["runtime"] != newest_runtime(kind_of(name))[1]:
+                print(name)
+
+
 def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     checkout, command, *args = sys.argv[1:]
     try:
-        if command == "any":
-            return any_iphone()
         claims = Claims(checkout)
         if command == "tidy":
             return tidy(claims, "--dry-run" in args)
-        {"claim": claim, "held": held, "cleaned": cleaned, "release": release, "list": list_all}[command](claims, *args)
+        {"claim": claim, "held": held, "cleaned": cleaned, "release": release, "list": list_all,
+         "any": any_iphone, "udid": udid, "behind": behind}[command](claims, *args)
     except subprocess.CalledProcessError as error:
         sys.exit(f"{' '.join(error.cmd)} failed: {(error.stderr or '').strip()}")
 

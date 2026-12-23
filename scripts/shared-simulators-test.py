@@ -174,6 +174,36 @@ class Shared(unittest.TestCase):
         self.addCleanup(test.kill)
         self.run_from(self.c, "claim", status=75)
 
+    def test_a_worktrees_xcodebuild_does_not_keep_the_main_checkouts(self):
+        worktree = self.clone / ".claude" / "worktrees" / "d"
+        self.git("-C", self.clone, "worktree", "add", "--quiet", "--detach", worktree)
+        self.claim(self.clone)
+        self.claim(self.b)
+        self.age(ONE, 31)
+        test = subprocess.Popen(["sh", "-c", "sleep 60; true", "xcodebuild", f"{worktree}/PlusPlus.xcodeproj",
+                                 f"{worktree}/.build"])
+        self.addCleanup(test.wait)
+        self.addCleanup(test.kill)
+        self.assertEqual(self.claim(self.c)[3], ONE)
+
+    def test_only_its_holder_marks_one_cleaned(self):
+        self.claim(self.a)
+        self.run_from(self.b, "cleaned", ONE)
+        self.assertEqual(self.claim(self.a)[2], "new")
+
+    def test_udid_reads_any_simulator_and_fails_for_a_missing_one(self):
+        self.devices([self.old("iPhone 17 Pro")])
+        self.assertEqual(self.run_from(self.a, "udid", "iPhone 17 Pro"), "OLD-iPhone 17 Pro\n")
+        self.assertIn("no simulator is named", self.run_from(self.a, "udid", "iPhone 3G", status=1))
+
+    def test_builds_and_claims_at_once_make_one_simulator_of_each_name(self):
+        runs = [subprocess.Popen([sys.executable, "-I", str(SCRIPT), str(checkout), command], env=self.env,
+                                 stdout=subprocess.DEVNULL)
+                for checkout, command in ((self.a, "any"), (self.b, "any"), (self.c, "claim"), (self.a, "claim"))]
+        self.assertEqual([run.wait(60) for run in runs], [0] * 4)
+        made = [d["name"] for d in json.loads((self.fake / "devices.json").read_text())]
+        self.assertEqual(sorted(made), [ONE, TWO])
+
     def test_held_counts_as_use(self):
         self.claim(self.a)
         self.claim(self.b)
@@ -252,6 +282,10 @@ class Shared(unittest.TestCase):
         self.assertIn(f'tidy: give back simulator "{ONE}", unused for 45m', out)
         self.assertEqual(self.log(), [f"shutdown {udid}", f"upgrade {udid} iOS-27.3"])
         self.assertIn(TWO, self.run_from(self.b, "held"))
+        self.assertEqual(self.run_from(self.c, "behind"), f"{TWO}\n")
+        self.run_from(self.b, "release")
+        self.run_from(self.c, "tidy")
+        self.assertEqual(self.run_from(self.c, "behind"), "")
 
 
 if __name__ == "__main__":

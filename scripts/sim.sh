@@ -199,7 +199,8 @@ case "${1:-}" in
         echo "$SIMULATOR_NAME"
         ;;
     udid)
-        echo "${SIMULATOR_UDID:-$(shared_simulators held "$SIMULATOR_NAME" | cut -d' ' -f1)}"
+        find_simulator_udid
+        echo "$SIMULATOR_UDID"
         ;;
     list)
         shared_simulators list
