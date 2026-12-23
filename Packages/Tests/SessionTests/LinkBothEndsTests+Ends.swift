@@ -24,7 +24,7 @@ extension LinkBothEndsTests {
             store: fixture.store(),
             namer: .muscleGroupsOnly,
         )
-        #expect(relaunched.awaitsLog)
+        #expect(!relaunched.hasLog)
         let second = PhoneLink(
             session: relaunched,
             mirror: wire.phoneMirror,

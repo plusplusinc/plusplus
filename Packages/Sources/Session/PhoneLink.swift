@@ -90,7 +90,7 @@ public final class PhoneLink {
                 self?.receive(data)
             }
         }
-        if !session.awaitsLog {
+        if session.hasLog {
             queue.open()
         }
     }
@@ -195,10 +195,10 @@ public final class PhoneLink {
             return
         }
         guard let running, message.session == running.id else {
-            // Until the log is read the phone can't tell a finish from a discard, so it says
-            // nothing then, and answers once the log is in (`answerAskedBeforeLog()`): the
-            // Watch's hello is not sent again.
-            guard finished?.id == message.session || session?.awaitsLog != true else {
+            // Until a read of the log lands the phone can't tell a finish from a discard, so it
+            // says nothing then, however many reads fail, and answers once one lands
+            // (`answerAskedBeforeLog()`): the Watch's hello is not sent again.
+            guard finished?.id == message.session || session?.hasLog == true else {
                 askedBeforeLog.insert(message.session)
                 return
             }
@@ -340,9 +340,9 @@ extension PhoneLink {
         }
     }
 
-    /// As the log's read ends, opens the queue, and answers what the Watch asked before: from the
-    /// log, or as discarded where the read failed, as with no log. Three tries, as for a
-    /// workout's end: the Watch asked once, and a lost answer would leave it in the workout.
+    /// As a read of the log lands, opens the queue, and answers from the log what the Watch
+    /// asked before. Three tries, as for a workout's end: the Watch asked once, and a lost answer
+    /// would leave it in the workout.
     private func answerAskedBeforeLog() {
         queue.open()
         let asked = askedBeforeLog
