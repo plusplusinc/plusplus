@@ -40,8 +40,8 @@ It reads usage.json, which must be under 15 minutes old: no card when any window
 night, unless every weekly window resets by 7 am; and on that night a window still open past 7 am
 keeps half of it free. The night's first `next` puts a card, "Update <tool> to <version>", at the
 top of Definitely for each lint tool `scripts/lint-tools.sh outdated` names, unless the board has
-one by that title or an open one for that tool, and moves to Done the cards a night parked or left
-waiting whose PR has merged since. Then it takes the first eligible card that names no file an open
+one by that title or an open one for that tool, and moves the cards nobody is
+working on out of In Progress (`board.sh settle`). Then it takes the first eligible card that names no file an open
 PR changes (a retro PR's Markdown under .claude/ and docs/ holds none back, nor does a PR with no
 activity for 48 hours, which tops the digest to be finished or closed, as does a card held back)
 and, when it may change the app, fits this month's 70 Xcode Cloud PR hours and leaves room for
@@ -225,6 +225,7 @@ RECORD_LINE = re.compile(r"- (failed|passed|test|design|crash|other), (new|known
 RECORD_FAILURES = ("failed", "crash")
 # A parked card's next step. /onward finds these cards by "a daytime /onward", so keep those words.
 PARKED_NEXT = "- Next: a daytime /onward reads the PR and the handoff in `.slices/`.\n"
+NO_PR_NEXT = "- Next: it goes back to Definitely once nobody has touched it for two days, for a later run to take.\n"
 
 # The night's files, in its folder.
 SESSION = "session"
@@ -1202,28 +1203,6 @@ def board_cards(rows):
     return board_bodies([r for r in rows if r[1] == "Definitely" and r[2] == "-"])
 
 
-def left_pr(body):
-    """The PR a night parked or left waiting, as the card's State names it, else None."""
-    match = re.search(r"PR #(\d+) (?:is a draft with auto-merge off|waits for the maintainer)",
-                      section(body, "State"))
-    return int(match[1]) if match else None
-
-
-def left_branch(body):
-    """The branch of a card whose night's session ended while taking it, as the card's State
-    names it (`park_left_open`), else None: that run never learned its PR's number."""
-    match = re.search(r"ended while taking this card, on `([^`]+)`", section(body, "State"))
-    return match[1] if match else None
-
-
-def merged_pr(branch):
-    """The number of the merged PR from `branch`, else None."""
-    if not branch:
-        return None
-    found = gh_json("pr", "list", "--head", branch, "--state", "merged", "--json", "number")
-    return found[0]["number"] if found else None
-
-
 def board(*args, stdin=None):
     return sh(str(ROOT / "scripts/board.sh"), *args, stdin=stdin)
 
@@ -1581,7 +1560,7 @@ def park_left_open(folder, tonight, now):
         return None
     why = "the night's session ended before deciding on it"
     folder.update(phase["item"], decision="parked", why=why, where="its PR, if any, as the card's run left it")
-    # The branch, so `close_merged` can find the PR this run never learned the number of.
+    # The branch, which may hold a PR this run never learned the number of.
     on = f", on `{phase['branch']}`" if phase.get("branch") else ""
     try:
         disarm(folder)
@@ -1596,28 +1575,13 @@ def park_left_open(folder, tonight, now):
     return f"Parked \"{phase['title']}\" of {folder.dir.name}: {why}."
 
 
-def close_merged(rows, dry_run):
-    """Moves to Done each In Progress card of the board's rows whose PR a night parked, left
-    waiting, or left as its session ended, and a day session has merged since, which nothing in
-    that session does. Returns (closed, unchecked)."""
-    closed = []
+def settle_cards(dry_run):
+    """Moves each card nobody is working on out of In Progress (`board.sh settle`). Returns (the
+    lines naming them, unchecked)."""
     try:
-        rows = [r for r in rows if r[1] == "In Progress" and r[2] == "-"]
-        for item, _, _, title, body in board_bodies(rows):
-            n = left_pr(body)
-            if n:
-                merged = gh_json("pr", "view", str(n), "--json", "state")["state"] == "MERGED"
-            else:
-                n = merged_pr(left_branch(body))
-                merged = n is not None
-            if not merged:
-                continue
-            if not dry_run:
-                board("status", item, "Done")
-            closed.append(f"{title}, since #{n} merged")
+        return board("settle", *(["--dry-run"] if dry_run else [])).splitlines(), []
     except FAILURES as error:
-        return closed, [f"moving cards whose PR merged to Done ({error})"]
-    return closed, []
+        return [], [f"moving cards whose work ended out of In Progress ({error})"]
 
 
 def add_update_cards(rows, dry_run):
@@ -1778,17 +1742,17 @@ def next_card(night, now, session, dry_run):
         return None, "the session's folder has uncommitted changes, so no card's branch is switched in."
     sh("git", "fetch", "--quiet", "origin", "main")
     if not night.state().get("night_read"):
-        # Once a night: main's tests, the cards whose PR merged by day, and the update cards.
+        # Once a night: main's tests, the cards nobody is working on, and the update cards.
         tests = test_counts("origin/main")
+        settled, unchecked = settle_cards(dry_run)
         rows = board_rows()
-        closed, unchecked = close_merged(rows, dry_run)
         added, more = add_update_cards(rows, dry_run)
         if dry_run:
-            for line in [f"would move to Done: {c}" for c in closed] + [f"would add: {a}" for a in added]:
+            for line in [f"would move to {c}" for c in settled] + [f"would add: {a}" for a in added]:
                 print(f"Dry run: {line}", file=sys.stderr)
         else:
             night.set_state(night_read=True, tests_before=tests)
-            for key, value in (("closed", closed), ("added", added), ("unchecked", unchecked + more)):
+            for key, value in (("settled", settled), ("added", added), ("unchecked", unchecked + more)):
                 night.note(key, value)
     card, detail, held, stale = choose(night, now, {c["item"] for c in night.cards()})
     if not dry_run:
@@ -1817,13 +1781,14 @@ def next_card(night, now, session, dry_run):
     rows = plan_windows(night.dir)
     night.write(CARDS, night.cards() + [{"item": item, "title": title, "branch": branch, "worktree": str(folder),
                                          "back": back, "usage": plan_usage_line(rows) if not isinstance(rows, str) else rows,
-                                         "judges": judge_hashes(night.main), "decision": "open"}])
+                                         "judges": judge_hashes(night.main), "decision": "open",
+                                         "state": section(body, "State")}])
     night.set_state(hours=detail, phase={"kind": "card", "item": item, "title": title, "worktree": str(folder),
                                          "branch": branch, "handoff": str(handoff), "last_line": str(last_line),
                                          "names": names, "stop": night_window(now)[1].isoformat()})
     board("status", item, "In Progress")
     board("state", item, stdin=f"- Nightly run of {night.dir.name}: led by the night's session, on branch "
-          f"`{branch}`; handoff `.slices/{branch}-handoff.md` in the main checkout.\n")
+          f"`{branch}`; handoff `.slices/{branch}-handoff.md` in the main checkout.\n" + section(body, "State"))
     return lines, None
 
 
@@ -1849,7 +1814,8 @@ def park(night, entry, pr, why):
     if pr:
         disable_auto(pr["number"])
         sh("gh", "pr", "ready", str(pr["number"]), "--undo", check=False)
-    board("state", entry["item"], stdin=f"- Parked by the nightly run: {why}. {where}.\n" + PARKED_NEXT)
+    board("state", entry["item"], stdin=f"- Parked by the nightly run: {why}. {where}.\n"
+          + (PARKED_NEXT if pr else f"- Its branch: `{entry['branch']}`.\n" + NO_PR_NEXT) + entry.get("state", ""))
     return "parked", f"Parked \"{entry['title']}\": {why} ({where})."
 
 
@@ -2348,7 +2314,7 @@ def card_lines(folder, state, cards, notes):
         lines.append("Tests: " + ", ".join(f"{t} {before.get(t, 0)} → {after.get(t, 0)}"
                                            for t in sorted(set(before) | set(after))))
     lines += [f"Added: {title}, at the top of Definitely" for title in notes.get("added", [])]
-    lines += [f"Done: {c}" for c in notes.get("closed", [])]
+    lines += [f"Card to {c}" for c in notes.get("settled", [])]
     if notes.get("others"):
         lines.append("Also merged tonight, not by a card: "
                      + ", ".join(f"#{pr['number']} {pr['title']}" for pr in notes["others"]))

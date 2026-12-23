@@ -1,6 +1,6 @@
 #!/bin/bash
-# Removes finished work from this clone: linked worktrees and local branches whose work already
-# landed. Runs in the background at the start of every session, and by hand; run from a worktree,
+# Moves cards nobody is working on out of In Progress (`board.sh settle`), then removes finished
+# work from this clone: linked worktrees and local branches whose work already landed. Runs in the background at the start of every session, and by hand; run from a worktree,
 # it runs the main checkout's copy.
 #
 # Finished means the branch tip is in origin/main, or is the head (or an ancestor of the head) of
@@ -87,6 +87,16 @@ fetch() {
 }
 
 fetch --prune origin
+
+# Cards whose work ended leave In Progress first, since what goes below depends on which are Done.
+settle=("$ROOT/scripts/board.sh" settle)
+[ "$DRY_RUN" -eq 0 ] || settle+=(--dry-run)
+if settled=$("${settle[@]}" 2>&1); then
+    [ -z "$settled" ] || sed 's/^/tidy: card to /' <<< "$settled"
+else
+    echo "tidy: could not move finished cards: $(tail -1 <<< "$settled")"
+fi
+
 # "<branch> <head sha> <number>" for every merged PR.
 MERGED=$(gh pr list --state merged --limit 500 --json headRefName,headRefOid,number \
     --jq '.[] | "\(.headRefName) \(.headRefOid) \(.number)"')

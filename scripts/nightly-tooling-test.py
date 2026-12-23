@@ -373,8 +373,7 @@ class NightDigest(unittest.TestCase):
         self.assertEqual(calls[0], "disarm")
         self.assertEqual(calls[1][0], ("state", "PVTI_1"))
         self.assertIn("still In Progress", calls[1][1])
-        # The State names the branch as `close_merged` reads it.
-        self.assertEqual(nightly.left_branch("## State\n" + calls[1][1]), "night-card")
+        self.assertIn("`night-card`", calls[1][1])
         self.assertIn("Parked: Card: the night's session ended before deciding on it", "\n".join(self.digest()))
 
     def test_begin_parks_a_card_the_night_before_left_open(self):
@@ -701,56 +700,22 @@ class Eligibility(unittest.TestCase):
         self.assertIn("check", nightly.eligibility("Definitely", "-", self.BODY.replace("## Success\nRun it: it passes.\n", "")))
 
 
-class CloseMerged(unittest.TestCase):
-    """An In Progress card a night parked, or left waiting, goes to Done once its PR merges."""
+class Settle(unittest.TestCase):
+    """The night moves the cards nobody is working on out of In Progress, with `board.sh settle`."""
 
-    PARKED = ("## Problem\nx\n\n## State\n- Parked by the nightly run: why. PR #150 is a draft with "
-              "auto-merge off.\n- Next: a daytime /onward reads the PR and the handoff in `.slices/`.\n")
-    WAITING = "## Problem\nx\n\n## State\n- PR #156 waits for the maintainer, unmerged: why.\n"
-
-    def test_the_state_names_the_pr(self):
-        self.assertEqual(nightly.left_pr(self.PARKED), 150)
-        self.assertEqual(nightly.left_pr(self.WAITING), 156)
-        self.assertIsNone(nightly.left_pr("## Problem\nPR #150 is a draft with auto-merge off.\n"))
-        self.assertIsNone(nightly.left_pr("## State\n- Next: plan it.\n"))
-
-    def close(self, states, dry_run=False):
-        cards = [("PVTI_1", "In Progress", "-", "parked", self.PARKED),
-                 ("PVTI_2", "In Progress", "-", "waiting", self.WAITING),
-                 ("PVTI_3", "Definitely", "-", "queued", self.PARKED)]
+    def test_its_lines_are_what_moved_and_a_dry_run_says_so(self):
         calls = []
-        stub(self, board_bodies=lambda rows: [c for c in cards if c[:4] in rows],
-             gh_json=lambda *a: {"state": states[a[2]]}, board=lambda *a, stdin=None: calls.append(a))
-        closed, unchecked = nightly.close_merged([c[:4] for c in cards], dry_run)
-        self.assertEqual(unchecked, [])
-        return closed, calls
+        stub(self, board=lambda *a, stdin=None: calls.append(a) or "Done: A (#1 finished it)\n")
+        self.assertEqual(nightly.settle_cards(False), (["Done: A (#1 finished it)"], []))
+        nightly.settle_cards(True)
+        self.assertEqual(calls, [("settle",), ("settle", "--dry-run")])
 
-    def test_only_a_merged_prs_card_moves(self):
-        closed, calls = self.close({"150": "MERGED", "156": "OPEN"})
-        self.assertEqual(calls, [("status", "PVTI_1", "Done")])
-        self.assertEqual(closed, ["parked, since #150 merged"])
-
-    def test_a_dry_run_moves_nothing(self):
-        self.assertEqual(self.close({"150": "MERGED", "156": "MERGED"}, dry_run=True)[1], [])
-
-    def test_a_card_whose_session_ended_moves_once_its_branch_has_a_merged_pr(self):
-        # 2026-12-13: five cards stayed In Progress after a day session merged their PRs, since
-        # the State of a run that ended named no PR.
-        def left(item, branch):
-            return (item, "In Progress", "-", branch, "## State\n- The nightly run of 2026-11-28 ended while taking "
-                    f"this card, on `{branch}`, so it is still In Progress and its PR, if any, is as the card's run "
-                    "left it.\n")
-        cards = [left("PVTI_1", "night-a"), left("PVTI_2", "night-b")]
-        calls = []
-
-        def gh(*a):
-            self.assertEqual(a[:3] + a[4:6], ("pr", "list", "--head", "--state", "merged"))
-            return [{"number": 315}] if a[3] == "night-a" else []
-        stub(self, board_bodies=lambda rows: cards, gh_json=gh, board=lambda *a, stdin=None: calls.append(a))
-        closed, unchecked = nightly.close_merged([c[:4] for c in cards], False)
-        self.assertEqual((closed, unchecked), (["night-a, since #315 merged"], []))
-        self.assertEqual(calls, [("status", "PVTI_1", "Done")])
-        self.assertIsNone(nightly.left_branch("## State\n- Next: plan it.\n"))
+    def test_a_failure_is_a_not_checked_line(self):
+        def fail(*a, stdin=None):
+            raise RuntimeError("quota")
+        stub(self, board=fail)
+        self.assertEqual(nightly.settle_cards(False)[0], [])
+        self.assertIn("quota", nightly.settle_cards(False)[1][0])
 
 
 class UpdateCards(unittest.TestCase):
@@ -1765,6 +1730,18 @@ class Next(unittest.TestCase):
         entry = self.night.entry("PVTI_0")
         self.assertEqual((entry["usage"], entry["back"]), ("Usage: Weekly · all models 40%", {"branch": "dc/session"}))
 
+    def test_a_taken_card_keeps_what_its_state_said(self):
+        item, status, feature, title, body = self.cards[0]
+        self.cards[0] = (item, status, feature, title, body + "\n## State\nDecided: yes.\n")
+        written = []
+        stub(self, board=lambda *a, stdin=None: written.append(stdin or "") or "")
+        self.assertEqual(self.next()[0], 0)
+        self.assertTrue(written[-1].endswith("in the main checkout.\nDecided: yes."))
+        nightly.park(self.night, self.night.entry(item), None, "why")
+        self.assertIn("Its branch: `night-card-0`", written[-1])
+        self.assertNotIn("a daytime /onward", written[-1])
+        self.assertTrue(written[-1].endswith("Decided: yes."))
+
     def test_no_card_in_the_main_checkout_or_a_folder_with_changes(self):
         self.folder = self.root
         self.assertIn("runs in the main checkout", self.next()[1])
@@ -1844,7 +1821,8 @@ class Next(unittest.TestCase):
         self.assertEqual((status, text.splitlines()[0]), (0, "card PVTI_0"))
         self.assertIn("Dry run: would add: Update swiftlint to 0.65.1", err.getvalue())
         self.assertEqual(sorted((p.name, p.read_bytes()) for p in self.night.dir.iterdir()), before)
-        self.assertFalse([c for c in self.calls if c.startswith("board.sh") or " switch " in c])
+        self.assertEqual([c for c in self.calls if c.startswith("board.sh") or " switch " in c],
+                         ["board.sh settle --dry-run"])
         self.runs_tonight(4)
         before = sorted((p.name, p.read_bytes()) for p in self.night.dir.iterdir())
         self.assertEqual(self.next(dry_run=True)[0], 1)
