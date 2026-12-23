@@ -7,8 +7,9 @@ import SwiftUI
 /// the drawer, with an inline title and the system's Close leading and the drag indicator, as the
 /// exercise sheet has. Groups under labels in the headings' style, each starting where its
 /// card's content does: Appearance (`AppearanceChoice`): Light and Dark, Automatic, and Void;
-/// then, where the phone has Apple Health, Apple Health (`HealthChoice`). A choice takes at once,
-/// with no Save: the sheet and the app behind it recolor under the finger.
+/// then, where the phone has Apple Health, Apple Health (`HealthChoice`); then About
+/// (`AboutCard`). A choice takes at once, with no Save: the sheet and the app behind it recolor
+/// under the finger.
 struct SettingsSheet: View {
     let health: HealthSaving
     let askToSaveToHealth: () async -> Void
@@ -36,6 +37,9 @@ struct SettingsSheet: View {
                             ask: askToSaveToHealth,
                         )
                     }
+                    GroupLabel("About")
+                        .padding(.top, Spacing.lg)
+                    AboutCard()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Spacing.md)

@@ -1,0 +1,98 @@
+import SwiftUI
+
+/// A row of a Settings card that says something or leads out of the app, with no state of its
+/// own: its name at a row title's size and, trailing, an optional value, quieter, its numbers in
+/// SF Mono. With somewhere to go (`Destination`), the whole row is the button, an arrow at its
+/// trailing edge, which VoiceOver hears in the button's hint. Where the name and the value won't
+/// fit side by side, the value goes under the name (`LineOrStack`), so an address never breaks
+/// to make room. VoiceOver reads the name and the value as one element.
+public struct InfoRow: View {
+    private let title: String
+    private let value: String?
+    private let destination: Destination?
+
+    /// Where a tap goes: what opens, as VoiceOver's hint says it, and what opens it.
+    public struct Destination {
+        let hint: String
+        let open: () -> Void
+
+        public init(hint: String, open: @escaping () -> Void) {
+            self.hint = hint
+            self.open = open
+        }
+    }
+
+    public init(_ title: String, value: String? = nil, destination: Destination? = nil) {
+        self.title = title
+        self.value = value
+        self.destination = destination
+    }
+
+    public var body: some View {
+        if let destination {
+            Button(action: destination.open) { row }
+                .buttonStyle(InfoRowStyle())
+                .accessibilityHint(destination.hint)
+        } else {
+            row
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var row: some View {
+        HStack(spacing: Spacing.sm) {
+            if let value {
+                LineOrStack(spacing: Spacing.xs) {
+                    name
+                    Text(AttributedString.monoNumbers(value, font: .ppRowTitleNumber))
+                        .font(.ppRowTitle)
+                        .foregroundStyle(.pp(.textSecondary))
+                }
+            } else {
+                name
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if destination != nil {
+                Image(systemName: "arrow.up.forward")
+                    .font(.ppRowTitle)
+                    .imageScale(.small)
+                    .foregroundStyle(.pp(.textSecondary))
+                    .accessibilityHidden(true)
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .padding(.vertical, Spacing.sm + Spacing.xs)
+        .frame(minHeight: Touch.minimum)
+        .contentShape(.rect)
+    }
+
+    private var name: some View {
+        Text(title)
+            .font(.ppRowTitle)
+            .foregroundStyle(.pp(.textPrimary))
+    }
+}
+
+/// The row dims under a finger, as a key does (`keyPress(isPressed:)`).
+private struct InfoRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .keyPress(isPressed: configuration.isPressed)
+    }
+}
+
+#Preview {
+    VStack(spacing: 0) {
+        InfoRow("Privacy policy", destination: .init(hint: "Opens in your browser") { })
+        InfoRow(
+            "Contact",
+            value: "support@plusplus.fit",
+            destination: .init(hint: "Starts an email") { },
+        )
+        InfoRow("Version", value: "1.0.0 (640)")
+    }
+    .settingsCard()
+    .padding(Spacing.md)
+    .frame(maxHeight: .infinity)
+    .sheetGround()
+}
