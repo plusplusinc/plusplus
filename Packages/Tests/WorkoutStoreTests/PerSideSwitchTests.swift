@@ -95,9 +95,14 @@ struct PerSideSwitchTests {
 
     @Test("Turned off with one side of a set done: that set is still to do, and Log lists it once")
     func turnedOffHalfway() throws {
-        let done = try Self.logging(
-            [(1, .left), (1, .right), (2, .left)],
-            on: Self.live(perSide: true),
+        var done = try Self.logging([(1, .left), (1, .right)], on: Self.live(perSide: true))
+        let item = done.workout.exercises[0]
+        let plan = item.plannedNumbers(round: 2)
+        done.workoutSession = done.workoutSession.logging(
+            PlannedSet(row: item.id, round: 2, side: .left),
+            of: item,
+            done: SetNumbers(target: .reps(6), weight: plan.weight),
+            at: Self.start,
         )
         var live = try Self.switching(done, perSide: false)
         let row = live.workout.exercises[0].id
@@ -106,6 +111,9 @@ struct PerSideSwitchTests {
         #expect(live.isDone)
         let rounds = live.workoutSession.loggedExercises(in: .builtIn).flatMap(\.rounds)
         #expect(rounds.map(\.round) == [1, 2, 3])
+        #expect(rounds[1].counted.numbers == plan, "Set 2 reads as done whole, not its left")
+        #expect(!rounds[1].isShort)
+        #expect(live.workoutSession.setsDone == 3)
     }
 
     @Test("Turned on in a superset: the member goes on in its next round, left")

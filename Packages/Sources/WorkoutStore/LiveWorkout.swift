@@ -38,9 +38,9 @@ public struct LiveWorkout: Equatable, Sendable {
     /// screen, the Watch's time page, and its finish page read.
     public var setsTally: (done: Int, total: Int) {
         let logged = Set(workoutSession.sets.map(\.planned))
+        // Disjoint from the sets done: a set left has neither its whole nor every side logged.
         let left = Set(workout.setOrder.lazy.filter { !$0.isDone(in: logged) }.map(\.wholeSet))
-        let halfDone = Set(workoutSession.sets.map(\.planned.wholeSet)).intersection(left)
-        let done = workoutSession.setsDone - halfDone.count
+        let done = workoutSession.setsDone
         return (done, done + left.count)
     }
 

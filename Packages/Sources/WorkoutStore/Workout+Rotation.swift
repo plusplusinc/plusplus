@@ -56,9 +56,17 @@ public struct PlannedSet: Hashable, Sendable {
 }
 
 extension WorkoutSession {
-    /// How many sets it logged, as Log lists them: a row's set once, both its sides or one.
+    /// The sets it logged whole, each with no side (`PlannedSet.wholeSet`): a set logged with no
+    /// side, or on both sides. One side alone is half a set, not counted.
+    var wholeSetsDone: Set<PlannedSet> {
+        let logged = Set(sets.map(\.planned))
+        return Set(logged.lazy.map(\.wholeSet).filter { $0.isDone(in: logged) })
+    }
+
+    /// How many sets it did, a left and right pair one set: the count Log, the workout screen,
+    /// and the Watch all give (`LiveWorkout.setsTally`).
     public var setsDone: Int {
-        Set(sets.map(\.planned.wholeSet)).count
+        wholeSetsDone.count
     }
 
     /// The sets logged that did `set` (`PlannedSet.loggedWays`): the one, or both sides of a set

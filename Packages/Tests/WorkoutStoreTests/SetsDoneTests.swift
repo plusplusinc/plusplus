@@ -87,6 +87,21 @@ struct SetsDoneTests {
         #expect(LinkEnd(live.workoutSession, at: Self.start + 60).sets == 2)
     }
 
+    @Test("Half a set is not a set: removed, or finished on, it counts nowhere")
+    func halfSet() throws {
+        let row = try WorkoutExercise.builtIn("Dumbbell row") { $0.sets = 2 }
+        let push = try WorkoutExercise.builtIn("Push-up") { $0.sets = 3 }
+        var live = try Self.logging(1, on: Self.live([row, push]))
+        #expect(Self.counts(live) == ["0 of 5 sets", "0 of 5 sets"])
+        live.workout.remove(row.id)
+        #expect(Self.counts(live) == ["0 of 3 sets", "0 of 3 sets"])
+        var ended = try Self.logging(3, on: Self.live([row]))
+        #expect(Self.counts(ended) == ["1 of 2 sets", "1 of 2 sets"])
+        ended.workoutSession = ended.workoutSession.finishing(at: Self.start + 60)
+        #expect(ended.workoutSession.setsDone == 1)
+        #expect(LinkEnd(ended.workoutSession, at: Self.start + 60).sets == 1)
+    }
+
     @Test("A walking lunge's left and right are one set; one logged per side before still reads")
     func walkingLunge() throws {
         let lunge = try WorkoutExercise.builtIn("Walking lunge") { $0.sets = 2 }
