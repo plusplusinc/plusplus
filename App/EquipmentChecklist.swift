@@ -61,7 +61,7 @@ struct EquipmentChecklist: View {
             text: $query,
             title: "Equipment",
             leading: EmptyView(),
-            onOpen: expandSheet,
+            onOpen: expandSheet.expand,
             leadingRoom: Touch.minimum + Spacing.sm,
             // Opening search ends a reveal, so a search that hides the piece and brings it
             // back doesn't scroll to it again.
@@ -93,7 +93,7 @@ struct EquipmentChecklist: View {
 
     /// Pushes New equipment, the sheet at full height for the keyboard it opens with.
     private func createNew(named name: String) {
-        expandSheet()
+        expandSheet.expand()
         editor = EquipmentEditor.Target(piece: nil, name: name)
     }
 
@@ -153,7 +153,20 @@ struct EquipmentEditing {
     )
 }
 
+/// Takes the sheet hosting Customize to full height, as search opens in it.
+struct SheetExpansion: Equatable {
+    let expand: () -> Void
+
+    /// Always equal: each sheet that sets one sets its own `@State` detent, the same each time,
+    /// so a new closure from its next body changes nothing, and the lists that read it don't
+    /// redraw for it. A closure stored bare can't be compared, so every update of the sheet
+    /// redrew them (`@Entry` warns of it). So a closure put here writes only `@State`, and a
+    /// sheet's is never set inside another's: SwiftUI would keep the outer one as equal.
+    static func == (_: Self, _: Self) -> Bool {
+        true
+    }
+}
+
 extension EnvironmentValues {
-    /// Takes the sheet hosting Customize to full height, as search opens in it.
-    @Entry var expandSheet: () -> Void = { }
+    @Entry var expandSheet = SheetExpansion { }
 }

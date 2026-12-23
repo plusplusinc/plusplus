@@ -302,23 +302,42 @@ extension WorkoutScreen {
 }
 
 extension WorkoutScreen {
-    /// `write`, a write of the workout on screen, then, at rest, the phase settled on the count
-    /// (`WorkoutPhase.settleCount(on:from:at:)`): the edit's own transition dropped the count with
-    /// the set it was begun for and began the one due (`WorkoutEvent.edited`), a set made
-    /// current, or changed to reps or to a time, opening on the "Start in" due before it from
-    /// the edit, a timed one on "Start in" in any case. Settled at the write, never from a
-    /// reaction to it, which SwiftUI can skip for a second change in one frame; worked out on a
-    /// copy, so a write that changes nothing of it, as a name typed, opens no transaction. A
-    /// time changed mid-count needs nothing: the count's length follows the row, its start kept,
-    /// and its watch wakes to the new end.
-    func settlingCount(after write: () -> Void) {
-        let count = live?.setCount
+    /// `write`, a write of the workout on screen, then the phase settled where the workout now
+    /// puts it (`WorkoutPhase.settleEdit(on:upOn:from:at:)`), and the room under the list let go
+    /// with a rest the edit took away. Settled at the write, never from a reaction to it, which
+    /// SwiftUI can skip for a second change in one frame; worked out on a copy, so a write that
+    /// changes nothing of it, as a name typed, opens no transaction. A time changed mid-count
+    /// needs nothing: the count's length follows the row, its start kept, and its watch wakes to
+    /// the new end. With Reduce Motion, a rest the edit opens, moves, or closes cuts in place.
+    ///
+    /// A rest between exercises the edit opens, as an exercise added in the rest after the last
+    /// set, opens as one after a log does (`startRest()`): with room under the list, which also
+    /// lets the added row enter where it is, with no scroll to the list's end, and the list
+    /// landing the row the rest is drawn in under the bar, where a relaunch opens on it. A rest
+    /// the edit turns into one within an exercise needs no room: it goes with it.
+    func settlingPhase(after write: () -> Void) {
+        let (set, count) = (live?.currentSet, live?.setCount)
         write()
         var settled = phase
-        guard settled.settleCount(on: live, from: count, at: .now) else { return }
-        withAnimation(SetMotion.restSwap) {
-            phase = settled
+        guard settled.settleEdit(on: live, upOn: set, from: count, at: .now) else { return }
+        let cuts = reduceMotion && (phase.resting != nil || settled.resting != nil)
+        var target: CGFloat?
+        if let rest = settled.resting, let workoutSession = session.workoutSession {
+            if rest.isWithinExercise {
+                withTransaction(\.disablesAnimations, true) { isMakingRoom = false }
+            } else if phase.resting == nil {
+                withTransaction(\.disablesAnimations, true) { makeRoomBelow() }
+                target = restRow(of: rest, in: workoutSession)
+                    .flatMap { landing(on: $0, leaving: rest.set.row) }
+            }
         }
+        withAnimation(cuts ? nil : SetMotion.restSwap) {
+            phase = settled
+            if let target {
+                scrollPosition.scrollTo(y: target)
+            }
+        }
+        letRoomGo()
     }
 }
 

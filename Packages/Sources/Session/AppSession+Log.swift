@@ -83,12 +83,35 @@ extension AppSession {
                 let read = try await WorkoutLog(workoutSessions: store.finishedWorkoutSessions())
                 if finishesRead == finishes {
                     log = read
+                    finishesBeforeLog = nil
+                    hasLogFailed = false
                 }
             } catch {
                 Logger.session.error("The log didn't load: \(error)")
+                hasLogFailed = true
+                onLogRead.forEach { $0() }
                 return
             }
         } while finishesRead != finishes
+        onLogRead.forEach { $0() }
+    }
+
+    /// Whether the log is still to come: not read yet, with a store to read it from and no read
+    /// failed. Until then a finished workout session can't be told from one discarded.
+    public var awaitsLog: Bool {
+        log == nil && store != nil && !hasLogFailed
+    }
+
+    /// Reads the finishes alone, each workout and its end, for what is up and its line before
+    /// the whole log is read: launch's first frame waits on these, not on every set ever
+    /// logged. Launch reads them before anything can finish, so no finish overtakes the read.
+    public func refreshFinishes() async {
+        guard let store else { return }
+        do {
+            finishesBeforeLog = try await store.finishes()
+        } catch {
+            Logger.session.error("The finishes didn't load: \(error)")
+        }
     }
 }
 

@@ -97,7 +97,7 @@ extension LiveWorkoutUITests {
     /// At rest on Pull-up's Log set, its measure switched to Time in Customize begins its count
     /// in "Start in" under the sheet, and the key goes for it. What only the running app joins:
     /// the form's write, the store's setter, and the screen's phase. The settle's rule is the
-    /// package's (`TimedSetTests.settleCount`), the session's side `AppSessionShownScreenTests`.
+    /// package's (`TimedSetTests.settleEdit`), the session's side `AppSessionShownScreenTests`.
     func anEditAtRestReachesThePhase(in app: XCUIApplication) {
         XCTContext.runActivity(named: "Switched to Time at rest, the set opens on Start in") { _ in
             XCTAssertEqual(app.workoutKey.label, "Log set", "Not at rest on a reps set")

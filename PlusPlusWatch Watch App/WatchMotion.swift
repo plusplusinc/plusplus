@@ -164,7 +164,11 @@ private struct FinishArrival: ViewModifier {
         + PrimaryKeyButtonStyle.finishRest
 
     func body(content: Content) -> some View {
-        content.keyframeAnimator(initialValue: 1.0, trigger: trigger) { content, shown in
+        // The content closure is Sendable: it takes the environment's values, not the view.
+        content.keyframeAnimator(
+            initialValue: 1.0,
+            trigger: trigger,
+        ) { [isWristDown, reduceMotion] content, shown in
             let shown = isWristDown ? 1 : shown
             content
                 .opacity(shown)

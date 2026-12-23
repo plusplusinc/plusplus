@@ -112,12 +112,14 @@ extension Rail {
             id.flatMap { nodes[AnyHashable(RestStopKey(row: AnyHashable($0)))] }.map { proxy[$0].y }
         }
         let top = min(first.y, restY(ids.first) ?? first.y)
+        // The ids wrapped by a closure: `AnyHashable.init` as a value captures the generic id's
+        // metatype, which isn't Sendable.
         return RailDrawing(
             nodeX: first.x,
             nodes: points.map(\.y),
             joined: flags,
             spine: top ... max(top, last.y, restY(ids.last) ?? last.y),
-            shape: AnyHashable(ids.map(AnyHashable.init) + flags.map(AnyHashable.init)),
+            shape: AnyHashable(ids.map { AnyHashable($0) } + flags.map(AnyHashable.init)),
         )
     }
 

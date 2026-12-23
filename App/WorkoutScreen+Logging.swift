@@ -304,16 +304,16 @@ extension WorkoutScreen {
             landings += 1
             // At once, under the plop, which is the lit node's size and green.
             withTransaction(\.disablesAnimations, true) {
-                phase.land()
+                _ = phase.land()
             }
             // Nothing drawn reads it: from here, End lets the row left finish its shrink.
             try await beat(until: start + .seconds(SetMotion.moveShiftStart(way)))
             withTransaction(\.disablesAnimations, true) {
-                phase.shift()
+                _ = phase.shift()
             }
             try await beat(until: start + .seconds(SetMotion.roundRoll(way)))
             withAnimation(SetMotion.rolling) {
-                phase.roll()
+                _ = phase.roll()
             }
             try await beat(until: start + .seconds(SetMotion.move(way)))
             phase.settle(in: arrive())
