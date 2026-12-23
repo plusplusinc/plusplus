@@ -1,5 +1,7 @@
 import Foundation
+import Health
 import SwiftData
+import Synchronization
 import Testing
 @testable import Session
 @testable import WorkoutStore
@@ -68,5 +70,41 @@ struct PhoneLinkStoredTests {
         #expect(await eventually { again.states().last?.watchSeq == 1 })
         #expect(relaunched.workoutSession?.sets.count == 1)
         _ = (link, other)
+    }
+
+    @Test("An end the Watch asked for before the log was read waits for the writes to land")
+    func endAfterLogReadWaitsForWrites() async throws {
+        let store = try Store(modelContainer: WorkoutStoreContainer.make(
+            mode: .inMemory,
+            schema: Store.schema,
+        ))
+        let session = AppSession(workout: Workout(), store: store, namer: .muscleGroupsOnly)
+        let (events, watch) = AsyncStream.makeStream(of: MirrorEvent.self)
+        let start = Date(timeIntervalSinceReferenceDate: 820_000_000)
+        let finished = (0 ..< 30).map { index in
+            WorkoutSession(
+                workoutID: UUID(),
+                workoutName: "Upper",
+                startedAt: start.addingTimeInterval(Double(index) * 3600),
+                endedAt: start.addingTimeInterval(Double(index) * 3600 + 1800),
+            )
+        }
+        // How many of the writes had landed as the end went out.
+        let landed = Mutex<Int?>(nil)
+        let asked = UUID()
+        let mirror = WorkoutMirror(events: events, openWatchApp: { }, send: { data in
+            guard LinkMessage.decoded(from: data)?.session == asked else { return }
+            let count = try await store.finishedWorkoutSessions().count
+            landed.withLock { $0 = count }
+        })
+        let link = PhoneLink(session: session, mirror: mirror, defaults: defaults)
+        try watch.yield(.received(LinkMessage(session: asked, body: .hello).encoded()))
+        #expect(await eventually { link.askedBeforeLog == [asked] })
+        for workoutSession in finished {
+            session.workoutSessionWrites.yield(.write(.save(workoutSession)))
+        }
+        session.onLogRead.forEach { $0() }
+        #expect(await eventually { landed.withLock { $0 } != nil })
+        #expect(landed.withLock { $0 } == finished.count)
     }
 }
