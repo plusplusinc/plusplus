@@ -35,7 +35,7 @@ struct WorkoutPhaseTests {
         case .land: phase.land()
         case .shift: phase.shift()
         case .roll: phase.roll()
-        case .settle: phase.settle(on: nil)
+        case .settle: phase.settle(in: .doing(next, nil))
         }
     }
 
@@ -97,14 +97,14 @@ struct WorkoutPhaseTests {
         var shown = phase
         let showed = shown.show()
         #expect(!showed, "A held set rolls on, never shows as a move does")
-        let rolled = shown.rollOn(on: nil)
+        let rolled = shown.rollOn(in: .doing(Self.logged, nil))
         #expect(rolled)
         #expect(shown == .running)
         #expect(shown.held == nil)
         #expect(shown.hidden.isEmpty)
         var timed = phase
-        timed.rollOn(on: .startIn)
-        #expect(timed == .timing(.startIn), "On a timed set, at rest on its Start in")
+        timed.rollOn(in: .countingIn(SetCount(set: Self.logged, startClock: 5)))
+        #expect(timed == .countingIn, "On a timed set, at rest on its Start in")
     }
 
     @Test("A move is hidden until shown, its node unlit until landed, its beats only in order")
@@ -168,7 +168,7 @@ struct WorkoutPhaseTests {
         #expect(phase == .closing(Self.logged, isShown: false))
         #expect(phase.isMovingOn)
         #expect(phase.hidden == [Self.logged])
-        let settledEarly = phase.settle(on: nil)
+        let settledEarly = phase.settle(in: .allLogged)
         #expect(!settledEarly, "Not before it shows")
         phase = Self.after([.show], from: phase)
         #expect(phase == .closing(Self.logged, isShown: true))
@@ -186,7 +186,7 @@ struct WorkoutPhaseTests {
         for (step, moves) in [(LiveWorkout.Step.last, true), (Self.down, false), (.last, false)] {
             var phase = Self.logging(step, moves: moves)
             let logged = phase
-            let settledEarly = phase.settle(on: nil)
+            let settledEarly = phase.settle(in: .doing(Self.next, nil))
             #expect(!settledEarly, "Not before it shows: \(logged)")
             #expect(phase == logged)
             phase = Self.after([.show], from: phase)
@@ -239,6 +239,35 @@ struct WorkoutPhaseTests {
                 let endable = ended.end(Self.workoutSession)
                 #expect(endable == hasLiveWorkout, "End ends only a workout")
             }
+        }
+    }
+
+    @Test("At rest, the phase holds only Start in, which takes no log and ends once into up")
+    func countingInIsTheOneBeat() {
+        let count = SetCount(set: Self.next, startClock: 5)
+        let timed = TimedSet(set: Self.next, startClock: 5, length: 30, added: 0)
+        for (situation, expected) in [
+            (WorkoutSituation.countingIn(count), WorkoutPhase.countingIn),
+            (.doing(Self.next, timed), .running),
+            (.doing(Self.next, nil), .running),
+        ] {
+            var phase = Self.logging(Self.down, moves: false)
+            phase = Self.after([.show], from: phase)
+            phase.settle(in: situation)
+            #expect(phase == expected, "\(situation)")
+            #expect(phase.isAtRest)
+            #expect(phase.takesLog == (expected == .running), "\(situation)")
+        }
+        var phase = WorkoutPhase.countingIn
+        let started = phase.startCount()
+        #expect(started)
+        #expect(phase == .running)
+        let again = phase.startCount()
+        #expect(!again, "Once")
+        for other in Self.everyPhase {
+            var unchanged = other
+            let changed = unchanged.startCount()
+            #expect(!changed, "\(other)")
         }
     }
 }
