@@ -69,9 +69,8 @@ struct WorkoutLauncher: View {
             // with the app open.
             // A ruler's value still held saves as the app starts to leave the front: it may not
             // come back. The notification arrives 10 to 20 ms before the scene phase changes
-            // (measured on iOS 27.2); both come about 0.3 s after Home is pressed. The store
-            // works on its own queue, where a write can wait behind a long read, as of the log,
-            // so iOS is asked to hold off suspending the app until every write sent has landed.
+            // (measured on iOS 27.2); both come about 0.3 s after Home is pressed. iOS is asked
+            // to hold off suspending the app until every write sent has landed.
             .onReceive(
                 NotificationCenter.default
                     .publisher(for: UIApplication.willResignActiveNotification),
@@ -83,7 +82,7 @@ struct WorkoutLauncher: View {
                     app.endBackgroundTask(landing)
                 }
                 Task {
-                    await session.writesLanded()
+                    await session.landWritesForLeaving()
                     app.endBackgroundTask(landing)
                 }
             }

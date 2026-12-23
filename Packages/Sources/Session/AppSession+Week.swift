@@ -169,7 +169,7 @@ extension AppSession {
         removeFromWeek(current.id)
     }
 
-    /// Returns once every week plan change so far has been stored. For tests.
+    /// Returns once every week plan change so far has been stored.
     func weekPlanLanded() async {
         await weekPlanSave?.value
     }

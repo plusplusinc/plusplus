@@ -124,8 +124,9 @@ extension AppSession {
     }
 
     /// Lets the last edit sent land: a finished stream still hands over what it holds. An edit
-    /// made while it lands reaches only `current`, so it is saved after. Then saving starts
-    /// again, so no edit ever goes to a finished stream.
+    /// made while it lands reaches only `current`, so it is saved after, once while an edit is
+    /// still moving, whose beat saves the rest. Then saving starts again, so no edit ever goes to
+    /// a finished stream.
     private func landSaves() async {
         var landed = current
         saves.finish()
@@ -137,19 +138,35 @@ extension AppSession {
             } catch {
                 Logger.session.error("The workout didn't save: \(error)")
             }
+            if holdsSaves {
+                break
+            }
         }
         (saves, saving) = Self.startSaving(to: store)
     }
 
     /// Returns once every change sent so far has landed in the store: the workout's edits, as a
-    /// switch lets them land, the week plan's, then the workout session's writes, in their order.
-    /// A save held for a moving edit is not sent yet, and stays held. For the app leaving the
-    /// front, which holds off suspension until it returns, since a write can wait behind a long
-    /// read on the store's queue; and for tests, which wait on it rather than on time.
-    public func writesLanded() async {
+    /// switch lets them land, then the workout session's writes, in their order. A save held for
+    /// a moving edit is not sent yet, and stays held. For tests, which wait on it rather than on
+    /// time.
+    func writesLanded() async {
         await landSaves()
-        await weekPlanSave?.value
         await workoutSessionWritesLanded()
+    }
+
+    /// As the app leaves the front, which holds off its suspension until this returns: sends a
+    /// moving edit's held step, then returns once every write sent has landed. The store's queue
+    /// can hold a write behind a long read, as of the log. After any switch or exercise change
+    /// under way, and as one, so none lands its edits at the same time: the workout's edits, the
+    /// week plan's, the workout session's writes, then any other store call already made.
+    public func landWritesForLeaving() async {
+        await afterSwitching()
+        isSwitching = true
+        defer { isSwitching = false }
+        await finishSaving()
+        await weekPlanLanded()
+        await workoutSessionWritesLanded()
+        await store?.callsLanded()
     }
 
     /// Returns once every workout session write sent so far has landed, or failed.
