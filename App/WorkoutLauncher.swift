@@ -111,10 +111,11 @@ struct WorkoutLauncher: View {
                         health: HealthSaving(client: healthClient),
                     )
                     session.now = now
-                    // With a plan, the log is read before the first frame, so the line under
-                    // the workout up shows with it rather than after.
+                    // With a plan, the finishes are read before the first frame, so the line
+                    // under the workout up shows with it rather than after; the whole log, its
+                    // sets with it, only after.
                     if !session.weekPlan.order.isEmpty, !session.weekPlan.trainingDays.isEmpty {
-                        await session.refreshLog()
+                        await session.refreshFinishes()
                     }
                     // A timed set that ran out while the app was away is logged, before the
                     // screen opens on the workout.
