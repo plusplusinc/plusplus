@@ -23,4 +23,29 @@ extension LinkBothEndsTests {
         #expect(await eventually { agree() })
         _ = link
     }
+
+    @Test("A Watch whose ask for the plan is lost asks again on its timer")
+    func lostAskComesAgain() async throws {
+        let link = try await start()
+        #expect(await eventually { agree() })
+        wire.losesPhoneSends.withLock { $0 = true }
+        var edited = session.current
+        edited.exercises[0].plan.sets = 7
+        session.send(.edited(edited), at: .now)
+        try await Task.sleep(for: .seconds(PhoneLink.stateSpacing * 4))
+        wire.losesPhoneSends.withLock { $0 = false }
+
+        wire.dropsWatchSends.withLock { $0 = true }
+        try logOnPhone()
+        #expect(await eventually { watch.live?.workoutSession.sets.count == 1 })
+        try await resendWaits()
+        #expect(watch.live?.workout.exercises[0].plan.sets != 7)
+        wire.dropsWatchSends.withLock { $0 = false }
+        try await resend()
+        #expect(await eventually { watch.live?.workout.exercises[0].plan.sets == 7 })
+        // Brought, the asks stop.
+        try await resend()
+        #expect(await eventually { !timer.hasSleeper })
+        _ = link
+    }
 }
