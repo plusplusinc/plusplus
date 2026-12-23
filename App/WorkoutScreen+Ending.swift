@@ -88,7 +88,7 @@ extension WorkoutScreen {
         // The workout's key slides down as it fades, and Start stays away until the list has
         // landed: taken out with no animation, the key went on the frame.
         withAnimation(.fade) {
-            phase.keyLeaves()
+            _ = phase.keyLeaves()
         }
         guard !reduceMotion else {
             withAnimation(Self.crossfadeCurve) { change() }

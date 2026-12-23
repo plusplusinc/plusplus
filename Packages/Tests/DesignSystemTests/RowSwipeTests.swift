@@ -17,8 +17,11 @@ struct RowSwipeTests {
         value: Int,
         isOn: Bool = true,
     ) -> RowSwipe<Int> {
-        var removed: Int?
-        return RowSwipe(title: title, value: value, isOn: isOn) { removed = $0 }
+        final class Removed {
+            var value: Int?
+        }
+        let removed = Removed()
+        return RowSwipe(title: title, value: value, isOn: isOn) { removed.value = $0 }
     }
 
     @Test("Swipe actions made by new closures for the same row are equal")
