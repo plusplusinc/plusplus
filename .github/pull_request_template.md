@@ -13,7 +13,7 @@ from scripts/pr-media.sh, never as a path to a local file. -->
 
 <!-- One or two plain sentences: what someone notices, and why. -->
 
-Card: <!-- the board card this PR came from, as [title](link from `scripts/board.sh show`); "Closes #N" when it was published as an issue; or "none" and why -->
+Card: <!-- the board card this PR came from: finishes [title](link from `scripts/board.sh show`), or part of [title](link) when it leaves some to build; "Closes #N" when it was published as an issue; or "none" and why -->
 
 ## What changes
 

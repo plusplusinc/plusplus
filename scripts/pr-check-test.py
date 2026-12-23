@@ -284,7 +284,7 @@ class Body(unittest.TestCase):
 
     def test_lines_and_headings_pass_crlf_included(self):
         for text in ("Summary.\n\nCard: none, asked in the session\n\nVerified: lint\n\nFriction: none\n",
-                     "Summary.\r\n\r\nCard: [t](u)\r\n## Verified\r\n- lint\r\n## Friction\r\n- none\r\n",
+                     "Summary.\r\n\r\nCard: part of [t](https://x?itemId=1)\r\n## Verified\r\n- lint\r\n## Friction\r\n- none\r\n",
                      "**Card:** x\n**Verified**: y\nVerified, the rest (abc): z\nFriction: none\n"):
             self.assertEqual(self.check(text).returncode, 0, text)
 
@@ -292,6 +292,13 @@ class Body(unittest.TestCase):
         result = self.check("Today X. With this change, Y.\n\nChecked locally:\n- lint\n")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Card Verified Friction", result.stderr)
+
+    def test_a_linked_card_says_whether_the_pr_ends_it(self):
+        rest = "\n\nVerified: x\n\nFriction: none\n"
+        self.assertEqual(self.check("Card: finishes [t](https://x?itemId=1)" + rest).returncode, 0)
+        result = self.check("Card: [t](https://x?itemId=1)" + rest)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("part of [title](link)", result.stderr)
 
     def test_dependabots_own_body_passes_and_no_one_elses(self):
         dependabot = "Bumps the swift group with 1 update: swift-snapshot-testing.\n\nUpdates `x` from 1.19.4 to 1.19.5\n"

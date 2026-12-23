@@ -42,8 +42,9 @@ so this job checks out the whole of it; `scripts/pr-check-test.py`, which `scrip
 runs, replays #136's case in a temporary repository, beside a deletion, a partial undo, and moves.
 
 It also fails a PR whose body lacks the Card, Verified, and Friction lines the nightly retro reads
-(`scripts/pr-check.sh body`, the body on stdin), each as `Name:` or a `## Name` heading; the
-check runs again when the body is edited, so `gh pr edit` that adds them clears it. Dependabot's
+(`scripts/pr-check.sh body`, the body on stdin), each as `Name:` or a `## Name` heading. A Card
+line that links a card has to say `finishes` or `part of` before the link, which is how
+`scripts/board.sh settle` knows that a merge ended the card. The check runs again when the body is edited, so `gh pr edit` that adds them clears it. Dependabot's
 PRs (`.github/dependabot.yml`) pass it: the workflow hands the script the PR's author, and
 `dependabot[bot]`'s body is the bot's own, with no session behind it.
 
