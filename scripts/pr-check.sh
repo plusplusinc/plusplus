@@ -11,6 +11,9 @@
 #   scripts/pr-check.sh reverts <base> <head> # fails if head's diff undoes a recent commit on base
 #   scripts/pr-check.sh body < body          # fails if a PR body lacks its Card, Verified, Friction
 #                                            # PR_AUTHOR=dependabot[bot]: passes, the bot's own body
+#   scripts/pr-check.sh push [branch]        # before a push of HEAD to the branch (by default the
+#                                            # one checked out): fails if HEAD drops its pushed
+#                                            # commits or reverts main; lists the PR's files
 #
 # Needs `gh` signed in (GH_TOKEN in CI). Polls about once a minute. Run it inside a checkout.
 # It reads the no-code list from PR_CHECK_BASE (default origin/main), never the working tree,
@@ -34,7 +37,7 @@ START_MINUTES=${PR_CHECK_START_MINUTES:-3}
 EARLIER_COMMITS=5
 
 usage() {
-    sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
@@ -277,6 +280,32 @@ of it, says so in a commit message: \"This rewrites commit <sha>\"."
     echo "reverts nothing main added in its last $REVERT_WINDOW commits"
 }
 
+# What a push of HEAD to the branch would publish, checked before it: every commit already on
+# origin/<branch> is still in HEAD (a rebase, reset, or amend of a pushed branch drops them, a
+# verifier's tests among them, and its push needs a force push agents are denied), nothing main
+# added recently is undone (reverts), and the files the PR would change are listed last, for
+# whoever pushes to check against the change's scope. A detached HEAD, a verifier's, names the
+# branch.
+#
+#   push_check [branch]
+push_check() {
+    local branch=${1:-}
+    [ -n "$branch" ] || branch=$(git -C "$ROOT" symbolic-ref --quiet --short HEAD) ||
+        fail "HEAD is detached: name the branch the push goes to, scripts/pr-check.sh push <branch>"
+    git -C "$ROOT" fetch --quiet origin main "$branch" 2> /dev/null ||
+        git -C "$ROOT" fetch --quiet origin main ||
+        echo "could not fetch origin; checking against the copies here" >&2
+    if git -C "$ROOT" rev-parse --quiet --verify "refs/remotes/origin/$branch" > /dev/null &&
+        ! git -C "$ROOT" merge-base --is-ancestor "origin/$branch" HEAD; then
+        fail "HEAD lacks commits that are on origin/$branch. Pushed by someone else (a verifier's \
+tests): git merge origin/$branch. Rewritten here by a rebase, reset, or amend: put them back with \
+git merge origin/$branch too, and bring main in only by git merge origin/main."
+    fi
+    reverts origin/main HEAD
+    echo "the PR's files; stop on one outside the change's scope:"
+    git -C "$ROOT" diff --stat origin/main...HEAD
+}
+
 route() {
     local paths verdict
     require_base
@@ -351,5 +380,6 @@ case "${1:-}" in
     xcode-cloud) require_base; xcode_cloud_rule ;;
     reverts) [ "$#" -eq 3 ] || usage; reverts "$2" "$3" ;;
     body) [ "$#" -eq 1 ] || usage; body ;;
+    push) [ "$#" -le 2 ] || usage; push_check "${2:-}" ;;
     *) usage ;;
 esac

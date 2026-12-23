@@ -36,13 +36,18 @@ public final class AppSession {
     /// Where `show(_:after:throughDrawer:markWait:)` moved the drawer's mark, kept through the
     /// close until the drawer next shows; nil otherwise, when it marks what showed as it opened.
     public internal(set) var drawerMark: Showing?
-    /// A way through the drawer's beats under way, which whatever closes it ends, and its place.
-    @ObservationIgnored var throughDrawer: Task<Void, Never>?
-    @ObservationIgnored var throughDrawerPlace: Showing?
-    /// A way's lead is under way (`show(_:after:throughDrawer:markWait:)`): the drawer is locked
-    /// until the way opens it, or whatever ends the way ends the lead. The app takes no touches
-    /// meanwhile: a finish's hold is still.
-    public internal(set) var isLeadPending = false
+    /// A trip through the drawer under way, or a finish's workout awaiting Log (`DrawerTrip`).
+    /// Unobserved: what is drawn reads `isHeldStill`, told of a change only as a lead starts
+    /// or ends, since observed, Log taking a finish's workout redrew the drawer's content as it
+    /// closed.
+    @ObservationIgnored var trip: DrawerTrip? {
+        didSet {
+            if (oldValue?.step == .lead) != (trip?.step == .lead) {
+                withMutation(keyPath: \.isHeldStill) { }
+            }
+        }
+    }
+
     /// The clock those beats sleep on: a test steps its own.
     @ObservationIgnored var beatClock: any Clock<Duration> = ContinuousClock()
     /// Where the app is, under the drawer (`Screen`).
@@ -54,10 +59,6 @@ public final class AppSession {
     @ObservationIgnored var finishes = 0
     /// The workout session in progress on the open workout, from Start until Finish or Discard.
     public private(set) var workoutSession: WorkoutSession?
-    /// The workout just finished, which Log has yet to bring into History; taken by Log as it
-    /// shows (`takeJustFinished()`). Unobserved: nothing is drawn from it, it only seeds Log's
-    /// arrival, and observed, Log taking it redrew the drawer's content as it closed.
-    @ObservationIgnored public internal(set) var justFinished: WorkoutSession.ID?
     /// Every exercise there is to pick, the ones created this session included.
     public internal(set) var exercises: ExerciseList
     /// The exercises whose delete is confirmed and not yet stored
@@ -194,13 +195,13 @@ public final class AppSession {
         rowSheet = nil
     }
 
-    /// Closes the drawer. Mid-way through `show(_:after:throughDrawer:markWait:)`, its lead
-    /// included, as at its end or as a tap beside the drawer or a swipe closes it, the place it
-    /// was going to swaps in first.
+    /// Closes the drawer. Mid-way through a trip (`show(_:after:throughDrawer:markWait:)`), its
+    /// lead included, as at its end or as a tap beside the drawer or a swipe closes it, the place
+    /// it was going to swaps in first.
     public func closeDrawer() {
-        if let place = throughDrawerPlace {
-            endThroughDrawer()
-            land(on: place)
+        if let trip, trip.isUnderWay {
+            endTrip(showing: trip.place)
+            land(on: trip.place)
         }
         isDrawerOpen = false
     }
@@ -351,8 +352,8 @@ public final class AppSession {
     func show(_ workout: Workout, on shown: Screen = .pushedWorkout) {
         // The workout left stays in the list at its place, before its last save reads back.
         saved = saved.withOpen(current)
-        // A workout put up mid-way ends the way, or its late close would land over it.
-        endThroughDrawer()
+        // A workout put up mid-way ends the trip, or its late close would land over it.
+        endTrip(showing: .workout)
         switches += 1
         launchPick = nil
         if workout.id != current.id {
