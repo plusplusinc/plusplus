@@ -292,10 +292,9 @@ extension EnvironmentValues {
 }
 
 /// The motion of a trip to a place by way of the drawer: the mark of the place showing slides to
-/// the place
-/// chosen and rests there, and then the drawer closes, so the change is seen before the drawer
-/// goes. A drawer row tapped starts at the slide; Log's Go to Workouts, and a finish once its
-/// "++" has gone, first open the drawer with its own motion. The beats a keeper of the drawer
+/// the place chosen and rests there, and then the drawer closes, so the change is seen before the
+/// drawer goes. A drawer row tapped starts at the slide; Log's Go to Workouts, and a finish once
+/// its "++" has gone, first open the drawer with its own motion. The beats a keeper of the drawer
 /// sleeps to, from the start.
 public enum DrawerTripMotion {
     /// When the drawer's opening has visibly arrived: its slide's duration, after which the

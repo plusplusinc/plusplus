@@ -11,7 +11,7 @@ import Testing
 extension AppSessionDrawerTripTests {
     /// Each step of the trip, and nil once it has landed on Log, which has yet to take the
     /// workout.
-    private static let everyStep = DrawerTrip.Step.allCases + [nil]
+    private nonisolated static let everyStep = DrawerTrip.Step.allCases + [nil]
 
     /// A session that has just finished a workout pushed from the Workouts list, its trip to
     /// Log played up to `step`: in its lead, with the drawer open, or landed on Log.
@@ -174,6 +174,17 @@ extension AppSessionDrawerTripTests {
         }
     }
 
+    @Test(
+        "A trip elsewhere drops the workout waiting for Log as it starts, so Log mid-trip has none",
+    )
+    func tripElsewhere() async throws {
+        let session = try await finishedSession()
+        session.show(.workouts, after: lead, throughDrawer: opening, markWait: markWait)
+        session.showLog()
+        #expect(session.screen == .log)
+        #expect(session.justFinished == nil)
+    }
+
     /// As when the Watch's Finish reaches the phone mid-trip.
     @Test("A finish during a trip elsewhere leaves no workout for Log; during one to Log, it goes")
     func finishMidTrip() async throws {
@@ -197,13 +208,14 @@ extension AppSessionDrawerTripTests {
         let session = try await finished(at: nil)
         let told = Mutex(0)
         func track() {
-            withObservationTracking { _ = session.isHeldStill } onChange: {
+            // The two the launcher's body reads, `justFinished` as it makes Log.
+            withObservationTracking { _ = (session.isHeldStill, session.justFinished) } onChange: {
                 told.withLock { $0 += 1 }
             }
         }
         track()
         session.takeJustFinished()
-        #expect(told.withLock(\.self) == 0, "Log taking the workout redrew what reads the lead")
+        #expect(told.withLock(\.self) == 0, "Log taking the workout redrew what holds the drawer")
         #expect(session.justFinished == nil, "taken, it comes in once only")
 
         // Still tracked: nothing has told it of a change yet.

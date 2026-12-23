@@ -9,17 +9,15 @@ import WorkoutStore
 ///
 /// The mark is taken as the drawer starts to show. A tap on another place slides the mark to it
 /// (`DrawerTripMotion.markSlide`), one mark moving, which rests there a moment
-/// (`DrawerTripMotion.landedHold`)
-/// before the drawer closes, the place swapping under the closing drawer
-/// (`AppSession.show(_:after:throughDrawer:markWait:)`); Log's Go to Workouts, and a finish once
-/// its "++" has gone, play the same slide in a drawer they open, held open a moment longer
+/// (`DrawerTripMotion.landedHold`) before the drawer closes, the place swapping under the closing
+/// drawer (`AppSession.show(_:after:throughDrawer:markWait:)`); Log's Go to Workouts, and a finish
+/// once its "++" has gone, play the same slide in a drawer they open, held open a moment longer
 /// before and after the slide (`DrawerTripMotion.holdBefore`, `holdAfter`). A tap on the place
-/// showing
-/// closes the drawer at once, and so does Workouts from an open workout, with the list under it:
-/// the mark is already there. A row shows no press (`DrawerButtonStyle`). The mark is then held
-/// until the drawer has fully closed. With Reduce Motion the mark changes rows at once and the
-/// drawer waits a moment before closing; with VoiceOver a tap goes straight to the place, as the
-/// drawer has always done.
+/// showing closes the drawer at once, and so does Workouts from an open workout, with the list
+/// under it: the mark is already there. A row shows no press (`DrawerButtonStyle`). The mark is
+/// then held until the drawer has fully closed. With Reduce Motion the mark changes rows at once
+/// and the drawer waits a moment before closing; with VoiceOver a tap goes straight to the place,
+/// as the drawer has always done.
 ///
 /// Settings sits apart at the drawer's bottom, a button in a place's style that is never marked:
 /// it opens Settings as a full-height sheet over the drawer (`SettingsSheet`), and closing it
@@ -127,8 +125,8 @@ extension AppSession {
                 holdBefore: DrawerTripMotion.holdBefore,
                 holdAfter: DrawerTripMotion.holdAfter,
             ),
-            markWait: DrawerTripMotion.markWait(reduceMotion: reduceMotion) + DrawerTripMotion
-                .landedHold,
+            markWait: DrawerTripMotion.landedHold
+                + DrawerTripMotion.markWait(reduceMotion: reduceMotion),
         )
     }
 }

@@ -255,8 +255,7 @@ struct LogScreen: View {
     /// opening it and tapping Workouts (`AppSession.show(_:after:throughDrawer:markWait:)`): it
     /// opens at the ++ button's pace, holds a moment, its mark slides from Log to Workouts, it
     /// holds again, and it closes over Workouts (`DrawerTripMotion`). With VoiceOver it goes
-    /// straight
-    /// there: a drawer passing by unasked reads as noise.
+    /// straight there: a drawer passing by unasked reads as noise.
     func goToWorkouts() {
         guard !voiceOver else {
             session.showWorkouts()
