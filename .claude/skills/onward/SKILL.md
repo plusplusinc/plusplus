@@ -42,15 +42,14 @@ Their time goes to product calls and trying builds.
 - **Draw a choice of look or behavior before asking or building it**: phone-size frames on a
   Design canvas (Artifact `quickstart`, intent "design"), from real screenshots with the longest
   real content, the platform's own control first. One small canvas per question, options
-  lettered, linked from the board README. Read what a system control can do from its Apple doc.
+  lettered, linked from the board README. Read what a system control can do from its Apple doc,
+  and agent memory's note on how they judge, first.
 - **Every message reads on its own**, in plain words about the app, never an item id or a
   platform term. One question to a message, with its link and what a yes does; don't re-send or
   relist one they haven't answered. No time estimates. Text before a tool call reaches them too.
 - **What they decided stays decided.** A better idea goes beside their choice, never in its
   place. What you infer from their words, and a reply that could be read two ways, goes back to
   them as a question before anything is built on it.
-- **Predict their call.** Before an ask or a round, put your guess and why in agent memory's
-  prediction log; afterward, their call and what a miss taught.
 - **The card is the scope.** Feedback past its criteria becomes a card through `/brief` unless
   they choose to grow this one. A problem `main` has too is its own card.
 
