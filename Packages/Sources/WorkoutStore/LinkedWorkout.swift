@@ -20,6 +20,17 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
     public private(set) var ended: LinkEnd?
     /// Discarded on the wrist, before the phone heard.
     public private(set) var isDiscarded = false
+    /// What the wrist did in the last workout session that the phone had not confirmed when its
+    /// state moved the wrist to the next: sent again until the phone's end for it says it has
+    /// joined them (`endEarlier(_:)`). Nil with none; absent from a copy saved before it.
+    public private(set) var earlier: Held?
+
+    /// Actions held for a workout session.
+    public struct Held: Codable, Equatable, Sendable {
+        public let session: UUID
+        public fileprivate(set) var actions: [LinkAction]
+    }
+
     /// Discarded on the wrist, and the phone has not confirmed it: kept until the phone's end.
     public var holdsDiscard: Bool {
         isDiscarded && pending.contains { $0.action.action == .discard }
@@ -56,7 +67,15 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
 
     /// The wrist did `action` at `date`: numbered, held, and shown at once.
     public mutating func act(_ action: WorkoutAction, at date: Date) {
-        var link = LinkAction(seq: nextSeq, at: date, action: action)
+        var wanted = action
+        if case let .log(set, nil) = action, let live, live.workoutSession.ownNumbers?.set == set,
+           let numbers = live.numbers(of: set)
+        {
+            // At the set's own numbers, as the wrist showed them, so a phone that hears it
+            // after its Finish cleared them logs them still. One at its plan's is sent as before.
+            wanted = .log(set, done: numbers)
+        }
+        var link = LinkAction(seq: nextSeq, at: date, action: wanted)
         if action == .resume {
             link.action.since = live?.workoutSession.pausedAt
         }
@@ -69,11 +88,17 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
 
     /// The phone's state, for `session`: kept when it is newer than the one held, dropping what
     /// it confirms. A state with no plan keeps the plan held. A state for another workout
-    /// session starts over on it.
+    /// session starts over on it, holding what the last one's had yet to confirm (`earlier`),
+    /// but a Discard's.
     public mutating func take(_ state: LinkState, for session: UUID) {
         if session != sessionID {
+            let carried = sessionID.flatMap { id in
+                pending.isEmpty || isDiscarded ? nil : Held(session: id, actions: pending)
+            }
+            let kept = carried ?? earlier
             self = Self()
             sessionID = session
+            earlier = kept
         }
         guard state.rev > base?.rev ?? -1 else { return }
         var state = state
@@ -99,10 +124,21 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
     /// or an end from a phone build before it, which says nothing of it, drops everything.
     public mutating func end(_ end: LinkEnd) {
         ended = end
+        Self.drop(from: &pending, by: end)
+    }
+
+    /// The phone's end of the `earlier` workout session: as `end(_:)` drops from `pending`.
+    public mutating func endEarlier(_ end: LinkEnd) {
+        guard var held = earlier else { return }
+        Self.drop(from: &held.actions, by: end)
+        earlier = held.actions.isEmpty ? nil : held
+    }
+
+    private static func drop(from actions: inout [LinkAction], by end: LinkEnd) {
         if end.finished, let applied = end.watchSeq {
-            pending.removeAll { $0.seq <= applied }
+            actions.removeAll { $0.seq <= applied }
         } else {
-            pending.removeAll()
+            actions.removeAll()
         }
     }
 }

@@ -10,6 +10,15 @@ extension WatchWorkout {
     /// session or bring back the finished page. `LinkMessage.noWorkout`'s is the same each time.
     func take(_ end: LinkEnd, for session: UUID) {
         guard session != endedSession || session == LinkMessage.noWorkout else { return }
+        if var kept = linked, kept.earlier?.session == session {
+            // The last workout's, held past the next one's state: dropped as it says joined.
+            kept.endEarlier(end)
+            if kept != linked {
+                linked = kept
+                write(try? JSONEncoder().encode(kept))
+            }
+            return
+        }
         let held = linked?.sessionID
         if let held, held != session {
             // Another workout's end: a phone that ended this one out of reach could not say so,

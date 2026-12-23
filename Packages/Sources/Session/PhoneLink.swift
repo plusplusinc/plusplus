@@ -140,7 +140,7 @@ public final class PhoneLink {
         case .ended:
             isConnected = false
             hello?.cancel()
-        case .paused, .resumed:
+        case .paused, .resumed, .takenOver:
             // The Watch turns a pause of its session into the workout's own, which reaches
             // the phone as the Watch's action.
             break
@@ -288,18 +288,20 @@ public final class PhoneLink {
 // MARK: Workouts ended here
 
 extension PhoneLink {
-    /// The Watch's actions for workout session `id`, which has ended here: those not yet applied
+    /// The Watch's actions for workout session `id`, which has ended here: those not yet stored
     /// join it if it was finished (`AppSession.join(_:to:)`), and its end goes back once their
-    /// write has landed, naming the highest applied, so the Watch drops them; a discarded one
-    /// keeps none. One end, as held actions are sent again.
+    /// write has landed, naming the highest stored, so the Watch drops them; a discarded one
+    /// keeps none. One end, as held actions are sent again. Those applied while it ran and not
+    /// stored, as when the Finish's write failed, join again, which writes the workout again:
+    /// joining one already in changes nothing. One join at a time, each on what the last
+    /// stored.
     private func join(_ actions: [LinkAction], to id: UUID) {
-        let highest = max(applied(in: id), heard[id] ?? 0)
-        let late = actions.sorted { $0.seq < $1.seq }.filter { $0.seq > highest }
+        let stored = applied(in: id)
+        let late = actions.sorted { $0.seq < $1.seq }.filter { $0.seq > stored }
         guard endedSession(id) != nil, let last = late.last?.seq else {
             sendEnd(for: id, tries: 1)
             return
         }
-        heard[id] = last
         let (session, defaults, before) = (session, defaults, joining)
         joining = Task { [weak self] in
             await before?.value
@@ -308,11 +310,8 @@ extension PhoneLink {
                 self?.sendEnd(for: id, tries: 1)
                 return
             }
-            guard let joined = await session?.join(late, to: ended) else {
-                // Not stored: the Watch sends them again, and their next arrival tries again.
-                self?.heard[id] = highest
-                return
-            }
+            // Not stored: the Watch sends them again, and their next arrival tries again.
+            guard let joined = await session?.join(late, to: ended) else { return }
             Self.keepApplied(last, in: id, defaults)
             if self?.finished?.id == id {
                 self?.finished = joined
@@ -359,7 +358,12 @@ extension PhoneLink {
         let (session, defaults) = (session, defaults)
         Task { [weak self] in
             let landed = await session?.workoutSessionWritesLanded() == true
-            let applied = max(Self.applied(in: id, defaults), landed ? heard : 0)
+            let stored = Self.applied(in: id, defaults)
+            if landed, heard > stored {
+                // Stored with the workout: a copy of them sent again joins nothing more.
+                Self.keepApplied(heard, in: id, defaults)
+            }
+            let applied = max(stored, landed ? heard : 0)
             let end = LinkEnd(self?.endedSession(id) ?? ended, at: at, watchSeq: applied)
             for _ in 0 ..< tries {
                 self?.send(.ended(end), session: id)

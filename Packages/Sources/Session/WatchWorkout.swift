@@ -24,16 +24,15 @@ public final class WatchWorkout {
     public internal(set) var isPhoneInReach = true
     /// The last workout's end, for the finished page, until Done.
     public internal(set) var ended: LinkEnd?
-    /// Whether another app's workout took over the Watch's workout session, until Continue
-    /// (`continueHere()`).
-    public internal(set) var isTakenOver = false
+    /// Why the workout session stopped while the workout ran, until Continue (`continueHere()`).
+    public internal(set) var stopped: WatchStop?
     /// The workout session's newest heart rate, shown while fresh (`HeartRate.shown(at:)`).
     public private(set) var heartRate: HeartRate?
 
     let mirror: WorkoutMirror
     private let haptic: @MainActor (WatchHaptic) -> Void
     let write: @MainActor (Data?) -> Void
-    private let now: () -> Date
+    let now: () -> Date
     /// What held actions' resends (`resendInterval`) and Start's wait (`startWait`) run on.
     let timer: any Clock<Duration>
     /// Runs alone, with no phone: the demo.
@@ -85,7 +84,9 @@ public final class WatchWorkout {
         self.timer = timer
         linked = saved.flatMap { try? JSONDecoder().decode(LinkedWorkout.self, from: $0) }
         // One over on the phone stays while it holds actions the phone has yet to join.
-        if linked?.live == nil, linked?.ended == nil || linked?.pending.isEmpty == true {
+        if linked?.live == nil, linked?.earlier == nil,
+           linked?.ended == nil || linked?.pending.isEmpty == true
+        {
             linked = nil
         }
     }
@@ -114,7 +115,7 @@ public final class WatchWorkout {
         ended = nil
         planAsked = nil
         isAlone = false
-        isTakenOver = false
+        stopped = nil
         let start = UUID()
         awaitedStart = start
         do {
@@ -171,7 +172,7 @@ public final class WatchWorkout {
     /// `action`, from the wrist or, with `followsSession`, from the workout session, which is
     /// then already where the action takes it.
     func act(_ action: WorkoutAction, followsSession: Bool) {
-        guard !isTakenOver, var linked, let before = linked.live else { return }
+        guard stopped == nil, var linked, let before = linked.live else { return }
         let date = now()
         linked.act(action, at: date)
         self.linked = linked
@@ -251,7 +252,7 @@ public final class WatchWorkout {
     /// out, or a count due; or a count reading 0:00.
     func tick() {
         // Taken over, a timed set run out is not logged here: it would have no way to the phone.
-        guard !isTakenOver, let live else { return }
+        guard stopped == nil, let live else { return }
         let date = now()
         if chime(live, at: date) {
             reschedule()
@@ -312,7 +313,9 @@ extension WatchWorkout {
             isPhoneInReach = false
             resendHeld()
         case .ended:
-            sessionEnded()
+            sessionStopped(byAnotherApp: false)
+        case .takenOver:
+            sessionStopped(byAnotherApp: true)
         case .paused:
             sessionChanged(to: .paused)
         case .resumed:
@@ -334,39 +337,7 @@ extension WatchWorkout {
                 sendHeld()
             }
         case let .state(state):
-            // A state sent before the end can arrive after it and bring the workout back.
-            guard message.session != endedSession else { return }
-            let before = live
-            if let held, held.session != message.session {
-                // The last workout's, which the next drops: once more, to join it if they can.
-                send(.actions(held.actions), session: held.session)
-            }
-            var linked = linked ?? LinkedWorkout()
-            linked.take(state, for: message.session)
-            // Its plan's state was lost or overtaken: asked for until it comes, but not for a
-            // workout discarded here.
-            planAsked = linked.lacksPlan && !linked.holdsDiscard ? message.session : nil
-            self.linked = linked.live == nil && !linked.holdsDiscard ? nil : linked
-            if let planAsked {
-                send(.hello, session: planAsked)
-                resendHeld()
-            }
-            if live != nil { // No plan leaves none and Start waiting; a held Discard stays.
-                awaitedStart = nil
-            }
-            if let before {
-                // A pause or Continue on the phone reaches the workout session too.
-                followPause(from: before)
-            }
-            // Ended by the phone's state; a Finish it has not heard is held and sent again.
-            if let live, linked.base?.session.session.isInProgress == false {
-                ended = LinkEnd(live.workoutSession, at: now())
-                endedSession = message.session
-                self.linked = nil
-                Task { await mirror.end() }
-            }
-            write(self.linked.flatMap { try? JSONEncoder().encode($0) })
-            reschedule()
+            take(state, for: message.session)
         case let .ended(end):
             take(end, for: message.session)
         case .actions:

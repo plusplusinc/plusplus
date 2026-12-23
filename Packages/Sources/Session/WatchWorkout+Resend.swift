@@ -13,23 +13,34 @@ extension WatchWorkout {
     /// The actions the phone has not confirmed, and the workout session they are for; nil with
     /// none, alone, or taken over, with no link to send them on.
     var held: (session: UUID, actions: [LinkAction])? {
-        guard !isAlone, !isTakenOver, let linked, let session = linked.sessionID,
+        guard !isAlone, stopped == nil, let linked, let session = linked.sessionID,
               !linked.pending.isEmpty
         else { return nil }
         return (session, linked.pending)
     }
 
+    /// What the wrist held for the last workout session when the next one's state came
+    /// (`LinkedWorkout.earlier`): sent with `held` until the phone's end for it joins them.
+    private var heldEarlier: LinkedWorkout.Held? {
+        guard !isAlone, stopped == nil else { return nil }
+        return linked?.earlier
+    }
+
     /// Whether the phone owes the Watch something: a confirmation, or a plan.
     private var isOwed: Bool {
-        held != nil || planAsked != nil
+        held != nil || heldEarlier != nil || planAsked != nil
     }
 
     /// Asks for a plan the Watch lacks, with a hello the phone answers with it, and sends the
     /// actions the phone has not confirmed; again each `resendInterval` until the phone's
-    /// states bring both (`LinkedWorkout.take(_:for:)`).
+    /// states, or its end for an earlier workout session, bring both
+    /// (`LinkedWorkout.take(_:for:)`, `LinkedWorkout.endEarlier(_:)`).
     func sendHeld() {
         if let planAsked {
             send(.hello, session: planAsked)
+        }
+        if let heldEarlier {
+            send(.actions(heldEarlier.actions), session: heldEarlier.session)
         }
         if let held {
             send(.actions(held.actions), session: held.session)

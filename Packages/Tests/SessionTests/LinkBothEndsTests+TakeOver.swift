@@ -5,8 +5,9 @@ import Testing
 @testable import Session
 @testable import WorkoutStore
 
-/// Another app's workout on the Watch ends ours there: the wrist says so and takes no set
-/// until Continue, which begins a workout session again and sends what it holds.
+/// The Watch's workout session stopping while the workout runs, as another app's workout ends
+/// ours there: the wrist says why, as far as it was told, and takes no set until Continue,
+/// which begins a workout session again and sends what it holds.
 extension LinkBothEndsTests {
     @Test("Another app's workout taking over stops the wrist taking sets, until Continue")
     func takeOverThenContinue() async throws {
@@ -16,7 +17,7 @@ extension LinkBothEndsTests {
         let first = try #require(watch.live?.workoutSession.sets)
 
         wire.takeOver()
-        #expect(await eventually { watch.isTakenOver })
+        #expect(await eventually { watch.stopped == .anotherApp })
         // A tap now changes nothing: no set shows as logged with no way to the phone.
         let next = try #require(watch.live?.currentSet)
         watch.tap(.log(next))
@@ -25,7 +26,7 @@ extension LinkBothEndsTests {
         #expect(wire.sessionBegins.withLock { $0 } == 0)
 
         await watch.continueHere()
-        #expect(!watch.isTakenOver)
+        #expect(watch.stopped == nil)
         #expect(wire.sessionBegins.withLock { $0 } == 1)
         wire.connect()
         #expect(await eventually { agree() })
@@ -36,16 +37,24 @@ extension LinkBothEndsTests {
         _ = link
     }
 
-    @Test("Our own end of the workout session is no takeover")
-    func ownEndIsNoTakeOver() async throws {
+    @Test("A session's end with no reason given says no more than that it stopped")
+    func unexplainedStop() async throws {
+        let link = try await start()
+        wire.stopSession()
+        #expect(await eventually { watch.stopped == .unexplained })
+        _ = link
+    }
+
+    @Test("Our own end of the workout session is no stop, even with a workout held from before")
+    func ownEndIsNoStop() async throws {
         let link = try await start()
         session.finish(at: .now)
         #expect(await eventually { watch.linked == nil })
-        wire.takeOver() // The session's end, reported after the app ended it.
+        wire.stopSession() // The session's end, reported after the app ended it.
         let reading = HeartRate(beatsPerMinute: 120, at: .now)
         wire.beat(reading)
         #expect(await eventually { watch.heartRate == reading })
-        #expect(!watch.isTakenOver)
+        #expect(watch.stopped == nil)
         _ = link
     }
 
@@ -59,7 +68,7 @@ extension LinkBothEndsTests {
         let second = try #require(watch.live?.currentSet)
         watch.tap(.log(second))
         wire.takeOver()
-        #expect(await eventually { watch.isTakenOver })
+        #expect(await eventually { watch.stopped != nil })
         await watch.continueHere()
         wire.connect()
         #expect(await eventually { session.workoutSession?.sets.count == 2 })

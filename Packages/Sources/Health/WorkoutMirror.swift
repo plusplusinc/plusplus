@@ -10,6 +10,9 @@ public enum MirrorEvent: Equatable, Sendable {
     case disconnected
     /// The workout session ended.
     case ended
+    /// Watch: another app's workout session began, which ends this one
+    /// (`HKError.Code.errorAnotherWorkoutSessionStarted`). Its end comes too, before or after.
+    case takenOver
     /// The workout session paused, or ran again after a pause: by the app's own call, or from
     /// outside it, as the Smart Stack's workout card does.
     case paused

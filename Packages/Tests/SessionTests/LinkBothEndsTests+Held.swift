@@ -1,0 +1,159 @@
+import Foundation
+import Health
+import Synchronization
+import Testing
+@testable import Session
+@testable import WorkoutStore
+
+/// What the wrist holds for a workout the phone ended stays held, through anything that comes
+/// after the end, until the phone says it joined it.
+extension LinkBothEndsTests {
+    /// The phone's last state that arrived.
+    func lastState() throws -> LinkMessage {
+        try #require(wire.fromPhone.withLock { $0 }.last {
+            if case .state = $0.body { true } else { false }
+        })
+    }
+
+    /// The phone logs the first set and both agree; the link drops and the wrist logs the
+    /// next; then the phone's end arrives naming none of the wrist's actions, as from a phone
+    /// whose join has yet to land. The phone's last state before it.
+    func wristHoldsAfterEnd() async throws -> LinkMessage {
+        try logOnPhone()
+        #expect(await eventually { agree() })
+        let state = try lastState()
+        wire.cut()
+        let second = try #require(watch.live?.currentSet)
+        watch.tap(.log(second))
+        let running = try #require(session.workoutSession)
+        try wire.toWatch(LinkMessage(
+            session: running.id,
+            body: .ended(LinkEnd(running.finishing(at: .now), at: .now, watchSeq: 0)),
+        ))
+        #expect(await eventually { watch.linked?.ended != nil })
+        #expect(watch.linked?.pending.count == 1)
+        return state
+    }
+
+    /// Waits until the Watch has handled every event sent before this.
+    func watchCaughtUp() async {
+        let reading = HeartRate(beatsPerMinute: .random(in: 60 ... 180), at: .now)
+        wire.beat(reading)
+        #expect(await eventually { watch.heartRate == reading })
+    }
+
+    @Test("A state from before the phone's end, arriving after it, leaves the wrist's sets held")
+    func stateAfterEndKeepsHeld() async throws {
+        let link = try await start()
+        let state = try await wristHoldsAfterEnd()
+        try wire.toWatch(state)
+        await watchCaughtUp()
+        #expect(watch.linked?.pending.count == 1)
+        _ = link
+    }
+
+    @Test("A copy of the same end changes nothing more and sends nothing")
+    func sameEndAgainSendsNothing() async throws {
+        let link = try await start()
+        _ = try await wristHoldsAfterEnd()
+        let running = try #require(session.workoutSession)
+        await watchCaughtUp()
+        let sends = wire.watchSends.withLock { $0 }
+        try wire.toWatch(LinkMessage(
+            session: running.id,
+            body: .ended(LinkEnd(running.finishing(at: .now), at: .now, watchSeq: 0)),
+        ))
+        await watchCaughtUp()
+        #expect(wire.watchSends.withLock { $0 } == sends)
+        _ = link
+    }
+
+    @Test("A Watch relaunched while holding sets for a workout the phone ended keeps them")
+    func relaunchKeepsHeld() async throws {
+        let link = try await start()
+        _ = try await wristHoldsAfterEnd()
+        let saved = try JSONEncoder().encode(#require(watch.linked))
+        let relaunched = WatchWorkout(
+            mirror: .unavailable,
+            saved: saved,
+            write: { _ in },
+            haptic: { _ in },
+        )
+        #expect(relaunched.linked?.pending.count == 1)
+        _ = link
+    }
+
+    @Test("Sets held for the last workout go again until joined, past the next one's state")
+    func earlierHeldGoUntilJoined() async throws {
+        let link = try await start()
+        await session.refreshLog()
+        let id = try #require(session.workoutSession?.id)
+        let wrist = try await twoSetsOnWristOutOfReach(link)
+        session.finish(at: .now)
+        await session.writesLanded()
+        let start = Date.now
+        session.start(on: workout.id, at: start)
+        session.landOnFirstSet(at: start)
+        // The link back, but what the Watch sends is lost until the next workout's state is in.
+        wire.dropsWatchSends.withLock { $0 = true }
+        wire.connect()
+        #expect(await eventually { watch.linked?.sessionID == session.workoutSession?.id })
+        wire.dropsWatchSends.withLock { $0 = false }
+        try await resend(times: 2)
+        await session.writesLanded()
+        #expect(await eventually {
+            session.log?.workoutSession(id: id)?.sets.count == 3
+        })
+        let stored = try await fixture.store().finishedWorkoutSessions()
+            .first { $0.id == id }
+        #expect(stored?.sets.suffix(2).map(\.loggedAt) == wrist.map(\.loggedAt))
+        _ = link
+    }
+
+    @Test("A workout deleted from Log takes none of the wrist's late sets, and stays deleted")
+    func deletedTakesNothing() async throws {
+        let link = try await start()
+        await session.refreshLog()
+        let id = try #require(session.workoutSession?.id)
+        _ = try await twoSetsOnWristOutOfReach(link)
+        session.finish(at: .now)
+        await session.writesLanded()
+        await session.deleteWorkoutSession(id)
+        await session.writesLanded()
+        wire.connect()
+        #expect(await eventually { watch.linked == nil })
+        await session.writesLanded()
+        #expect(try await fixture.store().finishedWorkoutSessions().isEmpty)
+        #expect(session.log?.workoutSession(id: id) == nil)
+        _ = link
+    }
+
+    @Test("Two batches of the wrist's sets heard together after the phone's Finish both join")
+    func twoBatchesBothJoin() async throws {
+        let link = try await start()
+        await session.refreshLog()
+        let id = try #require(session.workoutSession?.id)
+        try logOnPhone()
+        #expect(await eventually { agree() })
+        // The wrist logs two sets, each sent as it is tapped, and both sends wait; the phone
+        // finishes, and the Watch hears none of it.
+        wire.losesPhoneSends.withLock { $0 = true }
+        wire.sleepPhone()
+        let sends = wire.watchSends.withLock { $0 }
+        let second = try #require(watch.live?.currentSet)
+        watch.tap(.log(second))
+        watch.tap(.skipRest)
+        let third = try #require(watch.live?.currentSet)
+        watch.tap(.log(third))
+        #expect(await eventually { wire.watchSends.withLock { $0 } >= sends + 3 })
+        session.finish(at: .now)
+        await session.writesLanded()
+        wire.losesPhoneSends.withLock { $0 = false }
+        wire.wakePhone()
+        #expect(await eventually { watch.linked == nil })
+        await session.writesLanded()
+        let stored = try await fixture.store().finishedWorkoutSessions().first { $0.id == id }
+        #expect(stored?.sets.count == 3)
+        _ = link
+    }
+}

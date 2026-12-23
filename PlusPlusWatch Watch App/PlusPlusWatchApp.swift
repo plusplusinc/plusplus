@@ -89,8 +89,8 @@ struct WatchRoot: View {
     private var running: some View {
         if let ended = workout.ended {
             FinishedPage(end: ended) { workout.dismissEnded() }
-        } else if workout.isTakenOver {
-            TakenOverPage { Task { await workout.continueHere() } }
+        } else if let stop = workout.stopped {
+            StoppedPage(stop: stop) { Task { await workout.continueHere() } }
         } else if let live = workout.live, live.workoutSession.isInProgress {
             WorkoutPages(
                 live: live,
@@ -112,7 +112,9 @@ struct WatchRoot: View {
         if fixture == .finished {
             FinishedPage(end: LinkEnd(live.finishing(at: at), at: at), plays: false) { }
         } else if fixture == .takenOver {
-            TakenOverPage { }
+            StoppedPage(stop: .anotherApp) { }
+        } else if fixture == .stopped {
+            StoppedPage(stop: .unexplained) { }
         } else {
             WorkoutPages(
                 live: live,

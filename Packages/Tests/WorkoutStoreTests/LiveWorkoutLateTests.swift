@@ -91,6 +91,19 @@ struct LiveWorkoutLateTests {
         #expect(joined?.endedAt == Self.at(600))
     }
 
+    @Test("A set joined under pauses keeps the clock it had at its log: those before it left out")
+    func lateSetClockAtItsLog() throws {
+        let running = Self.finished(at: 200).workoutSession.reopening()
+            .pausing(at: Self.at(20)).resuming(at: Self.at(30))
+            .pausing(at: Self.at(60)).resuming(at: Self.at(70))
+            .pausing(at: Self.at(100))
+        let finished = try #require(LiveWorkout(workout: Self.workout, workoutSession: running)
+            .handling(.did(.finish), at: Self.at(200)))
+        let joined = finished.joining(Self.wrist([Tap(action: .log(Self.set(2)), at: 40)]))
+        // 40 s in, 10 of them paused before it.
+        #expect(joined.sets.last?.clockWhenLogged == 30)
+    }
+
     @Test("A wrist Finish or Discard heard after the phone's Finish changes nothing")
     func endsAfterFinishChangeNothing() {
         let finished = Self.finished()

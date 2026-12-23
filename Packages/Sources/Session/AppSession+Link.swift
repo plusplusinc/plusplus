@@ -24,14 +24,18 @@ extension AppSession {
     }
 
     /// The Watch's `late` actions, heard after `finished` ended here, joined to it
-    /// (`LiveWorkout.joining(_:)`) on its workout as the phone holds it: Log shows it so at
-    /// once, and the store and Apple Health follow, Health only where its times changed.
+    /// (`LiveWorkout.joining(_:)`) on its workout as the phone holds it, its Health type from
+    /// all its sets as at Finish: Log shows it so at once, and the store and Apple Health
+    /// follow, Health only where its type or times changed. Written even unchanged: the Watch
+    /// sends again only what is not yet stored, as after a Finish whose write failed.
     /// Returns it as joined once its write has landed; nil if the write failed.
     func join(_ late: [LinkAction], to finished: WorkoutSession) async -> WorkoutSession? {
         let plan = current.id == finished.workoutID ? current
             : saved.first { $0.id == finished.workoutID } ?? Workout(id: finished.workoutID)
-        let joined = LiveWorkout(workout: plan, workoutSession: finished).joining(late)
-        guard joined != finished else { return finished }
+        var joined = LiveWorkout(workout: plan, workoutSession: finished).joining(late)
+        if joined.sets != finished.sets {
+            joined.healthActivity = HealthActivity(logged: joined.sets, in: exercises)
+        }
         let owesHealth = (try? HealthWorkout(joined, in: exercises))
             != (try? HealthWorkout(finished, in: exercises))
         log = log.map { log in

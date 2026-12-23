@@ -89,10 +89,11 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     /// runs on, so a pause stops it. Below zero only before the workout's time starts, with
     /// nothing logged: through the first set's "Start in", which counts up to zero, where the
     /// set and the time begin (`LiveWorkout.landingStart(at:)`). Once a set is
-    /// logged, never below zero, as with a device clock set back.
+    /// logged, never below zero, as with a device clock set back. At a moment past, as for an
+    /// action heard late, it stood as it did then: a pause or an end after it changes nothing.
     public func clock(at now: Date) -> Double {
-        let end = endedAt ?? pausedAt ?? now
-        let clock = end.timeIntervalSince(startedAt) - pausedSecondsOnClock
+        let end = [now, endedAt, pausedAt].compactMap(\.self).min() ?? now
+        let clock = clock(before: end)
         return sets.isEmpty ? clock : max(0, clock)
     }
 

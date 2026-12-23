@@ -1,4 +1,5 @@
 import DesignSystem
+import Session
 import SwiftUI
 import WorkoutStore
 
@@ -196,22 +197,31 @@ private struct LeavesTheBand: ViewModifier {
     }
 }
 
-/// Another app's workout took over the Watch's workout session: what happened, that the
-/// workout goes on on the phone, and Continue, which takes the Watch back and ends the other
-/// app's. No set is taken here until then.
-struct TakenOverPage: View {
+/// The Watch's workout session stopped while the workout ran (`WatchStop`): what happened, as
+/// far as the Watch was told, that the workout goes on on the phone, and Continue, which takes
+/// the Watch back, ending another app's workout where one took over. No set is taken here
+/// until then.
+struct StoppedPage: View {
+    let stop: WatchStop
     let continueHere: () -> Void
 
     var body: some View {
         WatchScreen {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Another app started a workout")
-                    .ppWatchFont(.title)
-                    .foregroundStyle(Color.pp(.textPrimary))
-                    .clearOfClock()
-                Text("Yours is still on your iPhone. Continuing here ends the other one.")
-                    .ppWatchFont(.body)
-                    .foregroundStyle(Color.pp(.textSecondary))
+                Text(
+                    stop == .anotherApp ? "Another app started a workout" :
+                        "Stopped on your Watch",
+                )
+                .ppWatchFont(.title)
+                .foregroundStyle(Color.pp(.textPrimary))
+                .clearOfClock()
+                Text(
+                    stop == .anotherApp
+                        ? "Yours is still on your iPhone. Continuing here ends the other one."
+                        : "Your workout is still on your iPhone. Continue to follow it here again.",
+                )
+                .ppWatchFont(.body)
+                .foregroundStyle(Color.pp(.textSecondary))
             }
         } keys: {
             WatchKey("Continue", isPrimary: true, action: continueHere)

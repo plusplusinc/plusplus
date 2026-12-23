@@ -30,6 +30,8 @@ final nonisolated class LinkWire: Sendable {
     let isSessionPaused = Mutex(false)
     let sessionEnds = Mutex(0)
     let sessionBegins = Mutex(0)
+    /// How many sends the Watch made, arrived or not.
+    let watchSends = Mutex(0)
     let watchAppOpens = Mutex(0)
     /// What the phone sent that arrived.
     let fromPhone = Mutex<[LinkMessage]>([])
@@ -57,6 +59,7 @@ final nonisolated class LinkWire: Sendable {
             pause: { self.setSession(paused: true) },
             resume: { self.setSession(paused: false) },
             send: { data in
+                self.watchSends.withLock { $0 += 1 }
                 guard !self.isCut.withLock({ $0 }) else { throw MirrorError.unavailable }
                 guard !self.dropsWatchSends.withLock({ $0 }) else { return }
                 let isHeld = self.held.withLock { held in
@@ -84,11 +87,28 @@ final nonisolated class LinkWire: Sendable {
     }
 
     /// Another app's workout begins on the Watch, which ends ours, and the link with it, as
-    /// Apple documents (`HKError.Code.errorAnotherWorkoutSessionStarted`).
+    /// Apple documents (`HKError.Code.errorAnotherWorkoutSessionStarted`): the session's
+    /// failure, then its end.
     func takeOver() {
         isCut.withLock { $0 = true }
         _ = phone.withLock { $0.feed.yield(.disconnected) }
+        _ = watch.withLock { $0.feed.yield(.takenOver) }
         _ = watch.withLock { $0.feed.yield(.ended) }
+    }
+
+    /// The Watch's workout session ends with no reason given, as any end the app did not ask
+    /// for.
+    func stopSession() {
+        isCut.withLock { $0 = true }
+        _ = phone.withLock { $0.feed.yield(.disconnected) }
+        _ = watch.withLock { $0.feed.yield(.ended) }
+    }
+
+    /// `message` reaches the Watch as if the phone sent it: one sent earlier and overtaken, or
+    /// one a test makes.
+    func toWatch(_ message: LinkMessage) throws {
+        let data = try message.encoded()
+        _ = watch.withLock { $0.feed.yield(.received(data)) }
     }
 
     /// A heart rate reading on the Watch: once the Watch shows it, it has handled every event
