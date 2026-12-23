@@ -27,13 +27,15 @@ import Foundation
 ///   taking no log is the key's (`WorkoutPhase.takesLog`), not this rule's. `did(.beginCount)`
 ///   adopts a count for the current set when none earlier is held. `did(.pause)` and
 ///   `did(.resume)` keep the situation, as `did(.change)` does, changing a logged set's
-///   numbers. `edited` drops a count whose set's measure flipped; from `countingIn`, `doing`,
-///   `allLogged`, or `nothingToDo`, with the screen at rest, it then begins the count due
-///   (`beginningCount(at:)`), so a set it leaves coming up leads to `countingIn` or `doing`;
-///   from `comingUp` or `resting`, or on the screen's way to a set (a move out of a rest
-///   included, whose situation is already the next set's), the screen's arrival or the rest's
-///   end begins it. `did(.finish)` and `did(.discard)` lead
-///   to `notStarted`; `start` changes nothing.
+///   numbers. `edited` from `comingUp`, `countingIn`, or `doing` never leads to `resting`: the
+///   rest before the set stays over (`keepingRestOver(for:at:)`); during a rest it changes the
+///   rest, and one it ends is over. `edited` drops a count
+///   whose set's measure flipped; from `countingIn`, `doing`, `allLogged`, or `nothingToDo`, with
+///   the screen at rest, it then begins the count due (`beginningCount(at:)`), so a set it
+///   leaves coming up leads to `countingIn` or `doing`; from `comingUp` or `resting`, or on
+///   the screen's way to a set (a move out of a rest included, whose situation is already the
+///   next set's), the screen's arrival or the rest's end begins it. `did(.finish)` and
+///   `did(.discard)` lead to `notStarted`; `start` changes nothing.
 ///
 /// No event settles time first, so the phone and the Watch's replay of the same action store
 /// the same thing.
@@ -72,7 +74,8 @@ extension LiveWorkout {
         case .timePassed:
             handled.workoutSession = settlingTime(at: now)
         case let .edited(edited, isOnTheWay):
-            handled.workoutSession = droppingCount(for: edited)
+            handled.workoutSession = keepingRestOver(for: edited, at: now)
+            handled.workoutSession = handled.droppingCount(for: edited)
             handled.workoutSession = handled.droppingOwnNumbers(for: edited)
             handled.workout = edited
             if !isOnTheWay, beginsCountOnEdit(at: now) {

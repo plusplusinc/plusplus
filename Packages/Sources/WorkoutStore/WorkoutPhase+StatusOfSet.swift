@@ -60,11 +60,14 @@ extension WorkoutPhase {
     }
 
     /// Whether Skip rest has cut `rest`, as the workout drawn stores it
-    /// (`LoggedSet.restSkippedAt`): `stored`, the one in progress, or the one End took.
+    /// (`LoggedSet.restSkippedAt`): `stored`, the one in progress, or the one End took. A tap
+    /// lands at or after the log; an edit's mark, before it, put away a rest already over
+    /// (`LiveWorkout.keepingRestOver(for:at:)`), which no skip cut.
     func isSkipped(_ rest: Resting, stored: LiveWorkout?) -> Bool {
         guard let last = (stored?.workoutSession ?? drawnWorkoutSession)?.sets.last
         else { return false }
-        return last.planned == rest.set && last.restSkippedAt != nil
+        return last.planned == rest.set
+            && last.restSkippedAt.map { $0 >= last.clockWhenLogged ?? $0 } == true
     }
 
     /// Off rest and not ended at rest: a rest drawn, out of a rest, or on the way to the set.
