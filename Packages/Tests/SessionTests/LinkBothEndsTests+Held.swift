@@ -22,17 +22,29 @@ extension LinkBothEndsTests {
         try logOnPhone()
         #expect(await eventually { agree() })
         let state = try lastState()
+        let sends = wire.watchSends.withLock { $0 }
         wire.cut()
         let second = try #require(watch.live?.currentSet)
         watch.tap(.log(second))
         let running = try #require(session.workoutSession)
-        try wire.toWatch(LinkMessage(
-            session: running.id,
-            body: .ended(LinkEnd(running.finishing(at: .now), at: .now, watchSeq: 0)),
-        ))
+        try wire.toWatch(phoneEnd(of: running))
         #expect(await eventually { watch.linked?.ended != nil })
         #expect(watch.linked?.pending.count == 1)
+        // The tap's send and the held set's on the end, each on a task of its own: counted
+        // before a test counts what comes after.
+        #expect(await eventually { wire.watchSends.withLock { $0 } == sends + 2 })
         return state
+    }
+
+    /// The phone's end of `running`, finished a fixed half minute in, naming none of the
+    /// wrist's actions: the same each time, as the phone's copies of one end are. One read from
+    /// `.now` each time would differ by a second when two reads fall either side of one.
+    func phoneEnd(of running: WorkoutSession) -> LinkMessage {
+        let finished = running.finishing(at: running.startedAt + 30)
+        return LinkMessage(
+            session: running.id,
+            body: .ended(LinkEnd(finished, at: running.startedAt + 30, watchSeq: 0)),
+        )
     }
 
     /// Waits until the Watch has handled every event sent before this.
@@ -131,10 +143,7 @@ extension LinkBothEndsTests {
         let running = try #require(session.workoutSession)
         await watchCaughtUp()
         let sends = wire.watchSends.withLock { $0 }
-        try wire.toWatch(LinkMessage(
-            session: running.id,
-            body: .ended(LinkEnd(running.finishing(at: .now), at: .now, watchSeq: 0)),
-        ))
+        try wire.toWatch(phoneEnd(of: running))
         await watchCaughtUp()
         #expect(wire.watchSends.withLock { $0 } == sends)
         _ = link

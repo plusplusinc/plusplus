@@ -96,7 +96,8 @@ struct KeyPair: Layout {
         let half = (width - gap) / 2
         guard needs.contains(where: { $0 > half }) else { return [half, half] }
         let shorter = needs[0] <= needs[1] ? 0 : 1
-        let short = min(needs[shorter], half)
+        // Never narrower than a finger, as an × alone would be.
+        let short = min(max(needs[shorter], Touch.minimum), half)
         let long = width - gap - short
         return shorter == 0 ? [short, long] : [long, short]
     }
@@ -149,7 +150,9 @@ struct KeyFace: View {
             .ppWatchFont(isSmall ? .pairKey : .key)
             .dimForeground(color, dimmed: .pp(.textSecondary))
             .lineLimit(1)
-            .minimumScaleFactor(0.7)
+            // Down to 0.6, read whole rather than cut: "Continue" beside an × on the 40 mm SE at
+            // the largest text size.
+            .minimumScaleFactor(0.6)
             .padding(.horizontal, 8)
             .watchSwap(on: title, alignment: .center, rises: false)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

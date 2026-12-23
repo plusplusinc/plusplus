@@ -199,8 +199,8 @@ private struct LeavesTheBand: ViewModifier {
 
 /// The Watch's workout session stopped while the workout ran (`WatchStop`): what happened, as
 /// far as the Watch was told, and nothing of the phone, which it no longer hears. Continue takes
-/// the Watch back, ending another app's workout where one took over; Close leaves it, ending
-/// none. No set is taken here until Continue.
+/// the Watch back, ending another app's workout where one took over; ×, read as Close, leaves
+/// it, ending none. No set is taken here until Continue.
 struct StoppedPage: View {
     let stop: WatchStop
     let continueHere: () -> Void
@@ -208,25 +208,30 @@ struct StoppedPage: View {
 
     var body: some View {
         WatchScreen {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(
-                    stop == .anotherApp ? "Another app started a workout" :
-                        "Stopped on your Watch",
-                )
-                .ppWatchFont(.title)
-                .foregroundStyle(Color.pp(.textPrimary))
-                .clearOfClock()
-                Text(
-                    stop == .anotherApp
-                        ? "Your Watch stopped following yours. Continue ends the other app's."
-                        : "Your Watch stopped following your workout. Continue to follow it again.",
-                )
-                .ppWatchFont(.body)
-                .foregroundStyle(Color.pp(.textSecondary))
+            // Whole at any text size: on the 40 mm SE even the default size runs past the keys,
+            // so the words scroll with the crown and the keys stay put.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(
+                        stop == .anotherApp ? "Another app started a workout" :
+                            "Stopped on your Watch",
+                    )
+                    .ppWatchFont(.title)
+                    .foregroundStyle(Color.pp(.textPrimary))
+                    .clearOfClock()
+                    Text(detail)
+                        .ppWatchFont(.body)
+                        .foregroundStyle(Color.pp(.textSecondary))
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         } keys: {
             KeyPair {
-                WatchKey("Close", isSmall: true, part: .leading, action: close)
+                // An ×, as the app's other dismissals are, so "Continue" keeps the room to be
+                // read whole at the largest text size on the 40 mm SE.
+                WatchKey("×", isSmall: true, part: .leading, action: close)
+                    .accessibilityLabel("Close")
                 WatchKey(
                     "Continue",
                     isPrimary: true,
@@ -236,6 +241,12 @@ struct StoppedPage: View {
                 )
             }
         }
+    }
+
+    private var detail: LocalizedStringResource {
+        stop == .anotherApp
+            ? "Your Watch stopped following yours. Continue ends the other app's."
+            : "Your Watch stopped following your workout. Continue to follow it again."
     }
 }
 
