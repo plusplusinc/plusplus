@@ -1,5 +1,6 @@
 import Foundation
 import Health
+import SwiftData
 import Testing
 @testable import Session
 @testable import WorkoutStore
@@ -39,5 +40,35 @@ struct AppSessionJoinTests {
         await session.healthJobsLanded()
         let stored = try await fixture.store().finishedWorkoutSessions().first
         #expect(stored?.healthActivity == .functionalStrength)
+    }
+
+    @Test("A late pause whose write failed leaves Log as stored, so its resend owes Health again")
+    func failedJoinLeavesLogAsStored() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "PlusPlus.store")
+        let start = Date(timeIntervalSinceReferenceDate: 820_000_000)
+        let finished = WorkoutSession(workoutID: UUID(), workoutName: "Upper", startedAt: start)
+            .finishing(at: start + 600)
+        try await Store(modelContainer: ModelContainer(
+            for: Store.schema,
+            configurations: ModelConfiguration(schema: Store.schema, url: url),
+        )).save(finished)
+        // The same file opened read-only: its reads work, and its saves throw.
+        let readOnly = try ModelContainer(
+            for: Store.schema,
+            configurations: ModelConfiguration(schema: Store.schema, url: url, allowsSave: false),
+        )
+        let session = AppSession(
+            workout: Workout(),
+            store: Store(modelContainer: readOnly),
+            namer: .muscleGroupsOnly,
+        )
+        await session.refreshLog()
+        let pause = LinkAction(seq: 1, at: start + 200, action: .pause)
+        #expect(await session.join([pause], to: finished) == nil)
+        // What the Watch's resend joins to: the workout as stored, so its time changes again.
+        #expect(session.log?.workoutSession(id: finished.id) == finished)
     }
 }
