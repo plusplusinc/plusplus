@@ -13,10 +13,6 @@ public struct NoticeScreen: View {
     private let key: String
     private let action: () -> Void
 
-    /// The mark's size: well over the title's, between `largeTitle` and the next step, scaling
-    /// as `largeTitle` does.
-    @ScaledMetric(relativeTo: .largeTitle) private var markSize: CGFloat = 44
-
     public init(
         title: String,
         message: String,
@@ -34,7 +30,7 @@ public struct NoticeScreen: View {
             ScrollView {
                 VStack(spacing: 0) {
                     Text(verbatim: "++")
-                        .font(.system(size: markSize, weight: .bold, design: .monospaced))
+                        .ppNoticeMarkFont()
                         .foregroundStyle(.pp(.accent))
                         .accessibilityHidden(true)
                         .padding(.bottom, Spacing.lg)
@@ -54,7 +50,7 @@ public struct NoticeScreen: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .background(Color.pp(.background).ignoresSafeArea())
+        .background { Color.pp(.background).ignoresSafeArea() }
         .primaryKeyBar(isPresented: true) {
             Button(key, action: action)
         }

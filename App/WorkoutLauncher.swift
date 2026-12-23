@@ -24,13 +24,12 @@ struct WorkoutLauncher: View {
     /// Whether the app has been in the background since it was last active, so the Watch is
     /// asked for what it holds as it comes back.
     @State private var sceneReturn = SceneReturn()
-    /// Whether a launch read failed: `UnreadScreen` shows in the workout's place, and no session
-    /// is made, so nothing writes, until a read succeeds.
-    @State private var isUnread = false
-    /// Raised by Try again, which runs the launch again.
+    /// The launch's tries: Try again raises it, which runs the launch again.
     @State private var tries = 0
-    /// Whether a launch is under way, so Try again starts one at a time.
-    @State private var isLaunching = true
+    /// The try whose read last failed: while there is one, `UnreadScreen` shows in the workout's
+    /// place, and no session is made, so nothing writes, until a read succeeds. Try again starts
+    /// a try only once the last has failed, one at a time.
+    @State private var failedTry: Int?
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
 
@@ -112,18 +111,16 @@ struct WorkoutLauncher: View {
             Color.pp(.background)
                 .ignoresSafeArea()
                 .overlay {
-                    if isUnread {
+                    if failedTry != nil {
                         UnreadScreen {
-                            guard !isLaunching else { return }
-                            isLaunching = true
+                            guard failedTry == tries else { return }
                             tries += 1
                         }
                     }
                 }
                 .task(id: tries) {
                     guard let launch = await launch() else {
-                        isUnread = true
-                        isLaunching = false
+                        failedTry = tries
                         return
                     }
                     let session = await AppSession(
@@ -213,7 +210,7 @@ struct WorkoutLauncher: View {
         guard let store else { return .newWorkout }
         do {
             #if DEBUG
-            if LaunchOptions.failsLaunchRead() {
+            if tries < LaunchOptions.failedLaunchReads {
                 throw LaunchOptions.FailedRead()
             }
             if resetsStore {
