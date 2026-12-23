@@ -272,9 +272,10 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
     private func valueText(stacked: Bool) -> some View {
         if isPieced, !reduceMotion {
             PiecedValue(text: value.text)
-        } else if ruler != nil {
+        } else if ruler != nil, sets?.isVariable.wrappedValue != true {
             RulerValue(value: value, number: number)
         } else {
+            // A list of the sets' numbers wraps as words do, not as one number and its unit.
             ValueText(text: value.text, number: sets?.total ?? number)
                 .multilineTextAlignment(stacked ? .leading : .trailing)
         }
