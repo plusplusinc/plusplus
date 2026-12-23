@@ -20,7 +20,12 @@ alone, nothing piped or chained: past 7:45 the guard passes only such a call. In
 4. **Tally.** `<n> tally <night>`.
 5. **Retro.** Run the Skill tool with `retro`, args `nightly`, and follow it to its end. When
    `--last-run` now prints other than at step 1, `<n> outcome <night> ran`; otherwise
-   `outcome <night> failed retro "<why, one line>"`.
+   `outcome <night> failed retro "<why, one line>"`. When it opened a PR, start a `reviewer`
+   on its branch here, against `origin/main` and the retro skill: is each hunk true, needed, and
+   safe to land with nobody looking, and nothing in it private? It ends on `Verdict: merge` or
+   `Verdict: wait: <why>`. Post its reply with `gh pr comment`, under a first line
+   `Retro review at <the head it read>`; then `<n> retro <night>`, with a 600000 ms timeout,
+   again while it exits 3. Any other exit, go on.
 6. **Review.** `<n> review <night>`. On exit 0, start a `general-purpose` agent in the
    foreground with `model: fable`, told to follow `.claude/skills/review-setup/SKILL.md` with
    `nightly` and to end with its report's one-line summary; Write that line to

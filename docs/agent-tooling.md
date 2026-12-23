@@ -231,15 +231,17 @@ app, since the default mode stops at its first command to ask. The task runs
 only while the app is open.
 
 The night fast-forwards the main checkout to `origin/main`, since it runs that checkout's
-`scripts/nightly-tooling.py` and the next night's worktree is cut from its `main`; when it can't, the digest's top says so. A night that lasts to its digest ends on a recap and pushes its first line: whether the night
-ran, and what needs the maintainer. An Amphetamine trigger on power, with
-closed-display mode, keeps the Mac awake with the lid closed.
+`scripts/nightly-tooling.py` and the next night's worktree is cut from its `main`. An Amphetamine
+trigger on power, with closed-display mode, keeps the Mac awake with the lid closed.
 
-After the retro the night runs the setup review when due, then standalone cards carrying a
-`Nightly:` line (the /brief skill says which qualify), one at a time, each led by the night's
-session through the nightly-card skill in its own worktree, switched to the card's branch: Claude
-Code refuses a subagent's edits in any other. Each step is a command of the main checkout's
-`scripts/nightly-tooling.py`, whose header says what each does and which gates it holds. The
+The night merges its own retro PR once a fresh `reviewer` passes it and CI is green, since a fix
+helps nobody while it waits. One that could loosen the night's own limits (its scripts, guard,
+and skills, what an agent may use, CI, and lint) waits for a day's lead: `retro_holds` in
+`scripts/nightly-tooling.py`.
+
+Then come the setup review when due, and cards with a `Nightly:` line (`/brief` says which
+qualify), each built in the session's own worktree: Claude Code refuses a subagent's edits in any
+other. Each step is a command of that script, whose header says what each does and which gates it holds. The
 guard (see "Hooks") holds a card's and the review's calls to their limits, and neither starts
 until it has judged one of the session's calls. Claude Code's own sandbox can't
 hold a card's writes instead: under it `gh` fails TLS verification and SwiftPM's nested sandbox
@@ -250,16 +252,12 @@ a run started); denying a command's spellings only narrows it.
 
 This file records today's choices and why; the setup review (`.claude/skills/review-setup/`)
 keeps it true. Once a month, and again once a newer major Xcode is installed, it weighs the whole
-setup against what's new (Claude Code's changelog, Apple's release notes, the tools' releases) and
-the retros' friction since: what to keep, what to swap or cut, and what is missing. It also
-looks outward, at a fixed short list of places, for what we don't use yet, and names at most
-three things worth trying, each answering a present need, with the cheapest trial. It edits
+setup against what's new and the retros' friction since. It edits
 nothing itself: it writes a private report for the main checkout's `.slices/review-setup/` and cards each change
 worth doing, this file's corrections included, and what costs money, changes an account, widens
 what agents may do, or touches the maintainer's own setup is a question in the report.
-The night runs it when `scripts/nightly-tooling.py review` says it is due, and the guard denies
-it Edit, commits, pushes, PR writes, `brew`, and `asc`; a run by hand counts for its month, since
-the newest report says when the last one ran.
+The night runs it when `scripts/nightly-tooling.py review` says it is due; a run by hand
+counts for its month.
 
 ## Parallel work
 
