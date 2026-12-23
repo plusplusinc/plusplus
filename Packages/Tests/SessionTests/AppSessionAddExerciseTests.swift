@@ -248,7 +248,7 @@ struct AppSessionAddExerciseTests {
                 weightUnit: .pounds,
             )
         }
-        await delete.value
+        _ = await delete.value
         await edit.value
         #expect(!session.exercises.equipment.contains(blocks))
         #expect(try await store.exercises().equipment.created(blocks) == nil)
