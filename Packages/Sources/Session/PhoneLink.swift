@@ -221,8 +221,8 @@ public final class PhoneLink {
                 guard let wanted = action.action.action, !ended.contains(action.seq) else {
                     continue
                 }
-                if session?.live?.isOwnPause(action) == true {
-                    session?.receiveOwnPause(action)
+                if session?.live?.isAppliedWhole(action) == true {
+                    session?.receiveWhole(action)
                 } else {
                     session?.receive(wanted, at: action.at)
                 }

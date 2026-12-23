@@ -14,13 +14,15 @@ extension AppSession {
         }
     }
 
-    /// A Continue from the Watch that ends its own pause, not the one in progress here
-    /// (`LiveWorkout.isOwnPause(_:)`): that pause is kept, and one in progress here goes on.
-    func receiveOwnPause(_ action: LinkAction) {
+    /// An action from the Watch applied whole (`LiveWorkout.isAppliedWhole(_:)`), with nothing
+    /// for the screen to play. A Continue that ends the wrist's own pause, not the one in
+    /// progress here: that pause is kept, and one in progress here goes on. A set logged in an
+    /// exercise since removed here: it is kept under the exercise's name.
+    func receiveWhole(_ action: LinkAction) {
         guard let workoutSession, let live else { return }
-        var paused = live
-        paused.workoutSession = live.applying(action) ?? workoutSession
-        store(paused, over: workoutSession)
+        var applied = live
+        applied.workoutSession = live.applying(action) ?? workoutSession
+        store(applied, over: workoutSession)
     }
 
     /// The Watch's `late` actions, heard after `finished` ended here, joined to it
