@@ -33,8 +33,6 @@ struct TitleTextView: UIViewRepresentable {
     let cursorOpacity: Double
     /// Whether the `_` blinks while editing.
     let blinks: Bool
-    /// Whether the `_` is the cursor: the title's. The note takes the system's caret.
-    var drawsMark = true
     let accessibilityLabel: String
     let accessibilityHint: String
     /// What VoiceOver reads as the value of an empty field.
@@ -97,7 +95,6 @@ struct TitleTextView: UIViewRepresentable {
         view.cursorView.textColor = cursorColor.uiColor(in: environment)
         view.cursorView.alpha = cursorOpacity
         view.drop = drop
-        view.drawsMark = drawsMark
         view.isEditingLook = isEditing
         view.blinks = blinks
 
