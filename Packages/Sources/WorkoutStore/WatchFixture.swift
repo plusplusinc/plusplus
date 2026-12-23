@@ -36,6 +36,8 @@ public enum WatchFixture: String, CaseIterable, Sendable {
     case endChoice
     /// Finished on the wrist.
     case finished
+    /// Another app's workout took over the Watch's, with sets logged.
+    case takenOver
     /// Wrist down through a rest.
     case dimmed
 
@@ -47,7 +49,7 @@ public enum WatchFixture: String, CaseIterable, Sendable {
         switch self {
         case .startIn: Self.run(Self.benchWorkout, sets: 0, then: 0)
         case .set: Self.run(Self.benchWorkout, sets: 0, then: 6)
-        case .chestDay, .endChoice: Self.run(Self.chestDayWorkout, sets: 4, then: 70)
+        case .chestDay, .endChoice, .takenOver: Self.run(Self.chestDayWorkout, sets: 4, then: 70)
         case .finished: Self.run(Self.pushDayWorkout, sets: 9, then: 5)
         case .dimmed: Self.run(Self.benchWorkout, sets: 1, then: 32)
         case .resting: Self.run(Self.benchWorkout, sets: 1, then: 32)

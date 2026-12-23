@@ -29,6 +29,7 @@ final nonisolated class LinkWire: Sendable {
     /// Whether the Watch's workout session is paused, and how often it was ended.
     let isSessionPaused = Mutex(false)
     let sessionEnds = Mutex(0)
+    let sessionBegins = Mutex(0)
     let watchAppOpens = Mutex(0)
     /// What the phone sent that arrived.
     let fromPhone = Mutex<[LinkMessage]>([])
@@ -51,6 +52,7 @@ final nonisolated class LinkWire: Sendable {
     var watchMirror: WorkoutMirror {
         WorkoutMirror(
             events: watch.withLock { $0.events },
+            begin: { self.sessionBegins.withLock { $0 += 1 } },
             end: { self.sessionEnds.withLock { $0 += 1 } },
             pause: { self.setSession(paused: true) },
             resume: { self.setSession(paused: false) },
@@ -79,6 +81,20 @@ final nonisolated class LinkWire: Sendable {
         isCut.withLock { $0 = true }
         _ = phone.withLock { $0.feed.yield(.disconnected) }
         _ = watch.withLock { $0.feed.yield(.disconnected) }
+    }
+
+    /// Another app's workout begins on the Watch, which ends ours, and the link with it, as
+    /// Apple documents (`HKError.Code.errorAnotherWorkoutSessionStarted`).
+    func takeOver() {
+        isCut.withLock { $0 = true }
+        _ = phone.withLock { $0.feed.yield(.disconnected) }
+        _ = watch.withLock { $0.feed.yield(.ended) }
+    }
+
+    /// A heart rate reading on the Watch: once the Watch shows it, it has handled every event
+    /// before it.
+    func beat(_ reading: HeartRate) {
+        _ = watch.withLock { $0.feed.yield(.heartRate(reading)) }
     }
 
     /// The phone app goes to the background: what the Watch sends waits for `wakePhone()`.

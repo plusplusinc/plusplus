@@ -196,6 +196,29 @@ private struct LeavesTheBand: ViewModifier {
     }
 }
 
+/// Another app's workout took over the Watch's workout session: what happened, that the
+/// workout goes on on the phone, and Continue, which takes the Watch back and ends the other
+/// app's. No set is taken here until then.
+struct TakenOverPage: View {
+    let continueHere: () -> Void
+
+    var body: some View {
+        WatchScreen {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Another app started a workout")
+                    .ppWatchFont(.title)
+                    .foregroundStyle(Color.pp(.textPrimary))
+                    .clearOfClock()
+                Text("Yours is still on your iPhone. Continuing here ends the other one.")
+                    .ppWatchFont(.body)
+                    .foregroundStyle(Color.pp(.textSecondary))
+            }
+        } keys: {
+            WatchKey("Continue", isPrimary: true, action: continueHere)
+        }
+    }
+}
+
 /// After a finish: the "++", the workout's name, one line, and Done. As it comes up, the phone's
 /// finish plays (`FinishBurst`), and once it and its rest are over the page comes in, top first.
 struct FinishedPage: View {

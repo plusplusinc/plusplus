@@ -11,9 +11,10 @@ extension WatchWorkout {
     public static let resendInterval = 5.0
 
     /// The actions the phone has not confirmed, and the workout session they are for; nil with
-    /// none, or alone.
+    /// none, alone, or taken over, with no link to send them on.
     var held: (session: UUID, actions: [LinkAction])? {
-        guard !isAlone, let linked, let session = linked.sessionID, !linked.pending.isEmpty
+        guard !isAlone, !isTakenOver, let linked, let session = linked.sessionID,
+              !linked.pending.isEmpty
         else { return nil }
         return (session, linked.pending)
     }

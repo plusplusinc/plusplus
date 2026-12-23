@@ -24,6 +24,9 @@ public final class WatchWorkout {
     public internal(set) var isPhoneInReach = true
     /// The last workout's end, for the finished page, until Done.
     public internal(set) var ended: LinkEnd?
+    /// Whether another app's workout took over the Watch's workout session, until Continue
+    /// (`continueHere()`).
+    public internal(set) var isTakenOver = false
     /// The workout session's newest heart rate, shown while fresh (`HeartRate.shown(at:)`).
     public private(set) var heartRate: HeartRate?
 
@@ -110,6 +113,7 @@ public final class WatchWorkout {
         ended = nil
         planAsked = nil
         isAlone = false
+        isTakenOver = false
         let start = UUID()
         awaitedStart = start
         do {
@@ -166,7 +170,7 @@ public final class WatchWorkout {
     /// `action`, from the wrist or, with `followsSession`, from the workout session, which is
     /// then already where the action takes it.
     func act(_ action: WorkoutAction, followsSession: Bool) {
-        guard var linked, let before = linked.live else { return }
+        guard !isTakenOver, var linked, let before = linked.live else { return }
         let date = now()
         linked.act(action, at: date)
         self.linked = linked
@@ -206,7 +210,7 @@ public final class WatchWorkout {
         reschedule()
     }
 
-    private func reschedule() {
+    func reschedule() {
         clock?.cancel()
         guard let live else {
             wake = nil
@@ -245,7 +249,8 @@ public final class WatchWorkout {
     /// The moment the situation changes by itself: a rest or a "Start in" over, a timed set run
     /// out, or a count due; or a count reading 0:00.
     func tick() {
-        guard let live else { return }
+        // Taken over, a timed set run out is not logged here: it would have no way to the phone.
+        guard !isTakenOver, let live else { return }
         let date = now()
         if chime(live, at: date) {
             reschedule()
@@ -306,7 +311,7 @@ extension WatchWorkout {
             isPhoneInReach = false
             resendHeld()
         case .ended:
-            break
+            sessionEnded()
         case .paused:
             sessionChanged(to: .paused)
         case .resumed:
