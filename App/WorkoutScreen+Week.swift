@@ -26,7 +26,8 @@ extension WorkoutScreen {
     /// wrapping where they must: not capsules, so the day beside them is the one thing there
     /// shaped like a button (decided 2026-12-03). None on a workout that needs nothing.
     @ViewBuilder var equipmentLine: some View {
-        let names = workout.exercises.map(\.exercise).equipment.map(\.name)
+        let names = session.exercises.equipment
+            .names(of: workout.exercises.map(\.exercise).equipment)
         if !names.isEmpty {
             Tags(names, endsTrailing: !dynamicTypeSize.isAccessibilitySize)
                 .accessibilityIdentifier("workout.equipment")
@@ -93,7 +94,7 @@ extension WorkoutScreen {
     private var isNextLineAway: Bool {
         switch phase {
         case .idle, .starting, .ending: false
-        case .running, .timing, .held, .marking, .movingOn, .closing, .fadingOn, .resting: true
+        case .running, .countingIn, .held, .marking, .movingOn, .closing, .fadingOn, .resting: true
         }
     }
 

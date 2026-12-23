@@ -7,7 +7,7 @@ import XCTest
 /// which day each row reads, `WeekQueueTests`'.
 @MainActor
 extension WeekUITests {
-    /// From Wednesday's Routine with Legs, Pull, and Push in that order and Legs up since
+    /// From Thursday's Routine with Legs, Pull, and Push in that order and Legs up since
     /// Tuesday. Leaves Legs and Pull, Push deleted; the rows stay where they showed throughout.
     func removeAddAndDelete(in app: XCUIApplication) {
         XCTContext.runActivity(named: "Swiped, Remove takes Pull out of the order") { _ in
@@ -22,7 +22,7 @@ extension WeekUITests {
             app.openDrawer(andTap: "Workouts")
             let spoken = [
                 ("Legs", "Up next, since Tuesday, "),
-                ("Push", "Up Thursday, "),
+                ("Push", "Up Friday, "),
                 ("Pull", "Not scheduled, "),
             ]
             for (name, line) in spoken {

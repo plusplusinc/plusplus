@@ -63,11 +63,14 @@ struct WeekPlanTests {
         #expect(Week.line(finishes, on: 24) == "Up today")
     }
 
-    @Test("A missed workout stays up through a rest day and the next day you train")
-    func missed() {
+    @Test("A missed workout waits out a rest day, then is up the next day you train")
+    func missed() throws {
         let finishes = [Week.done(Week.push, 23)]
-        #expect(Week.upNext(finishes, on: 25)?.workoutID == Week.pull)
-        #expect(Week.line(finishes, on: 25) == "Up next, since Tuesday")
+        let restDay = try #require(Week.upNext(finishes, on: 25))
+        #expect(restDay.workoutID == Week.pull)
+        #expect(!restDay.isUp)
+        #expect(restDay.upFrom == Week.calendar.startOfDay(for: Week.nov(26)))
+        #expect(Week.line(finishes, on: 25) == "Up Thursday")
         #expect(Week.upNext(finishes, on: 26)?.workoutID == Week.pull)
         #expect(Week.line(finishes, on: 26) == "Up next, since Tuesday")
         #expect(Week.line(finishes, on: 30) == "Up next, since Tuesday")
@@ -169,8 +172,8 @@ struct WeekPlanTests {
     @Test("A workout not in the order changes nothing")
     func notInOrder() {
         let finishes = [Week.done(Week.push, 23), Week.done(UUID(), 24)]
-        #expect(Week.upNext(finishes, on: 25)?.workoutID == Week.pull)
-        #expect(Week.line(finishes, on: 25) == "Up next, since Tuesday")
+        #expect(Week.upNext(finishes, on: 26)?.workoutID == Week.pull)
+        #expect(Week.line(finishes, on: 26) == "Up next, since Tuesday")
     }
 
     @Test("Removing the one up closes the order, the next one up from the same day")
@@ -178,8 +181,8 @@ struct WeekPlanTests {
         var plan = Week.plan
         plan.remove(Week.pull)
         let finishes = [Week.done(Week.push, 23)]
-        #expect(Week.upNext(plan, finishes, on: 25)?.workoutID == Week.legs)
-        #expect(Week.line(plan, finishes, on: 25) == "Up next, since Tuesday")
+        #expect(Week.upNext(plan, finishes, on: 26)?.workoutID == Week.legs)
+        #expect(Week.line(plan, finishes, on: 26) == "Up next, since Tuesday")
     }
 
     @Test("A deleted workout drops out of the order, and its finishes count no more")

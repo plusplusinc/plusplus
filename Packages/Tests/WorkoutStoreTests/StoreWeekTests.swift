@@ -133,7 +133,7 @@ struct StoreWeekTests {
         #expect(try await relaunch().weekPlan().order == [Week.push, Week.legs])
     }
 
-    @Test("Launching on the day after a miss opens the missed workout, marked opened")
+    @Test("Launching on a rest day after a miss opens the missed workout, marked opened")
     func launchAfterMiss() async throws {
         let store = try await seed()
         try await finish(push, on: 23, in: store)
@@ -150,13 +150,13 @@ struct StoreWeekTests {
         #expect(try await launch(on: 26).workout?.id == Week.legs)
     }
 
-    @Test("After the one up is done, the same day's launch follows today's rule")
+    @Test("After the one up is done, the same day's launch opens the next, up a later day")
     func launchAfterDoingIt() async throws {
         let store = try await seed()
         try await finish(push, on: 23, in: store)
         _ = try await store.openWorkout(Week.pull, weightUnit: .pounds, at: Week.nov(25, 16))
         try await finish(pull, on: 25, in: store)
-        #expect(try await launch(on: 25, hour: 20) == .workouts)
+        #expect(try await launch(on: 25, hour: 20).workout?.id == Week.legs)
     }
 
     @Test("Another workout opened today, not started, leaves the launch with the one due")

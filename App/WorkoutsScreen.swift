@@ -3,7 +3,7 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// Every saved workout, most recently opened or edited first, each a `WorkoutRow`: its name,
+/// Every saved workout, in alphabetical order of its name, each a `WorkoutRow`: its name,
 /// estimated length, kind, equipment, and a bar of the muscles it works, as long as the workout
 /// against the longest row shown, never less than 30 minutes (`WorkoutSummary.fullBarMinutes`).
 /// The app launches here when a finish was the last thing done (`Store.Launch.workouts`).
@@ -32,7 +32,7 @@ struct WorkoutsScreen: View {
     @Binding var finishBeats: FinishBeats
 
     /// The order the rows are drawn in, taken only while the list is out of sight or as it
-    /// shows, so a workout opened from it moves to the top unseen, not as it slides away.
+    /// shows, so a workout renamed from it moves to its new place unseen, not as it slides away.
     @State private var order: [Workout.ID] = []
     @State private var scrollPosition = ScrollPosition()
     /// Whether the title has scrolled out of sight under the bar, for its small copy to show.
@@ -48,7 +48,17 @@ struct WorkoutsScreen: View {
     /// animation, before the store has taken the delete.
     @State private var leaving: Set<Workout.ID> = []
     /// What the list is narrowed by; it clears as the screen leaves for another place.
-    @State private var filter = WorkoutFilter()
+    @State private var chosenFilter = WorkoutFilter()
+    /// The filter as chosen, less a piece of equipment deleted since: one no chip shows could
+    /// never be turned off.
+    private var filter: WorkoutFilter {
+        chosenFilter.pruned(to: equipment)
+    }
+
+    private var equipment: EquipmentList {
+        session.exercises.equipment
+    }
+
     /// The filter's sheet showing, if any.
     @State private var choosing: WorkoutsSheet?
     /// End asked on the pushed workout in progress: its dialog shows from here, outside the
@@ -60,10 +70,10 @@ struct WorkoutsScreen: View {
     var body: some View {
         // Each workout summarized once per pass, for its row and the filter alike.
         let summaries = Dictionary(
-            session.recent.compactMap { workout in workout.summary.map { (workout.id, $0) } },
+            session.listed.compactMap { workout in workout.summary.map { (workout.id, $0) } },
             uniquingKeysWith: { first, _ in first },
         )
-        let filtered = filter.filtered(shown) { summaries[$0.id] }
+        let filtered = filter.filtered(shown, equipment: equipment) { summaries[$0.id] }
         let items = WorkoutsItem.items(filtered, filter: filter)
         // Every row shown sets the scale, a section's included.
         let fullBar = WorkoutSummary.fullBarMinutes(among: items.compactMap {
@@ -116,7 +126,7 @@ struct WorkoutsScreen: View {
                         // Pinned under the bar once the title scrolls away, as Add exercise's.
                         // The only pinned view: "Also needs" headings are rows that scroll
                         // under it, as a second pinned header would push the bar away.
-                        WorkoutsFilterBar(filter: announcedFilter) {
+                        WorkoutsFilterBar(filter: announcedFilter, equipment: equipment) {
                             choosing = $0
                         }
                         .background(Color.pp(.background))
@@ -175,7 +185,11 @@ struct WorkoutsScreen: View {
                 },
             )
             .sheet(item: $choosing) { sheet in
-                WorkoutsFilterSheet(sheet: sheet, filter: announcedFilter) { choosing = nil }
+                WorkoutsFilterSheet(
+                    sheet: sheet,
+                    filter: announcedFilter,
+                    equipment: equipment,
+                ) { choosing = nil }
             }
         }
         // Outside the stack, as the picker's: centered, with the system's colors.
@@ -201,7 +215,7 @@ struct WorkoutsScreen: View {
     /// change of the filter, which can be skipped.
     private var announcedFilter: Binding<WorkoutFilter> {
         Binding { filter } set: { changed in
-            withAnimation(.filterChange(reduceMotion: reduceMotion)) { filter = changed }
+            withAnimation(.filterChange(reduceMotion: reduceMotion)) { chosenFilter = changed }
             // Over the rows the bar counts, so a delete still leaving reads as gone.
             let count = shown.count { changed.passes($0.summary) }
             AccessibilityNotification.Announcement(WorkoutFilter.countText(count)).post()
@@ -211,7 +225,10 @@ struct WorkoutsScreen: View {
     /// "Also needs" and a button, "+ Bench", that adds the piece to the Equipment filter, through
     /// the one animated, announced write the sheet's chips use.
     private func needsHeader(_ piece: Equipment) -> some View {
-        NeedsHeader(needed: piece.needed, addTitle: piece.name) {
+        NeedsHeader(
+            needed: equipment.needed(piece) ?? "",
+            addTitle: equipment.name(of: piece) ?? "",
+        ) {
             announcedFilter.wrappedValue.equipment.insert(.piece(piece))
         }
         .padding(.horizontal, Spacing.md)
@@ -256,11 +273,11 @@ struct WorkoutsScreen: View {
     }
 
     private var shown: [Workout] {
-        session.recent.held(in: order).filter { !leaving.contains($0.id) }
+        session.listed.held(in: order).filter { !leaving.contains($0.id) }
     }
 
     private func takeOrder() {
-        order = session.recent.map(\.id)
+        order = session.listed.map(\.id)
     }
 
     private var weightUnit: WeightUnit {
@@ -289,7 +306,7 @@ extension WorkoutsScreen {
         Button {
             Task { await session.startNew(from: filter) }
         } label: {
-            CreateLabel(title: "Create workout", detail: filter.carried.carriedLine)
+            CreateLabel(title: "Create workout", detail: filter.carried.carriedLine(equipment))
                 .listRowRoom()
                 .contentShape(.rect)
         }
@@ -311,7 +328,9 @@ extension WorkoutsScreen {
         } label: {
             WorkoutRow(
                 namer.listedName(of: workout),
-                shape: summary.map { WorkoutRow.Shape($0, fill: $0.fill(of: fullBar)) },
+                shape: summary.map {
+                    WorkoutRow.Shape($0, fill: $0.fill(of: fullBar), equipment: equipment)
+                },
                 next: line?.next,
             )
             .padding(.leading, Spacing.md)
@@ -321,7 +340,8 @@ extension WorkoutsScreen {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(namer.listedName(of: workout))
         .accessibilityValue(
-            [line?.spoken, summary?.spoken].compactMap(\.self).joined(separator: ", "),
+            [line?.spoken, summary?.spoken(equipment)].compactMap(\.self)
+                .joined(separator: ", "),
         )
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("workouts.row")
@@ -332,12 +352,5 @@ extension WorkoutsScreen {
         .padding(.trailing, Self.swipeInset)
         // Its platter behind the swiped row, so it never covers Delete.
         .workoutRowHold { askToDelete(workout) }
-    }
-}
-
-extension WorkoutNamer {
-    /// A workout's name where workouts are listed: the name it shows, else New workout.
-    func listedName(of workout: Workout) -> String {
-        shownName(of: workout) ?? WorkoutScreen.defaultName
     }
 }

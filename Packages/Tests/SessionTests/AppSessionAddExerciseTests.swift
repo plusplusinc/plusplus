@@ -201,4 +201,54 @@ struct AppSessionAddExerciseTests {
         await session.open(session.current.id, weightUnit: .pounds)
         #expect(session.addExerciseFilter.muscleGroups == [.legs])
     }
+
+    @Test("A created piece lists at once, renames as Create names, and deletes leaving no trace")
+    func ownEquipment() async throws {
+        let session = try sessionKeepingLegs()
+        let blocks = try #require(await session.createEquipment(named: "blocks"))
+        #expect(session.exercises.equipment.name(of: blocks) == "Blocks")
+        #expect(await session.createEquipment(named: "BLOCKS") == nil)
+        // Bench press checks it, as the form saves it.
+        let bench = try #require(Exercise.builtIn(id: "barbell-bench-press"))
+        var settings = bench.settings
+        settings.equipment.insert(blocks)
+        await session.customize(bench.id, to: settings, weightUnit: .pounds)
+        #expect(session.exercises.exercise(id: bench.id)?.equipment.contains(blocks) == true)
+        session.addExerciseFilter.equipment = [.piece(blocks), .piece(.bench)]
+
+        await session.editEquipment(
+            blocks,
+            name: " yoga blocks",
+            property: .weight,
+            weightUnit: .pounds,
+        )
+        #expect(session.exercises.equipment.name(of: blocks) == "Yoga blocks")
+        let stored = try await store.exercises().equipment.created(blocks)
+        #expect(stored?.name == "Yoga blocks")
+        #expect(stored?.property == .weight)
+
+        #expect(await session.deleteEquipment(blocks, weightUnit: .pounds))
+        #expect(!session.exercises.equipment.contains(blocks))
+        #expect(session.exercises.exercise(id: bench.id)?.equipment == bench.equipment)
+        #expect(session.addExerciseFilter.equipment == [.piece(.bench)])
+        #expect(try await store.exercises().exercises(using: blocks).isEmpty)
+    }
+
+    @Test("A rename to a built-in's name, another piece's, or nothing leaves the piece's name")
+    func renameRefusesATakenName() async throws {
+        let session = try sessionKeepingLegs()
+        let blocks = try #require(await session.createEquipment(named: "Blocks"))
+        let dowel = try #require(await session.createEquipment(named: "Dowel"))
+
+        for name in ["bench", " BLOCKS ", "  "] {
+            await session.editEquipment(dowel, name: name, property: .weight, weightUnit: .pounds)
+        }
+        #expect(session.exercises.equipment.created(dowel)?.property == nil)
+        #expect(session.exercises.equipment.name(of: dowel) == "Dowel")
+        #expect(session.exercises.equipment.name(of: blocks) == "Blocks")
+        let stored = try await store.exercises().equipment
+        #expect(stored.name(of: dowel) == "Dowel")
+        #expect(stored.name(of: blocks) == "Blocks")
+        #expect(stored.name(of: .bench) == "Bench")
+    }
 }

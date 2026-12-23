@@ -25,11 +25,12 @@ extension WorkoutExercise {
         case .sets:
             plan.sets.localized(locale)
         case .target:
-            qualified(plan.target.number(locale: locale), .target)
+            timeParts(of: part, dialed: false, locale: locale)?.text
+                ?? qualified(plan.target.number(locale: locale), .target)
         case .weight:
             qualified(plan.weight?.text(locale: locale) ?? "", .weight)
         case .rest:
-            Self.restText(rest, locale: locale)
+            Self.restParts(rest, dialed: false, locale: locale).text
         }
     }
 
@@ -69,9 +70,39 @@ extension WorkoutExercise {
         }
     }
 
-    /// "None", "30s", "2m 30s".
-    static func restText(_ seconds: Int, locale: Locale) -> String {
-        seconds == 0 ? "None" : TimeText.text(seconds: seconds, locale: locale)
+    /// A rest in its parts: "None", a word in place of a time, "30s", "2m 30s"; with `dialed`,
+    /// as an open row reads it while a ruler sets it, both units always, "0m 0s", "0m 30s".
+    public static func restParts(
+        _ seconds: Int,
+        dialed: Bool,
+        locale: Locale = .current,
+    ) -> TimeParts {
+        if dialed {
+            return dialedTimeParts(seconds, locale: locale)
+        }
+        return seconds == 0 ? TimeParts(units: [], words: "None")
+            : TimeText.parts(seconds: seconds, locale: locale)
+    }
+
+    /// A timed set's time or a rest in its parts, as `value(of:)` reads it, or with `dialed`,
+    /// as `dialedValue(of:)` does; nil for sets, reps, and a weight. A time done one side at a
+    /// time ends "per side".
+    public func timeParts(
+        of part: PlanPart,
+        dialed: Bool,
+        locale: Locale = .current,
+    ) -> TimeParts? {
+        switch part {
+        case .target:
+            guard case let .time(seconds) = plan.target else { return nil }
+            let time = dialed ? Self.dialedTimeParts(seconds, locale: locale)
+                : TimeText.parts(seconds: seconds, locale: locale)
+            return exercise.isPerSide ? time.with(words: "per side") : time
+        case .rest:
+            return Self.restParts(rest, dialed: dialed, locale: locale)
+        case .sets, .weight:
+            return nil
+        }
     }
 
     /// "None", "30 seconds", "2 minutes, 30 seconds".
@@ -159,8 +190,8 @@ extension WorkoutExercise {
 
     /// A time as an open row reads it while a ruler sets it, both units always, "0m 45s",
     /// "1m 0s", "0m 0s", so its parts keep their place as it turns, as a weight keeps its ".0".
-    public static func dialedTime(_ seconds: Int, locale: Locale = .current) -> String {
-        TimeText.bothUnits(seconds: seconds, locale: locale)
+    static func dialedTimeParts(_ seconds: Int, locale: Locale) -> TimeParts {
+        TimeText.parts(seconds: seconds, bothUnits: true, locale: locale)
     }
 
     /// A time as a ruler's label reads it, as a value does: "30s", "1m", "1m 30s".
@@ -181,19 +212,13 @@ extension WorkoutExercise {
     }
 
     /// A part's value as its open row reads it while a ruler sets it: a weight with one decimal,
-    /// a time or a rest in `dialedTime`'s shape; reps and sets as they read anywhere.
+    /// a time or a rest in `dialedTimeParts`' shape; reps and sets as they read anywhere.
     public func dialedValue(of part: PlanPart, locale: Locale = .current) -> String {
-        switch part {
-        case .weight: dialedWeight(locale: locale)
-        case .target:
-            if case let .time(seconds) = plan.target {
-                qualified(Self.dialedTime(seconds, locale: locale), .target)
-            } else {
-                value(of: part, locale: locale)
-            }
-        case .rest: Self.dialedTime(rest, locale: locale)
-        case .sets: value(of: part, locale: locale)
+        if part == .weight {
+            return dialedWeight(locale: locale)
         }
+        return timeParts(of: part, dialed: true, locale: locale)?.text
+            ?? value(of: part, locale: locale)
     }
 
     /// The weights its stepper moves within, in the weight's unit: the limits a plan is stored
