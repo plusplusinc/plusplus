@@ -52,29 +52,19 @@ extension WorkoutScreen {
         return live?.landing(at: .now) ?? .notStarted
     }
 
-    /// The key's fill: running while the set counts at rest or out of a rest; else full, as a
-    /// set just logged holds it, early or run out, and as the count's keys leave in the bar's
-    /// swap.
+    /// The key's fill: running while the set counts at rest or out of a rest, and held where End
+    /// found it as the key goes; else full, as a set just logged holds it, early or run out, and
+    /// as the count's keys leave in the bar's swap.
     var keyFill: KeyFill {
-        // Ended mid-count: the fill holds where End found it as the key goes.
-        if phase.endingTookOver == .up, let shown, let timed = shown.timedSet {
-            return KeyFill(
-                length: Double(timed.length),
-                ends: .distantPast,
-                pausedLeft: timed
-                    .remaining(atClock: shown.workoutSession.clock(at: phase.drawnMoment)),
-            )
-        }
-        guard countBeats.earlyLog == nil, phase.loggedAndDrawn == nil,
-              liveKey.drawnCount == .counting,
-              let timed = live?.timedSet,
-              let workoutSession = session.workoutSession
+        guard case let .doing(timed?) = drawnStatus,
+              let workoutSession = shown?.workoutSession,
+              // "Log early" runs the fill on to full, unless End comes first.
+              countBeats.earlyLog == nil || phase.endingTookOver != nil
         else { return .over }
-        let clock = workoutSession.clock(at: .now)
         return KeyFill(
             length: Double(timed.length),
             ends: workoutSession.date(ofClock: timed.endClock),
-            pausedLeft: workoutSession.isPaused ? timed.remaining(atClock: clock) : nil,
+            pausedLeft: heldClock(on: workoutSession).map { timed.remaining(atClock: $0) },
         )
     }
 
