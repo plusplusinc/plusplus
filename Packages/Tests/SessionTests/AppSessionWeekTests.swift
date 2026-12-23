@@ -49,19 +49,21 @@ struct AppSessionWeekTests {
         let (released, letGo) = AsyncStream.makeStream(of: Void.self)
         let landed = session.weekPlanSave
         let store = relaunch()
-        session.weekPlanSave = Task {
+        let held = Task {
             await landed?.value
             for await _ in released {
                 break
             }
             try? await store.save(before)
         }
+        session.weekPlanSave = held
         var changed = session.weekPlan
         changed.trainingDays.insert(4)
         changed.add(pull.id)
         changed.reorder([pull.id, push.id])
         session.setWeekPlan(changed)
         letGo.yield()
+        await held.value
         await session.weekPlanLanded()
         let stored = try await relaunch().weekPlan()
         #expect(stored.trainingDays == [2, 4])
