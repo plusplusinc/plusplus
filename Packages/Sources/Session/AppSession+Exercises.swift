@@ -40,7 +40,8 @@ extension AppSession {
     /// Gives the created piece `id` the name `name`, as Create names it, and `property`,
     /// everywhere it is named; nothing for a name that is empty or another piece's, or when
     /// neither changes. Every workout's rows of an exercise using it read the change at once: a
-    /// weight to plan with weight on, none with it off; a row keeps a weight it stored.
+    /// weight to plan with weight on, none with it off; a row keeps a weight it stored. The piece
+    /// is read again in its turn, so one a change ahead deleted stays deleted.
     public func editEquipment(
         _ id: Equipment,
         name: String,
@@ -48,18 +49,34 @@ extension AppSession {
         weightUnit: WeightUnit,
     ) async {
         let name = EquipmentList.createdName(from: name)
+        guard editing(id, name: name, property: property) != nil else { return }
+        var edited: CreatedEquipment?
+        await changeExercises(
+            weightUnit: weightUnit,
+            storing: { store in
+                edited = editing(id, name: name, property: property)
+                if let edited {
+                    try await store.save(edited)
+                }
+            },
+            listing: { list in edited.map(list.addingEquipment) ?? list },
+        )
+    }
+
+    /// The created piece `id` as named `name` with `property`; nil when it is gone, the name is
+    /// another piece's, or neither changes.
+    private func editing(
+        _ id: Equipment,
+        name: String,
+        property: EquipmentProperty?,
+    ) -> CreatedEquipment? {
         guard let stored = exercises.equipment.created(id),
               exercises.equipment.canName(name, besides: id)
-        else { return }
+        else { return nil }
         var edited = stored
         edited.name = name
         edited.property = property
-        guard edited != stored else { return }
-        await changeExercises(
-            weightUnit: weightUnit,
-            storing: { try await $0.save(edited) },
-            listing: { $0.addingEquipment(edited) },
-        )
+        return edited == stored ? nil : edited
     }
 
     /// Deletes the created piece `id`, taking it off every exercise that uses it, so every
@@ -79,29 +96,27 @@ extension AppSession {
     /// Saves an exercise's new settings: a created one's own, a built-in's as its customization,
     /// stored apart from the catalog. Every workout's rows of it read them at once, keeping
     /// their sets, reps or time, and weight. A created exercise's automatic rest follows its new
-    /// groups; a built-in's stays by its kind of lift. Either set to Stretch rests none.
+    /// groups; a built-in's stays by its kind of lift. Either set to Stretch rests none. Like a
+    /// note, it reads the exercise as a change ahead of it left it: its note kept, and nothing
+    /// stored for one deleted.
     public func customize(
         _ id: Exercise.ID,
         to settings: ExerciseSettings,
         weightUnit: WeightUnit,
     ) async {
-        let settings = exercises.keepingUnlisted(settings, of: id)
-        let created = exercises.created(id: id).map { created in
-            var created = created
-            created.settings = settings
-            return created
-        }
-        let shipped = exercises.original(id: id)
+        var kept = settings
         await changeExercises(
             weightUnit: weightUnit,
             storing: { store in
-                if let created {
+                kept = exercises.keepingUnlisted(settings, of: id)
+                if var created = exercises.created(id: id) {
+                    created.settings = kept
                     try await store.save(created)
-                } else if let shipped {
-                    try await store.save(Customization(of: shipped, to: settings))
+                } else if let shipped = exercises.original(id: id) {
+                    try await store.save(Customization(of: shipped, to: kept))
                 }
             },
-            listing: { $0.customizing(id, to: settings) },
+            listing: { $0.customizing(id, to: kept) },
         )
     }
 
@@ -210,17 +225,25 @@ extension AppSession {
         isSwitching = true
         defer { isSwitching = false }
         await finishSaving()
+        var landed = current
         do {
             try await change(store)
             exercises = listing(exercises)
             // Gone only if it was left with nothing: it reads as that, under its id. An edit
             // like any other, so a count whose set's measure it flips goes, and the one due
             // after it begins, unless the screen is on its way to a set as it is stored.
-            let edited = try await store.workout(current.id, weightUnit: weightUnit)
-                ?? Workout(id: current.id, name: current.name)
-            let storing = { self.send(.edited(edited, isOnTheWay: self.isScreenOnTheWay)) }
+            var edited = try await store.workout(current.id, weightUnit: weightUnit)
+            // An edit made meanwhile, as a ruler coasting, reached only `current`: it lands, and
+            // the workout is read again, so the copy shown never takes it back.
+            while current != landed {
+                await finishSaving()
+                landed = current
+                edited = try await store.workout(current.id, weightUnit: weightUnit)
+            }
+            let shown = edited ?? Workout(id: current.id, name: current.name)
+            let storing = { self.send(.edited(shown, isOnTheWay: self.isScreenOnTheWay)) }
             if let shownScreen {
-                shownScreen.show(edited, storing)
+                shownScreen.show(shown, storing)
             } else {
                 storing()
             }

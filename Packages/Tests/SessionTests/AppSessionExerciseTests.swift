@@ -162,6 +162,23 @@ struct AppSessionExerciseTests {
         #expect(session.rowSheet?.id == row.id)
     }
 
+    @Test("A created exercise deleted just before Customize stays deleted")
+    func customizeAfterDeleteStoresNothing() async throws {
+        let created = CreatedExercise(name: "Cable curl", muscleGroups: [.arms])
+        let (session, _) = try await sessionUsing(created)
+        var renamed = created
+        renamed.name = "Hammer curl"
+        // The main actor runs these in order: Customize is called while the delete is under way.
+        let delete = Task { await session.deleteExercise(created.id, weightUnit: .pounds) }
+        let customize = Task {
+            await session.customize(renamed.id, to: renamed.settings, weightUnit: .pounds)
+        }
+        await delete.value
+        await customize.value
+        #expect(session.exercises.created(id: created.id) == nil)
+        #expect(try await relaunch().exercises().created(id: created.id) == nil)
+    }
+
     @Test("A change that can't be stored leaves the list as it was")
     func unstoredChangeListsNothing() async {
         let session = AppSession(workout: Workout(), store: nil, namer: .muscleGroupsOnly)
