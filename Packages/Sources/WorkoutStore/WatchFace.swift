@@ -176,7 +176,7 @@ extension LiveWorkout {
             let key = WatchFace.Key.logEarly(fill: Self.share(run: length - left, of: length))
             return setFace(set, locale: locale, middle: middle, key: key).counting(left)
         case let .doing(set, nil):
-            let item = row(of: set)?.at(numbers(of: set))
+            let item = row(of: set)?.at(set, in: self)
             let figures = item?.shownFigures(side: set.side, locale: locale) ?? []
             let key = logText.map { WatchFace.Key.log($0) }
             var face = setFace(set, locale: locale, middle: .figures(figures), key: key)
@@ -313,7 +313,7 @@ extension LiveWorkout {
     func bars(of id: WorkoutExercise.ID, upTo current: PlannedSet?) -> [[WatchFace.Bar]] {
         guard let item = workout.exercises.first(where: { $0.id == id }) else { return [] }
         let logged = Set(workoutSession.sets.map(\.planned))
-        return (1 ... max(1, item.plan.sets)).map { round in
+        return item.rounds.map { round in
             item.sides.map { side in
                 let set = PlannedSet(row: id, round: round, side: side)
                 if set.isDone(in: logged) {
