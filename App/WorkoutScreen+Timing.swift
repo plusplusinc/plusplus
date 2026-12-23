@@ -31,7 +31,8 @@ import WorkoutStore
 /// (`LiveWorkout.finishing(at:)`). The status of the drawn set is one answer
 /// (`WorkoutPhase.statusOfSet(shown:stored:at:)`), which the key, its fill, and the slot read; the
 /// phase holds only "Start in" until its watch ends it. The count runs on the workout's clock
-/// (`TimedSet`), so a pause stops it, and a count that ran out while the app was away is logged at launch (`catchUp`).
+/// (`TimedSet`), so a pause stops it, and a count that ran out while the app was away is logged at
+/// launch (`catchUp`).
 extension WorkoutScreen {
     /// Begins the current set's count as the screen comes to rest on it, when one is due and
     /// none is begun, and says the situation it lands in (`LiveWorkout.landing(at:)`): what each
