@@ -169,30 +169,14 @@ extension [Exercise] {
     /// and an apostrophe of either kind, or none, finds Farmer’s carry. A query with nothing
     /// left to match matches everything.
     public func matching(_ query: String) -> [Exercise] {
-        let query = Self.lettersAndDigits(query)
+        let query = lettersAndDigits(query)
         guard !query.isEmpty else { return self }
-        return filter { Self.lettersAndDigits($0.name).localizedStandardContains(query) }
+        return filter { lettersAndDigits($0.name).localizedStandardContains(query) }
     }
 
-    /// Whether one of these is named `name`, by the search's own folding: "pull up" is
-    /// Pull-up's name. A name with no letters or digits, such as "💪", folds to nothing, so it
-    /// is compared whole, trimmed.
+    /// Whether one of these is named `name`, by the one rule for a taken name
+    /// (`isName(_:among:)`): "pull up" is Pull-up's name.
     public func hasExercise(named name: String) -> Bool {
-        let folded = Self.lettersAndDigits(name)
-        guard !folded.isEmpty else {
-            let whole = name.trimmingCharacters(in: .whitespacesAndNewlines)
-            return !whole.isEmpty && contains { $0.name == whole }
-        }
-        return contains {
-            Self.lettersAndDigits($0.name)
-                .compare(folded, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
-        }
-    }
-
-    /// A name's letters and digits alone, as search compares names; a typed word's offer folds
-    /// the same way (`FilterOffer`).
-    static func lettersAndDigits(_ text: String) -> String {
-        let kept = text.unicodeScalars.filter(CharacterSet.alphanumerics.contains)
-        return String(String.UnicodeScalarView(kept))
+        isName(name, among: lazy.map(\.name))
     }
 }
