@@ -96,10 +96,11 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
         return sets.isEmpty ? clock : max(0, clock)
     }
 
-    /// Whether the workout's time has started at `now`: not through the first set's "Start in",
-    /// nor with a device clock set back before the start while nothing is logged. The clock is
-    /// below zero until it has (`clock(at:)`).
-    public func isTimeStarted(at now: Date) -> Bool {
+    /// Whether the workout's time has started at `now`: the clock is below zero until it has
+    /// (`clock(at:)`), through the first set's "Start in", or, with nothing logged, where the
+    /// device's clock was set back past the start. Always for a finished workout, whose start
+    /// never moves.
+    func isTimeStarted(at now: Date) -> Bool {
         !isInProgress || clock(at: now) >= 0
     }
 
