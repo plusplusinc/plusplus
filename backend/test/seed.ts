@@ -205,7 +205,6 @@ function sessionPayload(person: Person, plan: Plan, day: number, index: number) 
     pausedSeconds: 0,
     sets,
     startedAt: iso(startedAt),
-    timeZone: person.timeZone,
     workoutID: uuid(`${person.tag}:${plan.name}`),
     workoutName: plan.name,
   };
@@ -283,6 +282,11 @@ export function seedRecords(first: string, second: string): SeedRecord[] {
   return records;
 }
 
+/** Each person's `account_settings` row: the time zone the app would set. */
+export function seedTimeZones(first: string, second: string): { owner: string; timeZone: string }[] {
+  return people(first, second).map((person) => ({ owner: person.owner, timeZone: person.timeZone }));
+}
+
 const quote = (value: string) => `'${value.replace(/'/g, "''")}'`;
 
 export function seedSQL(first: string, second: string): string {
@@ -292,6 +296,9 @@ export function seedSQL(first: string, second: string): string {
   );
   return `insert into public.records (owner, kind, key, format, payload, deleted_at) values\n` +
     `${values.join(",\n")};\n` +
+    `insert into public.account_settings (owner, time_zone) values ${
+      seedTimeZones(first, second).map((one) => `(${quote(one.owner)}, ${quote(one.timeZone)})`).join(", ")
+    };\n` +
     `insert into public.ai_access (owner, allowed) values (${quote(first)}, true), (${quote(second)}, true);\n`;
 }
 

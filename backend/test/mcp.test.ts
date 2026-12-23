@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createServer as createHTTPServer, type Server } from "node:http";
 import { after, before, test } from "node:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { SignJWT } from "jose";
 import { createServer } from "../supabase/functions/mcp/server.ts";
 import { pgliteDatabase } from "./db.ts";
 import { issuer, now, personA, personB, personC, seededDatabase, signer } from "./fixture.ts";
@@ -13,8 +14,6 @@ let token: Awaited<ReturnType<typeof signer>>["token"];
 
 before(async () => {
   const db = await seededDatabase();
-  const keys = await signer();
-  token = keys.token;
   http = createHTTPServer(async (incoming, outgoing) => {
     const chunks: Buffer[] = [];
     for await (const chunk of incoming) chunks.push(chunk as Buffer);
@@ -34,10 +33,11 @@ before(async () => {
   await new Promise<void>((resolve) => http.listen(0, "127.0.0.1", resolve));
   const { port } = http.address() as { port: number };
   resource = `http://127.0.0.1:${port}/functions/v1/mcp`;
+  const keys = await signer(resource);
+  token = keys.token;
   const serve = createServer({
     resource,
     issuer,
-    audience: "authenticated",
     keys: keys.keys,
     database: (_token, claims) => pgliteDatabase(db, claims),
     now: () => now,
@@ -96,9 +96,19 @@ test("no token: 401, with a challenge pointing at the metadata", async () => {
 
 for (const [name, changes, detail] of [
   ["an expired token", { exp: Math.floor(now.getTime() / 1000) - 10 }, "The token has expired."],
-  ["a token for another audience", { aud: "https://some-other-server.example" }, "The token is not for this server."],
+  [
+    "a token for another server",
+    { aud: ["authenticated", "https://some-other-server.example/mcp"] },
+    "The token is not for this server.",
+  ],
+  ["an AI app's token without the hook's audience", { aud: "authenticated" }, "The token is not for this server."],
+  [
+    "the app's own sign-in token",
+    { aud: "authenticated", client_id: undefined },
+    "The token is not for this server.",
+  ],
+  ["a token for this server with no client_id", { client_id: undefined }, "The token was not issued to an AI app."],
   ["a token from another issuer", { iss: "https://elsewhere.supabase.co/auth/v1" }, "The token is not valid."],
-  ["the app's own sign-in token, with no client_id", { client_id: undefined }, "The token was not issued to an AI app."],
 ] as const) {
   test(`${name}: 401 invalid_token`, async () => {
     const response = await initialize(await token(personA, changes));
@@ -111,10 +121,29 @@ for (const [name, changes, detail] of [
 }
 
 test("a token signed by another key: 401 invalid_token", async () => {
-  const other = await signer();
+  const other = await signer(resource);
   const response = await initialize(await other.token(personA));
   assert.equal(response.status, 401);
   assert.match(response.headers.get("WWW-Authenticate") ?? "", /error="invalid_token"/);
+});
+
+test("a token signed with a shared secret (HS256): 401 invalid_token", async () => {
+  const secret = new TextEncoder().encode("a shared secret of at least thirty-two bytes");
+  const forged = await new SignJWT({ role: "authenticated", client_id: "x", aud: ["authenticated", resource], iss: issuer })
+    .setProtectedHeader({ alg: "HS256", kid: "test" })
+    .setSubject(personA)
+    .setExpirationTime(Math.floor(now.getTime() / 1000) + 3600)
+    .sign(secret);
+  const response = await initialize(forged);
+  assert.equal(response.status, 401);
+});
+
+test("the caller's time zone wins over the account's", async () => {
+  const client = await connect(personA);
+  const text = await call(client, "workout_history", { from: "2026-12-21", to: "2026-12-21", timeZone: "Asia/Tokyo" });
+  assert.ok(text.startsWith("1 workout from Mon, Dec 21, 2026 to Mon, Dec 21, 2026 (Asia/Tokyo)"), text);
+  assert.ok(text.includes("Mon, Dec 21, 2026, 8:00 PM"), text);
+  await client.close();
 });
 
 test("no access record: 403, and no challenge to sign in again", async () => {

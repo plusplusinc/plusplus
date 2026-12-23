@@ -5,11 +5,11 @@ project_id = "plusplus"
 
 [auth]
 site_url = "https://plusplus.fit"
-additional_redirect_urls = ["https://plusplus.fit/oauth/consent"]
+additional_redirect_urls = ["https://plusplus.fit/oauth/consent**"]
 
 [auth.oauth_server]
 enabled = true
-# The consent page, consent/index.html, served at site_url plus this path.
+# The consent page, consent/public/oauth/consent/, served at site_url plus this path.
 authorization_url_path = "/oauth/consent"
 # AI apps register themselves when someone first connects one.
 allow_dynamic_registration = true
@@ -18,3 +18,9 @@ allow_dynamic_registration = true
 # The MCP server checks tokens itself: it must answer a signed-out request with the 401 that
 # starts an AI app's sign-in, which the gateway's own check would swallow.
 verify_jwt = false
+
+[auth.hook.custom_access_token]
+# Adds the MCP server's address to the audience of every token an AI app gets (the migration's
+# public.ai_app_audience), so the MCP server accepts only tokens meant for it.
+enabled = true
+uri = "pg-functions://postgres/public/ai_app_audience"

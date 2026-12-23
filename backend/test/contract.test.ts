@@ -62,3 +62,13 @@ test("an unknown side reads as none, and a set with no name takes its exercise's
   assert.doesNotMatch(text, /each side/);
   assert.match(getWorkout(records, "upper body"), /^Upper body push/);
 });
+
+test("with no time zone set or asked for, an answer is in UTC and says so", () => {
+  const records = readRows(["workout", "workoutSession"].map((kind) => row(kind, fixture(kind))));
+  const text = history(records, now, "2026-12-15", "2026-12-15");
+  assert.match(text, /\(UTC\)/);
+  assert.ok(text.endsWith("Dates are in UTC: the account has no time zone set yet."), text);
+  const zoned = history({ ...records, accountZone: "America/New_York" }, now, "2026-12-15", "2026-12-15");
+  assert.match(zoned, /\(America\/New_York\)/);
+  assert.doesNotMatch(zoned, /no time zone set/);
+});

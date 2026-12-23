@@ -6,7 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test test/*.test.ts"
+    "test": "node --test test/*.test.ts && PLUSPLUS_GRANTS=supabase-defaults node --test test/rls.test.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.6.0",

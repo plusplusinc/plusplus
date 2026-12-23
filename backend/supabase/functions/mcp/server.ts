@@ -5,17 +5,29 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { errors, type JWTPayload, type JWTVerifyGetKey, jwtVerify } from "jose";
 import { z } from "zod";
-import { AnswerError, exerciseHistory, getWorkout, history, listWorkouts } from "./answers.ts";
-import type { Database } from "./database.ts";
-import { readRows } from "./payloads.ts";
+import {
+  AnswerError,
+  exerciseHistory,
+  exerciseWindow,
+  getWorkout,
+  history,
+  historyWindow,
+  listWorkouts,
+  personZone,
+} from "./answers.ts";
+import type { Database, Started } from "./database.ts";
+import { readRows, type Records } from "./payloads.ts";
 
 export interface ServerConfig {
-  /** The MCP server's canonical URL, as AI apps are given it. */
+  /**
+   * The MCP server's canonical URL, as AI apps are given it, and the `aud` an accepted token
+   * must carry: the migration's access token hook adds it to every token Supabase issues to an
+   * AI app, as the issuer with `/auth/v1` swapped for `/functions/v1/mcp`. The app's own
+   * sign-in tokens lack it.
+   */
   resource: string;
   /** Supabase Auth's issuer, `https://<ref>.supabase.co/auth/v1`. */
   issuer: string;
-  /** The `aud` an accepted token must carry. */
-  audience: string;
   keys: JWTVerifyGetKey;
   /** The database as the person this token is for. */
   database: (token: string, claims: JWTPayload) => Database;
@@ -24,7 +36,7 @@ export interface ServerConfig {
 
 const DATE = z.string().describe("A day, as YYYY-MM-DD, in the person's time zone.");
 const ZONE = z.string().describe(
-  "Optional IANA time zone, such as America/New_York, to read and show dates in. Defaults to the one the person last trained in.",
+  "Optional IANA time zone, such as America/New_York, to read and show dates in. Defaults to the account's.",
 );
 
 function tools(database: Database, now: () => Date): McpServer {
@@ -35,10 +47,16 @@ function tools(database: Database, now: () => Date): McpServer {
         "and the workouts they have done, read only. Weights carry their units; dates are in the person's time zone.",
     },
   );
-  const answer = async (make: (records: ReturnType<typeof readRows>) => string) => {
-    const records = readRows(await database.readRecords(["workout", "workoutSession", "exercise"]));
+  /** Reads the account's zone, then only the sessions `window` names in it, then answers. */
+  const answer = async (
+    make: (records: Records) => string,
+    window?: { asked?: string; started: (zone: string) => Started | undefined },
+  ) => {
     try {
-      return { content: [{ type: "text" as const, text: make(records) }] };
+      const accountZone = await database.timeZone();
+      const started = window?.started(personZone({ accountZone }, window.asked));
+      const rows = await database.readRecords(["workout", "workoutSession", "exercise"], started);
+      return { content: [{ type: "text" as const, text: make({ ...readRows(rows), accountZone }) }] };
     } catch (error) {
       if (error instanceof AnswerError) return { content: [{ type: "text" as const, text: error.message }], isError: true };
       throw error;
@@ -65,7 +83,11 @@ function tools(database: Database, now: () => Date): McpServer {
       "Defaults to the last seven days.",
     inputSchema: z.object({ from: DATE.optional(), to: DATE.optional(), timeZone: ZONE.optional() }),
     annotations: readOnly,
-  }, ({ from, to, timeZone }) => answer((records) => history(records, now(), from, to, timeZone)));
+  }, ({ from, to, timeZone }) =>
+    answer((records) => history(records, now(), from, to, timeZone), {
+      asked: timeZone,
+      started: (zone) => historyWindow(zone, now(), from, to),
+    }));
 
   server.registerTool("exercise_history", {
     title: "Exercise history",
@@ -79,7 +101,10 @@ function tools(database: Database, now: () => Date): McpServer {
     }),
     annotations: readOnly,
   }, ({ exercise, from, to, timeZone }) =>
-    answer((records) => exerciseHistory(records, now(), exercise, from, to, timeZone)));
+    answer((records) => exerciseHistory(records, now(), exercise, from, to, timeZone), {
+      asked: timeZone,
+      started: (zone) => exerciseWindow(zone, now(), from, to),
+    }));
 
   return server;
 }
@@ -119,7 +144,9 @@ export function createServer(config: ServerConfig): (request: Request) => Promis
     try {
       ({ payload: claims } = await jwtVerify(token, config.keys, {
         issuer: config.issuer,
-        audience: config.audience,
+        audience: config.resource,
+        // The asymmetric keys a Supabase project signs with; never HS256's shared secret.
+        algorithms: ["ES256", "RS256"],
         currentDate: now(),
       }));
     } catch (error) {

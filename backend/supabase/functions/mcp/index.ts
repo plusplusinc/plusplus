@@ -12,9 +12,9 @@ const publishableKey = env("SUPABASE_PUBLISHABLE_KEY") ?? env("SUPABASE_ANON_KEY
 const issuer = `${url}/auth/v1`;
 
 const serve = createServer({
-  resource: env("MCP_RESOURCE_URL") ?? `${url}/functions/v1/mcp`,
+  // The address the access token hook puts in an AI app's tokens; change both together.
+  resource: `${url}/functions/v1/mcp`,
   issuer,
-  audience: env("MCP_AUDIENCE") ?? "authenticated",
   keys: createRemoteJWKSet(new URL(`${issuer}/.well-known/jwks.json`)),
   database: (token) => supabaseDatabase(url, publishableKey, token),
 });

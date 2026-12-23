@@ -3,7 +3,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { createLocalJWKSet, exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
 import { openTestDatabase } from "./db.ts";
-import { seedRecords } from "./seed.ts";
+import { seedRecords, seedTimeZones } from "./seed.ts";
 
 export const personA = "0a000000-0000-4000-8000-00000000000a";
 export const personB = "0b000000-0000-4000-8000-00000000000b";
@@ -26,23 +26,33 @@ export async function seededDatabase(): Promise<PGlite> {
       [record.owner, record.kind, record.key, record.format, JSON.stringify(record.payload), record.deletedAt ?? null],
     );
   }
+  for (const { owner, timeZone } of seedTimeZones(personA, personB)) {
+    await db.query("insert into public.account_settings (owner, time_zone) values ($1, $2)", [owner, timeZone]);
+  }
   await db.query("insert into public.ai_access (owner, allowed) values ($1, true), ($2, true)", [personA, personB]);
   return db;
 }
 
-export async function signer() {
+/**
+ * A key and tokens signed with it. A token is as Supabase's OAuth server issues one to an AI app,
+ * the access token hook's audience included (`resource`), with `changes` applied.
+ */
+export async function signer(resource: string) {
   const { privateKey, publicKey } = await generateKeyPair("ES256");
   const jwk = { ...(await exportJWK(publicKey)), kid: "test", alg: "ES256" };
   const keys = createLocalJWKSet({ keys: [jwk] });
-  /** A token as Supabase's OAuth server issues one to an AI app, with `changes` applied. */
   const token = (sub: string, changes: JWTPayload = {}) =>
-    new SignJWT({ role: "authenticated", client_id: "ai-app-client", ...changes })
+    new SignJWT({
+      role: "authenticated",
+      client_id: "ai-app-client",
+      aud: ["authenticated", resource],
+      iss: issuer,
+      exp: Math.floor(now.getTime() / 1000) + 3600,
+      ...changes,
+    })
       .setProtectedHeader({ alg: "ES256", kid: "test" })
-      .setIssuer((changes.iss as string) ?? issuer)
-      .setAudience((changes.aud as string) ?? "authenticated")
       .setSubject(sub)
       .setIssuedAt(Math.floor(now.getTime() / 1000) - 60)
-      .setExpirationTime((changes.exp as number) ?? Math.floor(now.getTime() / 1000) + 3600)
       .sign(privateKey);
   return { keys, token };
 }

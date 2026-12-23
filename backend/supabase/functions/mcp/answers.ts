@@ -1,15 +1,25 @@
 // The tools' answers: short text an AI app can answer from, with names, units, and dates in the
 // person's time zone. Pure functions of the records, so they are tested without a server.
+import type { Started } from "./database.ts";
 import type { LoggedSet, Numbers, Records, Session, Workout } from "./payloads.ts";
 
 // Dates
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** The zone to show and read dates in: the one asked for, else the latest session's, else UTC. */
-export function personZone(records: Records, asked?: string): string {
+/** The zone to show and read dates in: the one asked for, else the account's, else UTC. */
+export function personZone(records: Pick<Records, "accountZone">, asked?: string): string {
   if (asked && isZone(asked)) return asked;
-  return records.sessions.findLast((session) => session.timeZone)?.timeZone ?? "UTC";
+  return records.accountZone && isZone(records.accountZone) ? records.accountZone : "UTC";
+}
+
+/** What an answer adds at its end: the records it skipped, and a UTC that nobody chose. */
+function notes(records: Records, asked?: string): string {
+  const utc = personZone(records, asked) === "UTC" && asked !== "UTC" &&
+      !(records.accountZone && isZone(records.accountZone))
+    ? "\n\nDates are in UTC: the account has no time zone set yet."
+    : "";
+  return utc + unreadNote(records);
 }
 
 export function isZone(zone: string): boolean {
@@ -104,6 +114,26 @@ function range(from: string | undefined, to: string | undefined, zone: string, n
   if (first > last) throw new AnswerError(`${first} is after ${last}.`);
   return { first, last };
 }
+
+/** workout_history's days: the ones asked for, else the last seven, today included. */
+function historyDays(zone: string, now: Date, from?: string, to?: string) {
+  return range(from, to, zone, now, 6);
+}
+
+/** exercise_history's days: the ones asked for, else undefined for all time. */
+function exerciseDays(zone: string, now: Date, from?: string, to?: string) {
+  return from || to ? range(from ?? "1970-01-01", to, zone, now, 0) : undefined;
+}
+
+/** The instants those days span in `zone`, for the database to read only those sessions. */
+function started(days: { first: string; last: string } | undefined, zone: string): Started | undefined {
+  return days && { from: startOfDay(days.first, zone), before: startOfDay(addDays(days.last, 1), zone) };
+}
+
+export const historyWindow = (zone: string, now: Date, from?: string, to?: string) =>
+  started(historyDays(zone, now, from, to), zone);
+export const exerciseWindow = (zone: string, now: Date, from?: string, to?: string) =>
+  started(exerciseDays(zone, now, from, to), zone);
 
 function rangeLabel(first: string, last: string, zone: string): string {
   return `from ${dayLabel(startOfDay(first, zone), zone)} to ${dayLabel(startOfDay(last, zone), zone)}`;
@@ -236,7 +266,7 @@ function unreadNote(records: Records): string {
 
 export function listWorkouts(records: Records): string {
   const zone = personZone(records);
-  if (records.workouts.length === 0) return "No saved workouts yet." + unreadNote(records);
+  if (records.workouts.length === 0) return "No saved workouts yet." + notes(records);
   const done = (workout: Workout) => records.sessions.filter((session) => session.workoutID === workout.key);
   const lines = records.workouts
     .map((workout) => ({ workout, sessions: done(workout) }))
@@ -256,7 +286,7 @@ export function listWorkouts(records: Records): string {
     });
   const count = records.workouts.length;
   return `${count} saved workout${count === 1 ? "" : "s"} (dates in ${zone}):\n${lines.join("\n")}` +
-    unreadNote(records);
+    notes(records);
 }
 
 export function getWorkout(records: Records, asked: string): string {
@@ -301,12 +331,11 @@ export function getWorkout(records: Records, asked: string): string {
   const last = sessions.at(-1);
   const footer = last ? `\nLast done ${dayLabel(last.startedAt, zone)}; done ${sessions.length} times in all.` : "\nNot done yet.";
   const restNote = "\nA rest not shown follows the reps or time, as the app sets it.";
-  return `${workoutName(workout)}\n${lines.join("\n")}${footer}${restNote}` + unreadNote(records);
+  return `${workoutName(workout)}\n${lines.join("\n")}${footer}${restNote}` + notes(records);
 }
 
 function sessionText(session: Session, name: (set: LoggedSet) => string, zone: string): string {
-  const shown = session.timeZone ?? zone;
-  const heading = `${dayLabel(session.startedAt, shown)}, ${timeLabel(session.startedAt, shown)}, ${minutes(session)}: ` +
+  const heading = `${dayLabel(session.startedAt, zone)}, ${timeLabel(session.startedAt, zone)}, ${minutes(session)}: ` +
     (session.workoutName || "Unnamed workout");
   const byExercise = new Map<string, LoggedSet[]>();
   for (const set of session.sets) {
@@ -321,17 +350,17 @@ const sessionLimit = 40;
 
 export function history(records: Records, now: Date, from?: string, to?: string, asked?: string): string {
   const zone = personZone(records, asked);
-  const { first, last } = range(from, to, zone, now, 6);
+  const { first, last } = historyDays(zone, now, from, to);
   const sessions = sessionsBetween(records, first, last, zone);
   const label = `${rangeLabel(first, last, zone)} (${zone})`;
-  if (sessions.length === 0) return `No workouts ${label}.` + unreadNote(records);
+  if (sessions.length === 0) return `No workouts ${label}.` + notes(records, asked);
   const name = namer(records);
   const shown = sessions.slice(-sessionLimit);
   const more = sessions.length > shown.length
     ? `\n\nThe ${sessions.length - shown.length} earlier ones are left out; ask for a shorter range.`
     : "";
   return `${sessions.length} workout${sessions.length === 1 ? "" : "s"} ${label}:\n\n` +
-    shown.map((session) => sessionText(session, name, zone)).join("\n\n") + more + unreadNote(records);
+    shown.map((session) => sessionText(session, name, zone)).join("\n\n") + more + notes(records, asked);
 }
 
 export function exerciseHistory(
@@ -355,9 +384,7 @@ export function exerciseHistory(
   }
   if (matches.length > 1) return `${matches.length} exercises match "${asked}"; ask for one: ${matches.sort().join(", ")}.`;
   const exercise = matches[0];
-  const { first, last } = from || to
-    ? range(from ?? "1970-01-01", to, zone, now, 0)
-    : { first: "1970-01-01", last: dayOf(now, zone) };
+  const { first, last } = exerciseDays(zone, now, from, to) ?? { first: "1970-01-01", last: dayOf(now, zone) };
   const sessions = sessionsBetween(records, first, last, zone)
     .map((session) => ({ session, sets: session.sets.filter((set) => name(set) === exercise) }))
     .filter(({ sets }) => sets.length > 0);
@@ -371,10 +398,10 @@ export function exerciseHistory(
         (kilograms(round.done) === kilograms(best.round.done) && measure(round.done).value > measure(best.round.done).value);
       if (better) best = { round, date: session.startedAt };
     }
-    return `- ${dayLabel(session.startedAt, session.timeZone ?? zone)}: ${roundsText(all)}`;
+    return `- ${dayLabel(session.startedAt, zone)}: ${roundsText(all)}`;
   });
   const top = best ? `\nBest set: ${measure(best.round.done).text(false)}${weightText(best.round.done)}, on ${dayLabel(best.date, zone)}.` : "";
   const more = sessions.length > sessionLimit ? `\nOnly the latest ${sessionLimit} are listed; ask for a shorter range.` : "";
   return `${exercise}: ${sessions.length} workout${sessions.length === 1 ? "" : "s"}${since} (${zone}).\n` +
-    lines.join("\n") + top + more + unreadNote(records);
+    lines.join("\n") + top + more + notes(records, askedZone);
 }

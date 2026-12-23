@@ -46,7 +46,6 @@ export interface Session {
   startedAt: Date;
   endedAt: Date;
   pausedSeconds: number;
-  timeZone?: string;
   sets: LoggedSet[];
 }
 
@@ -58,6 +57,8 @@ export interface Records {
   createdNames: Map<string, string>;
   /** Records, and sets within them, this server could not read. */
   unread: number;
+  /** The account's time zone, from `account_settings`; undefined for none. */
+  accountZone?: string;
 }
 
 type Fields = Record<string, unknown>;
@@ -145,7 +146,6 @@ export function readRows(rows: RecordRow[]): Records {
         startedAt,
         endedAt,
         pausedSeconds: number(payload.pausedSeconds) ?? 0,
-        timeZone: validTimeZone(text(payload.timeZone)),
         sets: sets.filter((one) => one !== undefined),
       });
     } else if (row.kind === "exercise" && typeof payload.name === "string") {
@@ -156,14 +156,4 @@ export function readRows(rows: RecordRow[]): Records {
   }
   records.sessions.sort((one, other) => one.startedAt.getTime() - other.startedAt.getTime());
   return records;
-}
-
-function validTimeZone(zone: string | undefined): string | undefined {
-  if (!zone) return undefined;
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: zone });
-    return zone;
-  } catch {
-    return undefined;
-  }
 }
