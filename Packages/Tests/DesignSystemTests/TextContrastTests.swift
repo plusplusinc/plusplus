@@ -44,6 +44,7 @@ nonisolated struct TextContrastTests {
 
     @MainActor private static let pairs: [Pair] = {
         var pairs = [
+            Pair(words: "M, a day off", drawn: DayToggles.offInk, ground: .pill),
             Pair(words: "No exercises", drawn: EmptyNote.ink, ground: .background),
             Pair(words: "Add a note", drawn: NoteCard.ink, ground: .surface),
             Pair(
