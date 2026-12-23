@@ -99,30 +99,36 @@ extension AppSession {
 
     /// The plan as Routine and the rows' day lines read it now
     /// (`WeekPlan.outlook(finishes:now:calendar:)`): the schedule, drawn from the plan's stored
-    /// seed, reads the same launch after launch. Until the log is read, the rows are as with
-    /// nothing finished, and nothing is up, scheduled, or done today.
+    /// seed, reads the same launch after launch. Until the finishes are read, the rows are as
+    /// with nothing finished, and nothing is up, scheduled, or done today.
     public func weekOutlook() -> WeekPlan.Outlook {
-        guard log != nil else {
+        guard let finishes = readFinishes else {
             return WeekPlan.Outlook(rows: weekPlan.rows(
                 finishes: [],
                 now: now(),
                 calendar: .current,
             ))
         }
-        return weekPlan.outlook(finishes: logFinishes, now: now(), calendar: .current)
+        return weekPlan.outlook(finishes: finishes, now: now(), calendar: .current)
     }
 
     /// The workout next in the week's order, and whether it is up today, from the finished
-    /// workouts in the log; nil until the log is read, and with no workout in the order.
+    /// workouts; nil until the finishes are read, and with no workout in the order.
     public var upNext: UpNext? {
-        guard log != nil else { return nil }
-        return weekPlan.upNext(finishes: logFinishes, now: now(), calendar: .current)
+        guard let finishes = readFinishes else { return nil }
+        return weekPlan.upNext(finishes: finishes, now: now(), calendar: .current)
     }
 
-    /// The log's finishes, none until it is read. An edit made before then still holds or draws
+    /// The finishes, from the log, or read alone before it (`refreshFinishes()`); nil until
+    /// either is read.
+    var readFinishes: [WorkoutFinish]? {
+        log?.finishes ?? finishesBeforeLog
+    }
+
+    /// The finishes, none until they are read. An edit made before then still holds or draws
     /// from its own time, so the finishes read after it come before it, as they did.
     var logFinishes: [WorkoutFinish] {
-        log?.finishes ?? []
+        readFinishes ?? []
     }
 
     /// Puts `workout` at the end of the order, as Routine's Add workout and the workout screen's

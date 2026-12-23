@@ -152,6 +152,10 @@ public final class PhoneLink {
             return
         }
         guard let running, message.session == running.id else {
+            // Until the log is read the phone can't tell a finish from a discard, so it says
+            // nothing: the Watch sends its held actions again each few seconds, and they get the
+            // true answer once the log is in. Its hello comes back only for the running one.
+            guard finished?.id == message.session || session?.awaitsLog != true else { return }
             send(.ended(end(of: message.session)), session: message.session)
             return
         }

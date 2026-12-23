@@ -24,6 +24,7 @@ extension AppSession {
         // frame after it already holds it, and the Health prompt is there with it
         // (`healthPrompt`); History leaves it out until it comes in (`justFinished`).
         log = log.map { WorkoutLog(workoutSessions: $0.workoutSessions + [finished]) }
+        finishesBeforeLog?.append(contentsOf: WorkoutLog(workoutSessions: [finished]).finishes)
         finishes += 1
         // With no trip under way, it waits for Log at once, as the screen's own trip there takes
         // it up (`show(_:after:throughDrawer:markWait:)`). A trip to Log under way carries it;
