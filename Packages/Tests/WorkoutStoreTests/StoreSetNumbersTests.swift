@@ -49,7 +49,7 @@ struct StoreSetNumbersTests {
         let launch = try await relaunch().launch(weightUnit: .pounds)
         let reopened = try #require(launch.workoutSession?.sets.first)
         #expect(reopened.numbers == Self.eightAt30)
-        #expect(reopened.plannedNumbers == row.plannedNumbers)
+        #expect(reopened.plannedNumbers == row.plannedNumbers(round: 1))
         #expect(launch.workout?.exercises.map(\.plan) == [row.plan])
     }
 
@@ -101,7 +101,7 @@ struct StoreSetNumbersTests {
         let launch = try await relaunch().launch(weightUnit: .pounds)
         let reopened = try #require(launch.workoutSession?.sets.first)
         #expect(reopened.numbers == Self.eightAt30)
-        #expect(reopened.plannedNumbers == row.plannedNumbers)
+        #expect(reopened.plannedNumbers == row.plannedNumbers(round: 1))
         #expect(reopened.id == logged.workoutSession.sets.first?.id)
         let stored = try ModelContext(container).fetch(FetchDescriptor<StoredLoggedSet>())
         #expect(stored.count == 1)

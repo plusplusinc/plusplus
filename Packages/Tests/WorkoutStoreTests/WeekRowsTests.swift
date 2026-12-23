@@ -47,6 +47,20 @@ struct WeekRowsTests {
             .isEmpty)
     }
 
+    @Test(
+        "A finish counts on the day its local clock read, midnight included, when clocks change",
+        arguments: DayEdge.all,
+    )
+    func finishedOnTheDay(edge: DayEdge) throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: edge.zone))
+        let day = try Date(edge.day, strategy: .iso8601)
+        let finishes = try edge.finishes.map {
+            try WorkoutFinish(workoutID: $0.workout, endedAt: Date($0.at, strategy: .iso8601))
+        }
+        #expect(WeekPlan.finished(on: day, finishes: finishes, calendar: calendar) == edge.today)
+    }
+
     @Test("A row dragged to the top is next, the rows as dropped, until a workout is finished")
     func dragToTop() {
         let finishes = [Week.done(Week.pull, 23)]
@@ -136,4 +150,107 @@ struct WeekRowsTests {
         #expect(plan.shuffle == nil)
         #expect(rows(plan, finishes, on: 24) == rows(Self.plan, finishes, on: 24))
     }
+
+    @Test("An add that leaves the top one next lets a finish not read yet move the order on")
+    func finishReadAfterAdd() {
+        var plan = Week.plan
+        plan.add(UUID(), finishes: [], now: Week.nov(23, 19))
+        #expect(Week.upNext(plan, [Week.done(Week.push, 23, 18)], on: 24)?.workoutID == Week.pull)
+    }
+
+    @Test("A row held on top stays held through a second change, a finish read late or not")
+    func holdKeptThroughSecondChange() {
+        let before = [Week.done(Week.push, 22)]
+        var plan = Week.plan
+        plan.reorder([Week.legs, Week.pull, Week.push], finishes: before, now: Week.nov(23, 9))
+        plan.reorder([Week.legs, Week.push, Week.pull], finishes: before, now: Week.nov(23, 10))
+        // Done before the drag to the top, and read only after it.
+        let late = before + [Week.done(Week.legs, 23, 8)]
+        #expect(Week.upNext(plan, late, on: 23)?.workoutID == Week.legs)
+    }
+
+    @Test("One done twice today is listed once, by its last finish")
+    func doneTwiceToday() {
+        let finishes = [
+            Week.done(Week.push, 23, 8), Week.done(Week.pull, 23, 9), Week.done(Week.push, 23, 10),
+        ]
+        #expect(WeekPlan.finished(on: Week.nov(23), finishes: finishes, calendar: Week.calendar)
+            == [Week.pull, Week.push])
+    }
+}
+
+/// A day whose edges a calendar check and a comparison against the day's start and end could
+/// read differently: each finish at a local time with its offset, and those that count, in order.
+struct DayEdge: CustomTestStringConvertible {
+    let name: String
+    let zone: String
+    /// Noon on the day, local.
+    let day: String
+    let finishes: [(workout: UUID, at: String)]
+    let today: [UUID]
+
+    var testDescription: String {
+        name
+    }
+
+    private static let (push, pull, legs) = (WeekFixture.push, WeekFixture.pull, WeekFixture.legs)
+
+    static let all = [
+        Self(
+            name: "An ordinary day: it starts at midnight, and the next midnight is the next day",
+            zone: "America/New_York",
+            day: "2026-11-24T12:00:00-05:00",
+            finishes: [
+                (push, "2026-11-23T23:59:59-05:00"),
+                (pull, "2026-11-24T00:00:00-05:00"),
+                (legs, "2026-11-25T00:00:00-05:00"),
+            ],
+            today: [pull],
+        ),
+        Self(
+            name: "Clocks go forward: 23 hours, either side of the skipped hour",
+            zone: "America/New_York",
+            day: "2026-03-08T12:00:00-04:00",
+            finishes: [
+                (push, "2026-03-08T01:59:00-05:00"),
+                (pull, "2026-03-08T23:59:00-04:00"),
+                (legs, "2026-03-09T00:00:00-04:00"),
+            ],
+            today: [push, pull],
+        ),
+        Self(
+            name: "Clocks go back: 25 hours, the repeated hour twice and the last one",
+            zone: "America/New_York",
+            day: "2026-11-01T12:00:00-05:00",
+            finishes: [
+                (push, "2026-11-01T01:30:00-04:00"),
+                (pull, "2026-11-01T01:30:00-05:00"),
+                (legs, "2026-11-01T23:30:00-05:00"),
+                (push, "2026-11-02T00:00:00-05:00"),
+            ],
+            today: [push, pull, legs],
+        ),
+        Self(
+            name: "Clocks skip midnight: the day starts at 1 and ends at the next midnight",
+            zone: "America/Sao_Paulo",
+            day: "2018-11-04T12:00:00-02:00",
+            finishes: [
+                (push, "2018-11-03T23:59:00-03:00"),
+                (pull, "2018-11-04T01:00:00-02:00"),
+                (legs, "2018-11-05T00:30:00-02:00"),
+            ],
+            today: [pull],
+        ),
+        Self(
+            name: "Clocks go back at midnight: the hour before it twice",
+            zone: "America/Sao_Paulo",
+            day: "2019-02-16T12:00:00-02:00",
+            finishes: [
+                (push, "2019-02-16T23:30:00-02:00"),
+                (pull, "2019-02-16T23:30:00-03:00"),
+                (legs, "2019-02-17T00:00:00-03:00"),
+            ],
+            today: [push, pull],
+        ),
+    ]
 }

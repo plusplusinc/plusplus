@@ -34,7 +34,7 @@ extension LinkedWorkoutTests {
         // numbers, logs them; the plan stays.
         var linked = LinkedWorkout()
         linked.take(held, for: session.id)
-        let plan = try #require(linked.live?.workout.exercises.first?.plannedNumbers)
+        let plan = try #require(linked.live?.workout.exercises.first?.plannedNumbers(round: 1))
         #expect(linked.live?.currentSet == second)
         #expect(linked.live?.numbers(of: second) == own)
         linked.act(.log(second), at: Date(timeIntervalSinceReferenceDate: 820_000_100))

@@ -20,9 +20,10 @@ extension WorkoutScreen {
     /// Finishes the workout, from the key with no dialog, or from End's Finish: two "+"s pop
     /// off the key a beat apart, each with an impact, and meet as "++" over a still screen; once
     /// they have gone the app goes to Log through the drawer, the screen holding still behind it
-    /// until Log replaces it (`end(holdingStill:_:)`). Until the drawer opens, no touch reaches
-    /// the app (`windowTouchesOff(_:)`). With VoiceOver, straight to Log, with no
-    /// burst, the two impacts still playing a beat apart.
+    /// until Log replaces it (`end(holdingStill:_:)`). The way there is the session's trip to
+    /// Log, one sequence from the "++" to Log bringing the workout in (`DrawerTrip`): until the
+    /// drawer opens, no touch reaches the app (`windowTouchesOff(_:)`, `AppSession.isHeldStill`).
+    /// With VoiceOver, straight to Log, with no burst, the two impacts still playing a beat apart.
     func finish() {
         finish(at: .now)
     }
@@ -88,7 +89,7 @@ extension WorkoutScreen {
         // The workout's key slides down as it fades, and Start stays away until the list has
         // landed: taken out with no animation, the key went on the frame.
         withAnimation(.fade) {
-            phase.keyLeaves()
+            _ = phase.keyLeaves()
         }
         guard !reduceMotion else {
             withAnimation(Self.crossfadeCurve) { change() }

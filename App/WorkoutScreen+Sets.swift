@@ -143,11 +143,14 @@ extension WorkoutScreen {
                 item: Binding {
                     item.at(live?.numbers(of: opening.set))
                 } set: { changed in
-                    session.change(opening.set, to: changed.plannedNumbers)
+                    session.change(
+                        opening.set,
+                        to: changed.plannedNumbers(round: opening.set.round),
+                    )
                 },
                 title: place.text,
                 parts: live?.sheetParts(of: opening.set) ?? [],
-                plan: item.plannedNumbers.planText(locale: locale),
+                plan: item.plannedNumbers(round: opening.set.round).planText(locale: locale),
                 opensOn: opening.part,
             )
         }

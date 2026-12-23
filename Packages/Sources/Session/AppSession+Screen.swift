@@ -28,18 +28,32 @@ extension AppSession {
         }
     }
 
-    /// While a workout is in progress, and through a way's lead, as a finish's before Log
-    /// (`isLeadPending`), the drawer stays shut: neither ++ nor a swipe opens it, only the way.
+    /// While a workout is in progress, and through a trip's lead, as a finish's before Log
+    /// (`isHeldStill`), the drawer stays shut: neither ++ nor a swipe opens it, only the trip.
     public var isDrawerLocked: Bool {
-        workoutSession != nil || isLeadPending
+        isInProgress || isHeldStill
     }
 
-    /// Shows the Workouts screen and closes the drawer. A finish's way to Log that this cuts
-    /// short leaves no workout for Log to bring in: kept, a Log days later left it out of
-    /// History, then brought it in.
+    /// Through a trip's lead, as a finish's "++" and the rest after it, the screen holds still:
+    /// no touch reaches the app and the drawer is locked, until the trip opens
+    /// the drawer or whatever ends it ends the lead (`DrawerTrip`). Observed, and told of a
+    /// change only as a lead starts or ends (`trip`).
+    public var isHeldStill: Bool {
+        access(keyPath: \.isHeldStill)
+        return trip?.step == .lead
+    }
+
+    /// The workout a finish ended, which Log has yet to bring into History: the finish's trip
+    /// carries it, from Finish until Log takes it (`takeJustFinished()`) or the app shows
+    /// another place (`endTrip(showing:)`). Read once, as Log shows, so unobserved.
+    public var justFinished: WorkoutSession.ID? {
+        trip?.finished
+    }
+
+    /// Shows the Workouts screen and closes the drawer. A finish's trip to Log that this cuts
+    /// short leaves no workout for Log to bring in (`endTrip(showing:)`).
     public func showWorkouts() {
-        endThroughDrawer()
-        justFinished = nil
+        endTrip(showing: .workouts)
         screen = .workouts
         closeDrawer()
     }
@@ -58,117 +72,119 @@ extension AppSession {
     /// drawer mid-way, a tap beside it or a swipe, ends it on `place` (`closeDrawer()`). Where
     /// the drawer is kept shut it goes straight there.
     ///
-    /// With a `lead`, as after a finish's "++", the way waits that long before the drawer opens,
-    /// `place` pending from the call, so whatever ends a way ends the wait too. Through the lead
-    /// the drawer is locked (`isDrawerLocked`), so only the way opens it.
+    /// With a `lead`, as after a finish's "++", the trip waits that long before the drawer
+    /// opens, `place` pending from the call, so whatever ends a trip ends the wait too. Through
+    /// the lead the screen holds still (`isHeldStill`), so only the trip opens the drawer.
+    ///
+    /// The lead, the opening, the mark, and the close are one task on `beatClock`, the trip's
+    /// step moving on with it (`DrawerTrip`). A trip to Log carries a finish's workout awaiting
+    /// Log; one anywhere else leaves none.
     public func show(
         _ place: Showing,
         after lead: Duration = .zero,
         throughDrawer opening: DrawerOpening,
         markWait: Duration,
     ) {
-        guard throughDrawerPlace == nil else { return }
-        // Here, since the way's own opening keeps its mark (`startShowingDrawer()`): a mark a way
-        // before left goes, so the drawer opens marking what shows.
+        if let trip, trip.isUnderWay { return }
+        // Here, since the trip's own opening keeps its mark (`startShowingDrawer()`): a mark a
+        // trip before left goes, so the drawer opens marking what shows.
         if !isDrawerOpen {
             drawerMark = nil
         }
-        throughDrawerPlace = place
-        guard lead > .zero else {
-            openWay(to: place, opening: opening, markWait: markWait)
-            return
+        let hasLead = lead > .zero
+        trip = DrawerTrip(
+            place: place,
+            finished: place == .log ? trip?.finished : nil,
+            step: hasLead ? .lead : .drawer,
+        )
+        let timing = TripTiming(opening: opening, markWait: markWait)
+        var opened: TripBeats?
+        if !hasLead {
+            // At once, in the caller's turn, as a drawer row's tap moves the mark.
+            opened = openTripDrawer(timing)
+            guard opened != nil else { return }
         }
-        isLeadPending = true
-        throughDrawer = wait(lead, on: beatClock) { [weak self] in
-            self?.openWay(to: place, opening: opening, markWait: markWait)
-        }
+        trip?.beats = play(to: place, on: beatClock, after: lead, opened: opened, timing: timing)
     }
 
-    /// Runs `then` once `lead` has passed on `clock`, unless cancelled first.
-    private func wait(
-        _ lead: Duration,
+    /// The trip's beats, each a sleep to a deadline on `clock`: the lead and the drawer's
+    /// opening, if it has yet to open (`opened` nil); then, from the opening, the mark moves to
+    /// `place`, and the drawer closes over it.
+    private func play(
+        to place: Showing,
         on clock: some Clock<Duration>,
-        then: @escaping @MainActor () -> Void,
+        after lead: Duration,
+        opened: TripBeats?,
+        timing: TripTiming,
     ) -> Task<Void, Never> {
-        let wake = clock.now.advanced(by: lead)
-        return Task {
-            do {
-                try await clock.sleep(until: wake, tolerance: .zero)
-                try Task.checkCancellation()
-                then()
-            } catch {
-                // Cancelled: what ended the way has put the app where it goes.
-            }
-        }
-    }
-
-    /// The way's start, once any lead is over: the drawer opens if it is shut, and its beats
-    /// begin.
-    private func openWay(to place: Showing, opening: DrawerOpening, markWait: Duration) {
-        isLeadPending = false
-        var markAt = Duration.zero
-        var closeAt = markWait
-        // From an open drawer the mark moves on the beats' first turn, as from a closed one,
-        // so both starts take one path.
-        if !isDrawerOpen {
-            openDrawer()
-            guard isDrawerOpen else {
-                closeDrawer()
-                return
-            }
-            markAt = opening.arrival + opening.holdBefore
-            closeAt = markAt + markWait + opening.holdAfter
-        }
-        throughDrawer = beats(on: beatClock, markingAt: markAt, closingAt: closeAt, place: place)
-    }
-
-    /// The way's two beats, each a sleep to a deadline from now on `clock`: the mark moves to
-    /// `place`, then the drawer closes.
-    private func beats(
-        on clock: some Clock<Duration>,
-        markingAt markAt: Duration,
-        closingAt closeAt: Duration,
-        place: Showing,
-    ) -> Task<Void, Never> {
-        let start = clock.now
+        let now = clock.now
         return Task { [weak self] in
             do {
-                try await clock.sleep(until: start.advanced(by: markAt), tolerance: .zero)
+                var start = now
+                var beats = opened
+                if beats == nil {
+                    try await clock.sleep(until: now.advanced(by: lead), tolerance: .zero)
+                    try Task.checkCancellation()
+                    start = clock.now
+                    beats = self?.openTripDrawer(timing)
+                }
+                // Kept shut, the trip has landed.
+                guard let beats else { return }
+                try await clock.sleep(until: start.advanced(by: beats.markAt), tolerance: .zero)
                 try Task.checkCancellation()
                 self?.drawerMark = place
-                try await clock.sleep(until: start.advanced(by: closeAt), tolerance: .zero)
+                try await clock.sleep(until: start.advanced(by: beats.closeAt), tolerance: .zero)
                 try Task.checkCancellation()
                 self?.closeDrawer()
             } catch {
-                // Cancelled: what ended the way has put the app where it goes.
+                // Cancelled: what ended the trip has put the app where it goes.
             }
         }
     }
 
-    /// Ends a way through the drawer that hasn't finished, its lead included, as the app leaves
+    /// The trip's drawer, once any lead is over: the step moves on, and the drawer opens if it
+    /// is shut, so the mark waits for its slide and holds. Nil where the drawer is kept shut, as
+    /// under a row's sheet: the trip has landed, closed.
+    private func openTripDrawer(_ timing: TripTiming) -> TripBeats? {
+        trip?.step = .drawer
+        // From an open drawer the mark moves on the beats' first turn, as from a closed one,
+        // so both starts take one path.
+        guard !isDrawerOpen else { return TripBeats(markAt: .zero, closeAt: timing.markWait) }
+        openDrawer()
+        guard isDrawerOpen else {
+            closeDrawer()
+            return nil
+        }
+        let opening = timing.opening
+        let markAt = opening.arrival + opening.holdBefore
+        return TripBeats(markAt: markAt, closeAt: markAt + timing.markWait + opening.holdAfter)
+    }
+
+    /// Ends a trip through the drawer that hasn't finished, its lead included, as the app leaves
     /// the foreground: it lands where it was going with the drawer closed. Does nothing when none
     /// is under way.
     public func finishThroughDrawer() {
-        guard throughDrawerPlace != nil else { return }
+        guard let trip, trip.isUnderWay else { return }
         closeDrawer()
     }
 
-    /// A drawer starting to show marks what shows now, not where a finished way went.
+    /// A drawer starting to show marks what shows now, not where a finished trip went.
     func startShowingDrawer() {
-        if !isDrawerOpen, throughDrawerPlace == nil {
+        if !isDrawerOpen, trip?.isUnderWay != true {
             drawerMark = nil
         }
     }
 
-    /// Stops a way through the drawer, leaving the place and the drawer to the caller, and the
-    /// mark where it got to until the drawer next starts to show.
-    func endThroughDrawer() {
-        throughDrawer?.cancel()
-        throughDrawer = nil
-        throughDrawerPlace = nil
-        // Observed: written only when it changes, so the many ends with no lead redraw nothing.
-        if isLeadPending {
-            isLeadPending = false
+    /// Stops the trip under way, leaving the drawer to the caller, and the mark where it got to
+    /// until the drawer next starts to show, as the app goes to show `place`. A finish's workout
+    /// waits for Log only where that is Log: left for a Log shown days later, it was left out of
+    /// History, then brought in.
+    func endTrip(showing place: Showing) {
+        trip?.beats?.cancel()
+        if place == .log, let finished = trip?.finished {
+            trip = DrawerTrip(place: .log, finished: finished, step: .awaitingLog)
+        } else {
+            trip = nil
         }
     }
 
@@ -188,7 +204,9 @@ extension AppSession {
     /// `startNewInWeek`. Add exercise goes with the workout, and so does New's ask to open it: a
     /// sheet set as a back swipe ends, with nothing left to show it, would otherwise come up over
     /// the next workout shown. Refused while a workout is in progress, which nothing leaves until
-    /// it ends. A workout left empty on Week leaves its order (`leaveWeekIfEmpty()`).
+    /// it ends. Through a trip, the pop goes ahead, and the trip still lands on its place; through
+    /// its lead no touch reaches the app to ask (`isHeldStill`). A workout left empty on Week
+    /// leaves its order (`leaveWeekIfEmpty()`).
     public func popWorkout() {
         guard workoutSession == nil else { return }
         switch screen {
@@ -202,6 +220,13 @@ extension AppSession {
         addExercise = nil
     }
 
+    /// The list a screen a workout is pushed onto draws, Workouts or Routine: `held`, the list
+    /// as the push left it, while something is pushed, so an edit to the workout redraws nothing
+    /// hidden; the list as it is now once nothing is, whatever popped it.
+    public func listed(heldWhilePushed held: [Workout]?) -> [Workout] {
+        if screen.isPushed, let held { held } else { listed }
+    }
+
     /// The place showing: the Workouts screen, Log, or a workout, which the drawer marks as
     /// Workouts while its row still goes to the list.
     public var showing: Showing {
@@ -213,7 +238,8 @@ extension AppSession {
         }
     }
 
-    /// The beats of a drawer opened for a way through it (`show(_:after:throughDrawer:markWait:)`):
+    /// The beats of a drawer opened for a trip through it
+    /// (`show(_:after:throughDrawer:markWait:)`):
     /// when its slide has visibly arrived, and how long it is held open before the mark moves
     /// and after it lands.
     public struct DrawerOpening: Sendable {
@@ -240,4 +266,16 @@ extension AppSession {
     public var canDeleteOpen: Bool {
         !current.isEmpty && workoutSession == nil
     }
+}
+
+/// A trip's beats as `show(_:after:throughDrawer:markWait:)` was asked for them.
+private struct TripTiming {
+    let opening: AppSession.DrawerOpening
+    let markWait: Duration
+}
+
+/// When a trip's mark moves and its drawer closes, from the drawer's opening.
+private struct TripBeats {
+    let markAt: Duration
+    let closeAt: Duration
 }

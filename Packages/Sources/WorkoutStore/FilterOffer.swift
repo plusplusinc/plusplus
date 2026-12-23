@@ -143,10 +143,11 @@ public struct FilterOffer: Hashable, Sendable {
         return left.allSatisfy(\.isWhitespace) ? "" : left
     }
 
-    /// Letters and digits alone, as search compares names (`[Exercise].lettersAndDigits`), with
-    /// case and diacritics folded away, as search's comparison ignores them.
+    /// Letters and digits alone, as search compares names (`lettersAndDigits`), with case and
+    /// diacritics folded away, as search's comparison ignores them. A string, not
+    /// `isName(_:among:)`'s comparison, since the offer looks names up by it.
     static func folded(_ text: some StringProtocol) -> String {
-        [Exercise].lettersAndDigits(String(text))
+        lettersAndDigits(String(text))
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 

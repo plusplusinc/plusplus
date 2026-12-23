@@ -57,8 +57,16 @@ extension Rail {
     }
 
     /// Drops what the rail keeps for rows no longer in it, so a deleted row swiped open cuts
-    /// nothing out of the line.
+    /// nothing out of the line, and a row held or settling that is gone holds no drag, so the
+    /// list stops scrolling for it and another row lifts.
     func forget(rowsNotIn ids: Set<RowID>) {
+        if let held = drag, !ids.contains(held.lifted) {
+            if !held.isReleased {
+                edges?.letGo()
+                dwell = nil
+            }
+            drag = nil
+        }
         swiped.formIntersection(ids)
         flashes = flashes.filter { ids.contains($0.key) }
         heights.frames = heights.frames.filter { ids.contains($0.key) }
@@ -112,12 +120,14 @@ extension Rail {
             id.flatMap { nodes[AnyHashable(RestStopKey(row: AnyHashable($0)))] }.map { proxy[$0].y }
         }
         let top = min(first.y, restY(ids.first) ?? first.y)
+        // The ids wrapped by a closure: `AnyHashable.init` as a value captures the generic id's
+        // metatype, which isn't Sendable.
         return RailDrawing(
             nodeX: first.x,
             nodes: points.map(\.y),
             joined: flags,
             spine: top ... max(top, last.y, restY(ids.last) ?? last.y),
-            shape: AnyHashable(ids.map(AnyHashable.init) + flags.map(AnyHashable.init)),
+            shape: AnyHashable(ids.map { AnyHashable($0) } + flags.map(AnyHashable.init)),
         )
     }
 

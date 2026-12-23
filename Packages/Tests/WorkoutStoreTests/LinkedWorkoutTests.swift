@@ -90,6 +90,17 @@ struct LinkedWorkoutTests {
         #expect(linked.live?.workoutSession.sets.count == 1)
     }
 
+    /// The phone drops a tap numbered at or below the last it applied, as one heard twice.
+    @Test("A Watch that lost its copy numbers its next tap after the last the phone applied")
+    func tapsNumberOnAfterLoss() throws {
+        let (live, now) = Self.onFirstSet
+        var linked = LinkedWorkout()
+        linked.take(Self.state(live, rev: 1, watchSeq: 5), for: live.workoutSession.id)
+        let set = try #require(live.currentSet)
+        linked.act(.log(set), at: now)
+        #expect(linked.pending.map(\.seq) == [6])
+    }
+
     @Test("A state older than the one held changes nothing")
     func olderStateIgnored() throws {
         let (live, now) = Self.onFirstSet

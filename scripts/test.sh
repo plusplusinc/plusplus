@@ -3,6 +3,7 @@
 #
 #   scripts/test.sh          # fast: the package on macOS, no simulator, beside the scripts' own
 #                            # tests. Seconds.
+#   scripts/test.sh scripts  # the scripts' own tests alone, as "PR check" runs them
 #   scripts/test.sh sim      # the app scheme on the simulator: package, snapshot, and UI tests;
 #                            # in a worktree, on its own simulator after scripts/sim.sh reset
 #   scripts/test.sh sim WorkoutStoreTests/WorkoutStoreContainerTests   # -only-testing filter
@@ -27,11 +28,11 @@ failed() {
     exit "$1"
 }
 
-# The scripts' own tests, every scripts/*-test.py and the doctests of xcresult.py and
-# conversations.py, into the folder given. Nothing else runs them, CI included, and they need no
-# simulator or network. One after another they took over a minute, most of it the git and shell
-# scripts each test starts, so each file's tests are dealt into groups of about six that run
-# side by side, a process a core. A group's output is its log, <name>.log, or <name>.failed when
+# The scripts' own tests, every scripts/*-test.py and the doctests of xcresult.py,
+# conversations.py, and ci-times.py, into the folder given. They need no simulator or network, and
+# "PR check" runs them on every PR. One after another they took over a minute, most of it the git
+# and shell scripts each test starts, so each file's tests are dealt into groups of about six that
+# run side by side, a process a core. A group's output is its log, <name>.log, or <name>.failed when
 # it fails; a listing that fails leaves listing.failed. Fails only when xargs cannot run.
 script_tests() {
     local folder=$1
@@ -57,16 +58,38 @@ for path, names in sorted(files, key=lambda f: -len(f[1])):
 for path in sys.argv[split + 1:]:
     print(shlex.quote(path.rsplit("/", 1)[-1]), "-m doctest -v", shlex.quote(path))
 ' "$ROOT"/scripts/*-test.py -- "$ROOT/scripts/xcresult.py" "$ROOT/scripts/conversations.py" \
+        "$ROOT/scripts/ci-times.py" \
         > "$folder/groups" 2> "$folder/listing.stderr" || {
         mv "$folder/listing.stderr" "$folder/listing.failed"
         return 0
     }
-    LOGS="$folder" xargs -P "$(sysctl -n hw.ncpu)" -L 1 sh -c \
+    LOGS="$folder" xargs -P "$(getconf _NPROCESSORS_ONLN)" -L 1 sh -c \
         'out="$LOGS/$1"; shift; python3 -I "$@" > "$out.log" 2>&1 || mv "$out.log" "$out.failed"' sh \
         < "$folder/groups"
 }
 
+# Prints the count and time of the tests script_tests left in the folder given, and each failed
+# group's log. Fails when a group did.
+report_script_tests() {
+    local folder=$1 failure
+    xcresult scripts "$folder"
+    compgen -G "$folder/*.failed" > /dev/null || return 0
+    for failure in "$folder"/*.failed; do
+        echo "== ${failure##*/}"
+        cat "$failure"
+    done
+    echo "script tests failed: the logs above, and every group's in $folder" >&2
+    return 1
+}
+
 case "$MODE" in
+    scripts)
+        scripts="$RESULTS/scripts"
+        rm -rf "$scripts"
+        mkdir -p "$scripts"
+        script_tests "$scripts" || { echo "xargs could not run the script tests" >&2; failed 1; }
+        report_script_tests "$scripts" || failed 1
+        ;;
     fast)
         if [ "${#ONLY[@]}" -gt 0 ]; then
             echo "fast runs the whole package; a test filter is for sim: scripts/test.sh sim ${ONLY[*]}" >&2
@@ -83,15 +106,7 @@ case "$MODE" in
             status=$?
         xcresult package "$log"
         wait "$scripts_pid" || { echo "xargs could not run the script tests" >&2; status=1; }
-        xcresult scripts "$scripts"
-        if compgen -G "$scripts/*.failed" > /dev/null; then
-            for failure in "$scripts"/*.failed; do
-                echo "== ${failure##*/}"
-                cat "$failure"
-            done
-            echo "script tests failed: the logs above, and every group's in $scripts" >&2
-            [ "$status" -ne 0 ] || status=1
-        fi
+        report_script_tests "$scripts" || [ "$status" -ne 0 ] || status=1
         [ "$status" -eq 0 ] || failed "$status"
         ;;
     sim)
@@ -124,13 +139,16 @@ case "$MODE" in
         done
         status=0
         run_xcodebuild test test ${only[@]+"${only[@]}"} || status=$?
-        # The summary also fails a run that executed no tests; xcodebuild's own failure wins.
-        if ! xcresult tests "$RESULTS/test.xcresult" && [ "$status" -eq 0 ]; then status=1; fi
+        # The summary also fails a run that executed no tests, or none a filter names;
+        # xcodebuild's own failure wins.
+        if ! xcresult tests "$RESULTS/test.xcresult" ${ONLY[@]+"${ONLY[@]}"} && [ "$status" -eq 0 ]; then
+            status=1
+        fi
         xcresult times "$RESULTS/test.xcresult"
         [ "$status" -eq 0 ] || failed "$status" "$(xcresult failed "$RESULTS/test.xcresult")"
         ;;
     *)
-        echo "usage: scripts/test.sh [fast|sim] [only-testing-identifier...]" >&2
+        echo "usage: scripts/test.sh [fast|scripts|sim] [only-testing-identifier...]" >&2
         exit 64
         ;;
 esac

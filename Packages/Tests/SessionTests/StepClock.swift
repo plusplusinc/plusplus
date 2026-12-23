@@ -131,4 +131,9 @@ final class StepClock: Clock {
     var hasSleeper: Bool {
         state.withLock { !$0.sleepers.isEmpty }
     }
+
+    /// How many are asleep on the clock.
+    var sleepers: Int {
+        state.withLock(\.sleepers.count)
+    }
 }
