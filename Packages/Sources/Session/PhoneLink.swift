@@ -88,7 +88,9 @@ public final class PhoneLink {
             // The hello was for this workout: left running, its next round would find none
             // and send an end for another session, perhaps ahead of this one's.
             hello?.cancel()
-            sendEnd(end(of: running.id), for: running.id)
+            if isConnected {
+                sendEnd(end(of: running.id), for: running.id)
+            }
         }
         running = current
         guard let current else { return }
@@ -160,7 +162,7 @@ public final class PhoneLink {
             return
         }
         guard let running, message.session == running.id else {
-            send(.ended(end(of: message.session)), session: message.session)
+            sendEnd(end(of: message.session), for: message.session, tries: 1)
             return
         }
         switch message.body {
@@ -254,14 +256,16 @@ public final class PhoneLink {
     private static let appliedSessionKey = "watchLink.appliedSession"
     private static let appliedKey = "watchLink.applied"
 
-    /// The workout ended: three tries a second apart, as the Watch may be a moment away. Sent
-    /// once the end's write has landed, as the Watch drops what it holds on hearing it: a phone
-    /// app killed before then has the Watch send its Finish again.
-    private func sendEnd(_ end: LinkEnd, for id: UUID) {
-        guard isConnected else { return }
+    /// Workout session `id` ended, or is not the one running: `tries` sends a second apart, as
+    /// the Watch may be a moment away. Sent once the workout session writes have landed, as the
+    /// Watch drops what it holds on hearing it: a phone app killed before then has the Watch
+    /// send its Finish again. Sent too when a write failed, which a resend can't mend, or the
+    /// Watch would stay in a workout the phone has ended.
+    private func sendEnd(_ end: LinkEnd, for id: UUID, tries: Int = 3) {
+        let session = session
         Task { [weak self] in
-            await self?.session?.workoutSessionWritesLanded()
-            for _ in 0 ..< 3 {
+            await session?.workoutSessionWritesLanded()
+            for _ in 0 ..< tries {
                 self?.send(.ended(end), session: id)
                 try? await Task.sleep(for: .seconds(1))
             }
