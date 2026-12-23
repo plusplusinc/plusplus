@@ -37,12 +37,20 @@ struct StoredNamesTests {
         23: StoreSchemaV23.self,
         24: StoreSchemaV24.self,
         25: StoreSchemaV25.self,
+        26: StoreSchemaV26.self,
     ]
 
     /// Every stored entity's properties and the version each first shipped in, written down from
     /// the code at a8510b7 for versions 1 to 14, and from the rename's for 15 on. A version
     /// stores the properties that shipped in it or before, less those `lastShipped` has gone.
     private static let firstShipped: [String: [String: Int]] = [
+        "StoredBackupReceipt": [
+            "isRestored": 26,
+            "key": 26,
+            "kind": 26,
+            "owner": 26,
+            "payloadHash": 26,
+        ],
         "StoredCustomization": [
             "changed": 10,
             "editedAt": 10,

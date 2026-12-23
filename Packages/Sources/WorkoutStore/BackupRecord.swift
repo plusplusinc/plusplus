@@ -36,7 +36,7 @@ public struct BackupRecord: Equatable, Sendable {
     }
 
     /// The SHA-256 of the payload, hex; empty for a delete. What a receipt keeps.
-    var hash: String {
+    var payloadHash: String {
         guard let payload else { return "" }
         return SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined()
     }

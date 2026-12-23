@@ -69,6 +69,107 @@ extension Store {
         return records
     }
 
+    /// What the account `owner` is owed: each record whose document hashes otherwise than the
+    /// owner's receipt for it, then a delete for each of the owner's receipts whose row is gone.
+    /// A receipt of a kind this build doesn't know, from a newer one, is never read as a delete.
+    /// Throws, owing nothing, when any read does.
+    public func backupOwed(to owner: String) throws -> [BackupRecord] {
+        let records = try backupRecords()
+        let receipts = try receipts(of: owner)
+        var hashes: [ReceiptKey: String] = [:]
+        for receipt in receipts {
+            hashes[ReceiptKey(receipt)] = receipt.payloadHash
+        }
+        let uploads = records.filter { hashes[ReceiptKey($0)] != $0.payloadHash }
+        let held = Set(records.map(ReceiptKey.init))
+        let deletes = Set(hashes.keys).subtracting(held)
+            .compactMap { key in
+                BackupRecord.Kind(rawValue: key.kind).map {
+                    BackupRecord(
+                        kind: $0,
+                        key: key.key,
+                        format: BackupDocument.format,
+                        payload: nil,
+                    )
+                }
+            }
+            .sorted { ($0.kind.rawValue, $0.key) < ($1.kind.rawValue, $1.key) }
+        return uploads + deletes
+    }
+
+    /// Keeps what the server acknowledged of `records` for `owner`, in one save: each upload's
+    /// receipt takes the hash of the payload sent, so an edit made while it was out stays owed,
+    /// and each delete's receipt goes. A receipt made by a restore stays marked so.
+    public func markBackedUp(_ records: [BackupRecord], by owner: String) throws {
+        let receipts = try receipts(of: owner)
+        var byKey: [ReceiptKey: [StoredBackupReceipt]] = [:]
+        for receipt in receipts {
+            byKey[ReceiptKey(receipt), default: []].append(receipt)
+        }
+        try saveOrRollback {
+            for record in records {
+                let held = byKey[ReceiptKey(record)] ?? []
+                if record.isDelete {
+                    for receipt in held {
+                        modelContext.delete(receipt)
+                    }
+                    continue
+                }
+                let target = held.first ?? {
+                    let new = StoredBackupReceipt(
+                        owner: owner,
+                        kind: record.kind.rawValue,
+                        key: record.key,
+                    )
+                    modelContext.insert(new)
+                    return new
+                }()
+                target.update(\.payloadHash, to: record.payloadHash)
+                for extra in held.dropFirst() {
+                    modelContext.delete(extra)
+                }
+                byKey[ReceiptKey(record)] = [target]
+            }
+        }
+    }
+
+    /// Every account this phone holds a receipt for: none on a phone never backed up.
+    public func backupOwners() throws -> Set<String> {
+        try Set(modelContext.fetch(FetchDescriptor<StoredBackupReceipt>()).map(\.owner))
+    }
+
+    /// Removes the receipts of `owner`, as once its account is deleted; the rows stay.
+    public func forgetBackup(of owner: String) throws {
+        let receipts = try receipts(of: owner)
+        try saveOrRollback {
+            for receipt in receipts {
+                modelContext.delete(receipt)
+            }
+        }
+    }
+
+    private func receipts(of owner: String) throws -> [StoredBackupReceipt] {
+        try modelContext.fetch(FetchDescriptor<StoredBackupReceipt>(
+            predicate: #Predicate { $0.owner == owner },
+        ))
+    }
+
+    /// A receipt's or record's kind and key.
+    private struct ReceiptKey: Hashable {
+        var kind: String
+        var key: String
+
+        init(_ receipt: StoredBackupReceipt) {
+            kind = receipt.kind
+            key = receipt.key
+        }
+
+        init(_ record: BackupRecord) {
+            kind = record.kind.rawValue
+            key = record.key
+        }
+    }
+
     /// The first of `rows` under each key, in key order, so the records come out the same way
     /// every time.
     private static func firstByKey<Row>(_ rows: [Row], key: (Row) -> String) -> [Row] {
