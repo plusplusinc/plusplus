@@ -30,6 +30,8 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
     private struct State {
         var isOpen = false
         var isActivated = false
+        /// Whether activation has answered, as active or not.
+        var hasAnswered = false
         var waiting: [Data] = []
         var drainedWaiters: [CheckedContinuation<Void, Never>] = []
         /// Follows `hasContentPending`, as Apple's sample does, to end a background wake.
@@ -79,8 +81,8 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
         session.transferUserInfo([Self.key: data])
     }
 
-    /// Returns once the session is active with nothing left to deliver, or at once if it was
-    /// never opened, as nothing would deliver it.
+    /// Returns once the session is active with nothing left to deliver, or once activation
+    /// failed, or at once if it was never opened: nothing more would come.
     func drained() async {
         await withCheckedContinuation { continuation in
             let done = state.withLock { state in
@@ -95,7 +97,7 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
     }
 
     private func isDrained(_ state: State) -> Bool {
-        state.isActivated && !WCSession.default.hasContentPending
+        state.hasAnswered && (!state.isActivated || !WCSession.default.hasContentPending)
     }
 
     /// Lets every `drained()` go on once nothing is pending.
@@ -120,6 +122,7 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
         }
         let waiting = state.withLock { state in
             state.isActivated = activationState == .activated
+            state.hasAnswered = true
             guard state.isActivated else { return [Data]() }
             defer { state.waiting = [] }
             return state.waiting

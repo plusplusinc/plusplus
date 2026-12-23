@@ -10,11 +10,11 @@ public struct WatchQueue: Sendable {
     /// What the other device queued, from `open()` on.
     public var received: AsyncStream<Data>
     /// Takes what the other device queued from now on: called once the side that applies it
-    /// listens, so nothing is taken by an app that can't apply it yet.
+    /// can, so nothing is taken by an app that can't apply it yet; again, it does nothing.
     public var open: @Sendable () -> Void
     /// Queues `data` for the other device; nothing without its app.
     public var send: @Sendable (Data) -> Void
-    /// Watch: returns once what the phone queued before the app opened its end is taken, so a
+    /// Watch: returns once what the phone queued is taken, or the queue can't open, so a
     /// background wake for it ends.
     public var drained: @Sendable () async -> Void
 
