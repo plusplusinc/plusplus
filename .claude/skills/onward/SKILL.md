@@ -171,8 +171,8 @@ merges `origin/main` in.
 
 ## Pushes and CI
 
-After every push, watch "PR check" to the end yourself (`/pr`): `gh pr checks <n> --watch
---interval 60` in the background, stopping an earlier watch first (`TaskStop`). A failed run goes to a builder before anything reaches the maintainer, unless
+After every push, a builder's too, watch "PR check" to the end yourself with the command the
+push prints, stopping an earlier watch first (`TaskStop`). A failed run goes to a builder before anything reaches the maintainer, unless
 the check says the month's Xcode Cloud hours are likely spent, which is theirs. The go-ahead
 you ask for names the commit CI is green at.
 
