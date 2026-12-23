@@ -174,10 +174,26 @@ extension WorkoutScreen {
         return restRow(of: rest, in: shown.workoutSession)
     }
 
+    /// Whether an exercise is in the finger (`RowHold`).
+    var isRowHeld: Bool {
+        rowHold.isHeld
+    }
+
+    /// An exercise held or let go: let go, the screen settles on what the Watch moved on to
+    /// meanwhile.
+    func noteHold(_ isHeld: Bool) {
+        let wasCut = rowHold.isCut && !isHeld
+        rowHold = RowHold(isHeld: isHeld, isCut: rowHold.isCut && isHeld)
+        if wasCut {
+            settleAtOnce()
+        }
+    }
+
     /// The rest is over: the move to the next exercise plays as one with no rest from its log,
-    /// its pulse setting off from the dot.
+    /// its pulse setting off from the dot. Not while an exercise is in the finger: the rest's
+    /// watch ends it once it is let go, however the hold ends.
     func endRest() {
-        guard let rest = phase.resting, let workoutSession = session.workoutSession,
+        guard !isRowHeld, let rest = phase.resting, let workoutSession = session.workoutSession,
               let next = live?.currentSet,
               resting.map({ workoutSession.clock(at: .now) >= $0.leaveClock }) ?? true
         else { return }
@@ -299,13 +315,15 @@ extension WorkoutScreen {
         )
     }
 
-    /// What the rest's watch waits on: +15 s, a skip, a pause, or a resume starts it again.
+    /// What the rest's watch waits on: +15 s, a skip, a pause, or a resume starts it again, as
+    /// does an exercise let go from the finger, which a rest's end waited for.
     var restWatch: RestWatch? {
         guard let resting, let workoutSession = session.workoutSession else { return nil }
         return RestWatch(
             endClock: resting.endClock,
             leaveClock: resting.leaveClock,
             isPaused: workoutSession.isPaused,
+            isRowHeld: isRowHeld,
         )
     }
 
@@ -333,4 +351,15 @@ struct RestWatch: Equatable {
     let endClock: Double
     let leaveClock: Double
     let isPaused: Bool
+    let isRowHeld: Bool
+}
+
+/// An exercise in the finger, lifted or held by its node (`RailHolding`): a rest's end waits
+/// until it is let go, as does the Watch's moving the screen on (`isCut`), so the list never
+/// moves on from a rest under the finger (decided 2026-12-23). A timed set running out still
+/// logs.
+struct RowHold: Equatable {
+    var isHeld = false
+    /// The Watch moved the workout on while it was held: the screen settles at the release.
+    var isCut = false
 }

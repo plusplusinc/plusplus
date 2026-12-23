@@ -36,7 +36,12 @@ extension WorkoutScreen {
         default:
             session.send(.did(action), at: date)
             if phase.isCut(by: action, in: live) {
-                settleAtOnce()
+                // Not under a held exercise: it settles as it is let go (`noteHold(_:)`).
+                if isRowHeld {
+                    rowHold.isCut = true
+                } else {
+                    settleAtOnce()
+                }
             }
         }
     }
