@@ -35,6 +35,9 @@ public final class PhoneLink {
     /// The highest Watch action applied by this launch to each workout session, stored or not,
     /// so one the Watch sends again while its write lands is not applied twice.
     private var heard: [UUID: Int] = [:]
+    /// The last join of late Watch actions to a finished workout (`join(_:to:)`): the next
+    /// waits for it, so it joins to what that one stored, not to what it overwrote.
+    private var joining: Task<Void, Never>?
     /// How many applied actions wait on their write: no state goes out meanwhile, as its
     /// workout session would hold an action it doesn't yet confirm.
     private var storing = 0
@@ -290,16 +293,21 @@ extension PhoneLink {
     /// write has landed, naming the highest applied, so the Watch drops them; a discarded one
     /// keeps none. One end, as held actions are sent again.
     private func join(_ actions: [LinkAction], to id: UUID) {
-        let ended = endedSession(id)
         let highest = max(applied(in: id), heard[id] ?? 0)
         let late = actions.sorted { $0.seq < $1.seq }.filter { $0.seq > highest }
-        guard let ended, let last = late.last?.seq else {
+        guard endedSession(id) != nil, let last = late.last?.seq else {
             sendEnd(for: id, tries: 1)
             return
         }
         heard[id] = last
-        let (session, defaults) = (session, defaults)
-        Task { [weak self] in
+        let (session, defaults, before) = (session, defaults, joining)
+        joining = Task { [weak self] in
+            await before?.value
+            guard let ended = self?.endedSession(id) else {
+                // Deleted meanwhile: nothing joins it.
+                self?.sendEnd(for: id, tries: 1)
+                return
+            }
             guard let joined = await session?.join(late, to: ended) else {
                 // Not stored: the Watch sends them again, and their next arrival tries again.
                 self?.heard[id] = highest
@@ -324,10 +332,14 @@ extension PhoneLink {
         }
     }
 
-    /// Workout session `id` as it ended: the one just finished, or in the log; nil for one
-    /// discarded.
+    /// Workout session `id` as it ended: in the log, which takes a finish at once; the one just
+    /// finished before the log is read. Nil for one discarded, or deleted from Log, which no
+    /// late action brings back.
     private func endedSession(_ id: UUID) -> WorkoutSession? {
-        finished?.id == id ? finished : session?.log?.workoutSessions.last { $0.id == id }
+        if let log = session?.log {
+            return log.workoutSession(id: id)
+        }
+        return finished?.id == id ? finished : nil
     }
 
     /// Workout session `id` ended, or is not the one running: `tries` sends a second apart, as

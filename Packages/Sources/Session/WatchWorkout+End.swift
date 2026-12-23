@@ -24,7 +24,11 @@ extension WatchWorkout {
         if var kept = linked {
             kept.end(end)
             if !kept.pending.isEmpty {
-                keep(kept, showing: showsEnd && awaitedStart == nil ? end : nil)
+                // Each copy of the same end, and the phone's answer to each resend, changes
+                // nothing more: the resend timer sends again, not each answer.
+                if kept != linked {
+                    keep(kept, showing: showsEnd && awaitedStart == nil ? end : nil)
+                }
                 return
             }
         }

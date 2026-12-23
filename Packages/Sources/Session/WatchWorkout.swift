@@ -84,7 +84,8 @@ public final class WatchWorkout {
         self.now = now
         self.timer = timer
         linked = saved.flatMap { try? JSONDecoder().decode(LinkedWorkout.self, from: $0) }
-        if linked?.live == nil {
+        // One over on the phone stays while it holds actions the phone has yet to join.
+        if linked?.live == nil, linked?.ended == nil || linked?.pending.isEmpty == true {
             linked = nil
         }
     }
