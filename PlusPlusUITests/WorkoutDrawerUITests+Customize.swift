@@ -76,6 +76,47 @@ extension WorkoutDrawerUITests {
         }
     }
 
+    /// A name typed in Customize, with the keyboard still up, is kept when the app is left and
+    /// ended: Home ends no edit, so only the save as the app leaves keeps it. Clear then puts the
+    /// shipped name back for the steps after. That an emptied or taken name is never saved is
+    /// `endNameEdit`'s rule (`CreatedExerciseTests`); only the running app leaves the front.
+    func customizedNameSurvivesLeaving(in app: XCUIApplication) {
+        let name = app.textFields["customize.name"]
+        let renamed = "Barbell bench press at home"
+        let openCustomize = {
+            app.exerciseRows.element(boundBy: 0).tap()
+            XCTAssertTrue(app.buttons["Sets"].appears(), "Tapping a row opened no sheet")
+            app.buttons["exerciseSheet.more"].tap()
+            app.buttons["Customize…"].tap()
+            XCTAssertTrue(name.appears(), "Customize… opened no form")
+        }
+        XCTContext.runActivity(named: "A name typed in Customize survives leaving") { _ in
+            openCustomize()
+            // The name trails its row, so a tap at the field's end puts the caret after it.
+            name.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+            XCTAssertTrue(app.keyboards.element.appears(), "Tapping the name started no edit")
+            name.typeText(" at home")
+            XCTAssertEqual(name.value(becoming: renamed), renamed)
+            // Home with the keyboard still up, then ended.
+            app.relaunch()
+            openCustomize()
+            XCTAssertEqual(name.value(becoming: renamed), renamed, "The typed name was lost")
+        }
+        XCTContext.runActivity(named: "Clear puts the shipped name back") { _ in
+            let form = app.collectionViews.containing(.textField, identifier: "customize.name")
+            form.firstMatch.swipeUp()
+            app.buttons["Clear customizations"].tap()
+            app.answerAlert(
+                "Clear your customizations to Barbell bench press?",
+                with: "Clear customizations",
+            )
+            XCTAssertEqual(name.value(becoming: "Barbell bench press"), "Barbell bench press")
+            app.tapBack()
+            app.buttons["Close"].tap()
+            XCTAssertTrue(app.buttons["Sets"].disappears(), "Close left the sheet up")
+        }
+    }
+
     /// In Add exercise, holding a row opens the system's context menu instead of adding it: a
     /// built-in's offers Customize… alone, which pushes its form, and back finds the list. A
     /// created one's menu, which adds Delete, is `RowDragUITests`', on the exercise its Create

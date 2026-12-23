@@ -5,23 +5,6 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// iOS holding off the app's suspension while its writes land. A class, as the system's Sendable
-/// expiry closure reads the task's identifier, known only once it has begun.
-private final class BackgroundLanding {
-    private var task = UIBackgroundTaskIdentifier.invalid
-
-    func begin() {
-        task = UIApplication.shared.beginBackgroundTask(withName: "Save edits") { self.end() }
-    }
-
-    /// Ends the task once, whether the writes landed or the time ran out first.
-    func end() {
-        guard task != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(task)
-        task = .invalid
-    }
-}
-
 /// Opens where the app launches (`Store.Launch`) before showing it: the workout, so the title
 /// never shows New workout and then the saved name, or, after a finish, the Workouts list with
 /// its rows already read.
@@ -96,12 +79,7 @@ struct WorkoutLauncher: View {
                     .publisher(for: UIApplication.willResignActiveNotification),
             ) { _ in
                 session.saveHeld()
-                let landing = BackgroundLanding()
-                landing.begin()
-                Task {
-                    await session.landWritesForLeaving()
-                    landing.end()
-                }
+                BackgroundLanding.land { await session.landWritesForLeaving() }
             }
             .onChange(of: scenePhase) { _, phase in
                 // Fed every phase, the background included, or it never knows the app left.

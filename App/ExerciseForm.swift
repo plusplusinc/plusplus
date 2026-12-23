@@ -16,6 +16,7 @@ import WorkoutStore
 /// Save: Muscle groups, Equipment, Kind, Measure, and Per side save as each changes, and the name
 /// as its edit ends (Return, a tap elsewhere, or going back), never per keystroke. A name that
 /// can't be saved (empty, or another exercise's) goes back to the stored one as its edit ends.
+/// Leaving the app ends no edit, but saves the name as typed if it can be saved.
 /// Below the settings, Used in reads how many workouts have a row of it and opens their names
 /// (`UsedInList`); last, Delete exercise, in red, asks first, with that count, naming the open
 /// workout first when it uses the exercise (`DeleteQuestion`); confirmed, the form stays as it
@@ -100,14 +101,16 @@ struct ExerciseForm: View {
     }
 
     /// Saves the stored exercise with `change`, after any save still landing. Not once Delete is
-    /// confirmed: a save then would put the exercise back.
-    private func save(_ change: (inout ExerciseSettings) -> Void) {
-        guard !isDeleting else { return }
+    /// confirmed: a save then would put the exercise back. Returns the save, or nil when there
+    /// was nothing to save.
+    @discardableResult
+    private func save(_ change: (inout ExerciseSettings) -> Void) -> Task<Void, Never>? {
+        guard !isDeleting else { return nil }
         var exercise = stored
         change(&exercise)
-        guard exercise != stored else { return }
+        guard exercise != stored else { return nil }
         stored = exercise
-        afterLastSave { await onSave(exercise) }
+        return afterLastSave { await onSave(exercise) }
     }
 
     /// Runs `work` after any save still landing, as the next one to land, and returns it: the
@@ -154,6 +157,17 @@ struct ExerciseForm: View {
         } else {
             name = stored.name
         }
+    }
+
+    /// Saves the name being typed, if it can be saved, as the app starts to leave the front: the
+    /// field keeps its focus through Home, so no edit ends, and iOS may end the app before it
+    /// comes back. The field and its text stay as they are, and iOS is asked to hold off
+    /// suspending the app until the save has landed.
+    private func saveNameForLeaving() {
+        guard CreatedExercise.canAdd(named: name, to: exercises, besides: id),
+              let saving = save({ $0.name = trimmedName })
+        else { return }
+        BackgroundLanding.land { await saving.value }
     }
 
     var body: some View {
@@ -215,6 +229,11 @@ struct ExerciseForm: View {
         }
         // Going back, or pushing a list, ends the edit too, focus or not.
         .onDisappear { endNameEdit() }
+        // As the launcher saves a ruler's held value: the notification comes before the scene
+        // phase changes.
+        .onReceive(
+            NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification),
+        ) { _ in saveNameForLeaving() }
         .onAppear {
             // Once: back from a checklist, the name stays as it was left.
             if focusesName, !hasSelectedName {
