@@ -304,7 +304,7 @@ extension LinkBothEndsTests {
     }
 
     @Test(
-        "A relaunched Watch holding an unheard Finish ends a kept session in 3 min, or queues again",
+        "A relaunched Watch with an unheard Finish ends a kept session in 3 min, or queues again",
         arguments: [true, false],
     )
     func relaunchedWristFinish(recovers: Bool) async throws {
@@ -334,7 +334,8 @@ extension LinkBothEndsTests {
             ),
         )
         await relaunched.recover()
-        let message = try LinkMessage(session: #require(watch.linked?.sessionID), body: .actions(held))
+        let id = try #require(watch.linked?.sessionID)
+        let message = LinkMessage(session: id, body: .actions(held))
         if recovers {
             #expect(queued.withLock { $0 }.isEmpty)
             try #require(await eventually { clock.sleepers >= 1 })
