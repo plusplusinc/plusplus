@@ -1,0 +1,52 @@
+import Testing
+@testable import DesignSystem
+
+/// A value held in a sheet while its ruler moves (`RulerHold`), and when a ruler follows a value
+/// changed from outside (`RulerMotion.follows`).
+@Suite("Ruler hold")
+struct RulerHoldTests {
+    @Test("At rest a change is written at once and nothing is held")
+    func restingWritesAtOnce() {
+        var hold = RulerHold<Int>()
+        #expect(hold.change(5, stored: 1) == 5)
+        #expect(hold.shown(1) == 1)
+    }
+
+    @Test("A drag is held, shown, written at the lift and at rest, then let go")
+    func dragHeldUntilRest() {
+        var hold = RulerHold<Int>()
+        #expect(hold.move(.dragging) == nil)
+        #expect(hold.change(2, stored: 1) == nil)
+        #expect(hold.change(3, stored: 1) == nil)
+        #expect(hold.shown(1) == 3)
+        let lifted = hold.move(.coasting)
+        #expect(lifted?.from == 1)
+        #expect(lifted?.to == 3)
+        // Written at the lift, the stored value is 3; the edit still began at 1.
+        #expect(hold.change(4, stored: 3) == nil)
+        let rested = hold.move(.resting)
+        #expect(rested?.from == 1)
+        #expect(rested?.to == 4)
+        #expect(!hold.isMoving)
+        #expect(hold.shown(4) == 4)
+        #expect(hold.move(.resting) == nil)
+    }
+
+    @Test("A drag that changed nothing writes nothing")
+    func emptyDragWritesNothing() {
+        var hold = RulerHold<Int>()
+        _ = hold.move(.dragging)
+        #expect(hold.move(.coasting) == nil)
+        #expect(hold.move(.resting) == nil)
+    }
+
+    @Test("A value from outside moves the ruler at rest and mid-flick, never under the finger")
+    func followsOutsideValues() {
+        #expect(RulerMotion.resting.follows(50, written: 45))
+        // A − or + tapped mid-flick: not what the ruler wrote, so the flick ends there.
+        #expect(RulerMotion.coasting.follows(50, written: 45))
+        // The flick's own tick coming back.
+        #expect(!RulerMotion.coasting.follows(45, written: 45))
+        #expect(!RulerMotion.dragging.follows(50, written: 45))
+    }
+}

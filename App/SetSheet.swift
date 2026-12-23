@@ -22,19 +22,13 @@ struct SetSheet: View {
     @State private var open: PlanPart?
     /// The row as a ruler's drag has it, until the drag lifts: each change is a store write and
     /// a message to the Watch, and neither queue drops the older ones.
-    @State private var dragged: WorkoutExercise?
-    /// A ruler is moving, under the finger or coasting.
-    @State private var isDragging = false
+    @State private var hold = RulerHold<WorkoutExercise>()
     /// The height that fits the content, once measured; the system's medium until then.
     @State private var detent = PresentationDetent.medium
     /// The sheet's height inside its safe area, which a `.height` detent measures.
     @State private var sheetHeight: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
-
-    private var shown: WorkoutExercise {
-        dragged ?? item
-    }
 
     var body: some View {
         NavigationStack {
@@ -56,7 +50,11 @@ struct SetSheet: View {
         }
         .onAppear { open = opensOn }
         // Swiped down while a ruler coasts: what it showed last goes out.
-        .onDisappear { rulerMoved(.resting) }
+        .onDisappear {
+            if hold.isMoving {
+                rulerMoved(.resting)
+            }
+        }
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { sheetHeight = $0 }
         .presentationDetents([detent], selection: $detent)
         .presentationDragIndicator(.visible)
@@ -122,11 +120,9 @@ struct SetSheet: View {
     /// once.
     private var held: Binding<WorkoutExercise> {
         Binding {
-            shown
+            hold.shown(item)
         } set: { changed in
-            if isDragging {
-                dragged = changed
-            } else {
+            if let changed = hold.change(changed, stored: item) {
                 item = changed
             }
         }
@@ -134,11 +130,8 @@ struct SetSheet: View {
 
     /// A drag's value goes out at the lift and again as the ruler comes to rest.
     private func rulerMoved(_ motion: RulerMotion) {
-        isDragging = motion != .resting
-        guard motion != .dragging, let dragged else { return }
-        item = dragged
-        if motion == .resting {
-            self.dragged = nil
+        if let edit = hold.move(motion) {
+            item = edit.to
         }
     }
 }

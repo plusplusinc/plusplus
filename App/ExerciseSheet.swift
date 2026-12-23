@@ -38,10 +38,8 @@ struct ExerciseSheet<Customize: View>: View {
     /// The row, and a superset's rest, as a ruler's drag has them, until it rests: written on
     /// every tick, a value redrew the whole workout screen behind the sheet, and the list the
     /// workout was opened from, and the ruler dropped frames.
-    @State private var dragged: WorkoutExercise?
-    @State private var draggedRoundRest: Int?
-    /// A ruler is moving, under the finger or coasting.
-    @State private var isDragging = false
+    @State var hold = RulerHold<WorkoutExercise>()
+    @State var roundRestHold = RulerHold<Int>()
     @State private var isCustomizing = false
     /// The note as last saved, shown in place of the stored one until the sheet goes, so the
     /// words never flash back while the save lands.
@@ -119,13 +117,18 @@ struct ExerciseSheet<Customize: View>: View {
         .environment(\.expandSheet) { detent = .large }
         .onAppear(perform: pushCustomizeIfOpening)
         // Swiped down while a ruler coasts: what it showed last is written.
-        .onDisappear { rulerMoved(.resting) }
-        // Left mid-drag: what the ruler shows is written and saved, as at a lift.
+        .onDisappear {
+            if hold.isMoving {
+                rulerMoved(.resting)
+            }
+        }
+        // Left mid-drag: what the ruler shows is written and saved, as at a lift, whether
+        // `WorkoutLauncher`'s save of what is held runs before this or after: the lift saves too.
         .onReceive(
             NotificationCenter.default
                 .publisher(for: UIApplication.willResignActiveNotification),
         ) { _ in
-            if isDragging {
+            if hold.isMoving {
                 rulerMoved(.coasting)
             }
         }
@@ -211,9 +214,8 @@ struct ExerciseSheet<Customize: View>: View {
                         range: WorkoutExercise.restRange,
                         locale: locale,
                         set: { seconds in
-                            if isDragging {
-                                draggedRoundRest = seconds
-                            } else {
+                            let stored = Int(rounds.seconds())
+                            if let seconds = roundRestHold.change(seconds, stored: stored) {
                                 rounds.set(seconds)
                             }
                         },
@@ -223,75 +225,6 @@ struct ExerciseSheet<Customize: View>: View {
                 accessory: auto.map(autoSwitch),
                 footer: auto.map { restFooter(isAuto: $0.wrappedValue, of: part) },
             )
-        }
-    }
-
-    private func number(of part: SheetPart) -> Double {
-        switch part {
-        case let .plan(plan): held.wrappedValue.amount(of: plan)
-        case .restAfterRound: draggedRoundRest.map(Double.init) ?? rounds?.seconds() ?? 0
-        }
-    }
-
-    /// Whether a rest part is automatic, as a switch; nil for a part that isn't a rest. The
-    /// switch animates the value and its tag as it goes.
-    private func isAuto(_ part: SheetPart) -> Binding<Bool>? {
-        switch part {
-        case .plan(.rest): held.isRestAuto.animation(.quickChange)
-        case .restAfterRound: roundsAuto?.animation(.quickChange)
-        case .plan: nil
-        }
-    }
-
-    /// Off from a drag's first tick, as a rest set by hand is.
-    private var roundsAuto: Binding<Bool>? {
-        rounds.map { rounds in
-            Binding {
-                draggedRoundRest == nil && rounds.isAuto.wrappedValue
-            } set: { isAuto in
-                draggedRoundRest = nil
-                rounds.isAuto.wrappedValue = isAuto
-            }
-        }
-    }
-
-    /// The row as shown: a ruler's drag lands in the sheet until it lifts, a step in the workout
-    /// at once.
-    private var held: Binding<WorkoutExercise> {
-        Binding {
-            dragged ?? item
-        } set: { changed in
-            if isDragging {
-                dragged = changed
-            } else {
-                item = changed
-            }
-        }
-    }
-
-    /// Writes what a drag has shown as it lifts and as the ruler rests, then tells `onRulerMotion`.
-    private func rulerMoved(_ motion: RulerMotion) {
-        isDragging = motion != .resting
-        if motion != .dragging {
-            writeDragged()
-        }
-        if motion == .resting {
-            dragged = nil
-            draggedRoundRest = nil
-        }
-        onRulerMotion(motion)
-    }
-
-    /// Only the plan, which is all a ruler changes: the row's exercise may have been stored anew
-    /// under the drag, its note or its settings.
-    private func writeDragged() {
-        if let dragged, dragged.plan != item.plan {
-            item.plan = dragged.plan
-        }
-        if let draggedRoundRest, let rounds,
-           rounds.isAuto.wrappedValue || Int(rounds.seconds()) != draggedRoundRest
-        {
-            rounds.set(draggedRoundRest)
         }
     }
 
