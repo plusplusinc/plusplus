@@ -129,59 +129,40 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
     }
 
     /// The filters' wire, on "Chest day" (a barbell and a bench) and "Back" (a pull-up bar):
-    /// a sheet of chips over the list narrows it behind the sheet, Also needs' + adds its piece
-    /// to the filter, the Length sheet's wheel reaches the list, and Clear brings every workout
-    /// back. Which workouts pass is `WorkoutFilterTests`'; the sheets over this screen's scroll
-    /// view, the picker's wheel in one, and a button in the list writing the filter are the
-    /// running app's.
+    /// a sheet of chips over the list narrows it behind the sheet, Equipment's alone, since
+    /// Muscle's is the same `ChipSheet` (`TitleWrappingUITests` chooses in it), Also needs' + adds
+    /// its piece to the filter, the Length sheet's wheel reaches the list, and Clear brings every
+    /// workout back. Which workouts pass is `WorkoutFilterTests`'; the sheets over this screen's
+    /// scroll view, the picker's wheel in one, and a button in the list writing the filter are
+    /// the running app's.
     @MainActor
     private func workoutsFilter(in app: XCUIApplication) {
         let all = ["Back", "Chest day"]
         let clear = app.buttons["Clear filters"]
-        let done = app.buttons["Done"]
-        XCTContext.runActivity(named: "Muscle narrows Workouts, and Clear brings them back") { _ in
-            let muscle = app.buttons["Muscle"]
-            XCTAssertTrue(app.buttons["Equipment"].exists && app.buttons["Length"].exists)
-            muscle.tap()
-            let chest = app.scrollViews.buttons["Chest"]
-            XCTAssertTrue(chest.appears(), "Muscle opened no sheet of chips")
-            chest.tap()
-            done.tap()
-            XCTAssertTrue(chest.disappears(), "Done left the chips up")
-            XCTAssertEqual(
-                reading(app.workoutRowLabels, becoming: ["Chest day"], within: 2),
-                ["Chest day"],
-            )
-            XCTAssertEqual(muscle.value as? String, "Chest")
-            createWorkoutRaisesAddExercise(in: app)
-            clear.tap()
-            XCTAssertTrue(clear.disappears(), "Clear left a filter on")
-            XCTAssertEqual(reading(app.workoutRowLabels, becoming: all, within: 2), all)
-        }
-        XCTContext.runActivity(named: "Also needs' + adds its piece to Equipment") { _ in
-            app.buttons["Equipment"].tap()
+        XCTContext.runActivity(named: "Equipment narrows Workouts, and Clear undoes it") { _ in
+            let equipment = app.buttons["Equipment"]
+            XCTAssertTrue(app.buttons["Muscle"].exists && app.buttons["Length"].exists)
+            equipment.tap()
             let barbell = app.scrollViews.buttons["Barbell"]
             XCTAssertTrue(barbell.appears(), "Equipment opened no sheet of chips")
             barbell.tap()
-            done.tap()
+            app.buttons["Done"].tap()
             XCTAssertTrue(barbell.disappears(), "Done left the chips up")
             // Chest day, a bench short, is listed only under Also needs.
             let addBench = app.buttons["Add bench to Equipment"]
             XCTAssertTrue(addBench.appears(), "Chest day isn't listed as short a bench")
             addBench.tap()
-            XCTAssertEqual(
-                app.buttons["Equipment"].value(becoming: "Barbell, Bench"),
-                "Barbell, Bench",
-            )
+            XCTAssertEqual(equipment.value(becoming: "Barbell, Bench"), "Barbell, Bench")
             XCTAssertTrue(addBench.disappears(), "Also needs stayed once Bench was added")
-            // Matches list first, over any heading.
             XCTAssertEqual(
-                app.workoutRowLabels.first,
-                "Chest day",
-                "+ Bench didn't match Chest day",
+                reading(app.workoutRowLabels, becoming: ["Chest day"], within: 2),
+                ["Chest day"],
+                "+ Bench didn't leave Chest day the one match",
             )
+            createWorkoutRaisesAddExercise(in: app)
             clear.tap()
             XCTAssertTrue(clear.disappears(), "Clear left a filter on")
+            XCTAssertEqual(reading(app.workoutRowLabels, becoming: all, within: 2), all)
         }
         XCTContext.runActivity(named: "Length's wheel reaches the list") { _ in
             let length = app.buttons["Length"]
@@ -193,7 +174,7 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
             // Past the right wheel's 20, the left carries it along: no workout is 25 minutes.
             app.pickerWheels.element(boundBy: 0).adjust(toPickerWheelValue: "25 minutes")
             XCTAssertEqual(length.value(becoming: "25 minutes"), "25 minutes")
-            done.tap()
+            app.buttons["Done"].tap()
             XCTAssertTrue(upTo20.disappears(), "Done left the Length sheet up")
             XCTAssertEqual(app.workoutRowLabels, [], "A 25 minute filter kept a workout")
             clear.tap()
@@ -201,20 +182,21 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
         }
     }
 
-    /// With Chest on, Create workout is one button naming it, and pushes a new workout whose Add
-    /// exercise rises by itself on Chest once the push has settled, which only UIKit reports;
-    /// back on Workouts, Chest is still on. What New carries is `AppSessionAddExerciseTests`'.
+    /// With Barbell and Bench on, Create workout is one button naming them, and pushes a new
+    /// workout whose Add exercise rises by itself on both once the push has settled, which only
+    /// UIKit reports; back on Workouts, they are still on. What New carries is `AppSessionAddExerciseTests`'.
     @MainActor
     private func createWorkoutRaisesAddExercise(in app: XCUIApplication) {
+        let kit = "Barbell, Bench"
         let create = app.buttons["workouts.create"]
-        XCTAssertEqual(create.label, "Create workout, Chest")
+        XCTAssertEqual(create.label, "Create workout, \(kit)")
         create.tap()
         XCTAssertTrue(app.searchButton.appears(), "Add exercise didn't rise on the new workout")
-        XCTAssertEqual(app.buttons["Muscle"].value as? String, "Chest", "Chest didn't carry")
+        XCTAssertEqual(app.buttons["Equipment"].value as? String, kit, "The filter didn't carry")
         app.buttons["Close"].tap()
         XCTAssertTrue(app.searchButton.disappears(), "Close left Add exercise up")
         app.tapBack()
-        XCTAssertEqual(app.buttons["Muscle"].value(becoming: "Chest"), "Chest")
+        XCTAssertEqual(app.buttons["Equipment"].value(becoming: kit), kit)
     }
 
     /// On the workout showing, opens its first row's sheet, adds a set, drags the weight ruler,
