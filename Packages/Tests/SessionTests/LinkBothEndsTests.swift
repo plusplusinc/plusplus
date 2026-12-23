@@ -187,4 +187,19 @@ struct LinkBothEndsTests {
         #expect(await eventually { agree() })
         _ = link
     }
+
+    /// A set's own numbers travel in the workout session (`steppedOnPhoneLoggedOnWrist`); an
+    /// exercise added travels only in the plan, which the phone sends again after an edit.
+    @Test("An exercise added on the phone mid-workout shows on the wrist, in its place")
+    func editReachesWrist() async throws {
+        let link = try await start()
+        #expect(await eventually { agree() })
+        var edited = session.current
+        let pushUp = try #require(Exercise.builtIn(id: "push-up"))
+        edited.exercises.append(WorkoutExercise(exercise: pushUp, weightUnit: .pounds))
+        session.save(edited)
+        let ids = edited.exercises.map(\.exercise.id)
+        #expect(await eventually { watch.live?.workout.exercises.map(\.exercise.id) == ids })
+        _ = link
+    }
 }

@@ -22,6 +22,19 @@ extension WatchWorkoutTests {
         #expect(ends.withLock { $0 } == 1)
     }
 
+    @Test("A Continue the workout session skipped while it paused is asked for again")
+    func skippedContinueAskedAgain() async throws {
+        let fake = FakeSession(holdsReports: true, skipsWhileChanging: true)
+        let watch = try Self.linkedWatch(fake)
+        watch.tap(.pause)
+        watch.tap(.resume)
+        #expect(await eventually { fake.calls.withLock { $0 } == ["pause", "resume"] })
+        #expect(fake.isPaused.withLock { $0 }, "the session took the Continue")
+        fake.release()
+        #expect(await eventually { !fake.isPaused.withLock { $0 } })
+        #expect(watch.live?.workoutSession.isPaused == false)
+    }
+
     @Test("A phone state that arrives after its workout's end does not bring the workout back")
     func lateStateAfterEnd() async throws {
         let wire = Wire()
