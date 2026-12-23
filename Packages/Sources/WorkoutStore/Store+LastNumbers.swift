@@ -5,10 +5,19 @@ extension Store {
     /// The numbers each exercise was last set at in any workout, by its id; none for one never
     /// set. With two of one exercise, as sync could leave, the later counts.
     public func lastNumbers() throws -> [Exercise.ID: LastNumbers] {
+        try storedLastNumbers(#Predicate { _ in true }).mapValues(\.lastNumbers)
+    }
+
+    /// The rows `isWanted` picks, by exercise, the later of two.
+    private func storedLastNumbers(
+        _ isWanted: Predicate<StoredLastNumbers>,
+    ) throws -> [Exercise.ID: StoredLastNumbers] {
         try Dictionary(
-            modelContext.fetch(FetchDescriptor<StoredLastNumbers>())
-                .map { ($0.exerciseID, $0.lastNumbers) },
-            uniquingKeysWith: { $0.setAt >= $1.setAt ? $0 : $1 },
+            modelContext.fetch(FetchDescriptor(
+                predicate: isWanted,
+                sortBy: [SortDescriptor(\.setAt, order: .reverse)],
+            )).map { ($0.exerciseID, $0) },
+            uniquingKeysWith: { later, _ in later },
         )
     }
 
@@ -16,16 +25,9 @@ extension Store {
     func write(_ lastNumbers: [Exercise.ID: LastNumbers]) throws {
         guard !lastNumbers.isEmpty else { return }
         let ids = Array(lastNumbers.keys)
-        let stored = try modelContext.fetch(FetchDescriptor<StoredLastNumbers>(
-            predicate: #Predicate { ids.contains($0.exerciseID) },
-            sortBy: [SortDescriptor(\.setAt, order: .reverse)],
-        ))
-        let byID = Dictionary(
-            stored.map { ($0.exerciseID, $0) },
-            uniquingKeysWith: { first, _ in first },
-        )
+        let stored = try storedLastNumbers(#Predicate { ids.contains($0.exerciseID) })
         for (id, last) in lastNumbers {
-            let target = byID[id] ?? {
+            let target = stored[id] ?? {
                 let new = StoredLastNumbers(exerciseID: id)
                 modelContext.insert(new)
                 return new

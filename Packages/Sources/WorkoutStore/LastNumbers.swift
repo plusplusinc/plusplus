@@ -102,11 +102,14 @@ extension WorkoutSession {
     /// The row `exercise` was last logged on here; nil if it has no set of it.
     public func lastLogged(_ exercise: Exercise.ID) -> LoggedRow? {
         guard let latest = sets.last(where: { $0.exerciseID == exercise }) else { return nil }
-        let rounds = Dictionary(grouping: sets.filter { $0.row == latest.row }, by: \.round)
-            .map { LoggedRound(round: $0.key, sides: $0.value) }
-            .sorted { $0.round < $1.round }
-        guard let last = rounds.first(where: { $0.round == latest.round }) else { return nil }
-        return LoggedRow(row: latest.row, rounds: rounds, last: last, loggedAt: latest.loggedAt)
+        let byRound = Dictionary(grouping: sets.filter { $0.row == latest.row }, by: \.round)
+        return LoggedRow(
+            row: latest.row,
+            rounds: byRound.map { LoggedRound(round: $0.key, sides: $0.value) }
+                .sorted { $0.round < $1.round },
+            last: LoggedRound(round: latest.round, sides: byRound[latest.round] ?? [latest]),
+            loggedAt: latest.loggedAt,
+        )
     }
 }
 
@@ -156,16 +159,22 @@ extension SetValues {
 extension Workout {
     /// The rows whose numbers were set by an edit that made this workout `edited`. Not a row just
     /// added; nor one whose exercise changed, its measure or weight with it, since Customize set
-    /// none of the row's numbers; nor a superset's count of rounds given to a row by joining it.
+    /// none of the row's numbers; nor one given its superset's count of rounds as rows join it,
+    /// itself or another.
     public func rowsSet(in edited: Workout) -> [WorkoutExercise] {
         let before = Dictionary(exercises.map { ($0.id, $0) }, uniquingKeysWith: { one, _ in one })
         return edited.exercises.filter { row in
-            guard let old = before[row.id], old.exercise == row.exercise else { return false }
+            guard let old = before[row.id], old.plan != row.plan, old.exercise == row.exercise
+            else { return false }
             var plan = old.plan
-            if row.supersetID != old.supersetID {
+            if plan.sets != row.plan.sets, partnerIDs(of: row.id) != edited.partnerIDs(of: row.id) {
                 plan.sets = row.plan.sets
             }
             return plan.asStart != row.plan.asStart
         }
+    }
+
+    private func partnerIDs(of id: WorkoutExercise.ID) -> Set<WorkoutExercise.ID> {
+        Set(partners(of: id).map(\.id))
     }
 }

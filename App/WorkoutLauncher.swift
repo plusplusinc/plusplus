@@ -133,6 +133,9 @@ struct WorkoutLauncher: View {
                         health: HealthSaving(client: healthClient),
                     )
                     session.now = now
+                    // Read before anything can be added or edited; it is one small row for each
+                    // exercise ever set.
+                    await session.readLastNumbers()
                     // With a plan, the finishes are read before the first frame, so the line
                     // under the workout up shows with it rather than after; the whole log, its
                     // sets with it, only after.
@@ -155,8 +158,6 @@ struct WorkoutLauncher: View {
                         // Read ahead, so the Workouts screen's first showing has its list.
                         await session.refreshRecent(weightUnit: weightUnit)
                     }
-                    // For where an added exercise starts, with the log.
-                    await session.readLastNumbers()
                     await session.refreshLog()
                     // After the first frame, so HealthKit stays off the way to it: a finish
                     // whose save never happened, as with the app closed right after, goes now.

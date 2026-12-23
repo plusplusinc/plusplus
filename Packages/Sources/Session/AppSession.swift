@@ -279,7 +279,7 @@ public final class AppSession {
     /// any cleared workout is.
     func deleteIfCleared() {
         if current.isEmpty {
-            saves.yield(currentSave)
+            saves.yield(WorkoutSave(workout: current, lastNumbers: numbersSet, keepsEmpty: false))
         }
     }
 

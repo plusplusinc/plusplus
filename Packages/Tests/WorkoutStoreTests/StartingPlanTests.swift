@@ -165,6 +165,13 @@ struct StartingPlanTests {
         joined.join(row.id, .below)
         #expect(joined.exercises.map(\.plan.sets) == [4, 4])
         #expect(workout.rowsSet(in: joined).isEmpty)
+        // A row joining gives its count to the superset it joins, whose id stays.
+        var three = joined
+        try three.exercises.append(WorkoutExercise.builtIn("Push-up"))
+        var joinedAgain = three
+        joinedAgain.join(three.exercises[2].id, .above)
+        #expect(joinedAgain.exercises.map(\.plan.sets) == [3, 3, 3])
+        #expect(three.rowsSet(in: joinedAgain).isEmpty)
         var rested = workout
         rested.exercises[0].setRest(90)
         #expect(workout.rowsSet(in: rested).isEmpty)
