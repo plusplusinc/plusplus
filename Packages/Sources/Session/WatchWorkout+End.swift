@@ -52,7 +52,7 @@ extension WatchWorkout {
         write(nil)
         clock?.cancel()
         guard !startGoesOn else { return }
-        Task { await mirror.end() }
+        Task { await endSession() }
     }
 
     /// Holds `kept`, a workout over on the phone with actions it has yet to apply, and sends
@@ -92,6 +92,6 @@ extension WatchWorkout {
         holding.cancel()
         self.holding = nil
         guard awaitedStart == nil, linked?.ended != nil else { return }
-        Task { await mirror.end() }
+        Task { await endSession() }
     }
 }

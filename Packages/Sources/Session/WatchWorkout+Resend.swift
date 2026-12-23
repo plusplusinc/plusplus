@@ -34,8 +34,10 @@ extension WatchWorkout {
     /// Asks for a plan the Watch lacks, with a hello the phone answers with it, and sends the
     /// actions the phone has not confirmed; again each `resendInterval` until the phone's
     /// states, or its end for an earlier workout session, bring both
-    /// (`LinkedWorkout.take(_:for:)`, `LinkedWorkout.endEarlier(_:)`).
+    /// (`LinkedWorkout.take(_:for:)`, `LinkedWorkout.endEarlier(_:for:)`). Only while a workout
+    /// session runs to send on (`hasSession`): with none, they wait, and go as one begins.
     func sendHeld() {
+        guard hasSession else { return }
         if let planAsked {
             send(.hello, session: planAsked)
         }
@@ -52,12 +54,12 @@ extension WatchWorkout {
     /// not: the phone applies each action once (`PhoneLink`), so a resend it already has
     /// changes nothing.
     func resendHeld() {
-        guard resending == nil, isOwed else { return }
+        guard resending == nil, hasSession, isOwed else { return }
         let timer = timer
         resending = Task { [weak self] in
             while true {
                 try? await timer.sleep(for: .seconds(Self.resendInterval))
-                guard let self, isOwed else { break }
+                guard let self, hasSession, isOwed else { break }
                 sendHeld()
             }
             self?.resending = nil

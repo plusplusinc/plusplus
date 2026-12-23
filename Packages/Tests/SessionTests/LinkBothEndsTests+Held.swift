@@ -73,6 +73,29 @@ extension LinkBothEndsTests {
         _ = link
     }
 
+    @Test("Sets held with no workout session wait unsent, and go as soon as one begins")
+    func heldWaitForASession() async throws {
+        let link = try await start()
+        _ = try await wristHoldsAfterEnd()
+        watch.dismissEnded()
+        #expect(await eventually { wire.sessionEnds.withLock { $0 } == 1 })
+        await watchCaughtUp()
+        let sends = wire.watchSends.withLock { $0 }
+        for _ in 0 ..< 3 {
+            timer.advance(by: .seconds(WatchWorkout.resendInterval))
+            await watchCaughtUp()
+        }
+        #expect(wire.watchSends.withLock { $0 } == sends)
+
+        let starting = Task { await watch.start() }
+        #expect(await eventually { wire.watchSends.withLock { $0 } > sends })
+        #expect(watch.linked?.pending.count == 1)
+        // The Start's wait for the phone, which this test has no need of.
+        starting.cancel()
+        await starting.value
+        _ = link
+    }
+
     @Test("A Watch relaunched holding sets past the phone's end keeps its session only a while")
     func relaunchedHeldSessionEnds() async throws {
         let link = try await start()

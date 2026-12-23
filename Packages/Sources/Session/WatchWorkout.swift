@@ -46,6 +46,9 @@ public final class WatchWorkout {
     var clock: Task<Void, Never>?
     private var listening: Task<Void, Never>?
     var resending: Task<Void, Never>?
+    /// Whether a workout session runs to send on: one begun or recovered here, or one the phone
+    /// is heard over; not since one ended. Held actions go out only while one does.
+    var hasSession = false
     /// Ends the workout session held for actions the phone has yet to join, after its end, once
     /// `heldSessionLimit` is up (`WatchWorkout+End.swift`).
     var holding: Task<Void, Never>?
@@ -136,25 +139,37 @@ public final class WatchWorkout {
             Logger.watch.error("The workout session did not begin: \(error)")
             guard awaitedStart == start else { return } // A later Start's session is its own.
             awaitedStart = nil
-            await mirror.end()
+            await endSession()
             return
         }
+        hasSession = true
+        // What the wrist held with no session to send on goes at once.
+        sendHeld()
         try? await timer.sleep(for: .seconds(Self.startWait))
         guard !Task.isCancelled, awaitedStart == start else { return }
         awaitedStart = nil
         guard live == nil else { return } // One held from before goes on, as before the Start.
         planAsked = nil
         Logger.watch.error("No word from the phone after Start; ending")
+        await endSession()
+    }
+
+    /// Ends the workout session: nothing held is sent until another runs.
+    func endSession() async {
+        hasSession = false
         await mirror.end()
     }
 
     /// At launch: a workout session the system kept through a relaunch is taken back with the
     /// workout saved, or ended with none, unless a Start the phone ran meanwhile now waits. A
     /// workout in progress saved with no session kept, as one another app's took over, has no
-    /// link: the Watch says it stopped (`WatchStop.unexplained`), once the system has answered.
+    /// link: the Watch says it stopped (`WatchStop.unexplained`), once the system has answered,
+    /// unless a session runs by then, as a Start's that began meanwhile.
     public func recover() async {
         let recovered = await mirror.recover()
-        if !recovered, awaitedStart == nil {
+        if recovered {
+            hasSession = true
+        } else if !hasSession, awaitedStart == nil {
             sessionStopped(byAnotherApp: false)
         }
         if linked != nil {
@@ -164,7 +179,7 @@ public final class WatchWorkout {
                 holdSession()
             }
         } else if recovered, awaitedStart == nil {
-            await mirror.end()
+            await endSession()
         }
     }
 
@@ -326,16 +341,20 @@ extension WatchWorkout {
         switch event {
         case .connected:
             isPhoneInReach = true
+            hasSession = true
             sendHeld()
         case let .received(data):
             isPhoneInReach = true
+            hasSession = true
             receive(data)
         case .disconnected:
             isPhoneInReach = false
             resendHeld()
         case .ended:
+            hasSession = false
             sessionStopped(byAnotherApp: false)
         case .takenOver:
+            hasSession = false
             sessionStopped(byAnotherApp: true)
         case .paused:
             sessionChanged(to: .paused)

@@ -42,7 +42,7 @@ extension WatchWorkout {
             if over.pending.isEmpty {
                 endedSession = session
                 self.linked = nil
-                Task { await mirror.end() }
+                Task { await endSession() }
             } else {
                 self.linked = over
                 sendHeld()

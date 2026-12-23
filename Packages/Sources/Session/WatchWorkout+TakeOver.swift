@@ -37,6 +37,7 @@ extension WatchWorkout {
             stop = stopped
             return
         }
+        hasSession = true
         sendHeld()
         reschedule()
     }
@@ -44,7 +45,8 @@ extension WatchWorkout {
     /// Leave, after the workout session stopped: the wrist stops following the workout and
     /// begins no workout session, so another app's goes on. What the phone has yet to confirm is
     /// held as an earlier workout's (`LinkedWorkout.leave()`), sent once a workout session links
-    /// the two again; the phone's state for this workout, then, brings it back.
+    /// the two again: nothing begins one for this workout, so they join it at the phone's next
+    /// Start, once this one has finished, or join it as it runs if that comes first.
     public func leaveStopped() {
         guard stopped != nil, var linked else { return }
         stop = nil

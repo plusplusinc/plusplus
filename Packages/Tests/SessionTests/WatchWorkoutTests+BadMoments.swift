@@ -70,6 +70,25 @@ extension WatchWorkoutTests {
         #expect(watch.live?.workoutSession.sets.isEmpty == !recovers)
     }
 
+    @Test("A Start that holds its session while the recovery finds none isn't called stopped")
+    func startHoldsSessionAsRecoveryFindsNone() async throws {
+        let wire = Wire(recovers: false, late: (recover: 2, begin: 1))
+        let watch = wire.watch()
+        let recovering = Task { await watch.recover() }
+        await wire.slow.sleeper()
+        let start = Task { await watch.start() }
+        try #require(await eventually { wire.slow.sleepers == 2 })
+        wire.slow.advance(by: .seconds(1)) // The Start's session begins.
+        try #require(await eventually { wire.timer.sleepers == 1 })
+        try wire.phoneSendsState(of: WatchFixture.set.live.live)
+        #expect(await eventually { watch.live != nil })
+        wire.slow.advance(by: .seconds(1)) // The recovery finds nothing.
+        await recovering.value
+        #expect(watch.stopped == nil)
+        start.cancel() // The Start's wait for the phone, which this test has no need of.
+        await start.value
+    }
+
     @Test("A Start whose workout session failed to begin leaves a late recovery to end its own")
     func recoveryAfterFailedBegin() async {
         let ends = Mutex(0)
