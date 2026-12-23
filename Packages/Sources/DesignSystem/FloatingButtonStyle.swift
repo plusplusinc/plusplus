@@ -37,7 +37,7 @@ enum FloatingButton {
     /// The room a line keeps at its trailing end, at the accessibility sizes, so what it holds
     /// stays clear of the button floating at the screen's trailing edge: the button as wide as
     /// it stops growing, and a small gap (`clearOfFloatingButton()`).
-    static var accessibilityClearance: CGFloat {
+    static let accessibilityClearance: CGFloat = {
         #if canImport(UIKit) && !os(watchOS)
         // `textStyle` and `largestTextSize`, as UIKit names them.
         let largest = UITraitCollection(preferredContentSizeCategory: .extraExtraExtraLarge)
@@ -47,7 +47,7 @@ enum FloatingButton {
         let width = diameter
         #endif
         return width + Spacing.xs
-    }
+    }()
 }
 
 extension View {

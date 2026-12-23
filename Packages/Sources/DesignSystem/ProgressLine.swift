@@ -72,9 +72,10 @@ struct ProgressWords: Equatable {
 /// which fade while it shows (`CaptionLine`), so "then rest 0:05" stays beside "Round 1 of 3"
 /// at the default size, as before "done". Changed with no animation, as a relaunch or End's
 /// set-back does, every part changes at once. With Reduce Motion the number changes in place and
-/// "done" shows or goes at once. The words wrap between words, as at the accessibility sizes,
-/// "done" with them; a side, or "done" in its place, goes beside the set where it fits, else
-/// under it (`FigureLayout`).
+/// "done" shows or goes at once. The words wrap between words, "done" with them; a side, or
+/// "done" in its place, goes beside the set where it fits, else under it (`FigureLayout`). At
+/// the accessibility sizes, "1 of 3", the side under it with no dot, and no "done"
+/// (`FocusCaption`).
 struct ProgressLine: View {
     let focus: RowFocus
     /// Whether "done" keeps its room; without it, the line as it reads while a set is current,
@@ -87,10 +88,14 @@ struct ProgressLine: View {
     /// Whether "done", with no side, starts a row of its own, read from where the flow put it.
     @State private var doneHasOwnRow = false
 
+    /// At the accessibility sizes: "1 of 3" with no word before it, a side on a line of its own.
+    private var isLarge: Bool {
+        dynamicTypeSize.isAccessibilitySize
+    }
+
     var body: some View {
         let words = ProgressWords(focus)
         let showsDone = words.end == .done
-        let isLarge = dynamicTypeSize.isAccessibilitySize
         if let side = focus.side {
             let showsSide = !showsDone
             // At the accessibility sizes, the side on a line of its own, with no dot.
@@ -123,7 +128,7 @@ struct ProgressLine: View {
         } else {
             // "done" one more word, kept laid out: beside "of 3" where it fits, else on a row of
             // its own, which the caption line's end words, faded while it shows, share
-            // (`CaptionLine`), at the accessibility sizes or in a narrow column.
+            // (`CaptionLine`), in a narrow column.
             FlowLayout(spacing: 0) {
                 placeWords(words)
                 done(showsDone, on: doneHasOwnRow ? sharedDoneFade : plainFade)
@@ -140,12 +145,10 @@ struct ProgressLine: View {
     /// Nonisolated, as the geometry closure that reads it is Sendable.
     private nonisolated static let flow = "ProgressLine.flow"
 
-    /// "done", kept laid out while `keepsDoneRoom`, fading on `animation`. None at the
-    /// accessibility sizes, where it took a line of its own under "1 of 3" through every set:
-    /// the bar turning purple says it (as drawn and picked 2026-12-23).
+    /// "done", kept laid out while `keepsDoneRoom`, fading on `animation`.
     @ViewBuilder
     private func done(_ isShown: Bool, on animation: Animation?) -> some View {
-        if keepsDoneRoom, !dynamicTypeSize.isAccessibilitySize {
+        if keepsDoneRoom {
             word("done").fading(isShown, on: animation)
         }
     }
@@ -166,11 +169,10 @@ struct ProgressLine: View {
     /// "Set 1 of 3 ", a word to a part, each with the space after it, so each is its own part of
     /// the flow it is put in; at the accessibility sizes "1 of 3 ", the bars over it saying what
     /// it counts (as drawn and picked 2026-12-23). The number's digits are of one width, so "of 3"
-    /// holds
-    /// still as it rolls.
+    /// holds still as it rolls.
     @ViewBuilder
     private func placeWords(_ words: ProgressWords) -> some View {
-        if !dynamicTypeSize.isAccessibilitySize {
+        if !isLarge {
             word("\(words.word) ")
         }
         word("\(words.number) ")

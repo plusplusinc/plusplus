@@ -160,7 +160,11 @@ public struct RowLabel: View {
                             under: focus.showsSetLine(bars, size: dynamicTypeSize) ? focus : nil,
                         )
                         .part(.figures)
-                        if dynamicTypeSize.isAccessibilitySize, !focus.sets.isEmpty {
+                        // None for a set done a side at a time, as it has no set line: its mark
+                        // gives one side's numbers as the whole set's.
+                        if dynamicTypeSize.isAccessibilitySize, !focus.sets.isEmpty,
+                           bars?.sidesDone == nil
+                        {
                             LoggedSets(marks: focus.sets)
                                 .part(.figures)
                         }
@@ -218,7 +222,11 @@ public struct RowLabel: View {
                         if let bars {
                             SetSegments(progress: bars, isOnSet: isOnSet)
                         }
-                        FocusCaption(focus: focus, isResting: setRest?.isResting == true)
+                        FocusCaption(
+                            focus: focus,
+                            isResting: setRest?.isResting == true,
+                            startInTime: setRest?.startInTime,
+                        )
                     }
                 }
                 .padding(.top, Spacing.sm)

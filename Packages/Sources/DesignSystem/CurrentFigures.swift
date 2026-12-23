@@ -23,13 +23,15 @@ struct CurrentFigures: View {
 
     var body: some View {
         if dynamicTypeSize.isAccessibilitySize {
-            FigureRows(gap: Spacing.sm, under: Spacing.sm, spacing: Spacing.lg) {
+            FigureRows(gap: Spacing.sm, spacing: Spacing.lg) {
                 ForEach(Array(figures.enumerated()), id: \.offset) { index, figure in
+                    // Both publish the figure, so one button covers the number and its unit.
                     number(figure, leastScale: Self.leastScaleOverOther)
                         .opensSet(figure, index, takesTaps: takesTaps)
                     Text(figure.unit)
                         .font(.ppFigureCaption)
                         .foregroundStyle(.pp(.textSecondary))
+                        .opensSet(figure, index, takesTaps: takesTaps)
                 }
             }
         } else {
@@ -88,13 +90,12 @@ extension View {
 
 /// Figures one over the other, `spacing` apart, two subviews a figure, its number and its unit:
 /// the unit beside its number on their first baselines, `gap` after it, where the two fit the
-/// width at full size; else under it, `under` below, wrapped to the width, and the number shrunk
+/// width at full size; else under it, `gap` below, wrapped to the width, and the number shrunk
 /// to fit it where it must. Each figure its own choice, so a short unit keeps the figures low:
 /// "10 reps" over "20" with "lb/side" under it. A layout rather than a `VStack` of
 /// `FigureLayout`s, which offers its number the height it is given, not its full size.
 struct FigureRows: Layout {
     var gap: CGFloat
-    var under: CGFloat
     var spacing: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
@@ -156,8 +157,8 @@ struct FigureRows: Layout {
                 )
             } else {
                 placed.append((CGPoint(x: 0, y: top), offer))
-                placed.append((CGPoint(x: 0, y: top + number.height + under), offer))
-                top += number.height + under + unit.height
+                placed.append((CGPoint(x: 0, y: top + number.height + gap), offer))
+                top += number.height + gap + unit.height
             }
         }
         return (placed, CGSize(width: width, height: top))
