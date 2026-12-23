@@ -135,7 +135,7 @@ struct SetRoom: View, Animatable {
     @ScaledMetric(relativeTo: CurrentFigure.textStyle) private var size = CurrentFigure.size
     /// `ppFigureCaption`'s point size, the body style's at the default size.
     @ScaledMetric(relativeTo: .body) private var captionSize: CGFloat = 17
-    @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(figures: [RowFocus.Figure], rest: SetRest?, under: RowFocus? = nil) {
@@ -203,9 +203,9 @@ struct SetRoom: View, Animatable {
                         .going(Self.underGoing(going, rest: rest))
                 }
                 .padding(.top, Spacing.sm)
-            } else if rest != nil {
-                // Under every wait's countdown, a caption's line, unseen, so a timed exercise's
-                // slot stays one height as its rest gives way to its count.
+            } else if rest != nil, !dynamicTypeSize.isAccessibilitySize {
+                // Under a wait's countdown, an unseen line, so a timed slot keeps its height as a
+                // rest gives way to its count; none where the figures stand over each other.
                 Text(verbatim: " ")
                     .font(.ppFigureCaption)
                     .padding(.top, Spacing.sm)
