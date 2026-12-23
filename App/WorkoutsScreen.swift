@@ -151,9 +151,10 @@ struct WorkoutsScreen: View {
                 takeOrder()
             }
             .onDisappear {
-                takeOrder()
+                let listed = session.listed
+                order = listed.map(\.id)
                 if session.screen.isPushed {
-                    held = session.listed
+                    held = listed
                 }
             }
             .navigationDestination(isPresented: isWorkoutPushed) {
