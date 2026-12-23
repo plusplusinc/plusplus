@@ -70,13 +70,22 @@ struct StartingWeight: Equatable, Sendable {
     }
 }
 
-/// An exercise's values in a workout: every set the same, so one sets count, one target, and one
-/// weight, and the rest after each, in seconds.
+/// An exercise's values in a workout: its sets count, their reps or time and their weight, each
+/// one number for every set or one of its own for each (`SetValues`), and the rest after each.
 public struct ExercisePlan: Equatable, Sendable {
     public var sets: Int
+    /// The Constant reps or time: every set's, unless its values by set are Variable, so only a
+    /// row's `plannedNumbers(round:)` says what a set is planned at.
     public var target: SetTarget
-    /// Nil only for an exercise with no load; one that holds a weight always has one.
+    /// The Constant weight. Nil only for an exercise with no load; one that holds a weight always
+    /// has one.
     public var weight: Weight?
+    // Reps and seconds are apart, as they are stored, so a number keeps its meaning if the
+    // exercise's measure changes.
+    public var repsBySet = SetValues<Int>()
+    public var secondsBySet = SetValues<Int>()
+    /// Amounts in `weight`'s unit.
+    public var weightBySet = SetValues<Double>()
     /// After each set, the last included, which is the way to the next exercise.
     public var rest: Rest
 
@@ -90,6 +99,21 @@ public struct ExercisePlan: Equatable, Sendable {
         self.target = target
         self.weight = weight
         self.rest = rest
+    }
+
+    /// This plan with each value `edited` changed from `base`, and its own values for the rest:
+    /// an edit made over a copy, as a ruler's drag in a sheet is, lands on a plan changed
+    /// meanwhile without undoing that change.
+    public func merging(_ edited: Self, since base: Self) -> Self {
+        var merged = self
+        if edited.sets != base.sets { merged.sets = edited.sets }
+        if edited.target != base.target { merged.target = edited.target }
+        if edited.weight != base.weight { merged.weight = edited.weight }
+        if edited.repsBySet != base.repsBySet { merged.repsBySet = edited.repsBySet }
+        if edited.secondsBySet != base.secondsBySet { merged.secondsBySet = edited.secondsBySet }
+        if edited.weightBySet != base.weightBySet { merged.weightBySet = edited.weightBySet }
+        if edited.rest != base.rest { merged.rest = edited.rest }
+        return merged
     }
 }
 

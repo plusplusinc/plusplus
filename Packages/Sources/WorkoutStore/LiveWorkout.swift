@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 
 /// A workout in progress: its plan and what is logged so far. It answers where it is (the set
 /// to do next, its exercise, whether it is done, which rows are finished, which show their
@@ -30,11 +31,24 @@ public struct LiveWorkout: Equatable, Sendable {
         !workout.exercises.isEmpty && currentSet == nil
     }
 
-    /// How many sets are logged, out of all the workout plans, a side counting as one, in the
-    /// one wording the Watch's time page and the workout screen share: "2 of 9 sets".
+    /// The sets done, and the total: those done plus those left. A left and right pair is one
+    /// set, done once both sides are, as Log counts it (`WorkoutSession.setsDone`). A set done
+    /// keeps its credit when its exercise is removed or its sets lowered, so the count never
+    /// passes the total, and reaches it only once every set is done. The one count the workout
+    /// screen, the Watch's time page, and its finish page read.
+    public var setsTally: (done: Int, total: Int) {
+        let logged = Set(workoutSession.sets.map(\.planned))
+        // Disjoint from the sets done: a set left has neither its whole nor every side logged.
+        let left = Set(workout.setOrder.lazy.filter { !$0.isDone(in: logged) }.map(\.wholeSet))
+        let done = workoutSession.setsDone
+        return (done, done + left.count)
+    }
+
+    /// `setsTally` in the one wording the Watch's time page and the workout screen share:
+    /// "2 of 9 sets".
     public func setsText(locale: Locale = .current) -> String {
-        let total = counted(workout.setOrder.count, "set", "sets", locale: locale)
-        return "\(workoutSession.sets.count.localized(locale)) of \(total)"
+        let (done, total) = setsTally
+        return "\(done.localized(locale)) of \(counted(total, "set", "sets", locale: locale))"
     }
 
     /// The rows with every set logged, whose nodes show them done. Never a row with none
@@ -69,7 +83,14 @@ public struct LiveWorkout: Equatable, Sendable {
         guard let next = workout.nextSet(notIn: done) else { return .last }
         guard next.row != set.row else { return .nextSet }
         let rows = workout.exercises.map(\.id)
-        let isBack = (rows.firstIndex(of: next.row) ?? 0) < (rows.firstIndex(of: set.row) ?? 0)
+        // A set of a row the workout no longer has, as one deleted as it was logged, moves on.
+        guard let nextIndex = rows.firstIndex(of: next.row),
+              let setIndex = rows.firstIndex(of: set.row)
+        else {
+            Logger.storage.error("A set was logged for a row the workout doesn't have")
+            return .nextExercise(to: next, way: .onward)
+        }
+        let isBack = nextIndex < setIndex
         let way: MoveWay = if !isBack {
             .onward
         } else if next.round != set.round, workout.isInSuperset(next.row) {

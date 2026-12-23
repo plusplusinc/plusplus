@@ -25,7 +25,10 @@ extension TimedSetTests {
         let goblet = try WorkoutExercise.builtIn("Goblet squat") { $0.sets = 2 }
         var workout = Workout(exercises: [squat, bench, goblet])
         workout.join(workout.exercises[1].id, .below)
-        let leads = workout.setOrder.map { workout.startIn(before: $0) }
+        let order = workout.setOrder
+        let leads = order.indices.map { index in
+            Workout.startIn(before: order[index], after: index > 0 ? order[index - 1] : nil)
+        }
         let first = LiveWorkout.startIn
         let side = LiveWorkout.startInSides
         // Left, right, left, right; then the superset's members alternating, two rounds.
@@ -102,13 +105,13 @@ extension TimedSetTests {
             WorkoutExercise.builtIn("Push-up") { $0.sets = 1 },
         ]))
         let hold = Self.lead - LiveWorkout.startInHold / 2
-        for (live, up) in [(plank, WorkoutPhase.timing(.counting)), (push, .running)] {
+        for live in [plank, push] {
             for second in [2, hold] {
-                #expect(WorkoutPhase(resuming: live, at: Self.at(second)) == .timing(.startIn))
+                #expect(WorkoutPhase(resuming: live, at: Self.at(second)) == .countingIn)
                 // Its count is kept, not begun again from the relaunch.
                 #expect(live.beginningCount(at: Self.at(second)) == live.workoutSession)
             }
-            #expect(WorkoutPhase(resuming: live, at: Self.at(Self.lead)) == up)
+            #expect(WorkoutPhase(resuming: live, at: Self.at(Self.lead)) == .running)
         }
         #expect(plank.timedSet?.startIn(atClock: 2) == Self.lead - 2)
     }
@@ -128,5 +131,97 @@ extension TimedSetTests {
         let begun = Self.landed(after, at: leave + 0.5)
         #expect(begun.workoutSession.count?.startClock == leave + Self.lead)
         #expect(begun.countStage(at: Self.at(leave + 1)) == .startIn)
+    }
+
+    /// The plan puts the plank's second set right after its first, but the row was done
+    /// between them: the plank comes up again, as another exercise's set did last.
+    @Test("Back on an exercise after another's set, Start in runs, on the phone, Watch, and card")
+    func startInComingBack() throws {
+        var plank = try WorkoutExercise.builtIn("Plank") { $0.sets = 2 }
+        plank.plan.target = .time(seconds: 30)
+        plank.setRest(0)
+        var row = try WorkoutExercise.builtIn("Barbell row") { $0.sets = 1 }
+        row.setRest(60)
+        // Plank 1 counts 10 to 40; then the plank goes below the row, which is up.
+        var after = try Self.logged(Self.started(Workout(exercises: [plank, row])), at: 40)
+        after.workout.move(plank.id, to: .end)
+        let back = try Self.logged(Self.landed(after, at: 41), at: 50)
+        let rest = try #require(back.rest())
+        #expect(rest.next.row == plank.id)
+        let leave = rest.leaveClock
+        let lead = Self.lead
+
+        let begun = Self.landed(back, at: leave + 0.5)
+        #expect(begun.workoutSession.count?.startClock == leave + lead, "From the rest's end")
+        let skipped = back.skippingRest(at: Self.at(80))
+        let skip = 80 + LiveWorkout.skipHold
+        #expect(skipped.count?.startClock == skip + lead, "From the skip")
+        let card = try #require(back.activityState(
+            at: Self.at(80),
+            locale: Locale(identifier: "en_US"),
+        ))
+        #expect(card.nextCount?.start == back.workoutSession.date(ofClock: leave + lead))
+        let face = try #require(back.watchFace(at: Self.at(leave + 0.5)))
+        #expect(face.countLeft == Double(LiveWorkout.startIn))
+    }
+
+    /// Unsettled after either edit, "Start in" would sit at 0:00 with no key, or hold over a
+    /// count already running.
+    @Test("""
+    An edit settles on its set's count under a rest made longer, which stays over, and on \
+    another set's, up
+    """)
+    func settleEditOfAnotherSet() throws {
+        let logged = try Self.logged(Self.started(Self.workout()), at: 22)
+        let arrived = try #require(logged.handling(.arrived, at: Self.at(23)))
+        let count = try #require(arrived.setCount)
+        var longer = arrived.workout
+        longer.exercises[0].setRest(60)
+        let live = try #require(arrived.handling(.edited(longer), at: Self.at(24)))
+        // The rest was over: the longer one never runs again (`LiveWorkout.keepingRestOver`).
+        #expect(live.situation(at: Self.at(24)) == .countingIn(count))
+        var running = WorkoutPhase.running
+        running.settleEdit(on: live, upOn: count.set, from: nil, at: Self.at(24))
+        #expect(running == .countingIn, "Its Start in still runs")
+        var countingIn = WorkoutPhase.countingIn
+        let up = Self.at(count.startClock + 1)
+        let other = SetCount(set: count.set, startClock: 99)
+        countingIn.settleEdit(on: live, upOn: count.set, from: other, at: up)
+        #expect(countingIn == .running, "The edit put a count already running in its place")
+    }
+
+    @Test("Reps turned to a time during the first Start in: the time still starts as it ends")
+    func editInFirstStartIn() throws {
+        let push = try WorkoutExercise.builtIn("Push-up") { $0.sets = 2 }
+        let workout = Workout(exercises: [push])
+        let made = LiveWorkout(workout: workout, workoutSession: WorkoutSession(
+            workoutID: workout.id,
+            workoutName: "Test",
+            startedAt: Self.at(0),
+        ))
+        let landed = try #require(made.handling(.startLanded, at: Self.at(0)))
+        var timed = workout
+        timed.exercises[0].plan.target = .time(seconds: 30)
+        let edited = try #require(landed.handling(.edited(timed), at: Self.at(3)))
+        #expect(edited.workoutSession.count?.startClock == 0)
+        let elapsed = edited.workoutSession.elapsed(at: Self.at(3 + Self.lead))
+        #expect(elapsed <= .seconds(1), "The time ran through Start in: \(elapsed)")
+    }
+
+    /// `timeStartsWithFirstSet`'s paused case lands at 10 s, where another check refuses it.
+    @Test("A landing under a second in, after a pause, leaves the start where it was")
+    func landingAfterPause() throws {
+        let workout = try Workout(exercises: [.builtIn("Push-up")])
+        let resumed = WorkoutSession(
+            workoutID: workout.id,
+            workoutName: "Test",
+            startedAt: Self.at(0),
+        )
+        .pausing(at: Self.at(0.3))
+        .resuming(at: Self.at(10))
+        let landed = LiveWorkout(workout: workout, workoutSession: resumed)
+            .landingStart(at: Self.at(10.2))
+        #expect(landed.startedAt == Self.at(0))
+        #expect(landed.pauses.allSatisfy { $0.start >= landed.startedAt })
     }
 }

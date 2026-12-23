@@ -9,6 +9,8 @@ import Foundation
 public struct LinkedWorkout: Codable, Equatable, Sendable {
     /// The phone's last state, with the plan it last sent.
     public private(set) var base: LinkState?
+    /// The `LinkState.planRev` of the plan held; nil before one, or from an older phone build.
+    public private(set) var planRev: Int?
     /// What the wrist did that the phone has not confirmed, in order.
     public private(set) var pending: [LinkAction] = []
     private var nextSeq = 1
@@ -18,6 +20,10 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
     public private(set) var ended: LinkEnd?
     /// Discarded on the wrist, before the phone heard.
     public private(set) var isDiscarded = false
+    /// Discarded on the wrist, and the phone has not confirmed it: kept until the phone's end.
+    public var holdsDiscard: Bool {
+        isDiscarded && pending.contains { $0.action.action == .discard }
+    }
 
     public init() { }
 
@@ -69,10 +75,19 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
         var state = state
         if state.plan == nil {
             state.plan = base?.plan
+        } else {
+            planRev = state.planRev
         }
         base = state
         pending.removeAll { $0.seq <= state.watchSeq }
         nextSeq = max(nextSeq, state.watchSeq + 1)
+    }
+
+    /// Whether the phone's last state goes with a plan other than the one held, whose state was
+    /// lost or overtaken: the Watch asks for it (`LinkMessage.Body.hello`).
+    public var lacksPlan: Bool {
+        guard let wanted = base?.planRev else { return false }
+        return wanted != planRev
     }
 
     /// The phone's workout is over.

@@ -27,19 +27,14 @@
 # it. A
 # worktree left detached keeps the branch it last left (on 2026-11-13 an agent detached its lead's
 # worktree and a tidy deleted the lead's fresh branch, which was at main). Closed but
-# unmerged PRs are never cleaned up; their work may still be wanted. A removed worktree's own
-# simulator, "PlusPlus <worktree>" (see scripts/common.sh), is shut down and deleted with it, and
-# so is the recorded simulator of a worktree removed by hand; this is the only script that deletes
-# a simulator. A worktree's extras, "PlusPlus <worktree> <label>" from `scripts/sim.sh create`, go
-# whenever its own does. A worktree simulator, or an extra, booted but unused for 30 minutes
-# (PLUSPLUS_SIM_IDLE_MINUTES) is shut down, and one shut down and unused for a day
-# (PLUSPLUS_SIM_DELETE_HOURS) is deleted
-# though its worktree stays, unless an xcodebuild runs in that worktree; the worktree's next run
-# creates it again. The main checkout's simulator, and one with no record (a person's), are never
-# deleted for sitting unused. A file or folder in .slices/ goes too once every board card it names
+# unmerged PRs are never cleaned up; their work may still be wanted. A shared simulator unused for
+# 30 minutes, or whose checkout is gone, is given back, and a "PlusPlus <worktree>" one, from
+# before they were shared, is deleted once shut down an hour (scripts/shared-simulators.py). This
+# is the only script that deletes a simulator. A file or folder in .slices/ goes too once every board card it names
 # (by item id, PVTI_...) is Done, unless it is named after a live worktree or branch; one that names none, or a
-# card the board doesn't have, is kept. Last, it keeps the simulator runtimes on the newest iOS,
-# Xcode's SDK: it downloads that runtime when missing, then deletes older ones (see the end).
+# card the board doesn't have, is kept. It keeps the simulator runtimes on the newest iOS,
+# Xcode's SDK: it downloads that runtime when missing, then deletes older ones. Last, it deletes
+# the build folders in the .build/ of an agent's worktree idle a day (see the end).
 #
 #   scripts/tidy.sh            # remove, and print each thing removed
 #   scripts/tidy.sh --dry-run  # print what would be removed
@@ -68,6 +63,15 @@ source "$ROOT/scripts/common.sh"
 
 FRESH_SECONDS=$((24 * 60 * 60))
 
+run() {
+    echo "tidy: $*"
+    [ "$DRY_RUN" -eq 1 ] || "$@" > /dev/null
+}
+
+# Turns on .claude/hooks/pre-push, the main checkout's copy, for every worktree. A hooks folder
+# someone set themselves stays.
+git config core.hooksPath > /dev/null || run git config core.hooksPath "$ROOT/.claude/hooks"
+
 # Fetches over HTTPS with gh's token, whatever the clone's remote or git's credential setup: a
 # session started from the phone has no SSH key, and gh, which tidy needs below, is signed in.
 fetch() {
@@ -80,42 +84,6 @@ fetch --prune origin
 # "<branch> <head sha> <number>" for every merged PR.
 MERGED=$(gh pr list --state merged --limit 500 --json headRefName,headRefOid,number \
     --jq '.[] | "\(.headRefName) \(.headRefOid) \(.number)"')
-
-run() {
-    echo "tidy: $*"
-    [ "$DRY_RUN" -eq 1 ] || "$@" > /dev/null
-}
-
-# Shuts down and deletes a worktree's own simulator and its extras, those it has, saying why when
-# given a reason. Fails when it could not delete one. With --if-shut-down, for a worktree still
-# there, it deletes them only while all are shut down and otherwise fails, deleting none: a
-# script that boots a simulator is mid-run on it.
-#
-#   delete_simulator [--if-shut-down] <worktree path or name> [reason]
-delete_simulator() {
-    local only_shut_down=0 status=0 rows udid state name
-    [ "$1" = --if-shut-down ] && only_shut_down=1 && shift
-    rows=$(checkout_simulators "$(worktree_simulator "$1")") || return 1
-    [ -n "$rows" ] || return 0
-    if [ "$only_shut_down" -eq 1 ]; then
-        while IFS=$'\t' read -r udid state name; do
-            [ "$state" = Shutdown ] && continue
-            echo "tidy: kept simulator \"$name\": ${state:-in an unknown state}, so a script is using it"
-            status=1
-        done <<< "$rows"
-        [ "$status" -eq 0 ] || return 1
-    fi
-    while IFS=$'\t' read -r udid state name; do
-        echo "tidy: delete simulator \"$name\"${2:+, $2}"
-        [ "$DRY_RUN" -eq 1 ] && continue
-        # A failure here says so and lets the rest of the run go on.
-        if ! { [ "$state" != Booted ] || xcrun simctl shutdown "$udid"; } || ! xcrun simctl delete "$udid"; then
-            echo "tidy: could not delete simulator \"$name\" ($udid); agents are denied simctl delete, so ask the maintainer to delete it" >&2
-            status=1
-        fi
-    done <<< "$rows"
-    return "$status"
-}
 
 # Whether a merged PR contains this tip. Fetches the PR's head when the commit is not local.
 in_merged_pr() {
@@ -236,26 +204,36 @@ in_any_merged_pr() {
     [ -n "$LOCAL_HEADS" ] && [ -z "$(printf '%s\n--not\n%s\n' "$1" "$LOCAL_HEADS" | git rev-list --stdin -n 1)" ]
 }
 
-# Seconds since anything in a worktree's git state changed (index, HEAD, a commit).
+# stat's flags for a modification time: the Mac's, or Linux's, where "PR check" runs the tests.
+MODIFIED=(-f %m)
+[ "$(uname)" = Darwin ] || MODIFIED=(-c %Y)
+
+# Seconds since anything in a worktree's git state changed (index, HEAD, a commit). Fails when
+# git can't read the worktree.
 idle_seconds() {
     local git_dir newest
-    git_dir=$(git -C "$1" rev-parse --absolute-git-dir)
-    newest=$(stat -f %m "$git_dir/HEAD" "$git_dir/index" "$git_dir/logs/HEAD" 2> /dev/null | sort -n | tail -1)
-    echo $(($(date +%s) - ${newest:-0}))
+    git_dir=$(git -C "$1" rev-parse --absolute-git-dir 2> /dev/null) || return 1
+    newest=$(stat "${MODIFIED[@]}" "$git_dir/HEAD" "$git_dir/index" "$git_dir/logs/HEAD" 2> /dev/null | sort -n | tail -1)
+    [ -n "$newest" ] || return 1
+    echo $(($(date +%s) - newest))
 }
 
-# "<pid>\t<command>\t<working directory>" for every running process this user can see, read once.
+# "<pid>\t<command>\t<working directory>" for every running process this user can see, read at the
+# start, and again before a build folder is deleted.
 # lsof fails on a process it cannot read, so its status says nothing; an empty list, which tidy's
 # own process alone rules out, means it listed nothing.
-CWDS=$(lsof -a -d cwd -Fpcn 2> /dev/null |
-    awk '/^p/ { pid = substr($0, 2) } /^c/ { cmd = substr($0, 2) } /^n/ { print pid "\t" cmd "\t" substr($0, 2) }' ||
-    true)
+read_cwds() {
+    CWDS=$(lsof -a -d cwd -Fpcn 2> /dev/null |
+        awk '/^p/ { pid = substr($0, 2) } /^c/ { cmd = substr($0, 2) } /^n/ { print pid "\t" cmd "\t" substr($0, 2) }' ||
+        true)
+}
+read_cwds
 
 # Prints why a worktree stays in use: "<command> (pid <pid>) works in it" for a process working in
 # it or a folder inside it, or that it could not be checked; nothing when no process uses it. Tidy's
 # own callers are not exempt: a subagent runs inside its lead's process, so the process that ran
 # tidy may be the live session the worktree belongs to. An agent done with a worktree removes it
-# with `git worktree remove` and leaves tidy its simulator.
+# with `git worktree remove`.
 in_use_by() {
     local path
     if [ -z "$CWDS" ] || ! path=$(cd "$1" && pwd -P); then
@@ -319,7 +297,8 @@ left_branch() {
 # left to git's garbage collection.
 candidates=$(git worktree list --porcelain | awk '
     /^worktree / { path = substr($0, 10) } /^branch / { print path }' | while read -r path; do
-    if [[ "${path##*/}" == agent-* ]] && tip=$(git -C "$path" rev-parse HEAD) && ! in_main "$tip" &&
+    if [[ "${path##*/}" == agent-* ]] && tip=$(git -C "$path" rev-parse HEAD 2> /dev/null) &&
+        ! in_main "$tip" &&
         [ "$(idle_seconds "$path")" -gt "$FRESH_SECONDS" ]; then
         printf '%s\t%s\n' "$path" "$tip"
     fi
@@ -330,13 +309,38 @@ if [ -n "$candidates" ] && ! AGENT_LINES=$(lines_on_main <<< "$candidates"); the
     AGENT_LINES=
 fi
 
+# A worktree folder deleted by hand stays listed until `git worktree prune`, and every git
+# command in it fails, so prune first. Prune leaves a locked one alone,
+# so one left detached at a commit no branch or tag holds is locked first, naming the commit,
+# which pruning would leave to git's garbage collection.
+while IFS=$'\t' read -r gone_path head; do
+    [ ! -d "$gone_path" ] || continue
+    [ -z "$(git for-each-ref --contains "$head" refs/heads refs/tags refs/remotes 2> /dev/null)" ] ||
+        continue
+    echo "tidy: kept $gone_path: its folder is gone, and it was detached at $head, which no branch holds"
+    [ "$DRY_RUN" -eq 1 ] || git worktree lock --reason "folder gone; detached at $head" "$gone_path"
+done < <(git worktree list --porcelain | awk '
+    function emit() { if (path != "" && detached && !locked) print path "\t" head; path = "" }
+    /^worktree / { emit(); path = substr($0, 10); detached = 0; locked = 0 }
+    /^HEAD / { head = substr($0, 6) } /^detached/ { detached = 1 } /^locked/ { locked = 1 }
+    END { emit() }')
+gone=$(git worktree prune --dry-run --verbose 2>&1)
+if [ -n "$gone" ]; then
+    echo "tidy: prune worktrees whose folder is gone:" $(sed 's/^Removing worktrees\/\([^:]*\):.*/\1/' <<< "$gone")
+    [ "$DRY_RUN" -eq 1 ] || git worktree prune
+fi
+
 # Worktrees first: a branch cannot be deleted while one has it checked out. The removed ones are
 # kept in a list, so that a dry run, which removes nothing, still lists the branches they free.
 removed=()
 while IFS=$'\t' read -r lock path branch; do
     [ "$path" = "$ROOT" ] && continue
-    [ -z "$(git -C "$path" status --porcelain)" ] || continue
-    tip=$(git -C "$path" rev-parse HEAD)
+    if ! status=$(git -C "$path" status --porcelain 2> /dev/null) ||
+        ! tip=$(git -C "$path" rev-parse HEAD 2> /dev/null); then
+        echo "tidy: kept $path: git can't read it"
+        continue
+    fi
+    [ -z "$status" ] || continue
     prs=$([ -z "$branch" ] || awk -v b="$branch" '$1 == b { print "#" $3 }' <<< "$MERGED" | paste -sd, -)
     # The agent's worktree's entry, "=" and why not, "=" alone when every line is on main.
     entry=$(WORKTREE="$path" awk -F'\t' '$1 == ENVIRON["WORKTREE"] { print "=" $2; exit }' <<< "$AGENT_LINES")
@@ -376,7 +380,6 @@ while IFS=$'\t' read -r lock path branch; do
             echo "tidy: kept $path: git worktree remove failed" >&2
             continue
         fi
-        delete_simulator "$path" || true
         removed+=("$path")
     elif [ -n "$prs" ]; then
         # A conflict resolved while GitHub rebased the PR changes a patch, so nothing here can
@@ -393,49 +396,10 @@ done < <(git worktree list --porcelain | awk '
     /^locked/ { lock = "locked" }
     END { emit() }')
 
-# A worktree removed with `git worktree remove`, such as one of main added to compare with, leaves
-# its simulator. scripts/common.sh records each worktree simulator it uses; delete the recorded
-# ones whose worktree is gone, and drop their records.
-RECORDS="$ROOT/.git/plusplus-simulators"
-if [ -d "$RECORDS" ]; then
-    live=$(git worktree list --porcelain | awk '/^worktree /{print substr($0,10)}' |
-        while read -r path; do basename "$path"; done)
-    for record in "$RECORDS"/*; do
-        [ -e "$record" ] || continue
-        name=$(basename "$record")
-        grep -qxF "$name" <<< "$live" && continue
-        if delete_simulator "$name" && [ "$DRY_RUN" -eq 0 ]; then
-            rm "$record"
-        fi
-    done
-fi
-
-# A worktree simulator unused for a day, though its worktree stays: delete it and drop its record,
-# and ensure_simulator creates both again on the worktree's next run. This comes before the idle
-# shutdown below, which only shuts one down, so one booted at the start of the run waits for the
-# next. In a dry run a worktree listed above as removed still shows here; it is skipped. A script
-# may have used the simulator since the list was read, so its record's age is checked again, and
-# one that is not shut down when it would be deleted is kept, never shut down: a script that
-# touched the record and booted it after that check is mid-run on it, and a later tidy takes it.
-if stale=$(stale_worktree_simulators); then
-    records=$(simulator_records)
-    while IFS=$'\t' read -r name idle; do
-        [ -n "$name" ] || continue
-        printf '%s\n' "${removed[@]+"${removed[@]##*/}"}" | grep -qxF "$name" && continue
-        [ -n "$(find "$records/$name" ! -newermt "-$DELETE_IDLE_SECONDS seconds" 2> /dev/null)" ] || continue
-        if delete_simulator --if-shut-down "$name" "unused for $((idle / 3600))h" && [ "$DRY_RUN" -eq 0 ]; then
-            rm -f "$records/$name"
-        fi
-    done <<< "$stale"
-else
-    echo "tidy: could not list unused simulators; none deleted" >&2
-fi
-
-# A worktree simulator left booted and idle by an agent that ended without shutting it down.
-while IFS=$'\t' read -r name udid; do
-    echo "tidy: shut down simulator \"$name\", idle over $((IDLE_SHUTDOWN_SECONDS / 60))m"
-    [ "$DRY_RUN" -eq 1 ] || xcrun simctl shutdown "$udid" || true
-done < <(idle_worktree_simulators)
+# Shared simulators no one uses any more go back, and the ones checkouts had before go.
+dry=()
+[ "$DRY_RUN" -eq 1 ] && dry=(--dry-run)
+shared_simulators tidy ${dry[@]+"${dry[@]}"} || echo "tidy: could not tidy the simulators" >&2
 
 # Each remaining worktree's branch, or for a detached one the branch it left.
 checked_out=$(git worktree list --porcelain |
@@ -512,9 +476,17 @@ runs = any(r["platform"] == "iOS" and r["isAvailable"] and version(r["version"])
            and any(t["identifier"] == iphone for t in r["supportedDeviceTypes"])
            for r in simctl("list", "--json", "runtimes")["runtimes"])
 print("ready" if runs else "missing")
+# A shared simulator still on one is held, or tidy above would have moved it; deleting its runtime
+# would delete it, and its id with it.
+shared = {runtime for runtime, devices in simctl("list", "devices", "--json")["devices"].items()
+          if any(d["name"].startswith("PlusPlus Shared ") for d in devices)}
 for image in simctl("runtime", "list", "-j").values():
     if image["platformIdentifier"] == "com.apple.platform.iphonesimulator" and version(image["version"]) < sdk:
-        print(image["identifier"], image["version"])
+        if image["runtimeIdentifier"] in shared:
+            print("tidy: kept the iOS", image["version"], "simulator runtime: a shared simulator in use is on it",
+                  file=sys.stderr)
+        else:
+            print(image["identifier"], image["version"])
 ' "$sdk")
 read -r current <<< "$plan"
 if [ "$current" = missing ]; then
@@ -535,3 +507,54 @@ else
     done < <(tail -n +2 <<< "$plan")
     run xcrun simctl delete unavailable
 fi
+
+# An agent's worktree kept above, unlocked and idle a day, keeps its build output for good: the
+# 32 of them on 2026-12-22 held 57 GB in .build/. Its build folders go, and the worktree, its
+# commits, and the rest of .build/ (screenshots, recordings, evidence) stay. A build folder is
+# one Xcode's derived data or SwiftPM's build makes, by its contents, whatever an agent named it.
+# Only an agent's, `agent-<id>`, never a session's or the main checkout's, and kept while a
+# process works in it or names it in its command line, or while anything in .build/ changed in
+# the last day (a build writes there without touching git). Each is renamed before it is deleted,
+# since the session hook stops tidy after two minutes; a renamed one left over goes next time.
+# Last, for the same reason.
+while IFS=$'\t' read -r lock path; do
+    [[ "${path##*/}" == agent-* ]] && [ -d "$path/.build" ] && [ "$lock" = open ] || continue
+    printf '%s\n' "${removed[@]+"${removed[@]}"}" | grep -qxF "$path" && continue
+    idle=$(idle_seconds "$path") && [ "$idle" -gt "$FRESH_SECONDS" ] || continue
+    [ -z "$(find "$path/.build" -maxdepth 3 -name '.freeing-*' -prune -o \
+        -newermt "-$FRESH_SECONDS seconds" -print -quit)" ] || continue
+    folders=()
+    for folder in "$path"/.build/*/ "$path"/.build/.freeing-*/; do
+        folder=${folder%/}
+        [ -d "$folder" ] || continue
+        if [[ "${folder##*/}" == .freeing-* ]] || { [ -d "$folder/Build" ] && [ -d "$folder/Logs" ]; } ||
+            [ -f "$folder/workspace-state.json" ]; then
+            folders+=("$folder")
+        fi
+    done
+    [ "${#folders[@]}" -gt 0 ] || continue
+    # Read now, not at the start: a lead may resume an agent while tidy frees another.
+    read_cwds
+    use=$(in_use_by "$path")
+    # Into a variable first: grep -q stops reading early, and under pipefail ps's broken pipe
+    # would read as no match.
+    commands=$(ps -axww -o command=)
+    [ -n "$use" ] || ! grep -qF "$path/" <<< "$commands" || use="a running command names it"
+    [ ! -e "$(git -C "$path" rev-parse --absolute-git-dir)/locked" ] || use="it is locked"
+    if [ -n "$use" ]; then
+        echo "tidy: kept $path/.build: $use"
+        continue
+    fi
+    for folder in "${folders[@]}"; do
+        echo "tidy: delete $folder, idle $((idle / 86400))d"
+        [ "$DRY_RUN" -eq 0 ] || continue
+        freeing=$folder
+        [[ "${folder##*/}" == .freeing-* ]] || freeing="$path/.build/.freeing-${folder##*/}"
+        { [ "$freeing" = "$folder" ] || mv "$folder" "$freeing"; } && rm -rf "$freeing" ||
+            echo "tidy: could not delete $folder" >&2
+    done
+done < <(git worktree list --porcelain | awk '
+    function emit() { if (path != "") print lock "\t" path; path = "" }
+    /^worktree / { emit(); path = substr($0, 10); lock = "open" }
+    /^locked/ { lock = "locked" }
+    END { emit() }')

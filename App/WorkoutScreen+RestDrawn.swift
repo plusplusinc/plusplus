@@ -82,11 +82,11 @@ extension WorkoutScreen {
     /// The rest between two sets of the current exercise, `id`, in its figures' slot: running
     /// from the log until its end, then over as it swaps back; else unseen, keeping the slot as
     /// tall as the rest for every set of an exercise that rests between them. Nil for any other
-    /// row, and an exercise with no rest between its sets.
+    /// row, and an exercise with no rest between its sets but the one running: a superset's
+    /// member up again in its next round, as a reorder mid-round leaves it, rests the round's
+    /// rest there (`Workout.restBetweenSets(after:)`).
     func setRest(of id: WorkoutExercise.ID, current: WorkoutExercise.ID?) -> SetRest? {
-        guard id == current, let shown,
-              let gap = workout.restBetweenSets(of: id).map(LiveWorkout.running(rest:)), gap > 0
-        else { return nil }
+        guard id == current, shown != nil else { return nil }
         if let within = phase.drawnRest, within.isWithinExercise, within.beat >= .shown,
            let (resting, workoutSession) = drawnResting
         {
@@ -106,7 +106,8 @@ extension WorkoutScreen {
                 isPaused: workoutSession.isPaused,
             )
         }
-        return SetRest(isRunning: false, length: gap)
+        let gap = workout.restBetweenSets(of: id).map(LiveWorkout.running(rest:)) ?? 0
+        return gap > 0 ? SetRest(isRunning: false, length: gap) : nil
     }
 }
 

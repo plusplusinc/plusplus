@@ -31,15 +31,30 @@ extension Workout {
     /// superset's members in one round; a superset's rest after each round where a round ends;
     /// else the row's own rest, to its next set or to another exercise alike. A superset member
     /// whose partners have run out of sets goes on alone with no rest between its sets, as the
-    /// screen promises before the log (`LiveWorkout.restLength(after:leadingTo:)`).
+    /// screen promises before the log (`LiveWorkout.restLength(after:leadingTo:)`); one a
+    /// reorder mid-round brings up twice, its partners' sets still to come, rests the round's
+    /// rest between the two (decided 2026-12-23).
     public func rest(after set: PlannedSet, before next: PlannedSet?) -> Int {
         guard let next, let row = exercises.first(where: { $0.id == set.row }) else { return 0 }
         if let round = restAfterRound(of: set.row) {
-            guard next.row != set.row else { return 0 }
+            guard next.row != set.row else {
+                return next.round == set.round ? 0 : restBetweenRounds(after: set) ?? 0
+            }
             let sameSuperset = exercises.first { $0.id == next.row }?.supersetID == row.supersetID
             return sameSuperset && next.round == set.round ? 0 : round
         }
         return next.row == set.row && next.round == set.round ? 0 : row.rest
+    }
+
+    /// The superset's rest after `set`, a member's last side, before the same member's next
+    /// round: while a partner still has a set in a later round, as when a reorder mid-round put
+    /// the member ahead of the partners it was behind; nil once they have all run out, or for a
+    /// plain row.
+    private func restBetweenRounds(after set: PlannedSet) -> Int? {
+        guard let round = restAfterRound(of: set.row),
+              partners(of: set.row).contains(where: { $0.plan.sets > set.round })
+        else { return nil }
+        return round
     }
 
     /// The rest between two sets of `id`, in seconds, where a screen runs one: none in a
@@ -53,12 +68,13 @@ extension Workout {
     }
 
     /// The rest between sets that follows `set`, where its row rests between them: none after a
-    /// side its other side follows.
+    /// side its other side follows. A superset member up again in its next round rests the
+    /// superset's rest while a partner has a set still to come (`rest(after:before:)`).
     public func restBetweenSets(after set: PlannedSet) -> Int? {
         guard let row = exercises.first(where: { $0.id == set.row }),
               set.side == row.sides.last
         else { return nil }
-        return restBetweenSets(of: set.row)
+        return restBetweenSets(of: set.row) ?? restBetweenRounds(after: set)
     }
 }
 
@@ -132,22 +148,24 @@ extension LiveWorkout {
     /// 2026-11-24).
     public static let skipHold = 0.25
 
-    /// The rest after the last set logged, while there is one: nil with no gap after it, a set
-    /// logged before its clock was kept, or nothing left to do. Whether it is over is the
-    /// caller's, at its moment.
+    /// The rest after the last set logged, while there is one: nil with no gap after it, one an
+    /// edit kept at none, a set logged before its clock was kept, or nothing left to do. Whether
+    /// it is over is the caller's, at its moment.
     public func rest() -> WorkoutRest? {
         guard let last = workoutSession.sets.last, let start = last.clockWhenLogged,
               let next = currentSet
         else { return nil }
         let gap = Self.running(rest: workout.rest(after: last.planned, before: next))
         guard gap > 0 else { return nil }
-        return WorkoutRest(
+        let rest = WorkoutRest(
             after: last.planned,
             next: next,
             length: max(0, gap + last.restAdjustment),
             startClock: start,
             skippedAt: last.restSkippedAt,
         )
+        // One that leaves at its log is one an edit kept at none (`keepingRestOver(for:at:)`).
+        return rest.leaveClock > start ? rest : nil
     }
 
     /// The rest after `set`, while it is the one after the last set logged: nil after any other.
@@ -159,8 +177,8 @@ extension LiveWorkout {
 
     /// How long before `set` begins its count's "Start in" does, with its hold; 0 for none.
     func countLead(before set: PlannedSet) -> Double {
-        let startIn = workout.startIn(before: set)
-        return startIn > 0 ? Double(startIn) + Self.startInHold : 0
+        let due = startIn(before: set)
+        return due > 0 ? Double(due) + Self.startInHold : 0
     }
 
     /// The workout with the rest running after the last set made longer by `seconds`, as a +15 s

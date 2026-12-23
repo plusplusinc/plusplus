@@ -1,57 +1,96 @@
+import Foundation
+
 extension WorkoutPhase {
-    /// At rest on a set: timed, at its count's `count`, or not, with none.
-    static func atRest(on count: CountStage?) -> Self {
-        count.map(timing) ?? .running
+    /// At rest on the set `situation` is on: in its "Start in", else up.
+    static func atRest(in situation: WorkoutSituation) -> Self {
+        if case .countingIn = situation {
+            return .countingIn
+        }
+        return .running
     }
 
     /// A held set's beat is over: the line rolls on, and the workout is at rest on the next set,
-    /// timed (`count`, its count begun as it shows) or not.
+    /// in `situation`, its count begun as it shows.
     @discardableResult
-    public mutating func rollOn(on count: CountStage?) -> Bool {
+    public mutating func rollOn(in situation: WorkoutSituation) -> Bool {
         guard case .held = self else { return false }
-        self = .atRest(on: count)
+        self = .atRest(in: situation)
         return true
     }
 
-    /// "Start in" has run to 0: a timed set counts, and a reps set
-    /// stands as one with no "Start in" does. Only from "Start in".
+    /// "Start in" has run to 0: the set is up, a timed one counting, a reps one standing as one
+    /// with no "Start in" does. Only from "Start in", once.
     @discardableResult
-    public mutating func startCount(isTimed: Bool) -> Bool {
-        guard self == .timing(.startIn) else { return false }
-        self = isTimed ? .timing(.counting) : .running
+    public mutating func startCount() -> Bool {
+        guard self == .countingIn else { return false }
+        self = .running
         return true
     }
 
-    /// An edit under the screen at rest (a row added, deleted, moved, changed to reps or to a
-    /// time) made another set current, or took the count away: at rest on what the store says
-    /// now, `count`. Only at rest, never mid-sequence, whose own landing takes the count's stage.
+    /// After any write of `live` under the screen settled, at rest on a set or in a rest drawn
+    /// and settled, the screen up on `set` before it, with `count`: where the store now puts a
+    /// screen opening on it (`init(resuming:at:)`), so an edit (a row added, deleted, moved, its
+    /// sets, rest, reps or time changed) never leaves the screen in a rest the store has none
+    /// of, nor up on a set the store rests before. Three beats the store can't say stay as the
+    /// screen plays them:
+    /// - At rest on the same set, any rest before it is past, as the screen has landed on it
+    ///   (`LiveWorkout.landing(at:)`): a rest made longer never comes back.
+    /// - At rest, a "Start in" just run out ends with its light tap, so a name typed then leaves
+    ///   it be.
+    /// - In a rest, its end, with its move, as long as anything is left to do: the rest drawn
+    ///   again toward the set it now leads to, the next exercise's or its own exercise's next,
+    ///   its end played at once where the edit took the rest away.
+    ///
+    /// Never mid-sequence, whose own landing takes the count and the rest.
     @discardableResult
-    public mutating func settleCount(on count: CountStage?) -> Bool {
-        guard isAtRest, timing != count else { return false }
-        self = .atRest(on: count)
+    public mutating func settleEdit(
+        on live: LiveWorkout?,
+        upOn set: PlannedSet?,
+        from count: SetCount?,
+        at now: Date,
+    ) -> Bool {
+        let settled: Self
+        switch self {
+        case .running, .countingIn:
+            if let live, live.currentSet == set {
+                settled = .atRest(in: live.landing(at: now))
+            } else {
+                settled = Self(resuming: live, at: now)
+            }
+            if self == .countingIn, settled == .running, live?.setCount != nil,
+               live?.setCount == count
+            {
+                return false
+            }
+        case let .resting(rest) where rest.beat == .settled:
+            settled = live.flatMap { Self.settledRest(after: rest.set, on: $0) }
+                .map(Self.resting) ?? Self(resuming: live, at: now)
+        default:
+            return false
+        }
+        guard settled != self else { return false }
+        self = settled
         return true
     }
 
     /// Whether the workout is at rest on a set, timed or not: the key's tap is the set's.
     public var isAtRest: Bool {
-        self == .running || timing != nil
+        self == .running || self == .countingIn
     }
 
-    /// The timed set's count while the workout is at rest on one.
-    public var timing: CountStage? {
-        guard case let .timing(stage) = self else { return nil }
-        return stage
+    /// Whether the key takes a log: only at rest, never during "Start in", on a reps set or a
+    /// timed one, since the set hasn't begun (decided 2026-11-23). While a set is held, a second
+    /// tap in its beat, as a double tap would be, is dropped; while the workout moves on, the
+    /// stored workout is already past the set drawn as current, and a log taken then would land
+    /// on a set, or an exercise, not yet shown.
+    public var takesLog: Bool {
+        self == .running
     }
 
-    /// The count End came in, drawn as it stood until the workout goes.
-    public var endingCount: CountStage? {
+    /// Where End took over at rest, while ending: drawn as it stood until the workout goes.
+    public var endingTookOver: Ending.AtRest? {
         guard case let .ending(ending) = self else { return nil }
-        return ending.count
-    }
-
-    /// The count as drawn: at rest on it, or as End found it until the workout goes.
-    public var drawnCount: CountStage? {
-        timing ?? endingCount
+        return ending.tookOver
     }
 
     /// Coming back to a set out of a rest, whose end began the set's count: within one exercise

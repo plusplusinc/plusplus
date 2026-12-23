@@ -15,7 +15,7 @@ scripts/run.sh --stress [name]          # into a workout built to break a layout
 scripts/run.sh --stress-started [name]  # the same, started
 ```
 
-Builds Debug, boots the checkout's own simulator, "PlusPlus <folder>" (or
+Builds Debug, borrows and boots a shared simulator (or
 `PLUSPLUS_SIMULATOR="iPhone 17 Pro"`), installs and launches the app, and writes
 `.build/screenshots/<name>.png`, printing its path last; Read it.
 
@@ -26,13 +26,14 @@ scripts/sim.sh shots [name]             # <name>.light.png, .dark.png, .xxxl.png
 scripts/sim.sh screenshot [name]        # one capture of whatever is on screen now
 scripts/sim.sh appearance light|dark
 scripts/sim.sh content-size <category>  # large is the default; accessibility-extra-extra-extra-large the top
-scripts/sim.sh reset                    # light, large, keyboard not minimized; scripts/test.sh sim runs it on the checkout's own
+scripts/sim.sh reset                    # light, large, keyboard not minimized; scripts/test.sh sim runs it
 scripts/sim.sh relaunch                 # terminate and launch the installed build; boots the simulator if needed
 scripts/sim.sh log [minutes]            # the app's own log lines plus errors and faults; last 5 minutes by default
-scripts/sim.sh erase                    # erase the checkout's own simulator and reset it; the app is gone after
-scripts/sim.sh shutdown                 # shut down the checkout's simulators; run it when your task reports
-scripts/sim.sh list                     # booted worktree simulators, each with its worktree and idle time
-scripts/sim.sh create <label> "<type>"  # another device's simulator; prints its name
+scripts/sim.sh erase                    # erase the shared simulator held and reset it; the app is gone after
+scripts/sim.sh udid                     # its id, for axe and simctl; fails once another checkout has it
+scripts/sim.sh shutdown                 # shut down and give back what this checkout holds; run it when your task reports
+scripts/sim.sh list                     # who holds each shared simulator, and its last use
+scripts/sim.sh borrow "<type>"          # another device's simulator; prints its name
 ```
 
 `shots` is the whole checklist in one command and leaves the device at the defaults. Every
@@ -78,8 +79,8 @@ the frames or by logging its frame during the move.
   is on the maintainer's Mac but not in the `Brewfile`. Use it for a one-off tap or to read a
   frame. Anything multi-step, or that has to come out the same twice, belongs in a
   `PlusPlusUITests` test, and XCUITest's taps and swipes land where AXe's do not.
-  Claude's own simulator tool is not for agents: it asks the maintainer to approve each simulator,
-  and every worktree's is new, so an unattended session stalls on it. Where AXe falls short:
+  Write `--udid "$(scripts/sim.sh udid)"`, never a saved id: after 30 minutes with no script run,
+  the simulator can be another agent's. Where AXe falls short:
   - The workout screen, and the sheets it presents, sit inside `swipeActionsContainer()`, which
     drops a synthetic tap that goes down and up in the same instant. `axe tap` therefore does
     nothing at all there, on a button or a search field, and reads as a dead control; hold the

@@ -207,7 +207,10 @@ extension SituationWalkTests {
             if let current = live.currentSet {
                 actions.append(.log(current))
                 if let row = live.currentExercise {
-                    actions.append(.log(current, done: Self.more(row.plannedNumbers)))
+                    actions.append(.log(
+                        current,
+                        done: Self.more(row.plannedNumbers(round: current.round)),
+                    ))
                 }
                 let after = live.workout.nextSet(
                     notIn: Set(live.workoutSession.sets.map(\.planned)).union([current]),
@@ -238,7 +241,9 @@ extension SituationWalkTests {
         }
 
         /// A row deleted (the current one, else the last), the current row's measure flipped, a
-        /// set added to the last row.
+        /// set added to the last row, with the rest after the last set logged raised to its
+        /// longest while a set is current, which would run that rest again, over or not. One
+        /// edit, not two: a fourth tripled the walk's time.
         func edits(of live: LiveWorkout) -> [Workout] {
             var edits: [Workout] = []
             let rows = live.workout.exercises
@@ -255,6 +260,23 @@ extension SituationWalkTests {
             }
             var added = live.workout
             added.exercises[added.exercises.count - 1].plan.sets += 1
+            // Past the last set, a set added rests as it should, without the rest raised. Nor is
+            // it raised over a count begun before the rest's end, which an edit lengthening a
+            // running rest leaves to run out under it (+15 s refuses that rest).
+            let countUnder = if let count = live.workoutSession.count, let rest = live.rest() {
+                count.startClock < rest.leaveClock
+            } else {
+                false
+            }
+            if live.currentSet != nil, !countUnder,
+               let rested = live.workoutSession.sets.last?.row,
+               let index = added.exercises.firstIndex(where: { $0.id == rested })
+            {
+                added.exercises[index].setRest(WorkoutExercise.restRange.upperBound)
+                if added.isInSuperset(rested) {
+                    added.setRestAfterRound(WorkoutExercise.restRange.upperBound, of: rested)
+                }
+            }
             edits.append(added)
             return edits
         }
@@ -298,6 +320,10 @@ extension SituationWalkTests {
             let opened = WorkoutPhase(resuming: shown, at: now)
             if !Self.opens(opened, on: shown == nil ? .notStarted : situation) {
                 fail("a screen opens on \(opened)")
+            }
+            let status = shown.flatMap { opened.statusOfSet(shown: $0, stored: $0, at: now) }
+            if let shown, !Self.statusFits(status, in: situation, opened: opened, on: shown) {
+                fail("a screen opens on \(opened) its set \(String(describing: status))")
             }
             // 4. and 5. Time settled; an event again at the same moment changes nothing more.
             if case let .doing(_, timed?) = situation, event == .timePassed,

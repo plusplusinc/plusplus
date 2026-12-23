@@ -5,190 +5,113 @@ description: Lead the next card on the board, a feature slice or a standalone ta
 
 The main session runs this as the lead described in `CLAUDE.md` ("Building features"). The
 maintainer clears the context between slices, so everything needed to continue lives on the
-project board.
+project board. Start and Finish are steps. The rest is what to aim for, the hard limits, and
+what the tools won't tell you; how to get there is your judgment.
 
 ## Start
 
 1. Find the card: the In Progress card, otherwise the topmost Definitely card (`scripts/board.sh
-   list` prints the queue in order, then `scripts/board.sh show <id>`). A card with a Feature is
-   a slice of that feature, one without is a standalone task, and a Maybe card is never
-   picked, nor one with a `Nightly:` line unless the maintainer or this session's brief names
-   it (5). Its State section names the worktree, branch, PR, phase, next step, and the leading
-   session's id. An In Progress card led by another session that is still active
-   (`get_session` with that id, and its worktree's processes) is left to it, and you take the
-   next Definitely card; one naming this session's own id is yours.
+   list`, then `scripts/board.sh show <id>`). Never pick a Maybe card, nor one with a `Nightly:`
+   line unless the maintainer or this session's brief names it. Its State section names the
+   worktree, branch, PR, phase, next step, and leading session. A card whose leading session is
+   still active (`get_session`, and its worktree's processes) is left to it.
 2. Retitle the session for the card (`set_session_title`, with the `session_id` that
-   `get_session` with no arguments returns), so the maintainer can find it later.
+   `get_session` with no arguments returns).
 3. An open nightly retro PR (`gh pr list --search "Retro of in:title"`) comes first: update it
-   from `main`, check each hunk against `main`, then trim, merge, or close it, and say in a line
-   what it changed.
-4. Read the feature's settled design, `scripts/board.sh readme <feature>` (never the whole
-   README, which is hundreds of lines), and the `.slices/` files State names. Quote a settled
-   rule in the README's words; a paraphrase drifts.
-5. This session leads one card. A card with a `Nightly:` line (`/brief`) is the night's. One
-   that can't wait for it (it blocks this card, or `main` is failing) gets a session of its
-   own: propose one (`start_session`) briefed to run `/onward` on it.
-6. A product card not yet started is aligned with the maintainer first, as `/brief`'s "Align"
-   says. Restate it as what they will see and do, reading what the app does today from
-   `main`'s code. Check it against the README, what merged since it was written, its neighbors
-   on the board, and the options already drawn for its feature. Count the settings it puts on
-   one row or sheet and check each against principle 3 ("Adding is cheap, removing is not"),
-   even one aligned before. Bring what is open,
-   contradicted, or missing, each with a recommendation; record the answers in the card; make
-   cards for what falls out of scope; start on their yes.
+   from `main`, check each hunk against `main`, then trim, merge, or close it.
+4. Read the feature's settled design, `scripts/board.sh readme <feature>`, and State's `.slices/`
+   files. Quote a settled rule in the README's words.
+5. This session leads one card. A `Nightly:` card that can't wait for the night (it blocks this
+   card, or `main` is failing), or that the night parked (at each start, those In Progress in
+   `scripts/board.sh find "a daytime /onward"`), gets a session of its own: propose one
+   (`start_session`) briefed to run `/onward` on it.
+6. Align a product card not yet started with the maintainer, as `/brief`'s "Align" says, checked
+   against the README, `main`'s code, and what merged since it was written. Start on their yes.
 7. Otherwise say in two or three lines where the slice stands and what happens next, then do it.
 
 ## The maintainer's attention
 
-- **Ask only for product calls**: what they would see or feel using the app by hand. A choice
-  only a scripted build can reach, a safety default, a technical call, or a tooling design is
-  yours: make it and say so in a line. A tooling design that ends in a step for them (run a
-  command, paste a setting, allow a tool) is redone until it needs none; bring the ask only
-  when no such design exists, saying what was ruled out.
-- **Show, then ask.** Anything they can see goes on their phone the moment it builds
-  (`scripts/device.sh` from the slice's worktree, which installs directly, else prints a link
-  and why), before tests, cleanup, or review, and never as a step inside a longer job. A
-  choice of look or behavior is drawn before it is asked or built, once the problem it solves
-  is agreed: options as phone-size frames on a Design canvas (Artifact `quickstart`, intent
-  "design"), from real screenshots, holding the longest real content (a 30-character name,
-  `100 lb/side`), looked at rendered first, the platform's own
-  control first (principle 4), each other option saying what it does that the system one
-  can't, options that differ in motion drawn moving. A new surface starts from how the app
-  draws that state today: order, words, and colors. What a system control can do
-  is read from its Apple doc then, never from memory. One small canvas per open question,
-  since a link to a page of a larger canvas doesn't open on that page, numbered and
-  lettered so they answer in a line, linked from the board README. A file
-  on the Mac never reaches their phone.
-- **Guess their call first.** Before an ask or a round reaches them, put your guess and why in
-  agent memory's prediction log; after they reply, their call and, on a miss, what you
-  misjudged. Agent memory holds what misses taught.
-- **Every message reads on its own, on a phone.** Plain words about the app, not the work:
-  name a part of the screen by what they see and where, a card by its title, an option by what
-  it shows, never an item id, a canvas label, or a platform term. One question to a message,
-  the next after their reply; each carries its link and says what a yes does. An unanswered
-  one is not re-sent, or listed as still open, in later updates: settle what follows from
-  what is decided and say so, or ask again once, when the work stops on it. With a build: what changed, that
-  it is unverified, and what to do and what they should see. No time estimates. Text
-  before a tool call reaches them as a message, so write none that tells them nothing.
-- **What they decided stays decided.** A choice they made stays in every brief and every later
-  round; a clearly better alternative goes beside it, with the reason, never in its place. An
-  option they turned down returns only with something new. What you infer from their words (a
-  cause for something they felt, a consequence of a rule) goes back as a question before any
-  builder gets it. A change they propose and you agree with is settled: build it, unless the
-  code or the board records it as tried and dropped, in which case say why first.
-- **Be sure what a reply means.** A short "yes" answers one yes-or-no question. When several
-  questions were open, when the reply arrived within seconds of your message (it may answer
-  the one before), when it states something instead of answering, or when it could read as its
-  opposite, restate the reading you will build and confirm it. Praise with a
-  question about a detail is a round, not the go-ahead. While they are still weighing a rule,
-  show the candidates as a table of the cases where they differ, and build only the one they
-  pick.
-- **A note on how something feels is a design question.** Spacing is yours to settle as an iOS
-  designer would: a note on one gap gets the whole surface set on the tokens' one rhythm, and
-  you say what you chose. For a motion or its speed, say why it reads that way, set it against
-  the named constants the app already uses for that kind of move (`.claude/rules/swiftui.md`
-  maps them), and bring options before tuning a number. A request that names a size or direction is worked out against today's
-  values first; when the words and the numbers disagree, ask. A round that can do what they
-  asked only by adding something they didn't comes back as options, not as a cost to judge.
-- **The card is the scope.** Feedback that reaches past its criteria becomes a card through
-  `/brief`, and you recommend that; the card grows only when they choose so. A problem found
-  outside the card is checked on `main`: the slice's to fix when only the branch has it, a card
-  when `main` has it too, never a question left with them.
+Their time goes to product calls and trying builds.
+
+- **Ask only what they would see or feel using the app.** Everything technical is yours: decide
+  it and say so in a line. A tooling design that needs a step from them is redone until it
+  doesn't, if it can be.
+- **Show early.** What they can see goes on their phone the moment it builds
+  (`scripts/device.sh` from the slice's worktree), before tests, cleanup, or review. They read
+  on a phone, so a file on the Mac never reaches them.
+- **Draw a choice of look or behavior before asking or building it**: phone-size frames on a
+  Design canvas (Artifact `quickstart`, intent "design"), from real screenshots with the longest
+  real content, the platform's own control first. One small canvas per question, options
+  lettered, linked from the board README. Read what a system control can do from its Apple doc,
+  and agent memory's note on how they judge, first.
+- **Every message reads on its own**, in plain words about the app, never an item id or a
+  platform term. One question to a message, with its link and what a yes does; don't re-send or
+  relist one they haven't answered. No time estimates. Text before a tool call reaches them.
+- **What they decided stays decided.** A better idea goes beside their choice, never in its
+  place. What you infer from their words, and a reply that could be read two ways, goes back to
+  them as a question before anything is built on it. A reply within seconds of your message may
+  answer the one before, and praise with a question about a detail is not the go-ahead.
+- **The card is the scope.** Feedback past its criteria becomes a card through `/brief` unless
+  they choose to grow this one. A problem `main` has too is its own card.
 
 ## What you say is checked
 
-- Read a state when you report or build on it (a run's result, a frame, how the code stores a
-  thing), never from an earlier look. After an interrupt, check each background agent and
-  restart a stopped one from its commits and handoff.
-- Reporting a phase done, say where it went less deep than the card asked. A fix to how
-  something reaches them is tried the way they will meet it, or called untried; keep sending
-  the proven way until the new one has worked for them.
-- Before each new attempt or extra run, yours or a subagent's, check it still serves the card.
-  A flake's fix is proved from its cause (a log showing the failing order handled, or a test
-  that forces it), never by a count of clean runs; without either, say so in the PR. A test
-  that fails on CI is diagnosed, never just rerun, and a flake `main` has too is fixed as its
-  own card before the PR merges.
+Read a state when you report or build on it, never from an earlier look, and say what was not
+checked. A flake's fix is proved from its cause, never by a count of clean runs; a test that
+fails on CI is diagnosed, never just rerun.
 
 ## The agents
 
-- **Where they work.** In your own worktree when you sit in one, on the slice's branch; only a
-  session in the main checkout adds one (`CLAUDE.md`, Branching). Every path you give a planner or builder is absolute, under your worktree's
-  `.slices/`; a prompt asking it to save a report asks its hand-back to say what it saved where.
-- Start each verifier with the Agent tool's `isolation: "worktree"`, and say so in its prompt,
-  naming the builder's worktree and the branch, so it works in a worktree of its own. Its
-  evidence comes back in its scratchpad directory; copy what you keep into your `.slices/`.
-- **The phases.** Move the card to In Progress, sharpen its criteria in the card
-  (`scripts/board.sh body`), then planner and builder, each given the card id. Size the team to
-  the card: a small task with no UI goes straight to a builder with the card's Plan; one that
-  gives the live workout a new situation or new state gets the planner, however small. With
-  something to see, rounds come first. The first build is a builder's (its "Rounds").
-- **A round is yours.** A change they ask for in a round you make yourself in the slice's
-  worktree while no builder runs there: edit, `scripts/build.sh`, commit, `scripts/device.sh`,
-  then `scripts/run.sh --stress` on the workout screen; a line in the handoff note; no tests,
-  lint, or recording unless how it moves is the question. Aim: their build within 3 minutes.
-  A builder gets a round only for a new view, new state, or more than a few files. A round's
-  build reaches them first, called unchecked; full-pass work starts behind it; their reply
-  interrupts it: apply, install, resume. Work done while they are away is a round for them,
-  not the loop's end.
-- **After the go-ahead.** The loop ends on their word that it's right; then the builder's full
-  pass finishes what is left, while the next card starts. A verifier follows only when the
-  card changes stored data or gives the live workout new state or a new situation; otherwise check the
-  full pass's screenshots against each criterion yourself. The aim is merged within 40
-  minutes of the go-ahead, CI included; say in the merge line when it took longer and why.
-- **Fresh and focused.** Each builder round or job gets a new agent named for it, starting from the
-  slice's handoff note (`.slices/sliceN-handoff.md`) and bringing it up to date; resume one
-  only to finish its own job, and wait for its hand-back before acting on its work. A decision
-  made while a builder works goes to it at once (SendMessage) and into the handoff. A one-off
-  task starts its kind's agent (`lookup`, `repro`, `edit`, `reviewer`).
-- **Your context is for decisions.** Never read whole the board README, a dump of cards, a
-  transcript, or a large diff: send it to a subagent that returns what the question needs.
-  A change's shape is yours to read before it merges: the types, stored fields, and `@State`
-  it adds. State added beside a model that could hold it goes back to the builder.
-- **After each agent hands back**, add its line to the PR's agent record with
-  `scripts/agent-record.py line --transcript <its transcript>` and
-  `post` (`docs/agent-tooling.md`, "Agent records"); lines from before the PR exists go with
-  the first post.
-- **While one runs**, it says nothing until it ends, so every 15 minutes read where it
-  is and send the maintainer that line. Several agents handing back get one message, not
-  one each. A wake you
-  set says what was true then: cancel it when you stop what it watches, and a check that has
-  finished is a result whatever a watch says.
-- Rewrite the card's State section (`scripts/board.sh state <id> <<'STATE'`) whenever a phase
-  ends, with this session's id, so a cleared context or another session can pick it up.
+- **Phases.** Move the card to In Progress, sharpen its criteria (`scripts/board.sh body`), then
+  planner and builder, each given the card id. A small task with no UI skips the planner; one that
+  gives the live workout new state or a new situation never does.
+- **Rounds.** After the first build, make a round's small changes yourself in the slice's worktree
+  while no builder runs there: edit, `scripts/build.sh`, commit, `scripts/device.sh`, then
+  `scripts/run.sh --stress` on the workout screen. The build reaches them within minutes, called
+  unchecked, and their reply interrupts anything running behind it. A new view, new state, or
+  more than a few files goes to a builder.
+- **After their word that it's right**, a builder does the full pass. A verifier follows when the
+  card changes stored data or gives the live workout new state or a new situation; otherwise check
+  the full pass's screenshots against each criterion yourself. Aim to merge within 40 minutes of their word.
+- **Worktrees.** Work in your own when you sit in one; only a session in the main checkout adds
+  one. Give agents absolute paths under your worktree's `.slices/`. Start each verifier with
+  `isolation: "worktree"`, saying so in its prompt with the builder's worktree and the branch,
+  and copy what you keep of its evidence into your `.slices/`.
+- **Handoffs.** Each job gets a fresh agent, starting from the slice's handoff note
+  (`.slices/sliceN-handoff.md`) and bringing it up to date. A decision made while one works goes
+  to it at once (SendMessage) and into the note. One-off tasks go to `lookup`, `repro`, `edit`,
+  or `reviewer`.
+- **Your context is for decisions**: send long reads to a subagent. Do read a change's shape
+  before it merges, the types, stored fields, and `@State` it adds; state added beside a model
+  that could hold it goes back.
+- **Records.** As each agent hands back, add its line to the PR's agent record with
+  `scripts/agent-record.py line --transcript <its transcript>` and `post`
+  (`docs/agent-tooling.md`, "Agent records"). When a phase ends, rewrite the card's State
+  (`scripts/board.sh state <id> <<'STATE'`) with this session's id.
+- **While one runs**, send the maintainer a line on where it is every 15 minutes.
 
 ## The next card starts at the go-ahead
 
-At their word that a round is right, their next card starts:
-
-1. Record the slice's decisions in the board README (Finish 4) and the card's State.
-2. Start the full-pass builder, and in the same turn propose a fresh session running `/onward`
-   in its own worktree (`start_session`). It aligns, draws, plans, and runs rounds while this
-   one finishes, one simulator agent each.
-3. Finish here without them, bringing only what Finish says is theirs, naming this card.
-
-Its planner reads this PR's diff where they share files, and its first round after this merge
-merges `origin/main` in.
+At their word that a round is right, record the slice's decisions (Finish 3) and State, start the
+full-pass builder, and in the same turn propose a fresh session running `/onward` in its own
+worktree (`start_session`). Finish here without them. The next card's planner reads this PR's
+diff where they share files, and its branch takes `origin/main` in once this one lands.
 
 ## Pushes and CI
 
-After every push, watch "PR check" to the end yourself (`/pr`): `gh pr checks <n> --watch
---interval 60` in the background, stopping an earlier watch first (`TaskStop`). A failed run goes to a builder before anything reaches the maintainer, unless
-the check says the month's Xcode Cloud hours are likely spent, which is theirs. The go-ahead
-you ask for names the commit CI is green at.
+After every push, a builder's too, watch "PR check" to the end yourself with the command the push
+prints, stopping an earlier watch first (`TaskStop`). A failed run goes to a builder, unless the
+check says the month's Xcode Cloud hours are likely spent, which is the maintainer's.
 
 ## Finish
 
-1. Look at the full pass's screenshots, and the verifier's when one ran, yourself. Their saying
-   a round looks right is the go-ahead: once the full pass, the verifier when one ran, and CI
-   pass, merge and tell them in a line. Ask again only when the full pass changed something
-   they would see, or there was no round, with that build on their phone first and what to
-   try. A wait for
-   checks also ends when `gh pr view --json mergeable` reads `CONFLICTING`; after any merge to
-   `main`, check every PR that waits.
-3. Move the card to Done and delete the slice's `.slices/` files.
-4. Record the slice's decisions in the feature's section of the board README
-   (`scripts/board.sh readme > .slices/readme.md`, edit that section, write the whole file
-   back, delete it), and re-plan later cards they changed. Done at the go-ahead, unless the
-   full pass changed them.
-5. Tell the maintainer it is merged; with no next session running, that it's a good moment to
-   `/clear` and run `/onward`.
+1. Look at the screenshots yourself. The maintainer's word that a round is right is the go-ahead:
+   once the full pass, the verifier when one ran, and CI pass, merge and tell them in a line. Ask
+   again, with the build on their phone, only when they would see something they haven't tried. A
+   wait for checks also ends when `gh pr view --json mergeable` reads `CONFLICTING`.
+2. Move the card to Done and delete the slice's `.slices/` files.
+3. Record the slice's decisions in the feature's section of the board README
+   (`scripts/board.sh readme > .slices/readme.md`, edit that section, write the whole file back,
+   delete it), and re-plan later cards they changed.
+4. After any merge to `main`, check every PR that waits. With no next session running, tell the
+   maintainer it's a good moment to `/clear` and run `/onward`.

@@ -5,10 +5,11 @@ import WorkoutStore
 /// "Start in" before a set, and a timed set running itself. As each exercise comes up (the
 /// workout's first set, on to another exercise, between a superset's members in every round),
 /// and before a set's other side, the figures' slot shows "Start in" over a 5 s count
-/// (`Workout.startIn(before:)`); between two sets of one exercise, none. A rest before it
+/// (`LiveWorkout.startIn(before:)`, after the set done last, so an exercise come back to gets
+/// it); between two sets of one exercise, none. A rest before it
 /// runs first, and "Start in" counts from where the rest moved on (`endRest()`), a full 5 s,
 /// after a Skip rest too. With no rest before it, the exercise opens on it held at its full
-/// count, and the count starts as the screen comes to rest on the set (`arrivingCount()`). It
+/// count, and the count starts as the screen comes to rest on the set (`arrive(lead:)`). It
 /// reaches 0:00 and holds it a second (`LiveWorkout.startInHold`); as the hold ends and the set
 /// begins, the phone taps lightly. Nothing skips it (decided 2026-11-23): through it and its hold
 /// there is no key, the
@@ -17,7 +18,8 @@ import WorkoutStore
 /// the slot. On a timed set the set's time in words stands at the caption line's end; a timed
 /// set with no "Start in" due counts from where the rest before it moved on, a quarter second
 /// after a Skip rest's tap (`LiveWorkout.skipHold`). VoiceOver reads "Start in" and its time
-/// left, "0 seconds" through its hold, and finds no key. The set's count then runs in the
+/// left, "0 seconds" through its hold, finds no key, and hears "Go" as the set begins. The set's
+/// count then runs in the
 /// figures' slot, with no word over
 /// it, "then rest 0:30" at the caption line's end, the set's segment green, and the key is
 /// "Log early", gray, filling with the done purple from its leading edge,
@@ -26,25 +28,28 @@ import WorkoutStore
 /// tap on "Log early" mid-count logs the time done, the fill running on to full and the count
 /// holding where it stopped; +15 s adds to this set only. Finish mid-count logs the time done,
 /// as "Log early" then would; Finish during a timed set's "Start in" logs nothing for the set
-/// (`LiveWorkout.finishing(at:)`). Where the set is, at rest on it, is
-/// the phase's (`WorkoutPhase.timing`), which the key, the slot, the segment, and the watch
-/// all read. The count runs on the workout's clock (`TimedSet`), so a pause stops it, and a
+/// (`LiveWorkout.finishing(at:)`). The status of the drawn set is one answer
+/// (`WorkoutPhase.statusOfSet(shown:stored:at:)`), which the key, the slot, the segment, and the
+/// watch all read; the phase holds only "Start in" until its watch ends it. The count runs on the
+/// workout's clock (`TimedSet`), so a pause stops it, and a
 /// count that ran out while the app was away is logged at launch (`catchUp`).
 extension WorkoutScreen {
-    /// Begins the current set's count as the screen comes to rest on it, when it is timed and
-    /// has none, and says where it stands: what each transition that lands at rest is given.
-    /// `lead`, the seconds the slot takes to come in from here: "Start in" counts from then, so
-    /// its 0:05 shows a full second at full strength.
-    func arrivingCount(lead: Double = 0) -> CountStage? {
+    /// Begins the current set's count as the screen comes to rest on it, when one is due and
+    /// none is begun, and says the situation it lands in (`LiveWorkout.landing(at:)`): what each
+    /// transition that lands at rest is given. `lead`, the seconds the slot takes to come in from
+    /// here: "Start in" counts
+    /// from then, so its 0:05 shows a full second at full strength.
+    func arrive(lead: Double = 0) -> WorkoutSituation {
         session.beginCount(at: .now.addingTimeInterval(lead))
-        return live?.countStage(at: .now)
+        return live?.landing(at: .now) ?? .notStarted
     }
 
-    /// As `arrivingCount()`, for Start's landing on the first set: the workout's time holds at
-    /// 0:00 through its "Start in" and starts as the set begins, so the two tick together.
-    func startingCount() -> CountStage? {
+    /// As `arrive()`, for Start's landing on the first set: the workout's time holds at 0:00
+    /// through its "Start in" and starts as the set begins, so the two tick together.
+    func landStartCount() -> WorkoutSituation {
         session.landOnFirstSet()
-        return live?.countStage(at: .now)
+        announce(.startLanded)
+        return live?.landing(at: .now) ?? .notStarted
     }
 
     /// The key's fill: running while the set counts at rest or out of a rest; else full, as a
@@ -52,7 +57,7 @@ extension WorkoutScreen {
     /// swap.
     var keyFill: KeyFill {
         // Ended mid-count: the fill holds where End found it as the key goes.
-        if phase.endingCount == .counting, let shown, let timed = shown.timedSet {
+        if phase.endingTookOver == .up, let shown, let timed = shown.timedSet {
             return KeyFill(
                 length: Double(timed.length),
                 ends: .distantPast,
@@ -97,6 +102,7 @@ extension WorkoutScreen {
             // the screen off rest, where a log is refused, and the store would run ahead of it.
             guard phase.isAtRest, editing == nil else { return }
             session.log(set, at: tapped)
+            announce(.logged(set, byTime: false))
             play(set, leadingTo: step)
         }
     }
@@ -107,8 +113,8 @@ extension WorkoutScreen {
     /// at the line's trailing end where it fits beside the counter, else under it, as "then rest
     /// 0:30" will once it counts; the change comes in the same update as the slot's, so the line
     /// changes once, with it.
-    func timedCaption(_ focus: inout RowFocus, of item: WorkoutExercise) {
-        guard case let .time(seconds) = item.plan.target else { return }
+    func timedCaption(_ focus: inout RowFocus, of item: WorkoutExercise, on set: PlannedSet) {
+        guard case let .time(seconds) = item.plannedNumbers(round: set.round).target else { return }
         focus.afterRoom = [focus.after, RestBlock.spoken(Double(seconds), locale: locale)]
             .compactMap(\.self)
         if case let .startIn(time?) = setWait(of: item.id, current: item.id)?.kind {
@@ -150,7 +156,7 @@ extension WorkoutScreen {
         {
             return rest
         }
-        guard case let .time(seconds) = row.plan.target else {
+        guard case let .time(seconds) = plannedNumbers(of: row, in: shown).target else {
             return repsStartIn(of: row, in: shown) ?? rest
         }
         let time = RestBlock.spoken(Double(seconds), locale: locale)
@@ -168,7 +174,9 @@ extension WorkoutScreen {
             )
         }
         let length = shown.startInLength
-        guard let stage = drawnStage(in: shown), let timed = shown.timedSet else {
+        let status = drawnStatus
+        let isStartIn = if case .countingIn = status { true } else { false }
+        guard let timed = shown.timedSet, isStartIn || status == .doing(timed) else {
             // On the way to the set, or ended on the way: "Start in", held at its full count.
             return SetRest(
                 isRunning: true,
@@ -181,22 +189,9 @@ extension WorkoutScreen {
         // Held: paused; or ended, where End found it (`drawnMoment`), as the workout's time
         // holds; or logged early, where the tap stopped it, as its fill runs on.
         let clock = workoutSession.clock(at: countBeats.earlyLog ?? phase.drawnMoment)
-        let holds = workoutSession.isPaused || phase.endingCount != nil
+        let holds = workoutSession.isPaused || phase.endingTookOver != nil
             || countBeats.earlyLog != nil
-        switch stage {
-        case .startIn:
-            return SetRest(
-                isRunning: true,
-                length: length,
-                // Reading 0:00 for its hold before the set begins.
-                ends: workoutSession.date(ofClock: timed.startClock - LiveWorkout.startInHold),
-                pausedLeft: holds
-                    ? max(0, timed.startIn(atClock: clock) - LiveWorkout.startInHold) : nil,
-                turns: true,
-                kind: .startIn(time: RestBlock.spoken(Double(timed.length), locale: locale)),
-                isPaused: workoutSession.isPaused,
-            )
-        case .counting:
+        guard isStartIn else {
             return SetRest(
                 isRunning: true,
                 length: timed.length,
@@ -207,18 +202,30 @@ extension WorkoutScreen {
                 isPaused: workoutSession.isPaused,
             )
         }
+        return SetRest(
+            isRunning: true,
+            length: length,
+            // Reading 0:00 for its hold before the set begins.
+            ends: workoutSession.date(ofClock: timed.startClock - LiveWorkout.startInHold),
+            pausedLeft: holds
+                ? max(0, timed.startIn(atClock: clock) - LiveWorkout.startInHold) : nil,
+            turns: true,
+            kind: .startIn(time: RestBlock.spoken(Double(timed.length), locale: locale)),
+            isPaused: workoutSession.isPaused,
+        )
     }
 
-    /// Where the current set's count stands as drawn: the phase's at rest on it, End's as it
-    /// found it, and out of a rest, the stored count's, which the rest's end began. A count
-    /// stored in its "Start in" draws as Start in where the phase says counting: an edit that
-    /// begins a set's count again settles the phase on it under the swap's animation, and the
-    /// running count's outgoing copy reads the new stored count, so it showed the full time
-    /// plus "Start in" as it faded (1:06 on a minute's plank made per side).
-    private func drawnStage(in shown: LiveWorkout) -> CountStage? {
-        let stored = shown.countStage(at: .now)
-        let drawn = phase.drawnCount ?? (phase.isLeavingRest ? stored ?? .counting : nil)
-        return drawn == .counting && stored == .startIn ? .startIn : drawn
+    /// What `row` plans for the set it is up to in `shown`: the current set where it is the
+    /// row's, else its first.
+    private func plannedNumbers(of row: WorkoutExercise, in shown: LiveWorkout) -> SetNumbers {
+        let round = shown.currentSet.flatMap { $0.row == row.id ? $0.round : nil } ?? 1
+        return row.plannedNumbers(round: round)
+    }
+
+    /// The current set's status as drawn, Start's beats included, which the key leaves out
+    /// (`WorkoutKey.statusOfSet`).
+    private var drawnStatus: StatusOfSet? {
+        phase.statusOfSet(shown: shown, stored: live, at: phase.drawnMoment)
     }
 
     /// A reps set's "Start in" in the figures' slot, as a timed set's: running at rest on it or
@@ -229,11 +236,11 @@ extension WorkoutScreen {
               set.row == row.id, phase.loggedAndDrawn == nil
         else { return nil }
         let length = shown.startInLength
-        guard drawnStage(in: shown) == .startIn, let count = shown.setCount else {
+        guard case let .countingIn(count) = drawnStatus else {
             // Through all of Start, the beat between the landing and the key coming up, and the
             // crossfade with no motion, included: without them the set's figures showed for that
             // beat, then "Start in" came back.
-            guard phase.isOnWayIn || phase.isMovingOn, shown.workout.startIn(before: set) > 0
+            guard phase.isOnWayIn || phase.isMovingOn, shown.startIn(before: set) > 0
             else { return nil }
             return SetRest(
                 isRunning: true,
@@ -243,7 +250,7 @@ extension WorkoutScreen {
             )
         }
         let workoutSession = shown.workoutSession
-        let holds = workoutSession.isPaused || phase.endingCount != nil
+        let holds = workoutSession.isPaused || phase.endingTookOver != nil
         // Reading 0:00 for its hold before the set begins.
         let zero = count.startClock - LiveWorkout.startInHold
         return SetRest(
@@ -257,14 +264,19 @@ extension WorkoutScreen {
         )
     }
 
-    /// What the count's watch waits on: the phase's count, a new count, +15 s, a
-    /// pause, or a resume starts it again. On a reps set, its "Start in" alone.
+    /// What the count's watch waits on, at rest on the set: "Start in"'s end while it runs, else
+    /// a timed set's own; a new count, +15 s, a pause, or a resume starts it again. On a reps
+    /// set, its "Start in" alone.
     var countWatch: CountWatch? {
-        guard let stage = phase.timing, let live, let count = live.setCount,
+        guard phase.isAtRest, let live, let count = live.setCount,
               let workoutSession = session.workoutSession
         else { return nil }
+        // "Start in" is the phase's one beat, which the watch ends; up, a timed set's count
+        // ends itself.
+        let waitsOnStart = phase == .countingIn
+        guard waitsOnStart || live.timedSet != nil else { return nil }
         return CountWatch(
-            stage: stage,
+            waitsOnStart: waitsOnStart,
             set: count.set,
             startClock: count.startClock,
             endClock: live.timedSet?.endClock ?? count.startClock,
@@ -278,49 +290,65 @@ extension WorkoutScreen {
     /// point on the workout's: woken short of it, it sleeps on.
     func watchCount() async {
         guard let watch = countWatch, !watch.isPaused else { return }
-        let target = watch.stage == .startIn ? watch.startClock : watch.endClock
+        let target = watch.waitsOnStart ? watch.startClock : watch.endClock
         while let workoutSession = session.workoutSession {
             let left = target - workoutSession.clock(at: .now)
             guard left > 0 else { break }
             guard await (try? Task.sleep(for: .seconds(left), tolerance: .zero)) != nil
             else { return }
         }
-        guard watch.stage == .startIn else {
+        guard watch.waitsOnStart else {
             // Logged early in the count's last moment: that log stands.
             guard countBeats.earlyLog == nil else { return }
             return perform(liveKey.runOut)
         }
         // "Start in" swaps for the count as the figures and a rest swap, the key with it.
         withAnimation(SetMotion.restSwap) {
-            if phase.startCount(isTimed: live?.isOnTimedSet ?? true) {
+            if phase.startCount() {
                 countBeats.starts += 1
+                announce(.countBegan, due: watch.startClock)
             }
         }
     }
 }
 
 extension WorkoutScreen {
-    /// `write`, a write of the workout on screen, then, at rest, the phase settled on the count
-    /// where the write changed the set current, its measure, or the set counted: the edit's own
-    /// transition dropped the count with the set it was begun for and began the one due
-    /// (`WorkoutEvent.edited`), a set made current, or changed to reps or to a time, opening on
-    /// the "Start in" due before it from the edit, a timed one on "Start in" in any case.
-    /// Settled at the write, never from a reaction to it, which SwiftUI can skip for a second
-    /// change in one frame; and only for those, so a name typed as "Start in" ends leaves the
-    /// count's own start to its watch. A time changed mid-count needs nothing: the count's
-    /// length follows the row, its start kept, and its watch wakes to the new end.
-    func settlingCount(after write: () -> Void) {
-        let before = countSubject
+    /// `write`, a write of the workout on screen, then the phase settled where the workout now
+    /// puts it (`WorkoutPhase.settleEdit(on:upOn:from:at:)`), and the room under the list let go
+    /// with a rest the edit took away. Settled at the write, never from a reaction to it, which
+    /// SwiftUI can skip for a second change in one frame; worked out on a copy, so a write that
+    /// changes nothing of it, as a name typed, opens no transaction. A time changed mid-count
+    /// needs nothing: the count's length follows the row, its start kept, and its watch wakes to
+    /// the new end. With Reduce Motion, a rest the edit opens, moves, or closes cuts in place.
+    ///
+    /// A rest between exercises the edit opens, as an exercise added in the rest after the last
+    /// set, opens as one after a log does (`startRest()`): with room under the list, which also
+    /// lets the added row enter where it is, with no scroll to the list's end, and the list
+    /// landing the row the rest is drawn in under the bar, where a relaunch opens on it. A rest
+    /// the edit turns into one within an exercise needs no room: it goes with it.
+    func settlingPhase(after write: () -> Void) {
+        let (set, count) = (live?.currentSet, live?.setCount)
         write()
-        guard countSubject != before else { return }
-        withAnimation(SetMotion.restSwap) {
-            phase.settleCount(on: live?.countStage(at: .now))
+        var settled = phase
+        guard settled.settleEdit(on: live, upOn: set, from: count, at: .now) else { return }
+        let cuts = reduceMotion && (phase.resting != nil || settled.resting != nil)
+        var target: CGFloat?
+        if let rest = settled.resting, let workoutSession = session.workoutSession {
+            if rest.isWithinExercise {
+                withTransaction(\.disablesAnimations, true) { isMakingRoom = false }
+            } else if phase.resting == nil {
+                withTransaction(\.disablesAnimations, true) { makeRoomBelow() }
+                target = restRow(of: rest, in: workoutSession)
+                    .flatMap { landing(on: $0, leaving: rest.set.row) }
+            }
         }
-    }
-
-    /// The set current and the set counted, and whether the current one is timed.
-    private var countSubject: (sets: [PlannedSet?], isTimed: Bool) {
-        ([live?.currentSet, live?.setCount?.set], live?.isOnTimedSet == true)
+        withAnimation(cuts ? nil : SetMotion.restSwap) {
+            phase = settled
+            if let target {
+                scrollPosition.scrollTo(y: target)
+            }
+        }
+        letRoomGo()
     }
 }
 
@@ -334,7 +362,8 @@ struct CountBeats {
 }
 
 struct CountWatch: Equatable {
-    let stage: CountStage
+    /// Whether it waits on "Start in"'s end, else on the set's own.
+    let waitsOnStart: Bool
     let set: PlannedSet
     let startClock: Double
     let endClock: Double

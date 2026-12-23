@@ -294,12 +294,11 @@ extension LiveWorkout {
         return ended
     }
 
-    /// After the last set: "Finish workout", the bars all purple of the last exercise that still
-    /// has a set logged, and its last set's place, which the card reads as done.
+    /// After the last set: "Finish workout", the bars all purple of the exercise the Watch's
+    /// finish page names (`finishingSet`), and its set's place, which the card reads as done.
     private func activityFinishing(locale: Locale) -> WorkoutActivityState? {
-        guard let last = workoutSession.sets.last(where: { row(of: $0.planned) != nil })
-        else { return nil }
-        var state = activitySet(last.planned, locale: locale)
+        guard let last = finishingSet else { return nil }
+        var state = activitySet(last, locale: locale)
         state.line = String(localized: "Finish workout")
         state.figures = []
         state.side = nil
@@ -343,7 +342,7 @@ extension LiveWorkout {
         return WorkoutActivityState(
             line: item?.exercise.name ?? "",
             figures: item.map {
-                activityFigures(of: $0.at(numbers(of: set)), side: set.side, locale: locale)
+                activityFigures(of: $0.at(set, in: self), side: set.side, locale: locale)
             } ?? [],
             bars: bars(of: set.row, upTo: set),
             place: total > 1 ? .init(
@@ -365,7 +364,9 @@ extension LiveWorkout {
 
     /// A timed set's length now, its +15 s taps in; nil for a reps set.
     private func timedLength(of set: PlannedSet) -> Double? {
-        guard let item = row(of: set), case let .time(seconds) = item.plan.target else {
+        guard let item = row(of: set),
+              case let .time(seconds) = item.plannedNumbers(round: set.round).target
+        else {
             return nil
         }
         let added = setCount?.set == set ? setCount?.added ?? 0 : 0

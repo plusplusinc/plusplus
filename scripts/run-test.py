@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """`scripts/run.sh`'s launch arguments, plain and for the stress workout, with `xcrun` and
-`xcodebuild` replaced by stand-ins that record each call, in a copy of the scripts: no build, no
-simulator.
+`xcodebuild` replaced by stand-ins that record each call, in a copy of the scripts, and
+`scripts/sim.sh compare` and `subagent-stop` in a temporary clone: no build, no simulator.
 
     python3 scripts/run-test.py
 """
+import json
 import os
+import plistlib
 import re
 import shlex
 import shutil
@@ -19,6 +21,13 @@ ROOT = SCRIPTS.parent
 STAND_IN = """#!/bin/bash
 printf '%q ' "$(basename "$0")" "$@" >> "$CALLS"
 echo >> "$CALLS"
+[ "${3:-}" != devices ] || echo '{"devices": {"ios": [{"name": "Test", "udid": "Test", "state": "Booted"}]}}'
+"""
+# Reads one key, as `plutil -extract <key> raw -o - <plist>` does.
+PLUTIL = """#!/usr/bin/env python3
+import plistlib, sys
+_, key, _, _, _, path = sys.argv[1:]
+print(plistlib.load(open(path, "rb"))[key])
 """
 
 
@@ -27,25 +36,27 @@ class Arguments(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         root = Path(self.dir.name)
         (root / "scripts").mkdir()
-        for name in ("run.sh", "common.sh", "build.sh", "sim.sh"):
+        subprocess.run(["git", "init", "--quiet", str(root)], check=True)
+        for name in ("run.sh", "common.sh", "build.sh", "sim.sh", "shared-simulators.py"):
             shutil.copy2(SCRIPTS / name, root / "scripts" / name)
         app = root / ".build/DerivedData/Build/Products/Debug-iphonesimulator/PlusPlus.app"
         app.mkdir(parents=True)
-        subprocess.run(["plutil", "-create", "xml1", str(app / "Info.plist")], check=True)
-        subprocess.run(["plutil", "-insert", "CFBundleIdentifier", "-string", "test.bundle",
-                        str(app / "Info.plist")], check=True)
+        (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "test.bundle"}))
         tools = root / "bin"
         tools.mkdir()
         for name in ("xcrun", "xcodebuild"):
             (tools / name).write_text(STAND_IN)
             (tools / name).chmod(0o755)
+        if not shutil.which("plutil"):  # Linux, where "PR check" runs this
+            (tools / "plutil").write_text(PLUTIL)
+            (tools / "plutil").chmod(0o755)
         # The wait for the first frame, which has none to wait for here.
         (tools / "sleep").write_text("#!/bin/bash\n")
         (tools / "sleep").chmod(0o755)
         self.run_sh = root / "scripts" / "run.sh"
         self.calls = root / "calls"
         self.calls.touch()
-        # A simulator other than the checkout's own skips creating and counting simulators.
+        # A person's simulator is never borrowed, so nothing is created or waited for.
         self.env = {"PATH": f"{tools}:/usr/bin:/bin", "HOME": os.environ["HOME"],
                     "CALLS": str(self.calls), "PLUSPLUS_SIMULATOR": "Test"}
 
@@ -116,6 +127,136 @@ class Arguments(unittest.TestCase):
             self.assertIn("sim.sh reset", result.stderr, args)
             self.assertNotIn("source", result.stderr, args)
             self.assertEqual(self.calls.read_text(), "", args)
+
+
+# A run.sh stand-in for `scripts/sim.sh compare`: writes a screenshot saying which commit made it
+# and prints its path last, as run.sh does.
+FAKE_RUN = """#!/bin/bash
+[ -z "${FAIL_ON:-}" ] || ! grep -q "$FAIL_ON" scripts/run.sh || exit 1
+mkdir -p .build/screenshots
+echo "building"
+echo %s > ".build/screenshots/${1:-app}.png"
+echo "$PWD/.build/screenshots/${1:-app}.png"
+"""
+GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+
+
+class Checkout(unittest.TestCase):
+    """`scripts/sim.sh compare` and `subagent-stop`, in a clone of a temporary origin whose main
+    and branch each carry the simulator scripts and a run.sh stand-in: no build, no simulator."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        top = Path(self.dir.name).resolve()
+        self.repo = top / "work"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(top / "origin.git")],
+                       check=True)
+        subprocess.run(["git", "clone", "-q", str(top / "origin.git"), str(self.repo)], check=True,
+                       capture_output=True)
+        (self.repo / "scripts").mkdir()
+        for name in ("common.sh", "sim.sh", "shared-simulators.py"):
+            shutil.copy2(SCRIPTS / name, self.repo / "scripts" / name)
+        (self.repo / ".gitignore").write_text(".build/\n")
+        self.write_run("main")
+        self.commit("Start")
+        self.git("push", "-q", "origin", "HEAD:main")
+        self.git("switch", "-q", "-c", "topic")
+        self.write_run("branch")
+        self.commit("Change the app")
+        tools = top / "bin"
+        tools.mkdir()
+        (tools / "xcrun").write_text('#!/bin/bash\necho "$*" >> "$CALLS"\n'
+                                     '[ "$2" != list ] || cat "$DEVICES"\n')
+        (tools / "xcrun").chmod(0o755)
+        self.calls = top / "calls"
+        self.calls.touch()
+        devices = top / "devices.json"
+        devices.write_text('{"devices": {"ios": ['
+                           '{"name": "PlusPlus Shared 1", "udid": "OWN", "state": "Booted"},'
+                           '{"name": "PlusPlus Shared 2", "udid": "OTHER", "state": "Booted"}]}}')
+        claims = self.repo / ".git" / "plusplus-shared-simulators"
+        claims.mkdir()
+        for name, checkout in (("1", self.repo), ("2", top)):
+            (claims / f"PlusPlus Shared {name}").write_text(json.dumps({"checkout": str(checkout), "new": False}))
+        self.env = {"PATH": f"{tools}:/usr/bin:/bin", "HOME": os.environ["HOME"],
+                    "CALLS": str(self.calls), "DEVICES": str(devices), **GIT_ENV}
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.repo, env={**os.environ, **GIT_ENV},
+                              capture_output=True, text=True, check=True).stdout.strip()
+
+    def write_run(self, label):
+        run = self.repo / "scripts" / "run.sh"
+        run.write_text(FAKE_RUN % label)
+        run.chmod(0o755)
+
+    def commit(self, message):
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+
+    def sim(self, *args, stdin=None, env=None):
+        return subprocess.run([str(self.repo / "scripts" / "sim.sh"), *args], cwd=self.dir.name,
+                              env={**self.env, **(env or {})}, input=stdin, capture_output=True,
+                              text=True, timeout=60)
+
+    def test_compare_keeps_mains_screenshot_beside_the_branchs_and_returns_to_the_branch(self):
+        result = self.sim("compare", "shot")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        main_shot, shot = result.stdout.split()
+        self.assertEqual(Path(main_shot).read_text(), "main\n")
+        self.assertEqual(Path(shot).read_text(), "branch\n")
+        self.assertEqual(Path(main_shot).name, "shot.main.png")
+        self.assertEqual(self.git("symbolic-ref", "--short", "HEAD"), "topic")
+
+    def test_compare_returns_to_a_detached_commit_never_pushed(self):
+        self.git("checkout", "-q", "--detach")
+        self.write_run("verifier")
+        self.commit("A test of the verifier's")
+        unpushed = self.git("rev-parse", "HEAD")
+        result = self.sim("compare")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.git("rev-parse", "HEAD"), unpushed)
+        self.assertEqual(Path(result.stdout.split()[1]).read_text(), "verifier\n")
+
+    def test_compare_returns_to_the_branch_when_mains_run_fails(self):
+        result = self.sim("compare", env={"FAIL_ON": "echo main"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.git("symbolic-ref", "--short", "HEAD"), "topic")
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_compare_refuses_uncommitted_changes_untracked_files_too_and_runs_nothing(self):
+        for path, text in (("scripts/run.sh", "#!/bin/bash\nexit 1\n"), ("NewView.swift", "")):
+            with self.subTest(path):
+                self.git("checkout", "-q", "--", ".")
+                (self.repo / path).write_text(text)
+                result = self.sim("compare")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("commit the changes first", result.stderr)
+                self.assertEqual(self.git("symbolic-ref", "--short", "HEAD"), "topic")
+                self.assertFalse((self.repo / ".build/screenshots").exists())
+
+    def stop(self, agent_type, cwd):
+        event = {"hook_event_name": "SubagentStop", "agent_type": agent_type, "cwd": str(cwd)}
+        result = self.sim("subagent-stop", stdin=json.dumps(event),
+                          env={"PLUSPLUS_SIMULATOR": "PlusPlus Shared 2"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return [line for line in self.calls.read_text().splitlines() if "shutdown" in line]
+
+    def test_a_builders_stop_shuts_down_its_checkouts_simulator_and_no_other(self):
+        self.assertEqual(self.stop("builder", self.repo / "scripts"), ["simctl shutdown OWN"])
+
+    def test_another_agents_stop_a_cwd_outside_a_checkout_or_no_event_shuts_down_nothing(self):
+        self.assertEqual(self.stop("reviewer", self.repo), [])
+        self.assertEqual(self.stop("verifier", self.dir.name), [])
+        for stdin in ("not json", "[1]"):
+            with self.subTest(stdin):
+                result = self.sim("subagent-stop", stdin=stdin)
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+        self.assertNotIn("shutdown", self.calls.read_text())
 
 
 if __name__ == "__main__":

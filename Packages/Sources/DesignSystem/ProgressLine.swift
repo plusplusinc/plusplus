@@ -126,7 +126,8 @@ struct ProgressLine: View {
         }
     }
 
-    private static let flow = "ProgressLine.flow"
+    /// Nonisolated, as the geometry closure that reads it is Sendable.
+    private nonisolated static let flow = "ProgressLine.flow"
 
     /// "done", kept laid out while `keepsDoneRoom`, fading on `animation`.
     @ViewBuilder

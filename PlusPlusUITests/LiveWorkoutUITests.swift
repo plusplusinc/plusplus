@@ -3,9 +3,9 @@ import XCTest
 /// A workout across real taps and relaunches: Start growing the first exercise into the
 /// current one with the next in view, tapping the key to log its sets until the next exercise
 /// is current, the key going back to it once scrolled away, pause and Continue's resume,
-/// edits staying on, the time, the next set, and a note held through a relaunch while paused, the
-/// drawer
-/// locked, Finish offered, and Discard. Elapsed time, the time counted while the app was closed,
+/// edits staying on, the time, the next set, and a note held through a relaunch while paused, a
+/// measure switched at rest opening on "Start in", the drawer locked, Finish offered, and
+/// Discard. Elapsed time, the time counted while the app was closed,
 /// every saved field's round trip, the order of sets, the launch rule after Discard and Finish,
 /// and the schema upgrade are unit-tested in the package, and `TitleWrappingUITests` relaunches a
 /// running workout; this holds what only
@@ -34,6 +34,7 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
         aSetChangesAlone(in: app)
         let renamed = try editsStayOn(in: app, title: title)
         aNoteKeepsItsLines(in: app)
+        anEditAtRestReachesThePhase(in: app)
         XCTContext.runActivity(named: "The drawer is locked") { _ in
             XCTAssertFalse(app.buttons["Menu"].exists, "++ shows in a workout")
             app.edgeSwipe()
@@ -250,7 +251,7 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
                 key.tap()
                 XCTAssertEqual(reading(key.label, becoming: "Resume", within: 2), "Resume")
                 let held = key.seconds
-                app.relaunch()
+                relaunchThroughFailedReads(in: app)
                 XCTAssertTrue(key.appears(), "The workout did not come back")
                 XCTAssertEqual(key.label, "Resume")
                 XCTAssertEqual(key.seconds, held)

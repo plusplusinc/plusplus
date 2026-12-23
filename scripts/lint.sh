@@ -23,7 +23,7 @@ whole_tree=$([ "$#" -eq 0 ] && echo true || echo false)
 
 status=0
 if $whole_tree || [ "${#swift_files[@]}" -gt 0 ]; then
-    # Required only for Swift. A docs-only path list gets only the US English check.
+    # Required only for Swift. A docs-only path list gets only the checks below.
     # The pinned versions (scripts/lint-tools.sh), never whatever is on PATH, so a new release
     # changes nothing here or on Xcode Cloud until a PR raises the pin.
     swiftformat=$(scripts/lint-tools.sh path swiftformat) || exit 1
@@ -43,6 +43,33 @@ if $whole_tree || [ "${#swift_files[@]}" -gt 0 ]; then
 fi
 
 scripts/check-us-english.sh "$@" || status=1
+
+# Every shell and Python script parses: most route as docs, so nothing else in CI reads them.
+# As the Mac runs them: /bin/bash, where there is one, and the grammar of macOS's Python 3.9. On
+# Ubuntu's newer bash, a construct only bash 3.2 rejects still passes. ast.parse writes no
+# __pycache__.
+shells=() pythons=()
+while IFS= read -r path; do
+    [ -f "$path" ] || continue
+    case "$path" in *.sh) shells+=("$path") ;; *.py) pythons+=("$path") ;; esac
+done < <(if $whole_tree; then git ls-files '*.sh' '*.py'; else printf '%s\n' "$@"; fi)
+shell=$([ -x /bin/bash ] && echo /bin/bash || echo bash)
+for path in ${shells[@]+"${shells[@]}"}; do
+    "$shell" -n "$path" || status=1
+done
+if [ "${#pythons[@]}" -gt 0 ]; then
+    python3 -I -c '
+import ast, sys
+failed = False
+for path in sys.argv[1:]:
+    try:
+        ast.parse(open(path, "rb").read(), path, feature_version=(3, 9))
+    except SyntaxError as error:
+        print(f"{path}:{error.lineno}: {error.msg}", file=sys.stderr)
+        failed = True
+sys.exit(failed)
+' "${pythons[@]}" || status=1
+fi
 
 if $whole_tree; then
     # Every build setting lives in Config/*.xcconfig; the project file carries none. Xcode's
@@ -69,7 +96,7 @@ fi
 # their work. Adherence falls as instructions grow, so adding a line means cutting one. Lower a
 # number when a cut leaves room; raise one only in a PR that says what the added words earn.
 CLAUDE_MD_WORDS=1698
-AGENT_DOCS_WORDS=27336
+AGENT_DOCS_WORDS=25037
 budget=$whole_tree
 for path in "$@"; do
     case "$path" in */CLAUDE.md | CLAUDE.md | *.claude/agents/* | *.claude/skills/* | *.claude/rules/* | *docs/agent-tooling.md) budget=true ;; esac

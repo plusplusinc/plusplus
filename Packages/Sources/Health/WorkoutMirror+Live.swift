@@ -141,7 +141,8 @@ private actor MirrorLink {
                 continuation.resume(returning: session)
             }
         }
-        guard let recovered else { return false }
+        // A Start that began a session meanwhile keeps it, with its builder: nothing recovered.
+        guard let recovered, session == nil else { return false }
         take(recovered)
         let builder = recovered.associatedWorkoutBuilder()
         builder.delegate = relay

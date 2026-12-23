@@ -1,15 +1,15 @@
 import SwiftUI
 
-/// A setting the system owns, alone on a Settings card: its name at a row title's size and, on
-/// the right, its value, quieter, and after it a green check when it is on or an empty gray
-/// circle when it is off. At accessibility sizes, these under the name. Not a switch: the value
-/// is the system's answer, which the app only reads. Under a hairline in the same card, a
-/// button as wide as the card that changes it (`Change`), neutral when the setting is on and
-/// green when it is off, the state with something to do; an arrow after its words when it
-/// opens another app, where the setting lives, which VoiceOver hears in the button's hint; and
-/// under it, then, a line in the caption style on where to go there. With no button that can
-/// take the person there, the line alone. VoiceOver reads the name and the value as one
-/// element, the mark after the value left out.
+/// A setting the system owns, alone on a Settings card: its name at a row title's size and, on the
+/// right, its value, quieter and in regular weight, and after it a green check when it is on or an
+/// empty gray circle when it is off. At accessibility sizes, these under the name. Not a switch:
+/// the value is the system's answer, which the app only reads. Under a hairline in the same card,
+/// a button as wide as the card that changes it (`Change`), neutral when the setting is on and
+/// green when it is off, the state with something to do; an arrow after its words when it opens
+/// another app, where the setting lives, which VoiceOver hears in the button's hint; and under it,
+/// then, a line in the caption style on where to go there. With no button that can take the person
+/// there, the line alone. VoiceOver reads the name and the value as one element, the mark after
+/// the value left out.
 public struct SettingRow: View {
     private let title: String
     private let value: String
@@ -91,7 +91,7 @@ public struct SettingRow: View {
             HStack(spacing: Spacing.sm) {
                 // One text whose words change, so a new value swaps in place.
                 Text(value)
-                    .font(.ppRowTitle)
+                    .font(.ppRowTitle.weight(.regular))
                     .foregroundStyle(.pp(.textSecondary))
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
                     .font(.ppRowTitle)

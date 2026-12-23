@@ -38,6 +38,7 @@ struct StoredNamesTests {
         24: StoreSchemaV24.self,
         25: StoreSchemaV25.self,
         26: StoreSchemaV26.self,
+        27: StoreSchemaV27.self,
     ]
 
     /// Every stored entity's properties and the version each first shipped in, written down from
@@ -148,7 +149,7 @@ struct StoredNamesTests {
             "editedAt": 18,
             "id": 18,
             "ordering": 19,
-            "shuffleCarried": 26,
+            "shuffleCarried": 27,
             "shuffleRound": 19,
             "shuffleRoundStart": 19,
             "shuffleSeed": 19,
@@ -181,13 +182,19 @@ struct StoredNamesTests {
         "StoredWorkoutExercise": [
             "exerciseID": 16,
             "id": 16,
+            "isRepsVariable": 26,
             "isRestAuto": 16,
             "isRoundRestAuto": 16,
+            "isSecondsVariable": 26,
+            "isWeightVariable": 26,
             "position": 16,
             "reps": 16,
             "rest": 16,
             "roundRest": 16,
             "seconds": 16,
+            "setReps": 26,
+            "setSeconds": 26,
+            "setWeights": 26,
             "sets": 16,
             "supersetID": 16,
             "weight": 16,

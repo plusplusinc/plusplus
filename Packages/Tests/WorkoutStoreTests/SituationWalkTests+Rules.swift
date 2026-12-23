@@ -122,7 +122,11 @@ extension SituationWalkTests.Walk {
             // due, so it leaves no set coming up; on its way, the landing begins it.
             let begins = !isOnTheWay
                 && [.countingIn, .doing, .allLogged, .nothingToDo].contains(before)
-            return next.union([.nothingToDo]).subtracting(begins ? [.comingUp] : [])
+            // Up on a set, or coming up to one, the rest before it is over and stays over.
+            let restOver = [.comingUp, .countingIn, .doing].contains(before)
+            return next.union([.nothingToDo])
+                .subtracting(begins ? [.comingUp] : [])
+                .subtracting(restOver ? [.resting] : [])
         }
     }
 
@@ -136,9 +140,34 @@ extension SituationWalkTests.Walk {
                 return shown.set == rest.after && shown.beat == .settled
             }
             return phase.isAtRest
-        case .countingIn: return phase == .timing(.startIn)
-        case .doing(_, .some): return phase == .timing(.counting)
-        case .doing(_, nil), .comingUp, .allLogged, .nothingToDo: return phase == .running
+        case .countingIn: return phase == .countingIn
+        case .doing, .comingUp, .allLogged, .nothingToDo: return phase == .running
+        }
+    }
+
+    /// Whether a screen just opened draws its set where `situation` says: in "Start in" on the
+    /// stored count, or up with the timed set's count, exactly there; never counting in a rest
+    /// or ahead of a count due. Opened on `phase` in a rest or with a count due and none stored,
+    /// one answer each: on its rest, nothing of the set while the rest's keys show and "Start
+    /// in" held full once it is skipped; at rest on the set, a reps set up with no count, and a
+    /// timed one with no status yet, so the key takes a log, until the screen's arrival
+    /// begins a count.
+    static func statusFits(
+        _ status: StatusOfSet?,
+        in situation: WorkoutSituation,
+        opened phase: WorkoutPhase,
+        on live: LiveWorkout,
+    ) -> Bool {
+        switch situation {
+        case let .countingIn(count): return status == .countingIn(count)
+        case let .doing(_, timed): return status == .doing(timed)
+        case .resting, .comingUp:
+            if phase.resting != nil {
+                let isSkipped = live.workoutSession.sets.last?.restSkippedAt != nil
+                return status == (isSkipped ? .comingUp : nil)
+            }
+            return status == (live.isOnTimedSet ? nil : .doing(nil))
+        case .notStarted, .allLogged, .nothingToDo: return true
         }
     }
 

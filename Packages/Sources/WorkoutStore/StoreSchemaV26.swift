@@ -1,98 +1,97 @@
 import Foundation
 import SwiftData
 
-/// V25's shape with Shuffle's pass carried through a change on Routine
-/// (`WeekPlan.Shuffle.carried`): an optional field added to `StoredWeekPlan`, so a lightweight
-/// stage opens a V25 store with every plan carrying nothing, its Shuffle read as before. Only that
-/// model is declared again; the rest are V25's.
+/// V25's shape with each set's own planned numbers (`ExercisePlan.repsBySet` and its like):
+/// fields added to a row, each optional or with a default, so a lightweight stage opens a V25
+/// store with every row Constant at the numbers it had. The workout and its rows are declared
+/// again, since each names the other in its relationship; their other fields are V16's.
 enum StoreSchemaV26: VersionedSchema {
     static let versionIdentifier = Schema.Version(26, 0, 0)
     static var models: [any PersistentModel.Type] {
         [
-            StoreSchemaV16.StoredWorkout.self,
-            StoreSchemaV16.StoredWorkoutExercise.self,
+            StoredWorkout.self,
+            StoredWorkoutExercise.self,
             StoreSchemaV21.StoredWorkoutSession.self,
             StoreSchemaV21.StoredLoggedSet.self,
             StoreSchemaV23.StoredExercise.self,
             StoreSchemaV23.StoredCustomization.self,
+            StoreSchemaV20.StoredWeekPlan.self,
             StoreSchemaV25.StoredEquipment.self,
-            StoredWeekPlan.self,
         ]
     }
 
-    /// The week planned on Routine, as V20's, with the pass Shuffle carries.
+    /// A workout, the plan, as V16's.
     @Model
-    final class StoredWeekPlan {
+    final class StoredWorkout {
         var id = UUID()
-        /// Calendar weekday numbers, 1 (Sunday) to 7, joined by commas, ascending.
-        var trainingDays = ""
-        /// The workouts' ids in their order, joined by commas.
-        var workoutOrder = ""
+        /// Empty when unnamed.
+        var name = ""
+        /// When the name or the rows last changed: the launch rule opens the latest.
         var editedAt = Date.distantPast
-        /// `WeekPlan.Ordering`'s raw value; unknown reads as Loop.
-        var ordering = WeekPlan.Ordering.loop.rawValue
-        /// As V20's (`StoredWeekPlan.weekPlan`).
-        var shuffleSeed: Int?
-        var shuffleRound = 0
-        var shuffleRoundStart: Date?
-        /// `WeekPlan.Shuffle.carried`, the ids joined by commas, empty for none left; nil for a
-        /// draw that carries nothing, as every draw before V26.
-        var shuffleCarried: String?
+        /// When the workout was last opened. Apart from `editedAt`, so an open is never mistaken
+        /// for an edit.
+        var openedAt = Date.distantPast
+        /// When the workout was last used: opened or edited, whichever came later.
+        var recency: Date {
+            max(editedAt, openedAt)
+        }
+
+        @Relationship(deleteRule: .cascade, inverse: \StoredWorkoutExercise.workout)
+        var exercises: [StoredWorkoutExercise]? = []
 
         init(id: UUID) {
             self.id = id
         }
     }
-}
 
-typealias StoredWeekPlan = StoreSchemaV26.StoredWeekPlan
+    /// A workout's row, as V16's, with its sets' own numbers.
+    @Model
+    final class StoredWorkoutExercise {
+        /// The row's own identity, so duplicates of an exercise stay apart.
+        var id = UUID()
+        /// The exercise's `Exercise.id`, a built-in's slug or a created exercise's id, resolved
+        /// through `ExerciseList.exercise(id:)`.
+        var exerciseID = ""
+        /// A relationship is unordered, so the row carries its place.
+        var position = 0
+        var workout: StoredWorkout?
+        // The row's plan. Nil means never stored, read as the exercise's default. Reps and
+        // seconds are apart so a stored number never changes meaning if a measure does.
+        var sets: Int?
+        var reps: Int?
+        var seconds: Int?
+        var weight: Double?
+        /// `WeightUnit`'s raw value; set with `weight`, or both nil.
+        var weightUnit: String?
+        // Each set's own number, the first set's first, kept while its flag is off; nil until
+        // the value was first made Variable. Past the row's sets, the numbers of sets taken away,
+        // for when they come back.
+        var setReps: [Int]?
+        var setSeconds: [Int]?
+        /// In `weightUnit`.
+        var setWeights: [Double]?
+        // Whether each set is planned at its own number, above, or every set at the row's.
+        var isRepsVariable = false
+        var isSecondsVariable = false
+        var isWeightVariable = false
+        /// The superset the row is in, shared with the rows next to it in it; nil for a plain
+        /// row.
+        var supersetID: UUID?
+        /// The row's own rest after each set, in seconds: the last set by hand, kept while its
+        /// rest is automatic so turning that off brings it back; nil if never set.
+        var rest: Int?
+        /// Whether the row's rest follows its reps or time.
+        var isRestAuto = true
+        /// Its superset's rest after each round, in seconds, the same on every member: the last
+        /// set by hand; nil if never, and on a plain row.
+        var roundRest: Int?
+        /// Whether its superset's rest follows its members, the same on every member.
+        var isRoundRestAuto = true
 
-extension StoredWeekPlan {
-    /// `shuffleRound` with a seed and no draw: Shuffle never chosen.
-    static let noDraw = -1
-
-    /// The plan as stored; a day or id this build can't read is left out.
-    var weekPlan: WeekPlan {
-        let seed = shuffleSeed.map { UInt64(bitPattern: Int64($0)) }
-        return WeekPlan(
-            trainingDays: Set(trainingDays.split(separator: ",").compactMap { Int($0) }),
-            order: Self.ids(workoutOrder),
-            ordering: WeekPlan.Ordering(rawValue: ordering) ?? .loop,
-            seed: seed,
-            shuffle: seed.flatMap { seed in
-                shuffleRound < 0 ? nil : WeekPlan.Shuffle(
-                    seed: seed,
-                    round: shuffleRound,
-                    roundStart: shuffleRoundStart,
-                    carried: shuffleCarried.map(Self.ids),
-                )
-            },
-        )
-    }
-
-    /// Sets only the fields that changed. A plan with no seed keeps the one stored.
-    func write(_ plan: WeekPlan) {
-        update(
-            \.trainingDays,
-            to: plan.trainingDays.sorted().map(String.init).joined(separator: ","),
-        )
-        update(\.workoutOrder, to: Self.joined(plan.order))
-        update(\.ordering, to: plan.ordering.rawValue)
-        if let seed = plan.seed {
-            update(\.shuffleSeed, to: Int(Int64(bitPattern: seed)))
+        init(id: UUID, exerciseID: String, position: Int) {
+            self.id = id
+            self.exerciseID = exerciseID
+            self.position = position
         }
-        update(\.shuffleRound, to: plan.shuffle?.round ?? Self.noDraw)
-        update(\.shuffleRoundStart, to: plan.shuffle?.roundStart)
-        update(\.shuffleCarried, to: plan.shuffle?.carried.map(Self.joined))
-    }
-
-    /// Ids joined by commas; one this build can't read is left out.
-    private static func ids(_ joined: String) -> [UUID] {
-        joined.split(separator: ",").compactMap { UUID(uuidString: String($0)) }
-    }
-
-    /// Ids joined by commas, as `ids(_:)` reads them.
-    private static func joined(_ ids: [UUID]) -> String {
-        ids.map(\.uuidString).joined(separator: ",")
     }
 }

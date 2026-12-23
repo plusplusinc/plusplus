@@ -9,6 +9,7 @@ The replay is #136's case: a branch cut from main, main gaining a commit meanwhi
 of Swift and a snapshot), and the branch squashed with `git reset --soft` onto the newer main, so
 its stale copies undo that commit.
 """
+import json
 import os
 import shutil
 import subprocess
@@ -17,6 +18,9 @@ import unittest
 from pathlib import Path
 
 CHECK = Path(__file__).resolve().with_name("pr-check.sh")
+LIST = CHECK.parent.parent / ".github" / "no-code-paths"
+GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
 ROW = "struct RailRow {\n    let dot = Dot()\n    var body: some View { dot }\n}\n"
 LANDED = "struct RailRow {\n    let dot = Dot()\n    var body: some View { dot.fixed() }\n}\n"
 
@@ -46,9 +50,7 @@ class Reverts(unittest.TestCase):
         self.dir.cleanup()
 
     def git(self, *args):
-        env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
-               "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
-        return subprocess.run(["git", *args], cwd=self.repo, env=env, capture_output=True, text=True,
+        return subprocess.run(["git", *args], cwd=self.repo, env={**os.environ, **GIT_ENV}, capture_output=True, text=True,
                               check=True).stdout.strip()
 
     def write(self, name, content):
@@ -212,6 +214,67 @@ class Reverts(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
+class Push(unittest.TestCase):
+    """`push` in Reverts's repository, its branch and main's #134 pushed to a temporary origin."""
+
+    git, write, commit = Reverts.git, Reverts.write, Reverts.commit
+
+    def setUp(self):
+        Reverts.setUp(self)
+        self.origin = tempfile.TemporaryDirectory()
+        self.addCleanup(self.origin.cleanup)
+        self.addCleanup(self.dir.cleanup)
+        origin = self.origin.name
+        subprocess.run(["git", "init", "-q", "--bare", origin], check=True)
+        self.git("remote", "add", "origin", origin)
+        self.git("push", "-q", "origin", "main", "tooling")
+        self.git("fetch", "-q", "origin")
+
+    def push_check(self, *branch):
+        return subprocess.run(["bash", str(CHECK), "push", *branch], cwd=self.repo,
+                              capture_output=True, text=True)
+
+    def test_a_detached_head_names_its_branch_and_is_checked_against_it(self):
+        self.git("checkout", "-q", "--detach", "origin/main")
+        result = self.push_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("name the branch", result.stderr)
+        result = self.push_check("tooling")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("lacks commits that are on origin/tooling", result.stderr)
+
+    def test_a_branch_brought_up_to_date_by_a_merge_passes_listing_its_files(self):
+        self.git("merge", "-q", "--no-edit", "origin/main")
+        result = self.push_check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("common.sh", result.stdout)
+        self.assertNotIn("RailRow.swift", result.stdout)
+
+    def test_a_rebase_of_the_pushed_branch_fails(self):
+        self.git("rebase", "-q", "origin/main")
+        result = self.push_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("lacks commits that are on origin/tooling", result.stderr)
+
+    def test_a_commit_someone_else_pushed_fails_until_merged(self):
+        self.git("switch", "-q", "-c", "verifier", "origin/tooling")
+        self.write("test.swift", "func testIt() {}\n")
+        self.commit("Add a test")
+        self.git("push", "-q", "origin", "verifier:tooling")
+        self.git("switch", "-q", "tooling")
+        self.assertEqual(self.push_check().returncode, 1)
+        self.git("merge", "-q", "--no-edit", "origin/tooling")
+        self.assertEqual(self.push_check().returncode, 0)
+
+    def test_a_squash_onto_the_newer_main_fails_before_the_push(self):
+        self.git("switch", "-q", "-c", "fresh")
+        self.git("reset", "-q", "--soft", "origin/main")
+        self.commit("Cap how many boot at once")
+        result = self.push_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Keep the dot in place (#134)", result.stderr)
+
+
 class Body(unittest.TestCase):
     """`scripts/pr-check.sh body`: the Card, Verified, and Friction lines the retro reads."""
 
@@ -287,14 +350,38 @@ class NoCodeList(unittest.TestCase):
     no build runs never starts an Xcode Cloud run by being forgotten (#137's pr-media.sh did)."""
 
     def test_every_script_is_listed_or_named_as_not(self):
-        lines = (CHECK.parent.parent / ".github" / "no-code-paths").read_text().splitlines()
+        lines = LIST.read_text().splitlines()
         entries = {line.strip() for line in lines if line.strip() and not line.startswith("#")}
         comments = " ".join(line for line in lines if line.startswith("#"))
-        for script in sorted(CHECK.parent.iterdir()):
+        for script in sorted(path for path in CHECK.parent.iterdir() if path.is_file()):
             listed = {"scripts/", "scripts/" + script.name, script.name} & entries
             named = "scripts/" + script.name in comments
             self.assertTrue(listed or named, f"scripts/{script.name} is neither on .github/no-code-paths "
                             "nor named there as not listed: list it if no build or test reads it")
+
+    def test_a_pr_touching_only_the_script_tests_routes_as_docs(self):
+        # The list as this checkout has it, committed where `classify` and `xcode-cloud` read it.
+        with tempfile.TemporaryDirectory() as folder:
+            repo = Path(folder)
+            (repo / ".github").mkdir()
+            shutil.copy(LIST, repo / ".github")
+            env = {**os.environ, **GIT_ENV, "PR_CHECK_BASE": "HEAD"}
+            for args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "List"]):
+                subprocess.run(["git", *args], cwd=repo, env=env, check=True, capture_output=True)
+
+            def check(*args, paths=""):
+                result = subprocess.run(["bash", str(CHECK), *args], cwd=repo, env=env, input=paths,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                return result.stdout.strip()
+
+            tests = "scripts/models-test.py\nscripts/board-test.py\nscripts/agent-record-test.py\n"
+            self.assertEqual(check("classify", paths=tests), "docs")
+            # The check's own script is app code whatever the list says.
+            self.assertEqual(check("classify", paths=tests + "scripts/pr-check.sh\n"), "app: scripts/pr-check.sh")
+            matchers = json.loads(check("xcode-cloud"))["matchers"]
+            for path in tests.split():
+                self.assertIn({"directory": "scripts", "fileName": path.removeprefix("scripts/")}, matchers)
 
 
 if __name__ == "__main__":

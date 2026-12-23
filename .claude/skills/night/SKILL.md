@@ -11,16 +11,22 @@ alone, nothing piped or chained: past 7:45 the guard passes only such a call. In
 
 1. **Begin.** Keep what `scripts/conversations.py --last-run` prints. `<n> begin <night>`.
    Load `mcp__ccd_session_mgmt__set_remote_control` (ToolSearch, `select:`) and call it with
-   `self`, `true`, to show the night on the maintainer's phone; refused, go on.
+   `self`, `true`, for the maintainer's phone; refused, go on.
 2. **Read usage.** Load `mcp__ccd_session_mgmt__get_usage` with ToolSearch (`select:` it), call
    it with no arguments, and Write what it returned, as it is, or its error, to `.build/usage.json`
-   in this session's folder. `<n> usage <night> <that file>`; when it exits 1, `<n> outcome
+   in this session's folder. `<n> usage <night> <that file>`; on exit 1, `<n> outcome
    <night> failed usage "<its line>"` and go to step 8.
-3. **Catch up.** `scripts/nightly-retro.sh catch-up <night>`.
-4. **Tally.** `<n> tally <night>`.
+3. **Catch up.** `scripts/nightly-retro.sh catch-up <night>`, then
+   `scripts/nightly-retro.sh release <night>` (timeout 600000).
+4. **Tally.** `<n> tally <night>`. Then `scripts/work-pace.py`; do as it prints.
 5. **Retro.** Run the Skill tool with `retro`, args `nightly`, and follow it to its end. When
    `--last-run` now prints other than at step 1, `<n> outcome <night> ran`; otherwise
-   `outcome <night> failed retro "<why, one line>"`.
+   `outcome <night> failed retro "<why, one line>"`. When it opened a PR, start a `reviewer`
+   in the foreground on its branch here, against `origin/main` and the retro skill: is each hunk
+   true, needed, and safe to land unseen, and nothing private? It ends on `Verdict: merge` or
+   `Verdict: wait: <why>`. Comment on the PR with two lines, never the rest, which may quote
+   what is private: `Retro review at <the head it read>` and its verdict. Then `<n> retro
+   <night>`, with a 600000 ms timeout, again while it exits 3. Otherwise go on.
 6. **Review.** `<n> review <night>`. On exit 0, start a `general-purpose` agent in the
    foreground with `model: fable`, told to follow `.claude/skills/review-setup/SKILL.md` with
    `nightly` and to end with its report's one-line summary; Write that line to
@@ -42,7 +48,7 @@ alone, nothing piped or chained: past 7:45 the guard passes only such a call. In
    undo), **Retro** (found and fixed), **Stuck** (and what frees it), **Usage**. Load
    `PushNotification` with ToolSearch and send the first line after "PlusPlus: ".
 
-Steps 3 and 4 never stop the night: a failed catch-up tops the digest, and the retro reports a
+Steps 3 and 4 never stop the night: a failed catch-up or build tops the digest, and the retro reports a
 failed tally. Any other step that can't be done runs `outcome <night> failed <step> "<why>"`.
-A call the night's guard denies says why: do as it says. After the retro's report, write no text
+A call the guard denies says why: do as it says. After the retro's report, write no text
 but the recap: `scripts/nightly-retro.sh show` prints that reply.

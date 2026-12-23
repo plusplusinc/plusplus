@@ -37,7 +37,7 @@ struct SetNumbersTests {
     @Test("A set logged at its own numbers keeps the plan's beside them, and the row's plan stays")
     func logAtOwnNumbers() throws {
         let live = try Self.bench()
-        let plan = live.workout.exercises[0].plannedNumbers
+        let plan = live.workout.exercises[0].plannedNumbers(round: 1)
         let logged = try #require(live.handling(
             .did(.log(Self.set(live, round: 1), done: Self.eightAt30)),
             at: Self.at(10),
@@ -72,7 +72,7 @@ struct SetNumbersTests {
             #expect(logged.workoutSession.sets.count == 1)
             #expect(
                 logged.workoutSession.sets.first?.numbers
-                    == live.workout.exercises[0].plannedNumbers,
+                    == live.workout.exercises[0].plannedNumbers(round: 1),
             )
         }
     }

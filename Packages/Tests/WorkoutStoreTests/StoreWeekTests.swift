@@ -54,6 +54,22 @@ struct StoreWeekTests {
         #expect(try await relaunch().weekPlan() == Week.plan)
     }
 
+    @Test("The finishes read alone are the log's, in its order, a tie and one in progress included")
+    func finishesAsTheLog() async throws {
+        let store = try await seed()
+        // Saved out of the log's order, Legs and Pull finished at the same moment.
+        for (workout, day) in [(legs, 25), (push, 23), (pull, 25), (push, 24)] {
+            try await finish(workout, on: day, in: store)
+        }
+        try await store.save(WorkoutSession(
+            workoutID: legs.id,
+            workoutName: legs.name,
+            startedAt: Week.nov(26, 9),
+        ))
+        let log = try await WorkoutLog(workoutSessions: relaunch().finishedWorkoutSessions())
+        #expect(try await relaunch().finishes() == log.finishes)
+    }
+
     @Test("Shuffle and its draw read back after a relaunch, and launch opens its next")
     func shuffleRoundTrip() async throws {
         let store = try await seed()

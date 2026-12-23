@@ -7,7 +7,7 @@ import WorkoutStore
 
 /// Opens where the app launches (`Store.Launch`) before showing it: the workout, so the title
 /// never shows New workout and then the saved name, or, after a finish, the Workouts list with
-/// its rows already read.
+/// its rows already read. A launch that can't read what was saved shows `UnreadScreen` instead.
 struct WorkoutLauncher: View {
     let store: Store?
     let namer: WorkoutNamer
@@ -21,6 +21,15 @@ struct WorkoutLauncher: View {
     /// A finish's two impacts, held here so they outlive the workout screen, which a finish
     /// with VoiceOver takes away at once.
     @State private var finishBeats = FinishBeats()
+    /// Whether the app has been in the background since it was last active, so the Watch is
+    /// asked for what it holds as it comes back.
+    @State private var sceneReturn = SceneReturn()
+    /// The launch's tries: Try again raises it, which runs the launch again.
+    @State private var tries = 0
+    /// The try whose read last failed: while there is one, `UnreadScreen` shows in the workout's
+    /// place, and no session is made, so nothing writes, until a read succeeds. Try again starts
+    /// a try only once the last has failed, one at a time.
+    @State private var failedTry: Int?
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
 
@@ -44,10 +53,11 @@ struct WorkoutLauncher: View {
             } content: {
                 switch session.screen {
                 case .workout:
-                    // A switch to another workout gives a fresh screen: scroll, sheets,
-                    // and title.
-                    WorkoutScreen(session: session, namer: namer, finishBeats: $finishBeats)
-                        .id(session.opened.id)
+                    OpenWorkoutScreen(
+                        session: session,
+                        namer: namer,
+                        finishBeats: $finishBeats,
+                    )
                 case .workouts, .pushedWorkout:
                     WorkoutsScreen(session: session, namer: namer, finishBeats: $finishBeats)
                 case .week, .weekWorkout:
@@ -56,10 +66,10 @@ struct WorkoutLauncher: View {
                     LogScreen(session: session)
                 }
             }
-            // A finish's hold before its way to Log is still: no touch reaches the screen, its
-            // bar, or the drawer until the way opens the drawer.
-            .windowTouchesOff(session.isLeadPending)
-            .keepsScreenOn(session.workoutSession != nil)
+            // A finish's hold before its trip to Log is still: no touch reaches the screen, its
+            // bar, or the drawer until the trip opens the drawer.
+            .windowTouchesOff(session.isHeldStill)
+            .keepsScreenOn(session.isInProgress)
             // A binding, so a finish redraws only the haptics, not this whole view.
             .finishHaptics($finishBeats)
             // A way through the drawer that the app leaves mid-way lands where it was going,
@@ -69,17 +79,23 @@ struct WorkoutLauncher: View {
             // with the app open.
             // A ruler's value still held saves as the app starts to leave the front: it may not
             // come back. The notification arrives 10 to 20 ms before the scene phase changes
-            // (measured on iOS 27.2); both come about 0.3 s after Home is pressed.
+            // (measured on iOS 27.2); both come about 0.3 s after Home is pressed. iOS is asked
+            // to hold off suspending the app until every write sent has landed.
             .onReceive(
                 NotificationCenter.default
                     .publisher(for: UIApplication.willResignActiveNotification),
-            ) { _ in session.saveHeld() }
-            .onChange(of: scenePhase) { old, phase in
+            ) { _ in
+                session.saveHeld()
+                BackgroundLanding.land { await session.landWritesForLeaving() }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                // Fed every phase, the background included, or it never knows the app left.
+                let comesBack = sceneReturn.comesBack(at: phase)
                 if phase != .active {
                     session.finishThroughDrawer()
                 } else {
                     session.catchUpHealth()
-                    if old == .background {
+                    if comesBack {
                         link?.comeForward()
                     }
                     // A rest or count may have moved on while the app was away.
@@ -94,8 +110,19 @@ struct WorkoutLauncher: View {
         } else {
             Color.pp(.background)
                 .ignoresSafeArea()
-                .task {
-                    let launch = await launch()
+                .overlay {
+                    if failedTry != nil {
+                        UnreadScreen {
+                            guard failedTry == tries else { return }
+                            tries += 1
+                        }
+                    }
+                }
+                .task(id: tries) {
+                    guard let launch = await launch() else {
+                        failedTry = tries
+                        return
+                    }
                     let session = await AppSession(
                         launch: launch,
                         today: now(),
@@ -106,10 +133,11 @@ struct WorkoutLauncher: View {
                         health: HealthSaving(client: healthClient),
                     )
                     session.now = now
-                    // With a plan, the log is read before the first frame, so the line under
-                    // the workout up shows with it rather than after.
+                    // With a plan, the finishes are read before the first frame, so the line
+                    // under the workout up shows with it rather than after; the whole log, its
+                    // sets with it, only after.
                     if !session.weekPlan.order.isEmpty, !session.weekPlan.trainingDays.isEmpty {
-                        await session.refreshLog()
+                        await session.refreshFinishes()
                     }
                     // A timed set that ran out while the app was away is logged, before the
                     // screen opens on the workout.
@@ -153,14 +181,15 @@ struct WorkoutLauncher: View {
         return { .now }
     }
 
-    /// Read after `launch()`, which may reset the store first.
-    private func weekPlan() async -> WeekPlan {
+    /// Read after `launch()`, which may reset the store first. Nil when the read fails, so the
+    /// session never saves an empty plan over the stored one.
+    private func weekPlan() async -> WeekPlan? {
         guard let store else { return WeekPlan() }
         do {
             return try await store.weekPlan()
         } catch {
             Logger.app.error("No week plan: it didn't load: \(error)")
-            return WeekPlan()
+            return nil
         }
     }
 
@@ -175,10 +204,15 @@ struct WorkoutLauncher: View {
         }
     }
 
-    private func launch() async -> Store.Launch {
+    /// Nil when the read fails, so the app opens no workout beside one in progress it couldn't
+    /// read, and saves nothing over it.
+    private func launch() async -> Store.Launch? {
         guard let store else { return .newWorkout }
         do {
             #if DEBUG
+            if tries < LaunchOptions.failedLaunchReads {
+                throw LaunchOptions.FailedRead()
+            }
             if resetsStore {
                 try await LaunchOptions.resetStore(
                     store,
@@ -189,8 +223,8 @@ struct WorkoutLauncher: View {
             #endif
             return try await store.launch(weightUnit: WeightUnit(region: locale), now: now())
         } catch {
-            Logger.app.error("Opening a new workout: the saved one didn't load: \(error)")
-            return .newWorkout
+            Logger.app.error("Opening nothing: the launch read failed: \(error)")
+            return nil
         }
     }
 }
