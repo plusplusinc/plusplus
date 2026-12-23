@@ -83,11 +83,12 @@ extension AppSession {
     }
 
     /// Whether the edit under way is still moving, as a ruler is while a finger drags it and
-    /// while its flick coasts (true), or has come to rest (false). Every step still shows, and
-    /// reaches the Watch and the Live Activity, at once, but the store gets only the newest step
-    /// each `heldSaveInterval`, and at rest the last: a flick saves about 7 times rather than
-    /// 40, the once a tick it saved on `main`, each a store transaction (and, once the store
-    /// syncs, a change for CloudKit to send).
+    /// while its flick coasts (true), or has come to rest (false). The exercise sheet holds a
+    /// ruler's ticks itself and writes them to the workout as the finger lifts and as the ruler
+    /// rests, so the workout screen, the Watch, and the Live Activity follow at the lift. Any
+    /// other change to the workout meanwhile reaches them at once, but the store gets only the
+    /// newest change each `heldSaveInterval`, and at rest the last, each a store transaction
+    /// (and, once the store syncs, a change for CloudKit to send).
     ///
     /// The finger lifting, another ruler taking hold, the row's sheet closing, Start, the person's
     /// actions (`.did`),
@@ -110,8 +111,9 @@ extension AppSession {
         }
     }
 
-    /// How often a moving edit's newest step is saved: about three saves a second rather than
-    /// sixty, and a kill or crash mid-drag or mid-coast loses at most this much of it.
+    /// How often a change made while an edit moves is saved: about three saves a second rather
+    /// than sixty. A ruler's own ticks wait in its sheet until the lift, so a kill or crash
+    /// under the finger loses the drag since it began.
     static let heldSaveInterval = Duration.milliseconds(300)
 
     /// Sends the workout's save, or holds it while the edit is still moving.
