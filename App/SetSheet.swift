@@ -22,19 +22,13 @@ struct SetSheet: View {
     @State private var open: PlanPart?
     /// The row as a ruler's drag has it, until the drag lifts: each change is a store write and
     /// a message to the Watch, and neither queue drops the older ones.
-    @State private var dragged: WorkoutExercise?
-    /// A ruler is moving, under the finger or coasting.
-    @State private var isDragging = false
+    @State private var hold = RulerHold<WorkoutExercise>()
     /// The height that fits the content, once measured; the system's medium until then.
     @State private var detent = PresentationDetent.medium
     /// The sheet's height inside its safe area, which a `.height` detent measures.
     @State private var sheetHeight: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
-
-    private var shown: WorkoutExercise {
-        dragged ?? item
-    }
 
     var body: some View {
         NavigationStack {
@@ -122,23 +116,19 @@ struct SetSheet: View {
     /// once.
     private var held: Binding<WorkoutExercise> {
         Binding {
-            shown
+            hold.shown(item)
         } set: { changed in
-            if isDragging {
-                dragged = changed
-            } else {
+            if let changed = hold.change(changed, stored: item) {
                 item = changed
             }
         }
     }
 
-    /// A drag's value goes out at the lift and again as the ruler comes to rest.
+    /// A drag's value goes out at the lift and again as the ruler comes to rest, whole: what goes
+    /// out is the set's numbers alone, so nothing else on the row is written over.
     private func rulerMoved(_ motion: RulerMotion) {
-        isDragging = motion != .resting
-        guard motion != .dragging, let dragged else { return }
-        item = dragged
-        if motion == .resting {
-            self.dragged = nil
+        if let edit = hold.move(motion) {
+            item = edit.to
         }
     }
 }
