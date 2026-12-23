@@ -19,6 +19,8 @@ struct HealthKitTests {
         (HealthActivity.traditionalStrength, HKWorkoutActivityType.traditionalStrengthTraining),
         (.functionalStrength, .functionalStrengthTraining),
         (.highIntensityIntervals, .highIntensityIntervalTraining),
+        (.cycling, .cycling),
+        (.jumpRope, .jumpRope),
         (.flexibility, .flexibility),
     ])
     func indoorType(activity: HealthActivity, type: HKWorkoutActivityType) {

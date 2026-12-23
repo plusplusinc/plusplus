@@ -237,6 +237,24 @@ extension Exercise {
             tags: .init(nil, [.calves, .quads], [.sideDelts], .conditioning),
         ),
         Self(
+            id: "jump-rope",
+            name: "Jump rope",
+            muscleGroups: [.legs],
+            equipment: [.jumpRope],
+            plan: .init(sets: 3, target: .time(seconds: 60)),
+            tags: .init(nil, [.calves, .quads], [.forearms], .conditioning),
+        ),
+        Self(
+            // Its rest is set: Auto would rest as long as the ride, 10 minutes, before the next
+            // exercise.
+            id: "stationary-bike-ride",
+            name: "Stationary bike ride",
+            muscleGroups: [.legs],
+            equipment: [.exerciseBike],
+            plan: .init(sets: 1, target: .time(seconds: 600), rest: .byHand(seconds: 60)),
+            tags: .init(nil, [.quads, .glutes], [.hamstrings, .calves], .conditioning),
+        ),
+        Self(
             id: "burpee",
             name: "Burpee",
             muscleGroups: [.legs],
