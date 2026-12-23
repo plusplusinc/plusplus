@@ -14,9 +14,9 @@ public struct NoteCard: View {
 
     static let label = "Note"
     static let placeholder = "Add a note"
-    /// The regular gray, as the note itself: the tertiary gray read at 3.0:1 in Light
-    /// (2026-12-23).
-    static let placeholderInk = ColorToken.textSecondary
+    /// The note and its "Add a note", here and in `NoteSheet`, in the regular gray: the tertiary
+    /// gray read at 3.0:1 in Light (2026-12-23).
+    static let ink = ColorToken.textSecondary
 
     public init(text: String, onTap: @escaping () -> Void) {
         self.text = text
@@ -27,7 +27,7 @@ public struct NoteCard: View {
         Button(action: onTap) {
             Text(verbatim: text.isEmpty ? Self.placeholder : text)
                 .font(.ppNote)
-                .foregroundStyle(.pp(text.isEmpty ? Self.placeholderInk : .textSecondary))
+                .foregroundStyle(.pp(Self.ink))
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(ValueRowFill.inset)
