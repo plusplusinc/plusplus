@@ -73,10 +73,10 @@ fi
 
 if $whole_tree; then
     # Every build setting lives in Config/*.xcconfig; the project file carries none. Xcode's
-    # wizards sometimes write one in (the Xcode Cloud setup wrote PRODUCT_NAME); move it out.
+    # wizards sometimes write one in (the Xcode Cloud setup wrote PRODUCT_NAME).
     pbxproj="PlusPlus.xcodeproj/project.pbxproj"
     if grep -qE '^\s*[A-Z_]+ = .*;$' "$pbxproj"; then
-        echo "$pbxproj: build settings belong in Config/*.xcconfig" >&2
+        echo "$pbxproj: build settings belong in Config/*.xcconfig; scripts/project-settings.py strip takes these out and prints them:" >&2
         grep -nE '^\s*[A-Z_]+ = .*;$' "$pbxproj" >&2
         status=1
     fi
