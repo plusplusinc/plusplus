@@ -34,8 +34,8 @@ for the commits of recorded PRs whose checks read failed, their checks, in one m
 it cost. It counts only comments by the repo's owner, members, or collaborators. Per role and the
 model that served it, it prints runs, tokens and minutes per PR, and, for the builder, fix rounds and failed pushes per
 PR, and for the verifier, per PR, the problems it caught that the builder missed (its record's
-`new` lines but `test` and `passed`) and the tests it added (`test, new`), and then the runs a
-model other than the table's served, by role and model, with their PRs. A PR with no agent record is named
+`new` lines but `test`) and the tests it added (`test, new`), and then the runs a model other than
+the table's served, by role and model, with their PRs. A PR with no agent record is named
 as having none, never counted as zeros. It needs `gh`. At night, `scripts/nightly-tooling.py tally`
 calls the same fetch and tally and writes them to the night's folder for the retro and the setup
 review.
@@ -259,7 +259,7 @@ def records(pr):
             for m in map(LINE.match, body.splitlines()[1:]) if m]
     kinds = [m["kind"] for body in texts if body.startswith(VERIFIER)
              for m in map(FINDING.match, body.splitlines()[1:]) if m]
-    found = (sum(k not in ("test", "passed") for k in kinds), kinds.count("test")) \
+    found = (sum(k != "test" for k in kinds), kinds.count("test")) \
         if any(body.startswith(VERIFIER) for body in texts) else None
     return runs, found, sum(failed(rollup) for rollup in rollups(pr))
 
