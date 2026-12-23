@@ -14,9 +14,12 @@ public enum MirrorEvent: Equatable, Sendable {
     /// (`HKError.Code.errorAnotherWorkoutSessionStarted`). Its end comes too, before or after.
     case takenOver
     /// The workout session paused, or ran again after a pause: by the app's own call, or from
-    /// outside it, as the Smart Stack's workout card does.
-    case paused
-    case resumed
+    /// outside it, as the Smart Stack's workout card may.
+    case paused(at: Date)
+    case resumed(at: Date)
+    /// The person asked the system to pause the workout, or to go on, and the app is to do it:
+    /// both of the Watch's buttons pressed, or, it may be, the Smart Stack's workout card.
+    case pauseOrResumeRequested(at: Date)
     /// Watch: the workout session's newest heart rate reading, as its builder collects it.
     case heartRate(HeartRate)
 }

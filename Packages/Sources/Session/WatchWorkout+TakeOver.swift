@@ -30,6 +30,7 @@ extension WatchWorkout {
     public func continueHere() async {
         guard let stopped else { return }
         stop = nil
+        asked = nil
         do {
             try await mirror.begin()
         } catch {

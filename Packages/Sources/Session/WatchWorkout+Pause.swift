@@ -1,19 +1,27 @@
+import Foundation
 import Health
+import OSLog
 import WorkoutStore
 
 /// Where the Watch's workout session stands, or is asked to go: paused, or running.
-enum SessionPause: Equatable {
+enum SessionPause: String, CustomStringConvertible {
     case paused
     case running
 
     init(paused: Bool) {
         self = paused ? .paused : .running
     }
+
+    var description: String {
+        rawValue
+    }
 }
 
 /// The workout session's pause and the workout's agree both ways: the app's Pause and Continue,
 /// and the phone's, pause and run the session, so the system's workout card and its time agree
-/// with the app; a pause or play on the card, outside the app, pauses or continues the workout.
+/// with the app; a pause or play outside the app, as on the card, pauses or continues the workout,
+/// whether the system changes the session itself or asks the app to
+/// (`pauseOrResume(askedAt:)`). Apple documents neither for the card.
 extension WatchWorkout {
     /// Pauses the workout session, or runs it again, where the workout paused or went on since
     /// `before`.
@@ -42,8 +50,9 @@ extension WatchWorkout {
     /// hears it. The report of the app's own ask changes nothing; one of an earlier ask, come
     /// after a newer one, sends the newer again, as the session may have skipped it while it
     /// was still changing.
-    func sessionChanged(to state: SessionPause) {
+    func sessionChanged(to state: SessionPause, at date: Date) {
         if let asked {
+            Logger.watch.notice("Session \(state): the app had asked for \(asked)")
             if asked == state {
                 self.asked = nil
             } else {
@@ -51,9 +60,35 @@ extension WatchWorkout {
             }
             return
         }
+        changedOutsideAt = date
         guard let session = live?.workoutSession, session.isInProgress,
               SessionPause(paused: session.isPaused) != state
-        else { return }
+        else {
+            Logger.watch.notice("Session \(state): no workout runs here, or it was so already")
+            return
+        }
+        Logger.watch.notice("Session \(state): the workout follows")
         act(state == .paused ? .pause : .resume, followsSession: true)
+    }
+
+    /// A request this near a change of the session from outside the app is the same tap, by the
+    /// system's own times for the two.
+    static let sameTap = 1.0
+
+    /// The system asks the app to pause the workout, or to go on, at `date`: whichever the workout
+    /// isn't, as its own Pause and Continue do. Where the same tap changed the session too, that
+    /// change is what the workout follows, before this or after, or one tap would pause it and
+    /// then continue it.
+    func pauseOrResume(askedAt date: Date) {
+        if let changedOutsideAt, abs(date.timeIntervalSince(changedOutsideAt)) < Self.sameTap {
+            Logger.watch.notice("Pause or resume asked: the session changed with it")
+            return
+        }
+        guard let session = live?.workoutSession, session.isInProgress else {
+            Logger.watch.notice("Pause or resume asked: no workout runs here")
+            return
+        }
+        Logger.watch.notice("Pause or resume asked, paused now: \(session.isPaused)")
+        act(session.isPaused ? .resume : .pause, followsSession: false)
     }
 }

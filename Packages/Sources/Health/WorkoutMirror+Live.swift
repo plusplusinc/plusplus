@@ -244,13 +244,22 @@ private final class MirrorRelay: NSObject, HKWorkoutSessionDelegate, Sendable {
         from fromState: HKWorkoutSessionState,
         date: Date,
     ) {
-        guard isCurrent(workoutSession) else { return }
-        switch toState {
-        case .ended: continuation.yield(.ended)
-        case .paused: continuation.yield(.paused)
-        case .running where fromState == .paused: continuation.yield(.resumed)
-        default: break
-        }
+        let isCurrent = isCurrent(workoutSession)
+        Logger.mirror.notice("""
+        Session state \(fromState.rawValue) to \(toState.rawValue), current: \(isCurrent)
+        """)
+        guard isCurrent, let event = MirrorEvent(changeTo: toState, from: fromState, at: date)
+        else { return }
+        continuation.yield(event)
+    }
+
+    func workoutSession(_ workoutSession: HKWorkoutSession, didGenerate event: HKWorkoutEvent) {
+        let isCurrent = isCurrent(workoutSession)
+        Logger.mirror.notice("Session event \(event.type.rawValue), current: \(isCurrent)")
+        guard isCurrent,
+              let event = MirrorEvent(generated: event.type, at: event.dateInterval.start)
+        else { return }
+        continuation.yield(event)
     }
 
     func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: any Error) {

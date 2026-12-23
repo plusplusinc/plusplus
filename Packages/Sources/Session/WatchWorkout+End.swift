@@ -108,6 +108,14 @@ extension WatchWorkout {
         Task { await endSession() }
     }
 
+    /// The finished page's Done: back to idle, ending a workout session held for actions the
+    /// phone has yet to join (`endHeldSession()`).
+    public func dismissEnded() {
+        ended = nil
+        dismissedUnheard = linked?.ended == nil ? linked?.sessionID : nil
+        endHeldSession()
+    }
+
     /// Whether a workout runs on the wrist, as against none, or one over there or on the phone.
     var isInProgress: Bool {
         live?.workoutSession.isInProgress == true
