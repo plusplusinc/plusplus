@@ -194,7 +194,7 @@ struct WatchWorkoutTests {
                 return isPaused != paused
             }
             guard changed else { return false }
-            let report: MirrorEvent = paused ? .paused : .resumed
+            let report: MirrorEvent = paused ? .paused(at: .now) : .resumed(at: .now)
             let isHeld = held.withLock { held in
                 held?.append(report)
                 return held != nil

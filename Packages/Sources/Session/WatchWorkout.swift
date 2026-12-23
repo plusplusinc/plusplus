@@ -77,8 +77,10 @@ public final class WatchWorkout {
     /// its own Start only, and not once a later Start, a workout, or an end has come.
     var awaitedStart: UUID?
     /// What the app last asked the workout session for, until the session reports it
-    /// (`sessionChanged(to:)`).
+    /// (`sessionChanged(to:at:)`), or another session begins.
     var asked: SessionPause?
+    /// When the workout session last paused or ran again by no ask of the app's.
+    var changedOutsideAt: Date?
     /// When the clock next wakes: the next change, or a count's 0:00.
     private(set) var wake: Date?
 
@@ -161,6 +163,7 @@ public final class WatchWorkout {
         hasSession = true
         // The end of the session this one replaced, heard as it began, stops nothing.
         stop = nil
+        asked = nil // The last session's, if it never answered.
         // What the wrist held with no session to send on goes at once.
         sendHeld()
         try? await timer.sleep(for: .seconds(Self.startWait))
@@ -188,14 +191,6 @@ public final class WatchWorkout {
         ended = nil
         linked = LinkedWorkout(alone: workout, startedAt: now())
         changed()
-    }
-
-    /// The finished page's Done: back to idle, ending a workout session held for actions the
-    /// phone has yet to join (`endHeldSession()`).
-    public func dismissEnded() {
-        ended = nil
-        dismissedUnheard = linked?.ended == nil ? linked?.sessionID : nil
-        endHeldSession()
     }
 
     // MARK: Taps
@@ -360,10 +355,12 @@ extension WatchWorkout {
             hasSession = false
             sessionStopped(byAnotherApp: true)
             endHeldSession()
-        case .paused:
-            sessionChanged(to: .paused)
-        case .resumed:
-            sessionChanged(to: .running)
+        case let .paused(date):
+            sessionChanged(to: .paused, at: date)
+        case let .resumed(date):
+            sessionChanged(to: .running, at: date)
+        case let .pauseOrResumeRequested(date):
+            pauseOrResume(askedAt: date)
         case let .heartRate(reading):
             heartRate = reading
         }

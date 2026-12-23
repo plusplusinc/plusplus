@@ -281,7 +281,7 @@ final nonisolated class LinkWire: Sendable {
             return isPaused != paused
         }
         if changed {
-            _ = watch.withLock { $0.feed.yield(paused ? .paused : .resumed) }
+            _ = watch.withLock { $0.feed.yield(paused ? .paused(at: .now) : .resumed(at: .now)) }
         }
         return changed
     }
