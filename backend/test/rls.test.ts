@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import type { PGlite } from "@electric-sql/pglite";
 import { as, pgliteDatabase, withSupabaseDefaults } from "./db.ts";
-import { personA, personB, personC, seededDatabase } from "./fixture.ts";
+import { aiAppClaims, personA, personB, personC, seededDatabase, sessionOf } from "./fixture.ts";
 
 let db: PGlite;
 before(async () => {
@@ -12,7 +12,7 @@ before(async () => {
 });
 
 const app = (sub: string) => ({ role: "authenticated", sub });
-const aiApp = (sub: string) => ({ role: "authenticated", sub, client_id: "ai-app-client" });
+const aiApp = aiAppClaims;
 const signedOut = { role: "anon" };
 
 const owners = async (claims: Record<string, unknown>, table = "records") =>
@@ -107,6 +107,63 @@ test("an AI app's token reads only with access on, and never writes", async () =
   );
 });
 
+test("an AI app's token reads nothing once its approval is removed, at once", async () => {
+  const state = async (claims: Record<string, unknown>) =>
+    (await as(db, claims, (tx) => tx.query<{ state: string }>("select public.ai_access_state() as state"))).rows[0].state;
+  assert.equal(await state(aiApp(personA)), "on");
+  assert.equal(await state(aiApp(personC)), "off");
+  // Removing the approval deletes the app's session; the token itself is still unexpired.
+  await db.transaction(async (tx) => {
+    await tx.query("delete from auth.sessions where id = $1", [sessionOf(personA)]);
+    for (const table of ["records", "ai_access", "account_settings"]) {
+      await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(aiApp(personA))]);
+      await tx.exec("set local role authenticated");
+      const rows = await tx.query(`select 1 from public.${table}`);
+      assert.equal(rows.rows.length, 0, table);
+      await tx.exec("reset role");
+    }
+    await tx.exec("set local role authenticated");
+    assert.equal((await tx.query<{ s: string }>("select public.ai_access_state() as s")).rows[0].s, "revoked");
+    await tx.exec("reset role");
+    // The app's own sign-in still reads.
+    await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(app(personA))]);
+    await tx.exec("set local role authenticated");
+    assert.ok((await tx.query("select 1 from public.records")).rows.length > 0);
+    await tx.exec("reset role");
+    await tx.rollback();
+  });
+  // A token with no session, another person's session, another app's, or a session past its
+  // time limit reads nothing.
+  for (const claims of [
+    { ...aiApp(personA), session_id: undefined },
+    { ...aiApp(personA), session_id: sessionOf(personB) },
+    { ...aiApp(personA), client_id: "c2000000-0000-4000-8000-0000000000c2" },
+  ]) {
+    assert.deepEqual(await owners(claims), [], JSON.stringify(claims));
+    assert.equal(await state(claims), "revoked");
+  }
+  await db.transaction(async (tx) => {
+    await tx.query("update auth.sessions set not_after = now() - interval '1 minute' where id = $1", [sessionOf(personA)]);
+    await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(aiApp(personA))]);
+    await tx.exec("set local role authenticated");
+    assert.equal((await tx.query("select 1 from public.records")).rows.length, 0);
+    await tx.exec("reset role");
+    await tx.rollback();
+  });
+});
+
+test("if Supabase Auth's sessions table can't be read, an AI app's read fails rather than opens", async () => {
+  await db.transaction(async (tx) => {
+    await tx.exec("alter table auth.sessions rename column oauth_client_id to client");
+    await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(aiApp(personA))]);
+    await tx.exec("set local role authenticated");
+    await assert.rejects(tx.query("select 1 from public.records"), /oauth_client_id/);
+    await tx.rollback();
+  }).catch((error) => {
+    if (!/rolled back|aborted/i.test(String(error))) throw error;
+  });
+});
+
 test("every public table has row-level security and the four AI app policies", async () => {
   const tables = await db.query<{ name: string; secured: boolean }>(
     "select c.relname as name, c.relrowsecurity as secured from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r'",
@@ -119,6 +176,11 @@ test("every public table has row-level security and the four AI app policies", a
       [table.name],
     );
     assert.deepEqual(policies.rows.map((row) => row.cmd).sort(), ["DELETE", "INSERT", "SELECT", "UPDATE"], table.name);
+    const read = await db.query(
+      "select 1 from pg_policies where schemaname = 'public' and tablename = $1 and permissive = 'RESTRICTIVE' and cmd = 'SELECT' and qual like '%ai_session_live%'",
+      [table.name],
+    );
+    assert.equal(read.rows.length, 1, `${table.name}'s AI app read policy doesn't check the session`);
   }
 });
 

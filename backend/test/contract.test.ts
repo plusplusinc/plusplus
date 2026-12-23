@@ -72,3 +72,9 @@ test("with no time zone set or asked for, an answer is in UTC and says so", () =
   assert.match(zoned, /\(America\/New_York\)/);
   assert.doesNotMatch(zoned, /no time zone set/);
 });
+
+test("the seed for one person holds only theirs", () => {
+  const records = seedRecords("one", "");
+  assert.equal(records.length, 21);
+  assert.ok(records.every((record) => record.owner === "one"));
+});

@@ -19,7 +19,8 @@ Either way, "PR check" first fails a PR when the scripts' own tests fail. The "S
 runs them, `scripts/test.sh scripts`, on every PR, since some read the agent docs and the app's
 sources too. It runs on Linux, since GitHub's free Mac runners can leave a job waiting 15 minutes
 and then cancel it, so a test stands in for each Mac tool a script calls (`xcrun`, `plutil`); what
-differs on a Mac itself shows only in `scripts/test.sh` there.
+differs on a Mac itself shows only in `scripts/test.sh` there. Likewise the "Backend tests" job
+runs `npm test` in `backend/` when the PR changes a file there, and passes at once otherwise.
 
 It then fails a PR whose diff undoes a recent commit on `main`
 (`scripts/pr-check.sh reverts <base> <head>`): for each of the merge base's last 30 commits, it
@@ -47,9 +48,9 @@ check runs again when the body is edited, so `gh pr edit` that adds them clears 
 PRs (`.github/dependabot.yml`) pass it: the workflow hands the script the PR's author, and
 `dependabot[bot]`'s body is the bot's own, with no session behind it.
 
-A first job, "Route", reads which of the two a PR is, beside "Script tests"; "PR check" then
-lints or waits. All three run on `ubuntu-24.04`, free on a public repository, and when either of
-the first two fails, "PR check" fails too, pointing to its log. The docs-only lint needs no Swift tools: `scripts/lint.sh` given paths
+A first job, "Route", reads which of the two a PR is, beside "Script tests" and "Backend tests";
+"PR check" then lints or waits. All four run on `ubuntu-24.04`, free on a public repository, and
+when any of the first three fails, "PR check" fails too, pointing to its log. The docs-only lint needs no Swift tools: `scripts/lint.sh` given paths
 with no Swift file runs only its checks that need none (US English, scripts that parse), and Swift, `.swiftformat`, and
 `.swiftlint.yml` all count as app code, which Xcode Cloud lints whole in
 `ci_scripts/ci_post_clone.sh`. The jobs read and nothing more (`contents`, `pull-requests`,

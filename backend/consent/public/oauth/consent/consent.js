@@ -10,16 +10,17 @@ const show = (title, detail = "") => {
   $("detail").textContent = detail;
 };
 const only = (name) => {
-  for (const one of ["email", "code", "request"]) $(one).hidden = one !== name;
+  for (const one of ["email", "request"]) $(one).hidden = one !== name;
 };
 
-// What each OpenID scope lets the app see, in plain words. The workouts themselves are not a
-// scope: the database's rules decide those, read only.
+// What each scope lets the app do, in plain words. The workouts themselves are not a scope: the
+// database's rules decide those, read only.
 const SCOPES = {
-  openid: "Confirm that it's you",
+  openid: "Know which PlusPlus account it is",
   email: "See your email address",
   profile: "See your name and profile picture",
-  phone: "See your phone number",
+  phone: "See your phone number, if your account has one",
+  offline_access: "Stay connected without asking you again, until you remove it",
 };
 
 function signIn() {
@@ -37,14 +38,9 @@ function signIn() {
       options: { emailRedirectTo: location.href },
     });
     if (error) return show("That didn't send", error.message);
-    show("Check your email", `Type the code sent to ${email}, or open its link in this browser.`);
-    only("code");
-    $("code").onsubmit = async (event) => {
-      event.preventDefault();
-      const { error } = await client.auth.verifyOtp({ email, token: $("token").value.trim(), type: "email" });
-      if (error) return show("That code didn't work", error.message);
-      run();
-    };
+    // The link signs in only in the browser that asked for it (PKCE), then returns here.
+    show("Check your email", `Open the link sent to ${email} in this same browser to continue.`);
+    only();
   };
 }
 

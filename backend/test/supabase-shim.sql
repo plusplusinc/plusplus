@@ -10,6 +10,23 @@ create role supabase_auth_admin nologin noinherit;
 
 create schema auth;
 create table auth.users (id uuid primary key);
+-- Supabase Auth's tables for OAuth apps, with only the columns the migrations read. Removing an
+-- app's approval deletes its sessions and marks the consent revoked.
+create table auth.oauth_clients (id uuid primary key, client_name text);
+create table auth.sessions (
+  id uuid primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  oauth_client_id uuid references auth.oauth_clients (id) on delete cascade,
+  not_after timestamptz
+);
+create table auth.oauth_consents (
+  id uuid primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  client_id uuid not null references auth.oauth_clients (id) on delete cascade,
+  scopes text not null,
+  granted_at timestamptz not null default now(),
+  revoked_at timestamptz
+);
 
 create function auth.jwt() returns jsonb language sql stable as $$
   select coalesce(

@@ -1,7 +1,7 @@
-// Made-up training for two people, in contract/README.md's shapes: several weeks each, long
-// sentence-like workout names, supersets, timed and per-side sets, a created exercise, and a
+// Made-up training for one or two people, in contract/README.md's shapes: several weeks each,
+// long sentence-like workout names, supersets, timed and per-side sets, a created exercise, and a
 // renamed built-in. Run as a script to print the SQL that loads it into a real project:
-//   node test/seed.ts <first person's user id> <second person's user id>
+//   node test/seed.ts <first person's user id> [<second person's user id>]
 import { createHash } from "node:crypto";
 
 export interface SeedRecord {
@@ -55,8 +55,9 @@ interface Person {
 
 const towelRow = "created:5e0a1c2b-3d4f-4a6b-8c9d-0e1f2a3b4c5d";
 
+/** The two people, or the first alone when `second` is empty. */
 function people(first: string, second: string): Person[] {
-  return [
+  return ([
     {
       owner: first,
       tag: "a",
@@ -123,7 +124,7 @@ function people(first: string, second: string): Person[] {
         },
       ],
     },
-  ];
+  ] as Person[]).filter((person) => person.owner);
 }
 
 const start = Date.UTC(2026, 10, 16);
@@ -279,7 +280,7 @@ export function seedRecords(first: string, second: string): SeedRecord[] {
       deletedAt: "2026-11-15T12:00:00.000Z",
     },
   );
-  return records;
+  return records.filter((record) => record.owner);
 }
 
 /** Each person's `account_settings` row: the time zone the app would set. */
@@ -299,14 +300,16 @@ export function seedSQL(first: string, second: string): string {
     `insert into public.account_settings (owner, time_zone) values ${
       seedTimeZones(first, second).map((one) => `(${quote(one.owner)}, ${quote(one.timeZone)})`).join(", ")
     };\n` +
-    `insert into public.ai_access (owner, allowed) values (${quote(first)}, true), (${quote(second)}, true);\n`;
+    `insert into public.ai_access (owner, allowed) values ${
+      people(first, second).map((person) => `(${quote(person.owner)}, true)`).join(", ")
+    };\n`;
 }
 
 if (import.meta.main) {
-  const [first, second] = process.argv.slice(2);
-  if (!first || !second) {
-    console.error("usage: node test/seed.ts <first person's user id> <second person's user id>");
+  const ids = process.argv.slice(2);
+  if (ids.length < 1 || ids.length > 2) {
+    console.error("usage: node test/seed.ts <first person's user id> [<second person's user id>]");
     process.exit(64);
   }
-  process.stdout.write(seedSQL(first, second));
+  process.stdout.write(seedSQL(ids[0], ids[1] ?? ""));
 }

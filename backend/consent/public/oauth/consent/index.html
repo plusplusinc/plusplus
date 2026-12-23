@@ -8,21 +8,15 @@
 </head>
 <body>
   <!-- Supabase's OAuth server sends the person here with ?authorization_id=…: they sign in, by an
-       emailed code or link (or Apple, when config.js turns it on), then allow or deny the app. -->
+       emailed link (or Apple, when config.js turns it on), then allow or deny the app. -->
   <h1 id="title">Connecting…</h1>
   <p id="detail"></p>
 
   <form id="email" hidden>
     <label for="address">Your email</label>
     <input id="address" type="email" autocomplete="email" required>
-    <button type="submit">Email me a sign-in code</button>
+    <button type="submit">Email me a sign-in link</button>
     <button id="apple" type="button" class="secondary" hidden>Sign in with Apple</button>
-  </form>
-
-  <form id="code" hidden>
-    <label for="token">The code from the email</label>
-    <input id="token" inputmode="numeric" autocomplete="one-time-code" required>
-    <button type="submit">Sign in</button>
   </form>
 
   <div id="request" hidden>

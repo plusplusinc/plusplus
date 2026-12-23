@@ -109,16 +109,21 @@ function tools(database: Database, now: () => Date): McpServer {
   return server;
 }
 
+const SCOPE = "openid";
+
 const json = (body: unknown, status: number, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
 
 export function createServer(config: ServerConfig): (request: Request) => Promise<Response> {
   const metadataURL = `${config.resource}/oauth-protected-resource`;
   const now = config.now ?? (() => new Date());
+  // The scope an AI app should ask for (the MCP spec's scope selection), the least Supabase's
+  // OAuth server takes: openid shares only the account's id. Workouts are not a scope; the
+  // database's rules decide those.
   const challenge = (detail?: string) =>
     detail
-      ? `Bearer error="invalid_token", error_description="${detail}", resource_metadata="${metadataURL}"`
-      : `Bearer resource_metadata="${metadataURL}"`;
+      ? `Bearer error="invalid_token", error_description="${detail}", scope="${SCOPE}", resource_metadata="${metadataURL}"`
+      : `Bearer scope="${SCOPE}", resource_metadata="${metadataURL}"`;
   const refuse = (detail?: string) =>
     json({ error: detail ? "invalid_token" : "unauthorized", error_description: detail ?? "Sign in first." }, 401, {
       "WWW-Authenticate": challenge(detail),
@@ -133,6 +138,7 @@ export function createServer(config: ServerConfig): (request: Request) => Promis
         resource: config.resource,
         authorization_servers: [config.issuer],
         bearer_methods_supported: ["header"],
+        scopes_supported: [SCOPE],
         resource_name: "PlusPlus",
       }, 200);
     }
@@ -164,7 +170,10 @@ export function createServer(config: ServerConfig): (request: Request) => Promis
     }
 
     const database = config.database(token, claims);
-    if (!(await database.aiConnectionAllowed())) {
+    const access = await database.accessState();
+    // The person removed this app's approval or signed it out: a 401, so the app signs in again.
+    if (access === "revoked") return refuse("The approval for this app was removed.");
+    if (access !== "on") {
       // A 403 with no challenge, so the AI app does not loop through sign-in again.
       return json({
         jsonrpc: "2.0",

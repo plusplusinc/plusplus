@@ -11,6 +11,11 @@ export interface RecordRow {
   payload: unknown;
 }
 
+export type AccessState = "on" | "off" | "revoked";
+
+/** Anything but a known state reads as revoked: closed, not open. */
+export const accessState = (value: unknown): AccessState => value === "on" || value === "off" ? value : "revoked";
+
 /** Sessions started in [from, before), either end open. */
 export interface Started {
   from?: Date;
@@ -18,7 +23,11 @@ export interface Started {
 }
 
 export interface Database {
-  aiConnectionAllowed(): Promise<boolean>;
+  /**
+   * Whether this token may read: "revoked" when its approval or session is gone, "off" when the
+   * account's AI connection is off, else "on".
+   */
+  accessState(): Promise<AccessState>;
   /** Every one of the person's records of these kinds that is not deleted. */
   readRecords(kinds: RecordKind[], started?: Started): Promise<RecordRow[]>;
   /** The account's IANA time zone, as the app last set it; undefined for none. */
@@ -51,10 +60,10 @@ export function supabaseDatabase(url: string, publishableKey: string, token: str
     auth: { persistSession: false, autoRefreshToken: false },
   });
   return {
-    async aiConnectionAllowed() {
-      const { data, error } = await client.rpc("ai_connection_allowed");
-      if (error) throw new Error(`ai_connection_allowed: ${error.message}`);
-      return data === true;
+    async accessState() {
+      const { data, error } = await client.rpc("ai_access_state");
+      if (error) throw new Error(`ai_access_state: ${error.message}`);
+      return accessState(data);
     },
     async timeZone() {
       const { data, error } = await client.rpc("account_time_zone");

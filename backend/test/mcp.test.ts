@@ -84,14 +84,24 @@ test("the protected resource metadata names the resource and Supabase Auth", asy
     resource,
     authorization_servers: [issuer],
     bearer_methods_supported: ["header"],
+    scopes_supported: ["openid"],
     resource_name: "PlusPlus",
   });
 });
 
-test("no token: 401, with a challenge pointing at the metadata", async () => {
+test("no token: 401, with a challenge naming the least scope and pointing at the metadata", async () => {
   const response = await initialize();
   assert.equal(response.status, 401);
-  assert.equal(response.headers.get("WWW-Authenticate"), `Bearer resource_metadata="${resource}/oauth-protected-resource"`);
+  assert.equal(
+    response.headers.get("WWW-Authenticate"),
+    `Bearer scope="openid", resource_metadata="${resource}/oauth-protected-resource"`,
+  );
+});
+
+test("a token whose approval was removed: 401, so the app signs in again", async () => {
+  const response = await initialize(await token(personA, { session_id: "5e000000-0000-4000-8000-0000000000ff" }));
+  assert.equal(response.status, 401);
+  assert.match(response.headers.get("WWW-Authenticate") ?? "", /error_description="The approval for this app was removed\."/);
 });
 
 for (const [name, changes, detail] of [

@@ -1,7 +1,7 @@
 # The one required check on every pull request to main, "PR check" (docs/pr-check.md). A PR whose
 # changed files all match the base branch's .github/no-code-paths gets scripts/lint.sh on those
 # files and passes; any other waits for Xcode Cloud's result on the same commit and passes or
-# fails with it. Either way, it first fails a PR whose scripts fail their own tests, whose diff
+# fails with it. Either way, it first fails a PR whose scripts or backend fail their own tests, whose diff
 # undoes a recent commit on main, or whose body lacks the Card, Verified, and Friction lines the
 # nightly retro reads.
 # The main ruleset (.github/rulesets/main.json) names only "PR check"; renaming it means updating
@@ -79,9 +79,39 @@ jobs:
         env:
           PR_CHECK_BASE: origin/main
 
+  # The backend's tests (backend/README.md), when the PR changes backend/. A job of its own, not a
+  # workflow filtered by path, so it always reports and PR check, the one required check, can
+  # wait on it: a filtered workflow that never starts would leave nothing to wait on.
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Changes backend/?
+        id: changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" --name-only | grep -q '^backend/'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No change under backend/; nothing to test."
+          fi
+      - if: steps.changed.outputs.run == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: steps.changed.outputs.run == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - if: steps.changed.outputs.run == 'true'
+        working-directory: backend
+        run: npm ci && npm test
+
   pr-check:
     name: PR check
-    needs: [route, scripts]
+    needs: [route, scripts, backend]
     # Runs even when Route or Script tests fails, since a skipped required check counts as passed.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
@@ -91,6 +121,7 @@ jobs:
     env:
       ROUTE: ${{ needs.route.outputs.route }}
       SCRIPTS: ${{ needs.scripts.result }}
+      BACKEND: ${{ needs.backend.result }}
     steps:
       - name: Route
         run: |
@@ -104,6 +135,13 @@ jobs:
         run: |
           if [ "$SCRIPTS" != success ]; then
             echo "::error title=PR check::Script tests: $SCRIPTS; that job's log says why"
+            exit 1
+          fi
+
+      - name: Backend tests
+        run: |
+          if [ "$BACKEND" != success ]; then
+            echo "::error title=PR check::Backend tests: $BACKEND; that job's log says why"
             exit 1
           fi
 

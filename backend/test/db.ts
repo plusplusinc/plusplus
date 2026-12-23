@@ -3,7 +3,7 @@
 // With PLUSPLUS_GRANTS=supabase-defaults, Supabase's grant-everything defaults are on as well.
 import { readdirSync, readFileSync } from "node:fs";
 import { PGlite, type Transaction } from "@electric-sql/pglite";
-import { type Database, readAll, type RecordRow } from "../supabase/functions/mcp/database.ts";
+import { accessState, type Database, readAll, type RecordRow } from "../supabase/functions/mcp/database.ts";
 
 const root = new URL("..", import.meta.url);
 export const withSupabaseDefaults = process.env.PLUSPLUS_GRANTS === "supabase-defaults";
@@ -37,10 +37,9 @@ export async function as<T>(db: PGlite, claims: Claims, body: (tx: Transaction) 
  */
 export function pgliteDatabase(db: PGlite, claims: Claims, maxRows = 1000): Database {
   return {
-    async aiConnectionAllowed() {
-      const result = await as(db, claims, (tx) =>
-        tx.query<{ allowed: boolean }>("select public.ai_connection_allowed() as allowed"));
-      return result.rows[0]?.allowed === true;
+    async accessState() {
+      const result = await as(db, claims, (tx) => tx.query<{ state: string }>("select public.ai_access_state() as state"));
+      return accessState(result.rows[0]?.state);
     },
     async timeZone() {
       const result = await as(db, claims, (tx) =>
