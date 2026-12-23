@@ -116,6 +116,7 @@ public final class PhoneLink {
             receive(data)
         case .disconnected:
             isConnected = false
+            hello?.cancel()
         case .ended:
             isConnected = false
             hello?.cancel()
