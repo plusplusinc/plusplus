@@ -28,8 +28,16 @@ public final class PhoneLink {
     /// The workout sessions the Watch asked about before the log was read, each answered once
     /// it is: the Watch may not ask again.
     private(set) var askedBeforeLog: Set<UUID> = []
-    /// Where the highest Watch action applied is kept, so a relaunch does not apply one twice.
+    /// Where the highest Watch action stored is kept, so a relaunch does not apply one twice.
+    /// Only an action whose workout session write has landed goes there, and only it is
+    /// confirmed to the Watch: one applied by a phone app killed before the write is sent again.
     private let defaults: UserDefaults
+    /// The highest Watch action applied by this launch, stored or not, so one the Watch sends
+    /// again while its write lands is not applied twice.
+    private var heard: (session: UUID, seq: Int)?
+    /// How many applied actions wait on their write: no state goes out meanwhile, as its
+    /// workout session would hold an action it doesn't yet confirm.
+    private var storing = 0
     /// Whether the next state carries the plan: after a (re)connect, and after an edit.
     private var sendsPlan = true
     private var planSent: Workout?
@@ -84,7 +92,9 @@ public final class PhoneLink {
             // The hello was for this workout: left running, its next round would find none
             // and send an end for another session, perhaps ahead of this one's.
             hello?.cancel()
-            sendEnd(end(of: running.id), for: running.id)
+            if isConnected {
+                sendEnd(end(of: running.id), for: running.id)
+            }
         }
         running = current
         guard let current else { return }
@@ -164,7 +174,7 @@ public final class PhoneLink {
                 askedBeforeLog.insert(message.session)
                 return
             }
-            send(.ended(end(of: message.session)), session: message.session)
+            sendEnd(end(of: message.session), for: message.session, tries: 1)
             return
         }
         switch message.body {
@@ -172,13 +182,17 @@ public final class PhoneLink {
             sendsPlan = true
             sendStateSoon()
         case let .actions(actions):
-            var highest = applied(in: running.id)
+            let stored = applied(in: running.id)
+            var highest = heard?.session == running.id ? max(stored, heard?.seq ?? 0) : stored
             for action in actions.sorted(by: { $0.seq < $1.seq }) where action.seq > highest {
                 highest = action.seq
-                setApplied(highest, in: running.id)
+                heard = (running.id, highest)
                 if let wanted = action.action.action {
                     session?.receive(wanted, at: action.at)
                 }
+            }
+            if highest > stored {
+                confirmOnceStored(highest, in: running.id)
             }
             sendStateSoon()
         case .state, .ended:
@@ -196,8 +210,28 @@ public final class PhoneLink {
         }
     }
 
+    /// Records Watch action `seq` of workout session `id` as applied once the write holding it
+    /// has landed, then sends the state that confirms it. A write that failed confirms nothing:
+    /// the Watch sends the action again, and its next arrival asks again. Recorded even once
+    /// this link has gone, as a relaunch's link reads it.
+    private func confirmOnceStored(_ seq: Int, in id: UUID) {
+        storing += 1
+        let (session, defaults) = (session, defaults)
+        Task { [weak self] in
+            if await session?.workoutSessionWritesLanded() == true,
+               seq > Self.applied(in: id, defaults)
+            {
+                defaults.set(id.uuidString, forKey: Self.appliedSessionKey)
+                defaults.set(seq, forKey: Self.appliedKey)
+            }
+            self?.storing -= 1
+            self?.sendStateSoon()
+        }
+    }
+
     private func sendState() {
-        guard isConnected, let session, let running = session.workoutSession else { return }
+        guard isConnected, storing == 0, let session, let running = session.workoutSession
+        else { return }
         rev += 1
         let plan = sendsPlan ? session.current : nil
         let state = LinkState(
@@ -219,7 +253,7 @@ public final class PhoneLink {
         let asked = askedBeforeLog
         askedBeforeLog = []
         for id in asked where id != running?.id {
-            send(.ended(end(of: id)), session: id)
+            sendEnd(end(of: id), for: id, tries: 1)
         }
     }
 
@@ -231,25 +265,29 @@ public final class PhoneLink {
         return LinkEnd(ended, at: now())
     }
 
-    /// The highest Watch action applied to workout session `id`; one session is kept at a time.
+    /// The highest Watch action of workout session `id` stored; one session is kept at a time.
     private func applied(in id: UUID) -> Int {
-        defaults.string(forKey: Self.appliedSessionKey) == id.uuidString
-            ? defaults.integer(forKey: Self.appliedKey) : 0
+        Self.applied(in: id, defaults)
     }
 
-    private func setApplied(_ seq: Int, in id: UUID) {
-        defaults.set(id.uuidString, forKey: Self.appliedSessionKey)
-        defaults.set(seq, forKey: Self.appliedKey)
+    private static func applied(in id: UUID, _ defaults: UserDefaults) -> Int {
+        defaults.string(forKey: appliedSessionKey) == id.uuidString
+            ? defaults.integer(forKey: appliedKey) : 0
     }
 
     private static let appliedSessionKey = "watchLink.appliedSession"
     private static let appliedKey = "watchLink.applied"
 
-    /// The workout ended: three tries a second apart, as the Watch may be a moment away.
-    private func sendEnd(_ end: LinkEnd, for id: UUID) {
-        guard isConnected else { return }
+    /// Workout session `id` ended, or is not the one running: `tries` sends a second apart, as
+    /// the Watch may be a moment away. Sent once the workout session writes have landed, as the
+    /// Watch drops what it holds on hearing it: a phone app killed before then has the Watch
+    /// send its Finish again. Sent too when a write failed, which a resend can't mend, or the
+    /// Watch would stay in a workout the phone has ended.
+    private func sendEnd(_ end: LinkEnd, for id: UUID, tries: Int = 3) {
+        let session = session
         Task { [weak self] in
-            for _ in 0 ..< 3 {
+            await session?.workoutSessionWritesLanded()
+            for _ in 0 ..< tries {
                 self?.send(.ended(end), session: id)
                 try? await Task.sleep(for: .seconds(1))
             }
