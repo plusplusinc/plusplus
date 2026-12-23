@@ -57,8 +57,16 @@ extension Rail {
     }
 
     /// Drops what the rail keeps for rows no longer in it, so a deleted row swiped open cuts
-    /// nothing out of the line.
+    /// nothing out of the line, and a row held or settling that is gone holds no drag, so the
+    /// list stops scrolling for it and another row lifts.
     func forget(rowsNotIn ids: Set<RowID>) {
+        if let held = drag, !ids.contains(held.lifted) {
+            if !held.isReleased {
+                edges?.letGo()
+                dwell = nil
+            }
+            drag = nil
+        }
         swiped.formIntersection(ids)
         flashes = flashes.filter { ids.contains($0.key) }
         heights.frames = heights.frames.filter { ids.contains($0.key) }

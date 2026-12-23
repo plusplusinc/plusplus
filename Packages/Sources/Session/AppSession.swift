@@ -63,10 +63,18 @@ public final class AppSession {
     /// Called as each read of the log ends, landed or failed: how the Watch's link answers what
     /// it was asked before the log was read (`PhoneLink`).
     @ObservationIgnored var onLogRead: [() -> Void] = []
-    /// Counts the finishes, so a read of the log begun before one reads again (`refreshLog()`).
+    /// Counts the finishes and the deletes from Log, so a read of the log begun before one reads
+    /// again (`refreshLog()`).
     @ObservationIgnored var finishes = 0
+    /// The read of the log under way, which a call to `refreshLog()` meanwhile waits for.
+    @ObservationIgnored var logRead: Task<Void, Never>?
     /// The workout session in progress on the open workout, from Start until Finish or Discard.
-    public private(set) var workoutSession: WorkoutSession?
+    public private(set) var workoutSession: WorkoutSession? {
+        didSet { isInProgress = workoutSession != nil }
+    }
+
+    /// Whether a workout is in progress: unlike `workoutSession`, no set logged changes it.
+    public private(set) var isInProgress = false
     /// Every exercise there is to pick, the ones created this session included.
     public internal(set) var exercises: ExerciseList
     /// The exercises whose delete is confirmed and not yet stored
@@ -144,6 +152,7 @@ public final class AppSession {
         opened = workout
         current = workout
         self.workoutSession = workoutSession
+        isInProgress = workoutSession != nil // `didSet` doesn't run in an initializer.
         self.exercises = exercises
         self.store = store
         (saves, saving) = Self.startSaving(to: store)

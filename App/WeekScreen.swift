@@ -266,14 +266,12 @@ struct WeekScreen: View {
                 }
             }
             .navigationDestination(isPresented: isWorkoutPushed) {
-                // Each workout opened gives a fresh screen: scroll, sheets, and title.
-                WorkoutScreen(
+                OpenWorkoutScreen(
                     session: session,
                     namer: namer,
                     finishBeats: $finishBeats,
                     pushedEnd: $pushedEnd,
                 )
-                .id(session.opened.id)
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
