@@ -92,8 +92,18 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     /// logged, never below zero, as with a device clock set back.
     public func clock(at now: Date) -> Double {
         let end = endedAt ?? pausedAt ?? now
-        let clock = end.timeIntervalSince(startedAt) - pausedSeconds
+        let clock = end.timeIntervalSince(startedAt) - pausedSecondsOnClock
         return sets.isEmpty ? clock : max(0, clock)
+    }
+
+    /// The time paused the clock leaves out: all of it, but while paused, only what came before
+    /// the pause began. A pause heard late, as from the other device out of reach, can be open
+    /// from before pauses already kept, whose time it takes in once it ends (`resuming(at:)`).
+    private var pausedSecondsOnClock: Double {
+        guard isInProgress, let pausedAt else { return pausedSeconds }
+        let later = pauses
+            .reduce(0) { $0 + max(0, $1.end.timeIntervalSince(max($1.start, pausedAt))) }
+        return pausedSeconds - later
     }
 
     /// The workout with its time starting at `now`, when it hasn't yet: the first set logged
@@ -102,7 +112,7 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     public func startingClock(at now: Date) -> Self {
         guard isInProgress, clock(at: now) < 0 else { return self }
         var started = self
-        started.startedAt = (pausedAt ?? now).addingTimeInterval(-pausedSeconds)
+        started.startedAt = (pausedAt ?? now).addingTimeInterval(-pausedSecondsOnClock)
         return started
     }
 
