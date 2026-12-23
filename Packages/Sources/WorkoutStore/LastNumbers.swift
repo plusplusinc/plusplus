@@ -99,9 +99,13 @@ public struct LoggedRow: Equatable, Sendable {
 }
 
 extension WorkoutSession {
-    /// The row `exercise` was last logged on here; nil if it has no set of it.
+    /// The row `exercise` was last logged on here; nil if it has no set of it. The latest set by
+    /// its time, as one from the Watch heard late joins out of order (`LiveWorkout.joining(_:)`);
+    /// of two at one time, the later in place.
     public func lastLogged(_ exercise: Exercise.ID) -> LoggedRow? {
-        guard let latest = sets.last(where: { $0.exerciseID == exercise }) else { return nil }
+        guard let latest = sets.reversed().filter({ $0.exerciseID == exercise })
+            .max(by: { $0.loggedAt < $1.loggedAt })
+        else { return nil }
         let byRound = Dictionary(grouping: sets.filter { $0.row == latest.row }, by: \.round)
         return LoggedRow(
             row: latest.row,
