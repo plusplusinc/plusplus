@@ -41,6 +41,20 @@ private func previewRail(drag: RailDragState<UUID>? = nil, cardOffset: CGFloat =
     ), cardOffset: -110)
 }
 
+#Preview("A superset going from one round to two") {
+    @Previewable @State var repeats = false
+    let pair = previewRows.prefix(2).map(\.id)
+    Rail(previewRows, links: [pair[0]], doneOnce: repeats ? [] : Set(pair)) { exercise in
+        RowLabel(title: exercise.title, detail: exercise.detail).railRow()
+    } end: {
+        Button(repeats ? "One round" : "Two rounds") {
+            repeats.toggle()
+        }
+    }
+    .padding()
+    .background(Color.pp(.background))
+}
+
 private struct PreviewRow: Identifiable {
     let id = UUID()
     let title: String
