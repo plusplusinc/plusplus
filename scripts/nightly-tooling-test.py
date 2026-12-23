@@ -696,23 +696,40 @@ echo "$tag"
         self.assertIn("could not read swiftformat's latest release", result.stderr)
 
 
+class ParkedCards(unittest.TestCase):
+    def test_onward_looks_for_the_words_a_parked_card_carries(self):
+        skill = (Path(__file__).resolve().parent.parent / ".claude/skills/onward/SKILL.md").read_text()
+        words = re.search(r'board\.sh find "([^"]+)"', skill)[1]
+        self.assertIn(words, nightly.PARKED_NEXT)
+
+
 class Verifier(unittest.TestCase):
     def test_the_newest_record_decides(self):
-        comments = ["Verifier record, abc1234\n- criterion, new: it failed",
+        comments = ["Verifier record, abc1234\n- failed, new: it broke",
                     "a reply", "Verifier record, def5678\n- test, new: x, unit, 0.1 s\n- design, known: y"]
         self.assertEqual(nightly.verifier_record(comments), ("def5678", [], []))
 
     def test_a_failed_criterion_or_a_crash_fails(self):
-        _, failures, unread = nightly.verifier_record(["Verifier record, abc1234\n- criterion, new: a\n- crash, new: b\n- No findings"])
+        _, failures, unread = nightly.verifier_record(["Verifier record, abc1234\n- failed, new: a\n- crash, new: b\n- No findings"])
         self.assertEqual((len(failures), unread), (2, []))
+
+    def test_a_criterion_that_passed_is_read_and_not_a_failure(self):
+        record = "Verifier record, abc1234\n- passed, known: the test read 44.3 s, under the 45 s asked for"
+        self.assertEqual(nightly.verifier_record([record]), ("abc1234", [], []))
+        failed = "- failed, known: the test read 49.3 s, over the 45 s asked for"
+        self.assertEqual(nightly.verifier_record([f"{record}\n{failed}"]), ("abc1234", [failed], []))
+
+    def test_a_criterion_line_that_says_neither_passed_nor_failed_is_unread(self):
+        line = "- criterion, known: the test read 44.3 s, under the 45 s asked for"
+        self.assertEqual(nightly.verifier_record([f"Verifier record, abc1234\n{line}"]), ("abc1234", [], [line]))
 
     def test_an_other_line_is_read_and_not_a_failure(self):
         _, failures, unread = nightly.verifier_record(["Verifier record, abc1234\n- other, known: a tier over budget on main"])
         self.assertEqual((failures, unread), ([], []))
 
     def test_a_line_off_the_format_is_unread_never_a_pass(self):
-        for line in ["- Criterion, new: it failed", "  - criterion, new: it failed", "- criterion new: it failed",
-                     "* criterion, new: it failed", "- criterion, New: it failed", "it failed"]:
+        for line in ["- Failed, new: it broke", "  - failed, new: it broke", "- failed new: it broke",
+                     "* failed, new: it broke", "- failed, New: it broke", "it failed"]:
             self.assertEqual(nightly.verifier_record([f"Verifier record, abc1234\n{line}"])[2], [line], line)
         self.assertEqual(nightly.verifier_record(["Verifier record, abc1234\n\n"])[2], ["(no lines)"])
 
@@ -1219,12 +1236,16 @@ class Decide(unittest.TestCase):
         self.assertIn("Waiting: #7 Card: it touches .swiftlint.yml", "\n".join(nightly.night_digest(self.night.dir)))
 
     def test_a_failed_card_goes_to_draft_with_auto_merge_off_and_its_state_says_why(self):
-        pr = self.pr(lambda: self.write("scripts/a.py", "y\n"), record="- criterion, new: it broke")
+        pr = self.pr(lambda: self.write("scripts/a.py", "y\n"), record="- failed, new: it broke")
         self.assertEqual(self.settle(pr), "parked")
         self.assertIn("gh pr merge 7 --disable-auto", self.calls)
         self.assertIn("gh pr ready 7 --undo", self.calls)
         self.assertTrue(any(c.endswith("board.sh state PVTI_1") for c in self.calls))
         self.assertIn("it broke", self.why())
+
+    def test_a_record_of_a_criterion_that_passed_merges(self):
+        pr = self.pr(lambda: self.write("scripts/a.py", "y\n"), record="- passed, known: 44.3 s, under the 45 s asked for")
+        self.assertEqual(self.settle(pr), "merged")
 
     def test_no_merge_without_a_verifier_record(self):
         pr = self.pr(lambda: self.write("scripts/a.py", "y\n"), record=None)
@@ -1247,7 +1268,7 @@ class Decide(unittest.TestCase):
         self.assertEqual(self.settle(pr), "merged")
 
     def test_a_record_off_the_format_parks(self):
-        pr = self.pr(lambda: self.write("scripts/a.py", "y\n"), record="- Criterion, new: it broke")
+        pr = self.pr(lambda: self.write("scripts/a.py", "y\n"), record="- Failed, new: it broke")
         self.assertEqual(self.settle(pr), "parked")
         self.assertFalse([c for c in self.calls if "--auto" in c])
         self.assertIn("can't read", self.why())
@@ -2050,6 +2071,52 @@ class PrePush(unittest.TestCase):
         result = self.push_from_python("App/X.swift")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("pre-push hook failed", result.stderr)
+
+
+class PushReminder(unittest.TestCase):
+    """.claude/hooks/pre-push, the day's hook: it reminds an agent to watch and never refuses."""
+
+    def setUp(self):
+        self.root = Path(os.path.realpath(tempfile.mkdtemp()))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        subprocess.run(["git", "init", "-q", "--bare", str(self.root / "origin.git")], check=True)
+        subprocess.run(["git", "init", "-q", "-b", "topic", str(self.root / "w")], check=True)
+        self.git("remote", "add", "origin", str(self.root / "origin.git"))
+        self.git("config", "core.hooksPath", str(SCRIPTS.parent / ".claude/hooks"))
+        self.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "base")
+
+    def git(self, *args, **env):
+        day = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "CLAUDE_CODE_REMOTE")}
+        return subprocess.run(["git", *args], cwd=self.root / "w", env={**day, **env}, check=True,
+                              capture_output=True, text=True)
+
+    def test_an_agents_branch_push_goes_and_names_the_watch_for_that_commit(self):
+        sha = self.git("rev-parse", "HEAD").stdout.strip()
+        said = self.git("push", "origin", "HEAD:refs/heads/fix", CLAUDECODE="1").stderr
+        self.assertIn(f"gh run list --commit {sha} ", said)
+        self.assertIn("gh pr checks fix --watch", said)
+        self.assertIn(sha, self.git("ls-remote", "origin", "refs/heads/fix").stdout)
+
+    def test_a_push_with_no_checks_to_watch_or_no_agent_says_nothing(self):
+        agent = {"CLAUDECODE": "1"}
+        for args, env in [(["topic"], {}), (["HEAD:refs/heads/x"], {**agent, "CLAUDE_CODE_REMOTE": "true"}),
+                          (["HEAD:refs/heads/pr-media"], agent), (["HEAD:refs/tags/v0"], agent),
+                          ([":topic"], agent)]:
+            with self.subTest(args):
+                self.assertNotIn("gh pr checks", self.git("push", "origin", *args, **env).stderr)
+
+    def test_tidy_turns_it_on_and_leaves_a_hooks_folder_someone_set(self):
+        root, run, tidy = scratch_clone(self)
+        main = root / "main"
+        set_to = lambda: subprocess.run(["git", "config", "core.hooksPath"], cwd=main, capture_output=True,
+                                        text=True).stdout.strip()
+        tidy("--dry-run")
+        self.assertEqual(set_to(), "")
+        tidy()
+        self.assertEqual(set_to(), str(main / ".claude/hooks"))
+        run("git", "config", "core.hooksPath", "/mine")
+        tidy()
+        self.assertEqual(set_to(), "/mine")
 
 
 class Malformed(unittest.TestCase):
