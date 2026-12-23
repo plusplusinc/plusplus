@@ -51,22 +51,17 @@ extension LiveWorkout {
     }
 
     /// The workout with `count` as its current set's, when the set is still the current one
-    /// and it holds none, or one begun later. The earliest start wins, keeping the +15 s taps
-    /// on the one held, so two devices that each begin the same set's count end on the same
-    /// one, whichever order they hear of it.
+    /// and it holds none, one begun later, or another set's, whose +15 s taps go with it. Of two
+    /// for the same set the earliest start wins, keeping the +15 s taps on the one held, so two
+    /// devices that each begin it end on the same one, whichever order they hear of it.
     func adopting(_ count: SetCount) -> WorkoutSession {
         guard workoutSession.isInProgress, currentSet == count.set else { return workoutSession }
-        if let held = workoutSession.count, held.set == count.set,
-           held.startClock <= count.startClock
-        {
-            return workoutSession
-        }
         var adopted = workoutSession
-        adopted.count = SetCount(
-            set: count.set,
-            startClock: count.startClock,
-            added: max(count.added, workoutSession.count?.added ?? 0),
-        )
+        adopted.count = count
+        if let held = workoutSession.count, held.set == count.set {
+            guard count.startClock < held.startClock else { return workoutSession }
+            adopted.count?.added = max(count.added, held.added)
+        }
         return adopted
     }
 
