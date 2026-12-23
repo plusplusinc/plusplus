@@ -155,32 +155,22 @@ struct WeekRowsTests {
 /// A day whose edges a calendar check and a comparison against the day's start and end could
 /// read differently: each finish at a local time with its offset, and those that count, in order.
 struct DayEdge: CustomTestStringConvertible {
-    let testDescription: String
+    let name: String
     let zone: String
     /// Noon on the day, local.
     let day: String
     let finishes: [(workout: UUID, at: String)]
     let today: [UUID]
 
-    private init(
-        _ name: String,
-        zone: String,
-        day: String,
-        finishes: [(workout: UUID, at: String)],
-        today: [UUID],
-    ) {
-        testDescription = name
-        self.zone = zone
-        self.day = day
-        self.finishes = finishes
-        self.today = today
+    var testDescription: String {
+        name
     }
 
     private static let (push, pull, legs) = (WeekFixture.push, WeekFixture.pull, WeekFixture.legs)
 
     static let all = [
         Self(
-            "An ordinary day: it starts at midnight, and the next midnight is the next day",
+            name: "An ordinary day: it starts at midnight, and the next midnight is the next day",
             zone: "America/New_York",
             day: "2026-11-24T12:00:00-05:00",
             finishes: [
@@ -191,7 +181,7 @@ struct DayEdge: CustomTestStringConvertible {
             today: [pull],
         ),
         Self(
-            "Clocks go forward: 23 hours, either side of the skipped hour",
+            name: "Clocks go forward: 23 hours, either side of the skipped hour",
             zone: "America/New_York",
             day: "2026-03-08T12:00:00-04:00",
             finishes: [
@@ -202,7 +192,7 @@ struct DayEdge: CustomTestStringConvertible {
             today: [push, pull],
         ),
         Self(
-            "Clocks go back: 25 hours, the repeated hour twice and the last one",
+            name: "Clocks go back: 25 hours, the repeated hour twice and the last one",
             zone: "America/New_York",
             day: "2026-11-01T12:00:00-05:00",
             finishes: [
@@ -214,7 +204,7 @@ struct DayEdge: CustomTestStringConvertible {
             today: [push, pull, legs],
         ),
         Self(
-            "Clocks skip midnight: the day starts at 1 and ends at the next midnight",
+            name: "Clocks skip midnight: the day starts at 1 and ends at the next midnight",
             zone: "America/Sao_Paulo",
             day: "2018-11-04T12:00:00-02:00",
             finishes: [
@@ -225,7 +215,7 @@ struct DayEdge: CustomTestStringConvertible {
             today: [pull],
         ),
         Self(
-            "Clocks go back at midnight: the hour before it twice",
+            name: "Clocks go back at midnight: the hour before it twice",
             zone: "America/Sao_Paulo",
             day: "2019-02-16T12:00:00-02:00",
             finishes: [
