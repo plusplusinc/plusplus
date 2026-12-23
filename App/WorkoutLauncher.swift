@@ -5,6 +5,23 @@ import Session
 import SwiftUI
 import WorkoutStore
 
+/// iOS holding off the app's suspension while its writes land. A class, as the system's Sendable
+/// expiry closure reads the task's identifier, known only once it has begun.
+private final class BackgroundLanding {
+    private var task = UIBackgroundTaskIdentifier.invalid
+
+    func begin() {
+        task = UIApplication.shared.beginBackgroundTask(withName: "Save edits") { self.end() }
+    }
+
+    /// Ends the task once, whether the writes landed or the time ran out first.
+    func end() {
+        guard task != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(task)
+        task = .invalid
+    }
+}
+
 /// Opens where the app launches (`Store.Launch`) before showing it: the workout, so the title
 /// never shows New workout and then the saved name, or, after a finish, the Workouts list with
 /// its rows already read.
@@ -21,6 +38,9 @@ struct WorkoutLauncher: View {
     /// A finish's two impacts, held here so they outlive the workout screen, which a finish
     /// with VoiceOver takes away at once.
     @State private var finishBeats = FinishBeats()
+    /// Whether the app has been in the background since it was last active, so the Watch is
+    /// asked for what it holds as it comes back.
+    @State private var sceneReturn = SceneReturn()
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
 
@@ -76,22 +96,21 @@ struct WorkoutLauncher: View {
                     .publisher(for: UIApplication.willResignActiveNotification),
             ) { _ in
                 session.saveHeld()
-                let app = UIApplication.shared
-                var landing = UIBackgroundTaskIdentifier.invalid
-                landing = app.beginBackgroundTask(withName: "Save edits") {
-                    app.endBackgroundTask(landing)
-                }
+                let landing = BackgroundLanding()
+                landing.begin()
                 Task {
                     await session.landWritesForLeaving()
-                    app.endBackgroundTask(landing)
+                    landing.end()
                 }
             }
-            .onChange(of: scenePhase) { old, phase in
+            .onChange(of: scenePhase) { _, phase in
+                // Fed every phase, the background included, or it never knows the app left.
+                let comesBack = sceneReturn.comesBack(at: phase)
                 if phase != .active {
                     session.finishThroughDrawer()
                 } else {
                     session.catchUpHealth()
-                    if old == .background {
+                    if comesBack {
                         link?.comeForward()
                     }
                     // A rest or count may have moved on while the app was away.
