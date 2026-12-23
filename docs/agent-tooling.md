@@ -87,6 +87,9 @@ simulators left on them. `scripts/common.sh` moves each checkout's simulator ont
 `.claude/settings.json` to run, the main checkout's copy, as a `PreToolUse` and a `Stop` hook
 in every session; until it does, no night card or review runs.
 
+`.claude/hooks/pre-push` is git's, not Claude Code's: it reminds an agent that pushes to watch the
+checks. `scripts/tidy.sh` turns it on.
+
 Before writing a hook or a script that makes Claude Code behave a certain way, check whether its
 own configuration does it: an agent definition's `model:`, `tools:`, and `hooks:` (a hook for
 one kind of agent, which an agent can add; a `Stop` there runs as that agent stops), a

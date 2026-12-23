@@ -198,7 +198,10 @@ TEST_PATTERN = r"@Test([^A-Za-z]|$)|func test[A-Z_]"
 FEWER_TESTS = "Fewer tests:"  # the PR body's line that explains a drop, naming its target
 FAILURES = (RuntimeError, OSError, ValueError, KeyError, subprocess.SubprocessError)
 # The lines a verifier record may hold after its header (.claude/agents/verifier.md).
-RECORD_LINE = re.compile(r"- (criterion|test|design|crash|other), (new|known): \S")
+RECORD_LINE = re.compile(r"- (failed|passed|test|design|crash|other), (new|known): \S")
+RECORD_FAILURES = ("failed", "crash")
+# A parked card's next step. /onward finds these cards by "a daytime /onward", so keep those words.
+PARKED_NEXT = "- Next: a daytime /onward reads the PR and the handoff in `.slices/`.\n"
 
 # The night's files, in its folder.
 SESSION = "session"
@@ -539,7 +542,8 @@ def verifier_record(comments):
     """(hash, failures, unread) of the newest "Verifier record" comment, or None when there is none.
 
     Strict, so a misspelled failure never reads as a pass: unread holds every line that is
-    neither `- <kind>, <new|known>: ...` nor `- No findings`, and a record with no lines.
+    neither `- <kind>, <new|known>: ...` nor `- No findings`, and a record with no lines. So is
+    `criterion`, the kind before `failed` and `passed`, which verifiers wrote for both (#389).
     """
     records = [c for c in comments if c.startswith("Verifier record")]
     if not records:
@@ -548,7 +552,7 @@ def verifier_record(comments):
     match = re.fullmatch(r"Verifier record, ([0-9a-f]{7,40})", header.strip())
     lines = [line.rstrip() for line in lines if line.strip()]
     kinds = [(line, RECORD_LINE.match(line)) for line in lines]
-    failures = [line for line, match in kinds if match and match[1] in ("criterion", "crash")]
+    failures = [line for line, match in kinds if match and match[1] in RECORD_FAILURES]
     unread = [line for line, match in kinds if not match and line != "- No findings"]
     return (match[1] if match else None), failures, unread or ([] if lines else ["(no lines)"])
 
@@ -1493,7 +1497,7 @@ def park_left_open(folder, tonight, now):
         disarm(folder)
         board("state", phase["item"], stdin=f"- The nightly run of {folder.dir.name} ended while taking "
               f"this card{on}, so it is still In Progress and its PR, if any, is as the card's run left it.\n"
-              "- Next: a daytime /onward reads the PR and the handoff in `.slices/`.\n")
+              + PARKED_NEXT)
     except FAILURES as error:
         tonight.note("unchecked", [f"parking \"{phase['title']}\", left open by a run that ended ({error})"])
     entry = folder.entry(phase["item"])
@@ -1755,8 +1759,7 @@ def park(night, entry, pr, why):
     if pr:
         disable_auto(pr["number"])
         sh("gh", "pr", "ready", str(pr["number"]), "--undo", check=False)
-    board("state", entry["item"], stdin=f"- Parked by the nightly run: {why}. {where}.\n- Next: "
-          "a daytime /onward reads the PR and the handoff in `.slices/`.\n")
+    board("state", entry["item"], stdin=f"- Parked by the nightly run: {why}. {where}.\n" + PARKED_NEXT)
     return "parked", f"Parked \"{entry['title']}\": {why} ({where})."
 
 
