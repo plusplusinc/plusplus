@@ -20,6 +20,8 @@
 # scripts/pr-check.sh, and .github/workflows/. Not listed either: scripts/pr-check-test.py, which
 # changes along with the check. scripts/pr-check-test.py fails when a script is neither listed
 # nor named here.
+# Not listed yet either, for the same reason as the other scripts no build reads:
+# scripts/merge-line.py, scripts/merge-line-test.py.
 .claude/
 .github/pull_request_template.md
 .github/rulesets/

@@ -38,6 +38,16 @@ def stub(test, **stubs):
         setattr(nightly, name, value)
 
 
+def landing(view):
+    """What `merge-line.py land` reports of a PR GitHub shows as `view` (scripts/merge-line-test.py
+    tests the line itself)."""
+    if view["state"] == "MERGED":
+        return "merged", view["mergeCommit"]["oid"]
+    if any(c.get("name") == "PR check" and c.get("conclusion") == "FAILURE" for c in view.get("statusCheckRollup", [])):
+        return "failed", "#7 left the line, auto-merge off: its PR check ended failure"
+    return "armed", None
+
+
 def write_usage(folder, *windows, age=timedelta(minutes=1)):
     """usage.json as the app's usage tool writes it: (label, percent used, hours after 1:30 am to
     its reset) each, written `age` before 1:30 am."""
@@ -929,6 +939,7 @@ class Hook(unittest.TestCase):
     def test_never_merge(self):
         self.assertIn("Never merge", self.decide("Bash", "gh pr merge 12 --squash"))
         self.assertIn("Never merge", self.decide("Bash", "cd x && gh  pr merge --auto"))
+        self.assertIn("no merge-line.py", self.decide("Bash", "python3 scripts/merge-line.py land 12"))
 
     def test_the_fifth_run_or_past_seventy_hours_is_denied(self):
         self.assertIn("Xcode Cloud", self.decide("Bash", "git -C /w push", app=True, runs=4))
@@ -991,6 +1002,11 @@ class SetupReview(unittest.TestCase):
         self.assertIsNone(nightly.last_review(self.reports()))
         self.assertEqual(nightly.last_review(self.reports("report-2026-11-11.md", first="# Setup review")),
                          ("2026-11", None))
+
+    def test_the_review_lands_no_pr(self):
+        later = self.FIRST + timedelta(hours=1)
+        for command in ("gh pr merge 7 --auto", "scripts/merge-line.py land 7"):
+            self.assertIn("merges no PR", nightly.review_decision("Bash", command, "", self.FIRST, later, "/r", "/r"))
 
     def test_xcodes_major_version(self):
         self.assertEqual(nightly.xcode_major("Xcode 27.1\nBuild version 27A123\n"), "27")
@@ -1332,10 +1348,11 @@ class Decide(unittest.TestCase):
     def why(self):
         return self.night.entry("PVTI_1")["why"]
 
-    def test_a_passing_card_arms_auto_merge_at_its_head(self):
+    def test_a_passing_card_lands_at_its_head(self):
         pr = self.pr(lambda: self.write("scripts/a.py", "y\n"))
         self.assertEqual(self.settle(pr), "merged")
-        self.assertIn(f"gh pr merge 7 --auto --squash --match-head-commit {pr['headRefOid']}", self.calls)
+        # Arming is the line's: the night never arms by hand, past it.
+        self.assertFalse([c for c in self.calls if "--auto " in c])
         entry = self.night.entry("PVTI_1")
         self.assertEqual((entry["decision"], entry["pr"], entry["head"]), ("armed", 7, pr["headRefOid"]))
 
@@ -1462,7 +1479,11 @@ class RetroMerge(unittest.TestCase):
         self.calls, self.files = [], "CLAUDE.md\0"
         self.views = [{"state": "MERGED", "mergeCommit": {"oid": "f" * 40}, "statusCheckRollup": []}]
         self.prs = [self.pr()]
-        stub(self, sh=self.sh, gh_json=self.gh, MERGE_POLL=timedelta(0))
+        stub(self, sh=self.sh, gh_json=self.gh, land=self.land, classify=lambda files: "docs")
+
+    def land(self, n, head):
+        self.calls.append(f"land {n} {head}")
+        return landing(self.views[0])
 
     def pr(self, review=None, author="me", **fields):
         review = f"Retro review at {self.HEAD[:9]}\n\nSound.\n\nVerdict: merge" if review is None else review
@@ -1480,14 +1501,14 @@ class RetroMerge(unittest.TestCase):
         return nightly.run_retro(self.night, datetime.now().astimezone(), session)
 
     def armed(self):
-        return [c for c in self.calls if "--auto " in c]
+        return [c for c in self.calls if "--auto " in c or c.startswith("land ")]
 
     def digest(self):
         return "\n".join(nightly.night_digest(self.night.dir))
 
     def test_a_reviewed_pr_merges_at_its_head_and_the_digest_says_how_to_undo_it(self):
         self.assertEqual(self.retro(), (0, "#7 merged as fffffff."))
-        self.assertEqual(self.armed(), [f"gh pr merge 7 --auto --squash --match-head-commit {self.HEAD}"])
+        self.assertEqual(self.armed(), [f"land 7 {self.HEAD}"])
         self.assertIn("Retro: #7 Retro of #1: x — fffffff — CLAUDE.md", self.digest())
         self.assertIn("undo: git revert fffffff", self.digest())
 
@@ -1515,17 +1536,18 @@ class RetroMerge(unittest.TestCase):
         self.prs = [self.pr(headRefName="feature"), self.pr(title="Fix x")]
         self.assertEqual(self.retro(), (0, "No retro PR to decide on."))
 
-    def test_an_armed_pr_asks_to_be_run_again_and_is_armed_once(self):
+    def test_an_armed_pr_asks_to_be_run_again_and_lands_at_the_head_it_was_judged_at(self):
         self.views = [{"state": "OPEN", "statusCheckRollup": []}]
         self.assertEqual(self.retro(), (3, "armed: run retro again"))
+        self.prs = [self.pr(headRefOid="b" * 40)]
         self.assertEqual(self.retro()[0], 3)
-        self.assertEqual(len(self.armed()), 1)
+        self.assertEqual(self.armed(), [f"land 7 {self.HEAD}"] * 2)
 
     def test_a_failed_check_turns_auto_merge_off(self):
         self.views = [{"state": "OPEN", "statusCheckRollup": [{"name": "PR check", "conclusion": "FAILURE"}]}]
         self.assertEqual(self.retro()[0], 0)
         self.assertEqual(self.calls[-2:][0], "gh pr merge 7 --disable-auto")
-        self.assertIn("its PR check failed", self.digest())
+        self.assertIn("its PR check ended failure", self.digest())
 
     def test_an_error_leaves_the_pr_to_the_day(self):
         self.views = [{"state": "OPEN", "mergeCommit": None}]
@@ -1581,6 +1603,32 @@ class RetroMerge(unittest.TestCase):
         self.assertEqual([pr["number"] for pr in self.night.notes()["others"]], [9])
 
 
+class Land(unittest.TestCase):
+    """How `decide` and `retro` read a run of `merge-line.py land`, over a stand-in for it."""
+
+    def outcome(self, code, out, err=""):
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        line = folder / "merge-line.py"
+        line.write_text(f"import sys\nopen({str(folder / 'args')!r}, 'w').write(' '.join(sys.argv[1:]))\n"
+                        f"print({out!r})\nprint({err!r}, file=sys.stderr)\nsys.exit({code})\n")
+        stub(self, LINE=line, MERGE_POLL=timedelta(0))
+        try:
+            return nightly.land(7, "a" * 40)
+        finally:
+            self.args = (folder / "args").read_text()
+
+    def test_each_ending_of_the_line_is_the_nights_outcome(self):
+        self.assertEqual(self.outcome(0, f"#7 armed\nmerged #7 as {'f' * 40} (12 GitHub requests)"), ("merged", "f" * 40))
+        self.assertEqual(self.args, f"land 7 --head {'a' * 40} --minutes 0.0")
+        self.assertEqual(self.outcome(3, "waits: #7 waits behind #9: run this again"), ("waiting", None))
+        self.assertEqual(self.outcome(3, "holds: #7 holds the turn: run this again"), ("armed", None))
+        self.assertEqual(self.outcome(2, "left: #7 left the line, auto-merge off: it conflicts with main."),
+                         ("failed", "#7 left the line, auto-merge off: it conflicts with main."))
+        with self.assertRaisesRegex(RuntimeError, "quota is spent"):
+            self.outcome(1, "", "GitHub's API quota is spent until 07:00 UTC.")
+
+
 class Armed(unittest.TestCase):
     """`decide` on an armed PR: it waits inside the call, then asks to be run again, never arming twice."""
 
@@ -1590,10 +1638,8 @@ class Armed(unittest.TestCase):
         self.calls, self.views = [], []
         stub(self, sh=lambda *a, **k: self.calls.append(" ".join(map(str, a))) or "",
              board=lambda *a, stdin=None: self.calls.append(" ".join(("board.sh",) + a)),
-             gh_json=self.gh, MERGE_POLL=timedelta(0), classify=lambda files: "docs")
-        stub_sleep = nightly.time.sleep
-        self.addCleanup(setattr, nightly.time, "sleep", stub_sleep)
-        nightly.time.sleep = lambda s: None
+             gh_json=self.gh, classify=lambda files: "docs",
+             land=lambda n, head: landing(self.gh("pr", "view")))
         self.night.update("PVTI_1", decision="armed", pr=7, pr_title="Card", head="a" * 40, built="abc1234",
                           files=["scripts/a.py"], armed_at=datetime.now().astimezone().isoformat())
 
@@ -1610,6 +1656,35 @@ class Armed(unittest.TestCase):
         self.assertEqual(self.decide(), (3, "armed: run decide again"))
         self.assertEqual(self.night.entry("PVTI_1")["decision"], "armed")
         self.assertEqual(self.night.state()["phase"]["item"], "PVTI_1")
+
+    def test_time_behind_another_sessions_turn_is_not_the_hours_but_two_hours_in_line_park(self):
+        armed = (datetime.now().astimezone() - timedelta(minutes=50)).isoformat()
+        self.night.update("PVTI_1", armed_at=armed)
+        stub(self, land=lambda n, head: ("waiting", None))
+        self.assertEqual(self.decide(), (3, "armed: run decide again"))
+        entry = self.night.entry("PVTI_1")
+        self.assertGreater(entry["armed_at"], armed)
+        self.assertEqual(entry["first_armed_at"], armed)
+        # A line nobody frees: two hours after the first arming, the card is parked.
+        self.night.update("PVTI_1", first_armed_at=(datetime.now().astimezone() - timedelta(minutes=121)).isoformat())
+        self.views = [{"state": "OPEN", "statusCheckRollup": []}]
+        self.assertEqual(self.decide()[0], 0)
+        self.assertIn("two hours of arming, waiting behind other PRs", self.night.entry("PVTI_1")["why"])
+
+    def test_an_app_pr_lands_only_with_room_for_the_run_its_update_starts_and_counts_it(self):
+        stub(self, classify=lambda files: "app: scripts/a.py", xcode_cloud_runs=lambda **k: [])
+        self.night.set_state(hours=10.0)
+        self.views = [{"state": "OPEN", "statusCheckRollup": []}]
+        self.assertEqual(self.decide()[0], 3)
+        self.assertEqual(self.decide()[0], 3)  # the gate runs once a landing
+        self.assertEqual(nightly.start_count(self.night.dir), 1)
+        open_card(self.night, item="PVTI_2")
+        self.night.set_state(hours=80.0)
+        self.night.update("PVTI_2", decision="armed", pr=8, pr_title="Card", head="b" * 40, files=["scripts/a.py"],
+                          armed_at=datetime.now().astimezone().isoformat())
+        self.assertEqual(nightly.run_decide(self.night, "PVTI_2", NIGHT)[0], 0)
+        self.assertIn("starting an Xcode Cloud run, and 80.0 Xcode Cloud hours", self.night.entry("PVTI_2")["why"])
+        self.assertEqual(nightly.start_count(self.night.dir), 1)
 
     def test_a_second_call_on_an_armed_pr_does_not_arm_again_and_a_merge_closes_it(self):
         self.views = [{"state": "OPEN", "statusCheckRollup": [{"name": "Route", "conclusion": "FAILURE"}]}]
@@ -1628,21 +1703,11 @@ class Armed(unittest.TestCase):
         self.assertEqual(self.night.entry("PVTI_1")["decision"], "parked")
         self.assertIn("gh pr merge 7 --disable-auto", self.calls)
         open_card(self.night, item="PVTI_2")
-        self.night.update("PVTI_2", decision="armed", pr=8, pr_title="Card", armed_at=(
+        self.night.update("PVTI_2", decision="armed", pr=8, pr_title="Card", head="b" * 40, armed_at=(
             datetime.now().astimezone() - timedelta(minutes=61)).isoformat())
         self.views = [{"state": "OPEN", "statusCheckRollup": []}]
         self.assertEqual(nightly.run_decide(self.night, "PVTI_2", NIGHT)[0], 0)
-        self.assertIn("didn't finish within the hour", self.night.entry("PVTI_2")["why"])
-
-    def test_a_cancelled_check_that_a_newer_run_replaced_does_not_park_an_armed_pr(self):
-        superseded = {"name": "PR check", "conclusion": "CANCELLED", "startedAt": "2026-12-05T06:18:55Z"}
-        running = {"name": "PR check", "conclusion": "", "startedAt": "2026-12-05T06:19:06Z"}
-        self.views = [{"state": "OPEN", "statusCheckRollup": [running, superseded]}]
-        self.assertEqual(self.decide(), (3, "armed: run decide again"))
-        self.assertEqual(self.night.entry("PVTI_1")["decision"], "armed")
-        self.views = [{"state": "OPEN", "statusCheckRollup": [superseded, {**running, "conclusion": "CANCELLED"}]}]
-        self.assertEqual(self.decide()[0], 0)
-        self.assertEqual(self.night.entry("PVTI_1")["decision"], "parked")
+        self.assertIn("didn't merge within the hour", self.night.entry("PVTI_2")["why"])
 
     def test_a_second_decide_on_a_decided_card_arms_nothing_and_leaves_its_decision(self):
         merged = [{"state": "MERGED", "mergeCommit": {"oid": "f" * 40}, "statusCheckRollup": []}]
@@ -1677,7 +1742,7 @@ class Armed(unittest.TestCase):
             if args[:2] == ("pr", "view"):
                 return {"state": "MERGED", "mergeCommit": {"oid": "f" * 40}, "statusCheckRollup": []}
             raise RuntimeError("gh: HTTP 502")
-        stub(self, gh_json=gh)
+        stub(self, gh_json=gh, land=lambda n, head: landing(gh("pr", "view")))
         self.assertEqual(self.decide()[0], 0)
         self.assertIn("HTTP 502", self.night.state()["stopped"])
         self.assertEqual(nightly.refusal(self.night, NIGHT, SESSION), self.night.state()["stopped"])
