@@ -219,7 +219,8 @@ extension Exercise {
             name: "Walking lunge",
             muscleGroups: [.legs],
             equipment: [.dumbbells],
-            plan: .init(sets: 3, target: .reps(10)),
+            // 20 in all, the work of the 10 per side it shipped with when it was per side.
+            plan: .init(sets: 3, target: .reps(20)),
             load: .pair,
             startsAt: StartingWeight(pounds: 20, kilograms: 8),
             // Not per side: its sides alternate within a set.

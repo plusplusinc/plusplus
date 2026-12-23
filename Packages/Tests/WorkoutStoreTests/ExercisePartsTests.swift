@@ -89,7 +89,7 @@ struct ExercisePartsTests {
         Parts("Triceps extension", 3, .reps(12), .single, false),
         Parts("Turkish get-up", 3, .reps(1), .single, true),
         Parts("Waiter carry", 3, .time(seconds: 30), .single, true),
-        Parts("Walking lunge", 3, .reps(10), .pair, false),
+        Parts("Walking lunge", 3, .reps(20), .pair, false),
         Parts("World\u{2019}s greatest stretch", 1, .reps(5), nil, true),
     ]
 
