@@ -49,11 +49,16 @@ struct SetPage: View {
                 .watchPart(.progress)
             }
         } middle: {
-            WatchMiddle(middle: middle, isQuiet: face.isQuiet, countLeft: face.countLeft)
-                .onPreferenceChange(CountLabeled.self) { countLabeled = $0 }
-                .watchSwap(on: MiddleKind(face.middle))
-                .overlay(alignment: Self.underAlignment) { heartRateUnder }
-                .watchPart(.figures)
+            WatchMiddle(
+                middle: middle,
+                isQuiet: face.isQuiet,
+                countLeft: face.countLeft,
+                spokenFigures: face.spokenFigures,
+            )
+            .onPreferenceChange(CountLabeled.self) { countLabeled = $0 }
+            .watchSwap(on: MiddleKind(face.middle))
+            .overlay(alignment: Self.underAlignment) { heartRateUnder }
+            .watchPart(.figures)
         } keys: {
             SetPageKeys(key: face.key, tap: tap)
                 .watchPart(.keys)
@@ -149,12 +154,9 @@ struct SetPage: View {
             // hold this one to its height.
             captionText.fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { fit.alone = $0 }
-            (captionText + Text(verbatim: " " + String(
-                repeating: "0",
-                count: heartRate.digits + 2,
-            )))
-            .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) { fit.roomy = $0 }
+            Text("\(captionText) \(String(repeating: "0", count: heartRate.digits + 2))")
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { fit.roomy = $0 }
         }
     }
 
@@ -187,7 +189,7 @@ struct SetPage: View {
     private static func text(of runs: [WatchFace.CaptionRun]) -> Text {
         runs.reduce(Text(verbatim: "")) { caption, run in
             let color = run.bar.map(WatchBars.color(of:)) ?? .pp(.textSecondary)
-            return caption + Text(verbatim: run.text).foregroundStyle(color)
+            return Text("\(caption)\(Text(verbatim: run.text).foregroundStyle(color))")
         }
     }
 
@@ -238,7 +240,7 @@ struct SetPage: View {
             // "next" with the name, as it reads over it beside the clock (`next`).
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
-                face.isNext ? Text("next") + Text(verbatim: ", " + name) : Text(name),
+                face.isNext ? String(localized: "next") + ", " + name : name,
             )
     }
 

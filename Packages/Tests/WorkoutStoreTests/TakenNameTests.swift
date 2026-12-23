@@ -31,6 +31,19 @@ struct TakenNameTests {
         Case(taken: "💪", typed: " 💪 ", isTaken: true),
         Case(taken: "💪", typed: "💪💪", isTaken: false),
         Case(taken: "💪 day", typed: "💪", isTaken: false),
+        // Emoji drawn as emoji by a variation selector, an invisible mark the fold would keep.
+        Case(taken: "❤️", typed: "☀️", isTaken: false),
+        Case(taken: "🏋️", typed: "🏌️", isTaken: false),
+        Case(taken: "❤️", typed: "❤️", isTaken: true),
+        Case(taken: "❤️", typed: " ❤️ ", isTaken: true),
+        Case(taken: "Curl ❤️", typed: "Curl ☀️", isTaken: true),
+        Case(taken: "❤", typed: "❤️", isTaken: true),
+        Case(taken: "❤️", typed: "❤", isTaken: true),
+        // A keycap keeps only its enclosing mark, no letter or digit.
+        Case(taken: "❤️", typed: "#️⃣", isTaken: false),
+        Case(taken: "#️⃣", typed: "*️⃣", isTaken: false),
+        Case(taken: "💪", typed: "#️⃣", isTaken: false),
+        Case(taken: "1", typed: "1️⃣", isTaken: true),
         Case(taken: "Dowel", typed: "   ", isTaken: false),
         Case(taken: "Dowel", typed: "", isTaken: false),
     ]
@@ -39,6 +52,10 @@ struct TakenNameTests {
     func exercise(_ row: Case) {
         let exercises = [Exercise(created: CreatedExercise(name: row.taken, muscleGroups: []))]
         #expect(exercises.hasExercise(named: row.typed) == row.isTaken)
+        // A name taken is one its search finds, so Create never hides with nothing listed.
+        if row.isTaken {
+            #expect(exercises.matching(row.typed) == exercises)
+        }
     }
 
     @Test("A piece's name is taken by the shared rule", arguments: cases)
@@ -51,5 +68,8 @@ struct TakenNameTests {
             ),
         ])
         #expect(list.hasPiece(named: row.typed) == row.isTaken)
+        if row.isTaken {
+            #expect(list.matching(row.typed).contains(Equipment(rawValue: "equipment:taken")))
+        }
     }
 }

@@ -266,6 +266,16 @@ def checkout_note(folder):
     return [f"Not checked: {text}"] if text else []
 
 
+def release_note(folder):
+    """The digest's line when scripts/nightly-retro.sh release found main not building in Release,
+    from release-build.txt, which it writes only then: the next version tag's archive would fail."""
+    try:
+        text = (Path(folder) / "release-build.txt").read_text(errors="replace").strip()
+    except OSError:
+        return []
+    return [text] if text else []
+
+
 def start_count(folder):
     """The Xcode Cloud runs the hooks let tonight's cards start, which Xcode Cloud may not list yet."""
     path = Path(folder) / "starts"
@@ -2368,6 +2378,7 @@ def night_digest(folder):
         state, cards, notes = night.state(), night.cards(), night.notes()
     except (OSError, ValueError) as error:
         state, cards, notes = {}, [], {"unchecked": [f"the night's files ({error})"]}
+    lines += release_note(folder)
     lines += [f"Merged without the night's gates: #{pr['number']} {pr['title']}, by "
               f"{(pr.get('mergedBy') or {}).get('login', 'unknown')}; none of the night's gates ran on it. "
               f"Review it; undo: git revert {((pr.get('mergeCommit') or {}).get('oid') or '?')[:7]}"

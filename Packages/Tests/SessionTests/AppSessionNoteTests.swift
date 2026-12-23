@@ -9,13 +9,13 @@ import Testing
 /// store over the same container.
 @Suite("Workout session, exercise notes")
 struct AppSessionNoteTests {
-    private let container: ModelContainer
+    let container: ModelContainer
 
     init() throws {
         container = try WorkoutStoreContainer.make(mode: .inMemory, schema: Store.schema)
     }
 
-    private func relaunch() -> Store {
+    func relaunch() -> Store {
         Store(modelContainer: container)
     }
 
@@ -24,7 +24,7 @@ struct AppSessionNoteTests {
     }
 
     /// Two timed planks, resting 30 s, and a bench press.
-    private static func workout() throws -> Workout {
+    static func workout() throws -> Workout {
         var plank = try WorkoutExercise(
             exercise: #require(Exercise.builtIn(id: "plank")),
             weightUnit: .pounds,

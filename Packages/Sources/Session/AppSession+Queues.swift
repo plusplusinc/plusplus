@@ -20,8 +20,9 @@ extension AppSession {
         case write(WorkoutSessionWrite)
         /// A finished workout session deleted from Log, after any write of it still on its way.
         case delete(WorkoutSession.ID)
-        /// Every write before it has landed.
-        case landed(CheckedContinuation<Void, Never>)
+        /// Every write before it has landed, or failed: true when the last write landed, which
+        /// holds the whole workout session, so everything sent of it is stored.
+        case landed(CheckedContinuation<Bool, Never>)
     }
 
     static func startSaving(
@@ -51,20 +52,34 @@ extension AppSession {
             bufferingPolicy: .unbounded,
         )
         Task {
+            var lastLanded = true
             for await entry in stream {
-                do {
-                    switch entry {
-                    case let .write(.save(workoutSession)): try await store?.save(workoutSession)
-                    case let .write(.discard(id)): try await store?.discardWorkoutSession(id)
-                    case let .delete(id): try await store?.deleteWorkoutSession(id)
-                    case let .landed(done): done.resume()
+                switch entry {
+                case let .write(write):
+                    lastLanded = await Self.land {
+                        switch write {
+                        case let .save(workoutSession): try await store?.save(workoutSession)
+                        case let .discard(id): try await store?.discardWorkoutSession(id)
+                        }
                     }
-                } catch {
-                    Logger.session.error("A workout session's write didn't land: \(error)")
+                case let .delete(id): await Self.land { try await store?.deleteWorkoutSession(id) }
+                case let .landed(done): done.resume(returning: lastLanded)
                 }
             }
         }
         return continuation
+    }
+
+    /// Runs one workout session write: whether it landed.
+    @discardableResult
+    private static func land(_ write: () async throws -> Void) async -> Bool {
+        do {
+            try await write()
+            return true
+        } catch {
+            Logger.session.error("A workout session's write didn't land: \(error)")
+            return false
+        }
     }
 
     /// Whether the edit under way is still moving, as a ruler is while a finger drags it and
@@ -125,8 +140,10 @@ extension AppSession {
     }
 
     /// Lets the last edit sent land: a finished stream still hands over what it holds. An edit
-    /// made while it lands reaches only `current`, so it is saved after. Then saving starts
-    /// again, so no edit ever goes to a finished stream.
+    /// made while it lands reaches only `current`, so it is saved after, until none came in, a
+    /// moving edit's steps included: a caller compares `current` with what landed, and a switch
+    /// drops the held step of the workout it leaves. Then saving starts again, so no edit ever
+    /// goes to a finished stream.
     private func landSaves() async {
         var landed = current
         saves.finish()
@@ -151,8 +168,25 @@ extension AppSession {
         await workoutSessionWritesLanded()
     }
 
-    /// Returns once every workout session write sent so far has landed, or failed.
-    func workoutSessionWritesLanded() async {
+    /// As the app leaves the front, which holds off its suspension until this returns: sends a
+    /// moving edit's held step, then returns once every write sent has landed. The store's queue
+    /// can hold a write behind a long read, as of the log. After any switch or exercise change
+    /// under way, and as one, so none lands its edits at the same time: the workout's edits, the
+    /// week plan's, the workout session's writes, then any other store call already made.
+    public func landWritesForLeaving() async {
+        await afterSwitching()
+        isSwitching = true
+        defer { isSwitching = false }
+        await finishSaving()
+        await weekPlanLanded()
+        await workoutSessionWritesLanded()
+        await store?.callsLanded()
+    }
+
+    /// Returns once every workout session write sent so far has landed, or failed: true when
+    /// the last one landed, so the store holds the workout session as it was sent.
+    @discardableResult
+    func workoutSessionWritesLanded() async -> Bool {
         await withCheckedContinuation { done in workoutSessionWrites.yield(.landed(done)) }
     }
 }

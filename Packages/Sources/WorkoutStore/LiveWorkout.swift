@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 
 /// A workout in progress: its plan and what is logged so far. It answers where it is (the set
 /// to do next, its exercise, whether it is done, which rows are finished, which show their
@@ -69,7 +70,14 @@ public struct LiveWorkout: Equatable, Sendable {
         guard let next = workout.nextSet(notIn: done) else { return .last }
         guard next.row != set.row else { return .nextSet }
         let rows = workout.exercises.map(\.id)
-        let isBack = (rows.firstIndex(of: next.row) ?? 0) < (rows.firstIndex(of: set.row) ?? 0)
+        // A set of a row the workout no longer has, as one deleted as it was logged, moves on.
+        guard let nextIndex = rows.firstIndex(of: next.row),
+              let setIndex = rows.firstIndex(of: set.row)
+        else {
+            Logger.storage.error("A set was logged for a row the workout doesn't have")
+            return .nextExercise(to: next, way: .onward)
+        }
+        let isBack = nextIndex < setIndex
         let way: MoveWay = if !isBack {
             .onward
         } else if next.round != set.round, workout.isInSuperset(next.row) {
