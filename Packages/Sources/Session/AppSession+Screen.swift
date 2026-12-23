@@ -202,6 +202,13 @@ extension AppSession {
         addExercise = nil
     }
 
+    /// The list a screen a workout is pushed onto draws, Workouts or Routine: `held`, the list
+    /// as the push left it, while something is pushed, so an edit to the workout redraws nothing
+    /// hidden; the list as it is now once nothing is, whatever popped it.
+    public func listed(heldWhilePushed held: [Workout]?) -> [Workout] {
+        if screen.isPushed, let held { held } else { listed }
+    }
+
     /// The place showing: the Workouts screen, Log, or a workout, which the drawer marks as
     /// Workouts while its row still goes to the list.
     public var showing: Showing {

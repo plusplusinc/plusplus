@@ -34,6 +34,10 @@ struct WorkoutsScreen: View {
     /// The order the rows are drawn in, taken only while the list is out of sight or as it
     /// shows, so a workout renamed from it moves to its new place unseen, not as it slides away.
     @State private var order: [Workout.ID] = []
+    /// The list as a pushed workout left it, taken as the push covers the list and let go as the
+    /// list shows again, a back swipe's start included: an edit to the workout, unseen here, no
+    /// longer draws every row again (`AppSession.listed(heldWhilePushed:)`).
+    @State private var held: [Workout]?
     @State private var scrollPosition = ScrollPosition()
     /// Whether the title has scrolled out of sight under the bar, for its small copy to show.
     @State private var isTitleUnderBar = false
@@ -70,7 +74,7 @@ struct WorkoutsScreen: View {
     var body: some View {
         // Each workout summarized once per pass, for its row and the filter alike.
         let summaries = Dictionary(
-            session.listed.compactMap { workout in workout.summary.map { (workout.id, $0) } },
+            listed.compactMap { workout in workout.summary.map { (workout.id, $0) } },
             uniquingKeysWith: { first, _ in first },
         )
         let filtered = filter.filtered(shown, equipment: equipment) { summaries[$0.id] }
@@ -142,8 +146,16 @@ struct WorkoutsScreen: View {
             // One row open at a time, closed by a scroll or a tap anywhere else.
             .swipeActionsContainer()
             .background { Color.pp(.background).ignoresSafeArea() }
-            .onAppear(perform: takeOrder)
-            .onDisappear(perform: takeOrder)
+            .onAppear {
+                held = nil
+                takeOrder()
+            }
+            .onDisappear {
+                takeOrder()
+                if session.screen.isPushed {
+                    held = session.listed
+                }
+            }
             .navigationDestination(isPresented: isWorkoutPushed) {
                 // Each workout opened gives a fresh screen: scroll, sheets, and title.
                 WorkoutScreen(
@@ -272,8 +284,12 @@ struct WorkoutsScreen: View {
         }
     }
 
+    private var listed: [Workout] {
+        session.listed(heldWhilePushed: held)
+    }
+
     private var shown: [Workout] {
-        session.listed.held(in: order).filter { !leaving.contains($0.id) }
+        listed.held(in: order).filter { !leaving.contains($0.id) }
     }
 
     private func takeOrder() {
