@@ -179,9 +179,10 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     }
 
     /// With `pause` kept among the pauses resumed, joined with any it overlaps; one before the
-    /// time has started moves the start on instead (`resuming(at:)`). Unchanged once finished.
+    /// time has started moves the start on instead (`resuming(at:)`). Unchanged once finished, or
+    /// by a pause of no length, as a Finish at the moment its pause began leaves (`EndAsk`).
     private func keeping(_ pause: DateInterval) -> Self {
-        guard isInProgress else { return self }
+        guard isInProgress, pause.duration > 0 else { return self }
         var kept = self
         if sets.isEmpty, clock(before: pause.start) < 0 {
             kept.startedAt += pause.duration

@@ -4,8 +4,8 @@ import SwiftUI
 import WorkoutStore
 
 /// End, in the bar while a workout is in progress, and held there, asking nothing, while a
-/// finish holds the screen still; it only asks: the screen presents its dialog, whose choices
-/// are to finish the workout session or discard it.
+/// finish holds the screen still; it only asks: the workout pauses and the screen presents its
+/// dialog, whose choices are to finish the workout session or discard it (`EndAsk`).
 struct EndButton: View {
     let action: () -> Void
 
@@ -16,12 +16,14 @@ struct EndButton: View {
     }
 }
 
-/// What End's dialog chooses between, a workout screen's own finish and discard: handed by a
-/// workout pushed on the Workouts screen to that screen, which presents the dialog outside its
-/// navigation stack (`endWorkoutDialog`).
+/// What End's dialog chooses between, a workout screen's own finish and discard; and `keepGoing`,
+/// run whenever the dialog goes, which does nothing once either has ended the workout. A workout
+/// pushed on the Workouts screen hands them to that screen, which presents the dialog outside
+/// its navigation stack (`endWorkoutDialog`).
 struct EndChoices {
     let finish: () -> Void
     let discard: () -> Void
+    let keepGoing: () -> Void
 }
 
 extension View {
@@ -34,7 +36,9 @@ extension View {
         return endWorkoutDialog(
             isPresented: Binding { choices.wrappedValue != nil } set: { isPresented in
                 if !isPresented {
+                    let asked = choices.wrappedValue
                     choices.wrappedValue = nil
+                    asked?.keepGoing()
                 }
             },
             session: session,
@@ -46,7 +50,9 @@ extension View {
     /// Asks whether to finish the workout and keep it, or discard it, with `finish` and
     /// `discard` the screen's; the scratch app's dialog. Attached to the whole screen,
     /// navigation stack included, so iOS shows it centered: attached to Finish or to the stack's
-    /// content, it came as a popover with an arrow.
+    /// content, it came as a popover with an arrow. `isPresented` is set
+    /// to false however it goes, the only word of a tap outside it, and after a button's action
+    /// has run (Apple's documentation), so a Finish has already ended the workout.
     func endWorkoutDialog(
         isPresented: Binding<Bool>,
         session: AppSession,

@@ -106,9 +106,10 @@ struct WatchRoot: View {
                 live: live,
                 heartRate: fedHeartRate ?? workout.heartRate,
                 heldHeartRate: heldHeartRate,
-            ) { action in
-                workout.tap(action)
-            }
+                askToEnd: workout.askToEnd,
+                keepGoing: workout.keepGoing,
+                act: workout.tap,
+            )
         } else {
             IdlePage()
         }
@@ -165,6 +166,9 @@ struct WorkoutPages: View {
     var frozenAt: Date?
     @State var page = Page.set
     @State var isEnding = false
+    /// End was tapped, and its choice shows; then it was put away, unanswered (`EndAsk`).
+    var askToEnd: () -> Void = { }
+    var keepGoing: () -> Void = { }
     let act: (WorkoutAction) -> Void
     @Environment(\.forcesDim) private var forcesDim
     /// The last second of the workout's clock, wrist up.
@@ -208,7 +212,7 @@ struct WorkoutPages: View {
     }
 
     private func pages(at date: Date) -> some View {
-        TabView(selection: $page) {
+        TabView(selection: Binding { page } set: { turned(to: $0) }) {
             timePage(at: date)
                 .tag(Page.time)
             setPage(at: date)
@@ -217,7 +221,16 @@ struct WorkoutPages: View {
                 .tag(Page.list)
         }
         .tabViewStyle(.page)
-        .onChange(of: page) { isEnding = false }
+    }
+
+    /// A swipe to another page puts End's choice away, and the workout runs on.
+    private func turned(to page: Page) {
+        guard page != self.page else { return }
+        self.page = page
+        if isEnding {
+            isEnding = false
+            keepGoing()
+        }
     }
 
     @ViewBuilder
@@ -233,6 +246,7 @@ struct WorkoutPages: View {
             TimePage(page: time, heartRate: shownHeartRate(at: date)) {
                 act(time.isPaused ? .resume : .pause)
             } end: {
+                askToEnd()
                 isEnding = true
             }
         }

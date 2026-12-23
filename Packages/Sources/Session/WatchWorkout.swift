@@ -81,6 +81,8 @@ public final class WatchWorkout {
     var asked: SessionPause?
     /// When the workout session last paused or ran again by no ask of the app's.
     var changedOutsideAt: Date?
+    /// End's choice, waiting for its answer (`askToEnd()`).
+    var endAsk: EndAsk?
     /// When the clock next wakes: the next change, or a count's 0:00.
     private(set) var wake: Date?
 
@@ -195,14 +197,15 @@ public final class WatchWorkout {
 
     /// The wrist did `action`: shown at once, kept, and sent to the phone.
     public func tap(_ action: WorkoutAction) {
-        act(action, followsSession: false)
+        let date = now()
+        let end = endAsk?.finish(of: live?.workoutSession, at: date)
+        act(action, followsSession: false, at: action == .finish ? end ?? date : date)
     }
 
     /// `action`, from the wrist or, with `followsSession`, from the workout session, which is
     /// then already where the action takes it.
-    func act(_ action: WorkoutAction, followsSession: Bool) {
+    func act(_ action: WorkoutAction, followsSession: Bool, at date: Date) {
         guard stopped == nil, var linked, let before = linked.live else { return }
-        let date = now()
         linked.act(action, at: date)
         self.linked = linked
         if case .log = action {
