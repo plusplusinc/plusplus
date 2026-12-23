@@ -23,6 +23,14 @@ public struct PlanFigure: Hashable, Sendable {
         }
         return [unit]
     }
+
+    /// The figure as one phrase, for VoiceOver, its side in words: "35 lb per side",
+    /// "10 reps per side", "30 seconds".
+    public var spoken: String {
+        let words = unit.hasSuffix("/side") ? unit.dropLast("/side".count) + " per side" : unit
+        return "\(number) \(words.trimmingCharacters(in: .whitespaces))"
+            .trimmingCharacters(in: .whitespaces)
+    }
 }
 
 extension WorkoutExercise {

@@ -36,6 +36,8 @@ struct SetPageKeys: View {
                 let extendFace = KeyFace(title: "+15", isSmall: true, part: .trailing)
                     .contentShape(geometry.shape(.trailing))
                 Self.button(extendFace, shown: isPair) { tap(.extendRest) }
+                    // The phone's words for its +15 s key (`CountKeys`).
+                    .accessibilityLabel("Plus 15 seconds")
                     .frame(width: max(extend, 1))
                     .opacity(isPair ? 1 : 0)
                     .offset(x: width - extend)

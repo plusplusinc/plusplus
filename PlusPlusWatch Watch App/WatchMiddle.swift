@@ -135,6 +135,7 @@ struct WatchMiddle: View {
                         }
                     }
                 }
+                .spokenAsOne(figure)
             }
         }
     }
@@ -146,6 +147,7 @@ struct WatchMiddle: View {
                     big(figure.number, scale: scale)
                     small(figure.unit)
                 }
+                .spokenAsOne(figure)
             }
         }
     }
@@ -187,6 +189,15 @@ struct WatchMiddle: View {
             // Cut at its last baseline, so the key's least gap is from its ink (`SetPage`).
             .ppWatchCutBelowBaseline()
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension View {
+    /// A figure's number and words as one VoiceOver stop, "35 lb per side", rather than a stop
+    /// each for "35", "lb", and "/side".
+    fileprivate func spokenAsOne(_ figure: PlanFigure) -> some View {
+        accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: figure.spoken))
     }
 }
 
