@@ -23,24 +23,11 @@ public struct SideDrawer<Drawer: View, Content: View>: View {
     private let swipeOpens: Bool
     private let drawer: Drawer
     private let content: Content
-    /// How far open, 0 to 1, fixed for a snapshot; nil follows `isOpen` and the finger.
-    private let fixedProgress: CGFloat?
 
-    /// How far open the drawer is going: 0 or 1 from the moment a slide starts (with Reduce
-    /// Motion, as a fade ends), and the finger's place during a swipe. What is drawn while a
-    /// slide runs is `drawn`.
-    @State private var heading: CGFloat
-    /// Where the drawer is going, so a change of `isOpen` that a swipe made doesn't move it twice;
-    /// a change of it plays the haptic.
-    @State private var target: Bool
-    @State private var isDrawerInView: Bool
-    /// How far open the drawer was as the swipe following the finger began; nil with none.
-    @State private var swipeStart: CGFloat?
+    /// Where the drawer is, or is going. What is drawn while it settles is `drawn`.
+    @State private var phase: DrawerPhase
     /// How far open the drawer is drawn, mid-settle included, where a swipe starts from.
     @State private var drawn: DrawnProgress
-    /// The drawer faded out, with Reduce Motion, before it fades in or once it has faded out:
-    /// an opacity transition faded it in but, on removal, dropped it in one frame.
-    @State private var isDrawerFaded = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
@@ -60,6 +47,7 @@ public struct SideDrawer<Drawer: View, Content: View>: View {
         )
     }
 
+    /// With a `progress`, held that far open, 0 to 1, for a snapshot; nil follows `isOpen`.
     init(
         isOpen: Binding<Bool>,
         isHeld: Binding<Bool> = .constant(false),
@@ -71,56 +59,35 @@ public struct SideDrawer<Drawer: View, Content: View>: View {
         _isOpen = isOpen
         _isHeld = isHeld
         self.swipeOpens = swipeOpens
-        fixedProgress = progress
-        let open = isOpen.wrappedValue || (progress ?? 0) > 0
-        let heading = progress ?? (isOpen.wrappedValue ? 1 : 0)
-        _heading = State(initialValue: heading)
-        _drawn = State(initialValue: DrawnProgress(value: heading))
-        _target = State(initialValue: isOpen.wrappedValue)
-        _isDrawerInView = State(initialValue: open)
+        let side = isOpen.wrappedValue
+        let phase: DrawerPhase = progress.map { .held(progress: $0, start: $0, side: side) }
+            ?? .side(open: side)
+        _phase = State(initialValue: phase)
+        _drawn = State(initialValue: DrawnProgress(value: phase.progress))
         self.drawer = drawer()
         self.content = content()
     }
 
     public var body: some View {
-        let progress = fixedProgress ?? heading
         GeometryReader { proxy in
             let drawerWidth = max(proxy.size.width - DrawerMetrics.sliver, 0)
             ZStack(alignment: .leading) {
                 // Behind the drawer while it fades, with Reduce Motion.
                 Color.pp(.background).ignoresSafeArea()
-                if isDrawerInView {
-                    drawer
-                        .frame(width: drawerWidth)
-                        .background { Color.pp(.background).ignoresSafeArea() }
-                        .opacity(isDrawerFaded ? 0 : 1)
-                        .accessibilityAddTraits(.isModal)
-                        .accessibilityAction(.escape) { isOpen = false }
-                }
+                drawer
+                    .frame(width: drawerWidth)
+                    .background { Color.pp(.background).ignoresSafeArea() }
+                    .accessibilityAddTraits(.isModal)
+                    .accessibilityAction(.escape) { isOpen = false }
+                    .modifier(DrawerPresence(phase: phase, reduceMotion: reduceMotion))
                 content
                     .frame(width: proxy.size.width)
-                    .allowsHitTesting(!isOpen && swipeStart == nil)
+                    .allowsHitTesting(!isOpen && phase.swipeStart == nil)
                     .accessibilityShown(!isOpen)
                     // The screen's bars, hosted apart from it, take their part from here.
                     .environment(\.isBehindOpenDrawer, isOpen)
                     // UIKit lists scroll bars for VoiceOver apart from the content.
                     .scrollIndicators(isOpen ? .hidden : .automatic)
-                    .background {
-                        Color.pp(.background)
-                            .shadow(
-                                color: .pp(.shadow).opacity(progress),
-                                radius: DrawerMetrics.shadowRadius,
-                                x: DrawerMetrics.shadowOffset,
-                            )
-                            .ignoresSafeArea()
-                    }
-                    .overlay {
-                        Color.pp(.dim)
-                            .opacity(progress)
-                            .ignoresSafeArea()
-                            .allowsHitTesting(false)
-                            .accessibilityShown(false)
-                    }
                     .overlay {
                         if isOpen {
                             Color.clear
@@ -130,11 +97,16 @@ public struct SideDrawer<Drawer: View, Content: View>: View {
                                 .accessibilityShown(false)
                         }
                     }
-                    .modifier(DrawerSlide(progress: progress, width: drawerWidth, drawn: drawn))
+                    .modifier(DrawerSlide(
+                        phase: phase,
+                        width: drawerWidth,
+                        drawn: drawn,
+                        reduceMotion: reduceMotion,
+                    ))
             }
-            // Played as the drawer starts toward a new side: `target` changes only then, so a
+            // Played as the drawer starts toward a new side: the phase's changes only then, so a
             // swipe that springs back, or a finger still dragging, plays nothing.
-            .sensoryFeedback(trigger: target) { _, open in
+            .sensoryFeedback(trigger: phase.isOpen) { _, open in
                 open ? .drawerOpened : .drawerClosed
             }
             #if os(iOS)
@@ -146,31 +118,30 @@ public struct SideDrawer<Drawer: View, Content: View>: View {
             })
             #endif
         }
+        // Not where a swipe made the change: it has settled the drawer already.
         .onChange(of: isOpen) { _, open in
-            if open != target {
+            if open != phase.isOpen {
                 settle(open: open)
             }
         }
     }
 
     /// Moves the drawer with a swipe, and settles it where the swipe leaves it.
-    private func follow(_ phase: DrawerDrag.Phase, width: CGFloat) {
-        switch phase {
+    private func follow(_ swipe: DrawerDrag.Phase, width: CGFloat) {
+        let start = phase.swipeStart ?? drawn.value
+        switch swipe {
         case let .changed(translation):
             if !isHeld {
                 isHeld = true
             }
             // With Reduce Motion nothing follows the finger: the release fades.
             guard !reduceMotion else { return }
-            let start = swipeStart ?? drawn.value
-            swipeStart = start
-            isDrawerInView = true
             let progress = DrawerDrag.progress(translation: translation, width: width, from: start)
-            withTransaction(Transaction(animation: nil)) { heading = progress }
+            withTransaction(Transaction(animation: nil)) {
+                phase = .held(progress: progress, start: start, side: phase.isOpen)
+            }
         case let .ended(translation, velocity):
             isHeld = false
-            let start = swipeStart ?? drawn.value
-            swipeStart = nil
             if reduceMotion {
                 settle(open: DrawerDrag.swipeOpens(translation: translation, fromOpen: isOpen))
                 return
@@ -182,7 +153,6 @@ public struct SideDrawer<Drawer: View, Content: View>: View {
             ))
         case .cancelled:
             isHeld = false
-            swipeStart = nil
             settle(open: isOpen)
         }
     }
@@ -195,37 +165,8 @@ public struct SideDrawer<Drawer: View, Content: View>: View {
         let open = settledSide(asking: asked, of: $isOpen)
         // A release toward an open that was refused springs back from rest.
         let speed = open == asked ? asSwiped : 0
-        target = open
-        isDrawerInView = true
-        let end: CGFloat = open ? 1 : 0
-        guard !reduceMotion else {
-            // A swipe that leaves the drawer open, where it already shows, changes nothing.
-            if open, heading != end || isDrawerFaded {
-                withTransaction(Transaction(animation: nil)) {
-                    isDrawerFaded = true
-                    heading = end
-                }
-            }
-            withAnimation(.fade) { isDrawerFaded = !open } completion: {
-                if open == target {
-                    heading = end
-                }
-                rest(open: open)
-            }
-            return
-        }
-        let animation = Animation.interpolatingSpring(DrawerMetrics.slide, initialVelocity: speed)
-        withAnimation(animation) { heading = end } completion: { rest(open: open) }
-    }
-
-    /// Ends a settle: unless another has taken over since, or a finger holds the drawer, the
-    /// drawer is at rest, and leaves the hierarchy if closed.
-    private func rest(open: Bool) {
-        guard open == target, swipeStart == nil else { return }
-        if !open {
-            isDrawerInView = false
-            isDrawerFaded = false
-        }
+        let slide = Animation.interpolatingSpring(DrawerMetrics.slide, initialVelocity: speed)
+        withAnimation(reduceMotion ? .fade : slide) { phase = .side(open: open) }
     }
 }
 
@@ -248,13 +189,25 @@ final class DrawnProgress {
     }
 }
 
-/// Slides the screen aside by how far open the drawer is, and records that progress as each
-/// frame draws it, a settle's spring included. It draws the offset itself: a modifier that only
-/// passed its content through had its body skipped, so it recorded nothing as the spring ran.
+/// Slides the screen aside by how far open the drawer is, dimming it and casting its shadow on
+/// the drawer, and records that progress as each frame draws it, a settle's spring included. It
+/// draws the offset itself: a modifier that only passed its content through had its body skipped,
+/// so it recorded nothing as the spring ran.
 struct DrawerSlide: ViewModifier, Animatable {
-    var progress: CGFloat
-    let width: CGFloat
-    let drawn: DrawnProgress
+    private let phase: DrawerPhase
+    private let width: CGFloat
+    private let drawn: DrawnProgress
+    private let reduceMotion: Bool
+    /// How far open the drawer is drawn, this frame.
+    private var progress: CGFloat
+
+    init(phase: DrawerPhase, width: CGFloat, drawn: DrawnProgress, reduceMotion: Bool) {
+        self.phase = phase
+        self.width = width
+        self.drawn = drawn
+        self.reduceMotion = reduceMotion
+        progress = phase.progress
+    }
 
     var animatableData: CGFloat {
         get { progress }
@@ -263,7 +216,57 @@ struct DrawerSlide: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         drawn.value = progress
-        return content.offset(x: progress * width)
+        let slide = phase.slide(drawn: progress, reduceMotion: reduceMotion)
+        return content
+            .background {
+                Color.pp(.background)
+                    .shadow(
+                        color: .pp(.shadow).opacity(slide),
+                        radius: DrawerMetrics.shadowRadius,
+                        x: DrawerMetrics.shadowOffset,
+                    )
+                    .ignoresSafeArea()
+            }
+            .overlay {
+                Color.pp(.dim)
+                    .opacity(slide)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .accessibilityShown(false)
+            }
+            .offset(x: slide * width)
+            // With Reduce Motion the screen jumps aside in the update that starts the drawer's
+            // fade, whose animation slid it there.
+            .transaction(value: reduceMotion ? slide : 0) { $0.animation = nil }
+    }
+}
+
+/// Keeps the drawer in the hierarchy only while it shows, read from how far open it is drawn each
+/// frame, and with Reduce Motion fades it by the same. It comes and goes with no transition of its
+/// own: on removal an opacity transition dropped it in one frame.
+private struct DrawerPresence: ViewModifier, Animatable {
+    private let phase: DrawerPhase
+    private let reduceMotion: Bool
+    /// How far open the drawer is drawn, this frame.
+    private var progress: CGFloat
+
+    init(phase: DrawerPhase, reduceMotion: Bool) {
+        self.phase = phase
+        self.reduceMotion = reduceMotion
+        progress = phase.progress
+    }
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        if phase.showsDrawer(drawn: progress, reduceMotion: reduceMotion) {
+            content
+                .opacity(reduceMotion ? progress : 1)
+                .transition(.identity)
+        }
     }
 }
 
