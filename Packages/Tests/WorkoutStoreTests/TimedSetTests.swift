@@ -240,30 +240,30 @@ struct TimedSetTests {
 
     /// The plank started, its count's start at 10 on the clock: in its "Start in" at 4 s, up at
     /// 12 s.
-    @Test("An edit settles the phase only at rest: onto a count begun, off one, never its end")
-    func settleCount() throws {
+    @Test("An edit settles the phase onto a count begun, off one, never its end, nor mid-sequence")
+    func settleEdit() throws {
         let live = try Self.started(Self.workout())
         let count = try #require(live.setCount)
+        let set = try #require(live.currentSet)
         var running = WorkoutPhase.running
-        let ontoCount = running.settleCount(on: live, from: nil, at: Self.at(4))
+        let ontoCount = running.settleEdit(on: live, upOn: set, from: nil, at: Self.at(4))
         #expect(ontoCount, "A count begun by the edit enters its Start in")
         #expect(!running.takesLog)
         var dropped = live
         dropped.workoutSession.count = nil
         var countingIn = WorkoutPhase.countingIn
-        let offCount = countingIn.settleCount(on: dropped, from: count, at: Self.at(4))
+        let offCount = countingIn.settleEdit(on: dropped, upOn: set, from: count, at: Self.at(4))
         #expect(offCount, "The row changed to reps, its count gone")
         #expect(countingIn.takesLog)
         var justRunOut = WorkoutPhase.countingIn
-        let runOut = justRunOut.settleCount(on: live, from: count, at: Self.at(12))
+        let runOut = justRunOut.settleEdit(on: live, upOn: set, from: count, at: Self.at(12))
         #expect(!runOut, "A Start in just run out is its watch's to end")
         #expect(!justRunOut.takesLog)
         var same = WorkoutPhase.countingIn
-        let unchanged = same.settleCount(on: live, from: count, at: Self.at(4))
+        let unchanged = same.settleEdit(on: live, upOn: set, from: count, at: Self.at(4))
         #expect(!unchanged)
-        let set = try #require(live.currentSet)
         var held = WorkoutPhase.held(set)
-        let midSequence = held.settleCount(on: live, from: nil, at: Self.at(4))
+        let midSequence = held.settleEdit(on: live, upOn: set, from: nil, at: Self.at(4))
         #expect(!midSequence)
         #expect(held == .held(set))
     }

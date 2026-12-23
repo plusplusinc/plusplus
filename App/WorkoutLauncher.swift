@@ -5,6 +5,23 @@ import Session
 import SwiftUI
 import WorkoutStore
 
+/// iOS holding off the app's suspension while its writes land. A class, as the system's Sendable
+/// expiry closure reads the task's identifier, known only once it has begun.
+private final class BackgroundLanding {
+    private var task = UIBackgroundTaskIdentifier.invalid
+
+    func begin() {
+        task = UIApplication.shared.beginBackgroundTask(withName: "Save edits") { self.end() }
+    }
+
+    /// Ends the task once, whether the writes landed or the time ran out first.
+    func end() {
+        guard task != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(task)
+        task = .invalid
+    }
+}
+
 /// Opens where the app launches (`Store.Launch`) before showing it: the workout, so the title
 /// never shows New workout and then the saved name, or, after a finish, the Workouts list with
 /// its rows already read.
@@ -21,6 +38,9 @@ struct WorkoutLauncher: View {
     /// A finish's two impacts, held here so they outlive the workout screen, which a finish
     /// with VoiceOver takes away at once.
     @State private var finishBeats = FinishBeats()
+    /// Whether the app has been in the background since it was last active, so the Watch is
+    /// asked for what it holds as it comes back.
+    @State private var sceneReturn = SceneReturn()
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
 
@@ -69,17 +89,28 @@ struct WorkoutLauncher: View {
             // with the app open.
             // A ruler's value still held saves as the app starts to leave the front: it may not
             // come back. The notification arrives 10 to 20 ms before the scene phase changes
-            // (measured on iOS 27.2); both come about 0.3 s after Home is pressed.
+            // (measured on iOS 27.2); both come about 0.3 s after Home is pressed. iOS is asked
+            // to hold off suspending the app until every write sent has landed.
             .onReceive(
                 NotificationCenter.default
                     .publisher(for: UIApplication.willResignActiveNotification),
-            ) { _ in session.saveHeld() }
-            .onChange(of: scenePhase) { old, phase in
+            ) { _ in
+                session.saveHeld()
+                let landing = BackgroundLanding()
+                landing.begin()
+                Task {
+                    await session.landWritesForLeaving()
+                    landing.end()
+                }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                // Fed every phase, the background included, or it never knows the app left.
+                let comesBack = sceneReturn.comesBack(at: phase)
                 if phase != .active {
                     session.finishThroughDrawer()
                 } else {
                     session.catchUpHealth()
-                    if old == .background {
+                    if comesBack {
                         link?.comeForward()
                     }
                     // A rest or count may have moved on while the app was away.
@@ -106,10 +137,11 @@ struct WorkoutLauncher: View {
                         health: HealthSaving(client: healthClient),
                     )
                     session.now = now
-                    // With a plan, the log is read before the first frame, so the line under
-                    // the workout up shows with it rather than after.
+                    // With a plan, the finishes are read before the first frame, so the line
+                    // under the workout up shows with it rather than after; the whole log, its
+                    // sets with it, only after.
                     if !session.weekPlan.order.isEmpty, !session.weekPlan.trainingDays.isEmpty {
-                        await session.refreshLog()
+                        await session.refreshFinishes()
                     }
                     // A timed set that ran out while the app was away is logged, before the
                     // screen opens on the workout.
@@ -153,14 +185,15 @@ struct WorkoutLauncher: View {
         return { .now }
     }
 
-    /// Read after `launch()`, which may reset the store first.
-    private func weekPlan() async -> WeekPlan {
+    /// Read after `launch()`, which may reset the store first. Nil when the read fails, so the
+    /// session never saves an empty plan over the stored one.
+    private func weekPlan() async -> WeekPlan? {
         guard let store else { return WeekPlan() }
         do {
             return try await store.weekPlan()
         } catch {
             Logger.app.error("No week plan: it didn't load: \(error)")
-            return WeekPlan()
+            return nil
         }
     }
 

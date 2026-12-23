@@ -41,6 +41,26 @@ struct StoreExerciseTests {
         #expect(list.exercise(id: Self.rotation.id) == Exercise(created: Self.rotation))
     }
 
+    @Test(
+        "Two stored exercises the taken-name rule judges the same, or once did, both read and save",
+        arguments: [("❤️", "☀️"), ("❤", "❤️"), ("Curl ❤️", "Curl ☀️")],
+    )
+    func twinNamesSurvive(_ names: (String, String)) async throws {
+        let one = CreatedExercise(name: names.0, muscleGroups: [], createdAt: Self.at(3))
+        let other = CreatedExercise(name: names.1, muscleGroups: [], createdAt: Self.at(4))
+        try await relaunch().save(one)
+        try await relaunch().save(other)
+        let list = try await relaunch().exercises()
+        #expect(list == ExerciseList(created: [one, other]))
+        // Each may be saved again under its own name.
+        #expect(CreatedExercise.canAdd(named: one.name, to: list, besides: one.id))
+        #expect(CreatedExercise.canAdd(named: other.name, to: list, besides: other.id))
+    }
+
+    private static func at(_ seconds: TimeInterval) -> Date {
+        Date(timeIntervalSinceReferenceDate: seconds)
+    }
+
     @Test("Saving an exercise again updates it rather than adding a second")
     func saveAgain() async throws {
         try await relaunch().save(Self.ringRow)
