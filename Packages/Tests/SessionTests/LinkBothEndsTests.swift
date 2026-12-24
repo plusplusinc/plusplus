@@ -38,12 +38,13 @@ struct LinkBothEndsTests {
 
     /// The phone's link as a launch makes it, over the wire as it stands and this test's own
     /// defaults, which a relaunch reads again.
-    func launchLink() -> PhoneLink {
+    func launchLink(now: @escaping () -> Date = { .now }) -> PhoneLink {
         PhoneLink(
             session: session,
             mirror: wire.phoneMirror,
             queue: wire.phoneQueued,
             defaults: fixture.defaults,
+            now: now,
         )
     }
 

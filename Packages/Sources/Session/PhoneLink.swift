@@ -11,7 +11,7 @@ import WorkoutStore
 public final class PhoneLink {
     private weak var session: AppSession?
     let mirror: WorkoutMirror
-    private let now: () -> Date
+    let now: () -> Date
     /// The workout session the Watch was brought up for, by a launch before this one too, so it is
     /// brought up once: a second Start would replace the session the Watch is running.
     private var opened: UUID?
@@ -55,8 +55,7 @@ public final class PhoneLink {
     /// (`PhoneLink+Queue.swift`).
     let queue: WatchQueue
     var queuedEnds: [UUID: QueuedEnd] = [:]
-    /// What this launch's queued hello asks under (`openForOneNeverHad(_:answering:)`).
-    var asking: UUID?
+    var bringUp = WatchBringUp()
 
     /// The least time between two states, so a burst of taps sends the newest only.
     static let stateSpacing = 0.15
@@ -101,9 +100,9 @@ public final class PhoneLink {
 
     /// The app came back from the background: asks the Watch for what it holds, as what it
     /// sent meanwhile may never have been applied. The Watch sends it again on its own timer
-    /// too; this brings it at once. A launch asks once the system hands over a mirrored session
-    /// (`.connected`), as there is no link to ask on before.
+    /// too; this brings it at once. With no link, asks the queued way (`askAgain()`).
     public func comeForward() {
+        askAgain()
         guard isConnected, running != nil else { return }
         isAnswered = false
         sayHello()
@@ -127,7 +126,7 @@ public final class PhoneLink {
         guard let current else { return }
         if opened != current.id, current.sets.isEmpty {
             opened = current.id
-            openWatchApp()
+            openWatchApp(asksIfFailed: true)
         }
         sendsPlan = sendsPlan || planSent != session.current
         sendStateSoon()
@@ -139,7 +138,8 @@ public final class PhoneLink {
         switch event {
         case .connected:
             isConnected = true
-            asking = nil
+            bringUp.asked = nil
+            bringUp.connected = running?.id
             isAnswered = false
             sendsPlan = true
             sayHello()

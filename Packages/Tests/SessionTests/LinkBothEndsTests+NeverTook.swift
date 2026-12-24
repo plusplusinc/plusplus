@@ -23,16 +23,16 @@ extension LinkBothEndsTests {
         return link
     }
 
-    private var opens: Int {
+    var opens: Int {
         wire.watchAppOpens.withLock { $0 }
     }
 
-    private var begins: Int {
+    var begins: Int {
         wire.sessionBegins.withLock { $0 }
     }
 
     /// The system brings the Watch app up for the phone's Start, and the link with it.
-    private func watchStarts() async throws {
+    func watchStarts() async throws {
         let before = begins
         Task { await watch.start() }
         try #require(await eventually { begins == before + 1 && watch.hasSession })
@@ -51,7 +51,7 @@ extension LinkBothEndsTests {
 
     /// The phone takes what the Watch queued: once it applies a set, queued last, it has handled
     /// the rest.
-    private func phoneTakesQueued() async throws {
+    func phoneTakesQueued() async throws {
         session.skipRest(at: .now)
         let running = try #require(session.workoutSession)
         let live = LiveWorkout(workout: session.current, workoutSession: running)

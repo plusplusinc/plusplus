@@ -38,6 +38,8 @@ final nonisolated class LinkWire: Sendable {
     /// How often the Watch mirrored its running workout session again.
     let mirrorsAgain = Mutex(0)
     let watchAppOpens = Mutex(0)
+    /// The phone's calls to open the Watch app count, and fail, as one out of reach.
+    let opensFail = Mutex(false)
     /// What the phone sent that arrived.
     let fromPhone = Mutex<[LinkMessage]>([])
     /// What the phone sent that failed, so a test can wait for a loss to have happened.
@@ -139,7 +141,12 @@ final nonisolated class LinkWire: Sendable {
     var phoneMirror: WorkoutMirror {
         WorkoutMirror(
             events: phone.withLock { $0.events },
-            openWatchApp: { self.watchAppOpens.withLock { $0 += 1 } },
+            openWatchApp: {
+                self.watchAppOpens.withLock { $0 += 1 }
+                if self.opensFail.withLock({ $0 }) {
+                    throw MirrorError.unavailable
+                }
+            },
             send: { data in
                 let message = LinkMessage.decoded(from: data)
                 guard !self.isCut.withLock({ $0 }), !self.losesPhoneSends.withLock({ $0 })
