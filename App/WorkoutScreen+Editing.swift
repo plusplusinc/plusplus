@@ -63,6 +63,7 @@ extension WorkoutScreen {
     /// Removes a row. The last one takes Start down and the + with it after `footDelay`: at once
     /// from a swipe, and from the exercise sheet's Remove once the sheet has gone.
     func delete(_ id: WorkoutExercise.ID, footDelay: Duration = .zero) {
+        closeHeartRate()
         withAnimation(.railChange) {
             workout.remove(id)
         }

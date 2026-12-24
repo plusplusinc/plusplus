@@ -9,11 +9,17 @@ extension WorkoutScreen {
     func supersetActions(_ id: WorkoutExercise.ID) -> some View {
         ForEach([WorkoutNeighbor.above, .below], id: \.self) { side in
             if workout.canJoin(id, side), let other = workout.neighbor(of: id, side) {
-                Button("Superset with \(other.exercise.name)") { join(id, side) }
+                Button("Superset with \(other.exercise.name)") {
+                    closeHeartRate()
+                    join(id, side)
+                }
             }
         }
         if workout.isInSuperset(id) {
-            Button("Move out of superset") { leaveSuperset(id) }
+            Button("Move out of superset") {
+                closeHeartRate()
+                leaveSuperset(id)
+            }
         }
     }
 
