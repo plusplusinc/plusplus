@@ -57,14 +57,17 @@ extension WatchWorkout {
         letGo()
         clock?.cancel()
         guard !startGoesOn else { return }
-        Task {
-            if end.finished {
-                await sendHeartRates(of: session)
-            }
-            // A Start while that was sent has a workout session of its own.
-            guard awaitedStart == nil, !isInProgress else { return }
-            await endSession()
+        Task { await wrapUp(end, of: session) }
+    }
+
+    /// Sends a finished workout's heart rate, then ends its workout session.
+    private func wrapUp(_ end: LinkEnd, of session: UUID) async {
+        if end.finished {
+            await sendHeartRates(of: session)
         }
+        // A Start while that was sent has a workout session of its own.
+        guard awaitedStart == nil, !isInProgress else { return }
+        await endSession()
     }
 
     /// Sends the phone what the wrist read of workout session `id`, once, both ways: over the
