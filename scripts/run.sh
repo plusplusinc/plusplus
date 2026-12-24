@@ -48,12 +48,11 @@ usage() {
 
 # Fails, saying why, when a screenshot can't be read or shows no app: one flat color, or that and a
 # spinner. Between the status bar and the home indicator, whatever differs from the commonest color
-# then fits a box under a third of the screen each way. The box and not the color, since Void's true black is a real screen, whose bar
-# and text reach across it.
+# then fits a box under a third of the screen each way. The box and not the color, since Void's
+# true black is a real screen, whose bar and text reach across it.
 shows_app() {
     local bitmap="${1%.png}.bmp" status=0
-    sips -s format bmp "$1" --out "$bitmap" > /dev/null
-    python3 -I -c '
+    sips -s format bmp "$1" --out "$bitmap" > /dev/null && python3 -I -c '
 import collections, struct, sys
 data = open(sys.argv[1], "rb").read()
 start, = struct.unpack_from("<I", data, 10)
@@ -137,9 +136,10 @@ PID=${LAUNCHED##* }
 # Give the first frame a moment to settle before capturing.
 sleep 2
 SHOT=$("$ROOT/scripts/sim.sh" screenshot "$NAME")
-# After the capture, so an app that quit before it is caught too: when SpringBoard crashes, the app
-# goes with it a second or two later, and the home screen comes back.
-# A simulator's processes are the Mac's own, so `ps` sees them.
+# After the capture, so an app that quit before it is caught too. When SpringBoard crashes, the
+# screen is blank until the app's process goes, a second or more later, and then shows the home
+# screen: shows_app catches the first, and this the second. A simulator's processes are the Mac's
+# own, so `ps` sees them.
 RUNNING=$(ps -ww -o args= -p "$PID" || echo gone)
 if [[ "$RUNNING" != *"/$SCHEME${ARGS[*]+ ${ARGS[*]}}" ]]; then
     echo "the app isn't running with the arguments it was launched with, so $SHOT isn't what was" \
