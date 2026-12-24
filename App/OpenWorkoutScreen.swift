@@ -22,3 +22,33 @@ struct OpenWorkoutScreen: View {
         .id(session.opened.id)
     }
 }
+
+extension View {
+    /// Pushes `workout` onto this screen while the session shows it as `pushed`, which the back
+    /// button and the back swipe pop. Goes inside the screen's stack; the pushed workout's End
+    /// asks from outside it (`endWorkoutDialog(choosing:session:)`).
+    ///
+    /// `held` takes the list as the push covers it and lets it go as it shows again, a back
+    /// swipe's start included: an edit to the workout, unseen here, then draws none of its rows
+    /// again (`AppSession.listed(heldWhilePushed:)`).
+    func pushes(
+        _ workout: OpenWorkoutScreen,
+        as pushed: AppSession.Screen,
+        holding held: Binding<[Workout]?>,
+    ) -> some View {
+        let session = workout.session
+        return onAppear { held.wrappedValue = nil }
+            .onDisappear {
+                if session.screen.isPushed {
+                    held.wrappedValue = session.listed
+                }
+            }
+            .navigationDestination(isPresented: Binding {
+                session.screen == pushed
+            } set: { isPushed in
+                if !isPushed {
+                    session.popWorkout()
+                }
+            }) { workout }
+    }
+}

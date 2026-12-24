@@ -132,20 +132,16 @@ struct LogScreen: View {
                     )
                 }
             }
-            .navigationDestination(isPresented: isWorkoutPushed) {
+            .pushes(
                 OpenWorkoutScreen(
                     session: session,
                     namer: namer,
                     finishBeats: $finishBeats,
                     pushedEnd: $pushedEnd,
-                )
-            }
-            .onAppear { held = nil }
-            .onDisappear {
-                if session.screen.isPushed {
-                    held = session.listed
-                }
-            }
+                ),
+                as: .logWorkout,
+                holding: $held,
+            )
             .navigationTitle("Log")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -291,17 +287,6 @@ struct LogScreen: View {
                 session.openWorkoutSession(id)
             } else {
                 session.popWorkoutSession()
-            }
-        }
-    }
-
-    /// The stack's other push: a workout opened or made from Balance.
-    private var isWorkoutPushed: Binding<Bool> {
-        Binding {
-            session.screen == .logWorkout
-        } set: { isPushed in
-            if !isPushed {
-                session.popWorkout()
             }
         }
     }

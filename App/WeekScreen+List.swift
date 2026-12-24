@@ -66,18 +66,6 @@ extension WeekScreen {
         ] + (session.weekPlan.ordering == .shuffle ? ["I don't know. Let's find out."] : [])
     }
 
-    /// The stack's push: the session's workout pushed onto Week, which the back button and the
-    /// back swipe pop.
-    var isWorkoutPushed: Binding<Bool> {
-        Binding {
-            session.screen == .weekWorkout
-        } set: { isPushed in
-            if !isPushed {
-                session.popWorkout()
-            }
-        }
-    }
-
     func reorder(_ ids: [Workout.ID]) {
         session.reorderWeek(ids)
     }

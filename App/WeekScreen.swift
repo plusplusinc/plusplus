@@ -87,8 +87,7 @@ struct WeekScreen: View {
     /// End asked on the pushed workout in progress: its dialog shows from here, outside the
     /// stack, as on Workouts.
     @State private var pushedEnd: EndChoices?
-    /// The list as a pushed workout left it, while it covers Routine, as on Workouts
-    /// (`WorkoutsScreen.held`).
+    /// The list as a pushed workout left it, while it covers Routine (`pushes(_:as:holding:)`).
     @State private var held: [Workout]?
     /// Shuffle's turn on or off (`choose(_:)`).
     @State var shuffleTurn = OrderTurn<WeekPlan.Ordering>()
@@ -240,20 +239,16 @@ struct WeekScreen: View {
             .onScreenArrival {
                 enterArriving(added: .now, waitingFor: .zero)
             }
-            .onAppear { held = nil }
-            .onDisappear {
-                if session.screen.isPushed {
-                    held = session.listed
-                }
-            }
-            .navigationDestination(isPresented: isWorkoutPushed) {
+            .pushes(
                 OpenWorkoutScreen(
                     session: session,
                     namer: namer,
                     finishBeats: $finishBeats,
                     pushedEnd: $pushedEnd,
-                )
-            }
+                ),
+                as: .weekWorkout,
+                holding: $held,
+            )
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // As Workouts': always there, faded, and a tap scrolls to the top.

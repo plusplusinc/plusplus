@@ -42,9 +42,7 @@ struct WorkoutsScreen: View {
     /// The order the rows are drawn in, taken only while the list is out of sight or as it
     /// shows, so a workout renamed from it moves to its new place unseen, not as it slides away.
     @State private var order: [Workout.ID] = []
-    /// The list as a pushed workout left it, taken as the push covers the list and let go as the
-    /// list shows again, a back swipe's start included: an edit to the workout, unseen here, no
-    /// longer draws every row again (`AppSession.listed(heldWhilePushed:)`).
+    /// The list as a pushed workout left it, while it covers the list (`pushes(_:as:holding:)`).
     @State private var held: [Workout]?
     @State private var scrollPosition = ScrollPosition()
     /// Whether the title has scrolled out of sight under the bar, for its small copy to show.
@@ -158,31 +156,26 @@ struct WorkoutsScreen: View {
             // One row open at a time, closed by a scroll or a tap anywhere else.
             .swipeActionsContainer()
             .background { Color.pp(.background).ignoresSafeArea() }
-            .onAppear {
-                held = nil
-                takeOrder()
-            }
+            .onAppear { takeOrder() }
             .onDisappear {
-                let listed = session.listed
-                order = listed.map(\.id)
-                if session.screen.isPushed {
-                    held = listed
-                    // A new workout's name need not match the words, which would hide it on the
-                    // way back.
-                    if session.current.holdsNothing {
-                        search.wrappedValue = ""
-                        searchPhase = .closed
-                    }
+                takeOrder()
+                // A new workout's name need not match the words, which would hide it on the
+                // way back.
+                if session.screen.isPushed, session.current.holdsNothing {
+                    search.wrappedValue = ""
+                    searchPhase = .closed
                 }
             }
-            .navigationDestination(isPresented: isWorkoutPushed) {
+            .pushes(
                 OpenWorkoutScreen(
                     session: session,
                     namer: namer,
                     finishBeats: $finishBeats,
                     pushedEnd: $pushedEnd,
-                )
-            }
+                ),
+                as: .pushedWorkout,
+                holding: $held,
+            )
             // The screen's name for the system; the search draws it in the bar.
             .navigationTitle("Workouts")
             .navigationBarTitleDisplayMode(.inline)
@@ -276,18 +269,6 @@ struct WorkoutsScreen: View {
             // Gone from the session's list by now; back in it if a switch was under way.
             withAnimation(.snappy) {
                 _ = leaving.remove(id)
-            }
-        }
-    }
-
-    /// The stack's push: the session's pushed workout, which the back button and the back swipe
-    /// pop.
-    private var isWorkoutPushed: Binding<Bool> {
-        Binding {
-            session.screen == .pushedWorkout
-        } set: { isPushed in
-            if !isPushed {
-                session.popWorkout()
             }
         }
     }
