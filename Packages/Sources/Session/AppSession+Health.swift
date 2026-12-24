@@ -75,7 +75,11 @@ extension AppSession {
         await health.refreshed()
         guard let store else { return }
         // Settled with saving off too: the store alone says which deletes landed.
-        let landed = await settledRemovals(removals, in: store)
+        // One whose delete the store refused stays owed as it is: it is settled once it lands.
+        let landed = await settledRemovals(
+            removals.filter { !writes.isWaiting(.workoutSession($0)) },
+            in: store,
+        )
         guard health.access == .on else { return }
         if let landed {
             await makeRemovals(landed)
@@ -120,7 +124,11 @@ extension AppSession {
     private func saveOwed(from store: Store) async {
         let owed: [WorkoutSession]
         do {
-            owed = try await store.owedToHealth()
+            // One with a write or its Health id still waiting is not as the store has it: it is
+            // caught up once that lands.
+            owed = try await store.owedToHealth().filter {
+                !writes.isWaiting(.workoutSession($0.id)) && !writes.holdsHealthID(of: $0)
+            }
         } catch {
             Logger.session.error("What Apple Health is owed didn't load: \(error)")
             return
@@ -155,11 +163,7 @@ extension AppSession {
                 continue
             }
             guard let healthID else { continue }
-            do {
-                try await store.markInHealth(finished, as: healthID)
-            } catch {
-                Logger.session.error("A workout's Apple Health id didn't save: \(error)")
-            }
+            await writes.land(.inHealth(finished, as: healthID))
         }
     }
 

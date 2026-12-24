@@ -92,6 +92,8 @@ struct WorkoutLauncher: View {
                     // A rest or count may have moved on while the app was away.
                     activity?.refresh()
                     Task {
+                        // What stopped a write, such as full storage, may be over.
+                        await session.retryWrites()
                         // The region may have changed meanwhile, and the unit with it.
                         await session.useWeightUnit(weightUnit)
                         await session.newDay(weightUnit: weightUnit)

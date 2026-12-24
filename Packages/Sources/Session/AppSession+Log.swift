@@ -33,8 +33,9 @@ extension AppSession {
 
     /// Deletes a finished workout session and its sets, from Log's History, then reads the log
     /// again, so its count, calendar, Diff, and Balance follow. Queued behind the workout
-    /// session's writes, so an End still landing can't bring it back. The store refuses the one
-    /// in progress. A delete that fails is logged, and the read leaves the workout listed.
+    /// session's writes, so an End still landing can't bring it back. Nothing for the one in
+    /// progress. A delete the store refuses leaves Log all the same, and is made again
+    /// (`StoreWrites`).
     ///
     /// Deleted from Log means removed from Apple Health, and this is where that rule lives:
     /// `Store.deleteWorkoutSession(_:)` knows nothing of Health. The removal is owed from before
@@ -43,6 +44,7 @@ extension AppSession {
     /// drops it if the delete never landed. Nothing waits on Health, and nothing it answers
     /// shows.
     public func deleteWorkoutSession(_ id: WorkoutSession.ID) async {
+        guard id != workoutSession?.id else { return }
         health.oweRemoval(of: id)
         finishes += 1
         workoutSessionWrites.yield(.delete(id))
@@ -74,7 +76,8 @@ extension AppSession {
     }
 
     /// Reads the finished workout sessions again, for Log, once the workout session's writes have
-    /// landed, so a Log shown just after a finish lists it. A read that fails leaves the last one.
+    /// landed, so a Log shown just after a finish lists it, one the store refused too. A read that
+    /// fails leaves the last one.
     ///
     /// One read runs at a time: a call while one runs waits for it, as it reads again for any
     /// finish or delete since it began. A read that fails ends, so the next call tries afresh.
@@ -107,13 +110,15 @@ extension AppSession {
             finishesRead = finishes
             await workoutSessionWritesLanded()
             do {
-                let read = try await WorkoutLog(workoutSessions: load())
+                let read = try await WorkoutLog(workoutSessions: writes.over(load()))
                 if finishesRead == finishes {
                     log = read
                     finishesBeforeLog = nil
                 }
             } catch {
                 Logger.session.error("The log didn't load: \(error)")
+                // A workout deleted goes all the same.
+                log = log.map { WorkoutLog(workoutSessions: writes.over($0.workoutSessions)) }
                 // One a call waits on for its own change is still owed: read again for it.
                 guard finishesRead == finishes else { continue }
                 return

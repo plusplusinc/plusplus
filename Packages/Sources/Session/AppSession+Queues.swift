@@ -1,31 +1,21 @@
-import OSLog
+import Foundation
 import WorkoutStore
 
-/// The queues the session writes to the store through, each landing its writes in order: the
-/// open workout's saves, newest only, and a workout session's writes, every one. Apple Health's
-/// queue, which follows the second's shape, is in `AppSession+Health.swift`.
+/// The queues the session's writes wait in, each in order: the open workout's saves, newest only,
+/// and a workout session's writes, every one. Both land through `StoreWrites`, which makes one
+/// the store refused again. Apple Health's queue, which follows the second's shape, is in
+/// `AppSession+Health.swift`.
 extension AppSession {
     /// A workout to save, the numbers edits have set for each exercise since launch
-    /// (`numbersSet`), whether to keep it once it is empty, as while it is in progress, and
-    /// whether the person edited it, rather than chose on the screen after a workout.
+    /// (`numbersSet`), whether to keep it once it is empty, as while it is in progress, whether
+    /// the person edited it, rather than chose on the screen after a workout, and when, which
+    /// one made again later keeps: a relaunch opens the workout last edited or opened.
     struct WorkoutSave {
         let workout: Workout
-        let lastNumbers: [Exercise.ID: LastNumbers]
+        var lastNumbers: [Exercise.ID: LastNumbers]
         let keepsEmpty: Bool
         var isEdit = true
-
-        func land(in store: Store?) async {
-            do {
-                try await store?.save(
-                    workout,
-                    lastNumbers: lastNumbers,
-                    keepsEmpty: keepsEmpty,
-                    isEdit: isEdit,
-                )
-            } catch {
-                Logger.session.error("The workout didn't save: \(error)")
-            }
-        }
+        var at = Date.now
     }
 
     /// The save of the open workout as it is now.
@@ -40,6 +30,13 @@ extension AppSession {
     enum WorkoutSessionWrite {
         case save(WorkoutSession)
         case discard(WorkoutSession.ID)
+
+        var storeWrite: StoreWrite {
+            switch self {
+            case let .save(workoutSession): .workoutSession(workoutSession)
+            case let .discard(id): .discardWorkoutSession(id)
+            }
+        }
     }
 
     enum WorkoutSessionQueueEntry {
@@ -49,13 +46,13 @@ extension AppSession {
         /// A finished workout session with the Watch's late actions joined (`join(_:to:)`),
         /// owing Apple Health again where its times changed; `done` hears whether it landed.
         case late(WorkoutSession, owesHealth: Bool, done: CheckedContinuation<Bool, Never>)
-        /// Every write before it has landed, or failed: true when the last write landed, which
-        /// holds the whole workout session, so everything sent of it is stored.
+        /// Every write before it has landed, or been refused: true when the last workout session
+        /// written isn't waiting to be written again, so everything sent of it is stored.
         case landed(CheckedContinuation<Bool, Never>)
     }
 
     static func startSaving(
-        to store: Store?,
+        through writes: StoreWrites,
     ) -> (AsyncStream<WorkoutSave>.Continuation, Task<Void, Never>) {
         let (stream, continuation) = AsyncStream.makeStream(
             of: WorkoutSave.self,
@@ -63,65 +60,44 @@ extension AppSession {
         )
         let task = Task {
             for await version in stream {
-                await version.land(in: store)
+                await writes.land(.workout(version))
             }
         }
         return (continuation, task)
     }
 
     static func startWritingWorkoutSessions(
-        to store: Store?,
+        through writes: StoreWrites,
     ) -> AsyncStream<WorkoutSessionQueueEntry>.Continuation {
         let (stream, continuation) = AsyncStream.makeStream(
             of: WorkoutSessionQueueEntry.self,
             bufferingPolicy: .unbounded,
         )
         Task {
-            var lastLanded = true
-            // Deleted from Log this run: Log lists one until the read after its delete, and a
-            // late join of it then, written, would make it again.
-            var deleted: Set<WorkoutSession.ID> = []
+            var last: WorkoutSession.ID?
             for await entry in stream {
                 switch entry {
                 case let .write(write):
-                    lastLanded = await Self.land {
-                        switch write {
-                        case let .save(workoutSession): try await store?.save(workoutSession)
-                        case let .discard(id): try await store?.discardWorkoutSession(id)
-                        }
+                    if case let .save(workoutSession) = write {
+                        last = workoutSession.id
+                    } else if case let .discard(id) = write {
+                        last = id
                     }
-                case let .delete(id):
-                    if await Self.land({ try await store?.deleteWorkoutSession(id) }) {
-                        deleted.insert(id)
-                    }
+                    await writes.land(write.storeWrite)
+                case let .delete(id): await writes.land(.deleteWorkoutSession(id))
                 case let .late(joined, owesHealth, done):
-                    // Apart from `lastLanded`, which speaks for the workout in progress. One
-                    // deleted keeps nothing, as it would have had the actions come in time.
-                    guard !deleted.contains(joined.id) else {
-                        done.resume(returning: true)
-                        continue
-                    }
-                    let landed = await Self.land {
-                        try await store?.save(joined, owesHealth: owesHealth)
-                    }
-                    done.resume(returning: landed)
-                case let .landed(done): done.resume(returning: lastLanded)
+                    // Refused, it isn't made again here: the Watch sends its actions again.
+                    await done.resume(returning: writes.land(
+                        .workoutSession(joined, owesHealth: owesHealth),
+                        waits: false,
+                    ))
+                case let .landed(done):
+                    let isStored = last.map { !writes.isWaiting(.workoutSession($0)) }
+                    done.resume(returning: isStored ?? true)
                 }
             }
         }
         return continuation
-    }
-
-    /// Runs one workout session write: whether it landed.
-    @discardableResult
-    private static func land(_ write: () async throws -> Void) async -> Bool {
-        do {
-            try await write()
-            return true
-        } catch {
-            Logger.session.error("A workout session's write didn't land: \(error)")
-            return false
-        }
     }
 
     /// Whether the edit under way is still moving, as a ruler is while a finger drags it and
@@ -193,9 +169,9 @@ extension AppSession {
         await saving.value
         while current != landed {
             landed = current
-            await currentSave.land(in: store)
+            await writes.land(.workout(currentSave))
         }
-        (saves, saving) = Self.startSaving(to: store)
+        (saves, saving) = Self.startSaving(through: writes)
     }
 
     /// Returns once every change sent so far has landed in the store: the workout's edits, as a
@@ -211,7 +187,8 @@ extension AppSession {
     /// moving edit's held step, then returns once every write sent has landed. The store's queue
     /// can hold a write behind a long read, as of the log. After any switch or exercise change
     /// under way, and as one, so none lands its edits at the same time: the workout's edits, the
-    /// week plan's, the workout session's writes, then any other store call already made.
+    /// week plan's, the workout session's writes, every write the store refused once more, then
+    /// any other store call already made.
     public func landWritesForLeaving() async {
         await afterSwitching()
         isSwitching = true
@@ -219,11 +196,18 @@ extension AppSession {
         await finishSaving()
         await weekPlanLanded()
         await workoutSessionWritesLanded()
+        await writes.retryNow()
         await store?.callsLanded()
     }
 
-    /// Returns once every workout session write sent so far has landed, or failed: true when
-    /// the last one landed, so the store holds the workout session as it was sent.
+    /// As the app comes back to the front: makes every write the store refused again, since what
+    /// stopped them, such as full storage, may be over.
+    public func retryWrites() async {
+        await writes.retryNow()
+    }
+
+    /// Returns once every workout session write sent so far has landed, or been refused: true
+    /// when the store holds the last one written as it was sent.
     @discardableResult
     func workoutSessionWritesLanded() async -> Bool {
         await withCheckedContinuation { done in workoutSessionWrites.yield(.landed(done)) }

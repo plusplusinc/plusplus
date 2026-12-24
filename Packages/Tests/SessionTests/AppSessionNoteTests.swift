@@ -139,9 +139,11 @@ struct AppSessionNoteTests {
         edited.exercises[0].plan.sets = 9
         await session.changeExercises(
             weightUnit: .pounds,
-            storing: { store in
-                try await store.saveNote("Seat on 4", ofBuiltIn: "dumbbell-bench-press")
-                session.save(edited)
+            storing: {
+                { store in
+                    try await store.saveNote("Seat on 4", ofBuiltIn: "dumbbell-bench-press")
+                    session.save(edited)
+                }
             },
             listing: { $0.noting("dumbbell-bench-press", "Seat on 4") },
         )
