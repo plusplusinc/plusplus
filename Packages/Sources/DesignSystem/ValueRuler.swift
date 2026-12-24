@@ -23,6 +23,7 @@ public struct ValueRuler: View {
     private let label: (Double) -> String
     private let onChange: (Double) -> Void
     private var isShown = true
+    private var steps = RulerSteps()
     private var onMotionChange: (RulerMotion) -> Void = { _ in }
 
     /// `spacing`, scaled with the labels' text style.
@@ -95,6 +96,13 @@ public struct ValueRuler: View {
         return ruler
     }
 
+    /// The steps of the keys beside it, one of which ends a flick.
+    func steps(_ steps: RulerSteps) -> Self {
+        var ruler = self
+        ruler.steps = steps
+        return ruler
+    }
+
     /// Called as a finger takes the ruler (`dragging`), as it lifts and a flick coasts on
     /// (`coasting`), and once the ruler has come to rest on a tick or has gone while still
     /// moving, as when its row shuts mid-flick (`resting`). The values written through
@@ -126,6 +134,8 @@ public struct ValueRuler: View {
         /// The value this ruler last wrote through `onChange`, so one written from outside while
         /// it moves can be told apart.
         @State private var written: Double?
+        /// The keys' steps when a finger last took the ruler.
+        @State private var stepsAtDrag = 0
         /// While a finger drags the ruler or its flick runs on, when the ruler writes the value
         /// rather than follows it.
         private var isScrolling: Bool {
@@ -175,6 +185,9 @@ public struct ValueRuler: View {
                 // Told here, at the phase's change, not from an `onChange` of `motion`, which
                 // SwiftUI can skip for a second change in one frame.
                 guard new != motion else { return }
+                if new == .dragging {
+                    stepsAtDrag = ruler.steps.count
+                }
                 motion = new
                 ruler.onMotionChange(new)
             }
@@ -187,6 +200,9 @@ public struct ValueRuler: View {
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, x in
                 offset.x = x
                 guard isScrolling else { return }
+                // A − / + tapped mid-flick: a fast one's next tick came before the stepped value
+                // was drawn, and was written over it.
+                guard motion == .dragging || ruler.steps.count == stepsAtDrag else { return }
                 let new = scale.value(at: x)
                 if new != ruler.value {
                     written = new
@@ -198,14 +214,13 @@ public struct ValueRuler: View {
             }
             .onChange(of: ruler.value) { _, value in
                 guard motion.follows(value, written: written) else { return }
+                follow(value)
+            }
+            // The stepped value can be the one last drawn, a tick behind the flick, which the
+            // change above never tells of.
+            .onChange(of: ruler.steps.count) {
                 if motion == .coasting {
-                    // Ended here: the slide below stops the flick, and the ticks it passes on
-                    // the way are not the person's.
-                    motion = .resting
-                    ruler.onMotionChange(.resting)
-                }
-                withAnimation(ValueRuler.slide(reduceMotion: reduceMotion)) {
-                    position.scrollTo(x: scale.offset(of: value))
+                    follow(ruler.value)
                 }
             }
             .overlay(alignment: .top) {
@@ -232,6 +247,19 @@ public struct ValueRuler: View {
                     )
                     .frame(width: ValueRuler.edgeFade)
                 }
+            }
+        }
+
+        /// Slides to a value written from outside, ending a flick there.
+        private func follow(_ value: Double) {
+            if motion == .coasting {
+                // Ended first: the slide below stops the flick, and the ticks it passes on the
+                // way are not the person's.
+                motion = .resting
+                ruler.onMotionChange(.resting)
+            }
+            withAnimation(ValueRuler.slide(reduceMotion: reduceMotion)) {
+                position.scrollTo(x: scale.offset(of: value))
             }
         }
 
@@ -284,6 +312,12 @@ public struct ValueRuler: View {
     }
 }
 
+/// How many times the − / + beside a ruler have stepped its value, so it knows of a step before
+/// the stepped value is drawn. A class, read as it is now from a scroll's callback.
+@Observable final class RulerSteps {
+    var count = 0
+}
+
 /// Where a `ValueRuler`'s move stands, from its scroll phase.
 public enum RulerMotion: Sendable {
     /// A finger has it.
@@ -309,54 +343,6 @@ public enum RulerMotion: Sendable {
 extension Double {
     fileprivate func isMultiple(of step: Double) -> Bool {
         (self / step).rounded() * step == self
-    }
-}
-
-/// Where a ruler's values sit along its content, `spacing` apart a tick: the scroll offset that
-/// puts a value under the center line, and the tick a scroll offset rests on. The content leads
-/// with half the ruler's width less half a tick, so offset 0 centers the first tick.
-struct RulerScale: Equatable {
-    let range: ClosedRange<Double>
-    let tick: Double
-    let spacing: CGFloat
-
-    var count: Int {
-        Int(((range.upperBound - range.lowerBound) / tick).rounded()) + 1
-    }
-
-    /// The offset that puts `value`, held to the range, under the line. A value off the ticks
-    /// (a stored 27.3 lb) sits between its two, where it falls.
-    func offset(of value: Double) -> CGFloat {
-        let ticks = (value.clamped(to: range) - range.lowerBound) / tick
-        return CGFloat(ticks) * spacing
-    }
-
-    /// The value of the tick nearest the line at offset `x`, held to the range.
-    func value(at x: CGFloat) -> Double {
-        // Held to 0 even when a bad tick leaves no ticks, where a range ending below 0 would trap.
-        let index = Int((x / spacing).rounded()).clamped(to: 0 ... max(count - 1, 0))
-        return range.lowerBound + Double(index) * tick
-    }
-
-    /// The scroll anchor that puts `value` under the line, whatever the ruler's width or
-    /// spacing: content and ruler lead and trail by the same room, so the content's point at a
-    /// fraction of its width lines up with the ruler's at that fraction when the offset is that
-    /// fraction of the ticks' span.
-    func anchor(of value: Double) -> UnitPoint {
-        let span = CGFloat(count - 1) * spacing
-        return UnitPoint(x: span > 0 ? offset(of: value) / span : 0, y: 0.5)
-    }
-
-    /// The offset of the tick where a ruler let go at `x`, moving at `velocity` points a second,
-    /// comes to rest, held to the range.
-    func landing(from x: CGFloat, velocity: CGFloat) -> CGFloat {
-        snapped(x + RulerCoast.distance(from: velocity))
-            .clamped(to: 0 ... offset(of: range.upperBound))
-    }
-
-    /// The offset of the tick nearest `x`, so a scroll comes to rest with a tick under the line.
-    func snapped(_ x: CGFloat) -> CGFloat {
-        (x / spacing).rounded() * spacing
     }
 }
 
