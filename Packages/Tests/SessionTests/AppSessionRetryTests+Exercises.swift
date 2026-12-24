@@ -66,4 +66,20 @@ extension AppSessionRetryTests {
         #expect(try await fixture.stored(workout.id) == session.current)
         #expect(try await fixture.relaunch().lastNumbers()[created.id] == nil)
     }
+
+    @Test("An exercise change the store keeps refusing holds back no other exercise's")
+    func refusedAlone() async throws {
+        let session = try await fixture.launched()
+        let bench = try #require(fixture.upper.exercises.first?.exercise)
+        await fixture.refuse("StoredExercise")
+        _ = await session.create(
+            CreatedExercise(name: "Ring row with rotation", muscleGroups: [.back]),
+        )
+        await session.setNote("Seat on 4", of: bench.id, weightUnit: .pounds)
+        session.save(session.current.named("Upper two"))
+        await session.writesTried()
+        let stored = try #require(try await fixture.stored(fixture.upper.id))
+        #expect(stored.name == "Upper two")
+        #expect(stored.exercises.first?.exercise.note == "Seat on 4")
+    }
 }

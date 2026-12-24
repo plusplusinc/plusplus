@@ -6,74 +6,40 @@ import WorkoutStore
 /// was finished with its time running on, or bringing back one deleted. Only that each happened,
 /// and when: what else the store lacked, as sets logged, goes with the app.
 struct UnsavedEnds {
+    struct End: Codable {
+        let key: StoreWrite.Key
+        /// When a workout session was finished; nil for a discard or a delete.
+        let finishedAt: Date?
+    }
+
     let defaults: UserDefaults
+    private static let key = "unsavedEnds"
 
-    private static let finishesKey = "unsaved.finishes"
-    private static let workoutsKey = "unsaved.deletedWorkouts"
-    private static let workoutSessionsKey = "unsaved.deletedWorkoutSessions"
-
-    /// When the workout session was finished, if the store may still have it in progress.
-    func finish(of id: WorkoutSession.ID) -> Date? {
-        finishes[id.uuidString]
-    }
-
-    /// Drops every finish but `id`'s: a launch found the others stored as finished, or never.
-    func keepFinish(ofOnly id: WorkoutSession.ID?) {
-        guard !finishes.isEmpty else { return }
-        finishes = finishes.filter { $0.key == id?.uuidString }
-    }
-
-    /// The workouts deleted, and the workout sessions discarded or deleted, which the store may
-    /// still have.
-    var deletes: [StoreWrite] {
-        ids(Self.workoutsKey).map(StoreWrite.deleteWorkout)
-            + ids(Self.workoutSessionsKey).map(StoreWrite.discardWorkoutSession)
+    /// Every one the store may still lack, the first refused first.
+    var all: [End] {
+        defaults.data(forKey: Self.key)
+            .flatMap { try? JSONDecoder().decode([End].self, from: $0) } ?? []
     }
 
     func refused(_ write: StoreWrite) {
-        switch write {
-        case let .workoutSession(workoutSession, _):
-            guard let endedAt = workoutSession.endedAt else { return }
-            finishes[workoutSession.id.uuidString] = endedAt
-        case let .deleteWorkout(id):
-            keep(ids(Self.workoutsKey).filter { $0 != id } + [id], Self.workoutsKey)
-        case let .discardWorkoutSession(id), let .deleteWorkoutSession(id):
-            finishes[id.uuidString] = nil
-            keep(ids(Self.workoutSessionsKey).filter { $0 != id } + [id], Self.workoutSessionsKey)
-        default: break
+        if write.isDelete {
+            replace(write.key, with: End(key: write.key, finishedAt: nil))
+        } else if case let .workoutSession(workoutSession, _) = write,
+                  let endedAt = workoutSession.endedAt
+        {
+            replace(write.key, with: End(key: write.key, finishedAt: endedAt))
         }
     }
 
-    func landed(_ write: StoreWrite) {
-        switch write {
-        case let .workoutSession(workoutSession, _):
-            guard !workoutSession.isInProgress, finish(of: workoutSession.id) != nil
-            else { return }
-            finishes[workoutSession.id.uuidString] = nil
-        case let .deleteWorkout(id): drop(id, Self.workoutsKey)
-        case let .discardWorkoutSession(id), let .deleteWorkoutSession(id):
-            finishes[id.uuidString] = nil
-            drop(id, Self.workoutSessionsKey)
-        default: break
-        }
+    /// Drops what is kept of `key`: the store has it.
+    func landed(_ key: StoreWrite.Key) {
+        replace(key, with: nil)
     }
 
-    private var finishes: [String: Date] {
-        get { defaults.dictionary(forKey: Self.finishesKey) as? [String: Date] ?? [:] }
-        nonmutating set { defaults.set(newValue, forKey: Self.finishesKey) }
-    }
-
-    private func ids(_ key: String) -> [UUID] {
-        (defaults.stringArray(forKey: key) ?? []).compactMap(UUID.init(uuidString:))
-    }
-
-    private func drop(_ id: UUID, _ key: String) {
-        let kept = ids(key)
-        guard kept.contains(id) else { return }
-        keep(kept.filter { $0 != id }, key)
-    }
-
-    private func keep(_ ids: [UUID], _ key: String) {
-        defaults.set(ids.map(\.uuidString), forKey: key)
+    private func replace(_ key: StoreWrite.Key, with end: End?) {
+        let kept = all
+        let rest = kept.filter { $0.key != key }
+        guard end != nil || rest.count < kept.count else { return }
+        defaults.set(try? JSONEncoder().encode(rest + [end].compactMap(\.self)), forKey: Self.key)
     }
 }

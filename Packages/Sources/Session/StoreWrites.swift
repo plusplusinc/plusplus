@@ -5,18 +5,17 @@ import WorkoutStore
 /// The one way the session writes to the store. A write the store refuses, as with the phone's
 /// storage full, shows nothing: it waits here, and is made again until it lands.
 ///
-/// It is made again before the next change to the exercises, or as part of the next write of the
-/// same thing, which holds the whole of it (`StoreWrite.replacing(_:)`); on a beat that starts at
-/// `firstWait` and doubles up to `longestWait`; and as the app leaves the front and comes back
-/// (`retryNow()`). Writes go one at a time, in the order sent, so one waiting never lands over a
-/// newer one, nor after what it is of was deleted.
+/// It is made again as part of the next write of the same thing, which holds the whole of it
+/// (`StoreWrite.replacing(_:)`); on a beat that starts at `firstWait` and doubles up to
+/// `longestWait`; and as the app leaves the front and comes back (`retryNow()`). Writes go one at
+/// a time, in the order sent, so one waiting never lands over a newer one, nor after what it is of
+/// was deleted; and one refused holds back no other.
 ///
 /// While one waits the store lacks it, so whatever the session reads from the store goes through
 /// `over(_:)`. Waiting is in memory: an app closed first loses the write, but for the end of a
 /// workout or a delete (`UnsavedEnds`).
 final class StoreWrites {
-    /// The writes the store refused, the first refused first; one of each key, but for the
-    /// changes to the exercises.
+    /// The writes the store refused, one of each key, the one sent first first.
     private(set) var waiting: [StoreWrite] = []
     /// Called as a workout session's write lands after one of it had to wait: Apple Health may
     /// be owed it.
@@ -28,11 +27,9 @@ final class StoreWrites {
     static let longestWait = Duration.seconds(60)
 
     private let store: Store?
-    private let ends: UnsavedEnds
+    let ends: UnsavedEnds
     /// What was deleted or discarded, stored so or not yet: nothing more of it is written.
     private var gone: Set<StoreWrite.Key> = []
-    /// The exercises deleted (`forgetNumbers(of:)`).
-    private var forgotten: Set<Exercise.ID> = []
     /// How many writes that had to wait have landed.
     private var lateLandings = 0
     /// The last write sent, which the next waits for.
@@ -64,12 +61,12 @@ final class StoreWrites {
         waiting.contains { $0.key == key }
     }
 
-    /// Whether the id Health gave `workoutSession`, as it is stored, is one of those waiting.
-    func holdsHealthID(of workoutSession: WorkoutSession) -> Bool {
-        waiting.contains { write in
-            guard case let .inHealth(saved, _) = write else { return false }
-            return saved == workoutSession
-        }
+    /// The workouts whose save waits, which the store may not have.
+    var unstoredWorkouts: Set<Workout.ID> {
+        Set(waiting.compactMap { write in
+            guard case let .workout(save) = write else { return nil }
+            return save.workout.id
+        })
     }
 
     /// Workouts read from the store, with those waiting in place of what it has.
@@ -77,8 +74,19 @@ final class StoreWrites {
         waiting.reduce(read) { workouts, write in
             switch write {
             case let .workout(save): workouts.withOpen(save.workout)
-            case let .deleteWorkout(id): workouts.filter { $0.id != id }
+            case let .delete(.workout(id)): workouts.filter { $0.id != id }
             default: workouts
+            }
+        }
+    }
+
+    /// The exercises read from the store, without those whose delete waits, and their equipment.
+    func over(_ read: ExerciseList) -> ExerciseList {
+        waiting.reduce(read) { exercises, write in
+            switch write {
+            case let .delete(.exercise(id)): exercises.removing(id)
+            case let .delete(.equipment(id)): exercises.removingEquipment(Equipment(rawValue: id))
+            default: exercises
             }
         }
     }
@@ -107,12 +115,6 @@ final class StoreWrites {
         return read
     }
 
-    /// Leaves the numbers last set for the exercise `id`, being deleted, out of every workout
-    /// saved from here on: one waiting would bring them back.
-    func forgetNumbers(of id: Exercise.ID) {
-        forgotten.insert(id)
-    }
-
     // MARK: Making a write
 
     /// Runs `work` once everything sent before it has run.
@@ -131,62 +133,46 @@ final class StoreWrites {
     }
 
     private func make(_ sent: StoreWrite, waits: Bool) async -> Bool {
-        if sent.isRemoval {
+        if sent.isDelete {
             gone.insert(sent.key)
         } else if gone.contains(sent.key) {
             return true
         }
-        if case .exercises = sent {
-            waiting.append(sent)
-            return await makeExercises()
+        let older = waiting.first { $0.key == sent.key }
+        var write = sent.replacing(older)
+        if case var .workout(save) = write {
+            // The numbers last set for an exercise deleted since went with it.
+            save.lastNumbers = save.lastNumbers.filter { !gone.contains(.exercise($0.key)) }
+            write = .workout(save)
         }
-        let older = waiting.firstIndex { $0.key == sent.key }
-        let write = sent.replacing(older.map { waiting[$0] }).forgetting(forgotten)
         let landed = await attempt(write)
+        if landed || waits {
+            waiting.removeAll { $0.key == write.key }
+        }
+        if landed ? needsExercise(write) : waits {
+            waiting.append(write)
+        }
         if landed, older != nil {
             lateLandings += 1
-        }
-        if landed, !needsExercises(write) {
-            waiting.removeAll { $0.key == write.key }
-        } else if landed || waits {
-            if let older {
-                waiting[older] = write
-            } else {
-                waiting.append(write)
+            if case .workoutSession = write.key {
+                onLateWorkoutSession()
             }
-        }
-        if landed, older != nil, case .workoutSession = write.key {
-            onLateWorkoutSession()
         }
         return landed
     }
 
-    /// Whether `write` is a workout's, with a change to the exercises still waiting: the store
-    /// leaves out a new row of an exercise it doesn't have, so the workout is saved again after.
-    private func needsExercises(_ write: StoreWrite) -> Bool {
-        guard case .workout = write else { return false }
-        return isWaiting(.exercises)
-    }
-
-    /// Makes the changes to the exercises in order, up to one refused: whether all landed.
-    private func makeExercises() async -> Bool {
-        while let next = waiting.firstIndex(where: { $0.key == .exercises }) {
-            guard await attempt(waiting[next]) else { return false }
-            waiting.remove(at: next)
-            lateLandings += 1
-        }
-        return true
+    /// Whether `write` is of a workout with a created exercise still waiting: the store leaves
+    /// out a new row of an exercise it doesn't have, so the workout is saved again after it.
+    private func needsExercise(_ write: StoreWrite) -> Bool {
+        guard case let .workout(save) = write else { return false }
+        return save.workout.exercises.contains { isWaiting(.exercise($0.exercise.id)) }
     }
 
     private func attempt(_ write: StoreWrite) async -> Bool {
         guard let store else { return true }
-        let unstored = waiting.compactMap { write -> Workout.ID? in
-            guard case let .workout(save) = write else { return nil }
-            return save.workout.id
-        }
         do {
-            try await write.land(in: store, unstored: Set(unstored))
-            ends.landed(write)
+            try await write.land(in: store)
+            ends.landed(write.key)
             return true
         } catch {
             Logger.session.error("A write didn't land, and will be made again: \(error)")
@@ -199,8 +185,7 @@ final class StoreWrites {
 
     private func retry() async {
         await inTurn {
-            _ = await self.makeExercises()
-            for write in self.waiting where write.key != .exercises {
+            for write in self.waiting {
                 _ = await self.make(write, waits: true)
             }
         }

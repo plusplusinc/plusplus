@@ -199,7 +199,9 @@ struct AppSessionRetryTests {
         #expect(plan.order == [made])
     }
 
-    @Test("The id Health gave a workout lands without saving it to Health again")
+    @Test(
+        "A workout whose Health id was refused is in Health once, its id kept by the next catch-up",
+    )
     func healthID() async throws {
         let session = try await fixture.launched()
         session.start(on: fixture.upper.id)
@@ -215,7 +217,7 @@ struct AppSessionRetryTests {
         await fixture.allow()
         await session.landWritesForLeaving()
         await session.caughtUpHealth()
-        #expect(fixture.health.savedIDs == [id])
+        #expect(fixture.health.inHealth.withLock { $0 } == [id])
         #expect(try await fixture.relaunch().owedToHealth().isEmpty)
     }
 }

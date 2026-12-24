@@ -1,57 +1,48 @@
 import Foundation
 import WorkoutStore
 
-/// One write of the session's to the store, held as values, so one the store refused can be shown
-/// as if it had landed, and made again.
+/// One write of the session's to the store, the whole of what it is of, so a newer one can take
+/// the place of one the store refused.
 enum StoreWrite {
     case workout(AppSession.WorkoutSave)
-    /// A workout opened, for the next launch to open it.
-    case opened(Workout.ID, WeightUnit, at: Date)
-    case deleteWorkout(Workout.ID)
     case workoutSession(WorkoutSession, owesHealth: Bool = false)
-    /// Discard: whatever is stored of it goes.
-    case discardWorkoutSession(WorkoutSession.ID)
     /// Log's Delete, which the store refuses for one it has in progress.
     case deleteWorkoutSession(WorkoutSession.ID)
-    /// The id Apple Health gave a finished workout.
-    case inHealth(WorkoutSession, as: UUID)
-    /// The week plan, and the workout open as it changed, which may not be stored yet.
-    case weekPlan(WeekPlan, open: Workout.ID)
-    case exercises(ExerciseWrite)
-
-    /// A change to the exercises or equipment, its values worked out before it is sent, so made
-    /// again later it writes the same.
-    typealias ExerciseWrite = (Store) async throws -> Void
+    /// Any other save, its values worked out before it is sent, so made again it stores the same.
+    case save(Key, (Store) async throws -> Void)
+    /// Deletes whatever is stored of it: for a workout session, Discard.
+    case delete(Key)
 
     /// What a write is of: a newer one takes the place of an older one waiting.
-    enum Key: Hashable {
+    enum Key: Hashable, Codable {
         case workout(Workout.ID)
+        /// The workout last opened, for the next launch to open it.
         case opened
         case workoutSession(WorkoutSession.ID)
-        case inHealth(WorkoutSession.ID)
         case weekPlan
-        /// Every change to the exercises, which build on each other: each waits its turn.
-        case exercises
+        /// A created exercise.
+        case exercise(Exercise.ID)
+        /// A built-in's customization, and its note, stored apart.
+        case customization(Exercise.ID)
+        case note(Exercise.ID)
+        /// A piece of equipment, by its raw value.
+        case equipment(String)
     }
 
     var key: Key {
         switch self {
         case let .workout(save): .workout(save.workout.id)
-        case .opened: .opened
-        case let .deleteWorkout(id): .workout(id)
         case let .workoutSession(workoutSession, _): .workoutSession(workoutSession.id)
-        case let .discardWorkoutSession(id), let .deleteWorkoutSession(id): .workoutSession(id)
-        case let .inHealth(workoutSession, _): .inHealth(workoutSession.id)
-        case .weekPlan: .weekPlan
-        case .exercises: .exercises
+        case let .deleteWorkoutSession(id): .workoutSession(id)
+        case let .save(key, _), let .delete(key): key
         }
     }
 
     /// Whether nothing of what it is of is ever written after it.
-    var isRemoval: Bool {
+    var isDelete: Bool {
         switch self {
-        case .deleteWorkout, .discardWorkoutSession, .deleteWorkoutSession: true
-        default: false
+        case .delete, .deleteWorkoutSession: true
+        case .workout, .workoutSession, .save: false
         }
     }
 
@@ -65,23 +56,14 @@ enum StoreWrite {
             save.isEdit = true
             save.at = earlier.at
             return .workout(save)
-        case let (.deleteWorkoutSession(id), .workoutSession?),
-             let (.deleteWorkoutSession(id), .discardWorkoutSession?):
-            return .discardWorkoutSession(id)
+        case (.deleteWorkoutSession, .workoutSession?):
+            return .delete(key)
         default:
             return self
         }
     }
 
-    /// The write without the numbers last set for `exercises`, which were deleted.
-    func forgetting(_ exercises: Set<Exercise.ID>) -> Self {
-        guard case var .workout(save) = self, !exercises.isEmpty else { return self }
-        save.lastNumbers = save.lastNumbers.filter { !exercises.contains($0.key) }
-        return .workout(save)
-    }
-
-    /// Makes the write, the week plan's order keeping the workouts `unstored`.
-    func land(in store: Store, unstored: Set<Workout.ID>) async throws {
+    func land(in store: Store) async throws {
         switch self {
         case let .workout(save):
             try await store.save(
@@ -91,18 +73,16 @@ enum StoreWrite {
                 keepsEmpty: save.keepsEmpty,
                 isEdit: save.isEdit,
             )
-        case let .opened(id, weightUnit, date):
-            _ = try await store.openWorkout(id, weightUnit: weightUnit, at: date)
-        case let .deleteWorkout(id): try await store.deleteWorkout(id)
         case let .workoutSession(workoutSession, owesHealth):
             try await store.save(workoutSession, owesHealth: owesHealth)
-        case let .discardWorkoutSession(id): try await store.discardWorkoutSession(id)
         case let .deleteWorkoutSession(id): try await store.deleteWorkoutSession(id)
-        case let .inHealth(workoutSession, healthID):
-            try await store.markInHealth(workoutSession, as: healthID)
-        case let .weekPlan(plan, open):
-            try await store.save(plan, keeping: unstored.union([open]))
-        case let .exercises(write): try await write(store)
+        case let .save(_, save): try await save(store)
+        case let .delete(.workout(id)): try await store.deleteWorkout(id)
+        case let .delete(.workoutSession(id)): try await store.discardWorkoutSession(id)
+        case let .delete(.exercise(id)): try await store.deleteExercise(id)
+        case let .delete(.equipment(id)):
+            try await store.deleteEquipment(Equipment(rawValue: id))
+        case .delete(.opened), .delete(.weekPlan), .delete(.customization), .delete(.note): break
         }
     }
 }

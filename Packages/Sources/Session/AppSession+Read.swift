@@ -27,7 +27,6 @@ extension AppSession {
     /// Workouts `read` from the store, as they are with what it refused so far (`StoreWrites`):
     /// each edited, deleted, and read through the exercises as the session has them.
     func withUnstored(_ read: [Workout]) -> [Workout] {
-        let workouts = writes.over(read)
-        return writes.isWaiting(.exercises) ? workouts.map { $0.read(as: exercises) } : workouts
+        writes.waiting.isEmpty ? read : writes.over(read).map { $0.read(as: exercises) }
     }
 }

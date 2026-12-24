@@ -40,9 +40,9 @@ extension AppSession {
     /// the exercises, the week plan, and where the app opens. Throws when any of them can't be
     /// read, so the app never opens without it, as if it weren't there, and saves nothing over
     /// it. `Store.launch` marks the workout it opens, so it goes last: a launch that fails on
-    /// the others has marked nothing. Before it, what the last run deleted and couldn't store goes
-    /// (`UnsavedEnds`), and after it a workout that run finished, still in progress in the store,
-    /// is finished as of then, opening as after any finish.
+    /// the others has marked nothing. Before them all, what the last run finished, discarded, or
+    /// deleted and couldn't store is made (`landUnsavedEnds`), and one still refused is left out
+    /// of what the app opens with.
     public convenience init(
         opening store: Store,
         weightUnit: WeightUnit,
@@ -51,16 +51,15 @@ extension AppSession {
         health: HealthSaving,
         defaults: UserDefaults = .standard,
     ) async throws {
-        let exercises = try await store.exercises(weightUnit: weightUnit)
+        let ends = StoreWrites(store: store, ends: UnsavedEnds(defaults: defaults))
+        try await Self.landUnsavedEnds(ends, in: store, weightUnit: weightUnit, namer: namer)
+        let exercises = try await ends.over(store.exercises(weightUnit: weightUnit))
         let weekPlan = try await store.weekPlan()
-        let ends = UnsavedEnds(defaults: defaults)
-        let early = StoreWrites(store: store, ends: ends)
-        for delete in ends.deletes {
-            await early.land(delete, waits: false)
-        }
         let launch = try await store.launch(weightUnit: weightUnit, now: now)
+        let hasEnded = launch.workoutSession.map { ends.isWaiting(.workoutSession($0.id)) }
+            ?? launch.workout.map { ends.isWaiting(.workout($0.id)) } ?? false
         self.init(
-            launch: launch,
+            launch: hasEnded ? .workouts : launch,
             today: now,
             weekPlan: weekPlan,
             exercises: exercises,
@@ -69,27 +68,43 @@ extension AppSession {
             health: health,
             defaults: defaults,
         )
-        await makeUnsavedEnds(ends)
+        for refused in ends.waiting {
+            await writes.land(refused)
+        }
+        if !ends.waiting.isEmpty {
+            // Without the rows of an exercise whose delete was still refused.
+            current = current.read(as: exercises)
+        }
     }
 
-    /// Makes what the last run ended or deleted that the store still doesn't have.
-    private func makeUnsavedEnds(_ ends: UnsavedEnds) async {
-        for delete in ends.deletes {
-            if case let .deleteWorkout(id) = delete {
-                await self.delete(id)
-            } else if delete.key == workoutSession.map({ .workoutSession($0.id) }) {
-                discard()
-            } else {
-                await writes.land(delete)
+    /// Makes what the last run ended or deleted and the store lacks (`UnsavedEnds`). A workout is
+    /// finished from what the store has of it, as of when it was, as `keep(finished:)` does.
+    private static func landUnsavedEnds(
+        _ writes: StoreWrites,
+        in store: Store,
+        weightUnit: WeightUnit,
+        namer: WorkoutNamer,
+    ) async throws {
+        for end in writes.ends.all {
+            guard let finishedAt = end.finishedAt, case let .workoutSession(id) = end.key else {
+                await writes.land(.delete(end.key))
+                continue
             }
+            guard let stored = try await store.workoutSession(id), stored.isInProgress else {
+                writes.ends.landed(end.key)
+                continue
+            }
+            let workout = try await store.workout(stored.workoutID, weightUnit: weightUnit)
+                ?? Workout(id: stored.workoutID, name: stored.workoutName)
+            let kept = LeftOpenMemory(defaults: writes.ends.defaults).restoring(stored)
+            var finished = LiveWorkout(workout: workout, workoutSession: kept)
+                .finishing(at: finishedAt)
+            finished.workoutName = namer.shownName(of: workout) ?? ""
+            finished.healthActivity = try await HealthActivity(
+                logged: finished.sets,
+                in: store.exercises(weightUnit: weightUnit),
+            )
+            await writes.land(.workoutSession(finished))
         }
-        ends.keepFinish(ofOnly: workoutSession?.id)
-        if let id = workoutSession?.id, let finishedAt = ends.finish(of: id) {
-            finish(at: finishedAt)
-            // As a launch after a finish: on Workouts, with nothing for Log to bring in.
-            justFinished = nil
-            screen = .workouts
-        }
-        await workoutSessionWritesLanded()
     }
 }

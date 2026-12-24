@@ -8,7 +8,7 @@ extension AppSession {
     /// A save the store refuses is made again (`StoreWrites`), the exercise usable meanwhile.
     public func create(_ created: CreatedExercise) async -> Exercise {
         exercises = exercises.adding(created)
-        await writes.land(.exercises { try await $0.save(created) })
+        await writes.land(.saving(created))
         return exercises.exercise(id: created.id)
             ?? Exercise(created: created, equipment: exercises.equipment)
     }
@@ -28,7 +28,7 @@ extension AppSession {
         guard exercises.equipment.canName(name) else { return nil }
         let created = CreatedEquipment(name: name, property: property, weightUnit: ownUnit)
         exercises = exercises.addingEquipment(created)
-        await writes.land(.exercises { try await $0.save(created) })
+        await writes.land(.saving(created))
         return created.id
     }
 
@@ -54,7 +54,7 @@ extension AppSession {
             weightUnit: weightUnit,
             storing: {
                 edited = edit()
-                return edited.map { edited in { try await $0.save(edited) } }
+                return edited.map(StoreWrite.saving)
             },
             listing: { list in edited.map(list.addingEquipment) ?? list },
         )
@@ -88,7 +88,9 @@ extension AppSession {
         guard exercises.equipment.ownWeightUnit(of: piece) != ownUnit else { return }
         await changeExercises(
             weightUnit: weightUnit,
-            storing: { { try await $0.save(ownUnit, ofBuiltIn: piece) } },
+            storing: {
+                .save(.equipment(piece.rawValue)) { try await $0.save(ownUnit, ofBuiltIn: piece) }
+            },
             listing: { $0.weighing(piece, in: ownUnit) },
         )
     }
@@ -122,7 +124,7 @@ extension AppSession {
     public func deleteEquipment(_ id: Equipment, weightUnit: WeightUnit) async -> Bool {
         await changeExercises(
             weightUnit: weightUnit,
-            storing: { { try await $0.deleteEquipment(id) } },
+            storing: { .delete(.equipment(id.rawValue)) },
             listing: { $0.removingEquipment(id) },
         )
         addExerciseFilter = addExerciseFilter.pruned(to: exercises.equipment)
@@ -148,11 +150,10 @@ extension AppSession {
                 kept = exercises.keepingUnlisted(settings, of: id)
                 if var created = exercises.created(id: id) {
                     created.settings = kept
-                    return { [created] in try await $0.save(created) }
+                    return .saving(created)
                 }
                 return exercises.original(id: id)
-                    .map { Customization(of: $0, to: kept) }
-                    .map { customization in { try await $0.save(customization) } }
+                    .map { .saving(Customization(of: $0, to: kept)) }
             },
             listing: { $0.customizing(id, to: kept) },
         )
@@ -168,9 +169,9 @@ extension AppSession {
             storing: {
                 if var created = exercises.created(id: id) {
                     created.note = note
-                    return { [created] in try await $0.save(created) }
+                    return .saving(created)
                 }
-                return { try await $0.saveNote(note, ofBuiltIn: id) }
+                return .save(.note(id)) { try await $0.saveNote(note, ofBuiltIn: id) }
             },
             listing: { $0.noting(id, note) },
         )
@@ -196,7 +197,10 @@ extension AppSession {
     public func clearCustomizations(_ id: Exercise.ID, weightUnit: WeightUnit) async {
         await changeExercises(
             weightUnit: weightUnit,
-            storing: { { try await $0.clearCustomizations(id) } },
+            storing: {
+                exercises.original(id: id)
+                    .map { .saving(Customization(of: $0, to: $0.settings)) }
+            },
             listing: { $0.clearingCustomizations(id) },
         )
     }
@@ -218,8 +222,7 @@ extension AppSession {
             weightUnit: weightUnit,
             storing: {
                 lastNumbers.forget(id)
-                writes.forgetNumbers(of: id)
-                return { try await $0.deleteExercise(id) }
+                return .delete(.exercise(id))
             },
             listing: { $0.removing(id) },
         )
@@ -259,7 +262,7 @@ extension AppSession {
     /// shows it (`ShownScreen.show`), so it never draws the edit's count on the workout before it.
     func changeExercises(
         weightUnit: WeightUnit,
-        storing change: () -> StoreWrite.ExerciseWrite?,
+        storing change: () -> StoreWrite?,
         listing: (ExerciseList) -> ExerciseList,
     ) async {
         await afterSwitching()
@@ -268,7 +271,7 @@ extension AppSession {
         defer { isSwitching = false }
         await finishSaving()
         if let write = change() {
-            await writes.land(.exercises(write))
+            await writes.land(write)
         }
         exercises = listing(exercises)
         // An edit made meanwhile, as a ruler coasting, reached only `current`: it lands, and
@@ -298,9 +301,7 @@ extension AppSession {
         from store: Store,
         weightUnit: WeightUnit,
     ) async -> Workout {
-        guard !writes.isWaiting(.exercises), !writes.isWaiting(.workout(workout.id)) else {
-            return workout.read(as: exercises)
-        }
+        guard writes.waiting.isEmpty else { return workout.read(as: exercises) }
         do {
             // Gone only if it was left with nothing: it reads as that, under its id.
             return try await store.workout(workout.id, weightUnit: weightUnit)
@@ -309,5 +310,19 @@ extension AppSession {
             Logger.session.error("The workout didn't load after an exercise change: \(error)")
             return workout.read(as: exercises)
         }
+    }
+}
+
+extension StoreWrite {
+    fileprivate static func saving(_ created: CreatedExercise) -> Self {
+        .save(.exercise(created.id)) { try await $0.save(created) }
+    }
+
+    fileprivate static func saving(_ created: CreatedEquipment) -> Self {
+        .save(.equipment(created.id.rawValue)) { try await $0.save(created) }
+    }
+
+    fileprivate static func saving(_ customization: Customization) -> Self {
+        .save(.customization(customization.exerciseID)) { try await $0.save(customization) }
     }
 }

@@ -29,20 +29,25 @@ struct RetryFixture {
 
     /// The app opened over what is stored, its lists read.
     func launched(refusing: Bool = false) async throws -> AppSession {
+        let session = try await opened(refusing: refusing)
+        await session.refreshRecent(weightUnit: .pounds)
+        await session.refreshLog()
+        return session
+    }
+
+    /// The app as it opens, before its lists are read.
+    func opened(refusing: Bool = false) async throws -> AppSession {
         let store = refusing ? relaunch() : store
         if refusing {
             await store.refuseSaves { _ in true }
         }
-        let session = try await AppSession(
+        return try await AppSession(
             opening: store,
             weightUnit: .pounds,
             namer: .muscleGroupsOnly,
             health: HealthSaving(client: health.client, defaults: device.defaults),
             defaults: device.defaults,
         )
-        await session.refreshRecent(weightUnit: .pounds)
-        await session.refreshLog()
-        return session
     }
 
     func relaunch() -> Store {

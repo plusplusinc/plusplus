@@ -34,7 +34,7 @@ extension AppSession {
         var storeWrite: StoreWrite {
             switch self {
             case let .save(workoutSession): .workoutSession(workoutSession)
-            case let .discard(id): .discardWorkoutSession(id)
+            case let .discard(id): .delete(.workoutSession(id))
             }
         }
     }

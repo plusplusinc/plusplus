@@ -89,9 +89,9 @@ extension AppSession {
         await saveOwed(from: store)
     }
 
-    /// Drops the removals whose delete never landed, as when the app closed
-    /// before it, so their workout is saved as owed, and returns those whose delete
-    /// landed; nil when the store didn't answer.
+    /// Drops the removals whose delete never landed, as when the app closed before it, so
+    /// their workout is saved as owed, and returns those whose delete landed; nil when the store
+    /// didn't answer.
     private func settledRemovals(
         _ removals: [WorkoutSession.ID],
         in store: Store,
@@ -124,11 +124,9 @@ extension AppSession {
     private func saveOwed(from store: Store) async {
         let owed: [WorkoutSession]
         do {
-            // One with a write or its Health id still waiting is not as the store has it: it is
-            // caught up once that lands.
-            owed = try await store.owedToHealth().filter {
-                !writes.isWaiting(.workoutSession($0.id)) && !writes.holdsHealthID(of: $0)
-            }
+            // One with a write waiting isn't as the store has it: it is caught up once that lands.
+            owed = try await store.owedToHealth()
+                .filter { !writes.isWaiting(.workoutSession($0.id)) }
         } catch {
             Logger.session.error("What Apple Health is owed didn't load: \(error)")
             return
@@ -163,7 +161,12 @@ extension AppSession {
                 continue
             }
             guard let healthID else { continue }
-            await writes.land(.inHealth(finished, as: healthID))
+            do {
+                try await store.markInHealth(finished, as: healthID)
+            } catch {
+                // Still owed, so the next catch-up saves it again in place of this one.
+                Logger.session.error("A workout's Apple Health id didn't save: \(error)")
+            }
         }
     }
 

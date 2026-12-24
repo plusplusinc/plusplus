@@ -140,12 +140,14 @@ struct AppSessionNoteTests {
         await session.changeExercises(
             weightUnit: .pounds,
             storing: {
-                { store in
-                    try await store.saveNote("Seat on 4", ofBuiltIn: "dumbbell-bench-press")
-                    session.save(edited)
+                .save(.note("dumbbell-bench-press")) {
+                    try await $0.saveNote("Seat on 4", ofBuiltIn: "dumbbell-bench-press")
                 }
             },
-            listing: { $0.noting("dumbbell-bench-press", "Seat on 4") },
+            listing: {
+                session.save(edited)
+                return $0.noting("dumbbell-bench-press", "Seat on 4")
+            },
         )
         session.holdSaves(false)
         #expect(session.current.exercises.map(\.plan.sets) == [9, workout.exercises[1].plan.sets])

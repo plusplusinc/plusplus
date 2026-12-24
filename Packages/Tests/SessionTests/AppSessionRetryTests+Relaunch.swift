@@ -110,4 +110,78 @@ extension AppSessionRetryTests {
         }
         #expect(session.saved.first { $0.id == fixture.upper.id }?.name == "Upper two")
     }
+
+    @Test("Closed with its Finish refused and the next workout started, each opens as it was left")
+    func finishRelaunchedUnderNext() async throws {
+        let session = try await closing()
+        let start = Date.now.addingTimeInterval(-600)
+        session.start(on: fixture.upper.id, at: start)
+        session.logNext(at: start + 100)
+        await session.writesTried()
+        let first = try #require(session.workoutSession?.id)
+        await fixture.refuse()
+        session.finish(at: start + 300)
+        await session.writesTried()
+        // The next one's Start lands, and the Finish isn't made again before the app closes.
+        await fixture.allow()
+        session.start(on: fixture.upper.id, at: start + 400)
+        await session.writesTried()
+        let second = try #require(session.workoutSession?.id)
+
+        let next = try await fixture.launched()
+        #expect(next.workoutSession?.id == second)
+        let finished = try await fixture.finished()
+        #expect(finished.map(\.id) == [first])
+        #expect(finished.first?.endedAt == start + 300)
+        #expect(finished.first?.workoutName == "Upper")
+    }
+
+    @Test("Closed with a workout's delete refused, the week opens without it")
+    func deleteRelaunchedInWeek() async throws {
+        let session = try await closing()
+        await session.startNewInWeek()
+        let made = session.current.id
+        session.save(session.current.named("Made on Week"))
+        await session.open(fixture.lower.id, weightUnit: .pounds)
+        await session.writesTried()
+        #expect(session.weekPlan.order == [made])
+        await fixture.refuse()
+        await session.delete(made)
+        await session.writesTried()
+        await fixture.allow()
+        #expect(try await fixture.opened().weekPlan.order.isEmpty)
+    }
+
+    @Test(
+        "Closed with the delete of an exercise and its equipment refused, neither comes back",
+        arguments: [false, true],
+    )
+    func deleteExerciseRelaunched(stillRefused: Bool) async throws {
+        let session = try await closing()
+        let made = await session.createEquipment(named: "Peg board")
+        let board = try #require(made)
+        let created = await session.create(
+            CreatedExercise(name: "Ring row with rotation", muscleGroups: [.back]),
+        )
+        var workout = fixture.upper
+        workout.exercises.append(WorkoutExercise(exercise: created, weightUnit: .pounds))
+        session.save(workout)
+        await session.writesTried()
+        await fixture.refuse()
+        await session.deleteExercise(created.id, weightUnit: .pounds)
+        await session.deleteEquipment(board, weightUnit: .pounds)
+        await fixture.allow()
+
+        let next = try await fixture.launched(refusing: stillRefused)
+        #expect(next.exercises.exercise(id: created.id) == nil)
+        #expect(!next.exercises.equipment.contains(board))
+        for workout in next.listed {
+            #expect(workout.exercises.count == 1)
+        }
+        await next.store?.refuseSaves(where: nil)
+        await next.landWritesForLeaving()
+        let stored = try await fixture.relaunch().exercises(weightUnit: .pounds)
+        #expect(stored.exercise(id: created.id) == nil)
+        #expect(!stored.equipment.contains(board))
+    }
 }
