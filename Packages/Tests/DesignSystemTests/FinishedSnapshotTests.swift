@@ -37,6 +37,15 @@ struct FinishedSnapshotTests {
         unit: "\u{00A0}reps",
         standing: .less,
     )
+    private static let fiveSets = PlanChoice.Part(
+        planned: "12\u{00A0}reps",
+        done: [
+            .init("12", .same), .init("10", .less), .init("8", .less),
+            .init("8", .less), .init("6", .less),
+        ],
+        unit: "\u{00A0}reps",
+        standing: .less,
+    )
 
     private func screen(@ViewBuilder _ content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: Spacing.lg, content: content)
@@ -105,13 +114,15 @@ struct FinishedSnapshotTests {
         )
     }
 
-    @Test("Next time: what was done lit, the plan lit, and neither")
+    @Test("Next time: each preset picked, neither, two values, and five sets")
     func choices() {
         assertThemedSnapshots(
             of: screen {
                 PlanChoice("Bench press", parts: [Self.more], lit: .done) { _ in }
                 PlanChoice("Pull-up", parts: [Self.less], lit: .planned) { _ in }
                 PlanChoice("Row", parts: [Self.less, Self.more], lit: nil) { _ in }
+                PlanChoice("Press", parts: [Self.less, Self.more], lit: .done) { _ in }
+                PlanChoice("Curl", parts: [Self.fiveSets], lit: nil) { _ in }
             },
             width: Self.screenWidth,
             includingLight: true,
