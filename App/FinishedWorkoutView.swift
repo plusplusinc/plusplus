@@ -271,9 +271,10 @@ extension HeartRateTrace {
         guard let line = finished.heartRateLine else { return nil }
         self.init(
             runs: line.runs.map { $0.map(CGPoint.init) },
-            highest: line.highest.formatted(.number.locale(locale)),
-            lowest: line.lowest == line.highest ? nil
-                : line.lowest.formatted(.number.locale(locale)),
+            lines: line.marks.map {
+                .init($0.beats.formatted(.number.locale(locale)), at: $0.level)
+            },
+            detail: line.detail(locale: locale),
             marks: finished.heartRateSets(of: exercises, on: line, locale: locale)
                 .enumerated().map { index, set in
                     .init(

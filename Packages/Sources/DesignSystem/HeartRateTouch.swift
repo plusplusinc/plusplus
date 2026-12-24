@@ -1,10 +1,17 @@
 import SwiftUI
+#if os(iOS)
+import UIKit.UIGestureRecognizerSubclass
+#endif
 
-/// A finger on a `HeartRateChart`'s line: `pick` hears where it is across it, from 0 to 1, as it
-/// moves sideways or taps, and `lift` when it is done.
+/// A finger on a `HeartRateChart`'s line, a tap or a drag along it: `pick` hears where it is
+/// across it, from 0 to 1, as it comes down and as it moves, and `lift` when it is done.
+/// `forget` hears that a touch already heard was a scroll's after all.
 struct HeartRateTouch: ViewModifier {
+    /// How much at the trailing edge is the numbers', not the line's.
+    let trailing: CGFloat
     let pick: (Double) -> Void
     let lift: () -> Void
+    let forget: () -> Void
 
     @State private var width: CGFloat = 1
 
@@ -12,81 +19,155 @@ struct HeartRateTouch: ViewModifier {
         content
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = max($0, 1) }
             #if os(iOS)
-            .gesture(HeartRatePan(pick: { pick(share($0)) }, lift: lift))
+            .gesture(HeartRatePress(pick: { pick(share($0)) }, lift: lift, forget: forget))
             #endif
-            .onTapGesture { place in
-                pick(share(place.x))
-                lift()
-            }
     }
 
     private func share(_ x: CGFloat) -> Double {
         let side = HeartRateMetrics.dot(of: 0)
-        return Double((x - side) / max(width - 2 * side, 1))
+        return Double((x - side) / max(width - trailing - 2 * side, 1))
     }
 }
 
 #if os(iOS)
-/// A pan along the line, as a UIKit one: it begins only on a move more sideways than up or down,
-/// so a scroll that starts on the line scrolls, and the scroll view's own pan and a pushed
-/// screen's back swipe wait for it to fail, which it does on the first move that isn't its own.
-/// A touch at the screen's left edge is left to the back swipe.
-private struct HeartRatePan: UIGestureRecognizerRepresentable {
+private struct HeartRatePress: UIGestureRecognizerRepresentable {
     let pick: (CGFloat) -> Void
     let lift: () -> Void
+    let forget: () -> Void
 
-    func makeCoordinator(converter _: CoordinateSpaceConverter) -> Coordinator {
-        Coordinator()
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
+        Coordinator(converter)
     }
 
-    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-        let recognizer = UIPanGestureRecognizer()
-        recognizer.maximumNumberOfTouches = 1
+    func makeUIGestureRecognizer(context: Context) -> HeartRatePressRecognizer {
+        let recognizer = HeartRatePressRecognizer()
         recognizer.delegate = context.coordinator
+        update(recognizer, context: context)
         return recognizer
     }
 
-    func handleUIGestureRecognizerAction(
-        _ recognizer: UIPanGestureRecognizer,
-        context: Context,
-    ) {
-        switch recognizer.state {
-        case .began, .changed: pick(context.converter.location(in: .local).x)
-        case .ended, .cancelled, .failed: lift()
-        default: break
+    func updateUIGestureRecognizer(_ recognizer: HeartRatePressRecognizer, context: Context) {
+        update(recognizer, context: context)
+    }
+
+    private func update(_ recognizer: HeartRatePressRecognizer, context: Context) {
+        let converter = context.coordinator.converter
+        recognizer.heard = { touch in
+            switch touch {
+            case .on: pick(converter.location(in: .local).x)
+            case .lifted: lift()
+            case .scrolls: forget()
+            }
         }
     }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        /// How near the left edge a touch is the back swipe's.
-        private static let edge: CGFloat = 20
-        private var touchDownX: CGFloat = 0
+        let converter: CoordinateSpaceConverter
 
-        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-            guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
-            let velocity = pan.velocity(in: nil)
-            return abs(velocity.x) > abs(velocity.y) && touchDownX > Self.edge
+        init(_ converter: CoordinateSpaceConverter) {
+            self.converter = converter
         }
 
-        func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            touchDownX = touch.location(in: nil).x
-            return true
-        }
-
+        /// The scroll view's own pan and a pushed screen's back swipe wait for it to fail.
         func gestureRecognizer(
             _: UIGestureRecognizer,
             shouldBeRequiredToFailBy other: UIGestureRecognizer,
         ) -> Bool {
             other is UIPanGestureRecognizer
         }
+    }
+}
 
-        /// The chart's own tap begins on the first touch, and comes to nothing as the finger moves.
-        func gestureRecognizer(
-            _: UIGestureRecognizer,
-            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer,
-        ) -> Bool {
-            !(other is UIPanGestureRecognizer)
+/// One finger, heard as it comes down, before it is known to be a tap, a drag, or a scroll: held
+/// a moment first, so a flick that starts on the line lights nothing. It is this one's on a move
+/// more sideways than up or down, or on lifting with no move, and otherwise fails on its first
+/// move, so the scroll view scrolls. A move sideways from the screen's left edge is left to the
+/// back swipe.
+private final class HeartRatePressRecognizer: UIGestureRecognizer {
+    enum Touch {
+        case on
+        case lifted
+        case scrolls
+    }
+
+    var heard: (Touch) -> Void = { _ in }
+
+    /// How long a finger is down before it is heard: less than one waits to feel answered.
+    private static let hold = Duration.milliseconds(70)
+    /// How far a finger moves before it is a drag or a scroll: the system's own.
+    private static let slack: CGFloat = 10
+    /// How near the left edge a touch is the back swipe's.
+    private static let edge: CGFloat = 20
+
+    private var finger: UITouch?
+    private var start = CGPoint.zero
+    private var isHeard = false
+    private var holding: Task<Void, Never>?
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesBegan(touches, with: event)
+        // Another finger while one is down is not listened to.
+        guard finger == nil, let first = touches.first else {
+            touches.forEach { ignore($0, for: event) }
+            return
         }
+        finger = first
+        start = first.location(in: nil)
+        holding = Task { [weak self] in
+            try? await Task.sleep(for: Self.hold)
+            guard !Task.isCancelled else { return }
+            self?.hear()
+        }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesMoved(touches, with: event)
+        guard let place = finger?.location(in: nil) else { return }
+        if state == .possible {
+            let (across, down) = (abs(place.x - start.x), abs(place.y - start.y))
+            guard max(across, down) > Self.slack else { return }
+            guard across > down, start.x > Self.edge else {
+                fail()
+                return
+            }
+            state = .began
+        } else {
+            state = .changed
+        }
+        hear()
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesEnded(touches, with: event)
+        hear()
+        state = .ended
+        heard(.lifted)
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesCancelled(touches, with: event)
+        fail()
+    }
+
+    override func reset() {
+        super.reset()
+        holding?.cancel()
+        isHeard = false
+        finger = nil
+    }
+
+    private func hear() {
+        holding?.cancel()
+        isHeard = true
+        heard(.on)
+    }
+
+    private func fail() {
+        holding?.cancel()
+        if isHeard {
+            heard(.scrolls)
+        }
+        state = state == .possible ? .failed : .cancelled
     }
 }
 #endif

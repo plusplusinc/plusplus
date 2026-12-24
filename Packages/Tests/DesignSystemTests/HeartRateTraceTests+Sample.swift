@@ -18,8 +18,8 @@ extension HeartRateTrace {
         let width = 1 / Double(count)
         return HeartRateTrace(
             runs: [line],
-            highest: "161",
-            lowest: "94",
+            lines: [.init("120", at: 0.39), .init("150", at: 0.84)],
+            detail: "high 161 bpm",
             marks: order.enumerated().map { index, exercise in
                 let place = line[Int((Double(index) + 0.6) * width * 120)]
                 return .init(
