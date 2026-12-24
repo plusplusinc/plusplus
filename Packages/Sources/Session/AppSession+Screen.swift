@@ -38,7 +38,7 @@ extension AppSession {
         }
 
         /// The screen the open workout is pushed over, where back goes; nil when it isn't pushed.
-        var underWorkout: Screen? {
+        var underWorkout: Self? {
             switch self {
             case .pushedWorkout: .workouts
             case .weekWorkout: .week
