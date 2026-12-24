@@ -141,6 +141,9 @@ struct WorkoutScreen: View {
     @State var rowFrames = RowFrames()
     @State var keptNextLine = KeptNextLine()
     @State var routineAdds = 0
+    /// Where the list is held as the heart rate graph opens or closes, and how many times it has.
+    @State var graphHold: CGFloat?
+    @State var graphTurns = 0
     @Environment(\.locale) var locale
     @Environment(\.weightUnit) var weightUnit
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
@@ -299,6 +302,7 @@ struct WorkoutScreen: View {
         .onScrollGeometryChange(for: ScrollExtent.self, of: ScrollExtent.init) { old, new in
             keepEndInView(from: old, to: new)
             keepEndPinned(from: old, to: new)
+            keepUnderGraph(new)
         }
         .onScrollPhaseChange { _, phase in
             isScrollingByHand = phase == .interacting || phase == .decelerating
@@ -320,6 +324,8 @@ struct WorkoutScreen: View {
         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
             tappedList(at: tap.location)
         })
+        .safeAreaBar(edge: .top, spacing: 0) { heartRateGraph }
+        .task(id: graphTurns) { await letGraphHoldGo() }
         .primaryKeyBar(
             isPresented: showsKey,
             face: liveKey.role,
@@ -350,8 +356,8 @@ struct WorkoutScreen: View {
         // window's black behind the keyboard's rounded top corners.
         .background { Color.pp(.background).ignoresSafeArea() }
         .navigationBarTitleDisplayMode(.inline)
-        // A workout in progress pushed on the Workouts screen has End where back was, and no
-        // back swipe: nothing leaves it until it ends.
+        // A workout in progress pushed on the Workouts screen has no back button, and no back
+        // swipe: nothing leaves it until it ends, by End once paused or by Finish workout.
         .navigationBarBackButtonHidden(isPushed && barShowsWorkout)
         .sheet(item: addExerciseOpening, content: picker)
         // By item, so the sheet keeps its content as it slides away; by opening, so each opening

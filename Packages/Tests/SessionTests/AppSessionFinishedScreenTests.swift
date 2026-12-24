@@ -9,7 +9,7 @@ import Testing
 struct AppSessionFinishedScreenTests {
     private let clock = StepClock()
     let fixture: HealthFixture
-    private let workout: Workout
+    let workout: Workout
 
     init() throws {
         fixture = try HealthFixture()
@@ -21,7 +21,7 @@ struct AppSessionFinishedScreenTests {
     }
 
     /// A session with `workout` finished, its first set logged.
-    private func finished() async throws -> AppSession {
+    func finished() async throws -> AppSession {
         try await finished(workout)
     }
 
@@ -40,7 +40,7 @@ struct AppSessionFinishedScreenTests {
         return session
     }
 
-    private func bench(at pounds: Double, of session: AppSession) throws -> SetNumbers {
+    func bench(at pounds: Double, of session: AppSession) throws -> SetNumbers {
         let set = try #require(session.finished?.workoutSession.sets.first)
         return SetNumbers(target: set.numbers.target, weight: Weight(pounds, .pounds))
     }

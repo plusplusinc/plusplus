@@ -25,8 +25,9 @@ public enum PlanStanding: Hashable, Sendable {
     }
 }
 
-/// One exercise done at other numbers than its plan's: its name over two presets for the numbers
-/// it asks for next time, as the Length filter's are for its wheels. They are the two parts of a
+/// Two presets for the numbers an exercise done at others than its plan's asks for next time, as
+/// the Length filter's are for its wheels, under the exercise's own row; VoiceOver names it. They
+/// are the two parts of a
 /// `SegmentedChoice`, "Planned" and "You did", each over its numbers, and a tap on one sets the
 /// numbers, which show under them in rows of their own. The pill is on the one the numbers
 /// match; changed by hand to match neither, there is none.
@@ -99,17 +100,6 @@ public struct PlanChoice: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.sm) {
-            Text(name)
-                .font(.ppRowTitle)
-                .foregroundStyle(.pp(.textPrimary))
-                .accessibilityAddTraits(.isHeader)
-            presets
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var presets: some View {
         SegmentedChoice(
             label: name,
             values: Preset.allCases,

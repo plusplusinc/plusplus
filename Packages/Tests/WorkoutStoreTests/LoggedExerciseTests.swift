@@ -60,7 +60,7 @@ struct LoggedExerciseTests {
         #expect(exercise.rounds.count == 1)
         #expect(exercise.rounds[0].counted.numbers.target == .time(seconds: 24))
         #expect(exercise.isPerSide)
-        #expect(exercise.rounds[0].isShort)
+        #expect(exercise.rounds[0].ways == [.less])
     }
 
     @Test("A name is the logged one, else the exercise's now, else the fallback")

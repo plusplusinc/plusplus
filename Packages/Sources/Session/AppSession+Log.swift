@@ -9,7 +9,7 @@ extension AppSession {
         closeDrawer()
     }
 
-    /// Pushes a finished workout session onto Log, read-only.
+    /// Pushes a finished workout session onto Log.
     public func openWorkoutSession(_ id: WorkoutSession.ID) {
         screen = .workoutSession(id)
     }

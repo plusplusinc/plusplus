@@ -1,12 +1,10 @@
 import SwiftUI
 
-/// The heart rate beside a workout's time in the bar, as the Watch's pages show it: a small red
-/// heart and the number, plain text, as there is nothing to tap. With no number it shows
-/// nothing, not an empty heart, in the same room: three digits', the heart at its leading
-/// edge, so neither a reading coming or going nor a digit more moves anything. The heart beats
-/// at the rate (`HeartBeat`).
-///
-/// VoiceOver reads "Heart rate, 124 beats per minute", and with none, nothing.
+/// The heart rate in a workout's bar: a small red heart and the number, as large as the time's.
+/// With no number, the last reading being too old, the heart is gray and still beside "--", in
+/// the same room: three digits', the heart at its leading edge, so neither a reading coming or
+/// going nor a digit more moves anything. The heart beats at the rate (`HeartBeat`). What
+/// VoiceOver reads is the button's (`HeartRateButton`).
 public struct HeartRateLabel: View {
     private let beats: String?
     private let rate: Int?
@@ -22,28 +20,26 @@ public struct HeartRateLabel: View {
         ZStack(alignment: .leading) {
             // As wide as any three digits, SF Mono's being one width.
             row("000", rate: nil).hidden()
-            if let beats {
-                row(beats, rate: rate)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Heart rate, \(beats) beats per minute")
-                    .transition(.opacity)
-            }
+            row(beats ?? "--", rate: rate)
         }
-        .animation(.fade, value: beats)
+        .animation(.fade, value: beats == nil)
         .fixedSize()
     }
 
-    private func row(_ beats: String, rate: Int?) -> some View {
+    private func row(_ words: String, rate: Int?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
             Image(systemName: "heart.fill")
                 .imageScale(.small)
-                .foregroundStyle(.red)
+                .foregroundStyle(
+                    beats == nil ? AnyShapeStyle(.pp(.textSecondary)) :
+                        AnyShapeStyle(.red),
+                )
                 .beats(at: rate)
-            Text(beats)
-                .foregroundStyle(.pp(.textPrimary))
-                .rollsCharacters(on: beats, reduceMotion: reduceMotion)
+            Text(words)
+                .foregroundStyle(.pp(beats == nil ? .textSecondary : .textPrimary))
+                .rollsCharacters(on: words, reduceMotion: reduceMotion)
         }
-        .font(.ppHeartRate)
+        .font(.ppWorkoutTime)
         .lineLimit(1)
     }
 }

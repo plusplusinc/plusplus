@@ -82,6 +82,7 @@ extension WorkoutFinishUITests {
                 .matching(NSPredicate(format: "label BEGINSWITH %@", "Plank"))
                 .firstMatch
             XCTAssertTrue(plank.appears(), "The opened workout shows no Plank")
+            fixesItsSet(of: plank, in: app)
             app.tapBack()
             XCTAssertTrue(logged.appears(), "Back did not return to Log")
             // The calendar's days show once, in the bar, read as words.
@@ -93,6 +94,28 @@ extension WorkoutFinishUITests {
         }
         deleteFromLog(named: name, in: app)
         dialogFinishGoesToLog(named: name, in: app)
+    }
+
+    /// From the opened workout: the exercise's sets, the sheet that fixes one, and what it says
+    /// once fixed. What a fix stores is `AppSessionFinishedScreenTests`'.
+    private func fixesItsSet(of exercise: XCUIElement, in app: XCUIApplication) {
+        exercise.tap()
+        let set = app.buttons
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Set 1"))
+            .firstMatch
+        XCTAssertTrue(set.appears(), "Tapping the exercise shows no sets")
+        XCTAssertTrue(set.settles(), "The set kept moving")
+        let before = set.label
+        set.tap()
+        let more = app.buttons["Increase"].firstMatch
+        XCTAssertTrue(more.appears(), "The set opened no sheet")
+        XCTAssertTrue(more.settles(), "The sheet kept moving")
+        more.tap()
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(more.disappears(), "The sheet stayed")
+        XCTAssertNotEqual(set.label, before, "The set reads as it did")
+        app.tapBack()
+        XCTAssertTrue(exercise.appears(), "Back did not return to the workout")
     }
 
     /// The system's swipe actions and alert, composed on Log's scroll view, show only in the

@@ -23,7 +23,8 @@ public enum HealthAccess: String, Equatable, Sendable {
 public struct HealthClient: Sendable {
     /// The access the system gives now; synchronous, as HealthKit answers it.
     public var access: @Sendable () -> HealthAccess
-    /// Brings up Apple's sheet, asking only to write workouts; returns at once if answered before.
+    /// Brings up Apple's sheet, asking to write workouts and to read heart rate, nothing else;
+    /// returns at once if both were answered before.
     public var ask: @Sendable () async throws -> Void
     /// Removes every workout the app saved for any of the workout sessions, by the tag each
     /// carries; succeeds when none is there.
@@ -34,24 +35,41 @@ public struct HealthClient: Sendable {
     /// remove-then-save at a time per workout session, since the replace is not safe against
     /// itself: two run side by side can both remove before either saves, and leave two.
     public var save: @Sendable (HealthWorkout) async throws -> UUID?
+    /// Whether the person was never asked to let the app read heart rate, so asking would bring
+    /// Apple's sheet up. Health never says what they answered.
+    public var asksForHeartRate: @Sendable () async -> Bool
+    /// Brings up Apple's sheet, asking only to read heart rate; returns at once if answered before.
+    public var askForHeartRate: @Sendable () async throws -> Void
+    /// The heart rate Health has over a stretch of time, in order, from the one source with the
+    /// most of it. Empty with none, and just the same when the person said no.
+    public var heartRates: @Sendable (DateInterval) async throws -> [HeartRate]
 
     public init(
         access: @escaping @Sendable () -> HealthAccess,
         ask: @escaping @Sendable () async throws -> Void,
         remove: @escaping @Sendable ([WorkoutSession.ID]) async throws -> Void,
         save: @escaping @Sendable (HealthWorkout) async throws -> UUID?,
+        asksForHeartRate: @escaping @Sendable () async -> Bool,
+        askForHeartRate: @escaping @Sendable () async throws -> Void,
+        heartRates: @escaping @Sendable (DateInterval) async throws -> [HeartRate],
     ) {
         self.access = access
         self.ask = ask
         self.remove = remove
         self.save = save
+        self.asksForHeartRate = asksForHeartRate
+        self.askForHeartRate = askForHeartRate
+        self.heartRates = heartRates
     }
 
-    /// No Health: nothing asked, removed, or saved.
+    /// No Health: nothing asked, removed, saved, or read.
     public static let unavailable = Self(
         access: { .unavailable },
         ask: { },
         remove: { _ in },
         save: { _ in nil },
+        asksForHeartRate: { false },
+        askForHeartRate: { },
+        heartRates: { _ in [] },
     )
 }

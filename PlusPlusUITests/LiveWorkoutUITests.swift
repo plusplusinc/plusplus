@@ -56,7 +56,7 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
     }
 
     /// Start grows the first exercise to just under the bar, the next one in view under it, and
-    /// puts End and the time key in the bar.
+    /// puts the time key in the bar, with no End while it runs.
     @MainActor
     private func startShowsTheCurrentExercise(in app: XCUIApplication) {
         XCTContext.runActivity(named: "Start grows the first exercise into the current one") { _ in
@@ -76,7 +76,7 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
             )
             XCTAssertTrue(app.workoutTime.appears(), "Start began no workout")
             XCTAssertEqual(app.workoutTime.label, "Pause")
-            XCTAssertTrue(app.endKey.exists)
+            XCTAssertFalse(app.endKey.exists, "End shows while the workout runs")
             XCTAssertTrue(app.buttons["Start"].disappears(), "Start stayed in a workout")
             XCTAssertFalse(app.buttons["Menu"].exists, "++ stayed in a workout")
             let rows = app.exerciseRows
@@ -189,7 +189,8 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
     }
 
     /// Paused, the time holds, the time key reads Resume, and the key at the bottom reads
-    /// Continue workout; Continue resumes it, logging nothing, and the time carries on.
+    /// Continue workout, End beside it; Continue resumes it, logging nothing, the time carries on,
+    /// and End goes.
     @MainActor
     private func pauseAndResume(in app: XCUIApplication) {
         XCTContext.runActivity(named: "Pause holds the time; Continue carries on") { _ in
@@ -203,8 +204,10 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
             // Waited out in full when it holds. The time reads in whole seconds, so a second and
             // a half sees a tick if one comes.
             XCTAssertEqual(reading(key.seconds, until: { $0 != held }, within: 1.5), held)
+            XCTAssertTrue(app.endKey.exists, "Paused, no End beside Continue")
             app.tapWorkoutKey(reading: "Continue workout")
             XCTAssertEqual(reading(key.label, becoming: "Pause", within: 2), "Pause")
+            XCTAssertTrue(app.endKey.disappears(), "Continue left End up")
             // Returns at the first tick, so a longer window costs nothing when the time runs.
             XCTAssertGreaterThan(reading(key.seconds, until: { $0 > held }, within: 2.5), held)
             // Waited out in full when nothing was logged, after the tick's wait above.
