@@ -5,6 +5,7 @@
 #   scripts/run.sh set-logging        # ...to .build/screenshots/set-logging.png
 #   scripts/run.sh --stress [name]    # into the stress workout below; ...stress.png by default
 #   scripts/run.sh --stress-started [name]  # the same workout started, on its first exercise
+#   scripts/run.sh --soon ...         # any of these, giving up after 30 s with no simulator free
 #   PLUSPLUS_SIMULATOR="iPhone 17 Pro" scripts/run.sh
 #
 # It borrows a shared simulator, waiting while all are in use, and holds it until
@@ -27,9 +28,11 @@ STRESS=(
     # 2. Bulgarian split squat: one side at a time, in the superset (numbers that jump between
     #    the sides).
     # 3. Romanian deadlift: three sets with a two-minute rest after each.
-    # 4. Side plank: timed, three sets, one side at a time.
+    # 4. Side plank: timed, three sets, one side at a time, for 18m 20s (a time past ten minutes,
+    #    too long for a control that fit 30s and 1m), which makes its automatic rest 10m.
     -seedExercises dumbbell-bench-press,bulgarian-split-squat,romanian-deadlift,side-plank
     -seedSuperset 0,1
+    -seedTime 1100
 )
 # Above the default, where names wrap. The simulator's own setting, not a launch argument, so
 # `scripts/sim.sh shots`, `content-size`, and `relaunch` still change or keep it.
@@ -42,6 +45,12 @@ usage() {
 
 ARGS=()
 TEXT_SIZE=
+# A flag, since an agent's allowed commands match by how they start, which a variable set in front
+# of the command would change.
+if [ "${1:-}" = --soon ]; then
+    export PLUSPLUS_SIM_WAIT_SECONDS=30
+    shift
+fi
 case "${1:-}" in
     --stress | --stress-started)
         [ $# -le 2 ] && [[ "${2:-}" != -* ]] || usage

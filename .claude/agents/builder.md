@@ -36,10 +36,11 @@ reverse: keep it, and report what it costs.
 ## Rounds
 
 When the slice has something to see, get a first version running as soon as the maintainer's
-feedback would help. A round is one change, `scripts/run.sh` (`--stress` on the workout screen),
-one look at its screenshot, a new commit (never amend), the handoff note brought up to date, and
-a reply with the hash, what changed, and what was skipped. No tests, lint, docs, review, PR, or
-push during the loop, even when the lead's prompt asks for them. Hand back within 15 minutes.
+feedback would help. A round is one change, `scripts/run.sh` (`--stress` on the workout screen), one
+look at what changed, open, at its longest values, a new commit (never amend), the handoff note
+brought up to date, and a reply with the hash, what changed, and what was skipped. No tests, lint,
+docs, review, PR, or push during the loop, even when the lead's prompt asks for them. Hand back
+within 15 minutes.
 
 ## When it works
 
