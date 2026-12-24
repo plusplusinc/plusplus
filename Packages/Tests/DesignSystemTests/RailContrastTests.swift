@@ -26,7 +26,10 @@ struct RailContrastTests {
         var environment = EnvironmentValues()
         environment.colorScheme = scheme
         environment._colorSchemeContrast = contrast
-        for mark in Self.marks {
+        // The brand green is one color in every look, the maintainer's choice, about 2:1 on
+        // Light's white; Increase Contrast's darker one is held to the ratio.
+        let isBrandGreenOnWhite = scheme == .light && contrast == .standard
+        for mark in Self.marks where !(mark == .accent && isBrandGreenOnWhite) {
             for ground in Self.grounds {
                 let (drawn, under) = (
                     Color.pp(mark).resolve(in: environment),

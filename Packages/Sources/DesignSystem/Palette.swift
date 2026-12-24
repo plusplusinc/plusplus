@@ -67,6 +67,7 @@ nonisolated struct Palette: Sendable {
             .barTitle: white.resolved(),
             .primaryKey: white.resolved(),
             .onPrimaryKey: background.resolved(),
+            .onAccent: background.resolved(),
             .surface: surface.resolved(),
             .surfaceRaised: raised.resolved(),
             .selectionFill: raised.resolved(),

@@ -101,8 +101,9 @@ public struct LoggedRow: Equatable, Sendable {
 extension WorkoutSession {
     /// The row `exercise` was last logged on here; nil if it has no set of it. The latest set by
     /// its time, as one from the Watch heard late joins out of order (`LiveWorkout.joining(_:)`);
-    /// of two at one time, the later in place.
+    /// of two at one time, the later in place. A set the finish cut short doesn't count.
     public func lastLogged(_ exercise: Exercise.ID) -> LoggedRow? {
+        let sets = sets.filter { !isCutShort($0) }
         guard let latest = sets.reversed().filter({ $0.exerciseID == exercise })
             .max(by: { $0.loggedAt < $1.loggedAt })
         else { return nil }
@@ -114,6 +115,16 @@ extension WorkoutSession {
             last: LoggedRound(round: latest.round, sides: byRound[latest.round] ?? [latest]),
             loggedAt: latest.loggedAt,
         )
+    }
+
+    /// Whether `set` was still counting when the workout was finished, which logged it at the time
+    /// done (`LiveWorkout.finishing(at:)`): a timed set short of its plan, logged where the
+    /// workout's clock stopped. A set logged early by its key has some of the clock after it.
+    private func isCutShort(_ set: LoggedSet) -> Bool {
+        guard let endedAt, let logged = set.clockWhenLogged, set.numbers.target.isTime,
+              set.numbers.target.amount < set.plannedNumbers.target.amount
+        else { return false }
+        return abs(clock(at: endedAt) - logged) < 0.001
     }
 }
 

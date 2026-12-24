@@ -49,7 +49,7 @@ private struct FloatingCircle<Label: View>: View {
         label
             .labelStyle(.iconOnly)
             .font(.ppFloatingIcon)
-            .foregroundStyle(.pp(.onPrimaryKey))
+            .foregroundStyle(.pp(.onAccent))
             .frame(width: diameter, height: diameter)
             .background(Circle().fill(.pp(.accent)))
             .contentShape(.circle)
