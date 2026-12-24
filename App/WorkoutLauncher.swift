@@ -5,11 +5,12 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// Opens where the app launches (`Store.Launch`) before showing it: the workout, so the title
-/// never shows New workout and then the saved name, or, after a finish, the Workouts list with
-/// its rows already read. A launch that can't read what was saved shows `UnreadScreen` instead.
+/// Opens the store, and where the app launches (`Store.Launch`) before showing it: the workout,
+/// so the title never shows New workout and then the saved name, or, after a finish, the Workouts
+/// list with its rows already read. A launch that can't open the store or read what was saved
+/// shows `UnreadScreen` instead, and one whose store a newer version saved, `UpdateScreen`.
 struct WorkoutLauncher: View {
-    let store: Store?
+    @Binding var store: Store?
     let namer: WorkoutNamer
     let resetsStore: Bool
 
@@ -26,10 +27,13 @@ struct WorkoutLauncher: View {
     @State private var sceneReturn = SceneReturn()
     /// The launch's tries: Try again raises it, which runs the launch again.
     @State private var tries = 0
-    /// The try whose read last failed: while there is one, `UnreadScreen` shows in the workout's
-    /// place, and no session is made, so nothing writes, until a read succeeds. Try again starts
-    /// a try only once the last has failed, one at a time.
+    /// The try that last failed: while there is one, `UnreadScreen` shows in the workout's place,
+    /// and no session is made, so nothing writes, until one succeeds. Try again starts a try only
+    /// once the last has failed, one at a time.
     @State private var failedTry: Int?
+    /// Whether the store was saved by a newer version of the app: then only `UpdateScreen` shows,
+    /// as updating opens it and trying again wouldn't.
+    @State private var isSavedByNewerVersion = false
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
 
@@ -107,6 +111,8 @@ struct WorkoutLauncher: View {
                 NotificationCenter.default
                     .publisher(for: UIApplication.significantTimeChangeNotification),
             ) { _ in Task { await session.newDay(weightUnit: WeightUnit(region: locale)) } }
+        } else if isSavedByNewerVersion {
+            UpdateScreen()
         } else {
             Color.pp(.background)
                 .ignoresSafeArea()
@@ -119,19 +125,10 @@ struct WorkoutLauncher: View {
                     }
                 }
                 .task(id: tries) {
-                    guard let launch = await launch() else {
+                    guard let session = await openSession() else {
                         failedTry = tries
                         return
                     }
-                    let session = await AppSession(
-                        launch: launch,
-                        today: now(),
-                        weekPlan: weekPlan(),
-                        exercises: exercises(),
-                        store: store,
-                        namer: namer,
-                        health: HealthSaving(client: healthClient),
-                    )
                     session.now = now
                     // Read before anything can be added or edited; it is one small row for each
                     // exercise ever set.
@@ -184,54 +181,44 @@ struct WorkoutLauncher: View {
         return { .now }
     }
 
-    /// Read after `launch()`, which may reset the store first. Nil when the read fails, so the
-    /// session never saves an empty plan over the stored one.
-    private func weekPlan() async -> WeekPlan? {
-        guard let store else { return WeekPlan() }
-        do {
-            return try await store.weekPlan()
-        } catch {
-            Logger.app.error("No week plan: it didn't load: \(error)")
-            return nil
-        }
-    }
-
-    /// Read after `launch()`, which may reset the store first.
-    private func exercises() async -> ExerciseList {
-        guard let store else { return .builtIn }
-        do {
-            return try await store.exercises()
-        } catch {
-            Logger.app.error("Only the built-in exercises: the created ones didn't load: \(error)")
-            return .builtIn
-        }
-    }
-
-    /// Nil when the read fails, so the app opens no workout beside one in progress it couldn't
-    /// read, and saves nothing over it.
-    private func launch() async -> Store.Launch? {
-        guard let store else { return .newWorkout }
+    /// Opens the store, unless it is open, and a session on what it holds. Nil when either
+    /// fails, so the app opens no workout beside what it couldn't read, and saves nothing over
+    /// it. The store is let go then, so the next try opens it again rather than reading through
+    /// one that may be what failed.
+    private func openSession() async -> AppSession? {
         do {
             #if DEBUG
-            if tries < LaunchOptions.failedLaunchReads {
-                throw LaunchOptions.FailedRead()
-            }
-            if resetsStore {
-                try await LaunchOptions.resetStore(
-                    store,
-                    weightUnit: WeightUnit(region: locale),
-                    namer: namer,
-                )
+            if tries < LaunchOptions.failedLaunches {
+                throw LaunchOptions.FailedLaunch()
             }
             #endif
-            return try await store.launch(weightUnit: WeightUnit(region: locale), now: now())
+            let opened = try store ?? Store.open(.local)
+            store = opened
+            let weightUnit = WeightUnit(region: locale)
+            #if DEBUG
+            if resetsStore {
+                try await LaunchOptions.resetStore(opened, weightUnit: weightUnit, namer: namer)
+            }
+            #endif
+            return try await AppSession(
+                opening: opened,
+                weightUnit: weightUnit,
+                now: now(),
+                namer: namer,
+                health: HealthSaving(client: healthClient),
+            )
+        } catch is Store.SavedByNewerVersion {
+            Logger.app.error("A newer version saved the store: asking for the update")
+            isSavedByNewerVersion = true
         } catch {
-            Logger.app.error("Opening nothing: the launch read failed: \(error)")
-            return nil
+            Logger.app.fault("Opening nothing: the store didn't open or read: \(error)")
         }
+        store = nil
+        return nil
     }
 }
 
 #Preview {
-    WorkoutLauncher(store: nil, namer: .muscleGroupsOnly, resetsStore: false)
+    @Previewable @State var store = try? Store.open(.inMemory)
+    WorkoutLauncher(store: $store, namer: .muscleGroupsOnly, resetsStore: false)
 }
