@@ -16,11 +16,17 @@ struct IdlePage: View {
 
     var body: some View {
         if let turnOn {
-            ScrollView {
-                words(title: "Apple Health is off", detail: turnOn)
+            // From under the clock to the screen's foot, so nothing scrolls up beside the clock.
+            WholeScreen { _, _ in
+                ScrollView {
+                    words(title: "Health is off", detail: turnOn)
+                        .padding(.bottom, WatchPage.leastInk)
+                }
+                .defaultScrollAnchor(.center, for: .alignment)
+                .scrollBounceBehavior(.basedOnSize)
+                .clipped()
+                .padding(.top, WatchPage.topInset)
             }
-            .defaultScrollAnchor(.center, for: .alignment)
-            .scrollBounceBehavior(.basedOnSize)
         } else {
             words(
                 title: "No workout running",
@@ -50,18 +56,15 @@ struct IdlePage: View {
         .padding(.horizontal, WatchPage.sideInset)
     }
 
+    /// How to turn Health on, where it is off, short enough to read on a 40 mm Watch without
+    /// scrolling at the default text size. The phone's app reads a change made in Health, and
+    /// tells the Watch, once it is next opened, as it is to start a workout.
     private var turnOn: LocalizedStringKey? {
         switch phoneHealth {
         case .off:
-            """
-            To follow workouts here, open Apple Health on your iPhone, tap your picture, then \
-            Privacy › Apps › PlusPlus.
-            """
+            "In Health on your iPhone, tap your picture, then Privacy › Apps › PlusPlus."
         case .notAsked:
-            """
-            To follow workouts here, open Settings in PlusPlus on your iPhone and tap \
-            Sync to Apple Health.
-            """
+            "In PlusPlus on your iPhone, open Settings and tap Sync to Apple Health."
         case .on, .unavailable, nil:
             nil
         }
