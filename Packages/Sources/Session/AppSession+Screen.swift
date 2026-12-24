@@ -17,8 +17,6 @@ extension AppSession {
         case log
         /// A muscle group's own screen, pushed onto Log from its Balance row.
         case muscleGroup(MuscleGroup)
-        /// The open workout, made from a muscle group's screen, on Log, and pushed onto it.
-        case groupWorkout(MuscleGroup)
         /// A finished workout session, pushed onto Log from its History tab.
         case workoutSession(WorkoutSession.ID)
 
@@ -26,19 +24,8 @@ extension AppSession {
         /// drawer.
         public var isPushed: Bool {
             switch self {
-            case .muscleGroup, .workoutSession: true
-            case .pushedWorkout, .weekWorkout, .groupWorkout: true
+            case .pushedWorkout, .weekWorkout, .muscleGroup, .workoutSession: true
             case .workout, .workouts, .week, .log: false
-            }
-        }
-
-        /// The screen the open workout is pushed over, where back goes; nil when it isn't pushed.
-        var underWorkout: Self? {
-            switch self {
-            case .pushedWorkout: .workouts
-            case .weekWorkout: .week
-            case let .groupWorkout(group): .muscleGroup(group)
-            case .workout, .workouts, .week, .log, .muscleGroup, .workoutSession: nil
             }
         }
     }
@@ -225,34 +212,37 @@ extension AppSession {
         switch place {
         case .workouts: screen = .workouts
         case .week: screen = .week
-        case .log: arriveOnLog()
+        case .log: screen = .log
         case .workout: break
         }
     }
 
-    /// Pops the workout pushed onto the Workouts screen, Week, or a muscle group's screen, showing
-    /// that screen again, as its back button and back swipe do. A push goes through `open`,
-    /// `startNew`, or `startNewInWeek`. Add exercise goes with the workout, and so does New's ask
-    /// to open it: a sheet set as a back swipe ends, with nothing left to show it, would otherwise
-    /// come up over the next workout shown. Refused while a workout is in progress, which nothing
-    /// leaves until it ends. Through a trip, the pop goes ahead, and the trip still lands on its
-    /// place; through its lead no touch reaches the app to ask (`isHeldStill`). A workout left
-    /// empty on Week leaves its order (`leaveWeekIfEmpty()`).
+    /// Pops the workout pushed onto the Workouts screen or Week, showing that screen again, as
+    /// its back button and back swipe do. A push goes through `open`, `startNew`, or
+    /// `startNewInWeek`. Add exercise goes with the workout, and so does New's ask to open it: a
+    /// sheet set as a back swipe ends, with nothing left to show it, would otherwise come up over
+    /// the next workout shown. Refused while a workout is in progress, which nothing leaves until
+    /// it ends. Through a trip, the pop goes ahead, and the trip still lands on its place; through
+    /// its lead no touch reaches the app to ask (`isHeldStill`). A workout left empty on Week
+    /// leaves its order (`leaveWeekIfEmpty()`).
     public func popWorkout() {
-        guard workoutSession == nil, let under = screen.underWorkout else { return }
-        screen = under
-        if under == .week {
+        guard workoutSession == nil else { return }
+        switch screen {
+        case .pushedWorkout: screen = .workouts
+        case .weekWorkout:
+            screen = .week
             leaveWeekIfEmpty()
+        default: return
         }
         opensAddExerciseOnShow = false
         addExercise = nil
     }
 
-    /// The list a screen a workout is pushed onto draws, Workouts, Routine, or a muscle group's:
-    /// `held`, the list as the push left it, while the workout is pushed, so an edit to
-    /// it redraws nothing hidden; the list as it is now once it isn't, whatever popped it.
+    /// The list a screen a workout is pushed onto draws, Workouts or Routine: `held`, the list
+    /// as the push left it, while something is pushed, so an edit to the workout redraws nothing
+    /// hidden; the list as it is now once nothing is, whatever popped it.
     public func listed(heldWhilePushed held: [Workout]?) -> [Workout] {
-        if screen.underWorkout != nil, let held { held } else { listed }
+        if screen.isPushed, let held { held } else { listed }
     }
 
     /// The place showing: the Workouts screen, Log, or a workout, which the drawer marks as
@@ -262,7 +252,7 @@ extension AppSession {
         case .workouts: .workouts
         case .week: .week
         case .log, .muscleGroup, .workoutSession: .log
-        case .workout, .pushedWorkout, .weekWorkout, .groupWorkout: .workout
+        case .workout, .pushedWorkout, .weekWorkout: .workout
         }
     }
 

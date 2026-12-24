@@ -3,38 +3,16 @@ import Foundation
 // How a muscle group's own screen reads, and what VoiceOver reads for it.
 
 extension MuscleGroup {
-    /// "Workouts for core".
+    /// "Core workouts", "Leg workouts".
     public var workoutsTitle: String {
-        "Workouts for \(name.lowercased())"
-    }
-
-    /// "See 3 workouts for core", "See 1 workout for core".
-    public func seeWorkoutsText(_ count: Int, locale: Locale = .current) -> String {
-        "See \(counted(count, "workout", "workouts", locale: locale)) for \(name.lowercased())"
-    }
-
-    /// "No workouts for core yet."
-    public var noWorkoutsText: String {
-        "No workouts for \(name.lowercased()) yet."
-    }
-
-    /// "Create a core workout", "Create an arm workout".
-    public var createWorkoutTitle: String {
-        "Create \(article) \(singular) workout"
-    }
-
-    /// Its name before a noun, "a shoulder exercise".
-    private var singular: String {
         switch self {
-        case .shoulders: "shoulder"
-        case .arms: "arm"
-        case .legs: "leg"
-        case .chest, .back, .core: name.lowercased()
+        case .arms: "Arm workouts"
+        case .back: "Back workouts"
+        case .chest: "Chest workouts"
+        case .core: "Core workouts"
+        case .legs: "Leg workouts"
+        case .shoulders: "Shoulder workouts"
         }
-    }
-
-    private var article: String {
-        self == .arms ? "an" : "a"
     }
 }
 

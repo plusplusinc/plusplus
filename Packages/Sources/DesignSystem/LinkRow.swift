@@ -1,47 +1,45 @@
 import SwiftUI
 
-/// A row in a card that goes to another place in the app: a title saying what is there, its
-/// numbers in SF Mono, over a quieter line saying where that is, and a forward chevron. Both
-/// lines wrap. The caller makes it a button. At least a tap target tall; VoiceOver reads it as
-/// one element.
+/// The label of a button that goes to another place in the app: the place's icon, a title that
+/// wraps, and a forward chevron, alone on a `Card`'s ground. At least a tap
+/// target tall; VoiceOver reads the title.
 public struct LinkRow: View {
     private let title: String
-    private let detail: String
+    private let systemImage: String
 
-    public init(_ title: String, detail: String) {
+    public init(_ title: String, systemImage: String) {
         self.title = title
-        self.detail = detail
+        self.systemImage = systemImage
     }
 
     public var body: some View {
-        HStack(spacing: Spacing.sm) {
-            VStack(alignment: .leading, spacing: Spacing.xxs) {
-                Text(AttributedString.monoNumbers(title, font: .ppRowTitleNumber))
-                    .font(.ppRowTitle)
-                    .foregroundStyle(.pp(.textPrimary))
-                    .accessibilityLabel(title)
-                Text(detail)
-                    .font(.ppRowDetail)
-                    .foregroundStyle(.pp(.textSecondary))
-            }
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: Spacing.md) {
+            Image(systemName: systemImage)
+                .accessibilityHidden(true)
+            Text(title)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.forward")
                 .font(.ppCaption.weight(.semibold))
                 .foregroundStyle(.pp(.textSecondary))
                 .accessibilityHidden(true)
         }
+        .font(.ppRowTitle)
+        .foregroundStyle(.pp(.textPrimary))
         .padding(.vertical, Spacing.sm + Spacing.xs)
         .frame(minHeight: Touch.minimum)
+        .padding(.horizontal, Spacing.md)
+        .background(
+            Color.pp(.well),
+            in: .rect(cornerRadius: Radius.card, style: .continuous),
+        )
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
     }
 }
 
 #Preview {
-    Card("Workouts for legs") {
-        LinkRow("See 3 workouts for legs", detail: "In Workouts, filtered to Legs")
-    }
-    .padding(Spacing.md)
-    .background(Color.pp(.background))
+    LinkRow("Leg workouts", systemImage: "checklist")
+        .padding(Spacing.md)
+        .background(Color.pp(.background))
 }

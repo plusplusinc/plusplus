@@ -20,9 +20,6 @@ import WorkoutStore
 /// Balance row pushes that muscle group's own screen (`MuscleGroupScreen`).
 struct LogScreen: View {
     @Bindable var session: AppSession
-    let namer: WorkoutNamer
-    /// A pushed workout's finishes, whose impacts play above this screen.
-    @Binding var finishBeats: FinishBeats
 
     enum Tab: Hashable, CaseIterable {
         case history
@@ -41,9 +38,6 @@ struct LogScreen: View {
     /// View state: it starts on History each time Log opens from the drawer, and holds across a
     /// push and pop, since the stack keeps its root.
     @State var tab = Tab.history
-    /// End asked on the pushed workout in progress: its dialog shows from here, outside the
-    /// stack, with that screen's finish and discard.
-    @State private var pushedEnd: EndChoices?
     /// The workout session Delete last asked about, kept as the alert goes, so its line keeps the
     /// name and day.
     @State var deleting: WorkoutSession?
@@ -75,10 +69,8 @@ struct LogScreen: View {
     static let leaveTime = Duration.milliseconds(350)
 
     /// Seeded from the session, so the first frame already leaves a workout just finished out.
-    init(session: AppSession, namer: WorkoutNamer, finishBeats: Binding<FinishBeats>) {
+    init(session: AppSession) {
         self.session = session
-        self.namer = namer
-        _finishBeats = finishBeats
         _arriving = State(initialValue: session.justFinished)
     }
 
@@ -124,14 +116,9 @@ struct LogScreen: View {
                 }
             }
             .navigationDestination(item: pushedGroup) { group in
-                MuscleGroupScreen(
-                    group: group,
-                    session: session,
-                    namer: namer,
-                    finishBeats: $finishBeats,
-                    pushedEnd: $pushedEnd,
-                    onSeeWorkouts: { goToWorkouts(narrowedBy: $0) },
-                )
+                MuscleGroupScreen(group: group, session: session) {
+                    goToWorkouts(narrowedBy: WorkoutFilter(muscleGroups: [group]))
+                }
             }
             .navigationTitle("Log")
             .navigationBarTitleDisplayMode(.inline)
@@ -159,10 +146,7 @@ struct LogScreen: View {
             let day = workoutSession.dayText(locale: locale, calendar: calendar)
             Text("\(Self.name(of: workoutSession)), \(day)")
         }
-        .endWorkoutDialog(choosing: $pushedEnd, session: session)
         .task { await bringIn() }
-        // A muscle group's screen counts the saved workouts, so they are read before one is pushed.
-        .task { await session.refreshRecent(weightUnit: WeightUnit(region: locale)) }
     }
 
     /// Reads the log, and brings a workout just finished into History once the drawer has
@@ -265,13 +249,10 @@ struct LogScreen: View {
         }
     }
 
-    /// The stack's other push: a muscle group's screen, there under a workout pushed over it.
+    /// The stack's other push: a muscle group's screen.
     private var pushedGroup: Binding<MuscleGroup?> {
         Binding {
-            switch session.screen {
-            case let .muscleGroup(group), let .groupWorkout(group): group
-            default: nil
-            }
+            if case let .muscleGroup(group) = session.screen { group } else { nil }
         } set: { group in
             if group == nil {
                 session.popMuscleGroup()
@@ -315,7 +296,5 @@ struct LogScreen: View {
             store: nil,
             namer: .muscleGroupsOnly,
         ),
-        namer: .muscleGroupsOnly,
-        finishBeats: .constant(FinishBeats()),
     )
 }

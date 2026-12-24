@@ -57,8 +57,6 @@ public final class AppSession {
     /// group's screen, until it shows (`takeWorkoutsFilter()`) or the app goes to show another
     /// place (`endTrip(showing:)`).
     @ObservationIgnored public internal(set) var workoutsFilter: WorkoutFilter?
-    /// Counts the arrivals on Log with a workout to bring in, each a fresh Log (`arriveOnLog()`).
-    public internal(set) var logArrivals = 0
     /// The finished workout sessions as of the last read (`refreshLog()`), with any finished since
     /// (`finish(at:)`); nil until the first read.
     public internal(set) var log: WorkoutLog?
@@ -330,29 +328,27 @@ public final class AppSession {
         }
     }
 
-    /// Pushes a new, empty workout, onto the Workouts screen or as `pushed`; an empty one open
-    /// already is shown as it is. Nothing is saved for the new workout until it changes. Either
-    /// way Add exercise starts with no filter: to the person, New is a different workout.
-    public func startNew(pushing pushed: Screen = .pushedWorkout) async {
+    /// Pushes a new, empty workout onto the Workouts screen; an empty one open already is shown
+    /// as it is. Nothing is saved for the new workout until it changes. Either way Add exercise
+    /// starts with no filter: to the person, New is a different workout.
+    public func startNew() async {
         guard !isSwitching else { return }
         addExerciseFilter = ExerciseFilter()
         guard !current.holdsNothing else {
-            return show(current, on: pushed)
+            return show(current)
         }
-        await switchTo(pushing: pushed) { Workout() }
+        await switchTo { Workout() }
     }
 
-    /// New from the Workouts list's Create workout row, shown while any of its filters is on, or
-    /// from a muscle group's screen, on that group: `startNew()`, then Add exercise starts on
-    /// the filter's Muscle and Equipment, its Length carrying nothing, and comes up by itself once
-    /// the workout screen has arrived and the new workout has rested
-    /// (`takeAddExerciseOnShow(after:isTouched:)`), with no filter if none carried.
-    public func startNew(
-        from listFilter: WorkoutFilter,
-        pushing pushed: Screen = .pushedWorkout,
-    ) async {
+    /// New from the Workouts list's Create workout row, shown while any of its filters is on:
+    /// `startNew()`, then Add exercise starts on the list's Muscle and Equipment filters, its
+    /// Length carrying nothing, and comes up by itself once the workout screen has arrived and
+    /// the new workout has rested (`takeAddExerciseOnShow(after:isTouched:)`), with no filter if
+    /// none
+    /// carried.
+    public func startNew(from listFilter: WorkoutFilter) async {
         guard !isSwitching else { return }
-        await startNew(pushing: pushed)
+        await startNew()
         guard current.holdsNothing else { return }
         // After the show, whose reset on a new workout's id would wipe it.
         addExerciseFilter = listFilter.carried

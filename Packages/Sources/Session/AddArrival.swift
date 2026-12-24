@@ -58,7 +58,7 @@ public struct AddArrival: Identifiable, Equatable, Sendable {
         case start
         /// ++ tapped, or an edge swipe under way: the drawer asked for.
         case drawer
-        /// Back, or a back swipe, off a workout pushed on Workouts, Week, or a muscle group.
+        /// Back, or a back swipe, off a workout pushed on Workouts or Week.
         case back
         /// Another exercise picked or created.
         case add
