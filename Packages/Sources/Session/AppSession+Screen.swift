@@ -17,7 +17,7 @@ extension AppSession {
         case log
         /// A muscle group's own screen, pushed onto Log from its Balance row.
         case muscleGroup(MuscleGroup)
-        /// The open workout, pushed onto a muscle group's screen, on Log, or made from it.
+        /// The open workout, made from a muscle group's screen, on Log, and pushed onto it.
         case groupWorkout(MuscleGroup)
         /// A finished workout session, pushed onto Log from its History tab.
         case workoutSession(WorkoutSession.ID)
@@ -30,11 +30,6 @@ extension AppSession {
             case .pushedWorkout, .weekWorkout, .groupWorkout: true
             case .workout, .workouts, .week, .log: false
             }
-        }
-
-        /// Whether the open workout is pushed over a screen that lists it.
-        var isWorkoutPushed: Bool {
-            underWorkout != nil
         }
 
         /// The screen the open workout is pushed over, where back goes; nil when it isn't pushed.
@@ -77,6 +72,17 @@ extension AppSession {
         workoutsFilter = filter
     }
 
+    /// `show(_:after:throughDrawer:markWait:)` to Workouts, the list opening narrowed by `filter`.
+    public func showWorkouts(
+        narrowedBy filter: WorkoutFilter,
+        throughDrawer opening: DrawerOpening,
+        markWait: Duration,
+    ) {
+        guard trip == nil else { return }
+        show(.workouts, throughDrawer: opening, markWait: markWait)
+        workoutsFilter = filter
+    }
+
     /// The filter Workouts was asked to open narrowed by, spent: its next opening starts with none.
     public func takeWorkoutsFilter() {
         workoutsFilter = nil
@@ -105,7 +111,6 @@ extension AppSession {
     /// it (`justFinished`); one anywhere else leaves none.
     public func show(
         _ place: Showing,
-        narrowedBy filter: WorkoutFilter? = nil,
         after lead: Duration = .zero,
         throughDrawer opening: DrawerOpening,
         markWait: Duration,
@@ -119,7 +124,6 @@ extension AppSession {
         if place != .log {
             justFinished = nil
         }
-        workoutsFilter = filter
         let hasLead = lead > .zero
         trip = DrawerTrip(place: place, step: hasLead ? .lead : .drawer)
         let timing = TripTiming(opening: opening, markWait: markWait)
@@ -248,7 +252,7 @@ extension AppSession {
     /// `held`, the list as the push left it, while the workout is pushed, so an edit to
     /// it redraws nothing hidden; the list as it is now once it isn't, whatever popped it.
     public func listed(heldWhilePushed held: [Workout]?) -> [Workout] {
-        if screen.isWorkoutPushed, let held { held } else { listed }
+        if screen.underWorkout != nil, let held { held } else { listed }
     }
 
     /// The place showing: the Workouts screen, Log, or a workout, which the drawer marks as

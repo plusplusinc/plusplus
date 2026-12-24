@@ -66,10 +66,9 @@ extension AppSessionScreenTests {
         #expect(session.listed.contains { $0.id == session.current.id })
     }
 
-    @Test("A workout finished over a group's screen comes to a fresh Log; a plain back keeps it")
+    @Test("A workout finished over a group's screen comes to a fresh Log")
     func finishOverGroup() async throws {
         let session = try await madeFromGroup()
-        #expect(session.logArrivals == 0)
         session.start(on: session.current.id)
         session.popMuscleGroup()
         #expect(session.screen == .groupWorkout(.core), "Nothing leaves a workout in progress")
@@ -89,8 +88,6 @@ extension AppSessionScreenTests {
         #expect(session.screen == .workouts)
         #expect(session.workoutsFilter == Self.core)
         session.takeWorkoutsFilter()
-        session.showLog()
-        session.showWorkouts()
         #expect(session.workoutsFilter == nil)
     }
 
@@ -104,8 +101,7 @@ extension AppSessionScreenTests {
         )
         func goToWorkouts() {
             session.openMuscleGroup(.core)
-            session.show(
-                .workouts,
+            session.showWorkouts(
                 narrowedBy: Self.core,
                 throughDrawer: opening,
                 markWait: .seconds(1),

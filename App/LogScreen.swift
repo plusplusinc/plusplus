@@ -294,7 +294,7 @@ struct LogScreen: View {
             session.showWorkouts(narrowedBy: filter)
             return
         }
-        session.showThroughDrawer(.workouts, narrowedBy: filter, reduceMotion: reduceMotion)
+        session.showWorkoutsThroughDrawer(narrowedBy: filter, reduceMotion: reduceMotion)
     }
 
     /// Today as the session reads it, so a new day redraws Log as it does Routine
