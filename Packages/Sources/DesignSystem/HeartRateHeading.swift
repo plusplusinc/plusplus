@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The words over the chart: what is picked out in it. A name too long to sit beside its figures
+/// The words over the chart: what is picked out in it, else its highest. A name too long to sit
+/// beside its figures
 /// takes two lines, and where any of the workout's would, the heading always has room for two, so
 /// it is one height whatever it says.
 struct HeartRateHeading: View {
@@ -10,15 +11,13 @@ struct HeartRateHeading: View {
     /// Whether the screen is one exercise's, named in its title and not again here.
     let isOneExercise: Bool
 
-    /// The key's dot, as large as its words make it.
-    @ScaledMetric(relativeTo: .caption) private var keyDot: CGFloat = 8
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             // Unseen, for the tallest one's height.
-            line(Self.title, detail: "0", isKey: true)
+            line(Self.title, detail: trace.detail)
                 .hidden()
             if !isOneExercise {
                 ForEach(trace.exercises) { exercise in
@@ -42,7 +41,7 @@ struct HeartRateHeading: View {
                     .id(lit.id)
                     .transition(.opacity)
             } else {
-                line(Self.title, detail: "Set done", isKey: true)
+                line(Self.title, detail: trace.detail)
                     .transition(.opacity)
             }
         }
@@ -60,11 +59,7 @@ struct HeartRateHeading: View {
         Text(name).font(.ppRowTitle)
     }
 
-    private func line(
-        _ title: Text,
-        detail: String,
-        isKey: Bool = false,
-    ) -> some View {
+    private func line(_ title: Text, detail: String) -> some View {
         let isStacked = dynamicTypeSize.isAccessibilitySize
         let layout = isStacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xxs))
@@ -78,19 +73,12 @@ struct HeartRateHeading: View {
             if !isStacked {
                 Spacer(minLength: 0)
             }
-            HStack(spacing: Spacing.xs) {
-                if isKey {
-                    Circle()
-                        .fill(.pp(.done))
-                        .frame(width: keyDot, height: keyDot)
-                }
-                Text(AttributedString.monoNumbers(detail, font: .ppCaptionNumber))
-                    .font(.ppCaption)
-                    .foregroundStyle(.pp(.textSecondary))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-            }
-            .layoutPriority(1)
+            Text(AttributedString.monoNumbers(detail, font: .ppCaptionNumber))
+                .font(.ppCaption)
+                .foregroundStyle(.pp(.textSecondary))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .layoutPriority(1)
         }
     }
 }

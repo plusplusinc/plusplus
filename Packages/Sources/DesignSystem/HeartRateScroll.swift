@@ -22,7 +22,6 @@ public struct HeartRateScroll<Header: View, Rows: View>: View {
 
     @State private var link = HeartRateLink()
     @State private var position = ScrollPosition()
-    @ScaledMetric(relativeTo: .caption) private var labelRoom: CGFloat = 22
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -78,16 +77,15 @@ public struct HeartRateScroll<Header: View, Rows: View>: View {
     }
 
     private func chart(_ trace: HeartRateTrace) -> some View {
-        let drop = HeartRateChart.drop(labelRoom: labelRoom)
-        return PinnedHeartRate(trace: trace, link: link, drop: drop) { exercise in
-            link.pick(exercise)
-            if !link.isTouched || link.isCompact {
-                show(exercise)
+        PinnedHeartRate(trace: trace, link: link) { mark in
+            link.pick(mark)
+            if let mark, !link.isTouched || link.isCompact {
+                show(mark.exercise)
             }
         } onTouch: { isTouched in
             link.isTouched = isTouched
-            if !isTouched, let picked = link.picked {
-                show(picked)
+            if !isTouched, let mark = link.mark {
+                show(mark.exercise)
             }
         }
         .zIndex(1)
@@ -105,24 +103,27 @@ public struct HeartRateScroll<Header: View, Rows: View>: View {
 private struct PinnedHeartRate: View {
     let trace: HeartRateTrace
     let link: HeartRateLink
-    /// How much lower the chart is in its compact form.
-    let drop: CGFloat
-    let onPick: (String) -> Void
+    let onPick: (HeartRateTrace.Mark?) -> Void
     let onTouch: (Bool) -> Void
 
     /// How far under the bar the page has gone past the chart's place, no more than matters.
     @State private var past: CGFloat = 0
 
+    private static let height: CGFloat = 112
+    /// How much lower it is in its compact form.
+    private static let drop = height - HeartRateMetrics.compact
     /// How far on from its compact form rows are under it, for its foot's fade to be whole.
     private static let ramp = Spacing.md
 
     var body: some View {
         let isPinned = link.isPinned
-        let shrink = isPinned ? min(past / drop, 1) : 0
+        let shrink = isPinned ? min(past / Self.drop, 1) : 0
         VStack(spacing: 0) {
             HeartRateChart(
                 trace,
                 lit: link.lit,
+                picked: link.mark,
+                height: Self.height,
                 shrink: shrink,
                 onPick: onPick,
                 onTouch: onTouch,
@@ -130,19 +131,19 @@ private struct PinnedHeartRate: View {
             .padding(.horizontal, Spacing.md)
             .background { ground(shrink) }
             // The room it gave up, so nothing under it moves for that.
-            Color.clear.frame(height: drop * shrink)
+            Color.clear.frame(height: Self.drop * shrink)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
-            link.pinnedHeight = $0 - drop
+            link.pinnedHeight = $0 - Self.drop
         }
         .visualEffect { content, proxy in
             content.offset(y: isPinned ? max(-proxy.frame(in: .scrollView).minY, 0) : 0)
         }
-        .onGeometryChange(for: CGFloat.self) { [limit = drop + Self.ramp] proxy in
+        .onGeometryChange(for: CGFloat.self) { [limit = Self.drop + Self.ramp] proxy in
             min(max(-proxy.frame(in: .scrollView).minY, 0), limit)
         } action: {
             past = $0
-            link.isCompact = $0 >= drop
+            link.isCompact = $0 >= Self.drop
         }
     }
 
@@ -159,7 +160,7 @@ private struct PinnedHeartRate: View {
             )
             .frame(height: Spacing.md)
             .padding(.bottom, -Spacing.md)
-            .opacity(link.isPinned ? max(past - drop, 0) / Self.ramp : 0)
+            .opacity(link.isPinned ? max(past - Self.drop, 0) / Self.ramp : 0)
         }
         .allowsHitTesting(false)
     }
@@ -178,6 +179,8 @@ final class HeartRateLink {
 
     /// The exercise lit: the one a finger picked, else the one being read.
     private(set) var lit: String?
+    /// The set a finger picked, until the list is scrolled by hand.
+    private(set) var mark: HeartRateTrace.Mark?
     /// Whether the chart stays at the bar.
     private(set) var isPinned = true
 
@@ -196,7 +199,6 @@ final class HeartRateLink {
     @ObservationIgnored var isCompact = false
     /// The chart's height in its compact form.
     @ObservationIgnored var pinnedHeight: CGFloat = 0
-    @ObservationIgnored private(set) var picked: String?
     @ObservationIgnored private var read: String?
     @ObservationIgnored private var places: [Place: ClosedRange<CGFloat>] = [:]
     @ObservationIgnored private var exercises: Set<String> = []
@@ -211,13 +213,14 @@ final class HeartRateLink {
 
     /// A finger scrolling the list takes over from what one picked in the chart.
     func scrolledByHand() {
-        guard !isTouched, picked != nil else { return }
-        picked = nil
-        follow()
+        guard !isTouched else { return }
+        pick(nil)
     }
 
-    func pick(_ exercise: String) {
-        picked = exercise
+    /// Picks a set, or none.
+    func pick(_ mark: HeartRateTrace.Mark?) {
+        guard self.mark != mark else { return }
+        self.mark = mark
         follow()
     }
 
@@ -259,7 +262,7 @@ final class HeartRateLink {
         let rows = exercises.compactMap { id in places[Place(id: id)].map { (id: id, place: $0) } }
             .sorted { $0.place.lowerBound < $1.place.lowerBound }
         read = pins && hasChart ? ReadingLine.row(in: rows, at: scroll, current: read) : nil
-        let now = picked ?? read
+        let now = mark?.exercise ?? read
         if lit != now {
             lit = now
         }

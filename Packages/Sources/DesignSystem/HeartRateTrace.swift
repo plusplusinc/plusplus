@@ -1,7 +1,7 @@
 import CoreGraphics
 
 /// What a `HeartRateChart` draws: a workout's heart rate from its start, 0 across, to its end, 1,
-/// and from the lowest beat drawn, 0 up, to the highest, 1.
+/// and from the bottom of its scale, 0 up, to the top, 1.
 public nonisolated struct HeartRateTrace: Equatable, Sendable {
     /// A set done.
     public struct Mark: Equatable, Identifiable, Sendable {
@@ -55,27 +55,38 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
         }
     }
 
+    /// A round heart rate, lined across behind the rest, with its number at the end.
+    public struct Line: Equatable, Sendable {
+        let number: String
+        let level: Double
+
+        public init(_ number: String, at level: Double) {
+            self.number = number
+            self.level = level
+        }
+    }
+
     /// The line, a run for each stretch with no gap in it.
     let runs: [[CGPoint]]
-    /// The highest reading, in words.
-    let highest: String
-    /// Nil where it is the highest too: a heart rate that never moved.
-    let lowest: String?
+    /// Lowest first.
+    let lines: [Line]
+    let detail: String
     let marks: [Mark]
     let exercises: [Exercise]
     let spoken: String
 
+    /// `detail` is "high 160 bpm".
     public init(
         runs: [[CGPoint]],
-        highest: String,
-        lowest: String?,
+        lines: [Line],
+        detail: String,
         marks: [Mark],
         exercises: [Exercise],
         spoken: String,
     ) {
         self.runs = runs
-        self.highest = highest
-        self.lowest = lowest
+        self.lines = lines
+        self.detail = detail
         self.marks = marks
         self.exercises = exercises
         self.spoken = spoken

@@ -9,8 +9,8 @@ struct HeartRateTraceTests {
     private func trace(_ marks: [(exercise: String, x: Double)]) -> HeartRateTrace {
         HeartRateTrace(
             runs: [run],
-            highest: "160",
-            lowest: nil,
+            lines: [],
+            detail: "",
             marks: marks.enumerated().map { index, mark in
                 .init(
                     id: index,
@@ -56,8 +56,8 @@ struct HeartRateTraceTests {
     private func drawn(_ line: [CGPoint], _ marks: [CGPoint]) -> HeartRateDrawn {
         let trace = HeartRateTrace(
             runs: [line],
-            highest: "160",
-            lowest: "90",
+            lines: [],
+            detail: "",
             marks: marks.enumerated().map {
                 .init(id: $0, exercise: "", name: "", detail: "", spoken: "", at: $1)
             },
@@ -80,23 +80,12 @@ struct HeartRateTraceTests {
         #expect(drawn(line, [away]).dots[0] == away)
     }
 
-    @Test("The highest reading is over what reaches highest: a bare peak, or a dot near its height")
-    func highest() {
-        let line = [
-            CGPoint(x: 0, y: 0), CGPoint(x: 0.3, y: 1), CGPoint(x: 0.5, y: 0.2),
-            CGPoint(x: 0.7, y: 0.97), CGPoint(x: 1, y: 0.1),
-        ]
-        #expect(drawn(line, []).highest == line[1])
-        #expect(drawn(line, []).lowest == line[0])
-        // Its center is lower than the bare peak, its top higher.
-        #expect(drawn(line, [line[3]]).highest == line[3])
-        #expect(drawn(line, [line[1], line[3]]).highest == line[1])
-    }
-
-    @Test("A label stays centered on its point but within the sides")
-    func labels() {
-        #expect(HeartRateExtremes.leading(100, width: 20, in: 0 ... 200) == 90)
-        #expect(HeartRateExtremes.leading(3, width: 20, in: 0 ... 200) == 0)
-        #expect(HeartRateExtremes.leading(198, width: 20, in: 0 ... 200) == 180)
+    @Test("Numbers that would touch leave the outer two, and two always stay")
+    func numbers() {
+        let numbered = { HeartRateGrid.numbered($0, height: $1, digit: 12) }
+        #expect(numbered([0.1, 0.4, 0.7], 56) == [0, 1, 2])
+        #expect(numbered([0.1, 0.3, 0.5], 56) == [0, 2])
+        #expect(numbered([0.4, 0.5], 56) == [0, 1])
+        #expect(numbered([], 56).isEmpty)
     }
 }
