@@ -81,7 +81,7 @@ extension WatchWorkout {
         else { return }
         heartRates = []
         queue.send(data)
-        let (over, end) = AsyncStream.makeStream(of: Never.self)
+        let (over, end) = AsyncStream.makeStream(of: Void.self)
         let (mirror, timer) = (mirror, timer)
         let sending = Task {
             try? await mirror.send(data)
