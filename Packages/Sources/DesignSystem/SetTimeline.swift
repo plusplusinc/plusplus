@@ -94,16 +94,17 @@ public struct SetTimeline: View {
 
     /// "Sets, 3 over plan, 2 under plan", each part in its bars' color.
     private var heading: AttributedString {
-        let ways: [(count: Int, words: String, color: ColorToken)] = [
-            (marks.count(where: \.isMore), "over plan", .accentThin),
-            (marks.count(where: \.isLess), "under plan", .less),
-        ]
-        return ways.filter { $0.count > 0 }
-            .reduce(into: Self.text("Sets", color: .done)) { line, way in
-                let count = way.count.formatted(.number.locale(locale))
-                line += Self.text(", ", color: .textSecondary)
-                line += Self.text("\(count)\u{00A0}\(way.words)", color: way.color)
-            }
+        Self.text("Sets", color: .done)
+            + way(marks.filter(\.isMore), "over plan", color: .accentThin)
+            + way(marks.filter(\.isLess), "under plan", color: .less)
+    }
+
+    /// ", 3 over plan", or nothing with no such bar.
+    private func way(_ marks: [Mark], _ words: String, color: ColorToken) -> AttributedString {
+        guard !marks.isEmpty else { return AttributedString() }
+        let count = marks.count.formatted(.number.locale(locale))
+        return Self.text(", ", color: .textSecondary)
+            + Self.text("\(count)\u{00A0}\(words)", color: color)
     }
 
     private static func text(_ text: String, color: ColorToken) -> AttributedString {

@@ -247,7 +247,9 @@ struct FinishedWorkoutTests {
         // 800,000,000 seconds past 2001 is 6:13:20 AM; the workout takes 42 minutes.
         #expect([times.start, times.finish] == ["6:13\u{202F}AM", "6:55\u{202F}AM"])
     }
+}
 
+extension FinishedWorkoutTests {
     @Test("Heart rate: outside the workout left out, broken at a gap, and nil with too little")
     func heartRate() throws {
         var finished = try finished(Workout(name: "", exercises: [plank()]))
