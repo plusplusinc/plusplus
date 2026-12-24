@@ -46,6 +46,7 @@ struct SetSheet: View {
             }
         }
         .onAppear { open = opensOn }
+        .onChange(of: item) { hold.landed() }
         // Swiped down while a ruler coasts: what it showed last goes out.
         .onDisappear { rulerMoved(.resting) }
         .sheetFits(fitted)
@@ -108,11 +109,11 @@ struct SetSheet: View {
     /// once.
     private var held: Binding<WorkoutExercise> {
         Binding {
-            var row = item
-            row.plan = hold.edit?.plan(over: item.plan) ?? item.plan
+            var row = hold.current(item)
+            row.plan = hold.edit?.plan(over: row.plan) ?? row.plan
             return row
         } set: { changed in
-            if let changed = hold.change(changed, stored: item) {
+            if let changed = hold.change(changed, stored: hold.current(item)) {
                 item = changed
             }
         }
@@ -122,7 +123,10 @@ struct SetSheet: View {
     /// numbers as they are then: the Watch's crown may have turned the other one meanwhile.
     private func rulerMoved(_ motion: RulerMotion) {
         if let edit = hold.move(motion) {
-            item.plan = edit.plan(over: item.plan)
+            var row = item
+            row.plan = edit.plan(over: item.plan)
+            hold.wrote(row, over: item)
+            item = row
         }
     }
 }

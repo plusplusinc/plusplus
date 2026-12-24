@@ -9,11 +9,11 @@ extension ExerciseSheet {
     /// over it. A change lands in the hold while a ruler moves, in the workout at once otherwise.
     var held: Binding<WorkoutExercise> {
         Binding {
-            var row = item
-            row.plan = hold.edit?.plan(over: item.plan) ?? item.plan
+            var row = hold.current(item)
+            row.plan = hold.edit?.plan(over: row.plan) ?? row.plan
             return row
         } set: { changed in
-            if let changed = hold.change(changed, stored: item) {
+            if let changed = hold.change(changed, stored: hold.current(item)) {
                 item = changed
             }
         }
@@ -68,12 +68,16 @@ extension ExerciseSheet {
         if let edit = hold.move(motion) {
             let plan = edit.plan(over: item.plan)
             if plan != item.plan {
-                item.plan = plan
+                var row = item
+                row.plan = plan
+                hold.wrote(row, over: item)
+                item = row
             }
         }
         if let edit = roundRestHold.move(motion), let rounds,
            rounds.isAuto.wrappedValue || Int(rounds.seconds()) != edit.to
         {
+            roundRestHold.wrote(edit.to, over: Int(rounds.seconds()))
             rounds.set(edit.to)
         }
         onRulerMotion(motion)
