@@ -46,6 +46,7 @@ struct SetSheet: View {
             }
         }
         .onAppear { open = opensOn }
+        .onChange(of: item) { hold.landed() }
         // Swiped down while a ruler coasts: what it showed last goes out.
         .onDisappear { rulerMoved(.resting) }
         .sheetFits(fitted)
@@ -120,6 +121,7 @@ struct SetSheet: View {
     /// out is the set's numbers alone, so nothing else on the row is written over.
     private func rulerMoved(_ motion: RulerMotion) {
         if let edit = hold.move(motion) {
+            hold.wrote(edit.to, over: item)
             item = edit.to
         }
     }
