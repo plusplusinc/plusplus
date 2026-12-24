@@ -5,7 +5,7 @@ import Testing
 /// A distance turned on the Watch's crown.
 extension SetTurnTests {
     /// The built-in `id` planned `distance` a set, its first set up, `unit` the app's.
-    private static func going(
+    static func going(
         _ distance: Distance,
         _ id: Exercise.ID = "running",
         in unit: WeightUnit = .pounds,
@@ -15,7 +15,7 @@ extension SetTurnTests {
         return SetNumbersTests.live(Workout(exercises: [row]))
     }
 
-    @Test("A distance turns a tick of the phone's ruler a detent, and is logged there", arguments: [
+    @Test("A distance turns by its unit's marks, and is logged there", arguments: [
         (Distance(1, .miles), "running", 5, Distance(1.5, .miles)),
         (Distance(1.4, .miles), "running", -3, Distance(1.1, .miles)),
         (Distance(3.11, .miles), "running", 1, Distance(3.2, .miles)),
@@ -43,7 +43,7 @@ extension SetTurnTests {
     func distanceTicks() throws {
         let running = try Self.going(Distance(0.1, .miles))
         let rowing = try Self.going(Distance(50, .meters), "rowing")
-        for steps in 1 ... 40 {
+        for steps in 1 ... 19 {
             #expect(try Self.turned(running, .target, by: steps).target
                 == .distance(Distance(Double(steps + 1) / 10, .miles)))
             #expect(try Self.turned(rowing, .target, by: steps).target
@@ -64,7 +64,7 @@ extension SetTurnTests {
         let live = try Self.going(Distance(1.5, .miles))
         let set = try #require(live.currentSet)
         let left = live.turns(.target, of: set)
-        #expect(left == -14 ... 1985)
+        #expect(left == -14 ... 245)
         #expect(try Self.turned(live, .target, by: left.lowerBound).target
             == .distance(Distance(0.1, .miles)))
         #expect(try Self.turned(live, .target, by: left.upperBound).target

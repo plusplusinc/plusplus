@@ -66,8 +66,9 @@ struct CrownPage: ViewModifier {
 
 /// Draws nothing, and has the crown while it is on the page, which is while a number is taken: a
 /// view of its own, so the crown stays with the number as the figures are laid out again at
-/// another size, and is nobody's once it goes. A detent is a step, clicked by the system, and the
-/// range is the steps the number has left, so the crown stops where the number does.
+/// another size, and is nobody's once it goes. A detent is a step (`CrownMarks`), clicked by the
+/// system, and the range is the steps the number has left, so the crown stops where the number
+/// does.
 struct CrownTurn: View {
     let range: ClosedRange<Int>
     let turn: (Int) -> Void

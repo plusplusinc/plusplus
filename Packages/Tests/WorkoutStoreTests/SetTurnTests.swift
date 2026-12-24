@@ -29,7 +29,7 @@ struct SetTurnTests {
         return try #require(live.numbers(of: set))
     }
 
-    @Test("A step is the phone's: a rep, 5 lb, a bar's 2.5 kg in the set's own unit", arguments: [
+    @Test("A bar turns by 5 lb, or 2.5 kg, in the set's own unit, and reps by one", arguments: [
         (Weight(45, .pounds), 1, Weight(50, .pounds)),
         (Weight(45, .pounds), -3, Weight(30, .pounds)),
         (Weight(27.5, .pounds), 1, Weight(30, .pounds)),
