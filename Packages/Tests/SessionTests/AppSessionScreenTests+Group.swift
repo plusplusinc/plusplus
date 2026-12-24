@@ -49,7 +49,7 @@ extension AppSessionScreenTests {
         session.showLog()
         goToWorkouts()
         session.showLog()
-        #expect(session.workoutsFilter == nil, "Log was chosen in the drawer instead")
+        #expect(session.workoutsFilter == nil, "Log was shown instead")
         goToWorkouts()
         session.closeDrawer()
         #expect(session.screen == .workouts)
