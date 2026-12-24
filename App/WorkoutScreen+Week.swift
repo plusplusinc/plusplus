@@ -112,8 +112,8 @@ extension WorkoutScreen {
         return line
     }
 
-    /// A trip to Routine, as a finish takes to Log (`showThroughDrawer`): once the menu has
-    /// folded away (`menuGone`), the drawer opens, its mark slides to Routine, and it closes
+    /// A trip to Routine, as Done after a workout takes to Log (`showThroughDrawer`): once the menu
+    /// has folded away (`menuGone`), the drawer opens, its mark slides to Routine, and it closes
     /// over Routine. With VoiceOver it goes straight there, as the drawer's other trips do. On a
     /// workout pushed onto Routine, Routine is under it: back returns there.
     private func goToRoutine() {

@@ -123,7 +123,7 @@ public final class AppSession {
     /// Saving finished workouts to Apple Health.
     public let health: HealthSaving
     /// Nil only in previews and tests: switching works in memory, and nothing saves. The app
-    /// opens no session without a store (`init(opening:weightUnit:now:namer:health:)`).
+    /// opens no session without a store (`init(opening:weightUnit:now:namer:health:defaults:)`).
     @ObservationIgnored let store: Store?
     /// Every write to it, and those it refused, made again until they land.
     @ObservationIgnored let writes: StoreWrites

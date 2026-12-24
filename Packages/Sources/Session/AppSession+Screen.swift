@@ -32,9 +32,9 @@ extension AppSession {
         }
     }
 
-    /// While a workout is in progress, and through a trip's lead, as a finish's before Log
-    /// (`isHeldStill`), the drawer stays shut: neither ++ nor a swipe opens it, only the trip. So
-    /// it does on the screen after a workout, which Done alone leaves, by a trip to Log.
+    /// While a workout is in progress, and through a trip's lead, as a finish's before the screen
+    /// after it (`isHeldStill`), the drawer stays shut: neither ++ nor a swipe opens it, only the
+    /// trip. So it does on the screen after a workout, which Done alone leaves, by a trip to Log.
     public var isDrawerLocked: Bool {
         isInProgress || isHeldStill || screen == .finished && trip == nil
     }
