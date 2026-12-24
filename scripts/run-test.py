@@ -95,6 +95,7 @@ class Arguments(unittest.TestCase):
         self.assertEqual(options["-seedExercises"],
                          "dumbbell-bench-press,bulgarian-split-squat,romanian-deadlift,side-plank")
         self.assertEqual(options["-seedSuperset"], "0,1")
+        self.assertEqual(options["-seedTime"], "1100")
         self.assertNotIn("-seedWorkout", options)
         self.assertEqual(sizes, ["extra-extra-large"])
         self.assertTrue(shot.endswith("/.build/screenshots/stress.png"), shot)

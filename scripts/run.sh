@@ -27,9 +27,11 @@ STRESS=(
     # 2. Bulgarian split squat: one side at a time, in the superset (numbers that jump between
     #    the sides).
     # 3. Romanian deadlift: three sets with a two-minute rest after each.
-    # 4. Side plank: timed, three sets, one side at a time.
+    # 4. Side plank: timed, three sets, one side at a time, for 18m 20s (a time past ten minutes,
+    #    too long for a control that fit 30s and 1m).
     -seedExercises dumbbell-bench-press,bulgarian-split-squat,romanian-deadlift,side-plank
     -seedSuperset 0,1
+    -seedTime 1100
 )
 # Above the default, where names wrap. The simulator's own setting, not a launch argument, so
 # `scripts/sim.sh shots`, `content-size`, and `relaunch` still change or keep it.

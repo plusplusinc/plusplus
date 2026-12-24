@@ -36,10 +36,9 @@ Their time goes to product calls and trying builds.
 - **Ask only what they would see or feel using the app.** Everything technical is yours: decide
   it and say so in a line. A tooling design that needs a step from them is redone until it
   doesn't, if it can be.
-- **Show early.** What they can see goes on their phone the moment it builds
-  (`scripts/device.sh "<how it differs from main>" "<what to try>"` from the slice's worktree;
-  the app shows them those lines), before tests, cleanup, or review. They read
-  on a phone, so a file on the Mac never reaches them.
+- **Show early.** What they can see goes on their phone after one look at its longest values
+  (`scripts/device.sh "<how it differs from main>" "<what to try>"` from the slice's worktree),
+  before tests, cleanup, or review. They read on a phone, so a file on the Mac never reaches them.
 - **Draw a choice of look or behavior before asking or building it**: phone-size frames on a
   Design canvas (Artifact `quickstart`, intent "design"), from real screenshots with the longest
   real content, the platform's own control first. One small canvas per question, options
@@ -67,10 +66,10 @@ fails on CI is diagnosed, never just rerun.
   planner and builder, each given the card id. A small task with no UI skips the planner; one that
   gives the live workout new state or a new situation never does.
 - **Rounds.** After the first build, make a round's small changes yourself in the slice's worktree
-  while no builder runs there: edit, `scripts/build.sh`, commit, `scripts/device.sh`, then
-  `scripts/run.sh --stress` on the workout screen. The build reaches them within minutes, called
-  unchecked, and their reply interrupts anything running behind it. A new view, new state, or
-  more than a few files goes to a builder.
+  while no builder runs there: edit, `scripts/run.sh` (`--stress` on the workout screen), look at
+  the longest values, commit, `scripts/device.sh`. The build reaches them within minutes, called
+  untested, and their reply interrupts anything behind it. A new view, new state, or more than a
+  few files goes to a builder.
 - **After their word that it's right**, a builder does the full pass. A verifier follows when the
   card changes stored data or gives the live workout new state or a new situation; otherwise check
   the full pass's screenshots against each criterion yourself. Aim to merge within 40 minutes of their word.
