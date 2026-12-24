@@ -46,18 +46,12 @@ usage() {
     exit 64
 }
 
-# Whether the process is the app, with exactly ARGS. A simulator's processes are the Mac's own, so
-# `ps` sees them; the app launched by anything but this script has no arguments.
-runs_as_launched() {
-    [[ "$(ps -ww -o args= -p "$1")" == *"/$SCHEME${ARGS[*]+ ${ARGS[*]}}" ]]
-}
-
-# Whether a screenshot shows no app: one flat color, or that and a spinner. Between the status bar
-# and the home indicator, whatever differs from the commonest color fits a box under a third of the
-# screen each way. The box and not the color, since Void's true black is a real screen, whose bar
+# Fails, saying why, when a screenshot can't be read or shows no app: one flat color, or that and a
+# spinner. Between the status bar and the home indicator, whatever differs from the commonest color
+# then fits a box under a third of the screen each way. The box and not the color, since Void's true black is a real screen, whose bar
 # and text reach across it.
-shows_no_app() {
-    local bitmap="$ROOT/.build/screenshots/.checked.bmp" status=0
+shows_app() {
+    local bitmap="${1%.png}.bmp" status=0
     sips -s format bmp "$1" --out "$bitmap" > /dev/null
     python3 -I -c '
 import collections, struct, sys
@@ -72,15 +66,17 @@ for y in range(tall * 7 // 100, tall * 96 // 100, 3):
     for x in range(0, width, 3):
         colors[x, y] = data[at + x * pixel:at + x * pixel + 3]
 common = collections.Counter(colors.values()).most_common(1)[0][0]
-other = {c for c in set(colors.values()) if max(abs(a - b) for a, b in zip(c, common)) > 16}
-drawn = [at for at, color in colors.items() if color in other]
+drawn = [at for at, c in colors.items() if max(abs(a - b) for a, b in zip(c, common)) > 16]
 spans = [max(axis) - min(axis) for axis in zip(*drawn)] or [0, 0]
-sys.exit(0 if spans[0] < width / 3 and spans[1] < tall / 3 else 3)
+sys.exit(3 if spans[0] < width / 3 and spans[1] < tall / 3 else 0)
 ' "$bitmap" || status=$?
     rm -f "$bitmap"
-    # 3 is a screen with an app on it; anything else is a picture that could not be read.
-    [ "$status" = 0 ] || [ "$status" = 3 ] || echo "could not check $1" >&2
-    [ "$status" != 3 ]
+    case $status in
+        0) return ;;
+        3) echo "$1 is blank or only a spinner, not the app" >&2 ;;
+        *) echo "could not read $1 to check it shows the app" >&2 ;;
+    esac
+    return 1
 }
 
 ARGS=()
@@ -143,13 +139,12 @@ sleep 2
 SHOT=$("$ROOT/scripts/sim.sh" screenshot "$NAME")
 # After the capture, so an app that quit before it is caught too: when SpringBoard crashes, the app
 # goes with it a second or two later, and the home screen comes back.
-if ! runs_as_launched "$PID"; then
+# A simulator's processes are the Mac's own, so `ps` sees them.
+RUNNING=$(ps -ww -o args= -p "$PID" || echo gone)
+if [[ "$RUNNING" != *"/$SCHEME${ARGS[*]+ ${ARGS[*]}}" ]]; then
     echo "the app isn't running with the arguments it was launched with, so $SHOT isn't what was" \
-        "asked for; process $PID is: $(ps -ww -o args= -p "$PID" || echo gone)" >&2
+        "asked for; process $PID is: $RUNNING" >&2
     exit 1
 fi
-if shows_no_app "$SHOT"; then
-    echo "$SHOT is blank or only a spinner, not the app" >&2
-    exit 1
-fi
+shows_app "$SHOT"
 echo "$SHOT"

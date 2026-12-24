@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """`scripts/run.sh`'s launch arguments, plain and for the stress workout, and its checks of the
-running app and the screenshot, with `xcrun`, `xcodebuild`, `ps`, and `sips` replaced by stand-ins that record each call, in a copy of the scripts, and
+running app and the screenshot, in a copy of the scripts with `xcrun` and `xcodebuild` replaced by
+stand-ins that record each call, and `ps` and `sips` by ones that answer for them; and
 `scripts/sim.sh compare` and `subagent-stop` in a temporary clone: no build, no simulator.
 
     python3 scripts/run-test.py
@@ -65,7 +66,6 @@ def picture(path, background, *boxes):
     body = b"".join(bytes([*color, 255]) for row in rows for color in row)
     path.write_bytes(b"BM" + struct.pack("<IIIIiiHH24x", 54 + len(body), 0, 54, 40, width,
                                          -height, 1, 32) + body)
-    return str(path)
 
 
 class Arguments(unittest.TestCase):
@@ -81,7 +81,8 @@ class Arguments(unittest.TestCase):
         (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "test.bundle"}))
         tools = root / "bin"
         tools.mkdir()
-        for name, text in (("xcrun", STAND_IN), ("xcodebuild", STAND_IN), ("ps", PS), ("sips", SIPS)):
+        stand_ins = {"xcrun": STAND_IN, "xcodebuild": STAND_IN, "ps": PS, "sips": SIPS}
+        for name, text in stand_ins.items():
             (tools / name).write_text(text)
             (tools / name).chmod(0o755)
         if not shutil.which("plutil"):  # Linux, where "PR check" runs this
@@ -93,10 +94,10 @@ class Arguments(unittest.TestCase):
         self.run_sh = root / "scripts" / "run.sh"
         self.calls = root / "calls"
         self.calls.touch()
-        # An app that passes, on Void's black, with the status bar, a title, and the + in the corner.
-        self.void = (BLACK, STATUS_BAR, (20, 70, 150, 100, WHITE), (330, 780, 380, 830, GRAY))
+        # An app that passes, on Void's black: the status bar, a title, and the + in the corner.
         self.picture = root / "picture"
-        picture(self.picture, *self.void)
+        picture(self.picture, BLACK, STATUS_BAR, (20, 70, 150, 100, WHITE),
+                (330, 780, 380, 830, GRAY))
         # A person's simulator is never borrowed, so nothing is created or waited for.
         self.env = {"PATH": f"{tools}:/usr/bin:/bin", "HOME": os.environ["HOME"],
                     "CALLS": str(self.calls), "PLUSPLUS_SIMULATOR": "Test",
@@ -106,8 +107,8 @@ class Arguments(unittest.TestCase):
         self.dir.cleanup()
 
     def run_script(self, *args, **env):
-        return subprocess.run([str(self.run_sh), *args], env={**self.env, **env}, capture_output=True,
-                              text=True, timeout=60)
+        return subprocess.run([str(self.run_sh), *args], env={**self.env, **env},
+                              capture_output=True, text=True, timeout=60)
 
     def launch(self, *args):
         """The arguments the app was launched with, after its bundle id; the text sizes set
@@ -196,7 +197,7 @@ class Arguments(unittest.TestCase):
     def fails(self, why, *args, **env):
         result = self.run_script(*args, **env)
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertIn(why, result.stderr)
+        self.assertIn(why, result.stderr.strip().splitlines()[-1])
         # The last line is what an agent Reads.
         self.assertNotIn(".png", result.stdout.strip().splitlines()[-1])
 
@@ -217,7 +218,7 @@ class Arguments(unittest.TestCase):
 
     def test_a_picture_that_cannot_be_read_fails(self):
         self.picture.write_text("not a picture")
-        self.fails("could not check")
+        self.fails("could not read")
 
     def test_an_unknown_flag_or_a_stray_argument_prints_usage_and_builds_nothing(self):
         for args in (["--stres"], ["shot", "--stress"], ["--stress", "a", "b"],
