@@ -321,9 +321,10 @@ struct WorkoutScreen: View {
         .emptyNote("No exercises", isEmpty: workout.exercises.isEmpty)
         // Alongside the taps of what is in the list, which never reach below its end.
         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
+            isHeartRateOpen.wrappedValue = false
             tappedList(at: tap.location)
         })
-        .overlay(alignment: .topLeading) { heartRatePopover }
+        .overlay(alignment: .top) { heartRateCard }
         .primaryKeyBar(
             isPresented: showsKey,
             face: liveKey.role,

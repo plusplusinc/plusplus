@@ -42,6 +42,14 @@ extension HealthSaving {
         }
     }
 
+    /// Reads whether asking to read heart rate would bring Apple's sheet up.
+    public func refreshAsksForHeartRate() async {
+        let asks = await client.asksForHeartRate()
+        if asks != asksForHeartRate {
+            asksForHeartRate = asks
+        }
+    }
+
     /// Brings up Apple's sheet for heart rate alone.
     func askForHeartRate() async {
         do {

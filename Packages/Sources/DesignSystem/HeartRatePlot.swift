@@ -58,19 +58,11 @@ struct HeartRatePlot: View {
                     .position(room.point(drawn.dots[mark.id] ?? mark.place))
                     .zIndex(isPicked ? 2 : lit == mark.exercise ? 1 : 0)
                 }
-                if let newest = trace.newest {
-                    let size = 2 * HeartRateMetrics.newest
-                    Circle()
-                        .fill(.red)
-                        .frame(width: size, height: size)
-                        .position(room.point(newest))
-                        .zIndex(1)
-                }
             }
         }
     }
 
-    private static func stroke(_ width: CGFloat) -> StrokeStyle {
+    static func stroke(_ width: CGFloat) -> StrokeStyle {
         StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
     }
 }
@@ -93,7 +85,7 @@ private struct HeartRateDot: View {
     }
 }
 
-private nonisolated struct HeartRateShape: Shape {
+nonisolated struct HeartRateShape: Shape {
     let runs: [[CGPoint]]
 
     func path(in rect: CGRect) -> Path {
@@ -108,7 +100,7 @@ private nonisolated struct HeartRateShape: Shape {
 extension CGRect {
     /// A trace's place in it, its line's ends in from the sides by a dot's radius and ring, so a
     /// dot at either end is whole.
-    fileprivate nonisolated func point(_ place: CGPoint) -> CGPoint {
+    nonisolated func point(_ place: CGPoint) -> CGPoint {
         let side = HeartRateMetrics.dot(of: 0)
         return CGPoint(
             x: minX + side + place.x * (width - 2 * side),

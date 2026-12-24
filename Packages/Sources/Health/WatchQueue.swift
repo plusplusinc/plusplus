@@ -16,6 +16,9 @@ public struct WatchQueue: Sendable {
     public var received: AsyncStream<Data>
     /// Watch: the phone's Health access, from `open()` on: as last told, then at each change.
     public var health: AsyncStream<HealthAccess>
+    /// Phone: whether a Watch is paired with the app on it, from `open()` on: as it stands, then
+    /// at each change.
+    public var hasWatch: AsyncStream<Bool>
     /// Phone: tells the Watch the phone's Health access, in place of the last told.
     public var tellHealth: @Sendable (HealthAccess) -> Void
     /// Takes what the other device queued from now on: called once the side that applies it
@@ -33,6 +36,7 @@ public struct WatchQueue: Sendable {
     public init(
         received: AsyncStream<Data>,
         health: AsyncStream<HealthAccess> = AsyncStream { $0.finish() },
+        hasWatch: AsyncStream<Bool> = AsyncStream { $0.finish() },
         tellHealth: @escaping @Sendable (HealthAccess) -> Void = { _ in },
         open: @escaping @Sendable () -> Void = { },
         send: @escaping @Sendable (Data) -> Void,
@@ -41,6 +45,7 @@ public struct WatchQueue: Sendable {
     ) {
         self.received = received
         self.health = health
+        self.hasWatch = hasWatch
         self.tellHealth = tellHealth
         self.open = open
         self.send = send

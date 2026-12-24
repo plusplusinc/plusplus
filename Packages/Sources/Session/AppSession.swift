@@ -88,6 +88,11 @@ public final class AppSession {
     /// The Watch's newest heart rate in the workout, as `PhoneLink` heard it; shown while fresh
     /// (`HeartRate.shown(_:startedAt:at:)`). Never stored.
     public internal(set) var heartRate: HeartRate?
+    /// What stands between the Watch and this phone's heart rate, as `PhoneLink` hears of it.
+    var heartRateSource = HeartRateSource()
+    /// Called as the person asks to look for the heart rate again, with whether Apple Health was
+    /// just allowed: how `PhoneLink` hears of it.
+    @ObservationIgnored var onHeartRateSought: ((Bool) -> Void)?
     /// Every reading of the workout in progress the phone has heard, in order, for its graph.
     /// Never stored, and gone as the workout ends.
     public internal(set) var heartRates: [HeartRate] = []

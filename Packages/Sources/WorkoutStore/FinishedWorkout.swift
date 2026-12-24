@@ -28,6 +28,9 @@ public struct FinishedWorkout: Equatable, Sendable {
     /// The heart rate through it, from the Watch once it has come over, or from Apple Health;
     /// empty until then, and with none.
     public private(set) var heartRates: [HeartRate] = []
+    /// The least seconds its heart rate is drawn over: more than it lasted, for one still running
+    /// (`LiveHeartRate`); never zero, to divide by.
+    var leastLength: TimeInterval = 1
 
     public init(workoutSession: WorkoutSession, workout: Workout) {
         self.workoutSession = workoutSession

@@ -2,38 +2,34 @@
 import SwiftUI
 
 /// The heart rate in a workout's bar, in glass of its own as tall as the time key's: the heart
-/// and the number (`HeartRateLabel`). A tap shows or hides the graph in a popover from it;
-/// while it shows, the button is filled brighter.
+/// and the number, or what stands for them (`HeartRateLabel`). A tap shows or hides what is known
+/// of it in a card under the bar; while that shows, the button is filled brighter.
 public struct HeartRateButton: View {
-    private let beats: String?
-    private let rate: Int?
+    private let face: HeartRateFace
+    private let spoken: String
     private let isOn: Bool
     private let action: () -> Void
 
-    /// `beats` is the number as it reads, nil for a reading too old to show, and `rate` what its
-    /// heart beats at.
+    /// `spoken` is how VoiceOver reads `face`, after "Heart rate, ".
     public init(
-        _ beats: String?,
-        rate: Int? = nil,
+        _ face: HeartRateFace,
+        spoken: String,
         isOn: Bool,
         action: @escaping () -> Void,
     ) {
-        self.beats = beats
-        self.rate = rate
+        self.face = face
+        self.spoken = spoken
         self.isOn = isOn
         self.action = action
     }
 
     public var body: some View {
         Button(action: action) {
-            HeartRateLabel(beats, rate: rate)
+            HeartRateLabel(face)
         }
         .buttonStyle(Glass(isOn: isOn))
-        .accessibilityLabel(
-            beats.map { "Heart rate, \($0) beats per minute" } ?? "Heart rate, no reading now",
-        )
-        .accessibilityValue(isOn ? "Graph shown" : "Graph hidden")
-        .accessibilityHint("Shows or hides the graph.")
+        .accessibilityLabel("Heart rate, \(spoken)")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     private struct Glass: ButtonStyle {
@@ -59,9 +55,10 @@ public struct HeartRateButton: View {
 
 #Preview {
     VStack(spacing: Spacing.md) {
-        HeartRateButton("124", rate: 124, isOn: false) { }
-        HeartRateButton("124", rate: 124, isOn: true) { }
-        HeartRateButton(nil, isOn: false) { }
+        let face = HeartRateFace.reading("124", rate: 124)
+        HeartRateButton(face, spoken: "124 beats per minute", isOn: false) { }
+        HeartRateButton(face, spoken: "124 beats per minute", isOn: true) { }
+        HeartRateButton(.missing, spoken: "not available", isOn: false) { }
     }
     .padding()
     .background(Color.pp(.background))

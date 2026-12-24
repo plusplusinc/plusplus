@@ -26,7 +26,7 @@ struct FinishedChart {
             lines: line.marks.map {
                 .init($0.beats.formatted(.number.locale(locale)), at: $0.level)
             },
-            detail: line.detail(locale: locale),
+            figures: [line.detail(locale: locale)],
             marks: sets.enumerated().map { index, set in
                 .init(
                     id: index,

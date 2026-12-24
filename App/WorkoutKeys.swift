@@ -102,68 +102,85 @@ private struct EndWorkoutDialog: ViewModifier {
     }
 }
 
-/// The heart rate from the Watch, leading in the bar, a button that shows or hides the graph
-/// (`WorkoutScreen.heartRatePopover`): the newest reading
-/// of this workout's, by the rule the Watch's pages follow
-/// (`HeartRate.shown(_:startedAt:at:)`), so its number goes once one is too old. It comes with
-/// the workout's first reading and stays, so a later one coming or going moves nothing; before
-/// it, and all through a workout with no Watch, there is nothing there.
+/// The heart rate from the Watch, leading in the bar from Start's first frame, a button that shows
+/// or hides what is known of it (`HeartRateCard`): the newest reading, or that one is being
+/// looked for, has stopped, isn't coming, or takes setting up (`HeartRateStatus`). With no Watch
+/// to read one, or Apple Health off, there is nothing there.
 struct WorkoutHeartRate: View {
     let session: AppSession
     let live: LiveWorkout
     /// Whether the bar shows it, without which its heart keeps still.
     let isShown: Bool
-    @Binding var isGraphOpen: Bool
+    @Binding var isCardOpen: Bool
 
     @Environment(\.locale) private var locale
-    /// When the last reading went stale, which draws again without it.
+    @Environment(\.scenePhase) private var scenePhase
+    /// When the status last changed by itself, which draws it again.
     @State private var shownAt = Date.distantPast
+    @State private var last = KeptStatus()
+    @AccessibilityFocusState private var isFocused: Bool
 
     var body: some View {
-        let shown = shown
-        // From when a reading is this workout's.
-        let start = live.heartRateStart
+        let now = max(shownAt, .now)
+        let status = status(at: now)
         ZStack {
-            if let reading, reading.at >= start {
+            if let face = status.face(locale: locale) {
                 HeartRateButton(
-                    shown?.text,
-                    rate: isShown ? shown?.rate : nil,
-                    isOn: isGraphOpen,
-                    action: { isGraphOpen.toggle() },
+                    face,
+                    spoken: status.spoken(at: now, locale: locale),
+                    isOn: isCardOpen,
+                    action: { isCardOpen.toggle() },
                 )
+                .environment(\.heartsBeat, isShown)
                 .accessibilityIdentifier("workout.heartRate")
+                .accessibilityFocused($isFocused)
                 .transition(.opacity)
             }
         }
-        .animation(.fade, value: reading.map { $0.at >= start } ?? false)
+        .animation(.fade, value: status == .none)
         .hiddenBehindDrawer()
-        .task(id: reading) {
-            guard let reading else { return }
-            let wait = reading.stale.timeIntervalSinceNow
-            guard await (try? Task.sleep(for: .seconds(wait), tolerance: .zero)) != nil
+        // VoiceOver comes back to where it opened the card from.
+        .onChange(of: isCardOpen) {
+            if !isCardOpen {
+                isFocused = true
+            }
+        }
+        .task(id: Wait(signals: session.shownHeartRateSignals, from: shownAt)) {
+            guard let next = session.shownHeartRateSignals?.nextChange(after: max(shownAt, .now)),
+                  await (try? Task.sleep(
+                      for: .seconds(next.timeIntervalSinceNow),
+                      tolerance: .zero,
+                  )) != nil
             else { return }
-            shownAt = max(.now, reading.stale)
+            shownAt = max(.now, next)
+        }
+        // Answered since, perhaps, in the Health app or the system's settings.
+        .task(id: scenePhase) {
+            if scenePhase == .active {
+                await session.health.refreshAsksForHeartRate()
+            }
         }
     }
 
-    private var shown: (text: String, rate: Int)? {
-        guard case let .reading(text, rate) = HeartRate.shown(
-            reading,
-            startedAt: live.heartRateStart,
-            // Now too, so a screen built again never draws an old one for a frame.
-            at: max(shownAt, .now),
-            locale: locale,
-        ) else { return nil }
-        return (text, rate)
+    /// The workout's own session is gone as it ends, so the last status holds while the bar fades.
+    private func status(at now: Date) -> HeartRateStatus {
+        if session.workoutSession?.id == live.workoutSession.id,
+           let signals = session.shownHeartRateSignals
+        {
+            last.status = signals.status(at: now)
+        }
+        return last.status
     }
 
-    private var reading: HeartRate? {
-        #if DEBUG
-        LaunchOptions.heartRate ?? session.heartRate
-        #else
-        session.heartRate
-        #endif
+    private struct Wait: Equatable {
+        let signals: HeartRateSignals?
+        let from: Date
     }
+}
+
+/// The status last drawn, read, not observed, so keeping it redraws nothing.
+final class KeptStatus {
+    var status = HeartRateStatus.none
 }
 
 /// The workout's time, in the bar, which a tap pauses or resumes, flashing the icon of what it

@@ -46,26 +46,6 @@ struct HeartRatesKeptTests {
         }
     }
 
-    @Test("The line so far ends at the newest reading, breaks over a gap, and leaves a pause out")
-    func soFar() throws {
-        let (session, _) = try started()
-        var live = try #require(session.live)
-        live.workoutSession.startedAt = start
-        let readings = (stride(from: 0.0, through: 60, by: 5).map { reading($0, 100 + $0) })
-            + (stride(from: 150.0, through: 200, by: 5).map { reading($0, 130) })
-        let line = try #require(live.soFar(with: readings).heartRateLine)
-        #expect(line.runs.count == 2)
-        #expect(line.runs.last?.last?.at == 1)
-        #expect(line.highest == 160)
-
-        live.workoutSession.pausedAt = start.addingTimeInterval(60)
-        let paused = try #require(live.soFar(with: readings).heartRateLine)
-        #expect(paused.runs.count == 1)
-        #expect(paused.runs.last?.last?.at == 1)
-        // Too few to draw.
-        #expect(live.soFar(with: [reading(5)]).heartRateLine == nil)
-    }
-
     @Test("Apple Health fills only what the phone missed, in order, of this workout alone")
     func fills() async throws {
         let fixture = try HealthFixture()

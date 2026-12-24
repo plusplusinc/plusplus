@@ -15,8 +15,8 @@ struct HeartRateGrid: View {
         GeometryReader { proxy in
             let room = CGRect(origin: .zero, size: proxy.size).inset(by: insets)
             let numbered = Self.numbered(lines.map(\.level), height: room.height, digit: digit)
-            ForEach(lines.indices, id: \.self) { index in
-                let y = room.maxY - lines[index].level * room.height
+            ForEach(Array(lines.enumerated()), id: \.element.number) { index, line in
+                let y = room.maxY - line.level * room.height
                 Rectangle()
                     .fill(
                         contrast == .increased ? AnyShapeStyle(.pp(.rail))
@@ -24,7 +24,7 @@ struct HeartRateGrid: View {
                     )
                     .frame(width: room.width, height: 1)
                     .position(x: room.midX, y: y)
-                Text(lines[index].number)
+                Text(line.number)
                     .font(.ppCaptionNumber)
                     .foregroundStyle(.pp(.textSecondary))
                     .fixedSize()

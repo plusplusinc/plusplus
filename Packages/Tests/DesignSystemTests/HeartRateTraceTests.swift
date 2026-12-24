@@ -10,7 +10,7 @@ struct HeartRateTraceTests {
         HeartRateTrace(
             runs: [run],
             lines: [],
-            detail: "",
+            figures: [],
             marks: marks.enumerated().map { index, mark in
                 .init(
                     id: index,
@@ -56,7 +56,7 @@ struct HeartRateTraceTests {
         let trace = HeartRateTrace(
             runs: [line],
             lines: [],
-            detail: "",
+            figures: [],
             marks: marks.enumerated().map {
                 .init(id: $0, exercise: "", name: "", detail: "", spoken: "", at: $1)
             },

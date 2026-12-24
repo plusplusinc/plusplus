@@ -41,7 +41,7 @@ enum LaunchOptions {
     }
 
     /// `-heartRate <bpm>`: a workout's bar shows this heart rate, always fresh, as a simulator
-    /// has no Watch reading one.
+    /// has no Watch reading one. For one that comes and changes, `-heartRateFeed`.
     static var heartRate: HeartRate? {
         UserDefaults.standard.object(forKey: "heartRate").flatMap { _ in
             HeartRate(

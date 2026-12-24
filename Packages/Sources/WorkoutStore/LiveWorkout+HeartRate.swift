@@ -1,6 +1,6 @@
 import Foundation
 
-// A workout's heart rate while it runs: its readings, and the line they draw so far.
+// A workout's readings as they come.
 
 extension [HeartRate] {
     /// Keeps `reading` in its place by when it was read; one already kept is dropped.
@@ -23,26 +23,5 @@ extension [HeartRate] {
                 keep(reading)
             }
         }
-    }
-}
-
-extension LiveWorkout {
-    /// The workout as if it had finished at its newest reading or log, with its heart rate of
-    /// `readings`, for the after-workout chart to draw over the workout so far. Readings taken
-    /// in the pause it is in are left out, as a finished workout's are: a pause has no length.
-    public func soFar(with readings: [HeartRate]) -> FinishedWorkout {
-        let pausedAt = workoutSession.pausedAt ?? .distantFuture
-        let readings = readings.filter { $0.at <= pausedAt }
-        var ended = workoutSession
-        ended.endedAt = ([workoutSession.startedAt] + workoutSession.sets.map(\.loggedAt)
-            + readings.map(\.at)).max()
-        var soFar = FinishedWorkout(workoutSession: ended, workout: workout)
-        soFar.take(readings)
-        return soFar
-    }
-
-    /// How many sets of each exercise the workout plans, over all its rows.
-    public var plannedSets: [Exercise.ID: Int] {
-        workout.exercises.reduce(into: [:]) { $0[$1.exercise.id, default: 0] += $1.plan.sets }
     }
 }

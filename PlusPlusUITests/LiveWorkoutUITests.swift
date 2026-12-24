@@ -112,7 +112,7 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
             .runActivity(named: "A tap on the key logs a set, and the last one moves on") { _ in
                 let rows = app.exerciseRows
                 let bench = rows.element(boundBy: 0)
-                theHeartRateOpensItsGraph(in: app, over: bench)
+                theHeartRateOpensItsCard(in: app, over: bench)
                 XCTAssertTrue(
                     reading(
                         bench.label,

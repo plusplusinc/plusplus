@@ -95,7 +95,7 @@ public final class PhoneLink {
             queue.open()
         }
         askQueued(about: running?.id)
-        tellHealth(session.health)
+        follow(session)
     }
 
     /// The app came back from the background: asks the Watch for what it holds, as what it
@@ -138,8 +138,7 @@ public final class PhoneLink {
         switch event {
         case .connected:
             isConnected = true
-            bringUp.asked = nil
-            bringUp.connected = running?.id
+            noteLink(isUp: true, in: session)
             isAnswered = false
             sendsPlan = true
             sayHello()
@@ -155,6 +154,7 @@ public final class PhoneLink {
             receive(message)
         case .disconnected, .ended:
             isConnected = false
+            noteLink(isUp: false, in: session)
             hello?.cancel()
         case .paused, .resumed, .pauseOrResumeRequested, .takenOver, .heartRate:
             // The Watch turns a pause of its session into the workout's own, which reaches
