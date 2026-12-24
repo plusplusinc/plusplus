@@ -26,36 +26,25 @@ struct FinishedScreen: View {
     let session: AppSession
 
     @State private var isReviewing = false
-    @State private var setting: Setting?
     @State private var hasArrived = false
     @AccessibilityFocusState private var isNameFocused: Bool
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
-    /// An exercise whose numbers for next time are being set.
-    private struct Setting: Identifiable {
-        let row: WorkoutExercise
-
-        var id: WorkoutExercise.ID {
-            row.id
-        }
-    }
-
     var body: some View {
         NavigationStack {
             // Kept by the session through the trip to Log, so what shows never blanks as it goes.
             if let finished = session.finished {
-                content(finished)
+                ScrollViewReader { content(finished, $0) }
                     .navigationDestination(isPresented: $isReviewing) {
                         ReviewScreen(session: session)
                     }
-                    .sheet(item: $setting) { nextTimeSheet($0, finished) }
             }
         }
     }
 
-    private func content(_ finished: FinishedWorkout) -> some View {
+    private func content(_ finished: FinishedWorkout, _ scroller: ScrollViewProxy) -> some View {
         let times = finished.workoutSession.timesOfDay(locale: locale)
         return ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
@@ -79,7 +68,7 @@ struct FinishedScreen: View {
                         destination: .screen { isReviewing = true },
                     )
                     .overlay(alignment: .bottom) { RowLine() }
-                    nextTime(finished)
+                    nextTime(finished, scroller)
                 }
                 .opacity(hasArrived ? 1 : 0)
             }
@@ -160,30 +149,11 @@ struct FinishedScreen: View {
     }
 
     @ViewBuilder
-    private func nextTime(_ finished: FinishedWorkout) -> some View {
+    private func nextTime(_ finished: FinishedWorkout, _ scroller: ScrollViewProxy) -> some View {
         let differences = finished.differences(locale: locale)
         if !differences.isEmpty {
-            VStack(alignment: .leading, spacing: Spacing.lg) {
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Text("Next time")
-                        .font(.ppPrimaryKey)
-                        .foregroundStyle(.pp(.textPrimary))
-                        .accessibilityAddTraits(.isHeader)
-                    Text("Keep the plan, use what you did, or set something else.")
-                        .font(.ppRowDetail)
-                        .foregroundStyle(.pp(.textSecondary))
-                }
-                ForEach(differences) { difference in
-                    PlanChoice(
-                        difference.name,
-                        parts: difference.parts.map(PlanChoice.Part.init),
-                        pick: pick(difference.id, finished),
-                    ) {
-                        session.adopt(difference.id, $0)
-                    } setOwn: {
-                        setting = finished.rowToSet(difference.id).map(Setting.init)
-                    }
-                }
+            NextTime(session: session, finished: finished, differences: differences) { part in
+                scroller.scrollTo(part)
             }
         }
         if let notDone = finished.notDoneText(locale: locale) {
@@ -191,45 +161,6 @@ struct FinishedScreen: View {
                 .font(.ppRowDetail)
                 .foregroundStyle(.pp(.textSecondary))
         }
-    }
-
-    private func pick(
-        _ row: WorkoutExercise.ID,
-        _ finished: FinishedWorkout,
-    ) -> PlanChoice.Pick {
-        switch finished.choices[row] {
-        case nil: .planned
-        case .done: .done
-        case .own:
-            finished.rowToSet(row).map { row in
-                .own(
-                    row.detailParts(locale: locale).joined(separator: " · "),
-                    spoken: row.spokenDetail(locale: locale),
-                )
-            } ?? .planned
-        }
-    }
-
-    /// Any numbers for next time, from what was done. Nothing is picked until one changes.
-    private func nextTimeSheet(_ setting: Setting, _ finished: FinishedWorkout) -> some View {
-        SetSheet(
-            item: Binding {
-                session.finished?.rowToSet(setting.id) ?? setting.row
-            } set: { changed in
-                session.setNext(setting.id, changed.plan)
-            },
-            title: "Next time",
-            parts: finished.partsToSet(of: setting.row),
-            footnote: "\(setting.row.exercise.name) asks for this next time. "
-                + "What you did stays in Log.",
-            opensOn: nil,
-            sets: .init(
-                word: WorkoutExercise.progressWord(
-                    inRounds: finished.workout.goesInRounds(setting.id),
-                ),
-                partners: finished.workout.partnerNames(of: setting.id),
-            ),
-        )
     }
 
     private func done() {
@@ -248,16 +179,5 @@ extension PlanStanding {
         case .more: .more
         case .less: .less
         }
-    }
-}
-
-extension PlanChoice.Part {
-    fileprivate init(_ part: PlanDifference.Part) {
-        self.init(
-            planned: part.planned,
-            done: part.done.map { .init($0.text, PlanStanding($0.against)) },
-            unit: part.unit,
-            standing: part.direction.map(PlanStanding.init),
-        )
     }
 }

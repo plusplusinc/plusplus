@@ -8,6 +8,12 @@ public enum NextPlan: Equatable, Sendable {
     case own(ExercisePlan)
 }
 
+/// What fills in an exercise's numbers for next time in one tap.
+public enum NextPreset: Equatable, Sendable {
+    case planned
+    case done
+}
+
 /// A workout just finished, as the screen after it reads and changes it: what was done, beside
 /// the workout as it stood at the finish, and which exercises' plans take what was done, or
 /// numbers of their own (`NextPlan`). Keeping the plan is the default for each. What the plans
@@ -53,18 +59,39 @@ public struct FinishedWorkout: Equatable, Sendable {
         choices[row] = .own(plan)
     }
 
-    /// `row` as setting its numbers by hand starts: at what was done, or at those last set.
-    public func rowToSet(_ row: WorkoutExercise.ID) -> WorkoutExercise? {
-        var finished = self
-        if case .own = choices[row] { } else {
-            finished.choices[row] = .done
+    /// The preset that `row`'s numbers for next time match, however they were set; nil where they
+    /// match neither. A superset's rounds count only for the row that speaks for them.
+    public func preset(of row: WorkoutExercise.ID) -> NextPreset? {
+        guard let before = workout.exercises.first(where: { $0.id == row }),
+              let next = next.exercises.first(where: { $0.id == row })
+        else { return nil }
+        func matches(_ plan: ExercisePlan) -> Bool {
+            var other = before
+            other.plan = plan
+            if !speaksForRounds(before) {
+                other.plan.sets = next.plan.sets
+            }
+            return other.plan.sets == next.plan.sets && next.rounds.allSatisfy { round in
+                let (one, another) = (
+                    next.plannedNumbers(round: round),
+                    other.plannedNumbers(round: round),
+                )
+                return one.target == another.target && one.hasSameWeight(as: another)
+            }
         }
-        return finished.next.exercises.first { $0.id == row }
+        if matches(before.plan) { return .planned }
+        let done = differences().first { $0.id == row }
+        return done.map { matches($0.plan) } == true ? .done : nil
     }
 
-    /// The numbers of `row` that can be set by hand for next time, in order.
-    public func partsToSet(of row: WorkoutExercise) -> [PlanPart] {
-        row.exercise.planParts.filter { $0 != .sets || speaksForRounds(row) }
+    /// The numbers of `row` to set for next time, in order: its reps or time, its weight, and
+    /// first its sets where fewer were done than planned.
+    public func partsToSet(of row: WorkoutExercise.ID) -> [PlanPart] {
+        guard let before = workout.exercises.first(where: { $0.id == row }),
+              let difference = differences().first(where: { $0.id == row })
+        else { return [] }
+        let setsDiffer = difference.plan.sets != before.plan.sets
+        return before.exercise.planParts.filter { $0 != .sets || setsDiffer }
     }
 
     /// Whether `row`'s difference holds its superset's rounds, as the first of its rows does; true

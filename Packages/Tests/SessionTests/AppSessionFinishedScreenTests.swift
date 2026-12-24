@@ -117,7 +117,7 @@ struct AppSessionFinishedScreenTests {
         try session.correct(set, to: bench(at: 500, of: session))
         let done = session.finished?.workoutSession
         let row = workout.exercises[0].id
-        var plan = try #require(session.finished?.rowToSet(row)).plan
+        var plan = try #require(session.finished?.next.exercises.first).plan
         plan.sets = 5
         plan.weight = Weight(450, .pounds)
         session.setNext(row, plan)

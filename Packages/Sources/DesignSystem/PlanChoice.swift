@@ -25,14 +25,13 @@ public enum PlanStanding: Hashable, Sendable {
     }
 }
 
-/// One exercise done at other numbers than its plan's, and what its plan asks for next time: its
-/// name over two cards side by side, "Planned" and "You did", the one next time follows outlined
-/// and checked. A tap on the other moves it there, as often as wanted. The numbers done are in
+/// One exercise done at other numbers than its plan's: its name over two presets for the numbers
+/// it asks for next time, as the Length filter's are for its wheels. They are cards side by side,
+/// "Planned" and "You did", and a tap on one sets the numbers, which show under them in rows of
+/// their own. The one the numbers match is outlined and checked; changed by hand to match
+/// neither, neither is. The numbers done are in
 /// their standing's color, set by set where the sets differ, and an arrow says which way they
 /// went. At the accessibility sizes the cards stack.
-///
-/// Under the two, "Something else…" opens the numbers to set any (`setOwn`); once set they show
-/// there, picked, and a tap opens them again. A tap on either card above drops them.
 public struct PlanChoice: View {
     /// One value that differs: the sets, the reps or time, or the weight.
     public struct Part: Hashable {
@@ -71,34 +70,28 @@ public struct PlanChoice: View {
         }
     }
 
-    /// What next time follows.
-    public enum Pick: Hashable {
+    public enum Preset: Hashable {
         case planned
         case done
-        /// Numbers set by hand: "3 × 8 reps · 140 lb", and as VoiceOver says them.
-        case own(String, spoken: String)
     }
 
     private let name: String
     private let parts: [Part]
-    private let pick: Pick
-    private let choose: (_ takesDone: Bool) -> Void
-    private let setOwn: () -> Void
+    private let lit: Preset?
+    private let choose: (Preset) -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public init(
         _ name: String,
         parts: [Part],
-        pick: Pick,
-        choose: @escaping (_ takesDone: Bool) -> Void,
-        setOwn: @escaping () -> Void,
+        lit: Preset?,
+        choose: @escaping (Preset) -> Void,
     ) {
         self.name = name
         self.parts = parts
-        self.pick = pick
+        self.lit = lit
         self.choose = choose
-        self.setOwn = setOwn
     }
 
     public var body: some View {
@@ -108,10 +101,8 @@ public struct PlanChoice: View {
                 .foregroundStyle(.pp(.textPrimary))
                 .accessibilityAddTraits(.isHeader)
             cards
-            own
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .sensoryFeedback(.picked, trigger: pick)
     }
 
     private var cards: some View {
@@ -122,54 +113,28 @@ public struct PlanChoice: View {
             card(
                 "Planned",
                 lines: parts.map { Self.text($0.planned, color: .textPrimary) },
-                isPicked: pick == .planned,
+                isPicked: lit == .planned,
                 spoken: parts.map(\.planned),
-            ) { choose(false) }
+            ) { choose(.planned) }
             card(
                 "You did",
                 lines: parts.map(Self.doneText),
-                isPicked: pick == .done,
+                isPicked: lit == .done,
                 spoken: parts.map(\.spokenDone),
-            ) { choose(true) }
+            ) { choose(.done) }
         }
         // Both as tall as the taller.
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    @ViewBuilder private var own: some View {
-        if case let .own(text, spoken) = pick {
-            card(
-                "Something else",
-                lines: [Self.text(text, color: .textPrimary)],
-                isPicked: true,
-                spoken: [spoken],
-                hint: "Changes these numbers",
-                tap: setOwn,
-            )
-        } else {
-            Button(action: setOwn) {
-                Text("Something else…")
-                    .font(.ppRowDetail)
-                    .foregroundStyle(.pp(.textSecondary))
-                    .padding(.horizontal, Spacing.sm + Spacing.xs)
-                    .frame(maxWidth: .infinity, minHeight: Touch.minimum, alignment: .leading)
-            }
-            .buttonStyle(PlanCardStyle(isPicked: false))
-            .accessibilityLabel("Something else")
-            .accessibilityHint("Sets other numbers for next time")
-        }
-    }
-
-    /// `hint` is what a tap does; nil for a card that is only picked.
     private func card(
         _ title: String,
         lines: [AttributedString],
         isPicked: Bool,
         spoken: [String],
-        hint: String? = nil,
-        tap: @escaping () -> Void,
+        pick: @escaping () -> Void,
     ) -> some View {
-        Button(action: tap) {
+        Button(action: pick) {
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 HStack(spacing: Spacing.xs) {
                     Text(title)
@@ -193,9 +158,9 @@ public struct PlanChoice: View {
         .buttonStyle(PlanCardStyle(isPicked: isPicked))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) \(spoken.joined(separator: ", "))")
-        .accessibilityHint(hint ?? (isPicked ? "" : "Asks for this next time"))
+        .accessibilityHint(isPicked ? "" : "Sets next time's numbers to this")
         .accessibilityAddTraits(isPicked ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction(.default, tap)
+        .accessibilityAction(.default, pick)
     }
 
     private static func text(_ text: String, color: ColorToken) -> AttributedString {
@@ -219,7 +184,7 @@ public struct PlanChoice: View {
     }
 }
 
-/// A card's ground, outlined while its plan is the one next time follows.
+/// A card's ground, outlined while next time's numbers match it.
 private struct PlanCardStyle: ButtonStyle {
     let isPicked: Bool
 
@@ -238,7 +203,7 @@ private struct PlanCardStyle: ButtonStyle {
 }
 
 #Preview {
-    @Previewable @State var pick = PlanChoice.Pick.done
+    @Previewable @State var lit: PlanChoice.Preset? = .done
     VStack(spacing: Spacing.lg) {
         PlanChoice(
             "Bench press",
@@ -248,8 +213,8 @@ private struct PlanCardStyle: ButtonStyle {
                 unit: " lb",
                 standing: .more,
             )],
-            pick: pick,
-        ) { pick = $0 ? .done : .planned } setOwn: { }
+            lit: lit,
+        ) { lit = $0 }
         PlanChoice(
             "Pull-up",
             parts: [.init(
@@ -258,8 +223,8 @@ private struct PlanCardStyle: ButtonStyle {
                 unit: " reps",
                 standing: .less,
             )],
-            pick: .own("3 × 7 reps", spoken: "3 sets of 7 reps"),
-        ) { _ in } setOwn: { }
+            lit: nil,
+        ) { _ in }
     }
     .padding(Spacing.md)
     .background(Color.pp(.background))
