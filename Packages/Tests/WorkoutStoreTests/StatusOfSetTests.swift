@@ -184,10 +184,12 @@ extension StatusOfSetTests {
         let running = WorkoutPhase.running
         #expect(running.heldClock(on: live.workoutSession) == nil)
         #expect(running.heldClock(on: paused) == 12)
-        #expect(running.heldClock(on: live.workoutSession, loggedEarly: Self.at(14)) == 14)
         #expect(Self.ended(running, live).heldClock(on: live.workoutSession) == 15)
-        // Off rest, End leaves no count drawn to hold.
         let set = try #require(live.currentSet)
+        var early = running
+        early.logEarly(set, at: Self.at(14))
+        #expect(early.heldClock(on: live.workoutSession) == 14)
+        // Off rest, End leaves no count drawn to hold.
         #expect(Self.ended(.held(set), live).heldClock(on: live.workoutSession) == nil)
     }
 }

@@ -86,8 +86,6 @@ extension WorkoutScreen {
     /// logged behind it. While the key swaps, `key` drops the tap.
     func tapKey() {
         guard editing == nil else { return }
-        // Nothing more once "Log early" has stopped the set.
-        guard countBeats.earlyLog == nil else { return }
         perform(liveKey.tap)
     }
 

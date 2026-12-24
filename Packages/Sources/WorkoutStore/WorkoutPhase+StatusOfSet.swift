@@ -34,7 +34,7 @@ extension WorkoutPhase {
         switch self {
         case .countingIn:
             return shown.setCount.map(StatusOfSet.countingIn) ?? .comingUp
-        case .running:
+        case .running, .loggingEarly:
             if let count = shown.setCount,
                atRestStatus(on: shown.workoutSession, at: moment) == .countingIn
             {
@@ -57,7 +57,7 @@ extension WorkoutPhase {
     func atRestStatus(on workoutSession: WorkoutSession, at moment: Date) -> Ending.AtRest? {
         switch self {
         case .countingIn: return .countingIn
-        case .running:
+        case .running, .loggingEarly:
             guard let count = workoutSession.count else { return .up }
             return count.startClock > workoutSession.clock(at: moment) ? .countingIn : .up
         case .idle, .starting, .held, .marking, .movingOn, .closing, .fadingOn, .resting, .ending:

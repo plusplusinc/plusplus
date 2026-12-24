@@ -17,6 +17,9 @@ public enum WorkoutPhase: Equatable, Sendable {
     /// A workout, at rest on a set that is up: the key takes a log, a timed set's early while
     /// its count runs, which the stored workout says (`statusOfSet(shown:stored:at:)`).
     case running
+    /// "Log early" tapped: still at rest on the set, which takes no other tap while its key fills
+    /// (`logEarly(_:at:)`).
+    case loggingEarly(EarlyLog)
     /// A workout at rest on a set's "Start in", reps or timed: it is still drawn, until the
     /// count's watch ends it inside its own animation (`startCount()`). A hold on the stored
     /// count's answer, not a copy of it: the key takes no log.
@@ -200,8 +203,8 @@ public enum WorkoutPhase: Equatable, Sendable {
     public mutating func end(_ workoutSession: WorkoutSession, at date: Date = .now) -> Bool {
         guard canEnd else { return false }
         let hidden: PlannedSet? = switch self {
-        case .idle, .starting, .running, .countingIn, .closing(_, true), .fadingOn(_, true, _),
-             .ending:
+        case .idle, .starting, .running, .loggingEarly, .countingIn, .closing(_, true),
+             .fadingOn(_, true, _), .ending:
             nil
         case let .held(set), let .closing(set, false), let .fadingOn(set, false, _):
             set
@@ -280,8 +283,8 @@ public enum WorkoutPhase: Equatable, Sendable {
         case var .resting(rest) where rest.beat == .logged:
             rest.beat = .shown
             self = .resting(rest)
-        case .idle, .starting, .running, .countingIn, .held, .movingOn, .closing, .fadingOn,
-             .resting, .ending:
+        case .idle, .starting, .running, .loggingEarly, .countingIn, .held, .movingOn, .closing,
+             .fadingOn, .resting, .ending:
             return false
         }
         return true
@@ -314,8 +317,8 @@ public enum WorkoutPhase: Equatable, Sendable {
             self = .atRest(in: situation)
         case .closing(_, true), .fadingOn(_, true, _):
             self = .atRest(in: situation)
-        case .idle, .starting, .running, .countingIn, .held, .marking, .movingOn, .closing,
-             .fadingOn, .resting, .ending:
+        case .idle, .starting, .running, .loggingEarly, .countingIn, .held, .marking, .movingOn,
+             .closing, .fadingOn, .resting, .ending:
             return false
         }
         return true
@@ -325,8 +328,9 @@ public enum WorkoutPhase: Equatable, Sendable {
     private var canEnd: Bool {
         switch self {
         case .idle, .starting(.pressed), .ending: false
-        case .starting(.growing), .starting(.landed), .starting(.fadingIn), .running, .countingIn,
-             .held, .marking, .movingOn, .closing, .fadingOn, .resting: true
+        case .starting(.growing), .starting(.landed), .starting(.fadingIn), .running,
+             .loggingEarly, .countingIn, .held, .marking, .movingOn, .closing, .fadingOn,
+             .resting: true
         }
     }
 
@@ -361,7 +365,8 @@ public enum WorkoutPhase: Equatable, Sendable {
         case let .closing(set, false), let .fadingOn(set, false, _): [set]
         case let .resting(rest) where rest.beat == .logged: [rest.set]
         case let .ending(ending): ending.hidden.map { [$0] } ?? []
-        case .idle, .starting, .running, .countingIn, .movingOn, .closing, .fadingOn, .resting: []
+        case .idle, .starting, .running, .loggingEarly, .countingIn, .movingOn, .closing,
+             .fadingOn, .resting: []
         }
     }
 
@@ -372,7 +377,7 @@ public enum WorkoutPhase: Equatable, Sendable {
         // Until its close is over: the rows change height under it.
         // Between two sets of one, no row changes height.
         case let .resting(rest): !rest.isWithinExercise && rest.beat < .settled
-        case .idle, .starting, .running, .countingIn, .held, .ending: false
+        case .idle, .starting, .running, .loggingEarly, .countingIn, .held, .ending: false
         }
     }
 
@@ -385,8 +390,8 @@ public enum WorkoutPhase: Equatable, Sendable {
         case .starting(.landed): .keepingRoom
         case .starting(.fadingIn): .givingUpRoom
         case let .ending(ending) where ending.beat >= .keyLeaving: .givingUpRoom
-        case .idle, .starting(.pressed), .starting(.growing), .running, .countingIn, .held,
-             .marking, .movingOn, .closing, .fadingOn, .resting, .ending: nil
+        case .idle, .starting(.pressed), .starting(.growing), .running, .loggingEarly,
+             .countingIn, .held, .marking, .movingOn, .closing, .fadingOn, .resting, .ending: nil
         }
     }
 }

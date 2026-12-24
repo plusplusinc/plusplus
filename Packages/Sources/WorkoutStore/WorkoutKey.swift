@@ -153,9 +153,11 @@ public struct WorkoutKey: Sendable {
         }
     }
 
-    /// Whether the set counts at rest: what +15 s, the count's end, and "Log early" act on.
+    /// Whether the set counts at rest: what +15 s, the count's end, and "Log early" act on. Not
+    /// once "Log early" has stopped it: that log stands.
     public var countsAtRest: Bool {
-        guard phase.isAtRest, case .doing(.some) = statusOfSet else { return false }
+        guard phase.isAtRest, phase.earlyLog == nil,
+              case .doing(.some) = statusOfSet else { return false }
         return true
     }
 
@@ -209,9 +211,11 @@ public struct WorkoutKey: Sendable {
     /// last set, Finish workout. Paused, Continue, which resumes it, nothing logged. Otherwise,
     /// where the current exercise is scrolled away when the tap lands, back to it, nothing
     /// logged. Nothing while the workout moves on, and nothing while a set just logged is held,
-    /// as a double tap's second tap would land.
+    /// or while "Log early" fills its key, paused or scrolled away then or not, as a double tap's
+    /// second tap would land.
     public var tap: Tap {
         guard let stored, !phase.isStarting else { return .start }
+        guard phase.earlyLog == nil else { return .nothing }
         if continues {
             return .continueWorkout
         }
