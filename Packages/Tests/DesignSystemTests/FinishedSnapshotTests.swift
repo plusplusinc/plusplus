@@ -102,7 +102,7 @@ struct FinishedSnapshotTests {
                 ) { }
                     .overlay(alignment: .top) { RowLine() }
                 if set == 2 {
-                    tiles(open: 1)
+                    tiles(open: 1, weight: "145 lb")
                         .padding(.bottom, Spacing.sm)
                 }
             }
@@ -117,12 +117,12 @@ struct FinishedSnapshotTests {
         })
     }
 
-    func tiles(open: Int?) -> some View {
+    func tiles(open: Int?, weight: RowValue = "135 lb") -> some View {
         ValueTiles(count: 2) {
             ForEach(0 ..< 2) { index in
                 ValueRow(
                     label: ["Reps", "Weight"][index],
-                    value: ["5", "135 lb"][index],
+                    value: ["5", weight][index],
                     spokenValue: "",
                     isOpen: open == index,
                     canDecrease: true,
@@ -143,7 +143,7 @@ struct FinishedSnapshotTests {
                 ExercisesHeading("3 exercises", trailing: "Since last time")
                     .padding(.bottom, Spacing.sm)
                 opened
-                row("Pull-up", .quiet("Same"), "3 × 6 reps", next: "8 reps")
+                row("Pull-up", .quiet("Same"), "3 × 6 reps", next: "8 reps", isLined: false)
                 onCard(row("Plank", .quiet("First time"), "3 × 45s", isLined: false))
             }
         }
