@@ -98,6 +98,7 @@ extension WorkoutScreen {
     /// Opens the set a tap landed on, as drawn: while a set just logged is held on screen
     /// (`heldSet`), its figures and label are that set's, not the next one's.
     private func openSet(_ target: SetTargets, of id: WorkoutExercise.ID) {
+        closeHeartRate()
         guard !isMovingOn, let shown else { return }
         let set: PlannedSet?
         switch target {

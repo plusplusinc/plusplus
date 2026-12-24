@@ -144,6 +144,9 @@ struct WorkoutScreen: View {
     /// The workout session whose heart rate graph is open: it goes as that one ends, and the
     /// next begins with it closed.
     @State var heartRateOpenIn: WorkoutSession.ID?
+    @State var heartRateTouches = TouchRegions()
+    /// Counts VoiceOver's escapes from that card.
+    @State var heartRateEscapes = 0
     @Environment(\.locale) var locale
     @Environment(\.weightUnit) var weightUnit
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
@@ -321,7 +324,6 @@ struct WorkoutScreen: View {
         .emptyNote("No exercises", isEmpty: workout.exercises.isEmpty)
         // Alongside the taps of what is in the list, which never reach below its end.
         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
-            isHeartRateOpen.wrappedValue = false
             tappedList(at: tap.location)
         })
         .overlay(alignment: .top) { heartRateCard }

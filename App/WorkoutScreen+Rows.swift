@@ -37,6 +37,7 @@ extension WorkoutScreen {
             .contentShape(.rect)
             .onTapGesture {
                 guard item.id != entering else { return }
+                closeHeartRate()
                 session.openRowSheet(RowSheet(id: item.id))
             }
             // Outermost, as the system's swipe actions are, or their Remove is folded into the

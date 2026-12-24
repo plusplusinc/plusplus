@@ -33,6 +33,8 @@ extension WorkoutScreen {
                         session: session,
                         live: LiveWorkout(workout: workout, workoutSession: timed),
                         isShown: barIsLive,
+                        touches: heartRateTouches,
+                        escapes: heartRateEscapes,
                         isCardOpen: isHeartRateOpen,
                     )
                     .opacity(barIsLive ? 1 : 0)
@@ -64,11 +66,14 @@ extension WorkoutScreen {
                     .allowsHitTesting(timed == nil)
                     .accessibilityShown(timed == nil)
                 if let timed {
-                    WorkoutTimeKey(workoutSession: timed, togglePause: togglePause)
-                        .opacity(barIsLive ? 1 : 0)
-                        // Under a finish's "++" there is nothing to pause, nor to flash.
-                        .allowsHitTesting(session.workoutSession != nil)
-                        .transition(.opacity)
+                    WorkoutTimeKey(workoutSession: timed) {
+                        closeHeartRate()
+                        togglePause()
+                    }
+                    .opacity(barIsLive ? 1 : 0)
+                    // Under a finish's "++" there is nothing to pause, nor to flash.
+                    .allowsHitTesting(session.workoutSession != nil)
+                    .transition(.opacity)
                 }
             }
             .animation(.fade, value: barIsLive)
@@ -142,6 +147,7 @@ extension WorkoutScreen {
     /// viewer, so there the button is reached through VoiceOver only.
     private func smallTitle(_ shownName: String?) -> some View {
         Button {
+            closeHeartRate()
             withAnimation(.snappy) {
                 scrollPosition.scrollTo(edge: .top)
             }

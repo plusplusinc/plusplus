@@ -51,6 +51,7 @@ extension WorkoutScreen {
     /// Moves a row one place with VoiceOver's Move up or Move down, and says which row it
     /// passed.
     func step(_ id: WorkoutExercise.ID, to slot: WorkoutSlot, wentUp: Bool) {
+        closeHeartRate()
         withAnimation(.railChange) {
             _ = workout.move(id, to: slot)
         }

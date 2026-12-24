@@ -33,8 +33,8 @@ extension WorkoutScreen {
                 filling: restKeyFill,
                 spoken: .left,
                 isOut: isOut,
-                onKey: { perform(liveKey.skipRest) },
-                onExtend: { perform(liveKey.extendRest(by: 15)) },
+                onKey: { press(liveKey.skipRest) },
+                onExtend: { press(liveKey.extendRest(by: 15)) },
             )
         } else if case let .count(text) = role {
             countKeys(text, isOut: isOut)
@@ -44,7 +44,7 @@ extension WorkoutScreen {
                 text: role == .continueWorkout ? String(localized: "Continue") : spokenKey(role),
                 spoken: spokenKey(role),
                 isOut: isOut,
-                onEnd: { perform(liveKey.end) },
+                onEnd: { press(liveKey.end) },
                 onKey: { tapKey() },
             )
         } else {
@@ -94,7 +94,13 @@ extension WorkoutScreen {
     /// logged behind it. While the key swaps, `key` drops the tap.
     func tapKey() {
         guard editing == nil else { return }
-        perform(liveKey.tap)
+        press(liveKey.tap)
+    }
+
+    /// What a tap on a key does, by finger or VoiceOver.
+    func press(_ tap: WorkoutKey.Tap) {
+        closeHeartRate()
+        perform(tap)
     }
 
     /// +15 s on the rest running: the key's fill steps back at once and the countdown turns; the
