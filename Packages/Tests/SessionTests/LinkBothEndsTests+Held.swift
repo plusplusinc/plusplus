@@ -174,6 +174,8 @@ extension LinkBothEndsTests {
         #expect(await eventually {
             session.log?.workoutSession(id: id)?.sets.count == 3
         })
+        // Log shows the joined sets before their write lands.
+        await session.writesLanded()
         let stored = try await fixture.store().finishedWorkoutSessions()
             .first { $0.id == id }
         #expect(stored?.sets.suffix(2).map(\.loggedAt) == wrist.map(\.loggedAt))
