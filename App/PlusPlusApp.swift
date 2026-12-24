@@ -78,6 +78,7 @@ struct PlusPlusApp: App {
             .transformEnvironment(\._accessibilityReduceMotion) { reduces in
                 reduces = reduces || LaunchOptions.reducesMotion
             }
+            .buildNoteAtLaunch()
             #endif
         }
     }

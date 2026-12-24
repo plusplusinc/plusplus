@@ -3,13 +3,20 @@
 # on the paired Apple Watch when one is in reach; with no iPhone in reach, makes an install link
 # instead.
 #
-#   scripts/device.sh                                  # the one available iPhone, else a link
-#   PLUSPLUS_DEVICE="<name or UDID>" scripts/device.sh
+#   scripts/device.sh "<line>"...                      # the one available iPhone, else a link
+#   scripts/device.sh --from "<title>" <link> "<line>"...  # named for a project's thread
+#   PLUSPLUS_DEVICE="<name or UDID>" scripts/device.sh "<line>"...
 #   scripts/device.sh --list                           # the iPhone it would use, and why others not
 #   scripts/device.sh --schema                         # this build's store versions and model hashes
 #   PLUSPLUS_OLDER_SCHEMA=1 scripts/device.sh          # install over the phone's store schema anyway
 #
 # No flag forces a link: a direct install needs no step from the maintainer.
+#
+# Each line is a sentence for the maintainer, in plain words about the app: how this build differs
+# from main, then what to try. The build shows them once, on its first launch, and again from
+# Settings > About > This build, with the session it came from and a button that opens it
+# (App/BuildNote.swift). They run several sessions at once, and can't tell otherwise whose build is
+# on the phone. A build that differs from main is refused without a line.
 #
 # The phone is looked up each time, never stored, since the repo is public. It must be paired
 # with this Mac and reachable: devicectl marks it unavailable when it is away or off the Mac's
@@ -53,6 +60,20 @@ if k and i and p and os.path.exists(os.path.expanduser(p)):
     print("-authenticationKeyPath", os.path.expanduser(p), "-authenticationKeyID", k,
           "-authenticationKeyIssuerID", i, sep="\n")
 ')
+}
+
+# In App/, whose files ship with the app, only while this script builds: left behind, the note
+# would show in the worktree's simulator builds too.
+BUILD_NOTE="$ROOT/App/BuildNote.json"
+cleanup() {
+    rm -f "$BUILD_NOTE"
+    # A build that never deploys is removed, so it can't take one of the two places.
+    [ -z "${UNDEPLOYED:-}" ] || rm -rf "$UNDEPLOYED"
+    # Builds set aside for the deploy go back if the run stops before it succeeds.
+    if [ -n "${HELD:-}" ]; then
+        for held in "$HELD"/*/; do [ ! -d "$held" ] || mv "$held" "$SITE/site/"; done
+        rmdir "$HELD"
+    fi
 }
 
 STAGING="$ROOT/.build/phone-link"
@@ -122,19 +143,90 @@ record_schema() {
 
 # A branch cut before a fix merged puts the bug that fix removed back on the phone, where it gets
 # reported and diagnosed a second time (a build cut minutes before its fix merged did,
-# 2026-11-13). After an install or a link, this names what main has that the build lacks; it
-# refuses nothing, and with no network it reads the last fetch.
-behind_main() {
-    local missing
+# 2026-11-13). The build's note and the end of the run name what main has that the build lacks;
+# it refuses nothing, and with no network it reads the last fetch.
+read_missing() {
+    MISSING=
     git -C "$ROOT" fetch --quiet origin main 2> /dev/null || true
-    missing=$(git -C "$ROOT" log --format='  %s' HEAD..origin/main 2> /dev/null) || return 0
-    [ -n "$missing" ] || return 0
     # A branch whose own PR was just squashed onto main is behind by that one commit and lacks
     # nothing: its files are main's (the build of #239's branch was called behind, 2026-11-20).
     if git -C "$ROOT" diff --quiet HEAD origin/main 2> /dev/null; then return 0; fi
+    MISSING=$(git -C "$ROOT" log --format=%s HEAD..origin/main 2> /dev/null) || true
+}
+
+behind_main() {
+    [ -n "$MISSING" ] || return 0
     echo "this build lacks what merged to main after its branch was cut; say so with the build," \
         "or merge origin/main and install again:"
-    echo "$missing"
+    sed 's/^/  /' <<< "$MISSING"
+}
+
+# Whether the files are main's, at the commit the branch was cut from.
+is_main() {
+    local base
+    base=$(git -C "$ROOT" merge-base HEAD origin/main 2> /dev/null) || return 1
+    [ -z "$(git -C "$ROOT" status --porcelain)" ] && git -C "$ROOT" diff --quiet "$base" HEAD
+}
+
+# The Claude Code session running this, as the maintainer knows it: its title, and its claude.ai
+# link while Remote Control is on, from the file Claude Code keeps for each running session. That
+# file is undocumented, so one that can't be read leaves both empty, and the note names the branch.
+# A session a project's thread started has only a made-up name there and is not where the
+# maintainer talks, so it has to pass the thread's title and link.
+read_session() {
+    local found
+    [ -z "$SESSION_TITLE" ] && [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] || return 0
+    found=$(python3 -c '
+import glob, json, os
+session = {}
+for path in glob.glob(os.path.expanduser("~/.claude/sessions/*.json")):
+    try:
+        with open(path) as file:
+            other = json.load(file)
+        if (other["sessionId"] == os.environ["CLAUDE_CODE_SESSION_ID"]
+                and other.get("updatedAt", 0) >= session.get("updatedAt", 0)):
+            session = other
+    except (OSError, ValueError, KeyError, TypeError):
+        continue
+remote = (session.get("bridgeSessionId") or "").partition("_")[2]
+named = session.get("nameSource") != "derived"
+print("derived" if session and not named else "",
+      f"https://claude.ai/code/session_{remote}" if remote else "",
+      session.get("name") or "" if named else "", sep="|")
+' 2> /dev/null) || return 0
+    if [ "${found%%|*}" = derived ]; then
+        echo "this session has no title the maintainer knows, so run again with" \
+            "--from \"<title of the thread they asked in>\" <its claude.ai link> before the" \
+            "lines" >&2
+        exit 64
+    fi
+    found=${found#*|}
+    SESSION_LINK=${found%%|*}
+    SESSION_TITLE=${found#*|}
+}
+
+# Writes what the build says about itself, from the lines given.
+write_build_note() {
+    local branch
+    branch=$(git -C "$ROOT" branch --show-current)
+    python3 - "$BUILD_NOTE" "${branch:-no branch}" "$SESSION_TITLE" "$SESSION_LINK" "$MISSING" \
+        "$(date '+%a %b %-d, %-I:%M %p')" "$@" << 'PYTHON'
+import json, sys, uuid
+
+path, branch, session, link, missing, built, *lines = sys.argv[1:]
+missing = missing.splitlines()
+same = "An older main." if missing else "The same as main."
+parts = ["\n".join(f"• {line}" for line in lines) or same]
+if missing:
+    shown = missing[:3] + ([f"{len(missing) - 3} more"] if len(missing) > 3 else [])
+    parts.append("Main has, and this build lacks:\n" + "\n".join(f"• {line}" for line in shown))
+parts.append(f"{branch}, built {built}")
+note = {"id": str(uuid.uuid4()), "title": session or branch, "message": "\n\n".join(parts)}
+if link:
+    note["session"] = link
+with open(path, "w") as file:
+    json.dump(note, file)
+PYTHON
 }
 
 # One line per available iPhone, UDID then name, tab-separated, narrowed to PLUSPLUS_DEVICE
@@ -270,12 +362,7 @@ PLIST
     token=$(openssl rand -hex 16)
     build="$SITE/site/$token"
     mkdir -p "$build"
-    # A build that never deploys is removed on exit, so it can't take one of the two places.
     UNDEPLOYED="$build"
-    # Builds set aside for the deploy (below) go back if the run stops before it succeeds.
-    trap '[ -z "${UNDEPLOYED:-}" ] || rm -rf "$UNDEPLOYED"
-        [ -z "${HELD:-}" ] || { for d in "$HELD"/*/; do [ -d "$d" ] && mv "$d" "$SITE/site/"; done
-            rmdir "$HELD"; }' EXIT
     mv "$exported/$SCHEME.ipa" "$build/"
     if [ -n "$(git -C "$ROOT" status --porcelain)" ]; then
         note="Includes uncommitted changes."
@@ -374,8 +461,13 @@ JSON
     behind_main
 }
 
+SESSION_TITLE= SESSION_LINK=
+if [ "${1:-}" = --from ] && [ "$#" -ge 3 ] && [[ "$3" == https://claude.ai/* ]]; then
+    SESSION_TITLE=$2 SESSION_LINK=$3
+    shift 3
+fi
 case "${1:-}" in
-    "") ;;
+    "" | [!-]*) ;;
     --list)
         available_iphones
         exit
@@ -385,14 +477,27 @@ case "${1:-}" in
         exit
         ;;
     *)
-        echo "usage: scripts/device.sh [--list | --schema]; it makes an install link itself when" \
-            "no iPhone is in reach" >&2
+        echo "usage: scripts/device.sh [--list | --schema | [--from \"<title>\" <link>]" \
+            "\"<line>\"...]; it makes an install link itself when no iPhone is in reach" >&2
         exit 64
         ;;
 esac
 
+if [ -z "${1:-}" ]; then
+    set --
+    if ! is_main; then
+        echo "say what this build is: scripts/device.sh \"<how it differs from main>\"" \
+            "\"<what to try>\". The app shows each line to the maintainer when it opens, so write" \
+            "plain words about the app" >&2
+        exit 64
+    fi
+fi
+read_session
 read_schema
 schema_guard
+read_missing
+trap cleanup EXIT
+write_build_note "$@"
 IPHONES=$(available_iphones)
 COUNT=$(grep -c . <<< "$IPHONES" || true)
 

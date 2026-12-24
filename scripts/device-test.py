@@ -70,8 +70,9 @@ class Arguments(StandIns):
             result = self.run_device(argument)
             self.assertEqual(result.returncode, 64, argument)
             self.assertEqual(result.stdout, "", argument)
-            self.assertIn("usage: scripts/device.sh [--list | --schema]", result.stderr, argument)
-            # What to do next: run it bare, since the link needs no flag.
+            self.assertIn("usage: scripts/device.sh [--list | --schema | [--from", result.stderr,
+                          argument)
+            # What to do next: run it with no flag, since the link needs no flag.
             self.assertIn("makes an install link itself when no iPhone is in reach", result.stderr,
                           argument)
             self.assertEqual(self.calls.read_text(), "", argument)
@@ -83,7 +84,7 @@ class Arguments(StandIns):
         self.assertEqual(result.stdout, "PHONE-1\tTest iPhone\n")
 
     def test_with_no_iphone_in_reach_it_turns_to_a_link_unasked(self):
-        result = self.run_device()
+        result = self.run_device("Try it.")
         self.assertIn("no iPhone available, so making an install link", result.stdout)
         self.assertEqual(result.returncode, 69, result.stderr)
         self.assertIn("wrangler is not installed", result.stderr)
@@ -112,6 +113,7 @@ class ScratchRepository(StandIns):
         super().setUp()
         root = Path(self.dir.name) / "repo"
         (root / "scripts").mkdir(parents=True)
+        (root / "App").mkdir()
         for name in ("device.sh", "common.sh"):
             shutil.copy2(DEVICE.parent / name, root / "scripts" / name)
         subprocess.run(["git", "init", "-q", str(root)], check=True)
@@ -122,6 +124,14 @@ class ScratchRepository(StandIns):
         (self.store / "StoreSchemaV2.swift").write_text(MODEL)
         self.device = root / "scripts/device.sh"
         self.record = root / ".build/phone-schema"
+        self.root = root
+
+    def git(self, *args):
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=T", "-c", "user.email=t@t",
+                        *args], check=True, capture_output=True)
+
+    def run_device(self, *args):
+        return super().run_device(*(args or ("Try it.",)))
 
 
 class Build(ScratchRepository):
@@ -133,6 +143,92 @@ class Build(ScratchRepository):
         builds = [c for c in self.calls.read_text().splitlines() if c.startswith("xcodebuild ")]
         self.assertEqual(len(builds), 1, builds)
         self.assertIn(" -destination generic/platform=iOS ", builds[0])
+
+
+class BuildNote(ScratchRepository):
+    """What the build says about itself, read from App/ as xcodebuild runs."""
+
+    def setUp(self):
+        super().setUp()
+        self.env["DEVICES"] = PHONE_AND_WATCH
+        self.env["HOME"] = self.dir.name
+        self.seen = Path(self.dir.name) / "seen.json"
+        self.env["SEEN"] = str(self.seen)
+        self.env["NOTE"] = str(self.root / "App/BuildNote.json")
+        (Path(self.dir.name) / "bin/xcodebuild").write_text(
+            '#!/bin/bash\ncp "$NOTE" "$SEEN"\nexit 1\n')
+        (self.root / ".gitignore").write_text(".build/\nApp/BuildNote.json\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "Start")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("checkout", "-qb", "new-rest")
+
+    def note(self, *args):
+        result = self.run_device(*args)
+        self.assertTrue(self.seen.exists(), result.stderr)
+        self.assertFalse((self.root / "App/BuildNote.json").exists())
+        return json.loads(self.seen.read_text())
+
+    def bare(self):
+        return StandIns.run_device(self)
+
+    def session(self, **fields):
+        sessions = Path(self.dir.name) / ".claude/sessions"
+        sessions.mkdir(parents=True)
+        self.env["CLAUDE_CODE_SESSION_ID"] = "local-1"
+        (sessions / "1.json").write_text(json.dumps({"sessionId": "local-1", **fields}))
+        (sessions / "2.json").write_text(json.dumps({"sessionId": "other", "name": "Other"}))
+        (sessions / "3.json").write_text("not json")
+
+    def test_it_holds_each_line_the_branch_and_what_main_has_that_it_lacks(self):
+        self.git("checkout", "-q", "--detach")
+        self.git("commit", "-q", "--allow-empty", "-m", "Fix the ruler")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("checkout", "-q", "new-rest")
+        # main's commit changes no file, so this one keeps the trees apart.
+        (self.root / "App/Rest.swift").write_text("")
+        self.git("add", ".")
+        self.git("commit", "-qm", "Rest")
+        note = self.note("Rests count up.", 'Try "End" mid-rest.')
+        self.assertEqual(note["title"], "new-rest")
+        self.assertNotIn("session", note)
+        self.assertTrue(note["message"].startswith(
+            '• Rests count up.\n• Try "End" mid-rest.\n\n'
+            "Main has, and this build lacks:\n• Fix the ruler\n\nnew-rest, built "), note)
+
+    def test_only_a_build_that_is_main_goes_without_a_line(self):
+        result = self.bare()
+        self.assertTrue(json.loads(self.seen.read_text())["message"]
+                        .startswith("The same as main."), result.stderr)
+        self.seen.unlink()
+        (self.root / "App/New.swift").write_text("")
+        result = self.bare()
+        self.assertEqual(result.returncode, 64)
+        self.assertIn("say what this build is", result.stderr)
+        self.assertFalse(self.seen.exists())
+
+    def test_it_names_and_links_the_session_running_it(self):
+        self.session(name="Fix rests", bridgeSessionId="cse_abc")
+        note = self.note("Try it.")
+        self.assertEqual(note["title"], "Fix rests")
+        self.assertEqual(note["session"], "https://claude.ai/code/session_abc")
+
+    def test_a_session_off_remote_control_is_named_with_no_link(self):
+        self.session(name="Fix rests")
+        note = self.note("Try it.")
+        self.assertEqual(note["title"], "Fix rests")
+        self.assertNotIn("session", note)
+
+    def test_a_session_with_a_made_up_name_must_pass_the_threads(self):
+        self.session(name="plusplus-1", nameSource="derived", bridgeSessionId="cse_abc")
+        result = self.run_device("Try it.")
+        self.assertEqual(result.returncode, 64)
+        self.assertIn("--from ", result.stderr)
+        self.assertFalse(self.seen.exists())
+        thread = "https://claude.ai/code/project/p?thread=t"
+        note = self.note("--from", "Fix rests", thread, "Try it.")
+        self.assertEqual(note["title"], "Fix rests")
+        self.assertEqual(note["session"], thread)
 
 
 class SchemaGuard(ScratchRepository):
