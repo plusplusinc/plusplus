@@ -31,11 +31,9 @@ extension WorkoutScreen {
                 if let timed {
                     WorkoutHeartRate(
                         session: session,
-                        start: LiveWorkout(workout: workout, workoutSession: timed)
-                            .heartRateStart,
+                        live: LiveWorkout(workout: workout, workoutSession: timed),
                         isShown: barIsLive,
-                        isGraphOpen: showsHeartRateGraph,
-                        toggleGraph: toggleHeartRateGraph,
+                        isGraphOpen: isHeartRateOpen,
                     )
                     .opacity(barIsLive ? 1 : 0)
                     // Under a finish's "++" it holds as the time does.

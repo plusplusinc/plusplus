@@ -30,13 +30,11 @@ struct HeartRatesKeptTests {
         #expect(session.heartRate == reading(20))
     }
 
-    @Test("Finished or discarded, the readings go and the next workout begins with no graph open")
+    @Test("Finished or discarded, the readings go")
     func forgets() throws {
         for isDiscarded in [false, true] {
             let (session, id) = try started()
             session.take(reading(10), for: id)
-            session.toggleHeartRateGraph()
-            #expect(session.graphOpenIn == id)
             if isDiscarded {
                 session.change(.discard(id))
             } else {
@@ -45,9 +43,6 @@ struct HeartRatesKeptTests {
                 session.change(.save(ended))
             }
             #expect(session.heartRates.isEmpty)
-            session.start(on: workout.id, at: start.addingTimeInterval(100))
-            let next = try #require(session.workoutSession?.id)
-            #expect(session.graphOpenIn != next)
         }
     }
 

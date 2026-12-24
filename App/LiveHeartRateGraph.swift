@@ -3,18 +3,15 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// The heart rate of the workout in progress, from its start to its newest reading, under the bar
-/// while the heart rate button has it open: the after-workout chart, low, a red dot at the newest
-/// reading. A finger on it picks the nearest set, as there, which stays named a moment after the
-/// finger lifts (`namedFor`), or until the next log. Until there are readings enough for a line it
-/// is the heading alone, over two lines at round heart rates.
-///
-/// Its text stops growing where the bar's does, so it leaves the list its room.
+/// The heart rate of the workout in progress, from its start to its newest reading, in the heart
+/// rate button's popover: the after-workout chart, low, a red dot at the newest reading. A finger
+/// on it picks the nearest set, as there, which stays named a moment after the finger lifts
+/// (`namedFor`), or until the next log. Until there are readings enough for a line it is the
+/// heading alone, over two lines at round heart rates.
 struct LiveHeartRateGraph: View {
     let session: AppSession
-    /// The workout as drawn, which the screen still holds as it ends.
+    /// The workout as drawn, which the bar still holds as it ends.
     let live: LiveWorkout
-    let isOpen: Bool
 
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
@@ -23,8 +20,10 @@ struct LiveHeartRateGraph: View {
     @State private var picked: (mark: HeartRateTrace.Mark, sets: Int)?
     @State private var isTouched = false
 
-    /// The line's height, low enough to leave a rest's count in view under it.
+    /// The line's height, low enough to leave a rest's count in view under the popover.
     private static let height: CGFloat = 60
+    /// How wide it is, where the screen has the room.
+    private static let width: CGFloat = 370
     /// How long a set stays named once the finger lifts.
     private static let namedFor: Duration = .seconds(2)
 
@@ -43,20 +42,18 @@ struct LiveHeartRateGraph: View {
             picked = nil
         }
         // Opened, or looked at again: Apple Health may have more by now.
-        .task(id: isOpen && scenePhase == .active) {
-            if isOpen, scenePhase == .active {
+        .task(id: scenePhase) {
+            if scenePhase == .active {
                 await session.fillHeartRates(at: .now)
             }
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .padding(.horizontal, Spacing.md)
-        .padding(.vertical, Spacing.xs)
-        .hiddenBehindDrawer()
+        .padding(Spacing.md)
+        .frame(idealWidth: Self.width, maxWidth: Self.width)
         .accessibilityIdentifier("workout.heartRateGraph")
     }
 
     /// The readings go as the workout ends (`AppSession.heartRates`), so the last trace holds
-    /// while the ending plays.
+    /// while the popover goes.
     private var trace: HeartRateTrace {
         guard session.workoutSession?.id == live.workoutSession.id else {
             return kept.trace ?? .waiting
@@ -114,7 +111,7 @@ extension HeartRateTrace {
             lines: line.marks.map {
                 .init($0.beats.formatted(.number.locale(locale)), at: $0.level)
             },
-            detail: line.detail(locale: locale),
+            detail: "",
             marks: soFar.heartRateSets(of: exercises, on: line, planned: planned, locale: locale)
                 .enumerated().map { index, set in
                     .init(
@@ -127,86 +124,45 @@ extension HeartRateTrace {
                     )
                 },
             exercises: [],
-            spoken: line.spoken(locale: locale),
+            spoken: "Heart rate so far",
             newest: runs.last?.last,
         )
     }
 }
 
-/// Opening and closing the graph.
+/// The graph's popover.
 extension WorkoutScreen {
+    var isHeartRateOpen: Binding<Bool> {
+        let running = session.workoutSession?.id
+        return Binding { running != nil && heartRateOpenIn == running } set: {
+            heartRateOpenIn = $0 ? running : nil
+        }
+    }
+
+    /// What the popover points at: nothing to see, under the heart rate button at the bar's
+    /// bottom edge. From the button itself, iOS 27 grew it out of the button's glass and over the
+    /// button. While it shows, the system takes a tap anywhere outside it, the button and the
+    /// keys too, to close it, and nothing else.
+    var heartRatePopover: some View {
+        Color.clear
+            .frame(width: 1, height: 1)
+            .popover(isPresented: isHeartRateOpen, arrowEdge: .top) {
+                if let live = drawnLive {
+                    LiveHeartRateGraph(session: session, live: live)
+                        .presentationCompactAdaptation(.popover)
+                }
+            }
+            .accessibilityHidden(true)
+            .padding(.leading, Self.arrowInset)
+    }
+
+    /// How far in the arrow is: under the button, right of its middle, as nearer the popover's
+    /// corner than this the arrow squared the corner off.
+    private static let arrowInset: CGFloat = 78
+
     /// The workout the bar draws, as it ends too.
     private var drawnLive: LiveWorkout? {
         (session.workoutSession ?? phase.endingWorkoutSession)
             .map { LiveWorkout(workout: workout, workoutSession: $0) }
-    }
-
-    /// Whether the graph shows: opened in this workout, until the bar lets the workout go.
-    var showsHeartRateGraph: Bool {
-        barShowsWorkout && drawnLive.map { session.graphOpenIn == $0.workoutSession.id } == true
-    }
-
-    /// The graph's room under the bar, which the list moves down by, the graph drawn over it
-    /// (`heartRateGraph`). The bar's blur reaches as far as the text and shapes drawn in here,
-    /// clipped or not: with the graph itself, it reached the graph's end at the first frame, and
-    /// with nothing, or only a fill, not at all. So a character too faint to see rides on the
-    /// room's bottom edge, and takes the blur along.
-    var heartRateGraphRoom: some View {
-        let isOpen = showsHeartRateGraph
-        return Color.clear
-            .frame(height: isOpen ? graphHeight : 0)
-            .overlay(alignment: .bottom) {
-                Text(verbatim: ".")
-                    .foregroundStyle(Color.pp(.background))
-                    .opacity(0.02)
-                    .accessibilityHidden(true)
-            }
-            .animation(reduceMotion ? nil : .scroll, value: isOpen)
-    }
-
-    /// The graph, over its room.
-    var heartRateGraph: some View {
-        let isOpen = showsHeartRateGraph
-        return OpeningRoom(isOpen: isOpen) {
-            if let drawnLive {
-                LiveHeartRateGraph(session: session, live: drawnLive, isOpen: isOpen)
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { graphHeight = $0 }
-            }
-        }
-        .animation(reduceMotion ? nil : .scroll, value: isOpen)
-    }
-
-    /// Opens or closes the graph, the list keeping its place under it. Only while the list is
-    /// still: mid-move, at Start, while a row is held, or while the workout ends, a tap does
-    /// nothing, as the list is on its way to a place of its own.
-    func toggleHeartRateGraph() {
-        let isResting = phase.resting?.beat == .settled
-        guard session.workoutSession != nil, phase.isAtRest || isResting, !rowHold.isHeld,
-              !isCrossfading, !opensOnCurrent || currentPlace == nil
-        else { return }
-        graphHold = max(scrollBeat.scrolledY, 0)
-        withAnimation(reduceMotion ? nil : .scroll) {
-            session.toggleHeartRateGraph()
-        }
-        graphTurns += 1
-    }
-
-    /// While the graph opens or closes, keeps the list scrolled as far as it was, so the row at
-    /// the top edge stays at that edge as it moves, the current exercise's too: a scroll view
-    /// keeps its content where it is on screen as the room above it changes.
-    func keepUnderGraph(_ extent: ScrollExtent) {
-        guard let graphHold, !isScrollingByHand, !isMovingOn, !isStarting else { return }
-        let held = min(graphHold, extent.endY)
-        guard abs(extent.scrolledY - held) > 0.1 else { return }
-        withTransaction(\.disablesAnimations, true) {
-            scrollPosition.scrollTo(y: held)
-        }
-    }
-
-    /// Lets the list go once the graph has opened or closed.
-    func letGraphHoldGo() async {
-        guard graphHold != nil,
-              await (try? Task.sleep(for: .seconds(2 * Motion.scroll))) != nil else { return }
-        graphHold = nil
     }
 }
