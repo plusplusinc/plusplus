@@ -48,7 +48,10 @@ extension LogScreen {
     private func groupRow(_ group: GroupRecency, most: Int) -> some View {
         let isOpen = openGroups.contains(group.group)
         return Button {
-            withAnimation(reduceMotion ? nil : .tapChange) {
+            // With Reduce Motion a closing card fades with its room kept, then the room closes in
+            // one step: closed at once, the groups below showed through the card as it faded.
+            let still: Animation? = isOpen ? .afterCardCrossfade : nil
+            withAnimation(reduceMotion ? still : .tapChange) {
                 if isOpen {
                     openGroups.remove(group.group)
                     fullGroups.remove(group.group)

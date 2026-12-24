@@ -4,10 +4,10 @@ import SwiftUI
 /// in purple with SF Mono numbers, and under them a bar the row's width whose purple fill is
 /// `fraction` of it, on a `toDo` track. A stressed row's title reads in primary text at the row
 /// title's weight, the others' in secondary text. After the count a small chevron says a tap
-/// opens the row in place, turning up while `isOpen`; the caller makes the row a button and draws
-/// what it opens. VoiceOver reads the row as one element, `spoken`. At the accessibility sizes
-/// the count moves under the title. It has no room of its own above or below: a list of them
-/// spaces them, with no line between, as the bars part them.
+/// opens the row in place, turning up while `isOpen`, at once with Reduce Motion; the caller makes
+/// the row a button and draws what it opens. VoiceOver reads the row as one element, `spoken`. At
+/// the accessibility sizes the count moves under the title. It has no room of its own above or
+/// below: a list of them spaces them, with no line between, as the bars part them.
 public struct CountRow: View {
     private let title: String
     private let count: String
@@ -17,6 +17,7 @@ public struct CountRow: View {
     private let spoken: String
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
         _ title: String,
@@ -41,7 +42,11 @@ public struct CountRow: View {
                 Image(systemName: "chevron.down")
                     .font(.ppCaption.weight(.semibold))
                     .foregroundStyle(.pp(.textSecondary))
-                    .rotationEffect(.degrees(isOpen ? -180 : 0))
+                    // Its own animation, for the turn alone: the button's release animation turned
+                    // it with Reduce Motion on, and it has to move with its row.
+                    .animation(reduceMotion ? nil : .tapChange) {
+                        $0.rotationEffect(.degrees(isOpen ? -180 : 0))
+                    }
                     .accessibilityHidden(true)
             }
             FillBar(fraction: fraction)
