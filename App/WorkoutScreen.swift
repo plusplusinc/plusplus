@@ -144,6 +144,7 @@ struct WorkoutScreen: View {
     /// Where the list is held as the heart rate graph opens or closes, and how many times it has.
     @State var graphHold: CGFloat?
     @State var graphTurns = 0
+    @State var graphHeight: CGFloat = 0
     @Environment(\.locale) var locale
     @Environment(\.weightUnit) var weightUnit
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
@@ -324,7 +325,8 @@ struct WorkoutScreen: View {
         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
             tappedList(at: tap.location)
         })
-        .safeAreaBar(edge: .top, spacing: 0) { heartRateGraph }
+        .safeAreaBar(edge: .top, spacing: 0) { heartRateGraphRoom }
+        .overlay(alignment: .top) { heartRateGraph }
         .task(id: graphTurns) { await letGraphHoldGo() }
         .primaryKeyBar(
             isPresented: showsKey,

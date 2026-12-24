@@ -146,12 +146,31 @@ extension WorkoutScreen {
         barShowsWorkout && drawnLive.map { session.graphOpenIn == $0.workoutSession.id } == true
     }
 
-    /// The graph's room, under the bar and above the list.
+    /// The graph's room under the bar, which the list moves down by, the graph drawn over it
+    /// (`heartRateGraph`). The bar's blur reaches as far as the text and shapes drawn in here,
+    /// clipped or not: with the graph itself, it reached the graph's end at the first frame, and
+    /// with nothing, or only a fill, not at all. So a character too faint to see rides on the
+    /// room's bottom edge, and takes the blur along.
+    var heartRateGraphRoom: some View {
+        let isOpen = showsHeartRateGraph
+        return Color.clear
+            .frame(height: isOpen ? graphHeight : 0)
+            .overlay(alignment: .bottom) {
+                Text(verbatim: ".")
+                    .foregroundStyle(Color.pp(.background))
+                    .opacity(0.02)
+                    .accessibilityHidden(true)
+            }
+            .animation(reduceMotion ? nil : .scroll, value: isOpen)
+    }
+
+    /// The graph, over its room.
     var heartRateGraph: some View {
         let isOpen = showsHeartRateGraph
         return OpeningRoom(isOpen: isOpen) {
             if let drawnLive {
                 LiveHeartRateGraph(session: session, live: drawnLive, isOpen: isOpen)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { graphHeight = $0 }
             }
         }
         .animation(reduceMotion ? nil : .scroll, value: isOpen)
