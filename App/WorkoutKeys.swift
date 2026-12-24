@@ -41,9 +41,9 @@ struct EndChoices {
 
 extension View {
     /// Asks whether to finish the workout and keep it, or discard it, while `choices` holds the
-    /// screen's; the scratch app's dialog. Attached to the whole screen, navigation stack
-    /// included, so iOS shows it centered: attached to Finish or to the stack's content, it came
-    /// as a popover with an arrow.
+    /// screen's; the scratch app's dialog. iOS draws it as a popover whose arrow points at the
+    /// view it is attached to. Attached to the whole screen, navigation stack included, it sits
+    /// at the bottom, in the same place wherever the workout was opened from.
     func endWorkoutDialog(
         choosing choices: Binding<EndChoices?>,
         session: AppSession,

@@ -148,8 +148,8 @@ The code at each named spot works around it.
   `phase`). A
   `TimelineView` in a navigation bar item looped layout with a count,
   stalling it: the time key ticks from a task (`WorkoutTimeKey`).
-- Attach a `confirmationDialog` outside the `NavigationStack`; inside, iOS shows a popover with
-  an arrow, so a pushed screen's goes on its button (`ExerciseForm`).
+- iOS 27 draws every `confirmationDialog` as a popover, its arrow at the view it is on, without
+  its cancel button. On the `NavigationStack` it sits at the bottom.
 - A horizontal scroll view's offset set before the room around its content is laid out stays on
   the content it showed as the room arrives: the ruler's line sat half its width past the value.
   Place a value by a scroll anchor, a fraction of the content (`RulerScale.anchor(of:)`), which
