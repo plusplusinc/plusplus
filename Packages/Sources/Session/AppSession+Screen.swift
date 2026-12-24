@@ -218,8 +218,9 @@ extension AppSession {
     /// Pops the workout pushed onto the Workouts screen, Week, or a muscle group's screen, showing
     /// that screen again, as its back button and back swipe do. A push goes through `open`,
     /// `startNew`, or `startNewInWeek`. Add exercise goes with the workout, and so does the ask to
-    /// open it (`askToAdd(from:)`): a sheet set as a back swipe ends, with nothing left to show it,
-    /// would otherwise come up over the next workout shown. Refused while a workout is in progress,
+    /// open it (`askToAdd(_:weightUnit:)`): a sheet set as a back swipe ends, with nothing left to
+    /// show it, would otherwise come up over the next workout shown. Refused while a workout is in
+    /// progress,
     /// which nothing leaves until it ends. Through a trip, the pop goes ahead, and the trip still
     /// lands on its place; through its lead no touch reaches the app to ask (`isHeldStill`). A
     /// workout left empty on Week leaves its order (`leaveWeekIfEmpty()`).

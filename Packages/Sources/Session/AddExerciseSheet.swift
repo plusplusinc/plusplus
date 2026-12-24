@@ -32,9 +32,10 @@ struct AddOnShow {
 extension AppSession {
     /// Opens Add exercise on the open workout's kept filter. The same ask while it is open
     /// changes nothing, so a double tap doesn't build the rising sheet again. Opened by hand, it
-    /// takes the place of the opening asked for (`takeAddExerciseOnShow(after:isTouched:)`).
+    /// takes the place of the opening asked for (`takeAddExerciseOnShow(after:isTouched:)`), and
+    /// an exercise already picked goes in first, under it.
     public func openAddExercise() {
-        addExerciseOnShow = nil
+        leaveBeforeAddExercise()
         guard addExercise == nil else { return }
         addExercise = AddExerciseSheet()
     }

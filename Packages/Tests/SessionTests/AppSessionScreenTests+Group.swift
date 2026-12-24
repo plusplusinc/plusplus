@@ -157,6 +157,22 @@ extension AppSessionScreenTests {
         #expect(stored?.exercises.map(\.exercise.id) == ["plank"])
     }
 
+    @Test("Add exercise opened by hand before the workout has arrived keeps the exercise picked")
+    func openingAddExerciseKeepsPick() async throws {
+        let session = session()
+        let exercise = try #require(Exercise.builtIn(id: "plank"))
+        await session.open(
+            saved.id,
+            weightUnit: .pounds,
+            pushing: .groupWorkout(plank),
+            adding: .exercise(exercise),
+        )
+        session.openAddExercise()
+        #expect(session.addExercise != nil)
+        #expect(session.current.exercises.map(\.exercise.id) == ["plank"])
+        #expect(await session.takeAddExerciseOnShow(after: .zero) { false } == nil)
+    }
+
     @Test("A workout finished over a group's screen comes to a fresh Log; a plain back keeps it")
     func finishOverGroup() async throws {
         let (session, _) = try sessionWithRow()
