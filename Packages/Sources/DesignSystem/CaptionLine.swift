@@ -100,12 +100,6 @@ struct FocusCaption: View {
     @Environment(\.captionInPlace) private var captionInPlace
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private func text(_ words: String) -> some View {
-        Text(AttributedString.monoNumbers(words, font: .ppCurrentProgress))
-            .font(.ppCurrentProgress)
-            .foregroundStyle(.pp(.textSecondary))
-    }
-
     var body: some View {
         let focus = captionInPlace?.focus ?? focus
         let isResting = captionInPlace?.isResting ?? isResting
@@ -119,8 +113,8 @@ struct FocusCaption: View {
                 // `afterRoom` is kept for a timed set alone.
                 if !focus.afterRoom.isEmpty {
                     ZStack(alignment: .topLeading) {
-                        ForEach(focus.afterRoom, id: \.self) { text($0).hidden() }
-                        startInTime.map(text)
+                        ForEach(focus.afterRoom, id: \.self) { CaptionEndWords.text($0).hidden() }
+                        startInTime.map(CaptionEndWords.text)
                     }
                 }
             }
@@ -191,11 +185,11 @@ struct CaptionEndWords: View {
 
     var body: some View {
         ForEach(focus.afterRoom, id: \.self) { words in
-            text(words).hidden()
+            Self.text(words).hidden()
         }
         // None with nothing after the set, so no empty line sits under the lead.
         focus.after.map { after in
-            text(after)
+            Self.text(after)
                 .opacity(focus.showsAfter ? 1 : 0)
                 .modifier(SetRoomGoing(isResting: isResting))
                 .id(after)
@@ -203,7 +197,7 @@ struct CaptionEndWords: View {
         }
     }
 
-    private func text(_ words: String) -> some View {
+    static func text(_ words: String) -> some View {
         Text(AttributedString.monoNumbers(words, font: .ppCurrentProgress))
             .font(.ppCurrentProgress)
             .foregroundStyle(.pp(.textSecondary))
