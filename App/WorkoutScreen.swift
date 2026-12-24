@@ -225,25 +225,7 @@ struct WorkoutScreen: View {
             // list coming in and the one going stood one after the other.
             ZStack(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: Spacing.md) {
-                    EditableTitle(
-                        text: Binding { workout.name } set: { workout.name = $0 },
-                        edit: $titleEdit,
-                        placeholder: WorkoutNamer.unnamed,
-                        suggestion: generatedName,
-                        accessibilityLabel: "Workout name",
-                        accessibilityHint: "Renames the workout.",
-                    )
-                    .onScrollVisibilityChange(threshold: 0.01) { isVisible in
-                        // Not while the list is 0 high, as for a pass of its first layout: the
-                        // title is out of sight there, and taking it ran the screen again in that
-                        // frame, which SwiftUI logged as a fault per row (`rowSwipe`).
-                        guard listHeight > 0 else { return }
-                        // A short fade, so the small title has gone by the time the large one
-                        // is out from under the bar.
-                        withAnimation(.fade) {
-                            isTitleUnderBar = !isVisible
-                        }
-                    }
+                    titleAndLength(suggesting: generatedName)
                     nextAndEquipment
                     Rail(
                         workout.exercises,

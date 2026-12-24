@@ -116,7 +116,7 @@ extension WorkoutRow.Shape {
     init(_ summary: WorkoutSummary, fill: Double, equipment list: EquipmentList) {
         let (named, rest) = summary.segments(limit: 3)
         self.init(
-            length: "\(summary.minutes) min",
+            length: summary.length,
             kind: summary.kind.name,
             equipment: list.names(of: summary.equipment),
             segments: named.map { ($0.group.name, $0.share) },
@@ -127,11 +127,16 @@ extension WorkoutRow.Shape {
 }
 
 extension WorkoutSummary {
+    /// The length as a workout's row and the top of its screen both read it, "35 min".
+    var length: String {
+        "\(minutes) min"
+    }
+
     /// What VoiceOver reads after a row's name: "35 min, Strength, Legs, Core, Dumbbells".
     func spoken(_ list: EquipmentList) -> String {
         let names = list.names(of: equipment)
         let kit = names.isEmpty ? ["No equipment"] : names
-        return (["\(minutes) min", kind.name] + muscles.map(\.group.name) + kit)
+        return ([length, kind.name] + muscles.map(\.group.name) + kit)
             .joined(separator: ", ")
     }
 }

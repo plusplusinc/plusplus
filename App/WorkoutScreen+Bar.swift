@@ -168,6 +168,34 @@ extension WorkoutScreen {
 
 /// The workout's name, which the bar and the title show.
 extension WorkoutScreen {
+    /// The title at the list's top, and on its first line, at the trailing edge, how long the
+    /// workout takes, the number its row on the Workouts list reads; none with no exercises,
+    /// its room kept so the title never rewraps as it comes. It stays the plan's length while
+    /// the workout runs. The two scroll away together, and only the name shows in the bar.
+    func titleAndLength(suggesting generatedName: String?) -> some View {
+        NameAndLength(length: workout.summary?.length, keepsRoom: true) {
+            EditableTitle(
+                text: Binding { workout.name } set: { workout.name = $0 },
+                edit: $titleEdit,
+                placeholder: WorkoutNamer.unnamed,
+                suggestion: generatedName,
+                accessibilityLabel: "Workout name",
+                accessibilityHint: "Renames the workout.",
+            )
+            .onScrollVisibilityChange(threshold: 0.01) { isVisible in
+                // Not while the list is 0 high, as for a pass of its first layout: the
+                // title is out of sight there, and taking it ran the screen again in that
+                // frame, which SwiftUI logged as a fault per row (`rowSwipe`).
+                guard listHeight > 0 else { return }
+                // A short fade, so the small title has gone by the time the large one
+                // is out from under the bar.
+                withAnimation(.fade) {
+                    isTitleUnderBar = !isVisible
+                }
+            }
+        }
+    }
+
     /// The name made for the workout from its exercises, which a chosen name hides and which
     /// clearing it brings back. Not stored: made again from the same exercises, it is the same
     /// name, so it is the same after a relaunch.
