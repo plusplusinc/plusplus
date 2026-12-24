@@ -1,7 +1,7 @@
 import Foundation
 
-/// The record of finished workout sessions, newest first, and its readings: the period
-/// (`LogPeriod`), and an opened workout session's exercises against the time before.
+/// The record of finished workout sessions, newest first, and its readings: the calendar's
+/// weeks (`LogWeeks`), and an opened workout session's exercises against the time before.
 public struct WorkoutLog: Equatable, Sendable {
     /// Finished workout sessions, the latest finish first.
     public let workoutSessions: [WorkoutSession]
@@ -51,8 +51,8 @@ public struct WorkoutLog: Equatable, Sendable {
         }
     }
 
-    /// The period around `now`, with the days a workout session started on.
-    public func period(now: Date, calendar: Calendar) -> LogPeriod {
-        LogPeriod(workoutSessions: workoutSessions, calendar: calendar, now: now)
+    /// The calendar's weeks up to `now`, with the days a workout session started on.
+    public func weeks(now: Date, calendar: Calendar) -> LogWeeks {
+        LogWeeks(workoutSessions: workoutSessions, calendar: calendar, now: now)
     }
 }

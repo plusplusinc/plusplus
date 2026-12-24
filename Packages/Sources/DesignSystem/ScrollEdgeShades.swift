@@ -5,13 +5,18 @@ extension View {
     /// `shadow` color, `Spacing.md` deep, fading to nothing. Each comes in as the content scrolls
     /// away from that end, fully by `ScrollEdgeShades.ramp`, and goes as it scrolls back, so
     /// neither shows where there is nothing more that way, or in the stretch past an end. The top
-    /// one's corners round as `topRadius`, so it stays inside a card's corners.
-    public func scrollEdgeShades(topRadius: CGFloat = 0) -> some View {
-        modifier(ScrollEdgeShades(topRadius: topRadius))
+    /// one's corners round as `topRadius`, so it stays inside a card's corners. `edges` leaves out
+    /// an end that runs off the screen, where a shade would sit above the home indicator.
+    public func scrollEdgeShades(
+        _ edges: Edge.Set = .vertical,
+        topRadius: CGFloat = 0,
+    ) -> some View {
+        modifier(ScrollEdgeShades(edges: edges, topRadius: topRadius))
     }
 }
 
 struct ScrollEdgeShades: ViewModifier {
+    let edges: Edge.Set
     let topRadius: CGFloat
     @State private var more = ScrollMore()
 
@@ -28,7 +33,7 @@ struct ScrollEdgeShades: ViewModifier {
                 more = $1
             }
             .overlay(alignment: .top) {
-                shade(from: .top, to: .bottom, showing: more.above)
+                shade(from: .top, to: .bottom, showing: edges.contains(.top) ? more.above : 0)
                     .clipShape(UnevenRoundedRectangle(
                         topLeadingRadius: topRadius,
                         topTrailingRadius: topRadius,
@@ -36,7 +41,7 @@ struct ScrollEdgeShades: ViewModifier {
                     ))
             }
             .overlay(alignment: .bottom) {
-                shade(from: .bottom, to: .top, showing: more.below)
+                shade(from: .bottom, to: .top, showing: edges.contains(.bottom) ? more.below : 0)
             }
     }
 

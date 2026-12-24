@@ -54,15 +54,17 @@ public struct DayGrid: View {
 
     public var body: some View {
         Grid(horizontalSpacing: Spacing.sm, verticalSpacing: Spacing.sm) {
-            GridRow {
-                ForEach(Array(initials.enumerated()), id: \.offset) { _, initial in
-                    Text(initial)
-                        .font(.ppCaption)
-                        .foregroundStyle(.pp(.textSecondary))
-                        .frame(maxWidth: .infinity)
+            if !initials.isEmpty {
+                GridRow {
+                    ForEach(Array(initials.enumerated()), id: \.offset) { _, initial in
+                        Text(initial)
+                            .font(.ppCaption)
+                            .foregroundStyle(.pp(.textSecondary))
+                            .frame(maxWidth: .infinity)
+                    }
                 }
+                .accessibilityHidden(true)
             }
-            .accessibilityHidden(true)
             ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
                 GridRow {
                     ForEach(week) { square in
