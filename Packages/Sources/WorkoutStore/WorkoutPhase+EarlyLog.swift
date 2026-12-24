@@ -10,7 +10,6 @@ extension WorkoutPhase {
     /// "Log early" is tapped on `set`, which `store` logs, in the same turn: whatever then comes
     /// between the tap and its key filling, an edit, the Watch, End, or the app going away, the
     /// log stands. Only on a set that is up; else nothing is stored.
-    @discardableResult
     public mutating func logEarly(_ set: PlannedSet, storing store: () -> Void) -> Bool {
         guard takesLog else { return false }
         self = .loggingEarly(set)

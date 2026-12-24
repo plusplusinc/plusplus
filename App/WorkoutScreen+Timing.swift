@@ -37,8 +37,7 @@ extension WorkoutScreen {
     /// Begins the current set's count as the screen comes to rest on it, when one is due and
     /// none is begun, and says the situation it lands in (`LiveWorkout.landing(at:)`): what each
     /// transition that lands at rest is given. `lead`, the seconds the slot takes to come in from
-    /// here: "Start in" counts
-    /// from then, so its 0:05 shows a full second at full strength.
+    /// here: "Start in" counts from then, so its 0:05 shows a full second at full strength.
     func arrive(lead: Double = 0) -> WorkoutSituation {
         session.beginCount(at: .now.addingTimeInterval(lead))
         return live?.landing(at: .now) ?? .notStarted
@@ -60,14 +59,18 @@ extension WorkoutScreen {
         // start ahead, as an edit takes away the rest the set comes out of. The fill is then empty.
         guard case .doing = drawnStatus, let shown, let timed = shown.timedSet
         else { return .over }
-        let workoutSession = shown.workoutSession
         return KeyFill(
             length: Double(timed.length),
-            state: CountState(
-                ends: workoutSession.date(ofClock: timed.endClock),
-                left: phase.heldClock(on: workoutSession).map { timed.remaining(atClock: $0) },
-                isPaused: workoutSession.isPaused,
-            ),
+            state: countState(of: timed, on: shown.workoutSession),
+        )
+    }
+
+    /// Where a set's count stands at rest, for the key's fill and the figure alike.
+    private func countState(of timed: TimedSet, on workoutSession: WorkoutSession) -> CountState {
+        CountState(
+            ends: workoutSession.date(ofClock: timed.endClock),
+            left: phase.heldClock(on: workoutSession).map { timed.remaining(atClock: $0) },
+            isPaused: workoutSession.isPaused,
         )
     }
 
@@ -155,15 +158,9 @@ extension WorkoutScreen {
             let time = RestBlock.spoken(Double(length), locale: locale)
             return startIn(count, on: shown, time: time)
         case let .doing(timed?):
-            let workoutSession = shown.workoutSession
-            let held = phase.heldClock(on: workoutSession)
             return SlotCount(
                 length: timed.length,
-                state: CountState(
-                    ends: workoutSession.date(ofClock: timed.endClock),
-                    left: held.map { timed.remaining(atClock: $0) },
-                    isPaused: workoutSession.isPaused,
-                ),
+                state: countState(of: timed, on: shown.workoutSession),
                 turns: true,
                 kind: .count,
             )

@@ -8,7 +8,7 @@ import SwiftUI
 /// then the rest's fade in as they rise into place; at the rest's end they swap back the same
 /// way. Skip rest, filling, and +15 s are at the bottom, in the key's place (`CountKeys`).
 public struct SlotCount {
-    /// The rest's length, which the countdown shows before it runs.
+    /// The count's length, which the countdown shows before it runs.
     let length: Int
     /// Where the count stands. Paused, it stays white, as the workout's paused time does (decided
     /// 2026-11-24). Over, it is swapping back: the countdown holds still as it goes, never rolling
@@ -20,7 +20,7 @@ public struct SlotCount {
     /// What waits in the slot: a rest, a set's "Start in", or a timed set's own count.
     public let kind: Kind
 
-    /// Whether the rest is in the slot: from the log until its end.
+    /// Whether the count is in the slot: begun and not over.
     public var isRunning: Bool {
         state.isUnderWay
     }
