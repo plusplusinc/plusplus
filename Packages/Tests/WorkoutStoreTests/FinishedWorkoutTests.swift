@@ -182,6 +182,70 @@ struct FinishedWorkoutTests {
         finished.adopt(workout.exercises[0].id, true)
         #expect(finished.next.exercises.map(\.plan.sets) == [2, 2])
     }
+}
+
+extension FinishedWorkoutTests {
+    @Test("Next time's numbers can be any, and a preset is lit only while they match it")
+    func ownNumbers() throws {
+        var finished = try finished(Workout(name: "", exercises: [bench()])) { _, _, _ in
+            SetNumbers(target: .reps(6), weight: Weight(155, .pounds))
+        }
+        let row = finished.workout.exercises[0]
+        #expect(finished.partsToSet(of: row.id) == [.target, .weight])
+        #expect(finished.preset(of: row.id) == .planned)
+        finished.adopt(row.id, true)
+        #expect(finished.preset(of: row.id) == .done)
+
+        var plan = finished.next.exercises[0].plan
+        plan.weight = Weight(145, .pounds)
+        finished.setNext(row.id, plan)
+        #expect(finished.next.exercises[0].plan == plan)
+        #expect(finished.preset(of: row.id) == nil)
+
+        plan.weight = Weight(155, .pounds)
+        finished.setNext(row.id, plan)
+        #expect(finished.preset(of: row.id) == .done, "back by hand, it is lit again")
+        plan.target = .reps(8)
+        plan.repsBySet = SetValues(isVariable: true, values: [8, 8, 8])
+        plan.weight = Weight(135, .pounds)
+        finished.setNext(row.id, plan)
+        #expect(finished.preset(of: row.id) == .planned)
+        #expect(finished.next.exercises[0].plan.repsBySet.isVariable, "each set stays its own")
+
+        finished.adopt(row.id, false)
+        #expect(finished.next == finished.workout)
+    }
+
+    @Test("In a superset cut short, only the exercise that asks about its rounds sets them")
+    func ownRounds() throws {
+        var workout = try Workout(name: "", exercises: [bench(), pullUp()])
+        workout.join(workout.exercises[0].id, .below)
+        var finished = finished(
+            workout,
+            done: { row, _, planned in
+                row == 0 ? SetNumbers(target: planned.target, weight: Weight(145, .pounds))
+                    : SetNumbers(target: .reps(6), weight: nil)
+            },
+            isLogged: { _, round in round < 3 },
+        )
+        let rows = finished.workout.exercises
+        #expect(finished.partsToSet(of: rows[0].id) == [.sets, .target, .weight])
+        #expect(finished.partsToSet(of: rows[1].id) == [.target])
+
+        var first = finished.next.exercises[0].plan
+        first.sets = 4
+        finished.setNext(rows[0].id, first)
+        var second = finished.next.exercises[1].plan
+        #expect(second.sets == 4)
+        #expect(finished.preset(of: rows[1].id) == .planned, "its partner's rounds aren't its own")
+        second.target = .reps(7)
+        finished.setNext(rows[1].id, second)
+        #expect(finished.next.exercises.map(\.plan.sets) == [4, 4])
+
+        finished.adopt(rows[0].id, false)
+        #expect(finished.next.exercises.map(\.plan.sets) == [3, 3])
+        #expect(finished.next.exercises[1].plan.target == .reps(7))
+    }
 
     @Test("A set put right after its plan took it: the plan follows")
     func correctedAfterAdopting() throws {
@@ -247,9 +311,7 @@ struct FinishedWorkoutTests {
         // 800,000,000 seconds past 2001 is 6:13:20 AM; the workout takes 42 minutes.
         #expect([times.start, times.finish] == ["6:13\u{202F}AM", "6:55\u{202F}AM"])
     }
-}
 
-extension FinishedWorkoutTests {
     @Test("Heart rate: outside the workout left out, broken at a gap, and nil with too little")
     func heartRate() throws {
         var finished = try finished(Workout(name: "", exercises: [plank()]))

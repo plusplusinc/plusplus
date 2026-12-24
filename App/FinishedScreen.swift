@@ -36,7 +36,7 @@ struct FinishedScreen: View {
         NavigationStack {
             // Kept by the session through the trip to Log, so what shows never blanks as it goes.
             if let finished = session.finished {
-                content(finished)
+                ScrollViewReader { content(finished, $0) }
                     .navigationDestination(isPresented: $isReviewing) {
                         ReviewScreen(session: session)
                     }
@@ -44,7 +44,7 @@ struct FinishedScreen: View {
         }
     }
 
-    private func content(_ finished: FinishedWorkout) -> some View {
+    private func content(_ finished: FinishedWorkout, _ scroller: ScrollViewProxy) -> some View {
         let times = finished.workoutSession.timesOfDay(locale: locale)
         return ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
@@ -68,7 +68,7 @@ struct FinishedScreen: View {
                         destination: .screen { isReviewing = true },
                     )
                     .overlay(alignment: .bottom) { RowLine() }
-                    nextTime(finished)
+                    nextTime(finished, scroller)
                 }
                 .opacity(hasArrived ? 1 : 0)
             }
@@ -149,26 +149,11 @@ struct FinishedScreen: View {
     }
 
     @ViewBuilder
-    private func nextTime(_ finished: FinishedWorkout) -> some View {
+    private func nextTime(_ finished: FinishedWorkout, _ scroller: ScrollViewProxy) -> some View {
         let differences = finished.differences(locale: locale)
         if !differences.isEmpty {
-            VStack(alignment: .leading, spacing: Spacing.lg) {
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Text("Next time")
-                        .font(.ppPrimaryKey)
-                        .foregroundStyle(.pp(.textPrimary))
-                        .accessibilityAddTraits(.isHeader)
-                    Text("Keep the plan, or use what you did.")
-                        .font(.ppRowDetail)
-                        .foregroundStyle(.pp(.textSecondary))
-                }
-                ForEach(differences) { difference in
-                    PlanChoice(
-                        difference.name,
-                        parts: difference.parts.map(PlanChoice.Part.init),
-                        takesDone: finished.adopted.contains(difference.id),
-                    ) { session.adopt(difference.id, $0) }
-                }
+            NextTime(session: session, finished: finished, differences: differences) { part in
+                scroller.scrollTo(part)
             }
         }
         if let notDone = finished.notDoneText(locale: locale) {
@@ -194,16 +179,5 @@ extension PlanStanding {
         case .more: .more
         case .less: .less
         }
-    }
-}
-
-extension PlanChoice.Part {
-    fileprivate init(_ part: PlanDifference.Part) {
-        self.init(
-            planned: part.planned,
-            done: part.done.map { .init($0.text, PlanStanding($0.against)) },
-            unit: part.unit,
-            standing: part.direction.map(PlanStanding.init),
-        )
     }
 }

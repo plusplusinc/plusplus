@@ -109,6 +109,26 @@ struct AppSessionFinishedScreenTests {
         #expect(session.current.exercises.map(\.plan) == workout.exercises.map(\.plan))
     }
 
+    @Test("Numbers set by hand for next time are saved at once, and what was done stays")
+    func setNext() async throws {
+        let session = try await finished()
+        session.showFinished()
+        let set = try #require(session.finished?.workoutSession.sets.first?.planned)
+        try session.correct(set, to: bench(at: 500, of: session))
+        let done = session.finished?.workoutSession
+        let row = workout.exercises[0].id
+        var plan = try #require(session.finished?.next.exercises.first).plan
+        plan.sets = 5
+        plan.weight = Weight(450, .pounds)
+        session.setNext(row, plan)
+        #expect(session.current.exercises[0].plan == plan)
+        #expect(session.finished?.workoutSession == done)
+        await session.writesLanded()
+        let saved = try await fixture.store().workout(workout.id, weightUnit: .pounds)
+        #expect(saved?.exercises[0].plan.sets == 5)
+        #expect(saved?.exercises[0].plan.weight?.amount == 450)
+    }
+
     @Test("A set put right is stored, and the plan that took it follows")
     func correct() async throws {
         let session = try await finished()
