@@ -112,9 +112,8 @@ public struct Checklist<Item: Hashable>: View {
                     Image(systemName: "circle")
                         .foregroundStyle(Color.pp(.textSecondary))
                         .opacity(isChecked ? 0 : 1)
-                    // The check is cut out of the fill, so the row shows through.
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(Color.pp(.accent))
+                        .checkOnAccent()
                         .opacity(isChecked ? 1 : 0)
                 }
                 .font(.ppCheckMark)

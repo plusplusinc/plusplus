@@ -93,15 +93,31 @@ public struct SettingRow: View {
                 Text(value)
                     .font(.ppRowTitle.weight(.regular))
                     .foregroundStyle(.pp(.textSecondary))
-                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
-                    .font(.ppRowTitle)
-                    .foregroundStyle(.pp(isOn ? .accent : .textSecondary))
-                    .accessibilityHidden(true)
+                Group {
+                    if isOn {
+                        Image(systemName: "checkmark.circle.fill")
+                            .checkOnAccent()
+                    } else {
+                        Image(systemName: "circle")
+                            .foregroundStyle(.pp(.textSecondary))
+                    }
+                }
+                .font(.ppRowTitle)
+                .accessibilityHidden(true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, Spacing.sm + Spacing.xs)
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension Image {
+    /// A filled check mark, its check dark on the green, as a + is: cut out of the fill, it was
+    /// the row's white on the green in Light, too faint to read.
+    func checkOnAccent() -> some View {
+        symbolRenderingMode(.palette)
+            .foregroundStyle(Color.pp(.onAccent), Color.pp(.accent))
     }
 }
 

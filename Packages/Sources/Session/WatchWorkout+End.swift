@@ -51,13 +51,23 @@ extension WatchWorkout {
         let startGoesOn = awaitedStart != nil && session == held
         if !startGoesOn {
             awaitedStart = nil
-            ended = end.finished && showsEnd ? end : ended
+            showPage(of: end, shows: showsEnd, isHeld: session == held)
         }
         endedSession = session
         letGo()
         clock?.cancel()
         guard !startGoesOn else { return }
         Task { await endSession() }
+    }
+
+    /// The finished page for `end`. Finished on the wrist, then discarded on the phone, the
+    /// workout held is kept nowhere, so its page goes.
+    private func showPage(of end: LinkEnd, shows: Bool, isHeld: Bool) {
+        if end.finished, shows {
+            ended = end
+        } else if !end.finished, isHeld {
+            ended = nil
+        }
     }
 
     /// The workout is over with nothing of it left to send: only what earlier ones' still hold
