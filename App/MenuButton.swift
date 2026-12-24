@@ -4,8 +4,9 @@ import SwiftUI
 
 /// ++, leading in a screen's bar: opens the drawer, and takes VoiceOver's focus back as it closes.
 ///
-/// It is the bar's own item, or, with `drawsGlass`, drawn inside another item, the search's on
-/// Workouts (`BarSearch`), in its own glass, as the bar draws it.
+/// It is the bar's own item, or, with `drawsGlass`, drawn inside another item in its own glass, as
+/// the bar draws it: the search's on Workouts (`BarSearch`), and on a workout's screen the one it
+/// shares with the heart rate.
 struct MenuButton: View {
     let session: AppSession
     /// Whether it draws its own glass, for an item that holds it alongside other controls.

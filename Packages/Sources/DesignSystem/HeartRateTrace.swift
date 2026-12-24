@@ -74,6 +74,8 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
     let marks: [Mark]
     let exercises: [Exercise]
     let spoken: String
+    /// The newest reading of a workout still running, a red dot.
+    let newest: CGPoint?
 
     /// `detail` is "high 160 bpm".
     public init(
@@ -83,6 +85,7 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
         marks: [Mark],
         exercises: [Exercise],
         spoken: String,
+        newest: CGPoint? = nil,
     ) {
         self.runs = runs
         self.lines = lines
@@ -90,6 +93,7 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
         self.marks = marks
         self.exercises = exercises
         self.spoken = spoken
+        self.newest = newest
     }
 
     /// The line over `stretches` alone, cut at their ends.

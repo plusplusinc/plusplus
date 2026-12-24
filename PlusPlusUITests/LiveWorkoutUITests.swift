@@ -1,7 +1,8 @@
 import XCTest
 
 /// A workout across real taps and relaunches: Start growing the first exercise into the
-/// current one with the next in view, tapping the key to log its sets until the next exercise
+/// current one with the next in view, the heart rate opening its graph, tapping the key to log its
+/// sets until the next exercise
 /// is current, the key going back to it once scrolled away, pause and Continue's resume,
 /// edits staying on, the time, the next set, and a note held through a relaunch while paused, a
 /// measure switched at rest opening on "Start in", the drawer locked, Finish offered, and
@@ -24,7 +25,9 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
             "balance-board-hold", "barbell-back-squat", "calf-raise", "step-up", "chin-up",
             "inverted-row", "ring-dip",
         ]
-        let title = app.launchSeeding(seeded, arguments: ["-fallbackNames", "YES"])
+        let title = app.launchSeeding(seeded, arguments: [
+            "-fallbackNames", "YES", "-heartRate", "124", "-seedHeartRate", "YES",
+        ])
         // Added through the picker, and Start pressed straight after, as the row still enters.
         app.pickExercise("Biceps curl, Dumbbells", searching: "biceps")
         startShowsTheCurrentExercise(in: app)
@@ -56,7 +59,7 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
     }
 
     /// Start grows the first exercise to just under the bar, the next one in view under it, and
-    /// puts End and the time key in the bar.
+    /// puts the time key in the bar, with no End while it runs.
     @MainActor
     private func startShowsTheCurrentExercise(in app: XCUIApplication) {
         XCTContext.runActivity(named: "Start grows the first exercise into the current one") { _ in
@@ -76,7 +79,7 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
             )
             XCTAssertTrue(app.workoutTime.appears(), "Start began no workout")
             XCTAssertEqual(app.workoutTime.label, "Pause")
-            XCTAssertTrue(app.endKey.exists)
+            XCTAssertFalse(app.endKey.exists, "End shows while the workout runs")
             XCTAssertTrue(app.buttons["Start"].disappears(), "Start stayed in a workout")
             XCTAssertFalse(app.buttons["Menu"].exists, "++ stayed in a workout")
             let rows = app.exerciseRows
@@ -109,7 +112,7 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
             .runActivity(named: "A tap on the key logs a set, and the last one moves on") { _ in
                 let rows = app.exerciseRows
                 let bench = rows.element(boundBy: 0)
-                app.tapWorkoutKey(reading: "Log set")
+                theHeartRateOpensItsGraph(in: app, over: bench)
                 XCTAssertTrue(
                     reading(
                         bench.label,
@@ -189,7 +192,8 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
     }
 
     /// Paused, the time holds, the time key reads Resume, and the key at the bottom reads
-    /// Continue workout; Continue resumes it, logging nothing, and the time carries on.
+    /// Continue workout, End beside it; Continue resumes it, logging nothing, the time carries on,
+    /// and End goes.
     @MainActor
     private func pauseAndResume(in app: XCUIApplication) {
         XCTContext.runActivity(named: "Pause holds the time; Continue carries on") { _ in
@@ -203,8 +207,10 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
             // Waited out in full when it holds. The time reads in whole seconds, so a second and
             // a half sees a tick if one comes.
             XCTAssertEqual(reading(key.seconds, until: { $0 != held }, within: 1.5), held)
+            XCTAssertTrue(app.endKey.exists, "Paused, no End beside Continue")
             app.tapWorkoutKey(reading: "Continue workout")
             XCTAssertEqual(reading(key.label, becoming: "Pause", within: 2), "Pause")
+            XCTAssertTrue(app.endKey.disappears(), "Continue left End up")
             // Returns at the first tick, so a longer window costs nothing when the time runs.
             XCTAssertGreaterThan(reading(key.seconds, until: { $0 > held }, within: 2.5), held)
             // Waited out in full when nothing was logged, after the tick's wait above.

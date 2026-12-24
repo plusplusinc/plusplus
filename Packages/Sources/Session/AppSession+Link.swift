@@ -15,13 +15,21 @@ extension AppSession {
     }
 
     /// The Watch's heart rate, for the workout screen to show; not another workout's, nor one
-    /// a later reading overtook on the way.
+    /// from before this one's start. One a later reading overtook on the way is kept for the
+    /// graph, and not shown as the newest.
     func take(_ reading: HeartRate, for id: UUID?) {
-        guard let workoutSession, id == workoutSession.id,
-              reading.at >= heartRate?.at ?? .distantPast
-        else { return }
+        guard let live, id == live.workoutSession.id else { return }
+        if reading.at >= live.heartRateStart {
+            heartRates.keep(reading)
+        }
+        guard reading.at >= heartRate?.at ?? .distantPast else { return }
         heartRate = reading
         health.noteWatchHeartRate()
+    }
+
+    /// Opens the workout's heart rate graph, or closes it.
+    public func toggleHeartRateGraph() {
+        graphOpenIn = graphOpenIn == workoutSession?.id ? nil : workoutSession?.id
     }
 
     /// An action from the Watch applied whole (`LiveWorkout.isAppliedWhole(_:)`), with nothing

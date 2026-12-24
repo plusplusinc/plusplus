@@ -156,9 +156,11 @@ extension FinishedWorkout {
 
     /// Each set of `exercises` on `line`, in the order done, a set done a side at a time at its
     /// last side. One logged while the Watch wasn't reading isn't on the line, and is left out.
+    /// Each is out of the sets done, or of those `planned` in a workout still running.
     public func heartRateSets(
         of exercises: [LoggedExercise],
         on line: HeartRateLine,
+        planned: [Exercise.ID: Int] = [:],
         locale: Locale = .current,
     ) -> [HeartRateSet] {
         let sets = exercises.flatMap { exercise in
@@ -169,7 +171,7 @@ extension FinishedWorkout {
                 else { return nil }
                 let (number, count) = (
                     (index + 1).localized(locale),
-                    exercise.rounds.count.localized(locale),
+                    max(exercise.rounds.count, planned[exercise.id] ?? 0).localized(locale),
                 )
                 return HeartRateSet(
                     set: round.sides[0].planned.wholeSet,

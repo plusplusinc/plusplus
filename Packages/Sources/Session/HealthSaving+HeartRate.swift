@@ -63,6 +63,19 @@ extension AppSession {
         )
     }
 
+    /// Fills what the phone missed of the workout in progress's heart rate, as before a relaunch
+    /// or with the Watch out of reach, from Apple Health. Only where reading was asked about
+    /// before: it never asks, nor offers to.
+    public func fillHeartRates(at now: Date) async {
+        guard let id = workoutSession?.id, let start = live?.heartRateStart, now > start,
+              case let .readings(read) = await health.heartRate(
+                  over: DateInterval(start: start, end: now),
+              ),
+              workoutSession?.id == id
+        else { return }
+        heartRates.fillGaps(from: read.filter { $0.at >= start && $0.at <= now })
+    }
+
     /// Asks to read heart rate, from the page of a workout that has none to show
     /// (`HealthHeartRate.offers`).
     public func askForHeartRate() async {

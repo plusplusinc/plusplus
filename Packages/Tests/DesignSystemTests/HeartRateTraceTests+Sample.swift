@@ -19,6 +19,7 @@ extension HeartRateTrace {
         _ exercises: [String],
         sets: Int = 3,
         takesTurns: Bool = false,
+        isRunning: Bool = false,
     ) -> HeartRateTrace {
         let line = (0 ... 120).map { (index: Int) -> CGPoint in
             let place = Double(index) / 120
@@ -54,6 +55,7 @@ extension HeartRateTrace {
                 )
             },
             spoken: "Heart rate",
+            newest: isRunning ? line.last : nil,
         )
     }
 }

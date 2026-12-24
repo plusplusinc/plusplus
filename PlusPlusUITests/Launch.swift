@@ -164,14 +164,20 @@ extension XCUIApplication {
         key.tap()
     }
 
-    /// End, in the bar while a workout runs.
+    /// End, at the bottom on the workout key's left, only while the workout is paused.
     var endKey: XCUIElement {
-        navigationBars.buttons["End workout"]
+        buttons["End workout"]
     }
 
-    /// Taps End in the bar and waits for its dialog: with a set logged, it offers Finish
-    /// workout; with none, it says so and offers only Discard workout.
+    /// Pauses the workout if it runs, since End shows only then, taps End, and waits for its
+    /// dialog: with a set logged, it offers Finish workout; with none, it says so and offers only
+    /// Discard workout.
     func openEndDialog(withSetsLogged isLogged: Bool = false) {
+        if workoutTime.label == "Pause" {
+            workoutTime.tap()
+        }
+        XCTAssertTrue(endKey.appears(within: 3), "Paused, the workout showed no End")
+        XCTAssertTrue(endKey.settles(), "End kept moving")
         endKey.tap()
         XCTAssertTrue(buttons["Discard workout"].appears(), "No dialog")
         if isLogged {

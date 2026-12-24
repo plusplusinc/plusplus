@@ -9,7 +9,7 @@ import Testing
 /// (`pausedLeft`): before one, the current exercise saying the rest to follow; between two sets,
 /// the rest in the figures' place, nothing under its count, over Skip rest part filled with
 /// purple beside +15 s; between exercises, under the one done, the dot at its word, held at 0:18
-/// so the round "0" leads and shows whole; paused there, the count white over Continue;
+/// so the round "0" leads and shows whole; paused there, the count white over End and Continue;
 /// and in a superset with a round left, above its first member. With the workout list, a long
 /// name on the lines it grows into.
 @Suite("Rests")
@@ -164,12 +164,17 @@ struct RestSnapshotTests {
         assertThemedSnapshots(of: rail(rows, restDot: rows[0].id), width: Self.width)
     }
 
-    @Test("Paused between exercises: the count white, Continue in the rest's keys' place")
+    @Test("Paused between exercises: the count white, End and Continue in the rest's keys' place")
     func paused() {
         let rows = betweenExercises(left: 62, isPaused: true)
-        let key = Button("Continue") { }.buttonStyle(.primaryKey)
+        let keys = PausedKeys(
+            text: "Continue",
+            spoken: "Continue workout",
+            onEnd: { },
+            onKey: { },
+        )
         assertThemedSnapshots(
-            of: screen(rows, restDot: rows[0].id, keys: key),
+            of: screen(rows, restDot: rows[0].id, keys: keys),
             width: Self.width,
         )
     }

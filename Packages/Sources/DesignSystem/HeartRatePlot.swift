@@ -58,6 +58,14 @@ struct HeartRatePlot: View {
                     .position(room.point(drawn.dots[mark.id] ?? mark.place))
                     .zIndex(isPicked ? 2 : lit == mark.exercise ? 1 : 0)
                 }
+                if let newest = trace.newest {
+                    let size = 2 * HeartRateMetrics.newest
+                    Circle()
+                        .fill(.red)
+                        .frame(width: size, height: size)
+                        .position(room.point(newest))
+                        .zIndex(1)
+                }
             }
         }
     }

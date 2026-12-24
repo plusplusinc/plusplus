@@ -62,7 +62,8 @@ struct HeartRateHeading: View {
         return layout {
             title
                 // At the accessibility sizes the chart scrolls away with the page, which has room.
-                .lineLimit(isStacked ? nil : 2)
+                // With no exercises to make room for, as in a workout still running, one line.
+                .lineLimit(isStacked ? nil : trace.exercises.isEmpty ? 1 : 2)
                 // One longer than two lines, a little smaller rather than cut.
                 .minimumScaleFactor(0.75)
             if !isStacked {
