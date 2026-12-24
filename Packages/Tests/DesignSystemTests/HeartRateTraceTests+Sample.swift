@@ -8,7 +8,7 @@ extension HeartRateTrace {
             CGPoint(x: Double($0) / 60, y: 0.5 + 0.04 * sin(Double($0) / 3))
         }],
         lines: [.init("100", at: 0), .init("120", at: 0.5), .init("140", at: 1)],
-        figures: ["high 122 bpm"],
+        figures: ["low 116", "avg 119", "high 122"],
         marks: [],
         exercises: [],
         spoken: "Heart rate",
@@ -31,7 +31,7 @@ extension HeartRateTrace {
         return HeartRateTrace(
             runs: [line],
             lines: [.init("100", at: 0.1), .init("120", at: 0.4), .init("140", at: 0.7)],
-            figures: ["high 161 bpm"],
+            figures: ["low 102", "avg 132", "high 161"],
             marks: order.enumerated().map { index, exercise in
                 let place = line[Int((Double(index) + 0.6) * width * 120)]
                 return .init(

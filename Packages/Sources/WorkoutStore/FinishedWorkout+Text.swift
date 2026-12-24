@@ -27,12 +27,10 @@ extension WorkoutSession {
         return length.formatted(.units(allowed: units, width: .wide).locale(locale))
     }
 
-    /// The large figures in a sentence, for VoiceOver: "42 minutes, 9 sets", and with a heart
-    /// rate, ", average heart rate 132".
-    public func spokenFigures(averageBeats: Int?, locale: Locale = .current) -> String {
-        let sets = counted(setsDone, "set", "sets", locale: locale)
-        let heart = averageBeats.map { ", average heart rate \($0.localized(locale))" } ?? ""
-        return "\(spokenLength(locale: locale)), \(sets)\(heart)"
+    /// The large figures in a sentence, for VoiceOver: "42 minutes, 9 sets".
+    public func spokenFigures(locale: Locale = .current) -> String {
+        "\(spokenLength(locale: locale)), "
+            + counted(setsDone, "set", "sets", locale: locale)
     }
 
     /// "3 exercises", over the list of them.
