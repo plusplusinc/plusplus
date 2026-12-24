@@ -23,10 +23,7 @@ struct SetSheet: View {
     /// The row as a ruler's drag has it, until the drag lifts: each change is a store write and
     /// a message to the Watch, and neither queue drops the older ones.
     @State private var hold = RulerHold<WorkoutExercise>()
-    /// The height that fits the content, once measured; the system's medium until then.
-    @State private var detent = PresentationDetent.medium
-    /// The sheet's height inside its safe area, which a `.height` detent measures.
-    @State private var sheetHeight: CGFloat = 0
+    @State private var fitted = SheetFit()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
@@ -36,8 +33,8 @@ struct SetSheet: View {
                 content
             }
             .scrollBounceBehavior(.basedOnSize)
-            .onScrollGeometryChange(for: CGFloat.self, of: overflow) { _, overflow in
-                fit(overflow)
+            .onScrollGeometryChange(for: CGFloat?.self, of: fittingHeight) { _, height in
+                fit(height)
             }
             .background(Color.pp(.background))
             .navigationTitle(title)
@@ -51,8 +48,7 @@ struct SetSheet: View {
         .onAppear { open = opensOn }
         // Swiped down while a ruler coasts: what it showed last goes out.
         .onDisappear { rulerMoved(.resting) }
-        .onGeometryChange(for: CGFloat.self, of: \.size.height) { sheetHeight = $0 }
-        .presentationDetents([detent], selection: $detent)
+        .sheetFits(fitted)
         .presentationDragIndicator(.visible)
         .sheetGround()
     }
@@ -75,26 +71,22 @@ struct SetSheet: View {
         .padding(Spacing.md)
     }
 
-    /// How much taller the content is than the room between the bar and the sheet's foot, or,
-    /// less than zero, how much shorter. In a sheet the scroll view's container already excludes
-    /// the bar and the home indicator, so the sheet's height plus this fits the content.
-    private func overflow(_ geometry: ScrollGeometry) -> CGFloat {
-        geometry.contentSize.height - geometry.containerSize.height
+    /// The height inside the sheet's safe area that fits its content: the bar's, which insets the
+    /// scroll view, and the content's. Nothing here is the sheet's own height, which differs
+    /// from its scroll view's for a layout pass as it changes, and fitted by the two it went to
+    /// a height neither asked for. Nil before the scroll view has its room.
+    private func fittingHeight(_ geometry: ScrollGeometry) -> CGFloat? {
+        guard geometry.containerSize.height > 0 else { return nil }
+        return geometry.contentSize.height + geometry.contentInsets.top
     }
 
-    /// Takes the sheet to the height that fits its content: at once the first time, before it
-    /// has risen far, then in the motion of the row that opened or closed. The content's size is
-    /// the open row's from the first frame of its animation, so the sheet moves with it.
-    private func fit(_ overflow: CGFloat) {
-        // A scroll view lays out and rests on fractions of a point.
-        guard abs(overflow) > 1, sheetHeight > 0 else { return }
-        let height = PresentationDetent.height(sheetHeight + overflow)
-        guard detent != .medium else {
-            detent = height
-            return
-        }
-        withAnimation(.tapChange) {
-            detent = height
+    /// Takes the sheet to `height`: at once the first time, before it has risen far, then in the
+    /// motion of the row that opened or closed. The content's size is the open row's from the
+    /// first frame of its animation, so the sheet moves with it.
+    private func fit(_ height: CGFloat?) {
+        guard let height else { return }
+        withAnimation(fitted.height == nil ? nil : .tapChange) {
+            fitted.move(to: height)
         }
     }
 

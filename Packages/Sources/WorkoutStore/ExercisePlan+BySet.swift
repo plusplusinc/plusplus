@@ -96,6 +96,16 @@ extension WorkoutExercise {
         return row
     }
 
+    /// Whether a part can be Variable: the reps or time, and the weight of an exercise that
+    /// holds one.
+    public func canVary(_ part: PlanPart) -> Bool {
+        switch part {
+        case .target: true
+        case .weight: shownWeight != nil
+        case .sets, .rest: false
+        }
+    }
+
     /// Whether a part is Variable: its sets each at their own number, which can still be alike.
     public func isVariable(_ part: PlanPart) -> Bool {
         switch part {
@@ -127,15 +137,19 @@ extension WorkoutExercise {
         change(part, round: round) { $0.step(part, by: direction) }
     }
 
-    /// Sets a Variable part of `round` alone, as its ruler does: a time's seconds, or a weight's
-    /// amount in its unit.
+    /// Sets a Variable part of `round` alone, as its ruler does (`set(_:to:)`).
     public mutating func set(_ part: PlanPart, round: Int, to amount: Double) {
-        change(part, round: round) { set in
-            if part == .weight {
-                set.setWeight(amount)
-            } else {
-                set.setTime(Int(amount.rounded()))
-            }
+        change(part, round: round) { $0.set(part, to: amount) }
+    }
+
+    /// Sets a part to where its ruler was dragged: a time's or a rest's seconds, or a weight's
+    /// amount in its unit.
+    public mutating func set(_ part: PlanPart, to amount: Double) {
+        switch part {
+        case .weight: setWeight(amount)
+        case .target: setTime(Int(amount.rounded()))
+        case .rest: setRest(Int(amount.rounded()))
+        case .sets: break
         }
     }
 
