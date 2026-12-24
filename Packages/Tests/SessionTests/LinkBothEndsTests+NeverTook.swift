@@ -61,10 +61,10 @@ extension LinkBothEndsTests {
             LinkAction(seq: seq, at: .now, action: .log(set)),
         ])))
         wire.deliverToPhone()
-        try #require(await eventually {
-            session.workoutSession?.sets.count == running.sets.count + 1
+        // Kept as applied, too: the next one is numbered from it.
+        try #require(await eventually { PhoneLink.applied(in: running.id, fixture.defaults) == seq
         })
-        await session.workoutSessionWritesLanded()
+        #expect(session.workoutSession?.sets.count == running.sets.count + 1)
     }
 
     @Test(
@@ -171,7 +171,9 @@ extension LinkBothEndsTests {
     }
 
     enum LetGo: CaseIterable {
-        case finish, discard, leave
+        case finish
+        case discard
+        case leave
     }
 
     /// The phone still runs it, as when its app was killed before the end was stored, or as

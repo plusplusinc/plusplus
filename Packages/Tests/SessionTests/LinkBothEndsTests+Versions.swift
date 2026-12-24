@@ -52,7 +52,7 @@ extension LinkBothEndsTests {
     }
 
     @Test("A Watch build before the phone's hello said which launch asks reads it as before")
-    func helloToWatchBehind() async throws {
+    func helloToWatchBehind() throws {
         let link = launchLink()
         session.start(on: workout.id, at: .now)
         let id = try #require(session.workoutSession?.id)
@@ -67,7 +67,7 @@ extension LinkBothEndsTests {
         _ = (link, relaunched)
     }
 
-    @Test("A hello from a phone build before it said which launch asks gets no answer it can't read")
+    @Test("A phone build before its hello said which launch asks gets no answer")
     func helloFromPhoneBehind() async throws {
         let ask = UUID()
         try wire.queueToWatch(LinkMessage(session: UUID(), body: .hello))

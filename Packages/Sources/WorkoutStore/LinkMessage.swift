@@ -42,8 +42,8 @@ public struct LinkMessage: Codable, Equatable, Sendable {
     public var session: UUID
     public var body: Body
     /// A queued hello's: which launch of the phone's app asks, for the Watch's `neverHad` to
-    /// name, so an answer to an earlier launch, which the Watch may have the workout since, opens
-    /// nothing. Nil on every other message, and from a phone build before it; a Watch build
+    /// name. An answer to an earlier launch opens nothing, as the Watch may have taken the
+    /// workout since. Nil on every other message, and from a phone build before it; a Watch build
     /// before it ignores it.
     public var ask: UUID?
 
