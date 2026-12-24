@@ -148,9 +148,7 @@ extension WatchWorkoutTests {
     @Test("Relaunched after a crash in \"Start in\", the Watch runs the session it kept")
     func recoveredRuns() async throws {
         let live = Self.landed
-        var linked = LinkedWorkout()
-        let state = LinkState(rev: 1, watchSeq: 0, plan: live.workout, session: live.workoutSession)
-        linked.take(state, for: live.workoutSession.id)
+        let linked = LinkedWorkout(copying: live)
         let wire = Wire(recovers: true)
         let zero = Self.timeStart(of: live)
         let watch = try wire.watch(saved: JSONEncoder().encode(linked), now: zero + 2)

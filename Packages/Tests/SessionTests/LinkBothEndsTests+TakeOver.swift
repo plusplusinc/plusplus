@@ -51,9 +51,7 @@ extension LinkBothEndsTests {
         session.finish(at: .now)
         #expect(await eventually { watch.linked == nil })
         wire.stopSession() // The session's end, reported after the app ended it.
-        let reading = HeartRate(beatsPerMinute: 120, at: .now)
-        wire.beat(reading)
-        #expect(await eventually { watch.heartRate == reading })
+        await watchCaughtUp()
         #expect(watch.stopped == nil)
         _ = link
     }
