@@ -14,6 +14,7 @@
 # scripts/lint.sh, scripts/lint-tools.sh, scripts/common.sh, scripts/check-us-english.sh, scripts/models.py
 # (which scripts/lint.sh runs), .swiftformat, .swiftlint.yml. Not listed yet, though no build reads
 # them, since Xcode Cloud's copy doesn't list them: scripts/agent-record.py, scripts/shared-simulators.py,
+# scripts/build-slots.py, scripts/build-slots-test.py,
 # scripts/shared-simulators-test.py, scripts/tidy-test.py, scripts/device-test.py, scripts/run-test.py,
 # scripts/tag-version-test.py, scripts/pr-media-test.py, scripts/work-pace.py, scripts/work-pace-test.py,
 # scripts/project-settings.py, scripts/project-settings-test.py.
