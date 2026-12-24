@@ -37,6 +37,9 @@ extension AppSession {
             if case .did = event {
                 saveHeld()
             }
+            if event == .did(.finish), live.leftOpen(at: now) != nil {
+                leftOpenMemory.finished(workoutSession.id, at: now)
+            }
             store(live.handling(event, at: now), over: workoutSession)
         }
     }

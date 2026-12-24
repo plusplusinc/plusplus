@@ -162,7 +162,9 @@ extension WorkoutScreen {
         case .start:
             pressStart()
         case .finish:
-            finish()
+            if !askIfDone() {
+                finish()
+            }
         case .back:
             // With Reduce Motion the list jumps back, as the key's swap only fades.
             withAnimation(reduceMotion ? nil : .scroll, scrollToCurrent)

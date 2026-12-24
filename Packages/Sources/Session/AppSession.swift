@@ -74,6 +74,7 @@ public final class AppSession {
 
     /// End's dialog, waiting for its answer (`askToEnd(at:)`).
     @ObservationIgnored var endAsk: EndAsk?
+    @ObservationIgnored let leftOpenMemory: LeftOpenMemory
     /// Whether a workout is in progress: unlike `workoutSession`, no set logged changes it.
     public private(set) var isInProgress = false
     /// Every exercise there is to pick, the ones created this session included.
@@ -147,12 +148,14 @@ public final class AppSession {
         store: Store?,
         namer: WorkoutNamer,
         health: HealthSaving = HealthSaving(client: .unavailable),
+        defaults: UserDefaults = .standard,
     ) {
         self.namer = namer
         self.health = health
         opened = workout
         current = workout
-        self.workoutSession = workoutSession
+        leftOpenMemory = LeftOpenMemory(defaults: defaults)
+        self.workoutSession = workoutSession.map(leftOpenMemory.restoring)
         isInProgress = workoutSession != nil // `didSet` doesn't run in an initializer.
         self.exercises = exercises
         self.store = store
@@ -274,14 +277,6 @@ public final class AppSession {
         }
         workoutSessionWrites.yield(.write(write))
         onWorkoutChange.forEach { $0(write) }
-    }
-
-    /// A workout cleared to nothing while in progress was kept; once it ends, it is deleted, as
-    /// any cleared workout is.
-    func deleteIfCleared() {
-        if current.isEmpty {
-            saves.yield(WorkoutSave(workout: current, lastNumbers: numbersSet, keepsEmpty: false))
-        }
     }
 
     /// Reads the saved workouts again, for the Workouts screen and the Customize form's Used in.

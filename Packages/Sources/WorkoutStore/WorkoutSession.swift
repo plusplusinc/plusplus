@@ -29,6 +29,9 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     /// until it is logged (`LiveWorkout.numbers(of:)`); nil for none. Stored since V21, and sent
     /// on the link.
     public var ownNumbers: SetOwnNumbers?
+    /// When the person last chose to keep going with it left open (`LeftOpen`); nil for never.
+    /// Not in the store: the phone keeps it beside it (`LeftOpenMemory`), and sends it on the link.
+    public var keptGoingAt: Date?
     /// Its type in Apple Health, worked out at Finish from what was done then; nil while in
     /// progress, and for a workout finished before the store kept it (V14).
     public var healthActivity: HealthActivity?
@@ -225,6 +228,16 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
             open.pausedAt = last.start
         }
         return open
+    }
+
+    /// With no time paused after `date`: each pause resumed since goes, and one under way then
+    /// ends there.
+    func droppingPauses(after date: Date) -> Self {
+        var kept = self
+        kept.pauses = pauses.filter { $0.start < date }
+            .map { DateInterval(start: $0.start, end: min($0.end, date)) }
+        kept.pausedSeconds = pausedSeconds - Self.total(pauses) + Self.total(kept.pauses)
+        return kept
     }
 
     /// The clock as it stood at `date`, leaving out only the time paused before it, however

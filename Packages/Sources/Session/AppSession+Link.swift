@@ -36,7 +36,8 @@ extension AppSession {
     func join(_ late: [LinkAction], to finished: WorkoutSession) async -> WorkoutSession? {
         let plan = current.id == finished.workoutID ? current
             : saved.first { $0.id == finished.workoutID } ?? Workout(id: finished.workoutID)
-        var joined = LiveWorkout(workout: plan, workoutSession: finished).joining(late)
+        var joined = LiveWorkout(workout: plan, workoutSession: finished)
+            .joining(late, finishedAt: leftOpenMemory.finishedAt(finished.id))
         if joined.sets != finished.sets {
             joined.healthActivity = HealthActivity(logged: joined.sets, in: exercises)
         }

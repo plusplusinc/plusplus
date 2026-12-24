@@ -50,8 +50,15 @@ extension LiveWorkout {
     /// its device had counting, at the time done then, and a Discard changes nothing, as the
     /// phone's Finish came first, nor does a rest's Skip or +15 s, which a finished workout no
     /// longer runs. Unchanged while in progress.
-    public func joining(_ late: [LinkAction]) -> WorkoutSession {
-        guard let end = workoutSession.endedAt else { return workoutSession }
+    ///
+    /// `finishedAt`, for a workout finished left open (`LeftOpen`), when that Finish came, after
+    /// the last set it ended at: what the other device did up to then joins too, and the workout
+    /// finishes again as if it had been heard, at that device's own Finish where it made one.
+    public func joining(_ late: [LinkAction], finishedAt: Date? = nil) -> WorkoutSession {
+        guard let endedAt = workoutSession.endedAt else { return workoutSession }
+        let end = finishedAt.map { finishedAt in
+            late.last { $0.action.action == .finish && $0.at <= finishedAt }?.at ?? finishedAt
+        } ?? endedAt
         var open = self
         open.workoutSession = workoutSession.reopening()
         let (before, ended) = LinkAction.pairingPauses(in: late.filter { $0.at <= end })
@@ -68,7 +75,9 @@ extension LiveWorkout {
                 continue
             }
         }
-        return open.finishing(at: end)
+        // Not by the rule for one left open, which its Finish already went by.
+        return finishedAt == nil
+            ? open.loggingCount(at: end).finishing(at: end) : open.finishing(at: end)
     }
 }
 

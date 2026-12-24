@@ -17,6 +17,7 @@ extension AppSession {
         store: Store?,
         namer: WorkoutNamer,
         health: HealthSaving,
+        defaults: UserDefaults = .standard,
     ) {
         self.init(
             workout: launch.workout ?? Workout(),
@@ -25,6 +26,7 @@ extension AppSession {
             store: store,
             namer: namer,
             health: health,
+            defaults: defaults,
         )
         self.weekPlan = weekPlan ?? WeekPlan()
         isWeekPlanUnread = weekPlan == nil
