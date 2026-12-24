@@ -9,9 +9,8 @@ import WorkoutStore
 /// At the top, its sets in the period, the number purple, and when it was last trained; then the
 /// same sets as a bar for each week (`WeekBars`). Next, the workouts with an exercise for it, the
 /// soonest up first, each naming those exercises, so why it is listed is on the row; a tap pushes
-/// the workout, and back returns here. Under them, two green rows: one offers the saved workouts
-/// in the system's menu, and the one picked opens with Add exercise up on this group; the other
-/// makes a new workout the same way. With no workout for it, a line says so over the two rows.
+/// the workout, and back returns here. Under them, a green row makes a new workout, Add exercise
+/// coming up on this group. With no workout for it, a line says so over that row.
 struct MuscleGroupScreen: View {
     let group: MuscleGroup
     let session: AppSession
@@ -25,19 +24,18 @@ struct MuscleGroupScreen: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        let workouts = session.listed(heldWhilePushed: held)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if let log = session.log {
                     let detail = log.detail(
                         of: group,
-                        workouts: workouts,
+                        workouts: session.listed(heldWhilePushed: held),
                         in: session.exercises,
                         now: session.now(),
                         calendar: calendar,
                     )
                     progress(detail)
-                    workoutsPart(detail.workouts, saved: workouts)
+                    workoutsPart(detail.workouts)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -125,7 +123,7 @@ struct MuscleGroupScreen: View {
     }
 
     @ViewBuilder
-    private func workoutsPart(_ workouts: [GroupWorkout], saved: [Workout]) -> some View {
+    private func workoutsPart(_ workouts: [GroupWorkout]) -> some View {
         let next = WorkoutNext(session, calendar: calendar)
         title(group.workoutsTitle)
         Card(group.workoutsTitle) {
@@ -140,10 +138,6 @@ struct MuscleGroupScreen: View {
                 workoutRow(item, next: next)
                 RowLine()
             }
-            if !saved.isEmpty {
-                addMenu(saved)
-                RowLine()
-            }
             Button {
                 Task {
                     await session.startNew(
@@ -152,7 +146,11 @@ struct MuscleGroupScreen: View {
                     )
                 }
             } label: {
-                createRow(group.createWorkoutTitle)
+                CreateLabel(title: group.createWorkoutTitle, detail: nil)
+                    .padding(.vertical, Spacing.sm)
+                    .frame(maxWidth: .infinity, minHeight: Touch.minimum, alignment: .leading)
+                    .contentShape(.rect)
+                    .accessibilityElement(children: .combine)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("group.create")
@@ -190,40 +188,6 @@ struct MuscleGroupScreen: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("group.workout")
-    }
-
-    /// The saved workouts, any of them, in the system's menu: the one picked opens with Add
-    /// exercise coming up on this group.
-    private func addMenu(_ saved: [Workout]) -> some View {
-        Menu {
-            Section("Add to") {
-                ForEach(saved) { workout in
-                    Button(namer.listedName(of: workout)) {
-                        Task {
-                            await session.open(
-                                workout.id,
-                                weightUnit: weightUnit,
-                                pushing: .groupWorkout(group),
-                                adding: ExerciseFilter(muscleGroups: [group]),
-                            )
-                        }
-                    }
-                }
-            }
-        } label: {
-            createRow(group.addToWorkoutTitle)
-        }
-        .menuOrder(.fixed)
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("group.add")
-    }
-
-    private func createRow(_ title: String) -> some View {
-        CreateLabel(title: title, detail: nil)
-            .padding(.vertical, Spacing.sm)
-            .frame(maxWidth: .infinity, minHeight: Touch.minimum, alignment: .leading)
-            .contentShape(.rect)
-            .accessibilityElement(children: .combine)
     }
 
     private var weightUnit: WeightUnit {

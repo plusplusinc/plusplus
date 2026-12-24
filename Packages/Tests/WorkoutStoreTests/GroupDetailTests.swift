@@ -73,10 +73,10 @@ struct GroupDetailTests {
         #expect(core.workouts.first?.exercisesText(locale: Fixture.locale) == "Plank, Side plank")
     }
 
-    @Test("The words fit each group: an arm workout, a leg exercise, and no \"Add back\"")
+    @Test("The words fit each group: an arm workout, a leg exercise, and \"back exercises\"")
     func words() {
-        #expect(MuscleGroup.core.addToWorkoutTitle == "Add core to a workout")
-        #expect(MuscleGroup.back.addToWorkoutTitle == "Add back exercises to a workout")
+        #expect(MuscleGroup.core.workoutsTitle == "Workouts with core")
+        #expect(MuscleGroup.back.workoutsTitle == "Workouts with back exercises")
         #expect(MuscleGroup.arms.createWorkoutTitle == "Create an arm workout")
         #expect(MuscleGroup.shoulders.noWorkoutsText
             == "None of your workouts have a shoulder exercise.")

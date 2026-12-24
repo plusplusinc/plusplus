@@ -204,9 +204,8 @@ extension AppSession {
 
     /// Pops the workout pushed onto the Workouts screen, Week, or a muscle group's screen, showing
     /// that screen again, as its back button and back swipe do. A push goes through `open`,
-    /// `startNew`, or `startNewInWeek`. Add exercise goes with the workout, and so does the ask to
-    /// open it (`askToAdd(from:)`): a sheet set as a back swipe ends, with nothing left to
-    /// show it, would otherwise come up over the next workout shown. Refused while a workout is in
+    /// `startNew`, or `startNewInWeek`. Add exercise goes with the workout, and so does New's ask to
+    /// open it: a sheet set as a back swipe ends, with nothing left to show it, would otherwise come up over the next workout shown. Refused while a workout is in
     /// progress, which nothing leaves until it ends. Through a trip, the pop goes ahead, and the
     /// trip still lands on its place; through its lead no touch reaches the app to ask
     /// (`isHeldStill`). A workout left empty on Week leaves its order (`leaveWeekIfEmpty()`).
@@ -220,35 +219,8 @@ extension AppSession {
         case let .groupWorkout(group): screen = .muscleGroup(group)
         default: return
         }
-        addExerciseOnShow = nil
+        opensAddExerciseOnShow = false
         addExercise = nil
-    }
-
-    /// Pushes a new, empty workout, onto the Workouts screen or as `pushed`; an empty one open
-    /// already is shown as it is. Nothing is saved for the new workout until it changes. Either
-    /// way Add exercise starts with no filter: to the person, New is a different workout.
-    public func startNew(pushing pushed: Screen = .pushedWorkout) async {
-        guard !isSwitching else { return }
-        addExerciseFilter = ExerciseFilter()
-        guard !current.holdsNothing else {
-            return show(current, on: pushed)
-        }
-        await switchTo(pushing: pushed) { Workout() }
-    }
-
-    /// New from the Workouts list's Create workout row, shown while any of its filters is on, or
-    /// from a muscle group's screen, on that group: `startNew()`, then Add exercise starts on
-    /// the filter's Muscle and Equipment, its Length carrying nothing, and comes up by itself once
-    /// the workout screen has arrived and the new workout has rested
-    /// (`takeAddExerciseOnShow(after:isTouched:)`), with no filter if none carried.
-    public func startNew(
-        from listFilter: WorkoutFilter,
-        pushing pushed: Screen = .pushedWorkout,
-    ) async {
-        guard !isSwitching else { return }
-        await startNew(pushing: pushed)
-        guard current.holdsNothing else { return }
-        askToAdd(from: listFilter.carried)
     }
 
     /// The list a screen a workout is pushed onto draws, Workouts, Routine, or a muscle group's:

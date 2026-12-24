@@ -62,27 +62,6 @@ extension AppSessionScreenTests {
         #expect(session.screen == .muscleGroup(.core))
     }
 
-    @Test("A workout picked to add to opens with Add exercise on the group, the open one too")
-    func addToSaved() async {
-        let session = session()
-        session.showLog()
-        session.openMuscleGroup(.core)
-        for _ in 0 ..< 2 {
-            await session.open(
-                saved.id,
-                weightUnit: .pounds,
-                pushing: .groupWorkout(.core),
-                adding: ExerciseFilter(muscleGroups: [.core]),
-            )
-            #expect(session.current.id == saved.id)
-            await session.takeAddExerciseOnShow(after: .zero) { false }
-            #expect(session.addExercise != nil)
-            #expect(session.addExerciseFilter.muscleGroups == [.core])
-            session.popWorkout()
-            #expect(session.addExercise == nil)
-        }
-    }
-
     @Test("A workout finished over a group's screen comes to a fresh Log; a plain back keeps it")
     func finishOverGroup() async throws {
         let (session, _) = try sessionWithRow()

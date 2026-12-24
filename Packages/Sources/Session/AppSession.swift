@@ -26,13 +26,11 @@ public final class AppSession {
     @ObservationIgnored var arrivals: [AddArrival] = []
     /// What Add exercise is narrowed by in the open workout, kept from one opening to the next
     /// until cleared; a different workout starts with none (`show(_:on:)`), except one the
-    /// Workouts list's Create workout row makes, which starts on its filters (`startNew(from:)`),
-    /// and one opened to add to (`open(_:weightUnit:pushing:adding:)`).
+    /// Workouts list's Create workout row makes, which starts on its filters (`startNew(from:)`).
     public var addExerciseFilter = ExerciseFilter()
-    /// The workout, as it was put up, that Add exercise comes up over by itself once its screen
-    /// has arrived (`takeAddExerciseOnShow(after:isTouched:)`): one made from filters, or opened
-    /// from a muscle group's screen to add to. Nil for none, and once the ask is spent.
-    @ObservationIgnored var addExerciseOnShow: Workout?
+    /// Set by the Create workout row's New, until the workout screen shows and opens Add
+    /// exercise (`takeAddExerciseOnShow(after:isTouched:)`).
+    @ObservationIgnored var opensAddExerciseOnShow = false
     /// A finger holds the drawer, through `holdDrawer(_:)`: a swipe under way.
     public private(set) var isDrawerHeld = false
     /// Where `show(_:after:throughDrawer:markWait:)` moved the drawer's mark, kept through the
@@ -301,18 +299,15 @@ public final class AppSession {
     /// Pushes a saved workout onto the Workouts screen, onto Week from its order, or onto Log from
     /// a muscle group's screen, where back returns, marked opened, so a relaunch opens it. The open
     /// one shows as it is now, edits included, and is marked opened too: after a finish it is still
-    /// the one held. Given a filter to be `adding` from, Add exercise comes up on it by itself once
-    /// the workout has arrived.
+    /// the one held.
     public func open(
         _ id: Workout.ID,
         weightUnit: WeightUnit,
         pushing pushed: Screen = .pushedWorkout,
-        adding filter: ExerciseFilter? = nil,
     ) async {
         guard !isSwitching else { return }
         guard id != current.id else {
             show(current, on: pushed)
-            askToAdd(from: filter)
             do {
                 _ = try await store?.openWorkout(id, weightUnit: weightUnit)
             } catch {
@@ -329,17 +324,35 @@ public final class AppSession {
                 return nil
             }
         }
-        if current.id == id {
-            askToAdd(from: filter)
-        }
     }
 
-    /// Asks for Add exercise over the workout just put up, on `filter`; nothing without one. After
-    /// the show, whose reset would wipe it.
-    func askToAdd(from filter: ExerciseFilter?) {
-        guard let filter else { return }
-        addExerciseFilter = filter
-        addExerciseOnShow = current
+    /// Pushes a new, empty workout, onto the Workouts screen or as `pushed`; an empty one open
+    /// already is shown as it is. Nothing is saved for the new workout until it changes. Either
+    /// way Add exercise starts with no filter: to the person, New is a different workout.
+    public func startNew(pushing pushed: Screen = .pushedWorkout) async {
+        guard !isSwitching else { return }
+        addExerciseFilter = ExerciseFilter()
+        guard !current.holdsNothing else {
+            return show(current, on: pushed)
+        }
+        await switchTo(pushing: pushed) { Workout() }
+    }
+
+    /// New from the Workouts list's Create workout row, shown while any of its filters is on, or
+    /// from a muscle group's screen, on that group: `startNew()`, then Add exercise starts on
+    /// the filter's Muscle and Equipment, its Length carrying nothing, and comes up by itself once
+    /// the workout screen has arrived and the new workout has rested
+    /// (`takeAddExerciseOnShow(after:isTouched:)`), with no filter if none carried.
+    public func startNew(
+        from listFilter: WorkoutFilter,
+        pushing pushed: Screen = .pushedWorkout,
+    ) async {
+        guard !isSwitching else { return }
+        await startNew(pushing: pushed)
+        guard current.holdsNothing else { return }
+        // After the show, whose reset on a new workout's id would wipe it.
+        addExerciseFilter = listFilter.carried
+        opensAddExerciseOnShow = true
     }
 
     /// Lets the last edit land, then pushes the workout `next` gives, if any. An edit made while
@@ -370,7 +383,7 @@ public final class AppSession {
         if workout.id != current.id {
             addExerciseFilter = ExerciseFilter()
         }
-        addExerciseOnShow = nil
+        opensAddExerciseOnShow = false
         // Add exercise goes with the workout it was opened on, as at `popWorkout()`.
         addExercise = nil
         opened = workout

@@ -118,8 +118,7 @@ extension WorkoutFinishUITests {
     }
 
     /// What a group's screen lists is `GroupDetailTests`', and the pushes `AppSessionScreenTests`';
-    /// this is the wire through the running app's stack, two deep, and the system menu to Add
-    /// exercise.
+    /// this is the wire through the running app's stack, two deep.
     private func balanceOpensItsWorkout(
         named name: String,
         title: XCUIElement,
@@ -134,17 +133,6 @@ extension WorkoutFinishUITests {
                 XCTAssertTrue(workout.label.hasPrefix(name), "It lists \(workout.label)")
                 workout.tap()
                 XCTAssertTrue(title.appears(), "The workout did not open")
-                app.tapBack()
-                XCTAssertTrue(workout.settles(), "Back did not return to Core's screen")
-                app.buttons["group.add"].tap()
-                let picked = app.buttons[name]
-                XCTAssertTrue(picked.settles(), "The menu does not list the workout")
-                picked.tap()
-                let close = app.buttons["Close"]
-                XCTAssertTrue(close.appears(), "Add exercise never came up over the workout")
-                XCTAssertTrue(close.settles(), "Add exercise kept moving")
-                close.tap()
-                XCTAssertTrue(close.disappears(), "Close left Add exercise up")
                 app.tapBack()
                 XCTAssertTrue(workout.settles(), "Back did not return to Core's screen")
                 app.tapBack()

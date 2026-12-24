@@ -3,9 +3,10 @@ import Foundation
 // How a muscle group's own screen reads, and what VoiceOver reads for it.
 
 extension MuscleGroup {
-    /// "Workouts with core".
+    /// "Workouts with core", but "Workouts with back exercises": "with back" doesn't read as the
+    /// muscle.
     public var workoutsTitle: String {
-        "Workouts with \(work)"
+        "Workouts with \(self == .back ? "back exercises" : name.lowercased())"
     }
 
     /// "None of your workouts have a shoulder exercise."
@@ -13,20 +14,9 @@ extension MuscleGroup {
         "None of your workouts have \(article) \(singular) exercise."
     }
 
-    /// "Add core to a workout".
-    public var addToWorkoutTitle: String {
-        "Add \(work) to a workout"
-    }
-
     /// "Create a core workout", "Create an arm workout".
     public var createWorkoutTitle: String {
         "Create \(article) \(singular) workout"
-    }
-
-    /// What of it goes in a workout: its name, but for back, since "Add back to a workout" reads
-    /// as adding something again.
-    private var work: String {
-        self == .back ? "back exercises" : name.lowercased()
     }
 
     /// Its name before a noun, "a shoulder exercise".
