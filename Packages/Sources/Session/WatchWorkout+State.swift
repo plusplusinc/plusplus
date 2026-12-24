@@ -4,6 +4,21 @@ import WorkoutStore
 /// The phone's state of the workout on the Watch: taken as the wrist's copy
 /// (`LinkedWorkout.take(_:for:)`), never over what the wrist holds for the phone to join.
 extension WatchWorkout {
+    /// The workout as the wrist shows it now.
+    public var live: LiveWorkout? {
+        linked?.live
+    }
+
+    /// Keeps the phone's Health access as it is told, for the app's life.
+    func followPhoneHealth() {
+        let told = queue.health
+        Task { [weak self] in
+            for await access in told {
+                self?.phoneHealth = access
+            }
+        }
+    }
+
     /// The phone's `state` of workout session `session`.
     func take(_ state: LinkState, for session: UUID) {
         // A state sent before the end can arrive after it and bring the workout back, or drop

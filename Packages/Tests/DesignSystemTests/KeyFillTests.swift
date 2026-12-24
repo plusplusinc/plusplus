@@ -10,7 +10,7 @@ struct KeyFillTests {
 
     /// A fill `length` seconds long that ends `left` seconds after `now`.
     private static func running(_ length: Double, left: Double) -> KeyFill {
-        KeyFill(length: length, ends: now.addingTimeInterval(left))
+        KeyFill(length: length, state: .running(ends: now.addingTimeInterval(left)))
     }
 
     @Test("A fill is empty at its start, grows with each second, is full at its end and no further")
@@ -32,10 +32,11 @@ struct KeyFillTests {
 
     @Test("A paused fill holds its share at any moment; one over is full")
     func pausedHolds() {
-        let paused = KeyFill(length: 90, ends: .distantPast, pausedLeft: 60)
+        let paused = KeyFill(length: 90, state: .paused(left: 60))
         #expect(paused.share(at: Self.now) == paused.share(at: Self.now.addingTimeInterval(500)))
         #expect(abs(paused.share(at: Self.now) - 1.0 / 3) < 1e-9)
-        #expect(KeyFill(length: 90, ends: .distantFuture, isOver: true).share(at: Self.now) == 1)
+        let over = KeyFill(length: 90, state: .over(from: .running(ends: .distantFuture)))
+        #expect(over.share(at: Self.now) == 1)
     }
 
     @Test("Skip rest's value is the time left, rounded up as the count shows it; none once over")

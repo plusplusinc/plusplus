@@ -39,7 +39,8 @@ extension AppSession {
         let plan = isJustFinished ? self.finished?.workout ?? current
             : current.id == finished.workoutID ? current
             : saved.first { $0.id == finished.workoutID } ?? Workout(id: finished.workoutID)
-        var joined = LiveWorkout(workout: plan, workoutSession: finished).joining(late)
+        var joined = LiveWorkout(workout: plan, workoutSession: finished)
+            .joining(late, leftOpen: leftOpenMemory.finish(of: finished.id))
         if joined.sets != finished.sets {
             joined.healthActivity = HealthActivity(logged: joined.sets, in: exercises)
         }

@@ -79,10 +79,10 @@ extension WorkoutPhase {
     }
 
     /// Whether the key takes a log: only at rest, never during "Start in", on a reps set or a
-    /// timed one, since the set hasn't begun (decided 2026-11-23). While a set is held, a second
-    /// tap in its beat, as a double tap would be, is dropped; while the workout moves on, the
-    /// stored workout is already past the set drawn as current, and a log taken then would land
-    /// on a set, or an exercise, not yet shown.
+    /// timed one, since the set hasn't begun (decided 2026-11-23). While "Log early" fills its
+    /// key or a set is held, a second tap in its beat, as a double tap would be, is dropped; while
+    /// the workout moves on, the stored workout is already past the set drawn as current, and a
+    /// log taken then would land on a set, or an exercise, not yet shown.
     public var takesLog: Bool {
         self == .running
     }
@@ -101,17 +101,5 @@ extension WorkoutPhase {
             return true
         }
         return resting?.beat == .returning || move?.isFromRest == true
-    }
-
-    /// The set just logged, still drawn: held, moving on until the rows shift, closing, fading
-    /// on, or before its rest shows. A timed one keeps its count where the log stopped it.
-    public var loggedAndDrawn: PlannedSet? {
-        switch self {
-        case let .held(set), let .closing(set, _), let .fadingOn(set, _, false): set
-        case let .marking(marking): marking.set
-        case let .movingOn(move) where move.beat < .shifting && !move.isFromRest: move.set
-        case let .resting(rest) where rest.beat == .logged: rest.set
-        default: nil
-        }
     }
 }

@@ -126,7 +126,11 @@ struct WatchRoot: View {
                 act: workout.tap,
             )
         } else {
-            OpeningPage(isStarting: workout.isStarting, hasSettled: hasSettled)
+            OpeningPage(
+                isStarting: workout.isStarting,
+                hasSettled: hasSettled,
+                phoneHealth: options.phoneHealth ?? workout.phoneHealth,
+            )
         }
     }
 
