@@ -48,6 +48,7 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
             label: label ?? row.label(of: part),
             note: note,
             value: value(of: row, dialed: isOpen && ruler != nil),
+            openValue: value(of: row, dialed: ruler != nil),
             number: row.amount(of: part),
             tag: tag,
             showsTag: showsTag,

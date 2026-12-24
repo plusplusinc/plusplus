@@ -9,7 +9,8 @@ import SwiftUI
 /// (`ReadingLine`) is lit in the chart; back at the top, none is. A finger on the line lights
 /// the exercise of the set under it instead and brings its row into view, and that one stays lit
 /// once the finger lifts, until the list is scrolled by hand. With the chart not yet at the bar
-/// the list waits for the finger to lift, or the line would move out from under it.
+/// the list waits for the finger to lift, or the line would move out from under it. The lit
+/// exercise's row says so too (`heartRateMark(_:)`).
 ///
 /// At the accessibility sizes, and in a window too short for both, the chart scrolls away with
 /// the rest, and only a finger lights an exercise. Rows say which they are with
@@ -68,6 +69,9 @@ public struct HeartRateScroll<Header: View, Rows: View>: View {
         }
         .onChange(of: dynamicTypeSize.isAccessibilitySize, initial: true) {
             link.isLarge = $1
+        }
+        .onChange(of: trace == nil, initial: true) {
+            link.hasChart = !$1
         }
         .environment(link)
         .environment(\.showInScroll, ShowInScroll { show($0) })
@@ -181,6 +185,11 @@ final class HeartRateLink {
         didSet { follow() }
     }
 
+    /// With no chart, nothing is lit.
+    @ObservationIgnored var hasChart = false {
+        didSet { follow() }
+    }
+
     /// Whether a finger is picking along the line.
     @ObservationIgnored var isTouched = false
     /// Whether the chart is at the bar in its compact form, where scrolling leaves it be.
@@ -249,7 +258,7 @@ final class HeartRateLink {
         }
         let rows = exercises.compactMap { id in places[Place(id: id)].map { (id: id, place: $0) } }
             .sorted { $0.place.lowerBound < $1.place.lowerBound }
-        read = pins ? ReadingLine.row(in: rows, at: scroll, current: read) : nil
+        read = pins && hasChart ? ReadingLine.row(in: rows, at: scroll, current: read) : nil
         let now = picked ?? read
         if lit != now {
             lit = now
@@ -292,6 +301,7 @@ private struct PlaceInScroll: ViewModifier {
     let isExercise: Bool
 
     @Environment(HeartRateLink.self) private var link: HeartRateLink?
+    @State private var last: ClosedRange<CGFloat>?
 
     func body(content: Content) -> some View {
         content
@@ -299,8 +309,13 @@ private struct PlaceInScroll: ViewModifier {
                 let frame = proxy.frame(in: .named(HeartRateLink.space))
                 return frame.minY ... max(frame.maxY, frame.minY)
             } action: { frame in
-                if let place {
-                    link?.put(place, isExercise: isExercise, at: frame)
+                last = frame
+                put(frame)
+            }
+            // Back from a pushed screen it is where it was, which is no change.
+            .onAppear {
+                if let last {
+                    put(last)
                 }
             }
             .onDisappear {
@@ -308,5 +323,11 @@ private struct PlaceInScroll: ViewModifier {
                     link?.remove(place)
                 }
             }
+    }
+
+    private func put(_ frame: ClosedRange<CGFloat>) {
+        if let place {
+            link?.put(place, isExercise: isExercise, at: frame)
+        }
     }
 }

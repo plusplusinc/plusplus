@@ -3,34 +3,21 @@ import CoreGraphics
 /// What a `HeartRateChart` draws: a workout's heart rate from its start, 0 across, to its end, 1,
 /// and from the lowest beat drawn, 0 up, to the highest, 1.
 public nonisolated struct HeartRateTrace: Equatable, Sendable {
-    /// The line's highest or lowest reading, in words where it is drawn.
-    public struct Extreme: Equatable, Sendable {
-        let text: String
-        let place: CGPoint
-
-        public init(_ text: String, at place: CGPoint) {
-            self.text = text
-            self.place = place
-        }
-    }
-
     /// A set done.
     public struct Mark: Equatable, Identifiable, Sendable {
         /// Its place among the sets, in the order done, from 0.
         public let id: Int
         let exercise: String
         let name: String
-        let set: String
         let detail: String
         let spoken: String
         let place: CGPoint
 
-        /// "Pull-up", "set 2 of 3", "5 reps · 148 bpm".
+        /// `detail` is "Set 2 of 3 · 148 bpm".
         public init(
             id: Int,
             exercise: String,
             name: String,
-            set: String,
             detail: String,
             spoken: String,
             at place: CGPoint,
@@ -38,7 +25,6 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
             self.id = id
             self.exercise = exercise
             self.name = name
-            self.set = set
             self.detail = detail
             self.spoken = spoken
             self.place = place
@@ -71,17 +57,18 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
 
     /// The line, a run for each stretch with no gap in it.
     let runs: [[CGPoint]]
-    let highest: Extreme
+    /// The highest reading, in words.
+    let highest: String
     /// Nil where it is the highest too: a heart rate that never moved.
-    let lowest: Extreme?
+    let lowest: String?
     let marks: [Mark]
     let exercises: [Exercise]
     let spoken: String
 
     public init(
         runs: [[CGPoint]],
-        highest: Extreme,
-        lowest: Extreme?,
+        highest: String,
+        lowest: String?,
         marks: [Mark],
         exercises: [Exercise],
         spoken: String,

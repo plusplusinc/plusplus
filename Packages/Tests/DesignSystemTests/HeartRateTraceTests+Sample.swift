@@ -16,20 +16,17 @@ extension HeartRateTrace {
         let count = exercises.count * sets
         let order = (0 ..< count).map { takesTurns ? $0 % exercises.count : $0 / sets }
         let width = 1 / Double(count)
-        let peak = line.max { $0.y < $1.y } ?? .zero
-        let dip = line.min { $0.y < $1.y } ?? .zero
         return HeartRateTrace(
             runs: [line],
-            highest: .init("161", at: peak),
-            lowest: .init("94", at: dip),
+            highest: "161",
+            lowest: "94",
             marks: order.enumerated().map { index, exercise in
                 let place = line[Int((Double(index) + 0.6) * width * 120)]
                 return .init(
                     id: index,
                     exercise: exercises[exercise],
                     name: exercises[exercise],
-                    set: "set 1 of \(sets)",
-                    detail: "5 reps · 148 bpm",
+                    detail: "Set 1 of \(sets) · 148 bpm",
                     spoken: "",
                     at: place,
                 )

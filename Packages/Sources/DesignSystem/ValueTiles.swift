@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// An exercise's `ValueRow`s as tiles side by side, each its label over its value, all one size.
+/// An exercise's `ValueRow`s as tiles side by side, each its label and its value on one line, all
+/// one size.
 /// The open one's stepper sits under them at the full width, on a fill of its own, the tile
-/// outlined to say whose it is. Where any tile's words don't fit its share of the width, each
-/// takes a line of its own, its stepper right under it. One alone, and any number of them at the
+/// outlined to say whose it is. Where any tile's words don't fit its share of the width, open or
+/// shut, each takes the whole width, its stepper right under it. One alone, and any number of them
+/// at the
 /// accessibility sizes, are plain rows.
 public struct ValueTiles<Rows: View>: View {
     private let count: Int
@@ -95,6 +97,21 @@ nonisolated struct TileLayout: Layout {
             y += height
         }
         return frames
+    }
+}
+
+/// Keeps a tile's value the room `text` takes, whatever it says now.
+struct RoomForValue: ViewModifier {
+    let text: String?
+
+    func body(content: Content) -> some View {
+        ZStack(alignment: .trailing) {
+            if let text {
+                ValueText(text: text, number: nil)
+                    .hidden()
+            }
+            content
+        }
     }
 }
 

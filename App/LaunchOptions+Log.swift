@@ -68,7 +68,7 @@ private enum LogSeed {
                 (bench, [reps(10, 25), reps(10, 25), reps(10, 25)]),
                 ("pull-up", [reps(6), reps(6), reps(6)]),
                 ("plank", [time(45), time(45), time(45)]),
-                ("barbell-bench-press", [reps(5, 135), reps(5, 135)]),
+                ("barbell-bench-press", [reps(5, 45), reps(5, 45)]),
                 (orphan, [reps(8, 40), reps(8, 40)]),
             ]),
             workoutSession("Legs and core", daysAgo: 7, minutes: 39, now: now, [
@@ -76,7 +76,7 @@ private enum LogSeed {
                 ("romanian-deadlift", [reps(8, 40), reps(8, 40)]),
             ]),
             workoutSession("", daysAgo: 9, minutes: 22, now: now, [
-                ("barbell-bench-press", [reps(5, 145), reps(5, 145)]),
+                ("barbell-bench-press", [reps(5, 50), reps(5, 50)]),
             ]),
             workoutSession("Leg day, before its rename", daysAgo: 11, minutes: 41, now: now, [
                 ("barbell-back-squat", [reps(5, 185), reps(5, 185), reps(5, 185)]),

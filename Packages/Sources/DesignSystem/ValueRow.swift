@@ -23,11 +23,13 @@ public enum StepKey: Sendable, Hashable {
 /// went (`.quickChange`), a time's units, handed over as `RowValue.time`, each kept in place as its
 /// shape changes (`TimePiece`), a weight's number apart from its unit. With Reduce Motion a new
 /// number crossfades, the old value and the new each at its own place, and nothing beside it
-/// moves. In `ValueTiles` it is a tile, its value under its label and its stepper apart from it.
+/// moves. In `ValueTiles` it is a tile, its stepper apart from it, with room kept for the value as
+/// it is while open, `openValue`, so a tile that fits its place shut fits it open.
 public struct ValueRow<Accessory: View, Footer: View>: View {
     private let label: String
     private let note: String?
     private let value: RowValue
+    private let openValue: RowValue?
     private let number: Double?
     private let tag: String?
     private let showsTag: Bool
@@ -67,6 +69,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         label: String,
         note: String? = nil,
         value: RowValue,
+        openValue: RowValue? = nil,
         number: Double? = nil,
         tag: String? = nil,
         showsTag: Bool = true,
@@ -84,6 +87,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         self.label = label
         self.note = note
         self.value = value
+        self.openValue = openValue
         self.number = number
         self.tag = tag
         self.showsTag = showsTag
@@ -103,7 +107,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         if isTile {
             // Two views, which `ValueTiles` lays out apart.
             header
-                .frame(maxHeight: .infinity, alignment: .top)
+                .frame(maxHeight: .infinity)
                 .valueRowFill()
                 .overlay { ValueTileOutline(isShown: isOpen) }
                 .shownInScroll(as: tileID, part: 0)
@@ -134,7 +138,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
     /// trailed its row's fill by a quarter second as rows above it opened or closed.
     /// At the accessibility sizes the value goes under its label, so neither breaks mid-word.
     private var header: some View {
-        let stacked = isTile || dynamicTypeSize.isAccessibilitySize
+        let stacked = dynamicTypeSize.isAccessibilitySize
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.sm))
             : AnyLayout(HStackLayout(spacing: Spacing.sm))
         return layout {
@@ -149,7 +153,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
                 }
             }
             if !stacked {
-                Spacer()
+                Spacer(minLength: isTile ? 0 : nil)
             }
             // The tag sits before the value in a row, on its far side from the label. Stacked, it
             // takes its own line under the value, so its reserved room never narrows the value
@@ -181,6 +185,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
                     tagView
                 }
             }
+            .modifier(RoomForValue(text: isTile ? openValue?.text : nil))
             // With Reduce Motion a new number takes its place, and the tag its place beside it, at
             // once. Animated, a time's "0m" slid 10 pt as its seconds went between one digit and
             // two, and the new "10" drew over its "m". Keyed on the number, not the text: as the
