@@ -3,17 +3,15 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-// Log's three tabs: History's count, calendar, and list; Diff's rows and rule; Balance's caption
-// and groups. The period they read over is named once, in the bar (`LogScreen.periodText`).
+// What Log shows under its bar: the count, the calendar, and the list. The period the first two
+// read over is named in the bar (`LogScreen.periodText`).
 
 extension LogScreen {
-    /// History with nothing logged, under the empty calendar.
+    /// With nothing logged, under the empty calendar.
     static let noWorkoutSessionsText = "Today is a good day to go from 0 to 1."
     static let goToWorkoutsLabel = "Go to Workouts"
-    /// Under Diff's rows, or in their place while it has none.
-    static let diffRuleText = "An exercise shows here once it has been done in two workouts."
 
-    func historyTab(_ log: WorkoutLog) -> some View {
+    func content(_ log: WorkoutLog) -> some View {
         let period = log.period(now: now, calendar: calendar)
         let healthPrompt = session.healthPrompt
         let showsHealthPrompt = healthPrompt != .nothing
@@ -48,7 +46,7 @@ extension LogScreen {
             // its own under the calendar.
             .padding(.bottom, Spacing.lg)
             // The rows are always there, the empty part under their place while they are none:
-            // the first workout ever comes in where History's first row goes, as any other
+            // the first workout ever comes in where the first row goes, as any other
             // does, and never rides up from where the empty part sat. Stacked, not laid over
             // the rows in a ZStack: there, at the largest text sizes, Go to Workouts' label
             // was cut short on one line rather than wrapping.
@@ -74,7 +72,7 @@ extension LogScreen {
         return showing ? nil : .afterCardCrossfade
     }
 
-    /// The ask to sync to Apple Health, first in History above the count, once a workout has
+    /// The ask to sync to Apple Health, first on Log above the count, once a workout has
     /// been finished, whenever Health reads as never asked and Log holds a finished workout,
     /// until its × dismisses it for good (`AppSession.healthPrompt`). "Sync to Apple Health" is
     /// the session's one ask (`AppSession.syncFromPrompt()`): Apple's sheet, then every workout
@@ -117,7 +115,7 @@ extension LogScreen {
         }
     }
 
-    /// "9 workouts", its number in purple, History's heading for VoiceOver's rotor.
+    /// "9 workouts", its number in purple, a heading for VoiceOver's rotor.
     private func workoutSessionCount(_ period: LogPeriod) -> some View {
         let text = period.workoutSessionCountText(locale: locale)
         let number = period.workoutSessionCount.localized(locale)
@@ -149,13 +147,13 @@ extension LogScreen {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// Lazy, since History lists every finished workout there is. A row swiped left shows the
+    /// Lazy, since Log lists every finished workout there is. A row swiped left shows the
     /// system's red Delete, which asks first in a centered alert, "Delete from Log?" over the
     /// name and day (`LogScreen.delete(_:)`).
     private func workoutSessionRows(_ log: WorkoutLog) -> some View {
         let shown = log.workoutSessions.filter { !leaving.contains($0.id) }
         // The system draws a swiped action inset from its row's end, so the row it swipes runs
-        // past History's margin to that inset short of the screen's edge, and Delete ends in
+        // past Log's margin to that inset short of the screen's edge, and Delete ends in
         // line with the line under the row, as on Workouts.
         let overhang = Spacing.md - WorkoutsScreen.swipeInset
         return LazyVStack(alignment: .leading, spacing: 0) { ForEach(shown) { workoutSession in
@@ -201,63 +199,6 @@ extension LogScreen {
     private func fadesIn(_ id: WorkoutSession.ID) {
         guard id == fadingIn else { return }
         withAnimation(.snappy) { fadingIn = nil }
-    }
-
-    func diffTab(_ log: WorkoutLog) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(log.diff(in: session.exercises, now: now, calendar: calendar)) { item in
-                diffRow(item)
-            }
-            Text(Self.diffRuleText)
-                .font(.ppRowDetail)
-                .foregroundStyle(.pp(.textSecondary))
-                .padding(.top, Spacing.md)
-        }
-    }
-
-    private func diffRow(_ item: DiffItem) -> some View {
-        let load = item.exercise?.load
-        let first = item.first.figure(load: load, locale: locale)
-        let latest = item.latest.figure(load: load, locale: locale)
-        return LogRow(
-            item.name,
-            tag: Self.tag(item.change, locale: locale),
-            figures: "\(first) → \(latest)",
-            detail: item.isPerSide ? "Per side." : nil,
-            spoken: [
-                item.name,
-                item.change.spokenText(locale: locale),
-                "from \(item.first.spokenFigure(load: load, locale: locale))"
-                    + " to \(item.latest.spokenFigure(load: load, locale: locale))",
-            ].compactMap(\.self).joined(separator: ", "),
-        )
-        .overlay(alignment: .bottom) { RowLine() }
-    }
-
-    /// Balance: its "Sets" caption, a heading for VoiceOver's rotor, over the muscle groups.
-    @ViewBuilder
-    func balanceTab(_ log: WorkoutLog) -> some View {
-        let balance = log.balance(in: session.exercises, now: now, calendar: calendar)
-        let most = balance.mostSets
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Sets")
-                .font(.ppRowDetail)
-                .foregroundStyle(.pp(.textSecondary))
-                .accessibilityAddTraits(.isHeader)
-                .padding(.bottom, Spacing.md)
-            // No line between the groups: their bars part them, a section's room apart.
-            VStack(alignment: .leading, spacing: Spacing.lg) {
-                ForEach(balance.groups) { group in
-                    CountRow(
-                        group.group.name,
-                        count: group.sets.localized(locale),
-                        fraction: most > 0 ? Double(group.sets) / Double(most) : 0,
-                        isStressed: group.isMissed,
-                        spoken: group.spokenText(locale: locale),
-                    )
-                }
-            }
-        }
     }
 
     /// A workout session's name as it was, New workout for an empty one.

@@ -21,8 +21,8 @@ extension AppSession {
         }
     }
 
-    /// Deletes a finished workout session and its sets, from Log's History, then reads the log
-    /// again, so its count, calendar, Diff, and Balance follow. Queued behind the workout
+    /// Deletes a finished workout session and its sets, from Log's list, then reads the log
+    /// again, so its count and calendar follow. Queued behind the workout
     /// session's writes, so an End still landing can't bring it back. Nothing for the one in
     /// progress. A delete the store refuses leaves Log all the same, and is made again
     /// (`StoreWrites`).
@@ -60,7 +60,7 @@ extension AppSession {
         catchUpHealth()
     }
 
-    /// Log has taken the workout just finished, to bring it into History itself.
+    /// Log has taken the workout just finished, to bring it into its list itself.
     public func takeJustFinished() {
         justFinished = nil
     }

@@ -26,8 +26,7 @@ struct WorkoutSessionScreen: View {
                 .font(.ppRowDetail)
                 .foregroundStyle(.pp(.textSecondary))
                 .accessibilityLabel(workoutSession.spokenLogLine(sets: sets, locale: locale))
-                // The first exercise's own room (`LogRow`) parts it from the line, as Diff's
-                // first row is parted from its line.
+                // The first exercise's own room (`LogRow`) parts it from the line.
                 ForEach(rows, id: \.exercise.id) { row in
                     LogRow(
                         row.exercise.name,

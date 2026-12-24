@@ -233,13 +233,6 @@ extension WorkoutSession {
     }
 }
 
-extension GroupRecency {
-    /// "Core, 0 sets", read after Balance's "Sets" caption.
-    public func spokenText(locale: Locale = .current) -> String {
-        "\(group.name), \(counted(sets, "set", "sets", locale: locale))"
-    }
-}
-
 extension LogPeriod {
     /// The period from its first day to today, as the system writes a range of days: "Oct 25 –
     /// Nov 21", "Nov 1 – 21" within one month, a year on each side across one.

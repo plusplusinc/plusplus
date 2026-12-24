@@ -6,7 +6,7 @@ import WorkoutStore
 extension AppSession {
     /// Finishes the workout session, keeping it with the name the workout shows now, and a timed
     /// set counting logged at the time done (`LiveWorkout.finishing(at:)`), and names it as the
-    /// one Log has yet to bring into History (`justFinished`), with its Apple Health type as
+    /// one Log has yet to bring into its list (`justFinished`), with its Apple Health type as
     /// what it logged makes it now. With Apple Health on, the catch-up after its write has
     /// landed saves it there from what the store keeps (`catchUpHealth()`); whether the system
     /// lets the app is read then, not in the Finish tap's turn.
@@ -25,7 +25,7 @@ extension AppSession {
         addExercise = nil
         // In the log from the finish, not from the read after its write lands, so Log's first
         // frame after it already holds it, and the Health prompt is there with it
-        // (`healthPrompt`); History leaves it out until it comes in (`justFinished`).
+        // (`healthPrompt`); its list leaves it out until it comes in (`justFinished`).
         log = log.map { WorkoutLog(workoutSessions: $0.workoutSessions + [finished]) }
         finishesBeforeLog?.append(contentsOf: WorkoutLog(workoutSessions: [finished]).finishes)
         finishes += 1

@@ -256,7 +256,7 @@ struct WorkoutsScreen: View {
         .padding(.bottom, Spacing.xs)
     }
 
-    /// How far inside its row's end the system draws a swiped action. Log's History rows take it
+    /// How far inside its row's end the system draws a swiped action. Log's rows take it
     /// too, so their Delete lines up as these do.
     static let swipeInset = Spacing.sm
 

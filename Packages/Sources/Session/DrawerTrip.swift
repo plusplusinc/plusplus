@@ -14,7 +14,7 @@
 ///   and the drawer, the trip lands on its place at once, closed (`AppSession.closeDrawer()`).
 /// - Workouts, or any other place shown: the trip ends there, and a finish's workout is left
 ///   for Log only where the app shows Log (`AppSession.endTrip(showing:)`): kept, a Log days
-///   later left it out of History, then brought it in.
+///   later left it out of its list, then brought it in.
 /// - Back off a pushed workout: the pop goes ahead, and the trip still lands on its place;
 ///   through the lead no touch reaches the app to ask.
 struct DrawerTrip {

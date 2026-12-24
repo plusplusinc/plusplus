@@ -13,9 +13,9 @@ extension AppSession {
         case week
         /// The open workout, pushed onto Week from its order, or made from its Add workout.
         case weekWorkout
-        /// Log, its tabs showing.
+        /// Log, its list showing.
         case log
-        /// A finished workout session, pushed onto Log from its History tab.
+        /// A finished workout session, pushed onto Log from its list.
         case workoutSession(WorkoutSession.ID)
         /// The workout just finished, until Done goes on to Log.
         case finished
@@ -173,7 +173,7 @@ extension AppSession {
     /// Stops the trip under way, leaving the drawer to the caller, and the mark where it got to
     /// until the drawer next starts to show, as the app goes to show `place`. A finish's workout
     /// waits for Log only where that is Log: left for a Log shown days later, it was left out of
-    /// History, then brought in.
+    /// the list, then brought in.
     func endTrip(showing place: Showing) {
         trip?.beats?.cancel()
         trip = nil
