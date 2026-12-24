@@ -3,14 +3,12 @@ import SwiftUI
 
 /// A setting with a few values, on a Settings card: its name at a row title's size and, trailing,
 /// the system's menu reading the value chosen, in secondary text as a form's menus are
-/// (Customize's Kind and Measure). At accessibility sizes, the menu under the name.
+/// (Customize's Kind and Measure). Where the two don't fit, the menu under the name.
 public struct ChoiceRow<Value: Hashable>: View {
     private let title: LocalizedStringKey
     @Binding private var value: Value
     private let values: [Value]
     private let name: (Value) -> String
-
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public init(
         _ title: LocalizedStringKey,
@@ -25,19 +23,13 @@ public struct ChoiceRow<Value: Hashable>: View {
     }
 
     public var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xs))
-            : AnyLayout(HStackLayout(spacing: Spacing.sm))
-        layout {
+        LineOrStack(spacing: Spacing.xs) {
             Text(title)
                 .font(.ppRowTitle)
                 .foregroundStyle(.pp(.textPrimary))
                 .fixedSize(horizontal: false, vertical: true)
                 // The menu says it.
                 .accessibilityHidden(true)
-            if !dynamicTypeSize.isAccessibilitySize {
-                Spacer(minLength: 0)
-            }
             Picker(title, selection: $value) {
                 ForEach(values, id: \.self) { value in
                     Text(name(value)).tag(value)

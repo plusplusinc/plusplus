@@ -67,8 +67,11 @@ public struct LoggedRow: Equatable, Sendable {
             plan.target = .time(seconds: constant)
         }
         if var weight = plan.weight {
-            // A Constant weight takes the unit it was logged in; weights by set share the plan's.
-            if !plan.weightBySet.isVariable, let logged = last.counted.numbers.weight {
+            // A Constant weight takes the unit it was logged in, unless its amount can't be
+            // planned; weights by set share the plan's.
+            if !plan.weightBySet.isVariable, let logged = last.counted.numbers.weight,
+               PlanLimits.weight.contains(logged.amount)
+            {
                 weight.unit = logged.unit
             }
             let unit = weight.unit

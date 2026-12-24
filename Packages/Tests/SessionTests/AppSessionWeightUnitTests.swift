@@ -77,6 +77,34 @@ struct AppSessionWeightUnitTests {
         #expect(shown(session.current) == ["135 lb", "45 lb"])
     }
 
+    @Test("A change of the app's unit is no edit: the workout keeps when it was last edited")
+    func noEdit() async throws {
+        let session = try await open()
+        let edited = {
+            try ModelContext(container).fetch(FetchDescriptor<StoredWorkout>())
+                .map(\.editedAt).sorted()
+        }
+        let before = try edited()
+        session.launchPick = (session.current.id, .now)
+        await session.useWeightUnit(.kilograms)
+        await session.writesLanded()
+        #expect(try edited() == before)
+        #expect(session.launchPick != nil)
+    }
+
+    @Test("With no store open, the workout still reads in the unit chosen")
+    func noStore() async throws {
+        let bench = try #require(Exercise.builtIn(id: "barbell-bench-press"))
+        let row = WorkoutExercise(exercise: bench, weightUnit: .pounds)
+        let session = AppSession(
+            workout: Workout(exercises: [row]),
+            store: nil,
+            namer: .muscleGroupsOnly,
+        )
+        await session.useWeightUnit(.kilograms)
+        #expect(shown(session.current) == ["20.4 kg"])
+    }
+
     @Test("Two choices one after the other end on the last")
     func inTurn() async throws {
         let session = try await open()

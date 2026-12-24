@@ -134,6 +134,13 @@ custom_rules:
     regex: '\.font\(\.system\(size:'
     message: "Use a Font.pp* token so Dynamic Type works"
     severity: error
+  region_weight_unit:
+    name: "Region's weight unit"
+    included: "App/.*"
+    excluded: "App/AppWeightUnit\\.swift"
+    regex: 'WeightUnit\(region:'
+    message: "Read @Environment(\\.weightUnit), which holds the unit chosen in Settings"
+    severity: error
   literal_color:
     name: "Literal color"
     included: "(App|PlusPlusWatch Watch App)/.*"

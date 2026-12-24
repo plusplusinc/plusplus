@@ -163,8 +163,17 @@ public struct EquipmentList: Equatable, Sendable {
         return with(createdByID: createdByID)
     }
 
-    private func with(createdByID: [Equipment: CreatedEquipment]) -> Self {
-        Self(createdByID: createdByID, builtInUnits: builtInUnits, appWeightUnit: appWeightUnit)
+    /// A copy with what is given, and its own for the rest.
+    private func with(
+        createdByID: [Equipment: CreatedEquipment]? = nil,
+        builtInUnits: [Equipment: WeightUnit]? = nil,
+        appWeightUnit: WeightUnit? = nil,
+    ) -> Self {
+        Self(
+            createdByID: createdByID ?? self.createdByID,
+            builtInUnits: builtInUnits ?? self.builtInUnits,
+            appWeightUnit: appWeightUnit ?? self.appWeightUnit,
+        )
     }
 
     /// The created piece `id` as stored, or nil for a built-in.
@@ -201,15 +210,11 @@ extension EquipmentList {
     func weighing(_ piece: Equipment, in unit: WeightUnit?) -> Self {
         var builtInUnits = builtInUnits
         builtInUnits[piece] = unit
-        return Self(
-            createdByID: createdByID,
-            builtInUnits: builtInUnits,
-            appWeightUnit: appWeightUnit,
-        )
+        return with(builtInUnits: builtInUnits)
     }
 
     /// The list with `unit` as the app's.
     func weighing(in unit: WeightUnit) -> Self {
-        Self(createdByID: createdByID, builtInUnits: builtInUnits, appWeightUnit: unit)
+        with(appWeightUnit: unit)
     }
 }

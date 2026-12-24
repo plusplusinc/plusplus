@@ -27,7 +27,7 @@ struct EquipmentEditor: View {
     let title: String
     /// The piece as stored, which ✓ waits for a change from; nil for a new one.
     let original: EquipmentSettings?
-    /// Whether it is a built-in, whose name and weight ship.
+    /// Whether it is a built-in, whose name and weight ship, so only its unit shows.
     let isBuiltIn: Bool
     /// Whether no other piece has the name.
     let canName: (String) -> Bool
@@ -64,10 +64,7 @@ struct EquipmentEditor: View {
 
     /// What ✓ saves.
     private var settings: EquipmentSettings {
-        guard !isBuiltIn else {
-            return EquipmentSettings(name: name, property: nil, weightUnit: weightUnit)
-        }
-        return EquipmentSettings(
+        EquipmentSettings(
             name: createdName,
             property: hasWeight ? .weight : nil,
             weightUnit: weightUnit,
@@ -79,7 +76,7 @@ struct EquipmentEditor: View {
     }
 
     private var canSave: Bool {
-        (isBuiltIn || canName(createdName)) && settings != original
+        canName(createdName) && settings != original
     }
 
     var body: some View {

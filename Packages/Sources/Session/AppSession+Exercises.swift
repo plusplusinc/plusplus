@@ -104,16 +104,24 @@ extension AppSession {
 
     /// Reads every weight in `unit`, the app's, but on equipment with a unit of its own: the open
     /// workout, a workout session in progress, the saved ones, and Log. The unit is the app's to
-    /// keep, and each weight stays as it was stored. Nothing when the list is in it already, as
-    /// at each return to the app.
+    /// keep, and each weight stays as it was stored, so it is no edit: nothing is saved, and the
+    /// workout launch picked is still untouched. Nothing when the list is in it already, as at
+    /// each return to the app.
     public func useWeightUnit(_ unit: WeightUnit) async {
         await afterSwitching()
         guard exercises.equipment.appWeightUnit != unit else { return }
-        await changeExercises(
-            weightUnit: unit,
-            storing: { _ in },
-            listing: { $0.weighing(in: unit) },
-        )
+        exercises = exercises.weighing(in: unit)
+        let shown = current.weighed(as: exercises)
+        let showing = {
+            self.current = shown
+            self.onWorkoutChange.forEach { $0(nil) }
+        }
+        if let shownScreen {
+            shownScreen.show(shown, showing)
+        } else {
+            showing()
+        }
+        await refreshRecent(weightUnit: unit)
     }
 
     /// Deletes the created piece `id`, taking it off every exercise that uses it, so every

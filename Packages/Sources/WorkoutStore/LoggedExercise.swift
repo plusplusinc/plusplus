@@ -65,16 +65,16 @@ extension WorkoutSession {
         var rounds: [String: [LoggedRound]] = [:]
         var roundIndex: [String: [PlannedSet: Int]] = [:]
         var names: [String: String] = [:]
+        var units: [String: WeightUnit] = [:]
         for logged in sets {
             let id = logged.exerciseID
-            var set = logged
-            set.numbers = logged.numbers.shown(
-                in: list.exercise(id: id).map(\.weightUnit) ?? list.equipment.appWeightUnit,
-            )
             if rounds[id] == nil {
                 order.append(id)
                 rounds[id] = []
+                units[id] = list.exercise(id: id)?.weightUnit ?? list.equipment.appWeightUnit
             }
+            var set = logged
+            set.numbers = logged.numbers.shown(in: units[id])
             if let name = set.exerciseName {
                 names[id] = name
             }

@@ -6,11 +6,7 @@ extension Store {
     public func save(_ equipment: CreatedEquipment) throws {
         let stored = try storedEquipment(equipment.id)
         try saveOrRollback {
-            let target = stored.first ?? {
-                let new = StoredEquipment(id: equipment.id.rawValue)
-                modelContext.insert(new)
-                return new
-            }()
+            let target = stored.first ?? inserted(equipment.id)
             for extra in stored.dropFirst() {
                 extra.update(\.name, to: equipment.name)
             }
@@ -27,13 +23,14 @@ extension Store {
                 modelContext.delete(extra)
             }
             guard let unit else { return }
-            let target = stored.first ?? {
-                let new = StoredEquipment(id: piece.rawValue)
-                modelContext.insert(new)
-                return new
-            }()
-            target.update(\.weightUnit, to: unit.rawValue)
+            (stored.first ?? inserted(piece)).update(\.weightUnit, to: unit.rawValue)
         }
+    }
+
+    private func inserted(_ piece: Equipment) -> StoredEquipment {
+        let new = StoredEquipment(id: piece.rawValue)
+        modelContext.insert(new)
+        return new
     }
 
     /// Every piece's name and unit, with `appWeightUnit` as the app's.

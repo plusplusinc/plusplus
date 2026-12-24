@@ -157,6 +157,35 @@ struct WeightShownTests {
         #expect(top(Weight(135, .pounds)).change(from: top(Weight(135, .pounds))) == .same)
     }
 
+    @Test("Two weights that read alike are no gain, so the reps decide")
+    func readsAlike() {
+        let kilograms = Weight(10, .kilograms).shown(in: .pounds)
+        let earlier = TopSet(SetNumbers(target: .reps(8), weight: kilograms))
+        let later = TopSet(SetNumbers(target: .reps(12), weight: Weight(22, .pounds)))
+        #expect(later.change(from: earlier) == .up(.reps(4, withWeight: true)))
+    }
+
+    @Test("A weight past the most pounds a plan holds is edited from that most, never lost")
+    func pastTheLimit() throws {
+        let row = try Self.row("Barbell bench press", at: Weight(500, .kilograms), in: .pounds)
+        var edited = row
+        edited.setVariable(true, .weight)
+        #expect(edited.plan.weight == Weight(1000, .pounds))
+        let session = LogFixture.workoutSession(daysAgo: 0, [LogFixture.set(
+            row.exercise.id,
+            .reps(8),
+            Weight(500, .kilograms).shown(in: .pounds),
+            row: row.id,
+        )])
+        let start = row.exercise.startingPlan(
+            in: .pounds,
+            lastSet: nil,
+            lastLogged: session.lastLogged(row.exercise.id),
+            on: row,
+        )
+        #expect(start.weight == Weight(500, .kilograms))
+    }
+
     @Test("Weights by set last logged in the other unit are taken at the same mass")
     func lastLogged() throws {
         let squat = try Exercise.builtIn(named: "Goblet squat")

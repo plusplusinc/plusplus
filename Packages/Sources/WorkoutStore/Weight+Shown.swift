@@ -50,14 +50,35 @@ extension SetNumbers {
 
 extension ExercisePlan {
     /// The plan with its weight, and each set's own, in `unit`: what an edit of the weight
-    /// starts from. A set's own stays within what a plan can hold.
+    /// starts from. Each stays within what a plan can hold, which is less in pounds.
     func weighed(in unit: WeightUnit?) -> Self {
         guard let weight, let unit, unit != weight.unit else { return self }
         var plan = self
-        plan.weight = weight.shown(in: unit)
-        plan.weightBySet.values = weightBySet.values.map {
-            Weight($0, weight.unit).shown(in: unit).amount.clamped(to: PlanLimits.weight)
+        let amount = { (stored: Double) in
+            Weight(stored, weight.unit).shown(in: unit).amount.clamped(to: PlanLimits.weight)
         }
+        plan.weight = Weight(amount(weight.amount), unit)
+        plan.weightBySet.values = weightBySet.values.map(amount)
         return plan
+    }
+}
+
+extension Workout {
+    /// The workout with each row read in the unit `list` has for its exercise now; every weight
+    /// as it was stored.
+    public func weighed(as list: ExerciseList) -> Self {
+        var workout = self
+        workout.exercises = exercises.map { row in
+            let unit = list.exercise(id: row.exercise.id)?.weightUnit
+                ?? list.equipment.appWeightUnit
+            return WorkoutExercise(
+                id: row.id,
+                exercise: row.exercise.weighed(in: unit),
+                plan: row.plan,
+                supersetID: row.supersetID,
+                roundRest: row.roundRest,
+            )
+        }
+        return workout
     }
 }

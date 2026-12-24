@@ -201,12 +201,12 @@ struct WorkoutLauncher: View {
 
     /// Read after `launch()`, which may reset the store first.
     private func exercises() async -> ExerciseList {
-        guard let store else { return .builtIn }
+        guard let store else { return .builtIn.weighing(in: weightUnit) }
         do {
             return try await store.exercises(weightUnit: weightUnit)
         } catch {
             Logger.app.error("Only the built-in exercises: the created ones didn't load: \(error)")
-            return .builtIn
+            return .builtIn.weighing(in: weightUnit)
         }
     }
 
