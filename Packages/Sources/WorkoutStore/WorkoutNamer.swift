@@ -47,6 +47,12 @@ public struct WorkoutNamer: Sendable {
         shownName(of: workout) ?? Self.unnamed
     }
 
+    /// The workouts whose listed names, chosen or made, contain the query, in order, by the
+    /// exercise search's folding (`matching(_:name:)`); the exercises in them are not searched.
+    public func workouts(_ workouts: [Workout], matching query: String) -> [Workout] {
+        workouts.matching(query, name: listedName(of:))
+    }
+
     private static func unique(_ exercises: [Exercise]) -> [Exercise] {
         var seen = Set<Exercise.ID>()
         return exercises.filter { seen.insert($0.id).inserted }

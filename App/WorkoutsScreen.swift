@@ -9,7 +9,8 @@ import WorkoutStore
 /// The app launches here when a finish was the last thing done (`Store.Launch.workouts`).
 /// Tapping one pushes it on the workout screen; the round green + at the bottom right, where an
 /// empty workout's + sits, pushes a new one. A line runs under each row, the last included, as
-/// under each row in Add exercise.
+/// under each row in Add exercise. With none saved, it says "No workouts" as an empty workout says
+/// "No exercises" (`EmptyNote`), its bars and + where they always are.
 ///
 /// Under the title, pinned once it scrolls away, the filters' bar (`WorkoutsFilterBar`): Muscle
 /// and Equipment open sheets of chips, Length a sheet of presets and two wheels (`LengthSheet`),
@@ -19,6 +20,13 @@ import WorkoutStore
 /// matches, a workout one piece of equipment short is listed under "Also needs" and a button
 /// that adds the piece (`NeedsHeader`). The filters hold through opening a workout and coming
 /// back, and clear as the screen leaves for another place.
+///
+/// Search is Add exercise's (`BarSearch`): a round button at the bar's trailing edge, always
+/// there, whose field ++ turns into and which covers the title's small copy. Typed words narrow
+/// the list, within the filters, to the workouts whose names hold them
+/// (`WorkoutNamer.workouts(_:matching:)`), and end the matches in Create workout, the only row
+/// when nothing matches, so there is no no-results view. A tap that leaves the list drops the
+/// keyboard; the words hold and clear as the filters do.
 ///
 /// A row swiped left shows the system's red Delete, and a row held opens the system's context
 /// menu with Delete, red with a trash, the held row lifted on a rounded platter in the screen's
@@ -59,6 +67,9 @@ struct WorkoutsScreen: View {
         session.exercises.equipment
     }
 
+    /// The words typed in search, as typed.
+    @State private var query = ""
+
     /// The filter's sheet showing, if any.
     @State private var choosing: WorkoutsSheet?
     /// End asked on the pushed workout in progress: its dialog shows from here, outside the
@@ -74,7 +85,7 @@ struct WorkoutsScreen: View {
             uniquingKeysWith: { first, _ in first },
         )
         let filtered = filter.filtered(shown, equipment: equipment) { summaries[$0.id] }
-        let items = WorkoutsItem.items(filtered, filter: filter)
+        let items = WorkoutsItem.items(filtered, filter: filter, query: query)
         // Every row shown sets the scale, a section's included.
         let fullBar = WorkoutSummary.fullBarMinutes(among: items.compactMap {
             $0.workout.flatMap { summaries[$0.id] }
@@ -98,6 +109,7 @@ struct WorkoutsScreen: View {
                     // down by what has scrolled past, over the rows. "Also needs" headings are rows
                     // that scroll under it.
                     WorkoutsFilterBar(filter: announcedFilter, equipment: equipment) {
+                        UIApplication.shared.dropKeyboard()
                         choosing = $0
                     }
                     .background(Color.pp(.background))
@@ -136,6 +148,8 @@ struct WorkoutsScreen: View {
                 .padding(.bottom, Spacing.md)
             }
             .scrollPosition($scrollPosition)
+            // With a filter on or a search typed, Create workout is there in its place.
+            .emptyNote("No workouts", isEmpty: items.isEmpty && session.hasReadSaved)
             // One row open at a time, closed by a scroll or a tap anywhere else.
             .swipeActionsContainer()
             .background { Color.pp(.background).ignoresSafeArea() }
@@ -158,36 +172,27 @@ struct WorkoutsScreen: View {
                     pushedEnd: $pushedEnd,
                 )
             }
+            // The screen's name for the system; the search draws it in the bar.
+            .navigationTitle("Workouts")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                // As the workout screen's: always there, faded, and a tap scrolls to the top.
-                ToolbarItem(placement: .title) {
-                    Button {
-                        withAnimation(.snappy) { scrollPosition.scrollTo(edge: .top) }
-                    } label: {
-                        Text("Workouts")
-                            .font(.ppBarTitle)
-                            .foregroundStyle(.pp(.textPrimary))
-                            .lineLimit(1)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityHint("Scrolls to the top.")
-                    .hiddenBehindDrawer()
-                    .opacity(isTitleUnderBar ? 1 : 0)
-                    .allowsHitTesting(isTitleUnderBar)
-                    .accessibilityShown(isTitleUnderBar)
-                }
-                ToolbarItem(placement: .topBarLeading) {
-                    MenuButton(session: session)
-                }
-            }
             // Where the workout screen's + sits on an empty workout.
             .floatingButton(
                 Button("New workout", systemImage: "plus") {
+                    UIApplication.shared.dropKeyboard()
                     Task { await session.startNew() }
                 },
             )
+            // The small title as the workout screen's: faded until the large one is under the
+            // bar, and a tap on it scrolls to the top.
+            .modifier(BarSearch(
+                text: $query,
+                title: "Workouts",
+                isTitleShown: isTitleUnderBar,
+                onScrollToTop: {
+                    withAnimation(.snappy) { scrollPosition.scrollTo(edge: .top) }
+                },
+                leading: MenuButton(session: session, drawsGlass: true),
+            ))
             .sheet(item: $choosing) { sheet in
                 WorkoutsFilterSheet(
                     sheet: sheet,
@@ -280,8 +285,10 @@ struct WorkoutsScreen: View {
         session.listed(heldWhilePushed: held)
     }
 
+    /// The workouts the typed words leave, before the filters.
     private var shown: [Workout] {
-        listed.held(in: order).filter { !leaving.contains($0.id) }
+        let kept = listed.held(in: order).filter { !leaving.contains($0.id) }
+        return namer.workouts(kept, matching: query)
     }
 
     private func takeOrder() {
@@ -302,12 +309,14 @@ struct WorkoutsScreen: View {
 }
 
 extension WorkoutsScreen {
-    /// "Create workout", while any filter is on, after the matches and before "Also needs", as
-    /// Add exercise places its Create row: a new blank workout, whose Add exercise rises by
-    /// itself on the list's Muscle and Equipment filters, which the gray line names as Add
-    /// exercise's Create row names its own. Length carries nothing, so alone it gives no line.
+    /// "Create workout", while any filter is on or a search is typed, after the matches and before
+    /// "Also needs", as Add exercise places its Create row: a new blank workout, whose Add exercise
+    /// rises by itself on the list's Muscle and Equipment filters, which the gray line names as Add
+    /// exercise's Create row names its own. Length and the typed words carry nothing, so alone
+    /// they give no line.
     private var createRow: some View {
         Button {
+            UIApplication.shared.dropKeyboard()
             Task { await session.startNew(from: filter) }
         } label: {
             CreateLabel(title: "Create workout", detail: filter.carried.carriedLine(equipment))
@@ -328,6 +337,7 @@ extension WorkoutsScreen {
     ) -> some View {
         let line = next.line(of: workout.id)
         return Button {
+            UIApplication.shared.dropKeyboard()
             Task { await session.open(workout.id, weightUnit: weightUnit) }
         } label: {
             WorkoutRow(
