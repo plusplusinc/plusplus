@@ -9,8 +9,9 @@ import SwiftUI
 public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// Green: what's active, and a value that went up; also the ++ mark, and the controls that
     /// make something: the fill of the + that adds an exercise (`FloatingButtonStyle`), the one
-    /// control filled green, and those drawn in it (`makesSomething()`). At least 4.5:1 on
-    /// `background` in every look.
+    /// control filled green, and those drawn in it (`makesSomething()`). One brand green in every
+    /// look, the maintainer's choice: about 2:1 on Light's white, so Light takes a darker one,
+    /// 4.5:1 or more, only while Increase Contrast is on. At least 4.5:1 on `background` in dark.
     case accent = "ppAccent"
     case background = "ppBackground"
     /// The navigation bar's own inline title, the system's label: black in light, white in
@@ -23,7 +24,10 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     case done = "ppDone"
     /// The outline of a key-shaped button, and the title's resting cursor.
     case borderStrong = "ppBorderStrong"
-    /// The label on a primary key, and the + on its green circle.
+    /// The + on its green circle: dark on the one green, in light too, and white on Increase
+    /// Contrast's darker green.
+    case onAccent = "ppOnAccent"
+    /// The label on a primary key.
     case onPrimaryKey = "ppOnPrimaryKey"
     /// The fill of the one primary key on a screen, such as Start.
     case primaryKey = "ppPrimaryKey"
