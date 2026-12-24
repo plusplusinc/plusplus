@@ -92,6 +92,7 @@ public final class PhoneLink {
             queue.open()
         }
         askQueued(about: running?.id)
+        tellHealth(session.health)
     }
 
     /// The app came back from the background: asks the Watch for what it holds, as what it

@@ -1,25 +1,70 @@
 import DesignSystem
+import Health
 import SwiftUI
 
 /// The Watch app with no workout running: the "++", "No workout running", and where to start
 /// one. Start on the phone brings the app up by itself on the workout's set page.
+///
+/// With Apple Health off on the phone (`HealthAccess.refusesWorkouts`) no workout can come, so it
+/// says that instead, and how to turn it on: in the Health app, in the words of the phone's
+/// Settings (`HealthChoice`), or, never asked, where Health doesn't list the app yet, from
+/// Settings itself. It goes back as the phone says workouts are allowed. Longer than a small
+/// Watch at large text, it scrolls with the crown.
 struct IdlePage: View {
+    /// The phone's Health access, once told.
+    var phoneHealth: HealthAccess?
+
     var body: some View {
+        if let turnOn {
+            ScrollView {
+                words(title: "Apple Health is off", detail: turnOn)
+            }
+            .defaultScrollAnchor(.center, for: .alignment)
+            .scrollBounceBehavior(.basedOnSize)
+        } else {
+            words(
+                title: "No workout running",
+                detail: "Start one on your iPhone and it opens here.",
+            )
+        }
+    }
+
+    private func words(
+        title: LocalizedStringKey,
+        detail: LocalizedStringKey,
+    ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: "++")
                 .ppWatchFont(.mark)
                 .foregroundStyle(Color.pp(.accent))
                 .accessibilityHidden(true)
-            Text("No workout running")
+            Text(title)
                 .ppWatchFont(.title)
                 .foregroundStyle(Color.pp(.textPrimary))
-            Text("Start one on your iPhone and it opens here.")
+            Text(detail)
                 .ppWatchFont(.body)
                 .foregroundStyle(Color.pp(.textSecondary))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, WatchPage.sideInset)
+    }
+
+    private var turnOn: LocalizedStringKey? {
+        switch phoneHealth {
+        case .off:
+            """
+            To follow workouts here, open Apple Health on your iPhone, tap your picture, then \
+            Privacy › Apps › PlusPlus.
+            """
+        case .notAsked:
+            """
+            To follow workouts here, open Settings in PlusPlus on your iPhone and tap \
+            Sync to Apple Health.
+            """
+        case .on, .unavailable, nil:
+            nil
+        }
     }
 }
 
@@ -33,6 +78,7 @@ struct OpeningPage: View {
     let isStarting: Bool
     /// Whether the app has been up for `wait` since it launched or came back.
     let hasSettled: Bool
+    var phoneHealth: HealthAccess?
 
     static let wait = Duration.seconds(1.5)
     /// The mark's size, in the idle page's "++"s.
@@ -45,7 +91,7 @@ struct OpeningPage: View {
     var body: some View {
         ZStack {
             if isIdle {
-                IdlePage()
+                IdlePage(phoneHealth: phoneHealth)
                     // Once the large "++" has gone, so its own "++" never shows beside it.
                     .transition(.opacity.animation(WatchMotion.dimFade.delay(0.25)))
             } else {

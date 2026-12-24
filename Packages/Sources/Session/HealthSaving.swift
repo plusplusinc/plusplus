@@ -12,6 +12,8 @@ import WorkoutStore
 public final class HealthSaving {
     /// As of the last read; nil until the first.
     public private(set) var access: HealthAccess?
+    /// Told each change to `access`, for the Watch (`PhoneLink.tellHealth(_:)`).
+    @ObservationIgnored var onAccess: ((HealthAccess) -> Void)?
     @ObservationIgnored private let client: HealthClient
     /// Counts the reads begun, so a read that comes back after a later one began is dropped.
     @ObservationIgnored private var readsBegun = 0
@@ -114,6 +116,7 @@ public final class HealthSaving {
     private func keepAccess(_ answer: HealthAccess) {
         guard answer != access else { return }
         access = answer
+        onAccess?(answer)
     }
 
     @concurrent
