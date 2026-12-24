@@ -52,6 +52,6 @@ struct GroupDetailTests {
             locale: Fixture.locale,
             calendar: Fixture.calendar,
         )
-        #expect(spoken == "Upper, Sunday, October 25. Plank, 1 set")
+        #expect(spoken == "Upper, Sunday, October 25. Name, 1 set")
     }
 }

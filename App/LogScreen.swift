@@ -106,15 +106,7 @@ struct LogScreen: View {
             // One History row open at a time, closed by a scroll or a tap anywhere else.
             .swipeActionsContainer()
             .background { Color.pp(.background).ignoresSafeArea() }
-            .navigationDestination(item: pushedWorkoutSession) { id in
-                if let log = session.log, let workoutSession = log.workoutSession(id: id) {
-                    WorkoutSessionScreen(
-                        workoutSession: workoutSession,
-                        log: log,
-                        exercises: session.exercises,
-                    )
-                }
-            }
+            .workoutSessionDestination(item: pushedWorkoutSession, in: session)
             .navigationDestination(item: pushedGroup) { group in
                 MuscleGroupScreen(group: group, session: session) {
                     goToWorkouts(narrowedBy: WorkoutFilter(muscleGroups: [group]))

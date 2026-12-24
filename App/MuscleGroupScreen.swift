@@ -51,15 +51,7 @@ struct MuscleGroupScreen: View {
             .padding(.bottom, Spacing.xl)
         }
         .background { Color.pp(.background).ignoresSafeArea() }
-        .navigationDestination(item: pushedWorkoutSession) { id in
-            if let log = session.log, let workoutSession = log.workoutSession(id: id) {
-                WorkoutSessionScreen(
-                    workoutSession: workoutSession,
-                    log: log,
-                    exercises: session.exercises,
-                )
-            }
-        }
+        .workoutSessionDestination(item: pushedWorkoutSession, in: session)
         .navigationTitle(group.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

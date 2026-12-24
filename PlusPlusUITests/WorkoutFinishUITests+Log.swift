@@ -121,7 +121,9 @@ extension WorkoutFinishUITests {
     /// and drawer.
     private func balanceGoesToWorkouts(named name: String, in app: XCUIApplication) {
         XCTContext
-            .runActivity(named: "A Balance row opens its group, whose row goes to Workouts") { _ in
+            .runActivity(
+                named: "A Balance row opens its group, which opens what was done and Workouts",
+            ) { _ in
                 let core = app.buttons["Core, 1 set"]
                 core.tap()
                 let see = app.buttons["group.workouts"]

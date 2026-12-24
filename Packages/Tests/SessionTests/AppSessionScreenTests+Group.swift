@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import WorkoutStore
 @testable import Session
