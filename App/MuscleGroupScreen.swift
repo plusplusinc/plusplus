@@ -112,20 +112,16 @@ struct MuscleGroupScreen: View {
         return text
     }
 
-    /// A card's title, over it. Only seen: the card says its own name to VoiceOver.
-    private func title(_ text: String) -> some View {
-        Text(text)
+    @ViewBuilder
+    private func workoutsPart(_ workouts: [GroupWorkout]) -> some View {
+        let next = WorkoutNext(session, calendar: calendar)
+        // Only seen: the card says its own name to VoiceOver.
+        Text(group.workoutsTitle)
             .font(.ppRowTitle)
             .foregroundStyle(.pp(.textPrimary))
             .accessibilityHidden(true)
             .padding(.top, Spacing.xl)
             .padding(.bottom, Spacing.sm)
-    }
-
-    @ViewBuilder
-    private func workoutsPart(_ workouts: [GroupWorkout]) -> some View {
-        let next = WorkoutNext(session, calendar: calendar)
-        title(group.workoutsTitle)
         Card(group.workoutsTitle) {
             if workouts.isEmpty {
                 Text(group.noWorkoutsText)

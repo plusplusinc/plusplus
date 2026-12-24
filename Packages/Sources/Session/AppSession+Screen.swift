@@ -27,15 +27,23 @@ extension AppSession {
         public var isPushed: Bool {
             switch self {
             case .muscleGroup, .workoutSession: true
-            default: isWorkoutPushed
+            case .pushedWorkout, .weekWorkout, .groupWorkout: true
+            case .workout, .workouts, .week, .log: false
             }
         }
 
         /// Whether the open workout is pushed over a screen that lists it.
-        var isWorkoutPushed: Bool {
+        public var isWorkoutPushed: Bool {
+            underWorkout != nil
+        }
+
+        /// The screen the open workout is pushed over, where back goes; nil when it isn't pushed.
+        var underWorkout: Screen? {
             switch self {
-            case .pushedWorkout, .weekWorkout, .groupWorkout: true
-            case .workout, .workouts, .week, .log, .muscleGroup, .workoutSession: false
+            case .pushedWorkout: .workouts
+            case .weekWorkout: .week
+            case let .groupWorkout(group): .muscleGroup(group)
+            case .workout, .workouts, .week, .log, .muscleGroup, .workoutSession: nil
             }
         }
     }
@@ -204,20 +212,17 @@ extension AppSession {
 
     /// Pops the workout pushed onto the Workouts screen, Week, or a muscle group's screen, showing
     /// that screen again, as its back button and back swipe do. A push goes through `open`,
-    /// `startNew`, or `startNewInWeek`. Add exercise goes with the workout, and so does New's ask to
-    /// open it: a sheet set as a back swipe ends, with nothing left to show it, would otherwise come up over the next workout shown. Refused while a workout is in
-    /// progress, which nothing leaves until it ends. Through a trip, the pop goes ahead, and the
-    /// trip still lands on its place; through its lead no touch reaches the app to ask
-    /// (`isHeldStill`). A workout left empty on Week leaves its order (`leaveWeekIfEmpty()`).
+    /// `startNew`, or `startNewInWeek`. Add exercise goes with the workout, and so does New's ask
+    /// to open it: a sheet set as a back swipe ends, with nothing left to show it, would otherwise
+    /// come up over the next workout shown. Refused while a workout is in progress, which nothing
+    /// leaves until it ends. Through a trip, the pop goes ahead, and the trip still lands on its
+    /// place; through its lead no touch reaches the app to ask (`isHeldStill`). A workout left
+    /// empty on Week leaves its order (`leaveWeekIfEmpty()`).
     public func popWorkout() {
-        guard workoutSession == nil else { return }
-        switch screen {
-        case .pushedWorkout: screen = .workouts
-        case .weekWorkout:
-            screen = .week
+        guard workoutSession == nil, let under = screen.underWorkout else { return }
+        screen = under
+        if under == .week {
             leaveWeekIfEmpty()
-        case let .groupWorkout(group): screen = .muscleGroup(group)
-        default: return
         }
         opensAddExerciseOnShow = false
         addExercise = nil

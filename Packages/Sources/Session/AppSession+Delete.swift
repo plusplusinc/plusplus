@@ -14,12 +14,7 @@ extension AppSession {
         defer { isSwitching = false }
         if id == current.id {
             await finishSaving()
-            let place: Screen = switch screen {
-            case .week, .weekWorkout: .week
-            case let .groupWorkout(group): .muscleGroup(group)
-            default: .workouts
-            }
-            show(Workout(), on: place)
+            show(Workout(), on: screen.underWorkout ?? (screen == .week ? .week : .workouts))
         }
         do {
             try await store?.deleteWorkout(id)

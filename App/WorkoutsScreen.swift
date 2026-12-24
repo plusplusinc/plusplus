@@ -146,7 +146,7 @@ struct WorkoutsScreen: View {
             .onDisappear {
                 let listed = session.listed
                 order = listed.map(\.id)
-                if session.screen.isPushed {
+                if session.screen.isWorkoutPushed {
                     held = listed
                 }
             }

@@ -242,7 +242,7 @@ struct WeekScreen: View {
             }
             .onAppear { held = nil }
             .onDisappear {
-                if session.screen.isPushed {
+                if session.screen.isWorkoutPushed {
                     held = session.listed
                 }
             }

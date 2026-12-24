@@ -29,6 +29,14 @@ public struct Balance: Equatable, Sendable {
     }
 }
 
+extension [LoggedExercise] {
+    /// The sets that count toward `group`: those of the exercises that work it.
+    func sets(for group: MuscleGroup) -> Int {
+        filter { $0.exercise?.muscleGroups.contains(group) ?? false }
+            .reduce(0) { $0 + $1.rounds.count }
+    }
+}
+
 extension WorkoutLog {
     /// A group unworked for this many days is missed, drawn stressed.
     public static let missedDays = 14
@@ -40,9 +48,7 @@ extension WorkoutLog {
         let recent = inPeriod(now: now, calendar: calendar)
         let recentExercises = recent.flatMap { $0.loggedExercises(in: list) }
         let groups = MuscleGroup.allCases.enumerated().map { index, group in
-            let sets = recentExercises
-                .filter { $0.exercise?.muscleGroups.contains(group) ?? false }
-                .reduce(0) { $0 + $1.rounds.count }
+            let sets = recentExercises.sets(for: group)
             return (index, recency(of: group, sets: sets, in: list, now: now, calendar: calendar))
         }
         .sorted { ($0.1.sets, $0.0) < ($1.1.sets, $1.0) }

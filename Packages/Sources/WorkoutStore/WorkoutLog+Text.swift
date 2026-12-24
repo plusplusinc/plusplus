@@ -221,7 +221,7 @@ extension GroupRecency {
 
     /// "Last trained 16 days ago", "Last trained yesterday", or "Not trained yet": any finished
     /// workout counts, one before the period too.
-    public func lastTrainedText(locale: Locale = .current) -> String {
+    func lastTrainedText(locale: Locale = .current) -> String {
         guard let daysAgo else { return "Not trained yet" }
         return switch daysAgo {
         case ...0: "Last trained today"

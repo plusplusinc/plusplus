@@ -160,7 +160,8 @@ struct LogScreen: View {
         }
         .endWorkoutDialog(choosing: $pushedEnd, session: session)
         .task { await bringIn() }
-        .task { await session.refreshRecent(weightUnit: weightUnit) }
+        // A muscle group's screen lists the saved workouts, so they are read before one is pushed.
+        .task { await session.refreshRecent(weightUnit: WeightUnit(region: locale)) }
     }
 
     /// Reads the log, and brings a workout just finished into History once the drawer has
@@ -277,10 +278,6 @@ struct LogScreen: View {
                 session.popMuscleGroup()
             }
         }
-    }
-
-    var weightUnit: WeightUnit {
-        WeightUnit(region: locale)
     }
 
     func openWorkoutSession(_ id: WorkoutSession.ID) {

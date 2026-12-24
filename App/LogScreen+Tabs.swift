@@ -5,7 +5,7 @@ import WorkoutStore
 
 // Two of Log's three tabs: History's count, calendar, and list, and Diff's rows and rule
 // (Balance is `LogScreen+Balance.swift`'s). The period they read over is named once, in the bar
-// (`LogScreen.periodText`).
+// (`LogPeriodText`).
 
 extension LogScreen {
     /// History with nothing logged, under the empty calendar.

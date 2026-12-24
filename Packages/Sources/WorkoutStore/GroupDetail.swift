@@ -31,7 +31,7 @@ public struct GroupWorkout: Identifiable, Equatable, Sendable {
 extension [Workout] {
     /// The workouts with an exercise Balance counts toward `group` (`Exercise.muscleGroups`), in
     /// this list's order.
-    public func training(_ group: MuscleGroup) -> [GroupWorkout] {
+    fileprivate func training(_ group: MuscleGroup) -> [GroupWorkout] {
         compactMap { workout in
             var seen: Set<String> = []
             let exercises = workout.exercises.map(\.exercise).filter {
@@ -62,9 +62,7 @@ extension WorkoutLog {
             guard let week = weeks.lastIndex(where: {
                 $0.firstDay <= workoutSession.startedAt
             }) else { continue }
-            weeks[week].sets += workoutSession.loggedExercises(in: list)
-                .filter { $0.exercise?.muscleGroups.contains(group) ?? false }
-                .reduce(0) { $0 + $1.rounds.count }
+            weeks[week].sets += workoutSession.loggedExercises(in: list).sets(for: group)
         }
         return GroupDetail(
             recency: recency(
