@@ -11,10 +11,10 @@
 #
 # It borrows a shared simulator, waiting while all are in use, and holds it until
 # `scripts/sim.sh shutdown` (see scripts/shared-simulators.py).
-# The screenshot path is printed last so an agent can Read it. It exits 1 saying why, with no path
-# last, when the app isn't running with the arguments it was launched with or the screenshot shows
-# no app, as can happen just after a boot: the picture isn't of what was asked for. Once the app is up,
-# scripts/sim.sh drives it (appearance, Dynamic Type, more screenshots, log) without rebuilding.
+# The screenshot path is printed last so an agent can Read it. When the app isn't running with the
+# arguments it was launched with, or the screenshot shows no app, it exits 1 saying why instead.
+# Once the app is up, scripts/sim.sh drives it (appearance, Dynamic Type, more screenshots, log)
+# without rebuilding.
 # The stress workout leaves the simulator's text size at XXL; `scripts/sim.sh reset` puts it back.
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
@@ -141,9 +141,11 @@ PID=${LAUNCHED##* }
 # Give the first frame a moment to settle before capturing.
 sleep 2
 SHOT=$("$ROOT/scripts/sim.sh" screenshot "$NAME")
-# After the capture, so an app that quit or was relaunched before it is caught too.
+# After the capture, so an app that quit before it is caught too: when SpringBoard crashes, the app
+# goes with it a second or two later, and the home screen comes back.
 if ! runs_as_launched "$PID"; then
-    echo "the app isn't running with the arguments it was launched with, so $SHOT isn't what was asked for; process $PID is: $(ps -ww -o args= -p "$PID" || echo gone)" >&2
+    echo "the app isn't running with the arguments it was launched with, so $SHOT isn't what was" \
+        "asked for; process $PID is: $(ps -ww -o args= -p "$PID" || echo gone)" >&2
     exit 1
 fi
 if shows_no_app "$SHOT"; then
