@@ -38,12 +38,30 @@ extension WorkoutScreen {
                 .animation(.fade, value: barIsLive)
             }
         }
+        let timed = session.workoutSession ?? endingTime
+        // Its own item, left of the time's and off the glass: it is no button. There all along,
+        // as the title is, its room coming and going with the time's.
+        ToolbarItem(placement: .topBarTrailing) {
+            ZStack {
+                if let timed {
+                    WorkoutHeartRate(
+                        session: session,
+                        start: LiveWorkout(workout: workout, workoutSession: timed)
+                            .heartRateStart,
+                    )
+                    .opacity(barIsLive ? 1 : 0)
+                    .transition(.opacity)
+                }
+            }
+            .animation(.fade, value: barIsLive)
+            .animation(.fade, value: timed == nil)
+        }
+        .sharedBackgroundVisibility(.hidden)
         // One item, as leading's: ••• outside a workout and its time during one, crossfading
         // inside the time's glass. Taken out, the bar took the item's content out on the frame
         // and only faded its glass. The glass changes size on the frame: it grows at Start
         // before the crossfade, and shrinks at End once the time has faded out.
         ToolbarItem(placement: .topBarTrailing) {
-            let timed = session.workoutSession ?? endingTime
             // Trailing, where ••• sits in its own glass, so it holds still as the glass changes.
             ZStack(alignment: .trailing) {
                 // Always there, faded rather than put in or taken out. While the item holds only
@@ -60,6 +78,8 @@ extension WorkoutScreen {
                 if let timed {
                     WorkoutTimeKey(workoutSession: timed, togglePause: togglePause)
                         .opacity(barIsLive ? 1 : 0)
+                        // Under a finish's "++" there is nothing to pause, nor to flash.
+                        .allowsHitTesting(session.workoutSession != nil)
                         .transition(.opacity)
                 }
             }

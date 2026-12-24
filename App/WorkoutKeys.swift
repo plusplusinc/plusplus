@@ -100,8 +100,54 @@ private struct EndWorkoutDialog: ViewModifier {
     }
 }
 
-/// The workout's time, in the bar, which a tap pauses or resumes. It ticks on the elapsed
-/// time's whole seconds while running, and draws once while paused.
+/// The heart rate from the Watch, left of the workout's time in the bar, not a button: the
+/// newest reading of this workout's, by the rule the Watch's pages follow
+/// (`HeartRate.shown(_:startedAt:at:)`), so it goes once one is too old. With none, nothing
+/// shows, in the same room.
+struct WorkoutHeartRate: View {
+    let session: AppSession
+    /// From when a reading is this workout's (`LiveWorkout.heartRateStart`).
+    let start: Date
+
+    @Environment(\.locale) private var locale
+    /// The moment the reading is judged at: as it came, and once it goes stale.
+    @State private var shownAt = Date.distantPast
+
+    var body: some View {
+        HeartRateLabel(beats)
+            .hiddenBehindDrawer()
+            .task(id: reading) {
+                shownAt = .now
+                guard let reading, reading.stale > shownAt else { return }
+                let wait = reading.stale.timeIntervalSinceNow
+                guard await (try? Task.sleep(for: .seconds(wait), tolerance: .zero)) != nil
+                else { return }
+                shownAt = max(.now, reading.stale)
+            }
+    }
+
+    private var beats: String? {
+        guard case let .reading(beats) = HeartRate.shown(
+            reading,
+            startedAt: start,
+            at: shownAt,
+            locale: locale,
+        ) else { return nil }
+        return beats
+    }
+
+    private var reading: HeartRate? {
+        #if DEBUG
+        LaunchOptions.heartRate ?? session.heartRate
+        #else
+        session.heartRate
+        #endif
+    }
+}
+
+/// The workout's time, in the bar, which a tap pauses or resumes, flashing the icon of what it
+/// did (`WorkoutTimeLabel.Flash`). It ticks on the elapsed time's whole seconds while running,
+/// and draws once while paused.
 struct WorkoutTimeKey: View {
     let workoutSession: WorkoutSession
     /// The screen's pause or resume (`WorkoutScreen.togglePause()`), which animates the key.
@@ -110,10 +156,24 @@ struct WorkoutTimeKey: View {
     @Environment(\.locale) private var locale
     /// The moment the time is drawn for: now, as each whole second of it comes (`tick()`).
     @State private var shownAt = Date.now
+    /// The icon the last tap is flashing, and how many taps there have been, each starting its
+    /// flash's time again.
+    @State private var flash: WorkoutTimeLabel.Flash?
+    @State private var taps = 0
 
     var body: some View {
-        Button(action: togglePause) {
+        Button {
+            flash = workoutSession.isPaused ? .resumed : .paused
+            taps += 1
+            togglePause()
+        } label: {
             label(at: workoutSession.pausedAt ?? shownAt)
+        }
+        .task(id: taps) {
+            guard flash != nil,
+                  await (try? Task.sleep(for: .seconds(WorkoutTimeLabel.Flash.length))) != nil
+            else { return }
+            flash = nil
         }
         .hiddenBehindDrawer()
         .accessibilityIdentifier("workout.time")
@@ -146,6 +206,7 @@ struct WorkoutTimeKey: View {
         return WorkoutTimeLabel(
             WorkoutSession.elapsedText(elapsed, locale: locale),
             isPaused: workoutSession.isPaused,
+            flash: flash,
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(workoutSession.isPaused ? "Resume" : "Pause")

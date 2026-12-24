@@ -1,54 +1,110 @@
 import SwiftUI
 
-/// The label of a workout's time key: pause and the time in white while it runs; while paused,
-/// play and the stopped time, still white (decided 2026-11-24). The key's button says what a
-/// tap does, Pause or Resume, and the time in words.
+/// The label of a workout's time key: the time alone, white, running and paused (decided
+/// 2026-11-24). Paused, "Paused" is under it, so it reads as stopped without its color or a
+/// tick saying so. The key's button says what a tap does, Pause or Resume, and the time in
+/// words.
 ///
-/// The icon is drawn in the time's font, on its baseline, so it scales and sits with the
-/// digits, and it keeps the width of the wider of its two symbols, so the key holds its width
-/// as it swaps. The time is SF Mono, so its digits hold still as they tick.
+/// `flash` puts a tap's icon in the time's place for a moment, pause as it pauses and play as it
+/// runs on: the icon grows in as the time fades, and the time comes back as it now stands. With
+/// Reduce Motion the two only fade.
+///
+/// The label is as wide as the time, whatever else shows: the icon and the word take no room,
+/// and the time is SF Mono, so its digits hold still as they tick.
 public struct WorkoutTimeLabel: View {
     private let text: String
     private let isPaused: Bool
+    private let flash: Flash?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(_ text: String, isPaused: Bool) {
+    /// What a tap did, shown for a moment by its icon.
+    public enum Flash: Sendable {
+        case paused
+        case resumed
+
+        /// How long the icon stays before it fades: long enough to read, and the time is back
+        /// within a second of the tap.
+        public static let length: TimeInterval = 0.6
+
+        fileprivate var symbol: String {
+            switch self {
+            case .paused: "pause.fill"
+            case .resumed: "play.fill"
+            }
+        }
+    }
+
+    public init(_ text: String, isPaused: Bool, flash: Flash? = nil) {
         self.text = text
         self.isPaused = isPaused
+        self.flash = flash
     }
 
     public var body: some View {
-        // Not a `Label`: in a bar, a label shows its icon alone.
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
-            ZStack {
-                ForEach(Self.symbols, id: \.self) { symbol in
-                    Image(systemName: symbol).hidden()
-                }
-                Image(systemName: isPaused ? Self.play : Self.pause)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .foregroundStyle(.pp(.textPrimary))
-            .imageScale(.small)
-            .accessibilityHidden(true)
-            Text(text)
-                .foregroundStyle(.pp(.textPrimary))
+        // A copy running and a copy paused, crossfading: the time sits a little higher with
+        // the word under it, and one time moving there would slide on every pause.
+        ZStack {
+            time
+                .id(isPaused)
+                .transition(.opacity)
         }
-        .font(.ppWorkoutTime)
+        .animation(.fade, value: isPaused)
+        .opacity(flash == nil ? 1 : 0)
+        .overlay {
+            // Not a `Label`: in a bar, a label shows its icon alone.
+            if let flash {
+                Image(systemName: flash.symbol)
+                    .font(.ppWorkoutTime)
+                    .imageScale(.large)
+                    .foregroundStyle(.pp(.textPrimary))
+                    .id(flash)
+                    .transition(
+                        reduceMotion ? .opacity : .scale(scale: 0.5).combined(with: .opacity),
+                    )
+                    .accessibilityHidden(true)
+            }
+        }
+        .animation(flash == nil ? .fade : .quickChange, value: flash)
         .padding(.horizontal, Spacing.xs)
         .fixedSize()
-        // The icon's replace plays on a pause or a resume.
-        .animation(.quickChange, value: isPaused)
     }
 
-    private static let pause = "pause.fill"
-    private static let play = "play.fill"
-    private static let symbols = [pause, play]
+    /// The time, and while paused the word under it, the two centered where the time alone was.
+    private var time: some View {
+        VStack(spacing: 0) {
+            Text(text)
+                .font(.ppWorkoutTime)
+                .foregroundStyle(.pp(.textPrimary))
+            if isPaused {
+                Text("Paused")
+                    .font(.ppCaption)
+                    .foregroundStyle(.pp(.textSecondary))
+                    // No wider than the time: the key holds its width through a pause.
+                    .fixedSize()
+                    .frame(width: 0)
+            }
+        }
+    }
 }
 
 #Preview {
+    @Previewable @State var isPaused = false
+    @Previewable @State var flash: WorkoutTimeLabel.Flash?
     VStack(spacing: Spacing.md) {
         WorkoutTimeLabel("04:12", isPaused: false)
         WorkoutTimeLabel("04:12", isPaused: true)
         WorkoutTimeLabel("1:04:12", isPaused: false)
+        WorkoutTimeLabel("04:12", isPaused: false, flash: .paused)
+        Button {
+            isPaused.toggle()
+            flash = isPaused ? .paused : .resumed
+        } label: {
+            WorkoutTimeLabel("04:12", isPaused: isPaused, flash: flash)
+        }
+        .task(id: isPaused) {
+            try? await Task.sleep(for: .seconds(WorkoutTimeLabel.Flash.length))
+            flash = nil
+        }
     }
     .padding()
     .background(Color.pp(.background))
