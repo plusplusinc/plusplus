@@ -73,10 +73,12 @@ private struct EndWorkoutDialog: ViewModifier {
             // a button's action has run (Apple's documentation), so a Finish has already ended
             // the workout. Taken back by the screen, `choices` is nil by then: nothing answered.
             isPresented: Binding { choices != nil } set: { isPresented in
+                // Kept going with before the question goes: the screen can draw between the two,
+                // and with the question gone first, a workout still left open was asked about
+                // again at once.
                 if !isPresented {
-                    let asked = choices
+                    choices?.keepGoing()
                     choices = nil
-                    asked?.keepGoing()
                 }
             },
             titleVisibility: .visible,
