@@ -8,7 +8,8 @@ import WorkoutStore
 // sets first, each with the sets it gives the group and when it is next in the routine. A workout
 // opens just that one, pushed onto Log, and back returns to Balance as it was. With two or more
 // past `workoutsShown`, "See all" lists the rest there too; one more is listed at once, as its row
-// takes no more room than See all's. A group no workout trains says so over Create workout, a new one whose Add exercise comes up on that group.
+// takes little more room than See all's. A group no workout trains says so over Create workout, a
+// new one whose Add exercise comes up on that group.
 
 extension LogScreen {
     /// How many workouts an open group lists before See all.
