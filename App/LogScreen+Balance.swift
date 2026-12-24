@@ -94,12 +94,17 @@ extension LogScreen {
             }
             if shown.count < workouts.count {
                 RowLine()
+                // Gone at once: fading, its words showed through the workout coming in its place.
                 seeAll(workouts.count, of: group.group)
+                    .transition(.identity)
             }
             if workouts.isEmpty {
                 noWorkouts(for: group.group)
             }
         }
+        // See all's rows are laid out in full at once: unclipped, they showed over the group
+        // below until the card had grown past them.
+        .clipShape(.rect(cornerRadius: Radius.card, style: .continuous))
     }
 
     private func workoutRow(_ item: GroupWorkout, next: WorkoutNext) -> some View {

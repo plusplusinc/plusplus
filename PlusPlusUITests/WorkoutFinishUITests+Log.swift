@@ -112,8 +112,18 @@ extension WorkoutFinishUITests {
                 XCTAssertEqual(groups.count, 6, "Balance shows \(groups.count) muscle groups")
                 XCTAssertFalse(line.exists, "Balance still shows Diff's line")
             }
-        // Which workouts a group lists is `WorkoutBalanceTests`', and the pushes
-        // `AppSessionScreenTests`'; this is the wire through the running app's stack and back.
+        balanceOpensItsWorkout(named: name, title: title, in: app)
+        deleteFromHistory(named: name, in: app)
+        dialogFinishGoesToLog(named: name, in: app)
+    }
+
+    /// Which workouts a group lists is `WorkoutBalanceTests`', and the pushes
+    /// `AppSessionScreenTests`'; this is the wire through the running app's stack and back.
+    private func balanceOpensItsWorkout(
+        named name: String,
+        title: XCUIElement,
+        in app: XCUIApplication,
+    ) {
         XCTContext
             .runActivity(named: "A Balance row opens in place; its workout opens, and back") { _ in
                 app.buttons["Core, 1 set"].tap()
@@ -125,8 +135,6 @@ extension WorkoutFinishUITests {
                 app.tapBack()
                 XCTAssertTrue(trainedBy.appears(), "Back did not return to Core, still open")
             }
-        deleteFromHistory(named: name, in: app)
-        dialogFinishGoesToLog(named: name, in: app)
     }
 
     /// The system's swipe actions and alert, composed on History's scroll view, show only in the

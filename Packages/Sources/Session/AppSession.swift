@@ -308,8 +308,9 @@ public final class AppSession {
     }
 
     /// Pushes a saved workout onto the Workouts screen, onto Week from its order, or onto Log from
-    /// a Balance row, where back returns, marked opened, so a relaunch opens it. The open one shows as it is now, edits
-    /// included, and is marked opened too: after a finish it is still the one held.
+    /// a Balance row, where back returns, marked opened, so a relaunch opens it. The open one shows
+    /// as it is now, edits included, and is marked opened too: after a finish it is still the one
+    /// held.
     public func open(
         _ id: Workout.ID,
         weightUnit: WeightUnit,
@@ -335,37 +336,6 @@ public final class AppSession {
                 return nil
             }
         }
-    }
-
-    /// Pushes a new, empty workout onto `place`, the Workouts screen or Log; an empty one open already is shown
-    /// as it is. Nothing is saved for the new workout until it changes. Either way Add exercise
-    /// starts with no filter: to the person, New is a different workout.
-    public func startNew(on place: Showing = .workouts) async {
-        guard !isSwitching else { return }
-        addExerciseFilter = ExerciseFilter()
-        guard !current.isEmpty else {
-            return show(current, on: pushedScreen(on: place))
-        }
-        await switchTo(pushing: pushedScreen(on: place)) { Workout() }
-    }
-
-    /// New from the Workouts list's Create workout row, shown while any of its filters is on, or
-    /// from Balance's, on Log, for a muscle group no workout trains:
-    /// `startNew()`, then Add exercise starts on the list's Muscle and Equipment filters, its
-    /// Length carrying nothing, and comes up by itself once the workout screen has arrived and
-    /// the new workout has rested (`takeAddExerciseOnShow(after:isTouched:)`), with no filter if
-    /// none
-    /// carried.
-    public func startNew(
-        from listFilter: WorkoutFilter,
-        on place: Showing = .workouts,
-    ) async {
-        guard !isSwitching else { return }
-        await startNew(on: place)
-        guard current.isEmpty else { return }
-        // After the show, whose reset on a new workout's id would wipe it.
-        addExerciseFilter = listFilter.carried
-        opensAddExerciseOnShow = true
     }
 
     /// Lets the last edit land, then pushes the workout `next` gives, if any. An edit made while

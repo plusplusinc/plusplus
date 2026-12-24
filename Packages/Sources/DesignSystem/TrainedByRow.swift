@@ -11,6 +11,8 @@ public struct TrainedByRow: View {
     private let next: WorkoutRow.Next?
     private let spoken: String
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     public init(_ name: String, sets: String, next: WorkoutRow.Next? = nil, spoken: String) {
         self.name = name
         self.sets = sets
@@ -42,14 +44,15 @@ public struct TrainedByRow: View {
         .accessibilityLabel(spoken)
     }
 
-    /// "9 sets · Thursday", the day in its own color.
+    /// "9 sets · Thursday", the day in its own color, and on a line of its own at the accessibility
+    /// sizes, where the dot would wrap to the start or end of a line.
     private var detail: AttributedString {
         var text = AttributedString.monoNumbers(sets, font: .ppRowDetailNumber)
         if let next {
             var day = AttributedString(next.words)
             day.foregroundColor = .pp(next.color)
             day.font = .ppRowDetail.weight(next.weight)
-            text += AttributedString(" · ") + day
+            text += AttributedString(dynamicTypeSize.isAccessibilitySize ? "\n" : " · ") + day
         }
         return text
     }
