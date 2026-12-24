@@ -102,8 +102,11 @@ for path in "$@"; do
     case "$path" in */CLAUDE.md | CLAUDE.md | *.claude/agents/* | *.claude/skills/* | *.claude/rules/* | *docs/agent-tooling.md) budget=true ;; esac
 done
 if $budget; then
-    claude_md=$(wc -w < CLAUDE.md)
-    agent_docs=$(cat CLAUDE.md .claude/agents/*.md .claude/skills/*/SKILL.md .claude/rules/*.md docs/agent-tooling.md | wc -w)
+    # Counted with awk, not `wc -w`: on Linux in the C locale `wc` leaves out a word made only of
+    # non-ASCII characters (an arrow, a dash), so a count that passed there failed on the Mac.
+    count_words() { awk '{ n += NF } END { print n + 0 }'; }
+    claude_md=$(count_words < CLAUDE.md)
+    agent_docs=$(cat CLAUDE.md .claude/agents/*.md .claude/skills/*/SKILL.md .claude/rules/*.md docs/agent-tooling.md | count_words)
     if [ "$claude_md" -gt "$CLAUDE_MD_WORDS" ]; then
         echo "CLAUDE.md: $((claude_md)) words, over its budget of $CLAUDE_MD_WORDS. Cut as many as were added, or move them to the rules file or skill that needs them." >&2
         status=1
