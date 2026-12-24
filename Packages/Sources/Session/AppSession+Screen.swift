@@ -15,10 +15,11 @@ extension AppSession {
         case weekWorkout
         /// Log, its tabs showing.
         case log
-        /// A muscle group's own screen, pushed onto Log from its Balance row.
-        case muscleGroup(MuscleGroup)
-        /// The open workout, pushed onto a muscle group's screen, on Log, or made from it.
-        case groupWorkout(MuscleGroup)
+        /// A muscle group's own screen, pushed onto Log from its Balance row, or an exercise's
+        /// pushed onto that.
+        case group(GroupPage)
+        /// The open workout, pushed onto one of those, on Log, or made from it.
+        case groupWorkout(GroupPage)
         /// A finished workout session, pushed onto Log from its History tab.
         case workoutSession(WorkoutSession.ID)
 
@@ -26,7 +27,7 @@ extension AppSession {
         /// drawer.
         public var isPushed: Bool {
             switch self {
-            case .muscleGroup, .workoutSession: true
+            case .group, .workoutSession: true
             default: isWorkoutPushed
             }
         }
@@ -35,8 +36,20 @@ extension AppSession {
         var isWorkoutPushed: Bool {
             switch self {
             case .pushedWorkout, .weekWorkout, .groupWorkout: true
-            case .workout, .workouts, .week, .log, .muscleGroup, .workoutSession: false
+            case .workout, .workouts, .week, .log, .group, .workoutSession: false
             }
+        }
+    }
+
+    /// What is pushed onto Log from Balance: a muscle group's screen, and with an `exercise`, that
+    /// exercise's screen over it.
+    public struct GroupPage: Hashable, Sendable {
+        public let group: MuscleGroup
+        public let exercise: Exercise.ID?
+
+        public init(_ group: MuscleGroup, exercise: Exercise.ID? = nil) {
+            self.group = group
+            self.exercise = exercise
         }
     }
 
@@ -217,10 +230,10 @@ extension AppSession {
         case .weekWorkout:
             screen = .week
             leaveWeekIfEmpty()
-        case let .groupWorkout(group): screen = .muscleGroup(group)
+        case let .groupWorkout(page): screen = under(page)
         default: return
         }
-        addExerciseOnShow = nil
+        leaveBeforeAddExercise()
         addExercise = nil
     }
 
@@ -248,7 +261,7 @@ extension AppSession {
         guard !isSwitching else { return }
         await startNew(pushing: pushed)
         guard current.holdsNothing else { return }
-        askToAdd(from: listFilter.carried)
+        askToAdd(.from(listFilter.carried), weightUnit: nil)
     }
 
     /// The list a screen a workout is pushed onto draws, Workouts, Routine, or a muscle group's:
@@ -264,7 +277,7 @@ extension AppSession {
         switch screen {
         case .workouts: .workouts
         case .week: .week
-        case .log, .muscleGroup, .workoutSession: .log
+        case .log, .group, .workoutSession: .log
         case .workout, .pushedWorkout, .weekWorkout, .groupWorkout: .workout
         }
     }

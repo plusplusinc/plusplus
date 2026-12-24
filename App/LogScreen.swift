@@ -267,14 +267,14 @@ struct LogScreen: View {
     private var pushedGroup: Binding<MuscleGroup?> {
         Binding {
             switch session.screen {
-            case let .muscleGroup(group), let .groupWorkout(group): group
+            case let .group(page), let .groupWorkout(page): page.group
             default: nil
             }
         } set: { group in
             if let group {
-                session.openMuscleGroup(group)
+                session.openGroup(AppSession.GroupPage(group))
             } else {
-                session.popMuscleGroup()
+                session.popGroup()
             }
         }
     }

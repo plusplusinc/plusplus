@@ -66,7 +66,7 @@ struct WorkoutLauncher: View {
                     WorkoutsScreen(session: session, namer: namer, finishBeats: $finishBeats)
                 case .week, .weekWorkout:
                     WeekScreen(session: session, namer: namer, finishBeats: $finishBeats)
-                case .log, .muscleGroup, .groupWorkout, .workoutSession:
+                case .log, .group, .groupWorkout, .workoutSession:
                     LogScreen(session: session, namer: namer, finishBeats: $finishBeats)
                         .id(session.logArrivals)
                 }

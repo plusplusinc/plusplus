@@ -2,7 +2,8 @@ import SwiftUI
 
 /// An exercise on a muscle group's screen: its name, and at the trailing edge its count of sets,
 /// purple, or gray at 0; under the name, how it went last time, the figure purple and the rest
-/// gray, "0:45 · Tue, Dec 8", or the gray words alone. Not a control. VoiceOver reads it as one
+/// gray, "0:45 · Tue, Dec 8", or the gray words alone. A forward chevron after them says a tap
+/// goes to it, as `TrainedByRow`'s does; the caller makes it a button. VoiceOver reads it as one
 /// element, `spoken`. At the accessibility sizes the count moves under the name.
 public struct SetsRow: View {
     private let name: String
@@ -31,14 +32,22 @@ public struct SetsRow: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xxs) {
-            nameAndCount
-            Text(line)
-                .font(.ppRowDetail)
+        HStack(spacing: Spacing.sm) {
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                nameAndCount
+                Text(line)
+                    .font(.ppRowDetail)
+                    .foregroundStyle(.pp(.textSecondary))
+                    .multilineTextAlignment(.leading)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.forward")
+                .font(.ppCaption.weight(.semibold))
                 .foregroundStyle(.pp(.textSecondary))
+                .accessibilityHidden(true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, Spacing.sm + Spacing.xs)
+        .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
     }

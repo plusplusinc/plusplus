@@ -28,7 +28,7 @@ extension LogScreen {
 
     private func groupRow(_ group: GroupRecency, most: Int) -> some View {
         Button {
-            session.openMuscleGroup(group.group)
+            session.openGroup(AppSession.GroupPage(group.group))
         } label: {
             CountRow(
                 group.group.name,
