@@ -1,5 +1,6 @@
 import DesignSystem
 import SwiftUI
+import WorkoutStore
 
 extension WorkoutScreen {
     /// Under the workout's name, one line: when it is next, at the leading edge (`nextLine`),
@@ -45,7 +46,8 @@ extension WorkoutScreen {
     /// the routine's order (`goToRoutine()`), "Add to routine" for one not in it
     /// (`addToRoutine()`). It stays through Start's beats, and once the workout runs, with the
     /// list scrolled past it, the sets done take its place (`setsDone(_:)`) until End's beats
-    /// bring it back, a fade if either is in sight. While it is away it isn't worked out: its
+    /// bring it back, a fade if either is in sight; a finish keeps them until the next screen
+    /// shows. While it is away it isn't worked out: its
     /// room holds with the words it last had (`keptNextLine`).
     @ViewBuilder var nextLine: some View {
         if !workout.exercises.isEmpty {
@@ -71,7 +73,7 @@ extension WorkoutScreen {
                 .allowsHitTesting(isShown)
                 .accessibilityShown(isShown)
                 .accessibilityIdentifier("workout.next")
-                (isNextLineAway ? live?.setsText(locale: locale) : nil).map(setsDone)
+                (isNextLineAway ? setsText : nil).map(setsDone)
             }
             .animation(.fade, value: isDrawn)
             .transition(.opacity)
@@ -89,13 +91,17 @@ extension WorkoutScreen {
             .accessibilityIdentifier("workout.setsDone")
     }
 
-    /// Whether a workout runs, past Start's beats and short of End's: the line faded out as Start
-    /// began and fades in only once End's have played, so in between nothing draws it.
+    /// Whether the sets done are in the day's place (`WorkoutPhase.showsSetsDone`), so nothing
+    /// draws the day.
     private var isNextLineAway: Bool {
-        switch phase {
-        case .idle, .starting, .ending: false
-        case .running, .loggingEarly, .countingIn, .held, .marking, .movingOn, .closing,
-             .fadingOn, .resting: true
+        phase.showsSetsDone
+    }
+
+    /// The sets done: the running workout's, or, once a finish has ended it in the store, as it
+    /// was when Finish came.
+    private var setsText: String? {
+        (session.workoutSession ?? phase.drawnWorkoutSession).map {
+            LiveWorkout(workout: workout, workoutSession: $0).setsText(locale: locale)
         }
     }
 
