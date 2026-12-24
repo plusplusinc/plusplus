@@ -31,9 +31,8 @@ extension WorkoutPhase {
     /// and settled, the screen up on `set` before it, with `count`: where the store now puts a
     /// screen opening on it (`init(resuming:at:)`), so an edit (a row added, deleted, moved, its
     /// sets, rest, reps or time changed) never leaves the screen in a rest the store has none
-    /// of, nor up on a set the store rests before. Four beats the store can't say stay as the
+    /// of, nor up on a set the store rests before. Three beats the store can't say stay as the
     /// screen plays them:
-    /// - "Log early"'s, while the edit leaves the screen up on a set; else the tap goes with it.
     /// - At rest on the same set, any rest before it is past, as the screen has landed on it
     ///   (`LiveWorkout.landing(at:)`): a rest made longer never comes back.
     /// - At rest, a "Start in" just run out ends with its light tap, so a name typed then leaves
@@ -52,15 +51,11 @@ extension WorkoutPhase {
     ) -> Bool {
         let settled: Self
         switch self {
-        case .running, .loggingEarly, .countingIn:
+        case .running, .countingIn:
             if let live, live.currentSet == set {
                 settled = .atRest(in: live.landing(at: now))
             } else {
                 settled = Self(resuming: live, at: now)
-            }
-            // Still up on a set: the key fills on, and its log is stored.
-            if earlyLog != nil, settled == .running {
-                return false
             }
             if self == .countingIn, settled == .running, live?.setCount != nil,
                live?.setCount == count
@@ -80,15 +75,14 @@ extension WorkoutPhase {
 
     /// Whether the workout is at rest on a set, timed or not: the key's tap is the set's.
     public var isAtRest: Bool {
-        self == .running || self == .countingIn || earlyLog != nil
+        self == .running || self == .countingIn
     }
 
     /// Whether the key takes a log: only at rest, never during "Start in", on a reps set or a
-    /// timed one, since the set hasn't begun (decided 2026-11-23), nor once "Log early" has
-    /// stopped the set. While a set is held, a second
-    /// tap in its beat, as a double tap would be, is dropped; while the workout moves on, the
-    /// stored workout is already past the set drawn as current, and a log taken then would land
-    /// on a set, or an exercise, not yet shown.
+    /// timed one, since the set hasn't begun (decided 2026-11-23). While "Log early" fills its
+    /// key or a set is held, a second tap in its beat, as a double tap would be, is dropped; while
+    /// the workout moves on, the stored workout is already past the set drawn as current, and a
+    /// log taken then would land on a set, or an exercise, not yet shown.
     public var takesLog: Bool {
         self == .running
     }
@@ -109,11 +103,13 @@ extension WorkoutPhase {
         return resting?.beat == .returning || move?.isFromRest == true
     }
 
-    /// The set just logged, still drawn: held, moving on until the rows shift, closing, fading
-    /// on, or before its rest shows. A timed one keeps its count where the log stopped it.
+    /// The set just logged, still drawn: its "Log early" key filling, held, moving on until the
+    /// rows shift, closing, fading on, or before its rest shows. A timed one keeps its count
+    /// where the log stopped it.
     public var loggedAndDrawn: PlannedSet? {
         switch self {
-        case let .held(set), let .closing(set, _), let .fadingOn(set, _, false): set
+        case let .loggingEarly(set), let .held(set): set
+        case let .closing(set, _), let .fadingOn(set, _, false): set
         case let .marking(marking): marking.set
         case let .movingOn(move) where move.beat < .shifting && !move.isFromRest: move.set
         case let .resting(rest) where rest.beat == .logged: rest.set

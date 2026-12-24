@@ -34,7 +34,7 @@ extension WorkoutPhase {
         switch self {
         case .countingIn:
             return shown.setCount.map(StatusOfSet.countingIn) ?? .comingUp
-        case .running, .loggingEarly:
+        case .running:
             if let count = shown.setCount,
                atRestStatus(on: shown.workoutSession, at: moment) == .countingIn
             {
@@ -46,6 +46,12 @@ extension WorkoutPhase {
             return shown.setCount.map(StatusOfSet.countingIn) ?? .comingUp
         case let .ending(ending) where ending.tookOver == .up:
             return Self.up(on: shown)
+        case let .ending(ending) where ending.tookOver == .loggedEarly:
+            let ended = LiveWorkout(
+                workout: shown.workout,
+                workoutSession: ending.workoutSession,
+            )
+            return .logged(ending.hidden.flatMap(ended.loggedCount(of:)))
         default:
             return onTheWay(to: shown, stored: stored)
         }
@@ -53,11 +59,13 @@ extension WorkoutPhase {
 
     /// At rest on a set, as it is drawn at `moment` and as End then finds it: in its "Start in"
     /// where the phase says so or `workoutSession`'s count has its start still ahead, else up.
-    /// Nil off rest. The count may be another set's: the status reads only the current set's.
+    /// "Log early"'s beat is one too, so End keeps its key. Nil off rest. The count may be another
+    /// set's: the status reads only the current set's.
     func atRestStatus(on workoutSession: WorkoutSession, at moment: Date) -> Ending.AtRest? {
         switch self {
         case .countingIn: return .countingIn
-        case .running, .loggingEarly:
+        case .loggingEarly: return .loggedEarly
+        case .running:
             guard let count = workoutSession.count else { return .up }
             return count.startClock > workoutSession.clock(at: moment) ? .countingIn : .up
         case .idle, .starting, .held, .marking, .movingOn, .closing, .fadingOn, .resting, .ending:

@@ -1,9 +1,8 @@
 import SwiftUI
 
 /// The timed beats of Start, "Log early", a logged set, and End run on the screen's one `sequence`
-/// (`SequenceTask`). Nothing stored waits on it but "Log early"'s log, which waits for its key to
-/// fill (`logEarly(_:impact:leadingTo:)`): End's change to the store is made before its motion
-/// plays.
+/// (`SequenceTask`). Nothing stored waits on it: a log, "Log early"'s included, is stored at its
+/// tap, and End's change to the store is made before its motion plays.
 extension WorkoutScreen {
     /// The screen going away: the sequence playing stops, and the phase settles at once to what
     /// the store holds, so the key never waits on a workout that is gone, or ignores one there,
@@ -17,11 +16,6 @@ extension WorkoutScreen {
     /// Stops any motion and draws what the store holds, as a relaunch opens: a sheet up stays.
     func settleAtOnce() {
         sequence.cancel()
-        // "Log early"'s beat goes with the sequence, and its tap was already felt: its log is
-        // stored here, with no motion.
-        if let early = phase.earlyLogToStore(on: live, at: .now), editing == nil {
-            storeEarlyLog(of: early.set, at: early.tapped)
-        }
         // A timed set the stopped sequence was landing on counts from now; stopped within
         // Start, the first set's "Start in" begins here, as at Start's landing.
         session.landOnFirstSet()

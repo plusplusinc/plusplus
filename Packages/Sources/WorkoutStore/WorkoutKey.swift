@@ -153,11 +153,9 @@ public struct WorkoutKey: Sendable {
         }
     }
 
-    /// Whether the set counts at rest: what +15 s, the count's end, and "Log early" act on. Not
-    /// once "Log early" has stopped it: that log stands.
+    /// Whether the set counts at rest: what +15 s, the count's end, and "Log early" act on.
     public var countsAtRest: Bool {
-        guard phase.isAtRest, phase.earlyLog == nil,
-              case .doing(.some) = statusOfSet else { return false }
+        guard phase.isAtRest, case .doing(.some) = statusOfSet else { return false }
         return true
     }
 
@@ -215,7 +213,7 @@ public struct WorkoutKey: Sendable {
     /// second tap would land.
     public var tap: Tap {
         guard let stored, !phase.isStarting else { return .start }
-        guard phase.earlyLog == nil else { return .nothing }
+        guard phase.loggedEarly == nil else { return .nothing }
         if continues {
             return .continueWorkout
         }
