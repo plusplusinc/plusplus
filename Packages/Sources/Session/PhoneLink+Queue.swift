@@ -50,7 +50,7 @@ extension PhoneLink {
     /// Asks the Watch about the running workout as `askQueued(about:)` does, unless it connected
     /// for it, was asked already, or was opened within `openWait`: as Start fails to open the
     /// Watch app, and as the app comes to the front. The question waits with the system until
-    /// the Watch is in reach, and its answer wakes the phone's app, so it is asked once.
+    /// the Watch is in reach, and its answer waits for the phone's app, so it is asked once.
     func askAgain() {
         guard !isConnected, let id = running?.id, bringUp.connected != id,
               bringUp.asked?.session != id
