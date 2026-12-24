@@ -172,6 +172,7 @@ struct WatchWorkoutTests {
         var mirror: WorkoutMirror {
             WorkoutMirror(
                 events: events,
+                run: { _ in self.calls.withLock { $0.append("run") } },
                 pause: { self.set(paused: true, call: "pause") },
                 resume: { self.set(paused: false, call: "resume") },
                 send: { _ in },

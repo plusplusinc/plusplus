@@ -32,9 +32,13 @@ public struct WorkoutMirror: Sendable {
     /// Phone: brings up the Watch app to start a workout session that mirrors here. Throws
     /// with no Watch, or none in reach.
     public var openWatchApp: @Sendable () async throws -> Void
-    /// Watch: starts a strength workout session and its mirroring to the phone, asking once to
-    /// read heart rate, which its builder then reports (`MirrorEvent.heartRate`).
+    /// Watch: prepares a strength workout session and starts its mirroring to the phone, asking
+    /// once to read heart rate. The app keeps running and the link is up, but the system's
+    /// workout card counts no time and no heart rate comes until `run`.
     public var begin: @Sendable () async throws -> Void
+    /// Watch: runs the prepared workout session, its time counted from the date given, and its
+    /// builder, which reports heart rate (`MirrorEvent.heartRate`); nothing where it already runs.
+    public var run: @Sendable (Date) async -> Void
     /// Watch: ends the workout session and discards what it collected, heart rate included: the
     /// phone saves the workout to Apple Health from its own times.
     public var end: @Sendable () async -> Void
@@ -56,6 +60,7 @@ public struct WorkoutMirror: Sendable {
         events: AsyncStream<MirrorEvent>,
         openWatchApp: @escaping @Sendable () async throws -> Void = { },
         begin: @escaping @Sendable () async throws -> Void = { },
+        run: @escaping @Sendable (Date) async -> Void = { _ in },
         end: @escaping @Sendable () async -> Void = { },
         recover: @escaping @Sendable () async -> Bool = { false },
         mirrorAgain: @escaping @Sendable () async -> Void = { },
@@ -66,6 +71,7 @@ public struct WorkoutMirror: Sendable {
         self.events = events
         self.openWatchApp = openWatchApp
         self.begin = begin
+        self.run = run
         self.end = end
         self.recover = recover
         self.mirrorAgain = mirrorAgain

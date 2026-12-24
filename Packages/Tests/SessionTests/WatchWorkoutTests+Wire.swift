@@ -20,6 +20,10 @@ extension WatchWorkoutTests {
         /// How often the Watch ended its workout session, and what it last kept for a relaunch.
         let ends = Mutex(0)
         let kept = Mutex<Data?>(nil)
+        /// When the Watch ran its workout session from, each time it did.
+        let runs = Mutex<[Date]>([])
+        /// The Watch's time, where a test moves it.
+        let moment = Mutex<Date?>(nil)
         let timer = StepClock()
         let slow = StepClock()
 
@@ -40,6 +44,7 @@ extension WatchWorkoutTests {
                 begin: { [slow, late] in
                     if let late { try? await slow.sleep(for: .seconds(late.begin)) }
                 },
+                run: { [self] start in runs.withLock { $0.append(start) } },
                 end: { [self] in ends.withLock { $0 += 1 } },
                 recover: { [recovers, slow, late] in
                     if let late { try? await slow.sleep(for: .seconds(late.recover)) }
@@ -59,7 +64,7 @@ extension WatchWorkoutTests {
                 saved: saved,
                 write: { [self] data in kept.withLock { $0 = data } },
                 haptic: { _ in },
-                now: { now ?? .now },
+                now: { [self] in moment.withLock { $0 } ?? now ?? .now },
                 timer: timer,
             )
             watch.listen()
