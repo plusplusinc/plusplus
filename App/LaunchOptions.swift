@@ -89,21 +89,24 @@ enum LaunchOptions {
         let workout = seed.workout(weightUnit: weightUnit)
         try await store.save(workout)
         guard let logged = seed.loggedSets else { return }
+        // `-seedAgo <seconds>`: its last set logged that long ago, as one left open.
+        let end = Date.now.addingTimeInterval(-UserDefaults.standard.double(forKey: "seedAgo"))
+        let length = Double(seededMinutes * 60)
         var workoutSession = WorkoutSession(
             workoutID: workout.id,
             workoutName: namer.shownName(of: workout) ?? "",
-            startedAt: Date(timeIntervalSinceNow: -Double(seededMinutes * 60)),
+            startedAt: end.addingTimeInterval(-length),
         )
         let sets = Array(workout.setOrder.prefix(logged))
         for (index, set) in sets.enumerated() {
             guard let row = workout.exercises.first(where: { $0.id == set.row }) else { continue }
-            // Evenly through the time so far, the last one now.
+            // Evenly through the time so far, the last one at its end.
             let left = 1 - Double(index + 1) / Double(sets.count)
             workoutSession = workoutSession.logging(
                 set,
                 of: row,
                 done: offPlan(set, of: row, in: workout),
-                at: Date(timeIntervalSinceNow: -Double(seededMinutes * 60) * left),
+                at: end.addingTimeInterval(-length * left),
             )
         }
         // Logged with no time kept, as before a rest's was: the workout opens on its next set,

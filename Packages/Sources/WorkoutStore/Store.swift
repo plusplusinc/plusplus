@@ -182,7 +182,7 @@ public actor Store {
     /// two writes.
     private func deleteIfCleared(workoutID: UUID) throws {
         guard let workout = try stored(id: workoutID),
-              workout.name.isEmpty, workout.exercises?.isEmpty ?? true
+              Workout.holdsNothing(name: workout.name, rowCount: workout.exercises?.count ?? 0)
         else { return }
         try dropFromWeekPlan(workoutID)
         modelContext.delete(workout)
@@ -226,14 +226,16 @@ public actor Store {
     /// next save without it. Empty is judged on what is stored: a workout still holding a row this
     /// build can't read is kept (`writeRows`). `lastNumbers`, the numbers edits last set for each
     /// exercise, go in the same save, even with a workout emptied before it was ever stored.
+    /// Without `isEdit`, a workout already stored stays as recent as it was.
     public func save(
         _ workout: Workout,
         lastNumbers: [Exercise.ID: LastNumbers] = [:],
         at now: Date = .now,
         keepsEmpty: Bool = false,
+        isEdit: Bool = true,
     ) throws {
         let stored = try stored(id: workout.id)
-        if stored == nil, workout.isEmpty, !keepsEmpty {
+        if stored == nil, workout.holdsNothing, !keepsEmpty {
             if !lastNumbers.isEmpty {
                 try saveOrRollback { try write(lastNumbers) }
             }
@@ -247,36 +249,16 @@ public actor Store {
                 return new
             }()
             target.name = workout.name
-            target.editedAt = now
+            if isEdit || stored == nil {
+                target.editedAt = now
+            }
             let rowCount = try writeRows(workout.exercises, of: target)
             // Left in the week plan's order, which reads back only saved workouts: one cleared
             // while open and built again keeps its place.
-            if workout.name.isEmpty, rowCount == 0, !keepsEmpty {
+            if Workout.holdsNothing(name: workout.name, rowCount: rowCount), !keepsEmpty {
                 modelContext.delete(target)
             }
         }
-    }
-
-    /// Every exercise there is to pick: the built-ins, as customized, and each created one this
-    /// build can read. One it can't, from a newer version, is kept in the store, never deleted.
-    /// With two customizations of one built-in, as sync could leave, the latest edited counts.
-    public func exercises() throws -> ExerciseList {
-        let customizations = try modelContext.fetch(FetchDescriptor<StoredCustomization>(
-            sortBy: [SortDescriptor(\.editedAt, order: .reverse)],
-        ))
-        // Two rows for one built-in, as sync could leave: the latest edited note counts.
-        let notes = Dictionary(grouping: customizations, by: \.exerciseID)
-            .compactMapValues(Self.note(of:))
-        return try ExerciseList(
-            created: modelContext.fetch(FetchDescriptor<StoredExercise>()).compactMap(\.created),
-            // A row kept only for its note changes nothing, so it never hides an older one that
-            // does.
-            customizations: customizations.filter { !$0.changed.isEmpty }.map(\.customization),
-            notes: notes,
-            equipment: EquipmentList(
-                created: modelContext.fetch(FetchDescriptor<StoredEquipment>()).map(\.created),
-            ),
-        )
     }
 
     /// Stores a created exercise, or updates the one with its id.
@@ -341,7 +323,8 @@ public actor Store {
         }
         // A row left out, or a store written elsewhere, can leave a superset broken or of one.
         exercises.normalizeSupersets()
-        return Workout(id: stored.id, name: stored.name, exercises: exercises)
+        let (id, name, unreadable) = (stored.id, stored.name, rows.count - exercises.count)
+        return Workout(id: id, name: name, exercises: exercises, unreadableCount: unreadable)
     }
 }
 

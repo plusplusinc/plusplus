@@ -39,7 +39,8 @@ extension AppSession {
         let plan = isJustFinished ? self.finished?.workout ?? current
             : current.id == finished.workoutID ? current
             : saved.first { $0.id == finished.workoutID } ?? Workout(id: finished.workoutID)
-        var joined = LiveWorkout(workout: plan, workoutSession: finished).joining(late)
+        var joined = LiveWorkout(workout: plan, workoutSession: finished)
+            .joining(late, leftOpen: leftOpenMemory.finish(of: finished.id))
         if joined.sets != finished.sets {
             joined.healthActivity = HealthActivity(logged: joined.sets, in: exercises)
         }
@@ -47,7 +48,7 @@ extension AppSession {
             != (try? HealthWorkout(finished, in: exercises))
         showInLog(joined, over: finished)
         if isJustFinished {
-            changeFinished { $0.workoutSession = joined }
+            changeFinished(keepingEdits: true) { $0.workoutSession = joined }
         }
         // A read of the log under way, begun before this write, reads again after it.
         finishes += 1
@@ -57,7 +58,7 @@ extension AppSession {
         guard landed else {
             showInLog(finished, over: joined)
             if self.finished?.workoutSession == joined {
-                changeFinished { $0.workoutSession = finished }
+                changeFinished(keepingEdits: true) { $0.workoutSession = finished }
             }
             return nil
         }

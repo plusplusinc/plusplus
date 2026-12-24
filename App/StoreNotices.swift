@@ -64,9 +64,10 @@ enum UpdateSource {
     }
 }
 
-/// In place of the workout while the launch couldn't read what was saved (`Store.launch`):
-/// nothing is opened under it, so no new workout is saved beside the one in progress, and
-/// nothing writes. Try again reads again (`tryAgain`).
+/// In place of the workout while the launch couldn't open the store, as with the disk full, or
+/// read what it holds: the workouts, the routine, or the exercises. Nothing is opened under it, so
+/// no new workout is saved beside the one in progress, and nothing writes: no workout, Watch,
+/// Lock Screen card, or Apple Health. Try again opens the store and reads it again (`tryAgain`).
 struct UnreadScreen: View {
     let tryAgain: () -> Void
 

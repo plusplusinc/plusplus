@@ -6,7 +6,7 @@ extension [Workout] {
     /// that save is still on its way. An empty one is left out, as it is never stored.
     public func withOpen(_ open: Workout) -> [Workout] {
         let rest = filter { $0.id != open.id }
-        return open.isEmpty ? rest : [open] + rest
+        return open.holdsNothing ? rest : [open] + rest
     }
 
     /// The workouts in alphabetical order of the name each is listed under

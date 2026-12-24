@@ -13,6 +13,8 @@ public final class WatchWorkout {
     public internal(set) var linked: LinkedWorkout?
     /// Whether the phone answered the last thing sent.
     public internal(set) var isPhoneInReach = true
+    /// The phone's Health access, as it last told; nil until it has.
+    public internal(set) var phoneHealth: HealthAccess?
     /// The last workout's end, for the finished page, until Done.
     public internal(set) var ended: LinkEnd?
     /// Why the workout session stopped while the workout ran, until Continue (`continueHere()`)
@@ -114,11 +116,6 @@ public final class WatchWorkout {
         }
     }
 
-    /// The workout as the wrist shows it now.
-    public var live: LiveWorkout? {
-        linked?.live
-    }
-
     // MARK: Starting and ending
 
     /// Listens to the phone: from launch, for the app's life.
@@ -137,6 +134,7 @@ public final class WatchWorkout {
                 handled()
             }
         }
+        followPhoneHealth()
         queue.open()
     }
 

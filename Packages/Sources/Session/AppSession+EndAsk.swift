@@ -13,13 +13,15 @@ extension AppSession {
         }
     }
 
-    /// The dialog went with the workout not ended: it runs on, where the ask paused it. Nothing
-    /// once Finish or Discard has ended it.
+    /// The dialog went with the workout not ended: it runs on, where the ask paused it, and one
+    /// left open meanwhile, or asked about for that, is kept going with (`keepOpen(at:)`).
+    /// Nothing once Finish or Discard has ended it.
     public func keepGoing(at now: Date = .now) {
         if endAsk?.holds(workoutSession) == true {
             send(.did(.resume), at: now)
         }
         endAsk = nil
+        keepOpen(at: now)
     }
 
     /// When a Finish tapped at `now` ends the workout: at End's tap, from its dialog.

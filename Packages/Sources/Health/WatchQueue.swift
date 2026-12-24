@@ -6,9 +6,18 @@ import Foundation
 /// WatchConnectivity. What one side queues reaches the other once, in the order queued, however
 /// late: with no workout session, out of reach, or with the other app not running, which takes
 /// it once it opens its end. The messages are the link's own (`LinkMessage`).
+///
+/// Beside them, the phone's Health access, as WatchConnectivity's application context
+/// (`WCSession.updateApplicationContext(_:)`): only the last told arrives, and the Watch can read
+/// it at every launch. The mirrored session can't bring it, as Health refuses one with workouts
+/// not allowed.
 public struct WatchQueue: Sendable {
     /// What the other device queued, from `open()` on.
     public var received: AsyncStream<Data>
+    /// Watch: the phone's Health access, from `open()` on: as last told, then at each change.
+    public var health: AsyncStream<HealthAccess>
+    /// Phone: tells the Watch the phone's Health access, in place of the last told.
+    public var tellHealth: @Sendable (HealthAccess) -> Void
     /// Takes what the other device queued from now on: called once the side that applies it
     /// can, so nothing is taken by an app that can't apply it yet; again, it does nothing.
     public var open: @Sendable () -> Void
@@ -22,12 +31,16 @@ public struct WatchQueue: Sendable {
 
     public init(
         received: AsyncStream<Data>,
+        health: AsyncStream<HealthAccess> = AsyncStream { $0.finish() },
+        tellHealth: @escaping @Sendable (HealthAccess) -> Void = { _ in },
         open: @escaping @Sendable () -> Void = { },
         send: @escaping @Sendable (Data) -> Void,
         handled: @escaping @Sendable () -> Void = { },
         drained: @escaping @Sendable () async -> Void = { },
     ) {
         self.received = received
+        self.health = health
+        self.tellHealth = tellHealth
         self.open = open
         self.send = send
         self.handled = handled
