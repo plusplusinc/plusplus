@@ -119,10 +119,8 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
         return CGPoint(x: x, y: one.y + (other.y - one.y) * share)
     }
 
-    /// The mark nearest `x` across, of `exercise` alone where there is one; of two as near, the
-    /// earlier.
-    func mark(nearest x: Double, of exercise: String? = nil) -> Mark? {
-        marks.filter { exercise == nil || $0.exercise == exercise }
-            .min { abs($0.place.x - x) < abs($1.place.x - x) }
+    /// The mark nearest `x` across; of two as near, the earlier.
+    func mark(nearest x: Double) -> Mark? {
+        marks.min { abs($0.place.x - x) < abs($1.place.x - x) }
     }
 }

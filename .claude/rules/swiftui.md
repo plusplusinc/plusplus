@@ -63,14 +63,14 @@ of the types that draw it, with its timings in named constants. Change them with
   `RowLabel.swift` (`RowFocus`, `SetLine`, `CaptionLine`), `GrowingName`, `RailStack`, `RailEntry` (joining a rail).
   Their beats are `WorkoutPhase`'s `starting` and `ending`, on a log's `SequenceTask`; Start's scroll to the top waits on `ScrollBeat.settled(after:orWhen:)`.
 - The key at the bottom: `WorkoutKey`, `WorkoutScreen+Key.swift`,
-  `PrimaryKeyButtonStyle.swift`, `PrimaryKeyBar.swift`. A finish: `WorkoutScreen+Ending.swift`, `+LeftOpen.swift`, `FinishBurst`; after it: `FinishedScreen`, `NextTime`. The key's swap as its kind changes:
+  `PrimaryKeyButtonStyle.swift`, `PrimaryKeyBar.swift`. A finish: `WorkoutScreen+Ending.swift`, `+LeftOpen.swift`, `FinishBurst`; after it: `FinishedScreen`. The key's swap as its kind changes:
   `KeyTray`, drawn by `KeyTravel`, the + riding on it.
 - Logging a set and moving on to the next exercise: `WorkoutScreen+Logging.swift` (`play(_:leadingTo:)`,
   the one entry that shows a stored log), `SetMotion`, `RailPulse`, `SetBeat` in `RailRow.swift`.
   Where a workout is and what a log leads to are `LiveWorkout`'s, and where the screen is in
   showing a log `WorkoutPhase`'s, both in `WorkoutStore`; its timed beats run on the screen's
   `SequenceTask`.
-- A workout's heart rate: `HeartRateButton`, `LiveHeartRateGraph`.
+- Heart rate: `HeartRateButton`, `LiveHeartRateGraph`.
 - Rests: `WorkoutScreen+Resting.swift`, `+RestDrawn.swift`, `RestBlock`, `SlotCount`, `WorkoutRest`. "Start in"
   and a timed set's count: `WorkoutScreen+Timing.swift`, `TimedSet`; keys, `CountKeys`.
 - Dragging a row, and supersets: `RailDrag`, `RailLiftGesture`, `RailAutoscroll`, `LoopPen`
@@ -83,7 +83,7 @@ of the types that draw it, with its timings in named constants. Change them with
 - Drawer, Workouts: `SideDrawer`, `DrawerPhase`, `DrawerSwipe`, `DrawerMenu`, `DrawerButtonStyle`,
   `WorkoutsScreen`, `WorkoutRow`, `LengthSheet`, `NeedsHeader`. The drawer's mark and a trip through it: `drawerMarks()`, `DrawerTripMotion`,
   `AppSession.show(_:after:throughDrawer:markWait:)`. Routine: `WeekScreen`, `DayToggles`, `OrderRow`, `RowArrival`, `OrderTurn`, `WorkoutNext`, `WorkoutScreen+Week.swift` (`NextMenu`).
-- Log: `LogScreen`, `+List`, `FinishedWorkoutView`, `HeartRateScroll`, `DayGrid`, `LogRow`,
+- Log: `LogScreen`, `+List`, `FinishedWorkoutView`, `OpenedExercise`, `HeartRateScroll`, `Fold`, `DayGrid`, `LogRow`,
   `PillButtonStyle`, `WorkoutLog`, `LogPeriod`, `PromptRow`, `QuietOffer`, `CutAway`. Add exercise, Customize: `ExercisePicker`, `ExerciseListView`, `CustomizeScreen`,
   `ExerciseForm`, `EquipmentChecklist`, `EquipmentEditor`, `BarSearchField` (`BarSearchPhase`), `FilterBar`, `ChipSheet`, `FilterButtonRow`, `CreateLabel` (both lists').
 - The title, its length (`NameAndLength`), and a generated name typing in: `TitleTextView`, `EditableTitle+Typing.swift`,

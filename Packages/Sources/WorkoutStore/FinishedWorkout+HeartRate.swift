@@ -42,6 +42,8 @@ public struct HeartRateLine: Equatable, Sendable {
 
 /// A set done, where it stands on the heart rate line.
 public struct HeartRateSet: Equatable, Sendable {
+    /// The set, whole, as its exercise's own list has it (`ReviewedSet.id`).
+    public let set: PlannedSet
     public let exercise: Exercise.ID
     public let name: String
     /// "Set 2 of 3".
@@ -172,6 +174,7 @@ extension FinishedWorkout {
                     max(exercise.rounds.count, planned[exercise.id] ?? 0).localized(locale),
                 )
                 return HeartRateSet(
+                    set: round.sides[0].planned.wholeSet,
                     exercise: exercise.id,
                     name: exercise.name,
                     place: "Set \(number) of \(count)",

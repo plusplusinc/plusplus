@@ -84,6 +84,8 @@ struct StepKeyButton: View {
     let cornerRadius: CGFloat
     let action: () -> Void
 
+    @Environment(\.isOnCard) private var isOnCard
+
     var body: some View {
         Button(action: action) {
             Label(
@@ -94,7 +96,10 @@ struct StepKeyButton: View {
             .font(.ppButton)
             .foregroundStyle(.pp(.textPrimary))
             .frame(maxWidth: .infinity, minHeight: height)
-            .background(Color.pp(.background), in: .rect(cornerRadius: cornerRadius))
+            .background(
+                Color.pp(isOnCard ? .surface : .background),
+                in: .rect(cornerRadius: cornerRadius),
+            )
             .contentShape(.rect(cornerRadius: cornerRadius))
         }
         .buttonStyle(.plain)

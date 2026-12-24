@@ -3,14 +3,15 @@ import SwiftUI
 /// A set in the review of a finished workout: "Set 1", and trailing, its numbers as done in
 /// purple, with an arrow where they went over or under the plan, and the plan's own under them in
 /// gray. Where the two don't fit side by side the numbers go under. With `open` a tap opens the
-/// set, to put it right; VoiceOver reads the row as one element, `spoken`. It has the room above
-/// and below that a row in Log has (`LogRow`).
+/// set, to put it right, its title in the text's own color while it is open (`isExpanded`);
+/// VoiceOver reads the row as one element, `spoken`.
 public struct ReviewSetRow: View {
     private let title: String
     private let done: String
     private let planned: String?
     private let standings: [PlanStanding]
     private let spoken: String
+    private let isExpanded: Bool
     private let open: (() -> Void)?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -21,6 +22,7 @@ public struct ReviewSetRow: View {
         planned: String? = nil,
         standings: [PlanStanding] = [],
         spoken: String,
+        isExpanded: Bool = false,
         open: (() -> Void)? = nil,
     ) {
         self.title = title
@@ -28,6 +30,7 @@ public struct ReviewSetRow: View {
         self.planned = planned
         self.standings = standings
         self.spoken = spoken
+        self.isExpanded = isExpanded
         self.open = open
     }
 
@@ -35,11 +38,9 @@ public struct ReviewSetRow: View {
         if let open {
             Button(action: open) { row }
                 .buttonStyle(ReviewSetStyle())
-                .accessibilityElement(children: .ignore)
                 .accessibilityLabel(spoken)
-                .accessibilityHint("Changes this set")
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction(.default, open)
+                .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+                .accessibilityHint(isExpanded ? "Hides its numbers" : "Changes this set")
         } else {
             row
                 .accessibilityElement(children: .ignore)
@@ -51,7 +52,7 @@ public struct ReviewSetRow: View {
         LineOrStack(spacing: Spacing.xs) {
             Text(AttributedString.monoNumbers(title, font: .ppRowDetailNumber))
                 .font(.ppRowDetail)
-                .foregroundStyle(.pp(.textSecondary))
+                .foregroundStyle(.pp(isExpanded ? .textPrimary : .textSecondary))
             VStack(alignment: figuresAlignment, spacing: Spacing.xs) {
                 Text(figures)
                     .font(.ppRowDetail)
@@ -65,7 +66,7 @@ public struct ReviewSetRow: View {
                 }
             }
         }
-        .padding(.vertical, Spacing.md)
+        .padding(.vertical, Spacing.sm)
         .frame(maxWidth: .infinity, minHeight: Touch.minimum, alignment: .leading)
         .contentShape(.rect)
     }
