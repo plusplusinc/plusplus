@@ -25,18 +25,20 @@ extension Workout {
 }
 
 extension PlanNumbers {
-    /// The numbers `plan` has, those of the other measure none.
+    /// The numbers `plan` has, those of the other measures none.
     init(_ plan: ExercisePlan) {
         self.init(
             sets: plan.sets,
             weight: plan.weight,
             repsBySet: plan.repsBySet,
             secondsBySet: plan.secondsBySet,
+            distanceBySet: plan.distanceBySet,
             weightBySet: plan.weightBySet,
         )
         switch plan.target {
         case let .reps(count): reps = count
         case let .time(time): seconds = time
+        case let .distance(covered): distance = covered
         }
     }
 }

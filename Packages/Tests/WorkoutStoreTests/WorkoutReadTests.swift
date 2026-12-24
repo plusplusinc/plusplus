@@ -37,4 +37,26 @@ struct WorkoutReadTests {
         #expect(read.exercises.map(\.supersetID) == [nil, nil])
         #expect(read.exercises.map(\.plan.sets).first == 5)
     }
+
+    @Test("A run keeps its distance and its rounds' own, and one switched to time reads as stored")
+    func readsDistanceAsStored() async throws {
+        let store = try Store.open(.inMemory)
+        var run = try DistanceTests.row("running", in: .pounds)
+        run.plan.sets = 3
+        run.plan.target = .distance(Distance(2, .miles))
+        run.setVariable(true, .target)
+        run.set(.target, round: 2, to: 1.5)
+        let workout = try Workout(name: "Cardio", exercises: [
+            run, DistanceTests.row("rowing", in: .pounds),
+        ])
+        try await store.save(workout)
+        let rowing = try #require(Exercise.builtIn(id: "rowing"))
+        var timed = rowing.settings
+        timed.measure = .time
+        try await store.save(Customization(of: rowing, to: timed))
+
+        let read = try await workout.read(as: store.exercises(weightUnit: .pounds))
+        #expect(try await store.workout(workout.id, weightUnit: .pounds) == read)
+        #expect(read.exercises.first?.plan == run.plan)
+    }
 }
