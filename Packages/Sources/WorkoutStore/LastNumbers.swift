@@ -118,13 +118,14 @@ extension WorkoutSession {
     }
 
     /// Whether `set` was still counting when the workout was finished, which logged it at the time
-    /// done (`LiveWorkout.finishing(at:)`): a timed set short of its plan, logged where the
-    /// workout's clock stopped. A set logged early by its key has some of the clock after it.
+    /// done (`LiveWorkout.finishing(at:)`): a timed set short of its plan, logged in the second
+    /// the workout's clock stopped in, as a log is on the clock's whole seconds. A set logged
+    /// early by its key has some of the clock after it.
     private func isCutShort(_ set: LoggedSet) -> Bool {
         guard let endedAt, let logged = set.clockWhenLogged, set.numbers.target.isTime,
               set.numbers.target.amount < set.plannedNumbers.target.amount
         else { return false }
-        return abs(clock(at: endedAt) - logged) < 0.001
+        return tick(before: endedAt) == logged
     }
 }
 
@@ -133,8 +134,21 @@ extension Exercise {
     /// `lastSet` is what it was last set at, `lastLogged` where it was last logged, and `row` that
     /// row as it is now, nil once deleted. The later counts. Logged, it starts with the row's
     /// count of sets, since a workout ended early logs fewer than it plans; with the row gone,
-    /// with as many as the last round logged.
+    /// with as many as the last round logged. Its rest is the one the exercise comes with, never
+    /// carried over.
     public func startingPlan(
+        in unit: WeightUnit,
+        lastSet: LastNumbers?,
+        lastLogged: LoggedRow?,
+        on row: WorkoutExercise?,
+    ) -> ExercisePlan {
+        var plan = startingNumbers(in: unit, lastSet: lastSet, lastLogged: lastLogged, on: row)
+            .asStart
+        plan.rest = defaultPlan(in: unit).rest
+        return plan
+    }
+
+    private func startingNumbers(
         in unit: WeightUnit,
         lastSet: LastNumbers?,
         lastLogged: LoggedRow?,
@@ -142,13 +156,13 @@ extension Exercise {
     ) -> ExercisePlan {
         let set = lastSet?.numbers.plan(for: self, weightUnit: unit) ?? defaultPlan(in: unit)
         guard let lastLogged, lastLogged.loggedAt > lastSet?.setAt ?? .distantPast else {
-            return set.asStart
+            return set
         }
         var plan = row?.plan ?? set
         if row == nil, let rounds = lastLogged.rounds.last?.round {
             plan.sets = rounds.clamped(to: PlanLimits.sets)
         }
-        return lastLogged.numbers(over: plan).asStart
+        return lastLogged.numbers(over: plan)
     }
 }
 
