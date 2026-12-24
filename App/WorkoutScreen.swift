@@ -344,7 +344,7 @@ struct WorkoutScreen: View {
             session.detachScreen(screenID)
             stopSequence()
         }
-        .modifier(AddExerciseOnArrival(session: session) { add($0) })
+        .modifier(AddExerciseOnArrival(session: session))
         // Cancelled as the screen goes, so the wait never outlives it.
         .task(id: createdWait) { await showCreated() }
         .task(id: restWatch) { await watchRest() }

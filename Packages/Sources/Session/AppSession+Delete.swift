@@ -16,7 +16,7 @@ extension AppSession {
             await finishSaving()
             let place: Screen = switch screen {
             case .week, .weekWorkout: .week
-            case let .groupWorkout(page): under(page)
+            case let .groupWorkout(group): .muscleGroup(group)
             default: .workouts
             }
             show(Workout(), on: place)

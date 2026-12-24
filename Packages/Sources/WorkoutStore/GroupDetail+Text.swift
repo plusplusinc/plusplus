@@ -8,11 +8,6 @@ extension MuscleGroup {
         "Workouts with \(work)"
     }
 
-    /// "Your core exercises", "Your leg exercises".
-    public var exercisesTitle: String {
-        "Your \(singular) exercises"
-    }
-
     /// "None of your workouts have a shoulder exercise."
     public var noWorkoutsText: String {
         "None of your workouts have \(article) \(singular) exercise."
@@ -80,38 +75,5 @@ extension GroupWorkout {
     public func exercisesText(locale: Locale = .current) -> String {
         exercises.map(\.name)
             .formatted(.list(type: .and, width: .narrow).locale(locale))
-    }
-}
-
-extension GroupExercise {
-    /// "9 sets".
-    public func setsText(locale: Locale = .current) -> String {
-        counted(sets, "set", "sets", locale: locale)
-    }
-
-    /// Its top set last time, "0:45"; nil for one never done.
-    public func lastFigure(locale: Locale = .current) -> String? {
-        last?.topSet.figure(load: exercise.load, locale: locale)
-    }
-
-    /// "Tue, Dec 8", the last day it was done, or "Not done yet".
-    public func lastDayText(locale: Locale = .current, calendar: Calendar = .current) -> String {
-        guard let last else { return "Not done yet" }
-        return last.startedAt.formatted(
-            dateStyle(locale: locale, calendar: calendar)
-                .weekday(.abbreviated).month(.abbreviated).day(),
-        )
-    }
-
-    /// "Plank, 3 sets, last done Tuesday, December 8, 45 seconds", "Dead bug, 0 sets, not done
-    /// yet".
-    public func spokenText(locale: Locale = .current, calendar: Calendar = .current) -> String {
-        let count = "\(exercise.name), \(setsText(locale: locale))"
-        guard let last else { return "\(count), not done yet" }
-        let day = last.startedAt.formatted(
-            dateStyle(locale: locale, calendar: calendar).weekday(.wide).month(.wide).day(),
-        )
-        let figure = last.topSet.spokenFigure(load: exercise.load, locale: locale)
-        return "\(count), last done \(day), \(figure)"
     }
 }

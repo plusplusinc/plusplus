@@ -1,5 +1,4 @@
 import DesignSystem
-import Session
 import SwiftUI
 import WorkoutStore
 
@@ -29,7 +28,7 @@ extension LogScreen {
 
     private func groupRow(_ group: GroupRecency, most: Int) -> some View {
         Button {
-            session.openGroup(AppSession.GroupPage(group.group))
+            session.openMuscleGroup(group.group)
         } label: {
             CountRow(
                 group.group.name,

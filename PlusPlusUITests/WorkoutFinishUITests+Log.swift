@@ -147,13 +147,6 @@ extension WorkoutFinishUITests {
                 XCTAssertTrue(close.disappears(), "Close left Add exercise up")
                 app.tapBack()
                 XCTAssertTrue(workout.settles(), "Back did not return to Core's screen")
-                app.buttons["group.exercise"].tap()
-                XCTAssertTrue(
-                    app.navigationBars["Plank"].appears(),
-                    "Core's Plank opened no screen",
-                )
-                app.tapBack()
-                XCTAssertTrue(workout.settles(), "Back did not return to Core's screen")
                 app.tapBack()
                 XCTAssertTrue(core.appears(), "Back did not return to Balance")
             }

@@ -11,10 +11,7 @@ import WorkoutStore
 /// soonest up first, each naming those exercises, so why it is listed is on the row; a tap pushes
 /// the workout, and back returns here. Under them, two green rows: one offers the saved workouts
 /// in the system's menu, and the one picked opens with Add exercise up on this group; the other
-/// makes a new workout the same way. Last, its exercises, from those workouts and the log, each
-/// with its sets in the period and how it went last time; a tap pushes the exercise's own screen
-/// (`ExerciseHistoryScreen`). With no workout for it, a line says so
-/// over the two rows; with no exercise, that part goes.
+/// makes a new workout the same way. With no workout for it, a line says so over the two rows.
 struct MuscleGroupScreen: View {
     let group: MuscleGroup
     let session: AppSession
@@ -41,9 +38,6 @@ struct MuscleGroupScreen: View {
                     )
                     progress(detail)
                     workoutsPart(detail.workouts, saved: workouts)
-                    if !detail.exercises.isEmpty {
-                        exercisesPart(detail.exercises)
-                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -52,26 +46,17 @@ struct MuscleGroupScreen: View {
             .padding(.bottom, Spacing.xl)
         }
         .background { Color.pp(.background).ignoresSafeArea() }
-        .navigationDestination(item: pushedExercise) { id in
-            ExerciseHistoryScreen(
-                id: id,
-                group: group,
+        .navigationDestination(isPresented: isWorkoutPushed) {
+            OpenWorkoutScreen(
                 session: session,
                 namer: namer,
                 finishBeats: $finishBeats,
                 pushedEnd: $pushedEnd,
             )
         }
-        .modifier(GroupWorkoutPush(
-            page: page,
-            session: session,
-            namer: namer,
-            finishBeats: $finishBeats,
-            pushedEnd: $pushedEnd,
-        ))
         .onAppear { held = nil }
         .onDisappear {
-            if session.screen.isPushed {
+            if session.screen == .groupWorkout(group) {
                 held = session.listed
             }
         }
@@ -89,33 +74,22 @@ struct MuscleGroupScreen: View {
         .current
     }
 
-    private var page: AppSession.GroupPage {
-        AppSession.GroupPage(group)
-    }
-
-    /// The exercise's screen pushed over this, there under a workout pushed over it in turn.
-    private var pushedExercise: Binding<Exercise.ID?> {
+    private var isWorkoutPushed: Binding<Bool> {
         Binding {
-            switch session.screen {
-            case let .group(page), let .groupWorkout(page): page.exercise
-            default: nil
-            }
-        } set: { id in
-            if let id {
-                session.openGroup(AppSession.GroupPage(group, exercise: id))
-            } else {
-                session.popGroupExercise()
+            session.screen == .groupWorkout(group)
+        } set: { isPushed in
+            if !isPushed {
+                session.popWorkout()
             }
         }
     }
 
     @ViewBuilder
     private func progress(_ detail: GroupDetail) -> some View {
-        SetsSummary(
-            text: detail.recency.summaryText(locale: locale),
-            sets: detail.recency.sets,
-        )
-        .padding(.bottom, Spacing.md)
+        Text(summary(of: detail.recency))
+            .font(.ppRowDetail)
+            .foregroundStyle(.pp(.textSecondary))
+            .padding(.bottom, Spacing.md)
         WeekBars(weeks: detail.weeks.map { week in
             WeekBars.Week(
                 id: week.firstDay,
@@ -127,10 +101,33 @@ struct MuscleGroupScreen: View {
         })
     }
 
+    /// "3 sets · Last trained 16 days ago", the count purple once there is one.
+    private func summary(of recency: GroupRecency) -> AttributedString {
+        let sets = recency.sets.localized(locale)
+        var text = AttributedString.monoNumbers(
+            recency.summaryText(locale: locale),
+            font: .ppRowDetailNumber,
+        )
+        if recency.sets > 0, let range = text.range(of: sets) {
+            text[range].foregroundColor = .pp(.done)
+        }
+        return text
+    }
+
+    /// A card's title, over it. Only seen: the card says its own name to VoiceOver.
+    private func title(_ text: String) -> some View {
+        Text(text)
+            .font(.ppRowTitle)
+            .foregroundStyle(.pp(.textPrimary))
+            .accessibilityHidden(true)
+            .padding(.top, Spacing.xl)
+            .padding(.bottom, Spacing.sm)
+    }
+
     @ViewBuilder
     private func workoutsPart(_ workouts: [GroupWorkout], saved: [Workout]) -> some View {
         let next = WorkoutNext(session, calendar: calendar)
-        CardTitle(group.workoutsTitle)
+        title(group.workoutsTitle)
         Card(group.workoutsTitle) {
             if workouts.isEmpty {
                 Text(group.noWorkoutsText)
@@ -151,11 +148,11 @@ struct MuscleGroupScreen: View {
                 Task {
                     await session.startNew(
                         from: WorkoutFilter(muscleGroups: [group]),
-                        pushing: .groupWorkout(page),
+                        pushing: .groupWorkout(group),
                     )
                 }
             } label: {
-                CreateRow(title: group.createWorkoutTitle)
+                createRow(group.createWorkoutTitle)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("group.create")
@@ -180,7 +177,7 @@ struct MuscleGroupScreen: View {
                 await session.open(
                     item.id,
                     weightUnit: weightUnit,
-                    pushing: .groupWorkout(page),
+                    pushing: .groupWorkout(group),
                 )
             }
         } label: {
@@ -198,42 +195,35 @@ struct MuscleGroupScreen: View {
     /// The saved workouts, any of them, in the system's menu: the one picked opens with Add
     /// exercise coming up on this group.
     private func addMenu(_ saved: [Workout]) -> some View {
-        AddToWorkoutMenu(title: group.addToWorkoutTitle, workouts: saved, namer: namer) { id in
-            Task {
-                await session.open(
-                    id,
-                    weightUnit: weightUnit,
-                    pushing: .groupWorkout(page),
-                    adding: .from(ExerciseFilter(muscleGroups: [group])),
-                )
+        Menu {
+            Section("Add to") {
+                ForEach(saved) { workout in
+                    Button(namer.listedName(of: workout)) {
+                        Task {
+                            await session.open(
+                                workout.id,
+                                weightUnit: weightUnit,
+                                pushing: .groupWorkout(group),
+                                adding: ExerciseFilter(muscleGroups: [group]),
+                            )
+                        }
+                    }
+                }
             }
+        } label: {
+            createRow(group.addToWorkoutTitle)
         }
+        .menuOrder(.fixed)
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("group.add")
     }
 
-    @ViewBuilder
-    private func exercisesPart(_ exercises: [GroupExercise]) -> some View {
-        CardTitle(group.exercisesTitle)
-        Card(group.exercisesTitle) {
-            ForEach(exercises) { exercise in
-                if exercise.id != exercises.first?.id {
-                    RowLine()
-                }
-                Button {
-                    session.openGroup(AppSession.GroupPage(group, exercise: exercise.id))
-                } label: {
-                    SetsRow(
-                        exercise.exercise.name,
-                        sets: exercise.sets,
-                        setsText: exercise.setsText(locale: locale),
-                        figure: exercise.lastFigure(locale: locale),
-                        detail: exercise.lastDayText(locale: locale, calendar: calendar),
-                        spoken: exercise.spokenText(locale: locale, calendar: calendar),
-                    )
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("group.exercise")
-            }
-        }
+    private func createRow(_ title: String) -> some View {
+        CreateLabel(title: title, detail: nil)
+            .padding(.vertical, Spacing.sm)
+            .frame(maxWidth: .infinity, minHeight: Touch.minimum, alignment: .leading)
+            .contentShape(.rect)
+            .accessibilityElement(children: .combine)
     }
 
     private var weightUnit: WeightUnit {

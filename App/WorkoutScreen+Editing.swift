@@ -370,8 +370,6 @@ extension WorkoutScreen {
 /// came up over the Workouts list as the pop ran.
 struct AddExerciseOnArrival: ViewModifier {
     let session: AppSession
-    /// Adds an exercise picked before the workout was opened, as one picked in Add exercise.
-    let add: (Exercise) -> Void
     @State private var hasArrived = false
     @State private var fingers = FingerWatch()
 
@@ -381,10 +379,8 @@ struct AddExerciseOnArrival: ViewModifier {
             .watchesFingers(fingers)
             .task(id: hasArrived) {
                 guard hasArrived else { return }
-                let picked = await session
-                    .takeAddExerciseOnShow(after: WorkoutScreen.arrivedHold) { fingers.isDown }
-                if let picked {
-                    add(picked)
+                await session.takeAddExerciseOnShow(after: WorkoutScreen.arrivedHold) {
+                    fingers.isDown
                 }
             }
     }

@@ -19,41 +19,18 @@ extension AppSession {
         }
     }
 
-    /// Pushes a muscle group's own screen onto Log, from its Balance row, or an exercise's onto
-    /// that.
-    public func openGroup(_ page: GroupPage) {
-        screen = .group(page)
+    /// Pushes a muscle group's own screen onto Log, from its Balance row.
+    public func openMuscleGroup(_ group: MuscleGroup) {
+        screen = .muscleGroup(group)
     }
 
-    /// Pops the exercise's screen, showing its muscle group's again.
-    public func popGroupExercise() {
-        switch screen {
-        case let .group(page), let .groupWorkout(page):
-            guard page.exercise != nil else { return }
-        default: return
-        }
+    /// Pops the muscle group's screen, as its back button and back swipe do, and with it a workout
+    /// pushed over it, as the back button's own menu does.
+    public func popMuscleGroup() {
         popWorkout()
-        if case let .group(page) = screen {
-            screen = .group(GroupPage(page.group))
-        }
-    }
-
-    /// Pops the muscle group's screen, as its back button and back swipe do, and with it whatever
-    /// is pushed over it, as the back button's own menu does.
-    public func popGroup() {
-        popWorkout()
-        if case .group = screen {
+        if case .muscleGroup = screen {
             screen = .log
         }
-    }
-
-    /// What shows under a workout popped off `page`: the page, or its muscle group's screen where
-    /// the exercise it is on was deleted meanwhile, from Add exercise.
-    func under(_ page: GroupPage) -> Screen {
-        guard let id = page.exercise, exercises.exercise(id: id) == nil else {
-            return .group(page)
-        }
-        return .group(GroupPage(page.group))
     }
 
     /// Pushes a finished workout session onto Log, read-only.
