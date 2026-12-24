@@ -8,7 +8,7 @@ import Testing
 @Suite("Workout session: the screen after a workout")
 struct AppSessionFinishedScreenTests {
     private let clock = StepClock()
-    private let fixture: HealthFixture
+    let fixture: HealthFixture
     private let workout: Workout
 
     init() throws {
@@ -25,7 +25,7 @@ struct AppSessionFinishedScreenTests {
         try await finished(workout)
     }
 
-    private func finished(_ workout: Workout) async throws -> AppSession {
+    func finished(_ workout: Workout) async throws -> AppSession {
         let store = fixture.store()
         try await store.save(workout)
         let session = AppSession(workout: workout, store: store, namer: .muscleGroupsOnly)
@@ -113,6 +113,26 @@ struct AppSessionFinishedScreenTests {
         #expect(session.current.exercises.map(\.plan) == workout.exercises.map(\.plan))
     }
 
+    @Test("Numbers set by hand for next time are saved at once, and what was done stays")
+    func setNext() async throws {
+        let session = try await finished()
+        session.showFinished()
+        let set = try #require(session.finished?.workoutSession.sets.first?.planned)
+        try session.correct(set, to: bench(at: 500, of: session))
+        let done = session.finished?.workoutSession
+        let row = workout.exercises[0].id
+        var plan = try #require(session.finished?.next.exercises.first).plan
+        plan.sets = 5
+        plan.weight = Weight(450, .pounds)
+        session.setNext(row, plan)
+        #expect(session.current.exercises[0].plan == plan)
+        #expect(session.finished?.workoutSession == done)
+        await session.writesLanded()
+        let saved = try await fixture.store().workout(workout.id, weightUnit: .pounds)
+        #expect(saved?.exercises[0].plan.sets == 5)
+        #expect(saved?.exercises[0].plan.weight?.amount == 450)
+    }
+
     @Test("A set put right is stored, and the plan that took it follows")
     func correct() async throws {
         let session = try await finished()
@@ -124,31 +144,6 @@ struct AppSessionFinishedScreenTests {
         await session.writesLanded()
         let stored = try await fixture.store().finishedWorkoutSessions()
         #expect(stored.first?.sets.first?.numbers.weight?.amount == 500)
-    }
-
-    @Test("A run put right and taken as the plan are both stored by their distance")
-    func adoptDistance() async throws {
-        let running = try #require(Exercise.builtIn(id: "running"))
-        let run = Workout(
-            name: "Run",
-            exercises: [WorkoutExercise(exercise: running, weightUnit: .pounds)],
-        )
-        let row = run.exercises[0]
-        let session = try await finished(run)
-        session.showFinished()
-        let set = try #require(session.finished?.workoutSession.sets.first?.planned)
-        let farther = SetTarget.distance(Distance(1.5, .miles))
-        session.correct(set, to: SetNumbers(target: farther, weight: nil))
-        session.adopt(row.id, true)
-        await session.writesLanded()
-        let store = fixture.store()
-        let saved = try await store.workout(run.id, weightUnit: .pounds)
-        #expect(saved?.exercises[0].plan.target == farther)
-        let logged = try await store.finishedWorkoutSessions()
-        #expect(logged.first?.sets.first?.numbers.target == farther)
-
-        session.adopt(row.id, false)
-        #expect(session.current.exercises.map(\.plan) == run.exercises.map(\.plan))
     }
 
     /// The second set, logged on the Watch out of reach before the phone's Finish.

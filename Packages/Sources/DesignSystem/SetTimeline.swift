@@ -71,6 +71,8 @@ public struct SetTimeline: View {
             }
             Text(heading)
                 .font(.ppRowDetail)
+                // Clear of the heart rate over it, whose low points come down to its foot.
+                .padding(.top, heartRate.isEmpty ? 0 : Spacing.sm)
             VStack(spacing: 0) {
                 ZStack {
                     BarsShape(marks: marks, part: .done).fill(.pp(.done))

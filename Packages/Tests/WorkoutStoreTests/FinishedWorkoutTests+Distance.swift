@@ -79,6 +79,25 @@ extension FinishedWorkoutTests {
         #expect(sets.map(\.planned) == [nil, "1.61\u{00A0}km", "1.61\u{00A0}km"])
     }
 
+    @Test("Next time's distance set by hand lights a preset it matches, in either unit")
+    func ownDistance() throws {
+        var finished = try finished(Workout(name: "", exercises: [run(1)])) { _, _, _ in
+            went(1.5, .miles)
+        }
+        let row = finished.workout.exercises[0]
+        #expect(finished.partsToSet(of: row.id) == [.target])
+
+        var plan = row.plan
+        plan.target = .distance(Distance(1.2, .miles))
+        finished.setNext(row.id, plan)
+        #expect(finished.next.exercises[0].plan.target == plan.target)
+        #expect(finished.preset(of: row.id) == nil)
+
+        plan.target = .distance(Distance(1.5, .miles).shown(in: .kilometers))
+        finished.setNext(row.id, plan)
+        #expect(finished.preset(of: row.id) == .done)
+    }
+
     @Test("Reps logged before the exercise went by distance ask nothing of its plan")
     func measureChanged() throws {
         let row = try run(1)
