@@ -17,9 +17,9 @@ extension LaunchOptions {
         UserDefaults.standard.bool(forKey: "seedHeartRate")
     }
 
-    /// `-seedOffPlan YES`: the first row's sets were done at two steps more weight, and the
-    /// second's after its first at fewer reps, or less time, each set one fewer. Nil for a set
-    /// done as planned.
+    /// `-seedOffPlan YES`: the first row's sets were done at two steps more weight, or with no
+    /// weight, of its target, and the second's after its first at a step less of its target each
+    /// set. Nil for a set done as planned.
     static func offPlan(
         _ set: PlannedSet,
         of row: WorkoutExercise,

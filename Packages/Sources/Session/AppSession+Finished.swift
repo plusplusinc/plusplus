@@ -2,7 +2,7 @@ import Foundation
 import WorkoutStore
 
 /// The screen after a workout (`Screen.finished`): what was done against the plan, which
-/// exercises' plans take it, a set put right, and the Watch's heart rate, from Finish until Done.
+/// exercises' plans take it, a set put right, there or later from Log, and the Watch's heart rate.
 extension AppSession {
     /// Shows the workout just finished, once `lead` has passed: a finish's "++" and the rest
     /// after it, through which the screen holds still (`isHeldStill`), as a trip through the
@@ -35,28 +35,63 @@ extension AppSession {
         changeFinished { $0.setNext(row, plan) }
     }
 
-    /// Puts right a set of the workout just finished: stored, and in Log. A plan that took what
-    /// was done follows it. Apple Health holds no sets, so nothing of it changes.
+    /// The finished workout session `id`: as Log holds it, or, for the one just finished with the
+    /// log not read yet, as the screen after it does.
+    public func finishedWorkoutSession(_ id: WorkoutSession.ID) -> WorkoutSession? {
+        log?.workoutSession(id: id)
+            ?? finished.map(\.workoutSession).flatMap { $0.id == id ? $0 : nil }
+    }
+
+    /// Puts right a set of the workout just finished, on the screen after it: stored, and in Log.
+    /// A plan that took what was done follows it.
     public func correct(_ set: PlannedSet, to numbers: SetNumbers) {
-        guard let finished = finished?.workoutSession else { return }
+        guard let id = finished?.workoutSession.id else { return }
+        correct(set, to: numbers, in: id) { corrected in
+            changeFinished { $0.workoutSession = corrected }
+            return .write(.save(corrected))
+        }
+    }
+
+    /// Puts right a set of the finished workout `id` from Log: stored, and in everything Log
+    /// works out, and no workout's plan changes, whichever it was.
+    public func correct(_ set: PlannedSet, to numbers: SetNumbers, inLog id: WorkoutSession.ID) {
+        correct(set, to: numbers, in: id) { corrected in
+            if finished?.workoutSession.id == id {
+                finished?.workoutSession = corrected
+            }
+            return .fix(corrected)
+        }
+    }
+
+    /// `keep` takes the corrected workout session where it shows, and gives the write that stores
+    /// it. Apple Health holds no sets, so nothing of it changes.
+    private func correct(
+        _ set: PlannedSet,
+        to numbers: SetNumbers,
+        in id: WorkoutSession.ID,
+        keep: (WorkoutSession) -> WorkoutSessionQueueEntry,
+    ) {
         // As Log holds it, where it does: a read since the finish may have brought more of it.
-        let before = log?.workoutSession(id: finished.id) ?? finished
+        guard let before = finishedWorkoutSession(id) else { return }
         let corrected = before.correcting(set, to: numbers)
         guard corrected != before else { return }
-        changeFinished { $0.workoutSession = corrected }
+        let write = keep(corrected)
         showInLog(corrected, over: before)
         // A read of the log under way, begun before this write, reads again after it.
         finishes += 1
-        workoutSessionWrites.yield(.write(.save(corrected)))
-        // The link joins the Watch's late sets to this one, not to the one before it.
-        onWorkoutChange.forEach { $0(.save(corrected)) }
+        workoutSessionWrites.yield(write)
+        if finished?.workoutSession.id == id {
+            // The link joins the Watch's late sets to this one, not to the one before it.
+            onWorkoutChange.forEach { $0(.save(corrected)) }
+        }
     }
 
     /// Takes the Watch's heart rate through workout session `id`; dropped for any but the one just
-    /// finished. Kept in memory alone: it draws this screen, and nothing stores it.
+    /// finished. Kept in memory alone: it draws the workout's page, and nothing stores it.
     public func take(_ readings: [HeartRate], of id: WorkoutSession.ID) {
         guard finished?.workoutSession.id == id else { return }
         finished?.take(readings)
+        health.noteWatchHeartRate()
     }
 
     /// Changes the workout just finished, and saves what that changes of the plans chosen onto

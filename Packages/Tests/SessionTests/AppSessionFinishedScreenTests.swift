@@ -8,8 +8,8 @@ import Testing
 @Suite("Workout session: the screen after a workout")
 struct AppSessionFinishedScreenTests {
     private let clock = StepClock()
-    private let fixture: HealthFixture
-    private let workout: Workout
+    let fixture: HealthFixture
+    let workout: Workout
 
     init() throws {
         fixture = try HealthFixture()
@@ -21,7 +21,11 @@ struct AppSessionFinishedScreenTests {
     }
 
     /// A session with `workout` finished, its first set logged.
-    private func finished() async throws -> AppSession {
+    func finished() async throws -> AppSession {
+        try await finished(workout)
+    }
+
+    func finished(_ workout: Workout) async throws -> AppSession {
         let store = fixture.store()
         try await store.save(workout)
         let session = AppSession(workout: workout, store: store, namer: .muscleGroupsOnly)
@@ -36,7 +40,7 @@ struct AppSessionFinishedScreenTests {
         return session
     }
 
-    private func bench(at pounds: Double, of session: AppSession) throws -> SetNumbers {
+    func bench(at pounds: Double, of session: AppSession) throws -> SetNumbers {
         let set = try #require(session.finished?.workoutSession.sets.first)
         return SetNumbers(target: set.numbers.target, weight: Weight(pounds, .pounds))
     }

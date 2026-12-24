@@ -91,7 +91,7 @@ extension StoreFailedWriteTests {
         try await store.save(newer, at: Self.at(2))
         try refuseSaves()
         await #expect(throws: (any Error).self) {
-            _ = try await store.openWorkout(older.id, weightUnit: .pounds, at: Self.at(3))
+            try await store.openWorkout(older.id, at: Self.at(3))
         }
         #expect(try await store.workoutsByRecency(weightUnit: .pounds).map(\.name) == [
             "Newer", "Older",

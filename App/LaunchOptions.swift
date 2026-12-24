@@ -40,6 +40,17 @@ enum LaunchOptions {
         }
     }
 
+    /// `-heartRate <bpm>`: a workout's bar shows this heart rate, always fresh, as a simulator
+    /// has no Watch reading one.
+    static var heartRate: HeartRate? {
+        UserDefaults.standard.object(forKey: "heartRate").flatMap { _ in
+            HeartRate(
+                beatsPerMinute: UserDefaults.standard.double(forKey: "heartRate"),
+                at: .distantFuture,
+            )
+        }
+    }
+
     /// With `resetsStore`, a workout to launch into in place of a new one: `-seedExercises`
     /// lists built-in exercise ids, comma-separated, and `-seedName` names it. A test that needs
     /// rows but doesn't check adding them starts with them, rather than spending seconds an add
@@ -90,12 +101,11 @@ enum LaunchOptions {
         try await store.save(workout)
         guard let logged = seed.loggedSets else { return }
         // `-seedAgo <seconds>`: its last set logged that long ago, as one left open.
-        let end = Date.now.addingTimeInterval(-UserDefaults.standard.double(forKey: "seedAgo"))
-        let length = Double(seededMinutes * 60)
+        let last = Date.now.addingTimeInterval(-UserDefaults.standard.double(forKey: "seedAgo"))
         var workoutSession = WorkoutSession(
             workoutID: workout.id,
             workoutName: namer.shownName(of: workout) ?? "",
-            startedAt: end.addingTimeInterval(-length),
+            startedAt: last.addingTimeInterval(-Double(seededMinutes * 60)),
         )
         let sets = Array(workout.setOrder.prefix(logged))
         for (index, set) in sets.enumerated() {
@@ -106,7 +116,7 @@ enum LaunchOptions {
                 set,
                 of: row,
                 done: offPlan(set, of: row, in: workout),
-                at: end.addingTimeInterval(-length * left),
+                at: last.addingTimeInterval(-Double(seededMinutes * 60) * left),
             )
         }
         // Logged with no time kept, as before a rest's was: the workout opens on its next set,
@@ -129,7 +139,8 @@ struct SeededWorkout {
     let sets: Int?
     /// With a workout in progress, how many of its sets are logged.
     let loggedSets: Int?
-    /// `-seedTime <seconds>`: every timed row's time, so a timed set runs out in seconds.
+    /// `-seedTime <seconds>`: every timed row's time. Few, and a timed set runs out while a test
+    /// waits; many, and a long time shows where it might not fit.
     let time: Int?
     /// `-seedVaried YES`: every row's reps or time, and its weight, Variable, each set stepped
     /// away from the row's own number, reps down and time and weight up: 10 reps at 35 lb over
@@ -141,7 +152,7 @@ struct SeededWorkout {
         var row = row
         for part in [PlanPart.target, .weight] {
             row.setVariable(true, part)
-            let isReps = part == .target && !row.plan.target.isTime
+            let isReps = part == .target && row.plan.target.measure == .reps
             for round in row.rounds {
                 let steps = isReps ? (2 - round) * 2 : round - 2
                 for _ in 0 ..< abs(steps) {

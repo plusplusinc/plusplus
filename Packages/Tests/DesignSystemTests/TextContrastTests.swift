@@ -14,6 +14,7 @@ nonisolated struct TextContrastTests {
         let scheme: ColorScheme
         let isVoid: Bool
         let onSheet: Bool
+        var contrast = ColorSchemeContrast.standard
 
         var testDescription: String {
             name
@@ -24,6 +25,7 @@ nonisolated struct TextContrastTests {
             environment.colorScheme = scheme
             environment.isVoid = isVoid
             environment.isOnSheet = onSheet
+            environment._colorSchemeContrast = contrast
             return TokenColor(token: token).resolve(in: environment)
         }
     }

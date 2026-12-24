@@ -50,6 +50,13 @@ extension Workout {
         return exercises.contains { $0.supersetID == superset && $0.plan.sets > 1 }
     }
 
+    /// Whether `row` is the one that speaks for its rounds, which are one number for all of a
+    /// superset's rows: the first of them; true for a plain row.
+    func speaksForRounds(_ row: WorkoutExercise) -> Bool {
+        guard let superset = row.supersetID else { return true }
+        return exercises.first { $0.supersetID == superset }?.id == row.id
+    }
+
     /// The other rows in `id`'s superset, in order; none for a plain row.
     public func partners(of id: WorkoutExercise.ID) -> [WorkoutExercise] {
         guard let superset = exercises.first(where: { $0.id == id })?.supersetID else { return [] }

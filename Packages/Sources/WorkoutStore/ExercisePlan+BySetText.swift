@@ -1,32 +1,29 @@
 import Foundation
 
-// How a value reads where its sets differ (`SetValues`): each set's number, or, for more sets
-// than a line holds or where a line is short, the lowest and highest.
+// How values read where sets differ, a row's as planned (`SetValues`) or an exercise's as done:
+// each set's number, or, for more sets than a line holds or where a line is short, the lowest and
+// highest.
 
-extension WorkoutExercise {
+/// A set's numbers for each of several sets, the first first.
+extension [SetNumbers] {
     /// Up to this many sets read one by one, "12, 10, 8"; more read as their range, "6–12".
     private static let mostListed = 5
 
     /// The same in its rulers' shapes, which are wider.
     private static let mostListedDialed = 3
 
-    /// Whether its sets are few enough to read one by one.
+    /// Whether the sets are few enough to read one by one.
     var isListed: Bool {
-        plan.sets <= Self.mostListed
+        count <= Self.mostListed
     }
 
-    /// The reps or seconds, or the weight in its unit, each set is planned at, the first first.
+    /// The reps, the seconds, or the distance or the weight in its unit, of each set.
     func amounts(of part: PlanPart) -> [Double] {
-        rounds.map { round in
-            let numbers = plannedNumbers(round: round)
-            return part == .weight ? numbers.weight?.amount ?? 0 : Double(numbers.target.amount)
-        }
+        map { part == .weight ? $0.weight?.amount ?? 0 : $0.target.shownAmount }
     }
 
-    /// `amounts(of:)` where the part is Variable and they differ; nil where every set is alike,
-    /// which reads as one number.
+    /// `amounts(of:)` where they differ; nil where every set is alike, which reads as one number.
     func variedAmounts(of part: PlanPart) -> [Double]? {
-        guard isVariable(part) else { return nil }
         let amounts = amounts(of: part)
         return amounts.allSatisfy { $0 == amounts.first } ? nil : amounts
     }
@@ -42,25 +39,92 @@ extension WorkoutExercise {
         dialed: Bool = false,
         locale: Locale,
     ) -> String? {
-        guard isVariable(part) else { return nil }
-        let isRange = isRange || plan.sets > (dialed ? Self.mostListedDialed : Self.mostListed)
+        let isRange = isRange || count > (dialed ? Self.mostListedDialed : Self.mostListed)
         guard let amounts = variedAmounts(of: part) ??
             (dialed && !isRange ? amounts(of: part) : nil)
         else { return nil }
-        let shown = shownRounds(amounts, isRange: isRange)
-        return shown.enumerated().map { index, round in
-            // The last weight brings the unit for them all.
-            if index == shown.count - 1, part == .weight {
-                return plannedNumbers(round: round).weight?
-                    .text(locale: locale, decimals: Self.decimals(dialed: dialed)) ?? ""
+        let shown = shownSets(amounts, isRange: isRange)
+        return shown.enumerated().map { index, numbers in
+            // The last weight or distance brings the unit for them all.
+            if index == shown.count - 1 {
+                if part == .weight {
+                    return numbers.weight?
+                        .text(locale: locale, decimals: SetNumbers.decimals(dialed: dialed)) ?? ""
+                }
+                if case let .distance(distance) = numbers.target {
+                    return distance.text(dialed: dialed, locale: locale)
+                }
             }
-            return lineValue(of: part, round: round, dialed: dialed, locale: locale)
+            return numbers.lineValue(of: part, dialed: dialed, locale: locale)
         }
         .joined(separator: isRange ? "–" : ", ")
     }
 
-    private static func decimals(dialed: Bool) -> ClosedRange<Int> {
+    /// The target, or the weight, in words, for VoiceOver, with nothing of what it is for:
+    /// "10 reps"; where the sets differ, each one's, the last with its unit, "12, 10, and 8
+    /// reps", "30, 35, and 40 pounds", "30 seconds, 45 seconds, and 1 minute"; or their range,
+    /// "6 to 12 reps".
+    func spokenText(of part: PlanPart, locale: Locale) -> String {
+        let shown = variedAmounts(of: part).map { shownSets($0, isRange: !isListed) }
+            ?? Array(prefix(1))
+        let texts = shown.enumerated().map { index, numbers in
+            let isLast = index == shown.count - 1
+            guard part == .weight else {
+                return isLast || numbers.target.isTime ? numbers.target.spokenText(locale: locale)
+                    : numbers.lineValue(of: part, locale: locale)
+            }
+            return isLast ? numbers.weight?.spokenText(locale: locale) ?? ""
+                : numbers.weight?.number(locale: locale) ?? ""
+        }
+        return isListed ? texts.formatted(.list(type: .and).locale(locale))
+            : texts.joined(separator: " to ")
+    }
+
+    /// The sets a value reads, whose numbers are `amounts`: every one, or, as a range, its
+    /// lowest then its highest.
+    private func shownSets(_ amounts: [Double], isRange: Bool) -> [SetNumbers] {
+        guard isRange else { return self }
+        let byAmount = amounts.indices.sorted { amounts[$0] < amounts[$1] }
+        return [byAmount.first, byAmount.last].compactMap { $0.map { self[$0] } }
+    }
+}
+
+extension SetNumbers {
+    fileprivate static func decimals(dialed: Bool) -> ClosedRange<Int> {
         dialed ? 1 ... 2 : 0 ... 2
+    }
+
+    /// The target's number alone, or the weight's: "12", "35", "1m 30s"; with `dialed`, in the
+    /// one shape it keeps while a ruler sets it, "35.0", "1m 0s".
+    func lineValue(of part: PlanPart, dialed: Bool = false, locale: Locale) -> String {
+        if part == .weight {
+            return weight?.number(locale: locale, decimals: Self.decimals(dialed: dialed)) ?? ""
+        }
+        return switch target {
+        case let .time(seconds) where dialed:
+            WorkoutExercise.dialedTimeParts(seconds, locale: locale).text
+        case let .distance(distance): distance.number(dialed: dialed, locale: locale)
+        case .reps, .time: target.number(locale: locale)
+        }
+    }
+}
+
+extension WorkoutExercise {
+    /// The numbers each set is planned at, the first first.
+    var plannedSets: [SetNumbers] {
+        rounds.map(plannedNumbers)
+    }
+
+    /// Its Variable part as one value (`[SetNumbers].variedText(of:isRange:dialed:locale:)`);
+    /// nil for a Constant one, which reads as one number.
+    func variedText(
+        of part: PlanPart,
+        isRange: Bool = false,
+        dialed: Bool = false,
+        locale: Locale,
+    ) -> String? {
+        guard isVariable(part) else { return nil }
+        return plannedSets.variedText(of: part, isRange: isRange, dialed: dialed, locale: locale)
     }
 
     /// A set's number alone, as its line in the row's sheet reads it: "12", "35", "1m 30s"; with
@@ -71,42 +135,12 @@ extension WorkoutExercise {
         dialed: Bool = false,
         locale: Locale = .current,
     ) -> String {
-        let numbers = plannedNumbers(round: round)
-        if part == .weight {
-            return numbers.weight?
-                .number(locale: locale, decimals: Self.decimals(dialed: dialed)) ?? ""
-        }
-        if dialed, case let .time(seconds) = numbers.target {
-            return Self.dialedTimeParts(seconds, locale: locale).text
-        }
-        return numbers.target.number(locale: locale)
+        plannedNumbers(round: round).lineValue(of: part, dialed: dialed, locale: locale)
     }
 
-    /// The reps or time, or the weight, in words, for VoiceOver, with nothing of what it is for:
-    /// "10 reps"; where the sets differ, each one's, the last with its unit, "12, 10, and 8
-    /// reps", "30, 35, and 40 pounds", "30 seconds, 45 seconds, and 1 minute"; or their range,
-    /// "6 to 12 reps".
+    /// The target, or the weight, in words, for VoiceOver, with nothing of what it is for
+    /// (`[SetNumbers].spokenText(of:locale:)`).
     func spokenText(of part: PlanPart, locale: Locale) -> String {
-        let shown = variedAmounts(of: part).map { shownRounds($0, isRange: !isListed) } ?? [1]
-        let texts = shown.enumerated().map { index, round in
-            let numbers = plannedNumbers(round: round)
-            let isLast = index == shown.count - 1
-            guard part == .weight else {
-                return isLast || numbers.target.isTime ? numbers.target.spokenText(locale: locale)
-                    : numbers.target.number(locale: locale)
-            }
-            return isLast ? numbers.weight?.spokenText(locale: locale) ?? ""
-                : numbers.weight?.number(locale: locale) ?? ""
-        }
-        return isListed ? texts.formatted(.list(type: .and).locale(locale))
-            : texts.joined(separator: " to ")
-    }
-
-    /// The rounds a value reads, whose numbers are `amounts`: every one, or, as a range, its
-    /// lowest then its highest.
-    private func shownRounds(_ amounts: [Double], isRange: Bool) -> [Int] {
-        guard isRange else { return Array(rounds) }
-        let byAmount = amounts.indices.sorted { amounts[$0] < amounts[$1] }
-        return [byAmount.first, byAmount.last].compactMap { $0.map { $0 + 1 } }
+        plannedSets.spokenText(of: part, locale: locale)
     }
 }

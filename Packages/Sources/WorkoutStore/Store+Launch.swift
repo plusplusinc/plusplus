@@ -28,4 +28,9 @@ extension Store {
             }
         }
     }
+
+    /// The workout session `id` as stored; nil if there is none.
+    public func workoutSession(_ id: WorkoutSession.ID) throws -> WorkoutSession? {
+        try storedWorkoutSession(id: id)?.workoutSession
+    }
 }

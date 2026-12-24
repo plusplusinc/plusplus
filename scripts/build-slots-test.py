@@ -15,6 +15,17 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parent / "build-slots.py"
 # Says it started, then holds its slot until its input closes.
 HOLD = "echo started; read -r _; echo done"
+# Runs the script with a pause just after each command it starts, for a stop to land in.
+SLOW_START = """
+import runpy, subprocess, sys, time
+class Popen(subprocess.Popen):
+    def __init__(self, *args, **options):
+        super().__init__(*args, **options)
+        time.sleep(0.3)
+subprocess.Popen = Popen
+del sys.argv[0]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
 
 
 class Slots(unittest.TestCase):
@@ -25,11 +36,11 @@ class Slots(unittest.TestCase):
         self.env["PLUSPLUS_MAX_BUILDS"] = "1"
         subprocess.run(["git", "init", "--quiet", self.clone], check=True, env=self.env)
 
-    def start(self, command, **env):
-        process = subprocess.Popen([sys.executable, "-I", SCRIPT, self.clone, "sh", "-c", command],
+    def start(self, command, *python, **env):
+        process = subprocess.Popen([sys.executable, "-I", *python, SCRIPT, self.clone, "sh", "-c", command],
                                    env={**self.env, **env}, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, text=True)
-        self.addCleanup(process.communicate)
+        self.addCleanup(process.communicate, timeout=20)
         self.addCleanup(process.kill)
         return process
 
@@ -73,8 +84,10 @@ class Slots(unittest.TestCase):
         self.holding().kill()
         self.assertEqual(self.start("echo next").communicate(timeout=20)[0], "next\n")
 
-    def test_a_stopped_build_stops_its_command(self):
-        holder = self.start("trap 'echo stopped; exit 3' TERM; echo started; while :; do sleep 0.1; done")
+    def test_a_build_stopped_as_it_starts_stops_its_command(self):
+        # The command ends by itself in time, so a failure leaves nothing running.
+        holder = self.start("trap 'echo stopped; exit 3' TERM; echo started; "
+                            "for _ in $(seq 50); do sleep 0.1; done", "-c", SLOW_START)
         holder.stdout.readline()
         holder.send_signal(signal.SIGTERM)
         self.assertEqual(holder.communicate(timeout=20)[0], "stopped\n")

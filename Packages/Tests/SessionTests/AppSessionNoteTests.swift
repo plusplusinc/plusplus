@@ -93,7 +93,8 @@ struct AppSessionNoteTests {
         }
         await customize.value
         await note.value
-        let read = try #require(try await relaunch().exercises().exercise(id: bench.id))
+        let list = try await relaunch().exercises(weightUnit: .pounds)
+        let read = try #require(list.exercise(id: bench.id))
         #expect(read.name == "Flat dumbbell press")
         #expect(read.note == "Seat on 4")
         #expect(session.current.exercises[1].exercise == read)
@@ -118,7 +119,8 @@ struct AppSessionNoteTests {
         }
         await note.value
         await customize.value
-        let read = try #require(try await relaunch().exercises().exercise(id: bench.id))
+        let list = try await relaunch().exercises(weightUnit: .pounds)
+        let read = try #require(list.exercise(id: bench.id))
         #expect(read.name == "Flat dumbbell press")
         #expect(read.note == "Seat on 4")
     }
@@ -137,11 +139,15 @@ struct AppSessionNoteTests {
         edited.exercises[0].plan.sets = 9
         await session.changeExercises(
             weightUnit: .pounds,
-            storing: { store in
-                try await store.saveNote("Seat on 4", ofBuiltIn: "dumbbell-bench-press")
-                session.save(edited)
+            storing: {
+                .save(.note("dumbbell-bench-press")) {
+                    try await $0.saveNote("Seat on 4", ofBuiltIn: "dumbbell-bench-press")
+                }
             },
-            listing: { $0.noting("dumbbell-bench-press", "Seat on 4") },
+            listing: {
+                session.save(edited)
+                return $0.noting("dumbbell-bench-press", "Seat on 4")
+            },
         )
         session.holdSaves(false)
         #expect(session.current.exercises.map(\.plan.sets) == [9, workout.exercises[1].plan.sets])

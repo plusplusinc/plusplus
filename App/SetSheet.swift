@@ -15,7 +15,7 @@ struct SetSheet: View {
     /// The row at the set's numbers; a change to its plan is the set's change.
     @Binding var item: WorkoutExercise
     let title: String
-    /// What it steps, in order: reps or time, and weight.
+    /// What it steps, in order: reps, time, or distance, and weight.
     let parts: [PlanPart]
     /// The row's plan, as the last line states it: "10 × 35 lb"; nil after the workout.
     let plan: String?
@@ -48,6 +48,7 @@ struct SetSheet: View {
             }
         }
         .onAppear { open = opensOn }
+        .onChange(of: item) { hold.landed() }
         // Swiped down while a ruler coasts: what it showed last goes out.
         .onDisappear { rulerMoved(.resting) }
         .sheetFits(fitted)
@@ -110,20 +111,18 @@ struct SetSheet: View {
     /// The row as shown: a ruler's drag lands in the sheet until it lifts, a step goes out at
     /// once.
     private var held: Binding<WorkoutExercise> {
-        Binding {
-            hold.shown(item)
-        } set: { changed in
-            if let changed = hold.change(changed, stored: item) {
+        Binding { hold.row(over: item) } set: { changed in
+            if let changed = hold.change(changed, stored: hold.current(item)) {
                 item = changed
             }
         }
     }
 
-    /// A drag's value goes out at the lift and again as the ruler comes to rest, whole: what goes
-    /// out is the set's numbers alone, so nothing else on the row is written over.
+    /// A drag's value goes out at the lift and again as the ruler comes to rest, over the set's
+    /// numbers as they are then: the Watch's crown may have turned the other one meanwhile.
     private func rulerMoved(_ motion: RulerMotion) {
-        if let edit = hold.move(motion) {
-            item = edit.to
+        if let row = hold.move(motion, over: item) {
+            item = row
         }
     }
 }

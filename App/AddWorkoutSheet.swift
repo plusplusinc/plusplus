@@ -19,7 +19,9 @@ import WorkoutStore
 /// workout to the order's end and closes the sheet (`onAdd`). "Create workout" is the matches'
 /// last row, where Add exercise puts its Create row, before any "Also needs" section, and is
 /// there with no filter on too, so the sheet always offers it, alone when nothing else is left
-/// to add: it closes the sheet and pushes a new workout to be built (`onCreate`).
+/// to add: it closes the sheet and pushes a new workout to be built (`onCreate`). With a search
+/// typed it reads Create “…” and makes one of that name, as on Workouts, and goes while a row has
+/// exactly that name.
 ///
 /// A row held opens the system's context menu with Delete, red with a trash, the row lifted on
 /// a rounded platter, as Add exercise's hold menu and the Workouts list's are. It asks first in
@@ -32,7 +34,7 @@ struct AddWorkoutSheet: View {
     /// Names and orders the workouts' equipment, and the Equipment filter's choices.
     let equipment: EquipmentList
     let onAdd: (Workout.ID) -> Void
-    let onCreate: () -> Void
+    let onCreate: (_ name: String) -> Void
     /// Deletes the workout; it is gone from `workouts` once stored.
     let onDelete: (Workout.ID) async -> Void
     /// Runs as search opens or a filter's button is tapped, in the tap's own transaction.
@@ -47,6 +49,7 @@ struct AddWorkoutSheet: View {
     }
 
     @State private var query = ""
+    @State private var scrollPosition = ScrollPosition()
     /// The workout Delete last asked about, kept as the alert goes, so its title keeps the name.
     @State private var deleting: Workout?
     @State private var isAskingToDelete = false
@@ -72,7 +75,7 @@ struct AddWorkoutSheet: View {
                     }
                 }
                 .modifier(BarSearch(
-                    text: $query,
+                    text: $query.showingTop(of: $scrollPosition),
                     title: "Add workout",
                     leading: GlassCloseButton("Close") { dismiss() },
                     onOpen: onExpand,
@@ -99,7 +102,7 @@ struct AddWorkoutSheet: View {
         }
         Task {
             await onDelete(id)
-            // Gone from `workouts` once stored; back in the list if the delete failed.
+            // Gone from `workouts` by now; back in the list if a switch was under way.
             withAnimation(.snappy) {
                 _ = leaving.remove(id)
             }
@@ -111,9 +114,12 @@ struct AddWorkoutSheet: View {
             workouts.compactMap { workout in workout.summary.map { (workout.id, $0) } },
             uniquingKeysWith: { first, _ in first },
         )
-        let items = Self.items(searched, filter: filter, equipment: equipment) {
-            summaries[$0.id]
-        }
+        let searched = searched
+        let filtered = filter.filtered(searched, equipment: equipment) { summaries[$0.id] }
+        let items = WorkoutsItem.items(
+            filtered,
+            creating: namer.createdName(from: query, among: searched, offersUnnamed: true),
+        )
         let fullBar = WorkoutSummary.fullBarMinutes(among: items.compactMap {
             $0.workout.flatMap { summaries[$0.id] }
         })
@@ -123,8 +129,8 @@ struct AddWorkoutSheet: View {
                     switch item {
                     case let .workout(workout):
                         row(workout, summary: summaries[workout.id], fullBar: fullBar)
-                    case .create:
-                        createRow
+                    case let .create(name):
+                        createRow(named: name)
                     case let .needs(piece):
                         NeedsHeader(
                             needed: equipment.needed(piece) ?? "",
@@ -142,30 +148,16 @@ struct AddWorkoutSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, Spacing.md)
         }
+        .scrollPosition($scrollPosition)
         // As the system's search does: a drag down the list drops the keyboard.
         .scrollDismissesKeyboard(.immediately)
         .containerBackground(Color.pp(.background), for: .navigation)
     }
 
-    /// The Workouts list's entries for `workouts` under `filter`, with Create workout the last
-    /// of the matches whether or not a filter is on.
-    static func items(
-        _ workouts: [Workout],
-        filter: WorkoutFilter,
-        equipment: EquipmentList,
-        summary: (Workout) -> WorkoutSummary?,
-    ) -> [WorkoutsItem] {
-        let filtered = filter.filtered(workouts, equipment: equipment, summary: summary)
-        let items = WorkoutsItem.items(filtered, filter: filter)
-        return filter.isOn ? items : items + [.create]
-    }
-
-    /// The workouts whose shown names hold the typed words, or all of them with none typed.
+    /// The workouts whose shown names hold the typed words, or all of them with none typed, as
+    /// the Workouts list searches them.
     private var searched: [Workout] {
-        let kept = workouts.filter { !leaving.contains($0.id) }
-        let typed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !typed.isEmpty else { return kept }
-        return kept.filter { namer.listedName(of: $0).localizedStandardContains(typed) }
+        namer.workouts(workouts.filter { !leaving.contains($0.id) }, matching: query)
     }
 
     /// A filter's sheet, over the sheet taken to full height, as Add exercise's.
@@ -184,9 +176,11 @@ struct AddWorkoutSheet: View {
         }
     }
 
-    private var createRow: some View {
-        Button(action: onCreate) {
-            CreateLabel(title: "Create workout", detail: nil)
+    private func createRow(named name: String) -> some View {
+        Button {
+            onCreate(name)
+        } label: {
+            CreateLabel(title: WorkoutsItem.createTitle(named: name), detail: nil)
                 .listRowRoom()
                 .contentShape(.rect)
         }
@@ -228,7 +222,7 @@ struct AddWorkoutSheet: View {
         namer: .muscleGroupsOnly,
         equipment: .builtIn,
         onAdd: { _ in },
-        onCreate: { },
+        onCreate: { _ in },
         onDelete: { _ in },
         onExpand: { },
     )

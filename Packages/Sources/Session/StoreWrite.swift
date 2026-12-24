@@ -1,0 +1,88 @@
+import Foundation
+import WorkoutStore
+
+/// One write of the session's to the store, the whole of what it is of, so a newer one can take
+/// the place of one the store refused.
+enum StoreWrite {
+    case workout(AppSession.WorkoutSave)
+    case workoutSession(WorkoutSession, owesHealth: Bool = false)
+    /// Log's Delete, which the store refuses for one it has in progress.
+    case deleteWorkoutSession(WorkoutSession.ID)
+    /// Any other save, its values worked out before it is sent, so made again it stores the same.
+    case save(Key, (Store) async throws -> Void)
+    /// Deletes whatever is stored of it: for a workout session, Discard.
+    case delete(Key)
+
+    /// What a write is of: a newer one takes the place of an older one waiting.
+    enum Key: Hashable, Codable {
+        case workout(Workout.ID)
+        /// The workout last opened, for the next launch to open it.
+        case opened
+        case workoutSession(WorkoutSession.ID)
+        case weekPlan
+        /// A created exercise.
+        case exercise(Exercise.ID)
+        /// A built-in's customization, and its note, stored apart.
+        case customization(Exercise.ID)
+        case note(Exercise.ID)
+        /// A piece of equipment, by its raw value.
+        case equipment(String)
+    }
+
+    var key: Key {
+        switch self {
+        case let .workout(save): .workout(save.workout.id)
+        case let .workoutSession(workoutSession, _): .workoutSession(workoutSession.id)
+        case let .deleteWorkoutSession(id): .workoutSession(id)
+        case let .save(key, _), let .delete(key): key
+        }
+    }
+
+    /// Whether nothing of what it is of is ever written after it.
+    var isDelete: Bool {
+        switch self {
+        case .delete, .deleteWorkoutSession: true
+        case .workout, .workoutSession, .save: false
+        }
+    }
+
+    /// The write in place of `older`, of the same key and still waiting. Each holds the whole of
+    /// what it is of, but for two things: an edit by hand under a change that wasn't one, which
+    /// still counts as when the workout was last edited; and a workout deleted from Log before
+    /// its Finish landed, which the store has in progress.
+    func replacing(_ older: Self?) -> Self {
+        switch (self, older) {
+        case (.workout(var save), let .workout(earlier)?) where earlier.isEdit && !save.isEdit:
+            save.isEdit = true
+            save.at = earlier.at
+            return .workout(save)
+        case (.deleteWorkoutSession, .workoutSession?):
+            return .delete(key)
+        default:
+            return self
+        }
+    }
+
+    func land(in store: Store) async throws {
+        switch self {
+        case let .workout(save):
+            try await store.save(
+                save.workout,
+                lastNumbers: save.lastNumbers,
+                at: save.at,
+                keepsEmpty: save.keepsEmpty,
+                isEdit: save.isEdit,
+            )
+        case let .workoutSession(workoutSession, owesHealth):
+            try await store.save(workoutSession, owesHealth: owesHealth)
+        case let .deleteWorkoutSession(id): try await store.deleteWorkoutSession(id)
+        case let .save(_, save): try await save(store)
+        case let .delete(.workout(id)): try await store.deleteWorkout(id)
+        case let .delete(.workoutSession(id)): try await store.discardWorkoutSession(id)
+        case let .delete(.exercise(id)): try await store.deleteExercise(id)
+        case let .delete(.equipment(id)):
+            try await store.deleteEquipment(Equipment(rawValue: id))
+        case .delete(.opened), .delete(.weekPlan), .delete(.customization), .delete(.note): break
+        }
+    }
+}

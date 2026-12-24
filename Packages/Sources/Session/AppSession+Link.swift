@@ -14,6 +14,16 @@ extension AppSession {
         }
     }
 
+    /// The Watch's heart rate, for the workout screen to show; not another workout's, nor one
+    /// a later reading overtook on the way.
+    func take(_ reading: HeartRate, for id: UUID?) {
+        guard let workoutSession, id == workoutSession.id,
+              reading.at >= heartRate?.at ?? .distantPast
+        else { return }
+        heartRate = reading
+        health.noteWatchHeartRate()
+    }
+
     /// An action from the Watch applied whole (`LiveWorkout.isAppliedWhole(_:)`), with nothing
     /// for the screen to play. A Continue that ends the wrist's own pause, not the one in
     /// progress here: that pause is kept, and one in progress here goes on. A set logged in an

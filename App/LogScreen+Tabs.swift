@@ -128,6 +128,11 @@ extension LogScreen {
         return Text(attributed)
             .font(.ppRowDetail)
             .foregroundStyle(.pp(.textSecondary))
+            // Its words change at once and move with the calendar under them: crossfaded as the
+            // Apple Health card's room closes, the new words were drawn where the count was
+            // going, over the card, and the old ones where it had been.
+            .contentTransition(.identity)
+            .geometryGroup()
             .accessibilityAddTraits(.isHeader)
     }
 
@@ -174,6 +179,12 @@ extension LogScreen {
                 Button("Delete", role: .destructive) { askToDelete(workoutSession) }
             }
             .padding(.trailing, -overhang)
+            // Deleted, it goes as the Apple Health card does, so the row rising into its room
+            // never shows over its words (`delete(_:)`).
+            .transition(.asymmetric(
+                insertion: .opacity,
+                removal: reduceMotion ? .fade : AnyTransition(.cutAway),
+            ))
             .opacity(workoutSession.id == fadingIn ? 0 : 1)
             .onAppear { fadesIn(workoutSession.id) }
         } }

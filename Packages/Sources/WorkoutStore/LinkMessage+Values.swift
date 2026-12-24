@@ -15,6 +15,7 @@ public struct WirePlan: Codable, Equatable, Sendable {
         var load: String?
         var sets: Int
         var target: WireTarget
+        /// In the unit the phone shows it in, which the Watch shows the row's logged sets in too.
         var weight: WireWeight?
         /// Each set's own reps or seconds, as `target` is, the first set's first, where they are
         /// Variable; nil, and left out of the message, where every set takes `target`. A Watch
@@ -22,6 +23,8 @@ public struct WirePlan: Codable, Equatable, Sendable {
         /// numbers, the phone logs at the set's own; so the wire's version stays, and no set
         /// logged between two installs is dropped.
         var setTargets: [Int]?
+        /// Each set's own distance, in `target`'s unit, likewise.
+        var setDistances: [Double]?
         /// Each set's own weight, in `weight`'s unit, likewise.
         var setWeights: [Double]?
         var rest: Int
@@ -44,6 +47,9 @@ public struct WirePlan: Codable, Equatable, Sendable {
                     plan.repsBySet = bySet
                 }
             }
+            if let setDistances {
+                plan.distanceBySet = SetValues(isVariable: true, values: setDistances)
+            }
             if let setWeights {
                 plan.weightBySet = SetValues(isVariable: true, values: setWeights)
             }
@@ -59,18 +65,20 @@ public struct WirePlan: Codable, Equatable, Sendable {
         id = workout.id
         name = workout.name
         rows = workout.exercises.map { row in
-            Row(
+            let setTargets = row.isVariable(.target) ? row.plannedSets.amounts(of: .target) : nil
+            let isDistance = row.plan.target.measure == .distance
+            return Row(
                 id: row.id,
                 exerciseID: row.exercise.id,
                 name: row.exercise.name,
                 isPerSide: row.exercise.isPerSide,
                 load: row.exercise.load.map { "\($0)" },
                 sets: row.plan.sets,
-                target: WireTarget(row.plan.target),
-                weight: row.plan.weight.map(WireWeight.init),
-                setTargets: row.isVariable(.target)
-                    ? row.amounts(of: .target).map { Int($0) } : nil,
-                setWeights: row.isVariable(.weight) ? row.amounts(of: .weight) : nil,
+                target: WireTarget(row.shownTarget),
+                weight: row.shownWeight.map(WireWeight.init),
+                setTargets: isDistance ? nil : setTargets?.map { Int($0) },
+                setDistances: isDistance ? setTargets : nil,
+                setWeights: row.isVariable(.weight) ? row.plannedSets.amounts(of: .weight) : nil,
                 rest: row.rest,
                 supersetID: row.supersetID,
                 roundRest: workout.restAfterRound(of: row.id),
@@ -91,7 +99,7 @@ public struct WirePlan: Codable, Equatable, Sendable {
                     load: row.load.flatMap(Load.init(wire:)),
                     perSide: row.isPerSide,
                     tags: .groupOnly,
-                ),
+                ).weighed(in: row.weight?.weight.unit).measured(in: row.target.unit),
                 plan: row.plan,
                 supersetID: row.supersetID,
                 roundRest: row.roundRest.map { Rest.byHand(seconds: $0) } ?? .neverSet,
@@ -114,16 +122,31 @@ extension Load {
 public struct WireTarget: Codable, Equatable, Sendable {
     var reps: Int?
     var seconds: Int?
+    /// A distance and `DistanceUnit`'s raw value, both or neither. A build without them reads a
+    /// distance as 0 reps, which fits no distance's plan (`SetNumbers.fits(_:)`), so the phone
+    /// logs that Watch's sets at their own distances and drops its changes to their numbers.
+    var distance: Double?
+    var distanceUnit: String?
 
     init(_ target: SetTarget) {
         switch target {
         case let .reps(reps): self.reps = reps
         case let .time(seconds): self.seconds = seconds
+        case let .distance(distance):
+            self.distance = distance.amount
+            distanceUnit = distance.unit.rawValue
         }
     }
 
+    var unit: DistanceUnit? {
+        distanceUnit.flatMap(DistanceUnit.init(rawValue:))
+    }
+
     var target: SetTarget {
-        seconds.map { .time(seconds: $0) } ?? .reps(reps ?? 0)
+        if let distance, let unit {
+            return .distance(Distance(distance, unit))
+        }
+        return seconds.map { .time(seconds: $0) } ?? .reps(reps ?? 0)
     }
 }
 
@@ -287,6 +310,21 @@ public struct WireSession: Codable, Equatable, Sendable {
     }
 }
 
+/// A heart rate reading, at the Watch's own time for it.
+public struct WireHeartRate: Codable, Equatable, Sendable {
+    var beatsPerMinute: Double
+    var at: Date
+
+    public init(_ reading: HeartRate) {
+        beatsPerMinute = reading.beatsPerMinute
+        at = reading.at
+    }
+
+    public var reading: HeartRate {
+        HeartRate(beatsPerMinute: beatsPerMinute, at: at)
+    }
+}
+
 /// A set's own numbers, as the current set holds them: each value left out where the set
 /// follows its plan's.
 public struct WireOwn: Codable, Equatable, Sendable {
@@ -304,77 +342,5 @@ public struct WireOwn: Codable, Equatable, Sendable {
     var own: SetOwnNumbers? {
         let own = SetOwnNumbers(set: set.planned, target: target?.target, weight: weight?.weight)
         return own.isEmpty ? nil : own
-    }
-}
-
-/// A `WorkoutAction` on the wire. Each field but `kind` is optional and left out when nil, so
-/// a field added later leaves what an older build sends, and reads, as it was.
-public struct WireAction: Codable, Equatable, Sendable {
-    var kind: String
-    var set: WireSet?
-    var seconds: Int?
-    var count: WireCount?
-    /// A set's numbers: a log's own, when it has them, and a change's.
-    var target: WireTarget?
-    var weight: WireWeight?
-    /// A Continue's: when the pause it ends began, as the device that tapped it saw it, so the
-    /// other keeps a pause it heard late as one (`WorkoutSession.resuming(at:since:)`).
-    public internal(set) var since: Date?
-    /// A log's: the set as the wrist logged it, its exercise's id and name with it, for a phone
-    /// whose workout no longer holds its row (`LiveWorkout.loggedInRowGone(_:)`). A phone build
-    /// without the field ignores it, and drops such a set.
-    var logged: WireLogged?
-
-    init(_ action: WorkoutAction) {
-        switch action {
-        case let .log(set, done): kind = "log"
-            self.set = WireSet(set)
-            numbers = done
-        case let .change(set, to): kind = "change"
-            self.set = WireSet(set)
-            numbers = to
-        case .skipRest: kind = "skipRest"
-        case let .extendRest(seconds): kind = "extendRest"
-            self.seconds = seconds
-        case let .extendCount(seconds): kind = "extendCount"
-            self.seconds = seconds
-        case let .beginCount(count): kind = "beginCount"
-            self.count = WireCount(count)
-        case .pause: kind = "pause"
-        case .resume: kind = "resume"
-        case .finish: kind = "finish"
-        case .discard: kind = "discard"
-        }
-    }
-
-    /// The action, or nil for a kind this build does not know.
-    public var action: WorkoutAction? {
-        switch kind {
-        case "log": set.map { .log($0.planned, done: numbers) }
-        case "change":
-            if let set, let numbers {
-                .change(set.planned, to: numbers)
-            } else {
-                nil
-            }
-        case "skipRest": .skipRest
-        case "extendRest": seconds.map { .extendRest(by: $0) }
-        case "extendCount": seconds.map { .extendCount(by: $0) }
-        case "beginCount": count.map { .beginCount($0.count) }
-        case "pause": .pause
-        case "resume": .resume
-        case "finish": .finish
-        case "discard": .discard
-        default: nil
-        }
-    }
-
-    /// `target` and `weight` as a set's numbers; nil with no `target`.
-    private var numbers: SetNumbers? {
-        get { target.map { SetNumbers($0, weight) } }
-        set {
-            target = newValue.map { WireTarget($0.target) }
-            weight = newValue?.weight.map(WireWeight.init)
-        }
     }
 }

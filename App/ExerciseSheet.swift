@@ -123,6 +123,8 @@ struct ExerciseSheet<Customize: View>: View {
         // Customize pushes, and the sheet rose only with the keyboard and fell back with it.
         .environment(\.expandSheet, SheetExpansion { detent = .large })
         .onAppear(perform: pushCustomizeIfOpening)
+        .onChange(of: item) { hold.landed() }
+        .onChange(of: rounds?.seconds()) { roundRestHold.landed() }
         // Swiped down while a ruler coasts: what it showed last is written.
         .onDisappear {
             if hold.isMoving {

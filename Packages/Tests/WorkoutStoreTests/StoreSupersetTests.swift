@@ -134,7 +134,7 @@ struct StoreSupersetTests {
     private func setReadable(_ isReadable: Bool) throws {
         let context = ModelContext(container)
         let stored = try #require(context.fetch(FetchDescriptor<StoredExercise>()).first)
-        stored.measure = isReadable ? "reps" : "distance"
+        stored.measure = isReadable ? "reps" : "calories"
         try context.save()
     }
 

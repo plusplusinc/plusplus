@@ -34,15 +34,15 @@ struct WorkoutLauncher: View {
     /// Whether the store was saved by a newer version of the app: then only `UpdateScreen` shows,
     /// as updating opens it and trying again wouldn't.
     @State private var isSavedByNewerVersion = false
-    @Environment(\.locale) private var locale
+    @Environment(\.weightUnit) private var weightUnit
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         if let session {
             // A workout pushed onto the Workouts screen takes the edge swipe back, and one in
             // progress, a finish's hold and the screen after it, or a row's sheet asked for, keeps
-            // the drawer shut: the swipe never begins, and the session refuses any other open. A
-            // swipe under way keeps a row's sheet out.
+            // the drawer shut: the swipe never begins,
+            // and the session refuses any other open. A swipe under way keeps a row's sheet out.
             SideDrawer(
                 isOpen: Binding {
                     session.isDrawerOpen
@@ -91,13 +91,19 @@ struct WorkoutLauncher: View {
                     }
                     // A rest or count may have moved on while the app was away.
                     activity?.refresh()
-                    Task { await session.newDay(weightUnit: WeightUnit(region: locale)) }
+                    Task {
+                        // What stopped a write, such as full storage, may be over.
+                        await session.retryWrites()
+                        // The region may have changed meanwhile, and the unit with it.
+                        await session.useWeightUnit(weightUnit)
+                        await session.newDay(weightUnit: weightUnit)
+                    }
                 }
             }
             .onReceive(
                 NotificationCenter.default
                     .publisher(for: UIApplication.significantTimeChangeNotification),
-            ) { _ in Task { await session.newDay(weightUnit: WeightUnit(region: locale)) } }
+            ) { _ in Task { await session.newDay(weightUnit: weightUnit) } }
         } else if isSavedByNewerVersion {
             UpdateScreen()
         } else {
@@ -135,7 +141,6 @@ struct WorkoutLauncher: View {
                     session.catchUp()
                     link = PhoneLink(session: session, mirror: .live, queue: .live)
                     activity = WorkoutActivityKeeper(session: session)
-                    let weightUnit = WeightUnit(region: locale)
                     // On the Workouts list, after a finish, the list is read before the first
                     // frame, so it never shows empty and then fills.
                     if session.screen == .workouts {
@@ -207,7 +212,6 @@ struct WorkoutLauncher: View {
             #endif
             let opened = try store ?? Store.open(.local)
             store = opened
-            let weightUnit = WeightUnit(region: locale)
             #if DEBUG
             if resetsStore {
                 try await LaunchOptions.resetStore(opened, weightUnit: weightUnit, namer: namer)

@@ -30,9 +30,9 @@ extension AppSession {
         }
     }
 
-    /// While a workout is in progress, and through a trip's lead, as a finish's before Log
-    /// (`isHeldStill`), the drawer stays shut: neither ++ nor a swipe opens it, only the trip. So
-    /// it does on the screen after a workout, which Done alone leaves, by a trip to Log.
+    /// While a workout is in progress, and through a trip's lead, as a finish's before the screen
+    /// after it (`isHeldStill`), the drawer stays shut: neither ++ nor a swipe opens it, only the
+    /// trip. So it does on the screen after a workout, which Done alone leaves, by a trip to Log.
     public var isDrawerLocked: Bool {
         isInProgress || isHeldStill || screen == .finished && trip == nil
     }
@@ -194,8 +194,8 @@ extension AppSession {
         }
     }
 
-    /// Pops the workout pushed onto the Workouts screen or Week, showing that screen again, as
-    /// its back button and back swipe do. A push goes through `open`, `startNew`, or
+    /// Pops the workout pushed onto the Workouts screen or Week, showing that screen again,
+    /// as its back button and back swipe do. A push goes through `open`, `startNew`, or
     /// `startNewInWeek`. Add exercise goes with the workout, and so does New's ask to open it: a
     /// sheet set as a back swipe ends, with nothing left to show it, would otherwise come up over
     /// the next workout shown. Refused while a workout is in progress, which nothing leaves until
@@ -215,9 +215,48 @@ extension AppSession {
         addExercise = nil
     }
 
-    /// The list a screen a workout is pushed onto draws, Workouts or Routine: `held`, the list
-    /// as the push left it, while something is pushed, so an edit to the workout redraws nothing
-    /// hidden; the list as it is now once nothing is, whatever popped it.
+    /// Pushes a new, empty workout onto the Workouts screen; an empty one open already is shown
+    /// as it is. Nothing is saved for the new workout until it changes. Either way Add exercise
+    /// starts with no filter: to the person, New is a different workout.
+    public func startNew() async {
+        await startNew(named: "", pushing: .pushedWorkout)
+    }
+
+    /// `startNew()`, on `pushed`, for a workout with a `name`, typed in a search: that one is
+    /// always made, and saved at once, as an exercise made from a search is. False when another
+    /// switch took the tap.
+    @discardableResult
+    func startNew(named name: String, pushing pushed: Screen) async -> Bool {
+        guard !isSwitching else { return false }
+        addExerciseFilter = ExerciseFilter()
+        guard !(name.isEmpty && current.holdsNothing) else {
+            show(current, on: pushed)
+            return true
+        }
+        let made = Workout(name: name)
+        await switchTo(pushing: pushed) { made }
+        guard current.id == made.id else { return false }
+        if !name.isEmpty {
+            save(current)
+        }
+        return true
+    }
+
+    /// New from the Workouts list's Create row, shown while any of its filters is on or a search
+    /// is typed: `startNew()`, with the `name` typed, if any, then Add exercise starts on the
+    /// list's Muscle and Equipment filters, its Length carrying nothing, and comes up by itself
+    /// once the workout screen has arrived and the new workout has rested
+    /// (`takeAddExerciseOnShow(after:isTouched:)`), with no filter if none carried.
+    public func startNew(from listFilter: WorkoutFilter, named name: String = "") async {
+        guard await startNew(named: name, pushing: .pushedWorkout) else { return }
+        // After the show, whose reset on a new workout's id would wipe it.
+        addExerciseFilter = listFilter.carried
+        opensAddExerciseOnShow = true
+    }
+
+    /// The list a screen a workout is pushed onto draws, Workouts or Routine: `held`, the
+    /// list as the push left it, while something is pushed, so an edit to the workout redraws
+    /// nothing hidden; the list as it is now once nothing is, whatever popped it.
     public func listed(heldWhilePushed held: [Workout]?) -> [Workout] {
         if screen.isPushed, let held { held } else { listed }
     }

@@ -3,12 +3,12 @@ import SwiftUI
 import WorkoutStore
 
 /// One of a workout row's planned numbers in a sheet, as a `ValueRow`: its label, its value, its
-/// − and + keys within the plan's limits, and, for a weight, a timed set's time, or a rest, a
-/// ruler. The exercise sheet shows one per part of the row's plan; a set's own sheet, its reps or
-/// time and its weight, over a copy of the row at the set's numbers. While a ruler shows, its
-/// value keeps one shape, a weight one decimal and a time or rest both its units ("0m 45s"), so
-/// its parts don't come and go as it turns; the shape changes in the open's own transaction, so
-/// the value's numeric transition slides it in and out with the row.
+/// − and + keys within the plan's limits, and, for a weight, a timed set's time, a distance, or a
+/// rest, a ruler. The exercise sheet shows one per part of the row's plan; a set's own sheet, its
+/// target and its weight, over a copy of the row at the set's numbers. While a ruler shows, its
+/// value keeps one shape, a weight, miles, or kilometers one decimal and a time or rest both its
+/// units ("0m 45s"), so its parts don't come and go as it turns; the shape changes in the open's
+/// own transaction, so the value's numeric transition slides it in and out with the row.
 struct PlanValueRow<Accessory: View, Footer: View>: View {
     @Binding var item: WorkoutExercise
     let part: PlanPart
@@ -115,27 +115,32 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
         )
     }
 
-    /// The weight, a timed set's time, or a rest, dragged on a ruler in its open row; `set` takes
-    /// each value it passes.
+    /// The weight, a timed set's time, a distance, or a rest, dragged on a ruler in its open row;
+    /// `set` takes each value it passes.
     private func ruler(
         _ row: WorkoutExercise,
         set: @escaping (Double) -> Void,
     ) -> ValueRuler? {
         switch part {
         case .weight:
-            guard let amount = row.plan.weight?.amount, let range = row.weightRange
-            else { return nil }
+            guard let range = row.weightRange else { return nil }
             let locale = locale
             return ValueRuler(
-                value: amount,
+                value: row.amount(of: .weight),
                 range: range,
                 label: { $0.formatted(.number.precision(.fractionLength(0 ... 1)).locale(locale)) },
                 onChange: set,
             )
         case .target:
-            guard case let .time(seconds) = row.plan.target else { return nil }
-            return .time(seconds, range: WorkoutExercise.timeRange, locale: locale) {
-                set(Double($0))
+            return switch row.shownTarget {
+            case .reps:
+                nil
+            case let .time(seconds):
+                .time(seconds, range: WorkoutExercise.timeRange, locale: locale) {
+                    set(Double($0))
+                }
+            case let .distance(distance):
+                .distance(distance.amount, in: distance.unit, locale: locale, set: set)
             }
         case .rest:
             return .time(row.rest, range: WorkoutExercise.restRange, locale: locale) {
@@ -194,7 +199,7 @@ extension StepDirection {
 }
 
 extension ValueRuler {
-    /// Wide enough to drag a 5 s tick at a time.
+    /// Wide enough to drag a 5 s tick, or a tenth of a mile, at a time.
     private static var timeSpacing: CGFloat {
         10
     }
@@ -218,6 +223,26 @@ extension ValueRuler {
             spacing: timeSpacing,
             label: { WorkoutExercise.rulerTime(Int($0), locale: locale) },
             onChange: { set(Int($0.rounded())) },
+        )
+    }
+
+    /// A ruler in a distance's unit: a tick each of its steps, taller each five and tallest,
+    /// labeled, each ten, so whole miles and kilometers, or each 500 m.
+    static func distance(
+        _ amount: Double,
+        in unit: DistanceUnit,
+        locale: Locale,
+        set: @escaping (Double) -> Void,
+    ) -> ValueRuler {
+        ValueRuler(
+            value: amount,
+            range: unit.range,
+            tick: unit.step,
+            medium: unit.step * 5,
+            major: unit.step * 10,
+            spacing: timeSpacing,
+            label: { $0.formatted(.number.precision(.fractionLength(0)).locale(locale)) },
+            onChange: set,
         )
     }
 }

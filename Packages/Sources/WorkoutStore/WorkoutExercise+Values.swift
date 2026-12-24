@@ -3,23 +3,18 @@ import Foundation
 // A row's values one part at a time, as its sheet shows them and steps them.
 
 extension WorkoutExercise {
-    /// What a part is called: "Sets", "Reps" or "Time", "Weight".
+    /// What a part is called: "Sets", "Reps", "Time", or "Distance", "Weight".
     public func label(of part: PlanPart) -> String {
         switch part {
         case .sets: "Sets"
-        case .target:
-            if case .time = plan.target {
-                "Time"
-            } else {
-                "Reps"
-            }
+        case .target: plan.target.measure.name
         case .weight: "Weight"
         case .rest: "Rest"
         }
     }
 
     /// A part's value under its label, saying what it is for as the row does: "3", "10 per
-    /// side", "2m 30s", "20 lb/side"; where its sets differ, "12, 10, 8" (`variedText`).
+    /// side", "2m 30s", "1.5 mi", "20 lb/side"; where its sets differ, "12, 10, 8" (`variedText`).
     public func value(of part: PlanPart, locale: Locale = .current) -> String {
         if isVariable(part) {
             return variedText(of: part, locale: locale).map { qualified($0, part) }
@@ -30,25 +25,22 @@ extension WorkoutExercise {
             plan.sets.localized(locale)
         case .target:
             timeParts(of: part, dialed: false, locale: locale)?.text
-                ?? qualified(plan.target.number(locale: locale), .target)
+                ?? qualified(shownTarget.number(locale: locale), .target)
         case .weight:
-            qualified(plan.weight?.text(locale: locale) ?? "", .weight)
+            qualified(shownWeight?.text(locale: locale) ?? "", .weight)
         case .rest:
             Self.restParts(rest, dialed: false, locale: locale).text
         }
     }
 
-    /// A part's value as a number, the one its text reads: sets, reps or seconds, the weight in
-    /// its unit, the rest in seconds. A row's digits roll up or down by it.
+    /// A part's value as a number, the one its text reads: sets, reps or seconds, a distance or
+    /// the weight in the unit it shows in, the rest in seconds. A row's digits roll up or down by
+    /// it.
     public func amount(of part: PlanPart) -> Double {
         switch part {
         case .sets: Double(plan.sets)
-        case .target:
-            switch plan.target {
-            case let .reps(reps): Double(reps)
-            case let .time(seconds): Double(seconds)
-            }
-        case .weight: plan.weight?.amount ?? 0
+        case .target: shownTarget.shownAmount
+        case .weight: shownWeight?.amount ?? 0
         case .rest: Double(rest)
         }
     }
@@ -56,7 +48,7 @@ extension WorkoutExercise {
     /// The weight as its open row reads it while a ruler sets it, always one decimal or two,
     /// "25.0 lb", "27.5 lb/side", so its digits keep their count as the ruler turns.
     public func dialedWeight(locale: Locale = .current) -> String {
-        qualified(plan.weight?.text(locale: locale, decimals: 1 ... 2) ?? "", .weight)
+        qualified(shownWeight?.text(locale: locale, decimals: 1 ... 2) ?? "", .weight)
     }
 
     /// A part's value in words, for VoiceOver: "3 sets", "10 reps per side", "20 pounds per
@@ -89,9 +81,8 @@ extension WorkoutExercise {
     }
 
     /// A timed set's time or a rest in its parts, as `value(of:)` reads it, or with `dialed`,
-    /// as `dialedValue(of:)` does; nil for sets, reps, a weight, and a time that is Variable,
-    /// which reads as text. A time done one side at a
-    /// time ends "per side".
+    /// as `dialedValue(of:)` does; nil for sets, reps, a distance, a weight, and a time that is
+    /// Variable, which reads as text. A time done one side at a time ends "per side".
     public func timeParts(
         of part: PlanPart,
         dialed: Bool,
@@ -116,8 +107,10 @@ extension WorkoutExercise {
     }
 
     /// Moves a part one step up or down: a set or a rep at a time, a time 5 s at a time, a
-    /// weight its load's step in its unit, and a rest to the next 15 s mark. It stops at the
-    /// limits a plan is stored within, a time at 5 s, a weight at zero, and a rest at none.
+    /// distance its unit's step (`DistanceUnit.step`), a weight its load's step in the unit it
+    /// shows in, which it then keeps (20.4 kg, from 45 lb, goes to 22.5 or 20 kg), and a rest to
+    /// the next 15 s mark. It stops at the limits a plan is stored within, a time at 5 s, a
+    /// weight at zero, and a rest at none.
     public mutating func step(_ part: PlanPart, by direction: StepDirection) {
         if let stepped = stepped(part, by: direction) {
             plan = stepped
@@ -129,37 +122,45 @@ extension WorkoutExercise {
         stepped(part, by: direction) != nil
     }
 
-    private func stepped(_ part: PlanPart, by direction: StepDirection) -> ExercisePlan? {
-        var plan = plan
+    /// The range a part's steps stay within and how long one is, in its amount (`amount(of:)`);
+    /// nil for the weight of an exercise without one.
+    func steps(of part: PlanPart) -> (range: ClosedRange<Double>, step: Double)? {
         switch part {
-        case .sets:
-            guard let sets = plan.sets.stepped(delta: direction.unit, within: PlanLimits.sets)
-            else { return nil }
-            plan.sets = sets
+        case .sets: return (PlanLimits.sets.asDoubles, 1)
         case .target:
-            switch plan.target {
-            case let .reps(reps):
-                guard let reps = reps.stepped(delta: direction.unit, within: PlanLimits.reps)
-                else { return nil }
-                plan.target = .reps(reps)
-            case let .time(seconds):
-                let mark = seconds.nextMark(of: Self.timeStep, by: direction)
-                guard let seconds = seconds.stepped(delta: mark - seconds, within: Self.timeRange)
-                else { return nil }
-                plan.target = .time(seconds: seconds)
+            switch shownTarget {
+            case .reps: return (PlanLimits.reps.asDoubles, 1)
+            case .time: return (Self.timeRange.asDoubles, Double(Self.timeStep))
+            case let .distance(distance): return (distance.unit.range, distance.unit.step)
             }
         case .weight:
-            guard var weight = plan.weight, let load = exercise.load, let range = weightRange
+            guard let weight = shownWeight, let load = exercise.load, let range = weightRange
             else { return nil }
-            let step = load.step(in: weight.unit)
-            let mark = weight.amount.nextMark(of: step, by: direction)
-            guard let amount = weight.amount.stepped(delta: mark - weight.amount, within: range)
-            else { return nil }
-            weight.amount = amount
-            plan.weight = weight
-        case .rest:
-            guard let rest = rest.steppedRest(by: direction) else { return nil }
-            plan.rest = .byHand(seconds: rest)
+            return (range, load.step(in: weight.unit))
+        case .rest: return (PlanLimits.rest.asDoubles, Double(PlanLimits.restStep))
+        }
+    }
+
+    private func stepped(_ part: PlanPart, by direction: StepDirection) -> ExercisePlan? {
+        guard let (range, step) = steps(of: part) else { return nil }
+        let now = amount(of: part)
+        let mark = now.nextMark(of: step, by: direction)
+        guard let amount = now.stepped(delta: mark - now, within: range) else { return nil }
+        var plan = plan
+        switch part {
+        case .sets: plan.sets = Int(amount)
+        case .target:
+            plan = plan.measured(in: exercise.distanceUnit)
+            switch plan.target {
+            case .reps: plan.target = .reps(Int(amount))
+            case .time: plan.target = .time(seconds: Int(amount))
+            case let .distance(distance):
+                plan.target = .distance(Distance(setting: amount, distance.unit))
+            }
+        case .weight:
+            plan = plan.weighed(in: exercise.weightUnit)
+            plan.weight?.amount = amount
+        case .rest: plan.rest = .byHand(seconds: Int(amount))
         }
         return plan
     }
@@ -218,9 +219,9 @@ extension WorkoutExercise {
             : TimeText.inSentence(seconds: seconds, locale: locale)
     }
 
-    /// A part's value as its open row reads it while a ruler sets it: a weight with one decimal,
-    /// a time or a rest in `dialedTimeParts`' shape; reps and sets as they read anywhere; each
-    /// set's so where it is Variable, "30.0, 35.0, 40.0 lb".
+    /// A part's value as its open row reads it while a ruler sets it: a weight, miles, or
+    /// kilometers with one decimal, a time or a rest in `dialedTimeParts`' shape; reps and sets as
+    /// they read anywhere; each set's so where it is Variable, "30.0, 35.0, 40.0 lb".
     public func dialedValue(of part: PlanPart, locale: Locale = .current) -> String {
         if isVariable(part) {
             return variedText(of: part, dialed: true, locale: locale).map { qualified($0, part) }
@@ -228,6 +229,9 @@ extension WorkoutExercise {
         }
         if part == .weight {
             return dialedWeight(locale: locale)
+        }
+        if part == .target, case let .distance(distance) = shownTarget {
+            return qualified(distance.text(dialed: true, locale: locale), .target)
         }
         return timeParts(of: part, dialed: true, locale: locale)?.text
             ?? value(of: part, locale: locale)
@@ -240,17 +244,17 @@ extension WorkoutExercise {
         return PlanLimits.weight
     }
 
-    /// Sets the weight to an amount in its own unit, held to `weightRange`.
+    /// Sets the weight to an amount in the unit it shows in, held to `weightRange`.
     public mutating func setWeight(_ amount: Double) {
         guard let range = weightRange else { return }
+        plan = plan.weighed(in: exercise.weightUnit)
         plan.weight?.amount = amount.clamped(to: range)
     }
 }
 
-extension StepDirection {
-    /// One step of a count, a set or a rep, this way.
-    var unit: Int {
-        self == .up ? 1 : -1
+extension ClosedRange<Int> {
+    var asDoubles: ClosedRange<Double> {
+        Double(lowerBound) ... Double(upperBound)
     }
 }
 
@@ -293,11 +297,12 @@ extension Comparable where Self: AdditiveArithmetic {
 }
 
 extension SetTarget {
-    /// The number alone for reps, which its label names, and a time with its unit: "10", "30s".
+    /// The number alone for reps, which its label names, and a time or a distance with its unit:
+    /// "10", "30s", "1.5 mi".
     func number(locale: Locale) -> String {
         switch self {
         case let .reps(reps): reps.localized(locale)
-        case let .time(seconds): TimeText.text(seconds: seconds, locale: locale)
+        case .time, .distance: text(locale: locale)
         }
     }
 }

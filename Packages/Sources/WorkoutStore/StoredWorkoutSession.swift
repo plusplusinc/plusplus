@@ -4,8 +4,8 @@ import SwiftData
 
 /// The stored shape of a time through a workout, `WorkoutSession`, and of its sets. The class
 /// names will be CloudKit record types once sync is on.
-typealias StoredWorkoutSession = StoreSchemaV21.StoredWorkoutSession
-typealias StoredLoggedSet = StoreSchemaV21.StoredLoggedSet
+typealias StoredWorkoutSession = StoreSchemaV30.StoredWorkoutSession
+typealias StoredLoggedSet = StoreSchemaV30.StoredLoggedSet
 
 extension StoredWorkoutSession {
     /// Writes every field, setting only those that differ, so an unchanged session stays clean.
@@ -31,6 +31,8 @@ extension StoredWorkoutSession {
             .map { StoredLoggedSet.fields(SetNumbers(target: $0, weight: nil)) }
         update(\.ownReps, to: ownTarget?.reps)
         update(\.ownSeconds, to: ownTarget?.seconds)
+        update(\.ownDistance, to: ownTarget?.distance?.amount)
+        update(\.ownDistanceUnit, to: ownTarget?.distance?.unit.rawValue)
         update(\.ownWeight, to: own?.weight?.amount)
         update(\.ownWeightUnit, to: own?.weight?.unit.rawValue)
         // A stored pause list or type it couldn't read, as from a newer version, read as none
@@ -39,16 +41,9 @@ extension StoredWorkoutSession {
             let pauseTimes = workoutSession.pauses.flatMap { [$0.start, $0.end] }
             update(\.pauseTimes, to: pauseTimes.isEmpty ? nil : pauseTimes)
         }
-        if workoutSession.healthActivity != nil || !holdsUnreadActivity {
-            update(\.healthActivity, to: workoutSession.healthActivity?.rawValue)
-        }
+        update(\.healthActivity, to: workoutSession.healthActivity)
         // Not `healthWorkoutID`: only `Store.markInHealth` sets it, so a save from a copy read
         // before it was kept never clears it; only a save asked to owe Health again does.
-    }
-
-    /// Whether the stored type is one this version doesn't know.
-    private var holdsUnreadActivity: Bool {
-        healthActivity.map { HealthActivity(rawValue: $0) == nil } ?? false
     }
 
     /// Each kept pause, none when nothing is stored; nil when the stored times don't pair
@@ -75,19 +70,21 @@ extension StoredWorkoutSession {
         return SetCount(set: set, startClock: countStartClock, added: countAdded)
     }
 
-    /// The set's own numbers, when their row, round, and reps, a time, or a weight are stored;
-    /// a weight in an unknown unit reads as none of the numbers.
+    /// The set's own numbers, when their row, round, and a target or a weight are stored; a
+    /// weight or a distance in an unknown unit reads as none of the numbers.
     private var ownNumbers: SetOwnNumbers? {
         guard let ownRowID, let ownRound else { return nil }
         let weight = StoredLoggedSet.storedWeight(ownWeight, ownWeightUnit)
-        guard (weight == nil) == (ownWeight == nil) else { return nil }
+        let distance = Distance(stored: ownDistance, unit: ownDistanceUnit)
+        guard (weight == nil) == (ownWeight == nil), (distance == nil) == (ownDistance == nil)
+        else { return nil }
         let own = SetOwnNumbers(
             set: PlannedSet(
                 row: ownRowID,
                 round: ownRound,
                 side: ownSide.flatMap(Side.init(rawValue:)),
             ),
-            target: StoredLoggedSet.storedTarget(ownReps, ownSeconds),
+            target: StoredLoggedSet.storedTarget(ownReps, ownSeconds, distance),
             weight: weight,
         )
         return own.isEmpty ? nil : own
@@ -115,7 +112,8 @@ extension StoredWorkoutSession {
 }
 
 extension StoredLoggedSet {
-    /// Writes every field of `set`, logged `position`th, setting only those that differ.
+    /// Writes every field of `set`, logged `position`th, setting only those that differ. A weight
+    /// in a unit this build doesn't know reads as none, and stays until the set has one here.
     func write(_ set: LoggedSet, position: Int) {
         update(\.rowID, to: set.row)
         update(\.exerciseID, to: set.exerciseID)
@@ -126,13 +124,21 @@ extension StoredLoggedSet {
         let done = Self.fields(set.numbers)
         update(\.reps, to: done.reps)
         update(\.seconds, to: done.seconds)
-        update(\.weight, to: done.weight)
-        update(\.weightUnit, to: done.unit)
+        update(\.distance, to: done.distance?.amount)
+        update(\.distanceUnit, to: done.distance?.unit.rawValue)
+        if Self.storedWeight(weight, weightUnit) != set.numbers.weight {
+            update(\.weight, to: done.weight)
+            update(\.weightUnit, to: done.unit)
+        }
         let planned = Self.fields(set.plannedNumbers)
         update(\.plannedReps, to: planned.reps)
         update(\.plannedSeconds, to: planned.seconds)
-        update(\.plannedWeight, to: planned.weight)
-        update(\.plannedWeightUnit, to: planned.unit)
+        update(\.plannedDistance, to: planned.distance?.amount)
+        update(\.plannedDistanceUnit, to: planned.distance?.unit.rawValue)
+        if Self.storedWeight(plannedWeight, plannedWeightUnit) != set.plannedNumbers.weight {
+            update(\.plannedWeight, to: planned.weight)
+            update(\.plannedWeightUnit, to: planned.unit)
+        }
         update(\.loggedAt, to: set.loggedAt)
         update(\.clockWhenLogged, to: set.clockWhenLogged)
         update(\.restAdjustment, to: set.restAdjustment)
@@ -140,10 +146,11 @@ extension StoredLoggedSet {
         update(\.restSkippedAt, to: set.restSkippedAt)
     }
 
-    /// A set's reps or time and weight, as the stored fields hold them.
+    /// A set's target and weight, as the stored fields hold them.
     fileprivate struct Fields {
         var reps: Int?
         var seconds: Int?
+        var distance: Distance?
         var weight: Double?
         var unit: String?
     }
@@ -153,23 +160,32 @@ extension StoredLoggedSet {
         switch numbers.target {
         case let .reps(count): fields.reps = count
         case let .time(time): fields.seconds = time
+        case let .distance(distance): fields.distance = distance
         }
         return fields
     }
 
-    /// Whether the set reads as a logged set: it has a row, and reps or a time, done and planned.
-    var isReadable: Bool {
-        rowID != nil && Self.storedTarget(reps, seconds) != nil
-            && Self.storedTarget(plannedReps, plannedSeconds) != nil
+    private var doneTarget: SetTarget? {
+        Self.storedTarget(reps, seconds, Distance(stored: distance, unit: distanceUnit))
     }
 
-    /// The set, or nil, logged, when it has no row or no reps or time to read.
+    private var plannedTarget: SetTarget? {
+        Self.storedTarget(
+            plannedReps,
+            plannedSeconds,
+            Distance(stored: plannedDistance, unit: plannedDistanceUnit),
+        )
+    }
+
+    /// Whether the set reads as a logged set: it has a row, and a target, done and planned.
+    var isReadable: Bool {
+        rowID != nil && doneTarget != nil && plannedTarget != nil
+    }
+
+    /// The set, or nil, logged, when it has no row or no target to read.
     var loggedSet: LoggedSet? {
-        guard let rowID,
-              let target = Self.storedTarget(reps, seconds),
-              let plannedTarget = Self.storedTarget(plannedReps, plannedSeconds)
-        else {
-            Logger.storage.error("Skipped a logged set with no row or no reps or time")
+        guard let rowID, let target = doneTarget, let plannedTarget else {
+            Logger.storage.error("Skipped a logged set with no row, or no reps, time, or distance")
             return nil
         }
         var set = LoggedSet(
@@ -193,8 +209,13 @@ extension StoredLoggedSet {
         return set
     }
 
-    fileprivate static func storedTarget(_ reps: Int?, _ seconds: Int?) -> SetTarget? {
+    fileprivate static func storedTarget(
+        _ reps: Int?,
+        _ seconds: Int?,
+        _ distance: @autoclosure () -> Distance?,
+    ) -> SetTarget? {
         reps.map(SetTarget.reps) ?? seconds.map { .time(seconds: $0) }
+            ?? distance().map(SetTarget.distance)
     }
 
     fileprivate static func storedWeight(_ amount: Double?, _ unit: String?) -> Weight? {

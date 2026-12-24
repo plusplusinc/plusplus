@@ -3,7 +3,7 @@ import SwiftUI
 /// PlusPlus dark on the Watch. watchOS has no light and dark: its asset catalogs keep a
 /// colorset's one appearance for any, so `Color(_:bundle:)` there draws the light values. The
 /// Watch draws PlusPlus dark's instead, copied from `Tokens.xcassets`, which
-/// `WatchPaletteTests` holds them to.
+/// `WatchPaletteTests` holds them to, those with Increase Contrast on too.
 nonisolated enum WatchPalette {
     static let hex: [ColorToken: (rgb: UInt32, opacity: Double)] = [
         .accent: (0x46D17C, 1),
@@ -34,7 +34,20 @@ nonisolated enum WatchPalette {
         .well: (0x181715, 1),
     ]
 
-    static subscript(_ token: ColorToken) -> Color.Resolved {
+    /// The colors that change with Increase Contrast on.
+    static let increasedHex: [ColorToken: UInt32] = [
+        .borderStrong: 0x7E7C76,
+        .done: 0xD2BDFA,
+        .pillOnSurface: 0x6C6A64,
+        .railJoin: 0x8CC4FA,
+        .textSecondary: 0xC6C4BE,
+        .textTertiary: 0xA5A39D,
+    ]
+
+    static subscript(_ token: ColorToken, contrast: ColorSchemeContrast) -> Color.Resolved {
+        if contrast == .increased, let color = increasedHex[token] {
+            return RGB(color).resolved()
+        }
         guard let color = hex[token] else {
             return Color.Resolved(red: 0, green: 0, blue: 0, opacity: 0)
         }

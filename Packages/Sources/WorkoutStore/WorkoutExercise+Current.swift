@@ -37,7 +37,7 @@ extension WorkoutExercise {
     /// as the row does: "10" "reps per side", "20" "lb/side". With a `side` named, the set is
     /// that side's alone, so the reps or time drop "per side": "10" "reps".
     public func figures(side: Side? = nil, locale: Locale = .current) -> [PlanFigure] {
-        let target = plan.target.figure(locale: locale)
+        let target = shownTarget.figure(locale: locale)
         let unit = side == nil
             ? qualified(target.unit, .target).trimmingCharacters(in: .whitespaces)
             : target.unit
@@ -87,7 +87,7 @@ extension WorkoutExercise {
     public func spokenFigureParts(side: Side? = nil, locale: Locale = .current) -> [String] {
         var parts = [
             side == nil ? spokenValue(of: .target, locale: locale)
-                : plan.target.spokenText(locale: locale),
+                : shownTarget.spokenText(locale: locale),
         ]
         if shownWeight != nil {
             parts.append(spokenValue(of: .weight, locale: locale))
@@ -113,13 +113,15 @@ public func spokenProgress(done: Int, total: Int, locale: Locale = .current) -> 
 }
 
 extension SetTarget {
-    /// The number and its unit apart: "10" "reps"; a time whole, "1m 35s" "".
+    /// The number and its unit apart: "10" "reps", "1.5" "mi"; a time whole, "1m 35s" "".
     func figure(locale: Locale) -> (number: String, unit: String) {
         switch self {
         case let .reps(reps):
             (reps.localized(locale), reps == 1 ? "rep" : "reps")
         case let .time(seconds):
             (TimeText.text(seconds: seconds, locale: locale), "")
+        case let .distance(distance):
+            (distance.number(locale: locale), distance.unit.rawValue)
         }
     }
 }

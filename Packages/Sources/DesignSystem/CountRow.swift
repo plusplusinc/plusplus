@@ -58,7 +58,8 @@ public struct CountRow: View {
 }
 
 /// A thin bar across its width: `fraction` of it, from the leading edge, filled `done` purple,
-/// on a faint gray track; an empty track at 0. Sized with the detail line's text.
+/// on a faint gray track; an empty track at 0. Sized with the detail line's text. With
+/// Differentiate Without Color on, the track is an outline.
 public struct FillBar: View {
     private let fraction: Double
 
@@ -70,8 +71,7 @@ public struct FillBar: View {
     }
 
     public var body: some View {
-        Capsule()
-            .fill(.pp(.faintBar(in: scheme)))
+        SolidOrOutline(shape: Capsule(), color: .faintBar(in: scheme), isSolid: false)
             .overlay(alignment: .leading) {
                 GeometryReader { proxy in
                     Capsule()

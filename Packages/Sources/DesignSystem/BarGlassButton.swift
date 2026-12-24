@@ -4,20 +4,32 @@ import SwiftUI
 /// A button in the bar's own look, drawn outside the bar's own items: its label centered in its
 /// own interactive glass, as tall as the search button and `width` wide, a circle when the two
 /// match, all of it taking the tap. The label keeps its own colors: the bar's style tints nothing.
-public struct BarGlassButtonStyle: ButtonStyle {
+/// A press of any length works it, at every text size (`liftsUnderLargeLabel`).
+public struct BarGlassButtonStyle: PrimitiveButtonStyle {
     let width: CGFloat
 
     @ScaledMetric(relativeTo: .body) private var height = Touch.minimum
 
     public func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .frame(width: max(width, height), height: height)
-            .contentShape(.capsule)
-            .glassEffect(.regular.interactive(), in: .capsule)
+        let size = CGSize(width: max(width, height), height: height)
+        Button(configuration)
+            .buttonStyle(Glass(size: size))
+            .liftsUnderLargeLabel(size: size, action: configuration.trigger)
+    }
+
+    private struct Glass: ButtonStyle {
+        let size: CGSize
+
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .frame(width: size.width, height: size.height)
+                .contentShape(.capsule)
+                .glassEffect(.regular.interactive(), in: .capsule)
+        }
     }
 }
 
-extension ButtonStyle where Self == BarGlassButtonStyle {
+extension PrimitiveButtonStyle where Self == BarGlassButtonStyle {
     /// `.buttonStyle(.barGlass(width: 0))`: a circle as tall as the search button.
     public static func barGlass(width: CGFloat) -> Self {
         BarGlassButtonStyle(width: width)

@@ -55,9 +55,9 @@ struct StoreBySetTests {
         let varied = try SetValuesTests.varied()
         let row = StoredWorkoutExercise(id: UUID(), exerciseID: "goblet-squat", position: 0)
         context.insert(row)
-        row.write(varied.plan)
+        row.write(varied.plan, for: varied.exercise)
         try context.save()
-        row.write(row.plan(for: varied.exercise, weightUnit: .pounds))
+        row.write(row.plan(for: varied.exercise, weightUnit: .pounds), for: varied.exercise)
         #expect(!context.hasChanges)
     }
 

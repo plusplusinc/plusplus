@@ -9,12 +9,12 @@ public struct LoggedRound: Equatable, Sendable {
     /// What the round's set is: the set logged with no side where there is one, so a side logged
     /// before Per side was turned off, then the set done whole, reads as the whole; else its
     /// sides.
-    private var kept: [LoggedSet] {
+    var kept: [LoggedSet] {
         let whole = sides.filter { $0.side == nil }
         return whole.isEmpty ? sides : whole
     }
 
-    /// The set the round counts as: its lesser side, fewer reps or the shorter time, since "per
+    /// The set the round counts as: its lesser side, fewer reps, less time, or less far, since "per
     /// side" claims both sides did it; a round with one side logged counts as that side.
     public var counted: LoggedSet {
         kept.min { $0.numbers.target.amount < $1.numbers.target.amount } ?? sides[0]
@@ -23,11 +23,6 @@ public struct LoggedRound: Equatable, Sendable {
     /// The round's top set.
     public var topSet: TopSet {
         TopSet(counted.numbers)
-    }
-
-    /// Whether a side was done short of its plan: fewer reps, or a count stopped before its time.
-    public var isShort: Bool {
-        kept.contains { $0.numbers.target.amount < $0.plannedLength }
     }
 }
 
@@ -57,18 +52,27 @@ public struct LoggedExercise: Identifiable, Equatable, Sendable {
 extension WorkoutSession {
     /// Its sets grouped by exercise, in the order each exercise was first logged, so a superset's
     /// A1 B1 A2 B2 reads A then B, and one exercise in two rows reads once. A round is a row's
-    /// round: an exercise in two rows keeps both rows' rounds, in the order logged.
+    /// round: an exercise in two rows keeps both rows' rounds, in the order logged. Weights read in
+    /// the unit the exercise's do now, or the app's for one since deleted, so figures, gains, and
+    /// top sets across workouts share one; what is logged stays as it was.
     public func loggedExercises(in list: ExerciseList) -> [LoggedExercise] {
         var order: [String] = []
         var rounds: [String: [LoggedRound]] = [:]
         var roundIndex: [String: [PlannedSet: Int]] = [:]
         var names: [String: String] = [:]
-        for set in sets {
-            let id = set.exerciseID
+        var units: [String: WeightUnit] = [:]
+        for logged in sets {
+            let id = logged.exerciseID
             if rounds[id] == nil {
                 order.append(id)
                 rounds[id] = []
+                units[id] = list.weightUnit(for: id)
             }
+            var set = logged
+            set.numbers = logged.numbers.shown(
+                in: units[id],
+                list.distanceUnit(for: id, logged: logged.numbers.target),
+            )
             if let name = set.exerciseName {
                 names[id] = name
             }
@@ -94,7 +98,7 @@ extension WorkoutSession {
 }
 
 extension LoggedSet {
-    /// The reps or seconds planned, a timed set's +15 s taps included.
+    /// The reps, seconds, or meters planned, a timed set's +15 s taps included.
     var plannedLength: Int {
         let planned = plannedNumbers.target
         return planned.amount + (planned.isTime ? timeAdded : 0)
@@ -110,11 +114,13 @@ extension LoggedSet {
 }
 
 extension SetTarget {
-    /// The reps or seconds.
+    /// The reps, the seconds, or the distance to the whole meter, so two in different units
+    /// compare; what a distance reads as is `shownAmount`.
     var amount: Int {
         switch self {
         case let .reps(reps): reps
         case let .time(seconds): seconds
+        case let .distance(distance): Int(distance.meters.rounded())
         }
     }
 

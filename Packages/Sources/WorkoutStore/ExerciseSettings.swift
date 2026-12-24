@@ -32,8 +32,8 @@ public struct ExerciseSettings: Equatable, Sendable {
 extension ExerciseSettings {
     /// What differs from `original`, in the form's order: "Renamed from Barbell bench press",
     /// each group and piece of equipment added or removed ("Arms added", "Bench removed"),
-    /// "Kind set to Mobility", "Timed" or "In reps", and "Per side" or "Not per side". Empty
-    /// when nothing differs. Pieces are named and ordered by `list`.
+    /// "Kind set to Mobility", "Timed", "In reps", or "By distance", and "Per side" or "Not per
+    /// side". Empty when nothing differs. Pieces are named and ordered by `list`.
     public func changes(from original: Self, equipment list: EquipmentList) -> [String] {
         var changes: [String] = []
         if name != original.name {
@@ -52,7 +52,12 @@ extension ExerciseSettings {
             changes.append("Kind set to \(kind.name)")
         }
         if measure != original.measure {
-            changes.append(measure == .time ? "Timed" : "In reps")
+            let change = switch measure {
+            case .reps: "In reps"
+            case .time: "Timed"
+            case .distance: "By distance"
+            }
+            changes.append(change)
         }
         if isPerSide != original.isPerSide {
             changes.append(isPerSide ? "Per side" : "Not per side")

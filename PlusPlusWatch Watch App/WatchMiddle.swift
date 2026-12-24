@@ -15,10 +15,22 @@ import WorkoutStore
 /// phone's rest does.
 struct WatchMiddle: View {
     let middle: WatchFace.Middle
+    /// The set the figures are of.
+    var set: PlannedSet?
     var isQuiet = false
     var countLeft: Double?
     /// The figures in words, one for each (`WatchFace.spokenFigures`).
     var spokenFigures: [String] = []
+    /// What each figure is to the crown (`WatchFace.turns`) and called, and the one that has it.
+    var turns: [PlanPart] = []
+    var turnNames: [String] = []
+    var taken: PlanPart?
+    var tapFigure: (PlanPart) -> Void = { _ in }
+    var stepFigure: (PlanPart, Int) -> Void = { _, _ in }
+    /// The set whose words went under its numbers, where they stay while it is up, so a number
+    /// turned shorter, "10 reps" to "9", does not move from under the eye. The next set is fitted
+    /// afresh.
+    @State private var under: PlannedSet?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The smallest share of the figure's full size the numbers shrink to, to keep their words
@@ -71,18 +83,25 @@ struct WatchMiddle: View {
             switch middle {
             case let .figures(figures):
                 ViewThatFits {
-                    ForEach(Self.fits, id: \.self) { fit in
+                    ForEach(
+                        Self.fits.filter { !($0.isBeside && set != nil && under == set) },
+                        id: \.self,
+                    ) { fit in
                         Group {
                             if fit.isBeside {
                                 beside(figures, scale: fit.scale)
                             } else {
                                 under(figures, scale: fit.scale)
+                                    .preference(key: WordsUnder.self, value: set)
                             }
                         }
                         // To the words' baseline, so the digits center, not the room under a
                         // "p" (`SetPage.keyGap`).
                         .ppWatchCutBelowBaseline()
                     }
+                }
+                .onPreferenceChange(WordsUnder.self) { set in
+                    if let set { under = set }
                 }
             case let .count(label, time):
                 // Its word over it while the count shrinks two steps at most; with less room,
@@ -133,38 +152,55 @@ struct WatchMiddle: View {
     /// line on it, its first above.
     private func beside(_ figures: [PlanFigure], scale: CGFloat) -> some View {
         HStack(alignment: .lastTextBaseline, spacing: Self.pairGap) {
-            ForEach(figures, id: \.self) { figure in
+            ForEach(figures.indices, id: \.self) { index in
+                let figure = figures[index]
                 HStack(alignment: .lastTextBaseline, spacing: Self.besideGap * scale) {
-                    big(figure.number, scale: scale)
+                    number(figure.number, scale: scale)
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(figure.unitLines, id: \.self) { line in
                             small(line)
                         }
                     }
                 }
-                .spokenAsOne(spoken(figure, of: figures))
+                .modifier(touch(figure, at: index))
             }
         }
     }
 
     private func under(_ figures: [PlanFigure], scale: CGFloat) -> some View {
         HStack(alignment: .top, spacing: Self.figureGap * scale) {
-            ForEach(figures, id: \.self) { figure in
+            ForEach(figures.indices, id: \.self) { index in
+                let figure = figures[index]
                 VStack(alignment: .leading, spacing: Self.wordGap) {
-                    big(figure.number, scale: scale)
+                    number(figure.number, scale: scale)
                     small(figure.unit)
                 }
-                .spokenAsOne(spoken(figure, of: figures))
+                .modifier(touch(figure, at: index))
             }
         }
     }
 
-    /// `figure`'s words for VoiceOver, from the face; as shown where it has none, as for figures
-    /// a launch option sets.
-    private func spoken(_ figure: PlanFigure, of figures: [PlanFigure]) -> String {
-        guard let index = figures.firstIndex(of: figure), spokenFigures.indices.contains(index)
-        else { return "\(figure.number) \(figure.unit)" }
-        return spokenFigures[index]
+    /// The figure at `index` for touch and VoiceOver, its words from the face; as shown where it
+    /// has none, as for figures a launch option sets.
+    private func touch(_ figure: PlanFigure, at index: Int) -> FigureTouch {
+        let part = turns.indices.contains(index) ? turns[index] : nil
+        return FigureTouch(
+            spoken: spokenFigures.indices.contains(index)
+                ? spokenFigures[index] : "\(figure.number) \(figure.unit)",
+            part: part,
+            name: turnNames.indices.contains(index) ? turnNames[index] : "",
+            isTaken: part != nil && part == taken,
+            tap: tapFigure,
+            step: stepFigure,
+        )
+    }
+
+    /// A figure's number, rolling as the phone or VoiceOver changes it, and changing at once
+    /// under the crown, to keep up with it; with Reduce Motion, at once always.
+    private func number(_ text: String, scale: CGFloat) -> some View {
+        big(text, scale: scale)
+            .contentTransition(reduceMotion ? .identity : .numericText())
+            .watchAnimation(taken == nil ? .roll : nil, value: text)
     }
 
     private func big(_ text: String, scale: CGFloat) -> some View {
@@ -207,15 +243,6 @@ struct WatchMiddle: View {
     }
 }
 
-extension View {
-    /// A figure's number and words as one VoiceOver stop, `spoken`, "35 pounds per side",
-    /// rather than a stop each for "35", "lb", and "/side".
-    fileprivate func spokenAsOne(_ spoken: String) -> some View {
-        accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: spoken))
-    }
-}
-
 /// Whether the middle shows a count under its word, "Rest" or "Start in", rather than alone:
 /// the set page puts the heart rate on that word's line where the caption has no room for it.
 struct CountLabeled: PreferenceKey {
@@ -223,6 +250,15 @@ struct CountLabeled: PreferenceKey {
 
     static func reduce(value: inout Bool, nextValue: () -> Bool) {
         value = value || nextValue()
+    }
+}
+
+/// The set whose figures have their words under them (`WatchMiddle.under`); nil with them beside.
+private struct WordsUnder: PreferenceKey {
+    static let defaultValue: PlannedSet? = nil
+
+    static func reduce(value: inout PlannedSet?, nextValue: () -> PlannedSet?) {
+        value = value ?? nextValue()
     }
 }
 

@@ -29,7 +29,7 @@ struct MuscleGroupTests {
                 "Kneeling hip flexor stretch", "Hamstring stretch", "Pigeon stretch",
                 "Calf stretch", "World\u{2019}s greatest stretch", "Walking lunge",
                 "Bodyweight squat", "Inchworm", "Jumping jacks", "Burpee", "Medicine ball toss",
-                "Jump rope", "Stationary bike ride",
+                "Jump rope", "Stationary bike ride", "Running", "Cycling", "Rowing",
             ],
             .core: [
                 "Plank", "Side plank", "Dead bug", "Hanging knee raise", "Pallof press",

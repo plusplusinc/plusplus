@@ -20,12 +20,12 @@ struct PlusPlusApp: App {
         #if DEBUG
         namer = LaunchOptions.usesFallbackNames ? .muscleGroupsOnly : .standard
         resetsStore = LaunchOptions.resetsStore
-        // A fresh start forgets the appearance chosen too, before it is read, and the removals
-        // Health is owed and the offer of Log's prompt to sync, so a UI test's never reach a later
-        // launch.
+        // A fresh start forgets the appearance and weight unit chosen too, before they are read,
+        // and the removals Health is owed and the offer of Log's prompt to sync, so a UI test's
+        // never reach a later launch.
         // A launch argument (`-appearance light`) still answers, from its own domain.
         if resetsStore {
-            for key in Look.keys + HealthSaving.keys {
+            for key in Look.keys + HealthSaving.keys + [AppWeightUnit.key] {
                 UserDefaults.standard.removeObject(forKey: key)
             }
         }
@@ -52,6 +52,7 @@ struct PlusPlusApp: App {
                 .preferredColorScheme(look.colorScheme)
                 .environment(\.isVoid, look.isVoid)
                 .environment(look)
+                .modifier(AppWeightUnit())
                 #if DEBUG
                 // The public value can't be set; its underscored twin is what it reads.
                 .transformEnvironment(\._accessibilityReduceMotion) { reduces in

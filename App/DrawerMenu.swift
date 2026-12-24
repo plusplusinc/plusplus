@@ -86,7 +86,11 @@ struct DrawerMenu: View {
             .padding(.bottom, Spacing.sm)
         }
         .sheet(isPresented: $isSettingsOpen) {
-            SettingsSheet(health: session.health, askToSaveToHealth: session.askToSaveToHealth)
+            SettingsSheet(
+                health: session.health,
+                askToSaveToHealth: session.askToSaveToHealth,
+                useWeightUnit: session.useWeightUnit,
+            )
         }
         // The drawer is built as it starts to show, so this runs each time it does, before its
         // first frame.

@@ -12,8 +12,8 @@ This file is the constitution: loaded every session, kept short. Detail lives in
 planning work in it), and in `docs/`. If this file and a rules file disagree, this file wins.
 
 **Status.** The app is one screen and its drawer: a workout built from built-in and created exercises, each
-with its sets, reps or time, weight, and rest, some joined into supersets, saved as edited, and
-logged set by set there; a Workouts screen listing and filtering the saved ones; Routine,
+with its sets, reps, time, or distance, weight, and rest, some joined into supersets, saved as edited,
+and logged set by set; a Workouts screen listing and filtering the saved ones; Routine,
 which workout is up on which training day; and Log, the finished ones. Settings picks Light,
 Dark, or the phone's, Void makes dark true black, and Apple Health gets finished workouts once
 allowed. The Watch app runs a saved workout too; nothing syncs yet.

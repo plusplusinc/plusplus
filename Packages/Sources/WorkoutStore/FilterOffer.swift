@@ -32,6 +32,13 @@ public enum FilterChoice: Hashable, Sendable {
         }
     }
 
+    /// Whether it is a piece whose name a piece someone created in `list` has too, as one made
+    /// before the built-in shipped: the name says neither one.
+    fileprivate func sharesName(in list: EquipmentList) -> Bool {
+        guard case .equipment(.piece) = self else { return false }
+        return isName(name, among: list.all.filter(\.isCreated).compactMap(list.name(of:)))
+    }
+
     /// The words that name the choice, folded: its name, "bodyweight" for No equipment, and
     /// "stretch" for Mobility, the word people search a stretch by.
     fileprivate var foldedNames: [String] {
@@ -83,7 +90,12 @@ public struct FilterOffer: Hashable, Sendable {
     /// choice. Longer names win over the shorter ones inside them, and a word belongs to one
     /// offer at most.
     /// Taking one takes out every run of words that names its choice: "back back" leaves nothing.
-    public static func offers(in text: String, given filter: ExerciseFilter) -> [Self] {
+    /// A built-in piece is not offered while one of someone's own in `equipment` has its name.
+    public static func offers(
+        in text: String,
+        given filter: ExerciseFilter,
+        among equipment: EquipmentList = .builtIn,
+    ) -> [Self] {
         let words = text.split(whereSeparator: \.isWhitespace).map(Word.init)
             .filter { !$0.folded.isEmpty }
         var runs: [(choice: FilterChoice, range: Range<String.Index>)] = []
@@ -93,7 +105,7 @@ public struct FilterOffer: Hashable, Sendable {
                 index += 1
                 continue
             }
-            if !filter.has(choice) {
+            if !filter.has(choice), !choice.sharesName(in: equipment) {
                 let range = words[index].range.lowerBound
                     ..< words[index + length - 1].range.upperBound
                 runs.append((choice, range))

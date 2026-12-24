@@ -2,7 +2,7 @@ import Foundation
 
 // Where an exercise added to a workout starts: at the numbers last set for it in any workout, or
 // last logged for it, whichever is later; at its defaults if it was never used. The numbers are
-// its sets, its reps or time, and its weight; its rest is the one the exercise comes with. What
+// its sets, its target, and its weight; its rest is the one the exercise comes with. What
 // was set is kept as it is set (`LastNumbers`), since a stored workout says only when it was
 // edited; what was logged is read from the log (`LoggedRow`), so deleting a workout from Log takes
 // its numbers with it.
@@ -12,7 +12,7 @@ public struct LastNumbers: Equatable, Sendable {
     var numbers: PlanNumbers
     var setAt: Date
 
-    /// `plan`'s numbers, set at `setAt`. One `plan` has none of, the other measure's or a weight
+    /// `plan`'s numbers, set at `setAt`. One `plan` has none of, another measure's or a weight
     /// its exercise doesn't hold now, stays as `earlier` had it, as a row keeps its own.
     public init(_ plan: ExercisePlan, setAt: Date, keeping earlier: Self? = nil) {
         let plan = plan.asStart
@@ -26,6 +26,9 @@ public struct LastNumbers: Equatable, Sendable {
         case let .time(seconds):
             numbers.seconds = seconds
             numbers.secondsBySet = plan.secondsBySet
+        case let .distance(distance):
+            numbers.distance = distance
+            numbers.distanceBySet = plan.distanceBySet
         }
         if let weight = plan.weight {
             numbers.weight = weight
@@ -58,7 +61,7 @@ public struct LoggedRow: Equatable, Sendable {
         switch plan.target {
         case var .reps(constant):
             take(into: &constant, &plan.repsBySet, within: PlanLimits.reps, sets: sets) {
-                $0.target.isTime ? nil : $0.target.amount
+                $0.target.measure == .reps ? $0.target.amount : nil
             }
             plan.target = .reps(constant)
         case var .time(constant):
@@ -66,15 +69,32 @@ public struct LoggedRow: Equatable, Sendable {
                 $0.target.isTime ? $0.target.amount : nil
             }
             plan.target = .time(seconds: constant)
+        case var .distance(constant):
+            // As a weight below: a Constant one takes the unit it was logged in.
+            if !plan.distanceBySet.isVariable,
+               case let .distance(logged) = last.counted.numbers.target,
+               logged.unit.readable.contains(logged.amount)
+            {
+                constant.unit = logged.unit
+            }
+            let unit = constant.unit
+            take(into: &constant.amount, &plan.distanceBySet, within: unit.readable, sets: sets) {
+                guard case let .distance(done) = $0.target else { return nil }
+                return done.shown(in: unit).amount
+            }
+            plan.target = .distance(constant)
         }
         if var weight = plan.weight {
-            // A Constant weight takes the unit it was logged in; weights by set are in the plan's.
-            if !plan.weightBySet.isVariable, let logged = last.counted.numbers.weight {
+            // A Constant weight takes the unit it was logged in, unless its amount can't be
+            // planned; weights by set share the plan's.
+            if !plan.weightBySet.isVariable, let logged = last.counted.numbers.weight,
+               PlanLimits.weight.contains(logged.amount)
+            {
                 weight.unit = logged.unit
             }
             let unit = weight.unit
             take(into: &weight.amount, &plan.weightBySet, within: PlanLimits.weight, sets: sets) {
-                $0.weight?.unit == unit ? $0.weight?.amount : nil
+                $0.weight?.shown(in: unit).amount
             }
             plan.weight = weight
         }
@@ -122,7 +142,7 @@ extension WorkoutSession {
     /// done (`LiveWorkout.finishing(at:)`): a timed set short of its plan, logged in the second
     /// the workout's clock stopped in, as a log is on the clock's whole seconds. A set logged
     /// early by its key has some of the clock after it.
-    private func isCutShort(_ set: LoggedSet) -> Bool {
+    func isCutShort(_ set: LoggedSet) -> Bool {
         guard let endedAt, let logged = set.clockWhenLogged, set.numbers.target.isTime,
               set.numbers.target.amount < set.plannedNumbers.target.amount
         else { return false }
@@ -131,7 +151,7 @@ extension WorkoutSession {
 }
 
 extension Exercise {
-    /// The plan a new row of it starts with, a weight never used in `unit`, the region's.
+    /// The plan a new row of it starts with, a weight never used in `unit`, the app's.
     /// `lastSet` is what it was last set at, `lastLogged` where it was last logged, and `row` that
     /// row as it is now, nil once deleted. The later counts. Logged, it starts with the row's
     /// count of sets, since a workout ended early logs fewer than it plans; with the row gone,
@@ -175,6 +195,7 @@ extension ExercisePlan {
         plan.rest = .neverSet
         plan.repsBySet = repsBySet.inUse(sets: sets)
         plan.secondsBySet = secondsBySet.inUse(sets: sets)
+        plan.distanceBySet = distanceBySet.inUse(sets: sets)
         plan.weightBySet = weightBySet.inUse(sets: sets)
         return plan
     }

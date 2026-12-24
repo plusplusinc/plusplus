@@ -23,5 +23,12 @@ extension TitleWrappingUITests {
             XCTAssertTrue(app.buttons["New workout"].appears(), "Go to Workouts left Log")
             XCTAssertTrue(app.buttons["Menu"].exists, "Workouts came with no ++, as if pushed")
         }
+        XCTContext.runActivity(named: "A slow press on ++ beside the search opens it") { _ in
+            // Past the 0.15 s that brings up the system's enlarged label at this size.
+            app.buttons["Menu"].press(forDuration: 0.5)
+            XCTAssertTrue(app.drawerTitle.appears(), "Lifting under the enlarged label did nothing")
+            app.drawerTitle.tap()
+            XCTAssertTrue(app.drawerTitle.disappears(), "The drawer's title didn't close it")
+        }
     }
 }

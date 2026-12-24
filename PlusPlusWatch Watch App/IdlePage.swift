@@ -8,30 +8,41 @@ import SwiftUI
 /// With Apple Health off on the phone (`HealthAccess.refusesWorkouts`) no workout can come, so it
 /// says that instead, and how to turn it on: in the Health app, in the words of the phone's
 /// Settings (`HealthChoice`), or, never asked, where Health doesn't list the app yet, from
-/// Settings itself. It goes back as the phone says workouts are allowed. Longer than a small
-/// Watch at large text, it scrolls with the crown.
+/// Settings itself. It goes back as the phone says workouts are allowed. Either, longer than a
+/// small Watch at large text, scrolls with the crown.
 struct IdlePage: View {
     /// The phone's Health access, once told.
     var phoneHealth: HealthAccess?
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         if let turnOn {
-            // From under the clock to the screen's foot, so nothing scrolls up beside the clock.
-            WholeScreen { _, _ in
-                ScrollView {
-                    words(title: "Health is off", detail: turnOn)
-                        .padding(.bottom, WatchPage.leastInk)
-                }
-                .defaultScrollAnchor(.center, for: .alignment)
-                .scrollBounceBehavior(.basedOnSize)
-                .clipped()
-                .padding(.top, WatchPage.topInset)
-            }
+            scrolling(words(title: "Health is off", detail: turnOn))
         } else {
-            words(
+            let words = words(
                 title: "No workout running",
                 detail: "Start one on your iPhone and it opens here.",
             )
+            // The largest size a Watch comes set to, at which the words fit every Watch.
+            if textSize <= .xLarge {
+                words
+            } else {
+                scrolling(words)
+            }
+        }
+    }
+
+    /// From under the clock to the screen's foot, so nothing scrolls up beside the clock.
+    private func scrolling(_ words: some View) -> some View {
+        WholeScreen { _, _ in
+            ScrollView {
+                words
+                    .padding(.bottom, WatchPage.leastInk)
+            }
+            .defaultScrollAnchor(.center, for: .alignment)
+            .scrollBounceBehavior(.basedOnSize)
+            .clipped()
+            .padding(.top, WatchPage.topInset)
         }
     }
 

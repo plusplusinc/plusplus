@@ -5,32 +5,52 @@ import DesignSystem
 import SwiftUI
 import Testing
 
-/// The workout time key's label: its icon on the digits' baseline, white while running and
-/// while paused. The glass key around it is the system's bar item, seen on the simulator.
-@Suite("Workout time label")
+/// What a workout's bar shows at its trailing end: the heart rate, and the time key's label.
+/// The glass key around the time is the system's bar item, seen on the simulator.
+@Suite("Workout time and heart rate labels")
 struct WorkoutTimeLabelSnapshotTests {
     private static let width: CGFloat = 400
 
-    private func label(_ text: String, isPaused: Bool) -> some View {
-        WorkoutTimeLabel(text, isPaused: isPaused)
-            .padding(Spacing.sm)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.pp(.background))
+    /// Each label with a line at each end, so a width that differs shows.
+    private func list(@ViewBuilder _ labels: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            Group(subviews: labels()) { labels in
+                ForEach(labels) { label in
+                    label
+                        .padding(.vertical, Spacing.xs)
+                        .border(.pp(.separator))
+                }
+            }
+        }
+        .padding(Spacing.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.pp(.background))
     }
 
-    @Test("Running: pause and the time in white")
-    func running() {
-        assertThemedSnapshots(of: label("04:12", isPaused: false), width: Self.width)
+    @Test("Running, paused, and either icon flashing, all one width; past an hour, h:mm:ss")
+    func time() {
+        assertThemedSnapshots(
+            of: list {
+                WorkoutTimeLabel("04:12", isPaused: false)
+                WorkoutTimeLabel("04:12", isPaused: true)
+                WorkoutTimeLabel("04:12", isPaused: true, flash: .paused)
+                WorkoutTimeLabel("04:12", isPaused: false, flash: .resumed)
+                WorkoutTimeLabel("1:04:12", isPaused: true)
+            },
+            width: Self.width,
+        )
     }
 
-    @Test("Paused: play and the time in white, at the running label's width")
-    func paused() {
-        assertThemedSnapshots(of: label("04:12", isPaused: true), width: Self.width)
-    }
-
-    @Test("Past an hour, the time grows to h:mm:ss")
-    func pastAnHour() {
-        assertThemedSnapshots(of: label("1:04:12", isPaused: false), width: Self.width)
+    @Test("Heart rate: three digits, two, and none, all one width, the heart in one place")
+    func heartRate() {
+        assertThemedSnapshots(
+            of: list {
+                HeartRateLabel("124")
+                HeartRateLabel("68")
+                HeartRateLabel(nil)
+            },
+            width: Self.width,
+        )
     }
 }
 

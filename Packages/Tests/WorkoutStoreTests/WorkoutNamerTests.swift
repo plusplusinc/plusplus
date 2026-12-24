@@ -161,4 +161,28 @@ struct WorkoutNamerTests {
         #expect(namer.shownName(of: Workout(exercises: rows)) == "Legs")
         #expect(namer.shownName(of: Workout()) == nil)
     }
+
+    @Test("A search finds workouts by the names they are listed under, as exercise search does")
+    func searchedByName() throws {
+        let namer = WorkoutNamer.muscleGroupsOnly
+        let rows = try Exercise.builtIn(named: ["Goblet squat"])
+            .map { WorkoutExercise(exercise: $0, weightUnit: .pounds) }
+        let workouts = [
+            Workout(name: "PT warm-up, then the Tuesday pull-ups", exercises: rows),
+            Workout(name: "PT warm-up, then the long leg day"),
+            Workout(exercises: rows),
+            Workout(),
+        ]
+        let found = { (query: String) in
+            namer.workouts(workouts, matching: query).map(namer.listedName(of:))
+        }
+        let warmUps = workouts.prefix(2).map(\.name)
+        // Any part of the name, in any case, spaces and punctuation aside.
+        #expect(found("pt warmup then") == warmUps)
+        #expect(found("pullup") == [warmUps[0]])
+        // A generated name too, but not the exercises in a workout.
+        #expect(found("legs") == ["Legs"])
+        #expect(found("squat").isEmpty)
+        #expect(found(" - ").count == workouts.count)
+    }
 }

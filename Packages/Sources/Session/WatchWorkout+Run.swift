@@ -51,7 +51,7 @@ extension WatchWorkout {
     }
 }
 
-/// A set whose count is due, in its workout session.
+/// A set whose count is due, in its workout session (`WatchWorkout.tick()`).
 struct DueCount: Equatable {
     let session: UUID
     let set: PlannedSet

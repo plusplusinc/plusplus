@@ -1,7 +1,7 @@
 extension Exercise {
     /// The rest after each set for a set of `target`, in seconds: none for a stretch; a timed
-    /// set's own time, up to the longest rest; else by planned reps (5 or fewer, 6–12, 13 or more)
-    /// and kind:
+    /// set's own time, up to the longest rest, or a distance's estimated one; else by planned reps
+    /// (5 or fewer, 6–12, 13 or more) and kind:
     ///
     /// | Reps  | Lower-body compound | Upper-body compound | Single-joint |
     /// | ≤ 5   | 3 min               | 2 min 30 s          | 2 min        |
@@ -18,6 +18,10 @@ extension Exercise {
         case let .time(seconds):
             // Held to what a rest can be stored and stepped as.
             return min(seconds, PlanLimits.rest.upperBound)
+        case .distance:
+            // As a timed set's, by about how long it takes, on a step since that is a guess.
+            let steps = Double(estimatedSeconds(of: target)) / Double(PlanLimits.restStep)
+            return (Int(steps.rounded()) * PlanLimits.restStep).clamped(to: PlanLimits.rest)
         case let .reps(reps):
             let row = reps <= 5 ? 0 : reps <= 12 ? 1 : 2
             let column = restKind.rawValue
@@ -69,8 +73,8 @@ enum RestKind: Int, Sendable {
 }
 
 extension WorkoutExercise {
-    /// The rest after each set: while automatic, the exercise's for these reps or time, the
-    /// longest any of its sets asks for; else the one the user set.
+    /// The rest after each set: while automatic, the exercise's for its target, the longest any of
+    /// its sets asks for; else the one the user set.
     public var rest: Int {
         plan.rest.seconds(derived: autoRest)
     }
@@ -81,7 +85,7 @@ extension WorkoutExercise {
             .max() ?? 0
     }
 
-    /// Whether the rest is automatic, following the reps or time. Turning it on keeps the rest
+    /// Whether the rest is automatic, following the target. Turning it on keeps the rest
     /// set by hand for later; turning it off brings that back, or, if there is none, keeps the
     /// rest it reads now.
     public var isRestAuto: Bool {

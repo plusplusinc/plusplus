@@ -43,3 +43,14 @@ func lettersAndDigits(_ text: String) -> String {
     }
     return String(String.UnicodeScalarView(kept))
 }
+
+extension Sequence {
+    /// The elements whose `name` contains the query, in order: how the searches of Add exercise,
+    /// Equipment, and the Workouts screen match. It ignores case, diacritics, and everything but
+    /// letters and digits; a query with nothing left to match matches them all.
+    func matching(_ query: String, name: (Element) -> String) -> [Element] {
+        let query = lettersAndDigits(query)
+        guard !query.isEmpty else { return Array(self) }
+        return filter { lettersAndDigits(name($0)).localizedStandardContains(query) }
+    }
+}

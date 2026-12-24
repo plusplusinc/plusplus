@@ -139,8 +139,8 @@ struct ExerciseForm: View {
     private func afterSaves(_ editing: EquipmentEditing) -> EquipmentEditing {
         EquipmentEditing(
             create: editing.create,
-            edit: { piece, name, property in
-                afterLastSave { await editing.edit(piece, name, property) }
+            edit: { piece, settings in
+                afterLastSave { await editing.edit(piece, settings) }
             },
             delete: { piece in
                 let wasChecked = stored.equipment.remove(piece) != nil
@@ -207,6 +207,7 @@ struct ExerciseForm: View {
             .listRowBackground(Color.pp(.surface))
             ExerciseFormKindSection(
                 kind: saving(\.kind),
+                measures: exercises.measures(for: id),
                 measure: saving(\.measure),
                 isPerSide: saving(\.isPerSide),
             )

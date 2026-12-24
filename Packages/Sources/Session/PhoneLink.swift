@@ -10,13 +10,13 @@ import WorkoutStore
 /// Watch, Start's call fails, nothing is handed over, and the phone runs as it did without one.
 public final class PhoneLink {
     private weak var session: AppSession?
-    private let mirror: WorkoutMirror
-    private let now: () -> Date
+    let mirror: WorkoutMirror
+    let now: () -> Date
     /// The workout session the Watch was brought up for, by a launch before this one too, so it is
     /// brought up once: a second Start would replace the session the Watch is running.
     private var opened: UUID?
     /// The workout session running, as last seen: its end is sent once it goes.
-    private var running: WorkoutSession?
+    private(set) var running: WorkoutSession?
     /// Whether a mirrored session is up.
     private(set) var isConnected = false
     /// Whether the Watch has answered on the mirrored session since it was handed over.
@@ -55,6 +55,7 @@ public final class PhoneLink {
     /// (`PhoneLink+Queue.swift`).
     let queue: WatchQueue
     var queuedEnds: [UUID: QueuedEnd] = [:]
+    var bringUp = WatchBringUp()
 
     /// The least time between two states, so a burst of taps sends the newest only.
     static let stateSpacing = 0.15
@@ -87,7 +88,7 @@ public final class PhoneLink {
         let received = queue.received
         Task { [weak self] in
             for await data in received {
-                self?.receive(data)
+                self?.receive(LinkMessage.decoded(from: data))
             }
         }
         if session.hasLog {
@@ -99,9 +100,9 @@ public final class PhoneLink {
 
     /// The app came back from the background: asks the Watch for what it holds, as what it
     /// sent meanwhile may never have been applied. The Watch sends it again on its own timer
-    /// too; this brings it at once. A launch asks once the system hands over a mirrored session
-    /// (`.connected`), as there is no link to ask on before.
+    /// too; this brings it at once. With no link, asks the queued way (`askAgain()`).
     public func comeForward() {
+        askAgain()
         guard isConnected, running != nil else { return }
         isAnswered = false
         sayHello()
@@ -125,14 +126,7 @@ public final class PhoneLink {
         guard let current else { return }
         if opened != current.id, current.sets.isEmpty {
             opened = current.id
-            let mirror = mirror
-            Task {
-                do {
-                    try await mirror.openWatchApp()
-                } catch {
-                    Logger.link.info("The Watch app did not open: \(error)")
-                }
-            }
+            openWatchApp(asksIfFailed: true)
         }
         sendsPlan = sendsPlan || planSent != session.current
         sendStateSoon()
@@ -144,26 +138,28 @@ public final class PhoneLink {
         switch event {
         case .connected:
             isConnected = true
+            bringUp.asked = nil
+            bringUp.connected = running?.id
             isAnswered = false
             sendsPlan = true
             sayHello()
         case let .received(data):
+            let message = LinkMessage.decoded(from: data)
+            // Read on its own beat, it answers no hello.
+            if case let .heartRate(heartRate)? = message?.body {
+                session?.take(heartRate.reading, for: message?.session)
+                return
+            }
             isAnswered = true
             hello?.cancel()
-            receive(data)
-        case .disconnected:
+            receive(message)
+        case .disconnected, .ended:
             isConnected = false
             hello?.cancel()
-        case .ended:
-            isConnected = false
-            hello?.cancel()
-        case .paused, .resumed, .pauseOrResumeRequested, .takenOver:
+        case .paused, .resumed, .pauseOrResumeRequested, .takenOver, .heartRate:
             // The Watch turns a pause of its session into the workout's own, which reaches
-            // the phone as the Watch's action.
-            break
-        case .heartRate:
-            // Only the Watch's builder reads heart rate; the phone hears it once the workout has
-            // ended (`LinkMessage.Body.heartRates`).
+            // the phone as the Watch's action, and sends its heart rate as a message: the newest as
+            // it changes, and the whole workout's once it has ended.
             break
         }
     }
@@ -187,13 +183,17 @@ public final class PhoneLink {
         }
     }
 
-    private func receive(_ data: Data) {
-        guard let message = LinkMessage.decoded(from: data) else {
+    private func receive(_ message: LinkMessage?) {
+        guard let message else {
             Logger.link.error("A message from the Watch did not read")
             return
         }
         if case let .heartRates(rates) = message.body {
             session?.take(rates.readings, of: message.session)
+            return
+        }
+        if case let .neverHad(ask) = message.body {
+            openForOneNeverHad(message.session, answering: ask)
             return
         }
         guard let running, message.session == running.id else {
@@ -219,7 +219,7 @@ public final class PhoneLink {
             sendStateSoon()
         case let .actions(actions):
             receive(actions, in: running.id)
-        case .state, .ended, .heartRates:
+        case .state, .ended, .heartRate, .heartRates, .neverHad:
             break
         }
     }

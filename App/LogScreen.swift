@@ -107,13 +107,7 @@ struct LogScreen: View {
             .swipeActionsContainer()
             .background { Color.pp(.background).ignoresSafeArea() }
             .navigationDestination(item: pushedWorkoutSession) { id in
-                if let log = session.log, let workoutSession = log.workoutSession(id: id) {
-                    WorkoutSessionScreen(
-                        workoutSession: workoutSession,
-                        log: log,
-                        exercises: session.exercises,
-                    )
-                }
+                FinishedWorkoutView(session: session, id: id, place: .log)
             }
             .navigationTitle("Log")
             .navigationBarTitleDisplayMode(.inline)
@@ -185,20 +179,21 @@ struct LogScreen: View {
         isAskingToDelete = true
     }
 
-    /// Takes the row out at once, the rows below closing the gap, then deletes the workout
-    /// session; the log read after it moves the count, the calendar, Diff, and Balance.
+    /// Takes the row out at once, the rows below closing the gap (with Reduce Motion, once it has
+    /// faded, in one step), then deletes the workout session; the log read after it moves the
+    /// count, the calendar, Diff, and Balance.
     ///
     /// Log's only workout leaves History empty: its empty line and Go to Workouts fade in only
     /// once the row has faded and, with the Apple Health card going too, the calendar has risen
     /// into its room. Shown as the log was read, they were drawn over both.
     private func delete(_ id: WorkoutSession.ID) {
         emptyGivesWay = true
-        withAnimation(.snappy) {
+        withAnimation(reduceMotion ? .afterCardCrossfade : .snappy) {
             _ = leaving.insert(id)
         }
         Task {
             await session.deleteWorkoutSession(id)
-            // Gone from the log once stored; back in History if the delete failed.
+            // Gone from the log by now.
             withAnimation(.snappy) {
                 _ = leaving.remove(id)
             }

@@ -4,8 +4,8 @@ import WorkoutStore
 
 extension HealthClient {
     /// Apple Health on this device, through one store ("You need only a single HealthKit store
-    /// per app"), made at the first call rather than at launch. Asks only to write workouts;
-    /// reads nothing.
+    /// per app"), made at the first call rather than at launch. Writes workouts and
+    /// reads heart rate, nothing else.
     public static let live = HealthClient(
         access: {
             guard HKHealthStore.isHealthDataAvailable() else { return .unavailable }
@@ -17,7 +17,10 @@ extension HealthClient {
             }
         },
         ask: {
-            try await store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: [])
+            try await store.requestAuthorization(
+                toShare: [HKObjectType.workoutType()],
+                read: [heartRateType],
+            )
         },
         remove: { ids in
             // Removing takes only the write permission, and reads nothing: shown on the
@@ -26,6 +29,19 @@ extension HealthClient {
         },
         save: { workout in
             try await save(workout, to: store)
+        },
+        asksForHeartRate: {
+            let status = try? await store.statusForAuthorizationRequest(
+                toShare: [],
+                read: [heartRateType],
+            )
+            return status == .shouldRequest
+        },
+        askForHeartRate: {
+            try await store.requestAuthorization(toShare: [], read: [heartRateType])
+        },
+        heartRates: { window in
+            try await readHeartRates(over: window, from: store)
         },
     )
 
@@ -74,21 +90,22 @@ extension HealthClient {
         )
     }
 
-    /// The workout's type, done indoors: every workout the app saves is one.
+    /// The workout's type, done indoors unless it may not be (`HealthWorkout.isIndoors`).
     static func configuration(for workout: HealthWorkout) -> HKWorkoutConfiguration {
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = workout.activity.type
-        configuration.locationType = .indoor
+        configuration.locationType = workout.isIndoors ? .indoor : .unknown
         return configuration
     }
 
-    /// Indoors, for Health's "Indoor Workout" row, and the workout session's own id, by which the
-    /// app can find the Health workout it saved for one.
+    /// Indoors, for Health's "Indoor Workout" row, where it is, and the workout session's own id,
+    /// by which the app can find the Health workout it saved for one.
     static func metadata(for workout: HealthWorkout) -> [String: Any] {
-        [
-            HKMetadataKeyIndoorWorkout: true,
-            HKMetadataKeyExternalUUID: workout.id.uuidString,
-        ]
+        var metadata: [String: Any] = [HKMetadataKeyExternalUUID: workout.id.uuidString]
+        if workout.isIndoors {
+            metadata[HKMetadataKeyIndoorWorkout] = true
+        }
+        return metadata
     }
 }
 
@@ -99,6 +116,8 @@ extension HealthActivity {
         case .functionalStrength: .functionalStrengthTraining
         case .highIntensityIntervals: .highIntensityIntervalTraining
         case .cycling: .cycling
+        case .running: .running
+        case .rowing: .rowing
         case .jumpRope: .jumpRope
         case .flexibility: .flexibility
         }

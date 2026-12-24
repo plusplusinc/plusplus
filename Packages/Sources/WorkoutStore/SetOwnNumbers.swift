@@ -6,7 +6,8 @@ import Foundation
 /// following it. Only for that set, and dropped at its log.
 public struct SetOwnNumbers: Equatable, Sendable {
     public var set: PlannedSet
-    /// Its own reps; nil where it follows its plan's. Never a time: a timed set's count gives it.
+    /// Its own reps or distance; nil where it follows its plan's. Never a time: a timed set's
+    /// count gives it.
     public var target: SetTarget?
     /// Its own weight; nil where it follows its plan's.
     public var weight: Weight?
@@ -17,17 +18,23 @@ public struct SetOwnNumbers: Equatable, Sendable {
         self.weight = weight
     }
 
-    /// The values of `numbers` that differ from `plan`, each where it fits it: reps over reps,
-    /// a weight where the plan has one. Nil where none do.
+    /// The values of `numbers` that differ from `plan`, each where it fits it: reps over reps, a
+    /// distance over a distance, a weight where the plan has one. Nil where none do.
     init?(set: PlannedSet, numbers: SetNumbers, over plan: SetNumbers) {
         self.init(set: set)
-        if numbers.target != plan.target, !numbers.target.isTime, !plan.target.isTime {
+        if Self.fits(numbers.target, plan.target), !numbers.target.isSame(as: plan.target) {
             target = numbers.target
         }
         if plan.weight != nil, !numbers.hasSameWeight(as: plan) {
             weight = numbers.weight
         }
         guard !isEmpty else { return nil }
+    }
+
+    /// Whether a set planned at `planned` can hold `target` as its own: the same measure, and not
+    /// a time.
+    private static func fits(_ target: SetTarget, _ planned: SetTarget) -> Bool {
+        target.measure == planned.measure && !planned.isTime
     }
 
     var isEmpty: Bool {
@@ -45,7 +52,7 @@ public struct SetOwnNumbers: Equatable, Sendable {
     /// time, a weight where it now has none. Nil where none is left.
     func fitting(_ plan: SetNumbers) -> Self? {
         var kept = self
-        if plan.target.isTime {
+        if let target, !Self.fits(target, plan.target) {
             kept.target = nil
         }
         if plan.weight == nil {
@@ -60,16 +67,19 @@ extension LiveWorkout {
     /// plan with the values held as its own in place; else its row's plan. A set done a side at
     /// a time before Per side was turned off reads as its round in Log does, its lesser side.
     /// The one answer the log's default, the current exercise's figures, the Watch's page, and
-    /// the Lock Screen all read. Nil for a set whose row is gone.
+    /// the Lock Screen all read, its weight in the row's unit (`Exercise.weightUnit`), or as
+    /// logged with the row gone. Nil for a set not logged whose row is gone.
     public func numbers(of set: PlannedSet) -> SetNumbers? {
         let done = workoutSession.loggedSets(doing: set)
+        let row = workout.exercises.first { $0.id == set.row }
         if !done.isEmpty {
             return LoggedRound(round: set.round, sides: done).counted.numbers
+                .shown(as: row?.exercise)
         }
-        guard let row = workout.exercises.first(where: { $0.id == set.row }) else { return nil }
+        guard let row else { return nil }
         let plan = row.plannedNumbers(round: set.round)
         guard let own = workoutSession.ownNumbers, own.set == set else { return plan }
-        return own.numbers(over: plan)
+        return own.numbers(over: plan).shown(as: row.exercise)
     }
 
     /// The workout session with `set` changed to `numbers`: a logged set's numbers as done

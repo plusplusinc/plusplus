@@ -255,6 +255,31 @@ extension Exercise {
             tags: .init(nil, [.quads, .glutes], [.hamstrings, .calves], .conditioning),
         ),
         Self(
+            // Its rest is set, as the stationary bike's is, and so are the next two's.
+            id: runningID,
+            name: "Running",
+            muscleGroups: [.legs],
+            plan: .coveringGround(rest: .byHand(seconds: 60)),
+            tags: .init(nil, [.quads, .hamstrings, .calves], [.glutes], .conditioning),
+        ),
+        Self(
+            id: "cycling",
+            name: "Cycling",
+            muscleGroups: [.legs],
+            equipment: [.bicycle],
+            plan: .coveringGround(rest: .byHand(seconds: 60)),
+            tags: .init(nil, [.quads, .glutes], [.hamstrings, .calves], .conditioning),
+        ),
+        Self(
+            // The legs drive most of each stroke; the back and arms finish it.
+            id: "rowing",
+            name: "Rowing",
+            muscleGroups: [.legs],
+            equipment: [.rowingMachine],
+            plan: .coveringGround(rest: .byHand(seconds: 60)),
+            tags: .init(nil, [.quads, .glutes], [.hamstrings, .lats], .conditioning),
+        ),
+        Self(
             id: "burpee",
             name: "Burpee",
             muscleGroups: [.legs],

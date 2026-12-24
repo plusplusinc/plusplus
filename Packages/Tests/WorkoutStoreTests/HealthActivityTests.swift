@@ -20,6 +20,12 @@ struct HealthActivityTests {
         (["Stationary bike ride"], .cycling),
         (["Jump rope"], .jumpRope),
         (["Stationary bike ride", "Jump rope"], .highIntensityIntervals),
+        // A run, a row, and a ride on either bike.
+        (["Running"], .running),
+        (["Rowing", "Hamstring stretch"], .rowing),
+        (["Cycling"], .cycling),
+        (["Cycling", "Stationary bike ride"], .cycling),
+        (["Running", "Rowing"], .highIntensityIntervals),
         // Nothing at all.
         ([], .traditionalStrength),
     ])
@@ -87,6 +93,84 @@ struct HealthActivityTests {
         #expect(HealthActivity(logged: logged.sets, in: .builtIn) == .traditionalStrength)
     }
 
+    @Test("Indoors unless a run or a bicycle ride is among what was logged", arguments: [
+        (["push-up", "stationary-bike-ride"], true),
+        (["rowing"], true),
+        (["running"], false),
+        (["cycling"], false),
+        (["running", "cycling"], false),
+        (["push-up", "pull-up", "running"], false),
+    ])
+    func indoors(ids: [Exercise.ID], isIndoors: Bool) throws {
+        var finished = LogFixture.workoutSession(
+            daysAgo: 0,
+            ids.map { LogFixture.set($0, .time(seconds: 600)) },
+        )
+        finished.endedAt = finished.startedAt + 1200
+        #expect(try HealthWorkout(finished, in: .builtIn).isIndoors == isIndoors)
+    }
+
+    /// What Health gets for the built-in `id` alone, moved onto `equipment` in Customize.
+    private static func health(
+        _ id: Exercise.ID,
+        on equipment: Set<Equipment>,
+    ) throws -> HealthWorkout {
+        let shipped = try #require(Exercise.builtIn(id: id))
+        var settings = shipped.settings
+        settings.equipment = equipment
+        let list = ExerciseList(
+            created: [],
+            customizations: [Customization(of: shipped, to: settings)],
+        )
+        var finished = LogFixture.workoutSession(
+            daysAgo: 0,
+            [LogFixture.set(id, .time(seconds: 600))],
+        )
+        finished.endedAt = finished.startedAt + 1200
+        return try HealthWorkout(finished, in: list)
+    }
+
+    @Test("A built-in's type goes by the equipment it has now, not what it shipped with")
+    func movedEquipment() throws {
+        #expect(try Self.health("burpee", on: [.exerciseBike]).activity == .cycling)
+        #expect(try Self.health("stationary-bike-ride", on: []).activity == .highIntensityIntervals)
+        #expect(try Self.health("rowing", on: []).activity == .highIntensityIntervals)
+        #expect(try Self.health("running", on: [.exerciseBike]).activity == .cycling)
+    }
+
+    @Test("Indoors goes by the same equipment as the type")
+    func movedIndoors() throws {
+        #expect(try Self.health("running", on: [.exerciseBike]).isIndoors)
+        #expect(try !Self.health("cycling", on: []).isIndoors)
+        #expect(try Self.health("cycling", on: [.exerciseBike]).isIndoors)
+        #expect(try !Self.health("stationary-bike-ride", on: [.bicycle]).isIndoors)
+    }
+
+    @Test(
+        "Someone's own Running, or Rowing machine, is not the built-in of that name",
+    )
+    func sameNames() {
+        let piece = CreatedEquipment(name: "Rowing machine")
+        let own = CreatedExercise(
+            name: "Running",
+            muscleGroups: [.legs],
+            kind: .conditioning,
+            measure: .time,
+        )
+        let row = CreatedExercise(
+            name: "Rowing",
+            muscleGroups: [.legs],
+            equipment: [piece.id],
+            kind: .conditioning,
+            measure: .time,
+        )
+        let list = ExerciseList(created: [own, row], equipment: EquipmentList(created: [piece]))
+        for id in [own.id, row.id] {
+            let logged = [LogFixture.set(id, .time(seconds: 600))]
+            #expect(HealthActivity(logged: logged, in: list) == .highIntensityIntervals)
+        }
+    }
+
     @Test("A stored type reads back by its raw string, an unknown one as none")
     func rawValues() {
         // The strings stored: a renamed case would read every workout stored before as none.
@@ -95,6 +179,8 @@ struct HealthActivityTests {
             "functionalStrength": .functionalStrength,
             "highIntensityIntervals": .highIntensityIntervals,
             "cycling": .cycling,
+            "running": .running,
+            "rowing": .rowing,
             "jumpRope": .jumpRope,
             "flexibility": .flexibility,
         ]

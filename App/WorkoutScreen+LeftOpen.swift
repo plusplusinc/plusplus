@@ -18,9 +18,9 @@ extension WorkoutScreen {
         return true
     }
 
-    /// What the dialog asks: this screen's own at the root, and for a workout pushed on the
-    /// Workouts screen, that screen's, outside its navigation stack. Inside the stack, as this
-    /// screen's own would be there, iOS showed a popover with an arrow.
+    /// What the dialog asks: this screen's own at the root, and for a pushed workout, that of the
+    /// screen it was pushed on, outside its navigation stack, so the dialog sits at the bottom
+    /// there too (`endWorkoutDialog(choosing:session:)`).
     private var endChoices: Binding<EndChoices?> {
         pushedEnd ?? $ownEnd
     }

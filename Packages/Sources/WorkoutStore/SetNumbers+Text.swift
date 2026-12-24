@@ -2,10 +2,14 @@ import Foundation
 
 extension SetNumbers {
     /// A set's numbers as its label on the current exercise's line reads them: in full,
-    /// "10×35", "10×27.5", "0:30×35", or reps or time alone, "10", "0:22", with no unit; the
+    /// "10×35", "10×27.5", "0:30×35", or its target alone, "10", "0:22", "1.5", with no unit; the
     /// same both ways with no weight.
     public func lineLabel(locale: Locale = .current) -> (full: String, short: String) {
-        let short = target.figureText(locale: locale)
+        let short = if case let .distance(distance) = target {
+            distance.number(locale: locale)
+        } else {
+            target.figureText(locale: locale)
+        }
         guard let weight else { return (short, short) }
         return ("\(short)×\(weight.number(locale: locale))", short)
     }
@@ -82,10 +86,10 @@ extension LiveWorkout {
         }
     }
 
-    /// What `set`'s own sheet steps, in order: its reps or time, then its weight where its row
-    /// holds one; empty where it opens no sheet. A timed set not yet logged steps its weight
-    /// alone, since its count gives its time; one done a side at a time, now or before Per side
-    /// was turned off, opens nothing yet, its two sides' numbers not settled.
+    /// What `set`'s own sheet steps, in order: its reps, time, or distance, then its weight where
+    /// its row holds one; empty where it opens no sheet. A timed set not yet logged steps its
+    /// weight alone, since its count gives its time; one done a side at a time, now or before Per
+    /// side was turned off, opens nothing yet, its two sides' numbers not settled.
     public func sheetParts(of set: PlannedSet) -> [PlanPart] {
         let done = workoutSession.loggedSets(doing: set)
         guard set.side == nil, done.allSatisfy({ $0.planned == set }),

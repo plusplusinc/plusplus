@@ -40,6 +40,7 @@ private struct DrawerLabel<Icon: View, Title: View>: View {
 
     /// Wide enough for a place's symbol, and scaled with its text.
     @ScaledMetric(relativeTo: .body) private var iconColumn: CGFloat = 26
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         HStack(spacing: 0) {
@@ -70,11 +71,18 @@ private struct DrawerLabel<Icon: View, Title: View>: View {
     /// trailing edge. Measured from the column, not the symbol, so every place's fill starts at
     /// one left edge whatever its symbol's width. Within `drawerMarks()` it is one mark that
     /// slides from row to row as the place changes inside an animation; the row it leaves
-    /// drops its own at once, so no second fill fades.
+    /// drops its own at once, so no second fill fades. With Increase Contrast on it is outlined,
+    /// as its fill is a step under 3:1 from the drawer.
     private func fill(in size: CGSize) -> some View {
         let leading = max(0, iconLead + iconColumn / 2 - size.height / 2)
-        return RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
+        return shape
             .fill(.pp(.selectionFill))
+            .overlay {
+                if contrast == .increased {
+                    shape.strokeBorder(.pp(.rail), lineWidth: 1.5)
+                }
+            }
             .frame(width: max(0, size.width - fillTrailingInset - leading), height: size.height)
             .padding(.leading, leading)
             .modifier(DrawerMarkMatch())

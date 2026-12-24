@@ -74,12 +74,15 @@ public final class AppSession {
 
     /// End's dialog, waiting for its answer (`askToEnd(at:)`).
     @ObservationIgnored var endAsk: EndAsk?
+    @ObservationIgnored let leftOpenMemory: LeftOpenMemory
     /// The workout last finished, for the screen after it (`Screen.finished`), from its Finish
     /// until the next one.
     public internal(set) var finished: FinishedWorkout?
-    @ObservationIgnored let leftOpenMemory: LeftOpenMemory
     /// Whether a workout is in progress: unlike `workoutSession`, no set logged changes it.
     public private(set) var isInProgress = false
+    /// The Watch's newest heart rate in the workout, as `PhoneLink` heard it; shown while fresh
+    /// (`HeartRate.shown(_:startedAt:at:)`). Never stored.
+    public internal(set) var heartRate: HeartRate?
     /// Every exercise there is to pick, the ones created this session included.
     public internal(set) var exercises: ExerciseList
     /// The exercises whose delete is confirmed and not yet stored
@@ -99,6 +102,9 @@ public final class AppSession {
     public var now: () -> Date = { .now }
     /// The saved workouts as of the last read, with each workout left since.
     var saved: [Workout] = []
+    /// Whether the saved workouts have been read, so a list with none can say so: not before the
+    /// first read lands, nor when none could be read.
+    public internal(set) var hasReadSaved = false
     @ObservationIgnored var lastNumbers = LastNumbersKept()
     var isSwitching = false {
         didSet { if !isSwitching { endSwitchWaits() } }
@@ -115,8 +121,10 @@ public final class AppSession {
     /// Saving finished workouts to Apple Health.
     public let health: HealthSaving
     /// Nil only in previews and tests: switching works in memory, and nothing saves. The app
-    /// opens no session without a store (`init(opening:weightUnit:now:namer:health:)`).
+    /// opens no session without a store (`init(opening:weightUnit:now:namer:health:defaults:)`).
     @ObservationIgnored let store: Store?
+    /// Every write to it, and those it refused, made again until they land.
+    @ObservationIgnored let writes: StoreWrites
     /// Names a workout session after its workout, at Start and again at Finish.
     @ObservationIgnored private let namer: WorkoutNamer
     /// Where every change to the workout goes, to be saved one at a time in the order they
@@ -156,8 +164,10 @@ public final class AppSession {
         isInProgress = workoutSession != nil // `didSet` doesn't run in an initializer.
         self.exercises = exercises
         self.store = store
-        (saves, saving) = Self.startSaving(to: store)
-        workoutSessionWrites = Self.startWritingWorkoutSessions(to: store)
+        writes = StoreWrites(store: store, ends: UnsavedEnds(defaults: defaults))
+        (saves, saving) = Self.startSaving(through: writes)
+        workoutSessionWrites = Self.startWritingWorkoutSessions(through: writes)
+        writes.onLateWorkoutSession = { [weak self] in self?.catchUpHealth() }
     }
 
     /// Every saved workout, the open one as it is now, in alphabetical order of the names they
@@ -266,30 +276,10 @@ public final class AppSession {
         onWorkoutChange.forEach { $0(write) }
     }
 
-    /// Reads the saved workouts again, for the Workouts screen and the Customize form's Used in.
-    /// A read that fails leaves the last one, to be tried again at the next refresh; one that
-    /// started before a switch is dropped, since it may be missing the workout left.
-    public func refreshRecent(weightUnit: WeightUnit) async {
-        guard let store else { return }
-        await refreshRecent { try await store.workoutsByRecency(weightUnit: weightUnit) }
-    }
-
-    /// `refreshRecent(weightUnit:)` with the read `load` gives. Internal so a test can hold it.
-    func refreshRecent(reading load: () async throws -> [Workout]) async {
-        let switchesBefore = switches
-        do {
-            let read = try await load()
-            guard switches == switchesBefore else { return }
-            saved = read
-            keepSavedInWeekPlan()
-        } catch {
-            Logger.session.error("The saved workouts didn't load: \(error)")
-        }
-    }
-
     /// Pushes a saved workout onto the Workouts screen, or onto Week from its order, where back
-    /// returns, marked opened, so a relaunch opens it. The open one shows as it is now, edits
-    /// included, and is marked opened too: after a finish it is still the one held.
+    /// returns, marked opened, so a relaunch opens it. The open one shows
+    /// as it is now, edits included, and is marked opened too: after a finish it is still the one
+    /// held. One the store can't read, as with the phone's storage full, opens as it is listed.
     public func open(
         _ id: Workout.ID,
         weightUnit: WeightUnit,
@@ -299,49 +289,27 @@ public final class AppSession {
         guard !isSwitching else { return }
         guard id != current.id else {
             show(current, on: pushed)
-            do {
-                _ = try await store?.openWorkout(id, weightUnit: weightUnit)
-            } catch {
-                Logger.session.error("The workout didn't save as opened: \(error)")
-            }
+            await markOpened(id)
             return
         }
         guard let store else { return }
         await switchTo(pushing: pushed) {
+            await markOpened(id)
+            let read: Workout?
             do {
-                return try await store.openWorkout(id, weightUnit: weightUnit)
+                read = try await writes.reading {
+                    try await store.workout(id, weightUnit: weightUnit)
+                }
             } catch {
-                Logger.session.error("The workout didn't open: \(error)")
-                return nil
+                Logger.session.error("The workout didn't load: \(error)")
+                read = saved.first { $0.id == id }
             }
+            return withUnstored([read].compactMap(\.self)).first { $0.id == id }
         }
     }
 
-    /// Pushes a new, empty workout onto the Workouts screen; an empty one open already is shown
-    /// as it is. Nothing is saved for the new workout until it changes. Either way Add exercise
-    /// starts with no filter: to the person, New is a different workout.
-    public func startNew() async {
-        guard !isSwitching else { return }
-        addExerciseFilter = ExerciseFilter()
-        guard !current.holdsNothing else {
-            return show(current)
-        }
-        await switchTo { Workout() }
-    }
-
-    /// New from the Workouts list's Create workout row, shown while any of its filters is on:
-    /// `startNew()`, then Add exercise starts on the list's Muscle and Equipment filters, its
-    /// Length carrying nothing, and comes up by itself once the workout screen has arrived and
-    /// the new workout has rested (`takeAddExerciseOnShow(after:isTouched:)`), with no filter if
-    /// none
-    /// carried.
-    public func startNew(from listFilter: WorkoutFilter) async {
-        guard !isSwitching else { return }
-        await startNew()
-        guard current.holdsNothing else { return }
-        // After the show, whose reset on a new workout's id would wipe it.
-        addExerciseFilter = listFilter.carried
-        opensAddExerciseOnShow = true
+    private func markOpened(_ id: Workout.ID, at now: Date = .now) async {
+        await writes.land(.save(.opened) { try await $0.openWorkout(id, at: now) })
     }
 
     /// Lets the last edit land, then pushes the workout `next` gives, if any. An edit made while

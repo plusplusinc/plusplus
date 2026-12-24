@@ -13,9 +13,11 @@ extension LaunchOptions {
     }
 
     static func seedLog(_ store: Store) async throws {
-        for workoutSession in LogSeed.workoutSessions(now: today ?? .now) {
+        let log = LogSeed.workoutSessions(now: today ?? .now)
+        for workoutSession in log {
             try await store.save(workoutSession)
         }
+        try await seedHealth(log)
     }
 }
 
@@ -108,6 +110,8 @@ private enum LogSeed {
     ) -> WorkoutSession {
         let end = now.addingTimeInterval(-Double(daysAgo) * 86400 - 3600)
         let start = end.addingTimeInterval(-Double(minutes) * 60)
+        // Evenly through the workout, the last at its end.
+        let apart = end.timeIntervalSince(start) / Double(exercises.map(\.sets.count).reduce(0, +))
         var sets: [LoggedSet] = []
         for (id, done) in exercises {
             let exercise = Exercise.builtIn(id: id)
@@ -126,7 +130,7 @@ private enum LogSeed {
                     side: set.side,
                     numbers: SetNumbers(target: set.target, weight: weight),
                     plannedNumbers: SetNumbers(target: set.planned ?? set.target, weight: weight),
-                    loggedAt: start.addingTimeInterval(Double(sets.count + 1) * 60),
+                    loggedAt: start.addingTimeInterval(Double(sets.count + 1) * apart),
                 ))
             }
         }
