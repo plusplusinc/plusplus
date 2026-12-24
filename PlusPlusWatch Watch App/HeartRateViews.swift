@@ -60,6 +60,8 @@ struct LargeHeartRate: View {
             }
         }
         .lineLimit(1)
+        // Smaller where a larger text size or Bold Text would cut "128" to "1…".
+        .minimumScaleFactor(0.5)
         .modifier(HeartRateChange(shown: shown))
     }
 }
@@ -227,6 +229,8 @@ struct SetsDoneBar: View {
                 .ppWatchFont(.caption)
                 .foregroundStyle(Color.pp(.textSecondary))
                 .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .fixedSize(horizontal: false, vertical: true)
                 // It has no descenders, so the heart rate under it centers by its ink.
                 .ppWatchCutBelowBaseline()
         }

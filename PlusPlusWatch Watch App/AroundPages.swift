@@ -75,6 +75,7 @@ struct EndChoicePage: View {
                 Text(offersFinish ? "Finish keeps what you logged." : "Nothing is logged yet.")
                     .ppWatchFont(.body)
                     .foregroundStyle(Color.pp(.textSecondary))
+                    .minimumScaleFactor(0.6)
             }
         } keys: {
             // Side by side as Skip and +15 are through a rest.
@@ -283,6 +284,7 @@ struct FinishedPage: View {
                     Text(end.summary())
                         .ppWatchFont(.caption)
                         .foregroundStyle(Color.pp(.textSecondary))
+                        .minimumScaleFactor(0.6)
                         .padding(.top, 2)
                 }
                 .finishArrival(.figures, trigger: finishes)
