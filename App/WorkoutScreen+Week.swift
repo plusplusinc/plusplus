@@ -94,7 +94,8 @@ extension WorkoutScreen {
     private var isNextLineAway: Bool {
         switch phase {
         case .idle, .starting, .ending: false
-        case .running, .countingIn, .held, .marking, .movingOn, .closing, .fadingOn, .resting: true
+        case .running, .loggingEarly, .countingIn, .held, .marking, .movingOn, .closing,
+             .fadingOn, .resting: true
         }
     }
 

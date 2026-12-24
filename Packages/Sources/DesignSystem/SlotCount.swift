@@ -1,35 +1,35 @@
 import SwiftUI
 
-/// The rest between two sets of the current exercise, which takes the place of its figures
-/// (`SetRoom`): "Rest" in a caption's style over the countdown in a figure's, white while paused.
+/// The count in the current exercise's figures' slot, in their place (`SetRoom`): the rest between
+/// two of its sets, a set's "Start in", or a timed set's own count (`Kind`). A rest is "Rest" in a
+/// caption's style over the countdown in a figure's, white while paused.
 /// Logging the set swaps the two on one curve from the tap (`SetMotion.restSwap`): the set's
 /// parts fade as they drop a few points, "next rest 1:00" at the caption line's end with them,
 /// then the rest's fade in as they rise into place; at the rest's end they swap back the same
 /// way. Skip rest, filling, and +15 s are at the bottom, in the key's place (`CountKeys`).
-public struct SetRest {
-    /// Whether the rest is in the slot: from the log until its end.
-    public let isRunning: Bool
-    /// The rest's length, which the countdown shows before it runs.
+public struct SlotCount {
+    /// The count's length, which the countdown shows before it runs.
     let length: Int
-    let ends: Date
-    let pausedLeft: Double?
-    /// Over, and swapping back: the countdown holds still as it goes, never rolling its last
-    /// figure, at 0:00, or, cut short by Skip rest, at the time it had left (`pausedLeft`).
-    let isOver: Bool
+    /// Where the count stands. Paused, it stays white, as the workout's paused time does (decided
+    /// 2026-11-24). Over, it is swapping back: the countdown holds still as it goes, never rolling
+    /// its last figure, at 0:00, or, cut short by Skip rest, at the time it had left.
+    let state: CountState
     /// Whether each second and +15 s turn the countdown's figure: once it is up. Turning as it
     /// came in, its end set at the log, it rolled from its length to itself.
     let turns: Bool
     /// What waits in the slot: a rest, a set's "Start in", or a timed set's own count.
     public let kind: Kind
-    /// Held by a pause, which keeps the count's figure (`RestBlock.figureKey(skips:)`); it stays
-    /// white, as the workout's paused time does (decided 2026-11-24).
-    let isPaused: Bool
+
+    /// Whether the count is in the slot: begun and not over.
+    public var isRunning: Bool {
+        state.isUnderWay
+    }
 
     /// Whether the countdown's figure turns: once it is up (`turns`), and over, as it goes. Not
     /// turning in the change that ends it, a rest run out took the swap's animation and rolled
     /// down to 0:00 as it went, where its last change is at once. Skip rest's holds its time.
     var turnsFigure: Bool {
-        turns || isOver
+        turns || state.isOver
     }
 
     /// Whether a rest runs in the slot: "next rest 1:00" goes for a rest only, and stays through
@@ -66,24 +66,11 @@ public struct SetRest {
         case count
     }
 
-    public init(
-        isRunning: Bool,
-        length: Int,
-        ends: Date = .distantPast,
-        pausedLeft: Double? = nil,
-        isOver: Bool = false,
-        turns: Bool = false,
-        kind: Kind = .rest,
-        isPaused: Bool = false,
-    ) {
-        self.kind = kind
-        self.isPaused = isPaused
-        self.isRunning = isRunning
+    public init(length: Int, state: CountState, turns: Bool = false, kind: Kind = .rest) {
         self.length = length
-        self.ends = ends
-        self.pausedLeft = pausedLeft
-        self.isOver = isOver
+        self.state = state
         self.turns = turns
+        self.kind = kind
     }
 
     /// The wait as VoiceOver reads it while it runs: its own element after the exercise's label,
@@ -92,20 +79,14 @@ public struct SetRest {
     /// countdown does. Nothing before it runs, or once it is over.
     public var spoken: some View {
         SpokenRest(block: block, label: kind.spokenAs, shown: kind.shown(length: length))
-            .opacity(isRunning && !isOver ? 1 : 0)
-            .accessibilityHidden(!isRunning || isOver)
+            .opacity(isRunning ? 1 : 0)
+            .accessibilityHidden(!isRunning)
     }
 
     /// The rest as a block, for its countdown: unseen before it runs, its length on the
     /// countdown, so it comes in on its time.
     var block: RestBlock {
-        RestBlock(
-            stage: isRunning ? .open : .none,
-            length: length,
-            ends: ends,
-            pausedLeft: pausedLeft ?? (isOver ? 0 : nil),
-            isPaused: isPaused,
-        )
+        RestBlock(stage: isRunning ? .open : .none, length: length, state: state)
     }
 }
 
@@ -125,7 +106,7 @@ public struct SetRest {
 /// before the one coming shows.
 struct SetRoom: View, Animatable {
     let figures: [RowFocus.Figure]
-    let rest: SetRest?
+    let rest: SlotCount?
     /// Where the set's line labels its sets (`SetLine`), the set whose words follow it, "then
     /// rest 2:00", "last set", on a line under the figures' units, going with them; nil where
     /// the caption line says them.
@@ -138,7 +119,7 @@ struct SetRoom: View, Animatable {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize.isAccessibilitySize) private var isLarge
 
-    init(figures: [RowFocus.Figure], rest: SetRest?, under: RowFocus? = nil) {
+    init(figures: [RowFocus.Figure], rest: SlotCount?, under: RowFocus? = nil) {
         self.figures = figures
         self.rest = rest
         self.under = under
@@ -234,12 +215,12 @@ struct SetRoom: View, Animatable {
     /// How far the words under the figures have gone, `going` being the figures': with them
     /// under a rest and "Start in", never under a timed set's own count, which they follow as
     /// they follow a reps set's figures ("next rest 0:06").
-    static func underGoing(_ going: CGFloat, rest: SetRest?) -> CGFloat {
+    static func underGoing(_ going: CGFloat, rest: SlotCount?) -> CGFloat {
         rest?.kind == .count ? 0 : going
     }
 
     /// The word over the countdown: none over a timed set's own count.
-    private static func word(_ kind: SetRest.Kind) -> LocalizedStringKey? {
+    private static func word(_ kind: SlotCount.Kind) -> LocalizedStringKey? {
         switch kind {
         case .rest: "Rest"
         case .startIn: "Start in"
@@ -315,7 +296,7 @@ private struct WaitCountdown: View {
             .onChange(of: leaves, initial: true) {
                 leftAt = leaves ? .now : nil
             }
-            // Read by its own element (`SetRest.spoken`); named for its kind all the same, as
+            // Read by its own element (`SlotCount.spoken`); named for its kind all the same, as
             // automation reads hidden elements too.
             .accessibilityHidden(true)
     }
@@ -326,7 +307,7 @@ extension EnvironmentValues {
     @Entry var waitLeaves = false
 }
 
-extension SetRest.Kind {
+extension SlotCount.Kind {
     /// The seconds left a countdown of this kind shows, `length` long. "Start in" reads at most
     /// its length, as it counts from after the slot has come in, so its 0:05 shows a full second
     /// at full strength; it reaches 0:00 and holds it a second before its set begins

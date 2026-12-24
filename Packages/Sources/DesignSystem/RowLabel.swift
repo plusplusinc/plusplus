@@ -32,7 +32,7 @@ public struct RowLabel: View {
     /// end of its detail line, or as segments on the current exercise.
     private let bars: SetProgress?
     /// On the current exercise, the rest between its sets, which takes the figures' slot.
-    private let setRest: SetRest?
+    private let setRest: SlotCount?
     private let isDone: Bool
     /// Whether it is the exercise next after the rest running, which grows a step.
     private let isNextUp: Bool
@@ -58,7 +58,7 @@ public struct RowLabel: View {
         spokenDetail: String? = nil,
         focus: RowFocus? = nil,
         bars: SetProgress? = nil,
-        setRest: SetRest? = nil,
+        setRest: SlotCount? = nil,
         isDone: Bool = false,
         isNextUp: Bool = false,
     ) {
@@ -255,7 +255,7 @@ public struct RowLabel: View {
     private var spokenLabel: String {
         let isResting = setRest?.isResting == true
         // A rest's or a set's own count reads as its own element after the label
-        // (`SetRest.spoken`), in the figures' place. Landing on "Start in", the label says the
+        // (`SlotCount.spoken`), in the figures' place. Landing on "Start in", the label says the
         // set's figures and "start in 5 seconds".
         let startIn = setRest?.spokenStartIn
         let hidesFigures = isResting || setRest?.kind == .count

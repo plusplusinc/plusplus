@@ -37,8 +37,7 @@ extension WorkoutScreen {
     /// Begins the current set's count as the screen comes to rest on it, when one is due and
     /// none is begun, and says the situation it lands in (`LiveWorkout.landing(at:)`): what each
     /// transition that lands at rest is given. `lead`, the seconds the slot takes to come in from
-    /// here: "Start in" counts
-    /// from then, so its 0:05 shows a full second at full strength.
+    /// here: "Start in" counts from then, so its 0:05 shows a full second at full strength.
     func arrive(lead: Double = 0) -> WorkoutSituation {
         session.beginCount(at: .now.addingTimeInterval(lead))
         return live?.landing(at: .now) ?? .notStarted
@@ -58,43 +57,42 @@ extension WorkoutScreen {
     var keyFill: KeyFill {
         // Any `.doing`, its count read from the workout: `.doing(nil)` too can have one begun, its
         // start ahead, as an edit takes away the rest the set comes out of. The fill is then empty.
-        guard case .doing = drawnStatus, let shown, let timed = shown.timedSet,
-              // "Log early" runs the fill on to full, unless End comes first.
-              countBeats.earlyLog == nil || phase.endingTookOver != nil
+        guard case .doing = drawnStatus, let shown, let timed = shown.timedSet
         else { return .over }
-        let workoutSession = shown.workoutSession
         return KeyFill(
             length: Double(timed.length),
-            ends: workoutSession.date(ofClock: timed.endClock),
-            pausedLeft: phase.heldClock(on: workoutSession).map { timed.remaining(atClock: $0) },
+            state: countState(of: timed, on: shown.workoutSession),
         )
     }
 
-    /// "Log early" tapped: the phone's tap plays at once, and the fill runs on to full from the
-    /// tap as the count holds, then the log is stored at the tap's time, so a rest after it
-    /// starts there, and shown, the slot and the keys changing together once the key is full.
-    /// A sheet opened while the key fills leaves the set counting, its tap already played.
+    /// Where a set's count stands at rest, for the key's fill and the figure alike.
+    private func countState(of timed: TimedSet, on workoutSession: WorkoutSession) -> CountState {
+        CountState(
+            ends: workoutSession.date(ofClock: timed.endClock),
+            left: phase.heldClock(on: workoutSession).map { timed.remaining(atClock: $0) },
+            isPaused: workoutSession.isPaused,
+        )
+    }
+
+    /// "Log early" tapped: the log is stored and the phone's tap plays at once, so a rest after it
+    /// starts there and nothing that comes next loses it. The fill runs on to full from the tap
+    /// as the count holds, then the log shows, the slot and the keys changing together once the
+    /// key is full.
     func logEarly(
         _ set: PlannedSet,
         impact: WorkoutKey.Impact,
         leadingTo step: LiveWorkout.Step,
     ) {
-        let tapped = Date.now
-        countBeats.earlyLog = tapped
+        guard phase.logEarly(set, storing: { session.log(set) }) else { return }
+        announce(.logged(set, byTime: false))
         // The tap's own answer: waiting for the fill, the phone's tap came late.
         switch impact {
         case .set, .runOut: setLogs += 1
         case .side: sideLogs += 1
         }
-        Task {
-            try? await Task.sleep(for: .seconds(PrimaryKeyButtonStyle.swapHalf), tolerance: .zero)
-            guard countBeats.earlyLog == tapped else { return }
-            countBeats.earlyLog = nil
-            // Stored only where the log shows: End, a sheet, or a stopped sequence meanwhile moved
-            // the screen off rest, where a log is refused, and the store would run ahead of it.
-            guard phase.isAtRest, editing == nil else { return }
-            session.log(set, at: tapped)
-            announce(.logged(set, byTime: false))
+        sequence.run {
+            try await beat(until: .now + .seconds(PrimaryKeyButtonStyle.swapHalf))
+            // Its own sequence cancels this one, which has nothing left to wait for.
             play(set, leadingTo: step)
         }
     }
@@ -126,12 +124,7 @@ extension WorkoutScreen {
             filling: keyFill,
             isOut: isOut,
             onKey: { tapKey() },
-            // Nothing once "Log early" has stopped the set, as with a tap on the log key.
-            onExtend: {
-                if countBeats.earlyLog == nil {
-                    perform(liveKey.countTap(by: 15))
-                }
-            },
+            onExtend: { perform(liveKey.countTap(by: 15)) },
         )
     }
 
@@ -142,7 +135,7 @@ extension WorkoutScreen {
     /// on the way to it (Start, a move), "Start in", held at its full count until the screen
     /// comes to rest on it. On a reps set, its "Start in" the same way, else the rest or its
     /// figures.
-    func setWait(of id: WorkoutExercise.ID, current: WorkoutExercise.ID?) -> SetRest? {
+    func setWait(of id: WorkoutExercise.ID, current: WorkoutExercise.ID?) -> SlotCount? {
         let rest = setRest(of: id, current: current)
         guard id == current, let shown, let row = workout.exercises.first(where: { $0.id == id })
         else { return rest }
@@ -160,29 +153,19 @@ extension WorkoutScreen {
         if let logged = phase.loggedAndDrawn ?? phase.endingHidden, logged.row == id,
            let kept = logs?.loggedCount(of: logged)
         {
-            return SetRest(
-                isRunning: true,
-                length: kept.length,
-                pausedLeft: kept.left,
-                kind: .count,
-            )
+            return SlotCount(length: kept.length, state: .held(left: kept.left), kind: .count)
         }
         switch drawnStatus {
         case let .countingIn(count):
             let length = shown.timedSet?.length ?? seconds
             let time = RestBlock.spoken(Double(length), locale: locale)
-            return startIn(count, on: shown, time: time, loggedEarly: countBeats.earlyLog)
+            return startIn(count, on: shown, time: time)
         case let .doing(timed?):
-            let workoutSession = shown.workoutSession
-            return SetRest(
-                isRunning: true,
+            return SlotCount(
                 length: timed.length,
-                ends: workoutSession.date(ofClock: timed.endClock),
-                pausedLeft: phase.heldClock(on: workoutSession, loggedEarly: countBeats.earlyLog)
-                    .map { timed.remaining(atClock: $0) },
+                state: countState(of: timed, on: shown.workoutSession),
                 turns: true,
                 kind: .count,
-                isPaused: workoutSession.isPaused,
             )
         // On the way to the set, as from one just logged in another row, or ended on the way.
         case .comingUp, .logged, .doing(nil), nil:
@@ -206,7 +189,7 @@ extension WorkoutScreen {
     /// A reps set's "Start in" in the figures' slot, as a timed set's: running at rest on it or
     /// out of a rest; held at its full count on the way to it (Start, a move) where one is due;
     /// else nil, and the set's figures stand.
-    private func repsStartIn(of row: WorkoutExercise, in shown: LiveWorkout) -> SetRest? {
+    private func repsStartIn(of row: WorkoutExercise, in shown: LiveWorkout) -> SlotCount? {
         guard case .reps = row.plan.target, let set = shown.currentSet,
               set.row == row.id, phase.loggedAndDrawn == nil
         else { return nil }
@@ -222,35 +205,34 @@ extension WorkoutScreen {
             ? fullStartIn(on: shown) : nil
     }
 
-    /// "Start in" over `count`, running or held (`WorkoutPhase.heldClock(on:loggedEarly:)`),
-    /// reading 0:00 for its hold before the set begins; `time`, a timed set's own time in words.
+    /// "Start in" over `count`, running or held (`WorkoutPhase.heldClock(on:)`), reading 0:00 for
+    /// its hold before the set begins; `time`, a timed set's own time in words.
     private func startIn(
         _ count: SetCount,
         on shown: LiveWorkout,
         time: String? = nil,
-        loggedEarly: Date? = nil,
-    ) -> SetRest {
+    ) -> SlotCount {
         let workoutSession = shown.workoutSession
         let zero = count.startClock - LiveWorkout.startInHold
-        return SetRest(
-            isRunning: true,
+        let held = phase.heldClock(on: workoutSession)
+        return SlotCount(
             length: shown.startInLength,
-            ends: workoutSession.date(ofClock: zero),
-            pausedLeft: phase.heldClock(on: workoutSession, loggedEarly: loggedEarly)
-                .map { max(0, zero - $0) },
+            state: CountState(
+                ends: workoutSession.date(ofClock: zero),
+                left: held.map { max(0, zero - $0) },
+                isPaused: workoutSession.isPaused,
+            ),
             turns: true,
             kind: .startIn(time: time),
-            isPaused: workoutSession.isPaused,
         )
     }
 
     /// "Start in" held at its full count, its set still on the way.
-    private func fullStartIn(on shown: LiveWorkout, time: String? = nil) -> SetRest {
+    private func fullStartIn(on shown: LiveWorkout, time: String? = nil) -> SlotCount {
         let length = shown.startInLength
-        return SetRest(
-            isRunning: true,
+        return SlotCount(
             length: length,
-            pausedLeft: Double(length),
+            state: .held(left: Double(length)),
             kind: .startIn(time: time),
         )
     }
@@ -291,8 +273,6 @@ extension WorkoutScreen {
             else { return }
         }
         guard watch.waitsOnStart else {
-            // Logged early in the count's last moment: that log stands.
-            guard countBeats.earlyLog == nil else { return }
             return perform(liveKey.runOut)
         }
         // "Start in" swaps for the count as the figures and a rest swap, the key with it.
@@ -350,8 +330,6 @@ extension WorkoutScreen {
 struct CountBeats {
     var starts = 0
     var ends = 0
-    /// When "Log early" was tapped, while its fill runs on to full before the log shows.
-    var earlyLog: Date?
 }
 
 struct CountWatch: Equatable {
@@ -361,14 +339,6 @@ struct CountWatch: Equatable {
     let startClock: Double
     let endClock: Double
     let isPaused: Bool
-}
-
-extension WorkoutPhase {
-    /// The set logged and not yet drawn when End came, which it keeps hidden.
-    var endingHidden: PlannedSet? {
-        guard case let .ending(ending) = self else { return nil }
-        return ending.hidden
-    }
 }
 
 extension View {

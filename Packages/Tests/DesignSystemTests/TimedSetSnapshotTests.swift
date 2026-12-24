@@ -22,7 +22,7 @@ struct TimedSetSnapshotTests {
         let detail: [String]
         var focus: RowFocus?
         var bars: SetProgress?
-        var setRest: SetRest?
+        var setRest: SlotCount?
     }
 
     /// The rows over `keys`, at the bottom as the bar puts them.
@@ -61,21 +61,19 @@ struct TimedSetSnapshotTests {
     private let next = Row(title: "Push-up", detail: ["3 × 10 reps"])
 
     /// The set's own count, held with `left` of 30 seconds to go.
-    private static func count(left: Double, isPaused: Bool = false) -> SetRest {
-        SetRest(
-            isRunning: true,
+    private static func count(left: Double, isPaused: Bool = false) -> SlotCount {
+        SlotCount(
             length: 30,
-            pausedLeft: left,
+            state: isPaused ? .paused(left: left) : .held(left: left),
             turns: true,
             kind: .count,
-            isPaused: isPaused,
         )
     }
 
     private func countKeys(left: Double) -> some View {
         CountKeys(
             text: "Log early",
-            filling: KeyFill(length: 30, ends: .now, pausedLeft: left),
+            filling: KeyFill(length: 30, state: .held(left: left)),
             onKey: { },
             onExtend: { },
         )
@@ -91,10 +89,9 @@ struct TimedSetSnapshotTests {
             detail: ["3 × 30s per side"],
             focus: focus,
             bars: Self.bars,
-            setRest: SetRest(
-                isRunning: true,
+            setRest: SlotCount(
                 length: 5,
-                pausedLeft: 5,
+                state: .held(left: 5),
                 kind: .startIn(time: "30 seconds"),
             ),
         )
