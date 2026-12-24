@@ -127,11 +127,6 @@ extension WorkoutRow.Shape {
 }
 
 extension WorkoutSummary {
-    /// The length as a workout's row and the top of its screen both read it, "35 min".
-    var length: String {
-        "\(minutes) min"
-    }
-
     /// What VoiceOver reads after a row's name: "35 min, Strength, Legs, Core, Dumbbells".
     func spoken(_ list: EquipmentList) -> String {
         let names = list.names(of: equipment)

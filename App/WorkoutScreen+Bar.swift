@@ -189,11 +189,11 @@ extension WorkoutScreen {
 /// The workout's name, which the bar and the title show.
 extension WorkoutScreen {
     /// The title at the list's top, and on its first line, at the trailing edge, how long the
-    /// workout takes, the number its row on the Workouts list reads; none with no exercises,
-    /// its room kept so the title never rewraps as it comes. It stays the plan's length while
-    /// the workout runs. The two scroll away together, and only the name shows in the bar.
+    /// workout takes, the number its row on the Workouts list reads; none with no exercises, where
+    /// the title takes taps across the whole line. It stays the plan's length while the workout
+    /// runs. The two scroll away together, and only the name shows in the bar.
     func titleAndLength(suggesting generatedName: String?) -> some View {
-        NameAndLength(length: workout.summary?.length, keepsRoom: true) {
+        NameAndLength(length: workout.summary?.length) {
             EditableTitle(
                 text: Binding { workout.name } set: { workout.name = $0 },
                 edit: $titleEdit,
