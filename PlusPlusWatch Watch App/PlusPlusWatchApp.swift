@@ -242,10 +242,13 @@ struct WorkoutPages: View {
     private func turned(to page: Page) {
         guard page != self.page else { return }
         self.page = page
-        if isEnding {
-            isEnding = false
-            keepGoing()
-        }
+        leaveEnding()
+    }
+
+    private func leaveEnding() {
+        guard isEnding else { return }
+        isEnding = false
+        keepGoing()
     }
 
     @ViewBuilder
@@ -254,6 +257,7 @@ struct WorkoutPages: View {
         if isEnding {
             EndChoicePage(
                 offersFinish: time.offersFinish,
+                keepGoing: leaveEnding,
                 finish: { act(.finish) },
                 discard: { act(.discard) },
             )
