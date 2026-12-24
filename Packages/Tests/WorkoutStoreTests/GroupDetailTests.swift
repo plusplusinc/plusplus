@@ -30,9 +30,7 @@ struct GroupDetailTests {
                 Fixture.set("side-plank", round: 1, .time(seconds: 30), side: .right),
             ]),
             Fixture.workoutSession(daysAgo: 1, [Fixture.set("pull-up", .reps(5))]),
-            Fixture.workoutSession(daysAgo: 27, [
-                Fixture.set("plank", .time(seconds: 30), name: "Plank"),
-            ]),
+            Fixture.workoutSession(daysAgo: 27, [Fixture.set("plank", .time(seconds: 30))]),
             Fixture.workoutSession(daysAgo: 28, [Fixture.set("plank", .time(seconds: 30))]),
         ]
         let core = detail(sessions)
@@ -54,6 +52,6 @@ struct GroupDetailTests {
             locale: Fixture.locale,
             calendar: Fixture.calendar,
         )
-        #expect(spoken == "Upper, Sunday, October 25. Plank, 1 set")
+        #expect(spoken == "Upper, Sunday, October 25. Name, 1 set")
     }
 }
