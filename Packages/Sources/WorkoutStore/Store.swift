@@ -226,11 +226,13 @@ public actor Store {
     /// next save without it. Empty is judged on what is stored: a workout still holding a row this
     /// build can't read is kept (`writeRows`). `lastNumbers`, the numbers edits last set for each
     /// exercise, go in the same save, even with a workout emptied before it was ever stored.
+    /// Without `isEdit`, a workout already stored stays as recent as it was.
     public func save(
         _ workout: Workout,
         lastNumbers: [Exercise.ID: LastNumbers] = [:],
         at now: Date = .now,
         keepsEmpty: Bool = false,
+        isEdit: Bool = true,
     ) throws {
         let stored = try stored(id: workout.id)
         if stored == nil, workout.isEmpty, !keepsEmpty {
@@ -247,7 +249,9 @@ public actor Store {
                 return new
             }()
             target.name = workout.name
-            target.editedAt = now
+            if isEdit || stored == nil {
+                target.editedAt = now
+            }
             let rowCount = try writeRows(workout.exercises, of: target)
             // Left in the week plan's order, which reads back only saved workouts: one cleared
             // while open and built again keeps its place.
