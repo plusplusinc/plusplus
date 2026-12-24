@@ -26,12 +26,16 @@ public enum PlanStanding: Hashable, Sendable {
 }
 
 /// One exercise done at other numbers than its plan's: its name over two presets for the numbers
-/// it asks for next time, as the Length filter's are for its wheels. They are cards side by side,
-/// "Planned" and "You did", and a tap on one sets the numbers, which show under them in rows of
-/// their own. The one the numbers match is outlined and checked; changed by hand to match
-/// neither, neither is. The numbers done are in
-/// their standing's color, set by set where the sets differ, and an arrow says which way they
-/// went. At the accessibility sizes the cards stack.
+/// it asks for next time, as the Length filter's are for its wheels. They are the two parts of a
+/// `SegmentedChoice`, "Planned" and "You did", each over its numbers, and a tap on one sets the
+/// numbers, which show under them in rows of their own. The pill is on the one the numbers
+/// match; changed by hand to match neither, there is none.
+///
+/// The numbers done are in their standing's color, set by set where the sets differ, and an arrow
+/// says which way they went. The picked part's are all in the text's own color, which reads on
+/// the pill where green, yellow, or purple is too faint in one look or another; the arrow stays.
+/// Numbers too long for their part are set smaller, then wrap. At the accessibility sizes the
+/// parts stack.
 public struct PlanChoice: View {
     /// One value that differs: the sets, the reps or time, or the weight.
     public struct Part: Hashable {
@@ -70,7 +74,7 @@ public struct PlanChoice: View {
         }
     }
 
-    public enum Preset: Hashable {
+    public enum Preset: Hashable, CaseIterable {
         case planned
         case done
     }
@@ -100,105 +104,97 @@ public struct PlanChoice: View {
                 .font(.ppRowTitle)
                 .foregroundStyle(.pp(.textPrimary))
                 .accessibilityAddTraits(.isHeader)
-            cards
+            presets
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var cards: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: Spacing.sm))
-            : AnyLayout(HStackLayout(spacing: Spacing.sm))
-        return layout {
-            card(
-                "Planned",
-                lines: parts.map { Self.text($0.planned, color: .textPrimary) },
-                isPicked: lit == .planned,
-                spoken: parts.map(\.planned),
-            ) { choose(.planned) }
-            card(
-                "You did",
-                lines: parts.map(Self.doneText),
-                isPicked: lit == .done,
-                spoken: parts.map(\.spokenDone),
-            ) { choose(.done) }
+    private var presets: some View {
+        SegmentedChoice(
+            label: name,
+            values: Preset.allCases,
+            selection: lit,
+            track: .well,
+            isStacked: dynamicTypeSize.isAccessibilitySize,
+            pick: choose,
+        ) { preset, isPicked in
+            PresetPart(preset: preset, parts: parts, isPicked: isPicked)
         }
         // Both as tall as the taller.
         .fixedSize(horizontal: false, vertical: true)
     }
+}
 
-    private func card(
-        _ title: String,
-        lines: [AttributedString],
-        isPicked: Bool,
-        spoken: [String],
-        pick: @escaping () -> Void,
-    ) -> some View {
-        Button(action: pick) {
-            VStack(alignment: .leading, spacing: Spacing.xs) {
-                HStack(spacing: Spacing.xs) {
-                    Text(title)
-                        .foregroundStyle(.pp(.textSecondary))
-                    Spacer(minLength: 0)
-                    Image(systemName: "checkmark")
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.pp(.textPrimary))
-                        .opacity(isPicked ? 1 : 0)
-                }
+/// A preset's name over its numbers, a line for each value that differs.
+private struct PresetPart: View {
+    let preset: PlanChoice.Preset
+    let parts: [PlanChoice.Part]
+    let isPicked: Bool
+
+    var body: some View {
+        VStack(spacing: Spacing.xxs) {
+            Text(title)
                 .font(.ppCaption)
-                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                    Text(line)
+                .foregroundStyle(.pp(isPicked ? .textPrimary : .textSecondary))
+            ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
+                ViewThatFits(in: .horizontal) {
+                    Text(line(part, number: .ppRowTitleNumber))
                         .font(.ppRowTitle)
-                        .multilineTextAlignment(.leading)
+                        .lineLimit(1)
+                    let smaller = Text(line(part, number: .ppRowDetailNumber.weight(.semibold)))
+                        .font(.ppRowDetail.weight(.semibold))
+                    smaller
+                        .lineLimit(1)
+                    smaller
+                        .multilineTextAlignment(.center)
                 }
             }
-            .padding(Spacing.sm + Spacing.xs)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .buttonStyle(PlanCardStyle(isPicked: isPicked))
+        .padding(Spacing.sm)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .animation(.fade, value: isPicked)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) \(spoken.joined(separator: ", "))")
         .accessibilityHint(isPicked ? "" : "Sets next time's numbers to this")
-        .accessibilityAddTraits(isPicked ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction(.default, pick)
     }
 
-    private static func text(_ text: String, color: ColorToken) -> AttributedString {
-        var text = AttributedString.monoNumbers(text, font: .ppRowTitleNumber)
-        text.foregroundColor = .pp(color)
-        return text
-    }
-
-    /// "8, 7, 6 reps ↓", each number in its own standing's color, the words after them and the
-    /// arrow in the part's.
-    private static func doneText(_ part: Part) -> AttributedString {
-        var line = AttributedString()
-        for (index, number) in part.done.enumerated() {
-            if index > 0 {
-                line += text(", ", color: .textSecondary)
-            }
-            line += text(number.text, color: number.standing.color)
+    private var title: String {
+        switch preset {
+        case .planned: "Planned"
+        case .done: "You did"
         }
-        let standing = part.standing ?? .same
-        return line + text(part.unit + standing.arrow, color: standing.color)
     }
-}
 
-/// A card's ground, outlined while next time's numbers match it.
-private struct PlanCardStyle: ButtonStyle {
-    let isPicked: Bool
+    private var spoken: [String] {
+        switch preset {
+        case .planned: parts.map(\.planned)
+        case .done: parts.map(\.spokenDone)
+        }
+    }
 
-    func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
-        configuration.label
-            .background(.pp(.well), in: shape)
-            .overlay {
-                shape.strokeBorder(.pp(.textPrimary), lineWidth: 2)
-                    .opacity(isPicked ? 1 : 0)
+    /// "6 reps", or as done, "8, 7, 6 reps ↓": each number in its own standing's color, the words
+    /// after them and the arrow in the part's.
+    private func line(_ part: PlanChoice.Part, number: Font) -> AttributedString {
+        func text(_ text: String, _ color: ColorToken) -> AttributedString {
+            var text = AttributedString.monoNumbers(text, font: number)
+            text.foregroundColor = .pp(isPicked ? .textPrimary : color)
+            return text
+        }
+        var line = AttributedString()
+        switch preset {
+        case .planned:
+            line = text(part.planned, .textPrimary)
+        case .done:
+            for (index, number) in part.done.enumerated() {
+                if index > 0 {
+                    line += text(", ", .textSecondary)
+                }
+                line += text(number.text, number.standing.color)
             }
-            .animation(.fade, value: isPicked)
-            .contentShape(shape)
-            .keyPress(isPressed: configuration.isPressed)
+            let standing = part.standing ?? .same
+            line += text(part.unit + standing.arrow, standing.color)
+        }
+        return line
     }
 }
 
