@@ -28,6 +28,11 @@ shared_simulators() {
     python3 -I "$ROOT/scripts/shared-simulators.py" "$ROOT" "$@"
 }
 
+# Runs a command that compiles in one of the build slots the checkouts share, waiting for one.
+build_slot() {
+    python3 -I "$ROOT/scripts/build-slots.py" "$ROOT" "$@"
+}
+
 mkdir -p "$DERIVED_DATA" "$RESULTS"
 
 beautify() {
@@ -160,6 +165,8 @@ xcresult() {
 
 # Runs xcodebuild with the shared flags and a result bundle at .build/results/<name>.xcresult.
 # On failure, prints one line per diagnostic from the bundle and returns xcodebuild's status.
+# It waits for a build slot, and returns 75 with nothing run when none comes free.
+# PLUSPLUS_NO_BUILD_SLOT=1 before a call that compiles nothing skips the wait.
 #
 #   run_xcodebuild <name> <action> [xcodebuild args...]
 run_xcodebuild() {
@@ -167,7 +174,9 @@ run_xcodebuild() {
     shift
     rm -rf "$bundle"
     local status=0
-    xcodebuild "$@" \
+    # No 2>&1: build_slot already joins xcodebuild's errors to its output, and what is left is the
+    # wait for a slot, which beautify would drop.
+    build_slot xcodebuild "$@" \
         -project "$PROJECT" \
         -scheme "$SCHEME" \
         -destination "${DESTINATION:-platform=iOS Simulator,name=$SIMULATOR_NAME}" \
@@ -176,8 +185,9 @@ run_xcodebuild() {
         -skipPackagePluginValidation \
         -skipMacroValidation \
         -disableAutomaticPackageResolution \
-        -onlyUsePackageVersionsFromResolvedFile \
-        2>&1 | beautify || status=$?
+        -onlyUsePackageVersionsFromResolvedFile |
+        beautify || status=$?
+    [ "$status" -ne 75 ] || return 75
     if [ "$status" -ne 0 ]; then
         echo "--- xcodebuild $1 failed (exit $status) ---"
         xcresult build "$bundle"

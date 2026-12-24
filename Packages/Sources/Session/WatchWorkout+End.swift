@@ -17,10 +17,10 @@ extension WatchWorkout {
                 // All it held, as after Close: nothing is left, and a later copy changes nothing.
                 endedSession = session
                 linked = nil
-                write(nil)
+                save()
             } else if kept != linked {
                 linked = kept
-                write(try? JSONEncoder().encode(kept))
+                save()
             }
             return
         }
@@ -51,13 +51,23 @@ extension WatchWorkout {
         let startGoesOn = awaitedStart != nil && session == held
         if !startGoesOn {
             awaitedStart = nil
-            ended = end.finished && showsEnd ? end : ended
+            showPage(of: end, shows: showsEnd, isHeld: session == held)
         }
         endedSession = session
         letGo()
         clock?.cancel()
         guard !startGoesOn else { return }
         Task { await endSession() }
+    }
+
+    /// The finished page for `end`. Finished on the wrist, then discarded on the phone, the
+    /// workout held is kept nowhere, so its page goes.
+    private func showPage(of end: LinkEnd, shows: Bool, isHeld: Bool) {
+        if end.finished, shows {
+            ended = end
+        } else if !end.finished, isHeld {
+            ended = nil
+        }
     }
 
     /// The workout is over with nothing of it left to send: only what earlier ones' still hold
@@ -67,6 +77,11 @@ extension WatchWorkout {
         if linked?.earlier.isEmpty != false {
             linked = nil
         }
+        save()
+    }
+
+    /// Writes the wrist's copy, for a relaunch to come back to; nil with none.
+    func save() {
         write(linked.flatMap { try? JSONEncoder().encode($0) })
     }
 
@@ -77,7 +92,7 @@ extension WatchWorkout {
         if let end {
             ended = end
         }
-        write(try? JSONEncoder().encode(kept))
+        save()
         clock?.cancel()
         sendHeld()
         holdSession()
