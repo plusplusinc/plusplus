@@ -161,7 +161,8 @@ public final class PhoneLink {
             // the phone as the Watch's action.
             break
         case .heartRate:
-            // Only the Watch's builder reads heart rate; the phone shows none.
+            // Only the Watch's builder reads heart rate; the phone hears it once the workout has
+            // ended (`LinkMessage.Body.heartRates`).
             break
         }
     }
@@ -188,6 +189,10 @@ public final class PhoneLink {
     private func receive(_ data: Data) {
         guard let message = LinkMessage.decoded(from: data) else {
             Logger.link.error("A message from the Watch did not read")
+            return
+        }
+        if case let .heartRates(rates) = message.body {
+            session?.take(rates.readings, of: message.session)
             return
         }
         guard let running, message.session == running.id else {
@@ -231,7 +236,7 @@ public final class PhoneLink {
                 confirmOnceStored(highest, in: running.id)
             }
             sendStateSoon()
-        case .state, .ended:
+        case .state, .ended, .heartRates:
             break
         }
     }

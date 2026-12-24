@@ -307,8 +307,12 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     /// for a set not logged, or for numbers that do not fit its plan (`SetNumbers.fits(_:)`). So
     /// a change heard before its set's log does nothing: each device's actions arrive in order.
     public func changing(_ set: PlannedSet, to numbers: SetNumbers) -> Self {
-        guard isInProgress,
-              let index = sets.firstIndex(where: { $0.planned == set }),
+        isInProgress ? correcting(set, to: numbers) : self
+    }
+
+    /// The same, finished or not: a set put right on the screen after the workout.
+    func correcting(_ set: PlannedSet, to numbers: SetNumbers) -> Self {
+        guard let index = sets.firstIndex(where: { $0.planned == set }),
               numbers.fits(sets[index].plannedNumbers)
         else { return self }
         var changed = self

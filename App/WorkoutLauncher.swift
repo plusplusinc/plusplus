@@ -33,10 +33,16 @@ struct WorkoutLauncher: View {
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
 
+    /// Whether the screen after a workout shows: it fades in, where every other change of screen
+    /// happens under the drawer, at once.
+    private var isFinished: Bool {
+        session?.screen == .finished
+    }
+
     var body: some View {
         if let session {
             // A workout pushed onto the Workouts screen takes the edge swipe back, and one in
-            // progress, a finish's hold before its trip to Log, or a row's sheet asked for, keeps
+            // progress, a finish's hold and the screen after it, or a row's sheet asked for, keeps
             // the drawer shut: the swipe never begins,
             // and the session refuses any other open. A swipe under way keeps a row's sheet out.
             SideDrawer(
@@ -51,23 +57,12 @@ struct WorkoutLauncher: View {
             ) {
                 DrawerMenu(session: session)
             } content: {
-                switch session.screen {
-                case .workout:
-                    OpenWorkoutScreen(
-                        session: session,
-                        namer: namer,
-                        finishBeats: $finishBeats,
-                    )
-                case .workouts, .pushedWorkout:
-                    WorkoutsScreen(session: session, namer: namer, finishBeats: $finishBeats)
-                case .week, .weekWorkout:
-                    WeekScreen(session: session, namer: namer, finishBeats: $finishBeats)
-                case .log, .workoutSession:
-                    LogScreen(session: session)
-                }
+                // One stack, so the screen after a workout can fade in over the workout's.
+                ZStack { screen(session) }
+                    .animation(isFinished ? .fade : nil, value: isFinished)
             }
-            // A finish's hold before its trip to Log is still: no touch reaches the screen, its
-            // bar, or the drawer until the trip opens the drawer.
+            // A finish's hold before the screen after it is still: no touch reaches the workout's
+            // screen, its bar, or the drawer.
             .windowTouchesOff(session.isHeldStill)
             .keepsScreenOn(session.isInProgress)
             // A binding, so a finish redraws only the haptics, not this whole view.
@@ -163,6 +158,22 @@ struct WorkoutLauncher: View {
                     // whose save never happened, as with the app closed right after, goes now.
                     session.catchUpHealth()
                 }
+        }
+    }
+
+    @ViewBuilder
+    private func screen(_ session: AppSession) -> some View {
+        switch session.screen {
+        case .workout:
+            OpenWorkoutScreen(session: session, namer: namer, finishBeats: $finishBeats)
+        case .workouts, .pushedWorkout:
+            WorkoutsScreen(session: session, namer: namer, finishBeats: $finishBeats)
+        case .week, .weekWorkout:
+            WeekScreen(session: session, namer: namer, finishBeats: $finishBeats)
+        case .log, .workoutSession:
+            LogScreen(session: session)
+        case .finished:
+            FinishedScreen(session: session)
         }
     }
 

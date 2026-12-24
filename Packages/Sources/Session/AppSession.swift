@@ -74,6 +74,9 @@ public final class AppSession {
 
     /// End's dialog, waiting for its answer (`askToEnd(at:)`).
     @ObservationIgnored var endAsk: EndAsk?
+    /// The workout last finished, for the screen after it (`Screen.finished`), from its Finish
+    /// until the next one.
+    public internal(set) var finished: FinishedWorkout?
     /// Whether a workout is in progress: unlike `workoutSession`, no set logged changes it.
     public private(set) var isInProgress = false
     /// Every exercise there is to pick, the ones created this session included.

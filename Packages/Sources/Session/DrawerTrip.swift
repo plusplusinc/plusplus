@@ -1,11 +1,12 @@
 /// A trip to a place by way of the drawer (`AppSession.show(_:after:throughDrawer:markWait:)`),
-/// a finish's end to Log among them, as one sequence on the session's clock, one step at a
+/// Done's to Log after a finish among them, as one sequence on the session's clock, one step at a
 /// time: a lead, as a finish's "++" and the rest after it; then the drawer open, its mark moving
 /// to the place, then closing over it. The session holds one only while it is under way. The app
 /// reads the step, never a flag of its own: through the lead the screen holds still, no touch
 /// reaching the app and the drawer locked (`AppSession.isHeldStill`). The workout a finish leaves
 /// for Log to bring in is no part of the trip: it waits beside it, and after it
-/// (`AppSession.justFinished`).
+/// (`AppSession.justFinished`). A finish's "++" and rest are a lead alone, onto the screen after
+/// a workout with no drawer (`AppSession.showFinished(after:)`).
 ///
 /// What comes meanwhile, at each step:
 /// - ++ or an edge swipe: refused through the lead; the drawer is open after it.

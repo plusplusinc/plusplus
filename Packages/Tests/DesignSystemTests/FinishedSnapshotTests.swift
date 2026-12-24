@@ -1,0 +1,119 @@
+// Runs only where UIKit exists, so `swift test` on macOS compiles it away and stays fast.
+#if canImport(UIKit) && !os(watchOS)
+
+import SwiftUI
+import Testing
+@testable import DesignSystem
+
+/// The screen after a workout, built from the components the app's `FinishedScreen` and
+/// `ReviewScreen` compose it from.
+@Suite("After a workout")
+struct FinishedSnapshotTests {
+    private static let screenWidth: CGFloat = 390
+
+    private static let marks = (0 ..< 12).map { index in
+        SetTimeline.Mark(
+            at: 0.06 + Double(index) * 0.085,
+            isMore: index < 3 || index == 7,
+            isLess: (4 ... 5).contains(index) || index == 7,
+        )
+    }
+
+    private static let line = (0 ..< 80).map { index in
+        CGPoint(x: Double(index) / 79, y: 0.5 + 0.5 * sin(Double(index) / 4))
+    }
+
+    private static let more = PlanChoice.Part(
+        planned: "135\u{00A0}lb",
+        done: [.init("145", .more)],
+        unit: "\u{00A0}lb",
+        standing: .more,
+    )
+    private static let less = PlanChoice.Part(
+        planned: "8\u{00A0}reps",
+        done: [.init("8", .same), .init("7", .less), .init("6", .less)],
+        unit: "\u{00A0}reps",
+        standing: .less,
+    )
+
+    private func screen(@ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.lg, content: content)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Spacing.md)
+            .background(Color.pp(.background))
+            // The line of time is drawn whole, not as it starts.
+            .transformEnvironment(\._accessibilityReduceMotion) { $0 = true }
+    }
+
+    @Test("Its length and heart rate, and its sets over time: over, under, and both")
+    func summary() {
+        assertThemedSnapshots(
+            of: screen {
+                WorkoutFigures(
+                    length: [.init("42", "min")],
+                    small: [.init("124", "avg bpm"), .init("161", "highest")],
+                    spoken: "42 minutes",
+                )
+                SetTimeline(marks: Self.marks, heartRate: [Self.line], spoken: "12 sets")
+            },
+            width: Self.screenWidth,
+            includingLight: true,
+        )
+    }
+
+    @Test("With no Watch: an hour and more, and the bars alone")
+    func summaryWithoutHeartRate() {
+        assertThemedSnapshots(
+            of: screen {
+                WorkoutFigures(
+                    length: [.init("1", "hr"), .init("5", "min")],
+                    spoken: "1 hour, 5 minutes",
+                )
+                SetTimeline(marks: Self.marks, spoken: "12 sets")
+            },
+            width: Self.screenWidth,
+        )
+    }
+
+    @Test("Next time: what was done picked, the plan kept, and two values in one")
+    func choices() {
+        assertThemedSnapshots(
+            of: screen {
+                PlanChoice("Bench press", parts: [Self.more], takesDone: true) { _ in }
+                PlanChoice("Pull-up", parts: [Self.less], takesDone: false) { _ in }
+                PlanChoice("Row", parts: [Self.less, Self.more], takesDone: false) { _ in }
+            },
+            width: Self.screenWidth,
+            includingLight: true,
+        )
+    }
+
+    @Test("Review: a set as planned, one under, and one over and under")
+    func review() {
+        assertThemedSnapshots(
+            of: VStack(spacing: 0) {
+                ReviewSetRow("Set 1", done: "8 × 135 lb", spoken: "Set 1") { }
+                ReviewSetRow(
+                    "Set 2",
+                    done: "6 × 135 lb",
+                    planned: "8 × 135 lb",
+                    standings: [.less],
+                    spoken: "Set 2",
+                ) { }
+                ReviewSetRow(
+                    "Set 3",
+                    done: "6 × 145 lb",
+                    planned: "8 × 135 lb",
+                    standings: [.more, .less],
+                    spoken: "Set 3",
+                )
+            }
+            .padding(Spacing.md)
+            .background(Color.pp(.background)),
+            width: Self.screenWidth,
+            includingLight: true,
+        )
+    }
+}
+
+#endif

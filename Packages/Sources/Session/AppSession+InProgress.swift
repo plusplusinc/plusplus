@@ -35,6 +35,7 @@ extension AppSession {
         if trip == nil || trip?.place == .log {
             justFinished = finished.id
         }
+        self.finished = FinishedWorkout(workoutSession: finished, workout: current)
         deleteIfCleared()
         health.offerAtFinish()
         catchUpHealth()

@@ -92,12 +92,19 @@ enum LaunchOptions {
         var workoutSession = WorkoutSession(
             workoutID: workout.id,
             workoutName: namer.shownName(of: workout) ?? "",
-            startedAt: .now,
+            startedAt: Date(timeIntervalSinceNow: -Double(seededMinutes * 60)),
         )
-        for set in workout.setOrder.prefix(logged) {
-            if let row = workout.exercises.first(where: { $0.id == set.row }) {
-                workoutSession = workoutSession.logging(set, of: row, at: .now)
-            }
+        let sets = Array(workout.setOrder.prefix(logged))
+        for (index, set) in sets.enumerated() {
+            guard let row = workout.exercises.first(where: { $0.id == set.row }) else { continue }
+            // Evenly through the time so far, the last one now.
+            let left = 1 - Double(index + 1) / Double(sets.count)
+            workoutSession = workoutSession.logging(
+                set,
+                of: row,
+                done: offPlan(set, of: row, in: workout),
+                at: Date(timeIntervalSinceNow: -Double(seededMinutes * 60) * left),
+            )
         }
         // Logged with no time kept, as before a rest's was: the workout opens on its next set,
         // not in the rest after the last one seeded.

@@ -56,7 +56,7 @@ struct DrawerMenu: View {
                         go(to: .workouts, from: showing)
                     }
                     // An open workout is one of the Workouts, so it marks their row too.
-                    .buttonStyle(.drawer(isSelected: showing == .workouts || showing == .workout))
+                    .buttonStyle(.drawer(isSelected: marksWorkouts(showing)))
                     Button("Routine", systemImage: "calendar") {
                         go(to: .week, from: showing)
                     }
@@ -95,17 +95,25 @@ struct DrawerMenu: View {
         .task { isTitleFocused = true }
     }
 
+    /// An open workout and the screen after one mark Workouts, so there is always a mark.
+    private func marksWorkouts(_ showing: AppSession.Showing) -> Bool {
+        switch showing {
+        case .workouts, .workout, .finished: true
+        case .week, .log: false
+        }
+    }
+
     private func go(to place: AppSession.Showing, from showing: AppSession.Showing) {
         if place == showing {
             session.closeDrawer()
-        } else if voiceOver || (showing == .workout && place == .workouts) {
+        } else if voiceOver || (marksWorkouts(showing) && place == .workouts) {
             // From an open workout the mark is on Workouts already, so there is no slide to
             // wait for: the list shows under the closing drawer at once.
             switch place {
             case .workouts: session.showWorkouts()
             case .week: session.showWeek()
             case .log: session.showLog()
-            case .workout: session.closeDrawer()
+            case .workout, .finished: session.closeDrawer()
             }
         } else {
             session.showThroughDrawer(place, reduceMotion: reduceMotion)

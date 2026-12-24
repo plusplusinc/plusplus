@@ -32,6 +32,10 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// The + on its green circle: dark on the one green, in light too, and white on Increase
     /// Contrast's darker green.
     case onAccent = "ppOnAccent"
+    /// Yellow: a set done at less than its plan asked, on the screen after a workout. Neither good
+    /// nor bad, only different, so not a warning's red. At least 4.5:1 on `background` and on
+    /// `well`, as it colors numbers.
+    case less = "ppLess"
     /// The label on a primary key.
     case onPrimaryKey = "ppOnPrimaryKey"
     /// The fill of the one primary key on a screen, such as Start.
