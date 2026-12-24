@@ -169,7 +169,7 @@ struct WorkoutsScreen: View {
                     held = listed
                     // A new workout's name need not match the words, which would hide it on the
                     // way back.
-                    if session.current.isEmpty {
+                    if session.current.holdsNothing {
                         search.wrappedValue = ""
                         searchPhase = .closed
                     }
