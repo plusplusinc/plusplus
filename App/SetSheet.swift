@@ -6,7 +6,7 @@ import WorkoutStore
 /// figures: its title "Set 2 of 3", the exercise sheet's rows for its reps and, where the
 /// exercise holds one, its weight, at the set's own numbers, and under them one fixed sentence,
 /// "Changes this set. The plan stays 10 × 35 lb.", whatever the set's state; on the screen after
-/// a workout, whose own cards say what the plan becomes, "Changes this set in Log." instead. A
+/// a workout, whose own choice says what the plan becomes, "Changes this set in Log." instead. A
 /// change applies
 /// as it is made, to that set alone; the row's plan stays. A ruler's drag sends its value at the
 /// lift and as it comes to rest, not on every tick. The sheet is as tall as what it holds, and
