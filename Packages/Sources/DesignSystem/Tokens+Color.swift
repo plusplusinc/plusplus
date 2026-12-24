@@ -28,6 +28,9 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// Purple: done. A finished exercise's node, and the bars of the sets done. Apart from
     /// `accent` in lightness as well as hue, so the two read apart without color.
     case done = "ppDone"
+    /// Red: the heart rate now, its heart and the dot at its line's end, in the system's own reds.
+    /// At least 3:1 on `background`.
+    case heartRate = "ppHeartRate"
     /// The outline of a key-shaped button, and the title's resting cursor.
     case borderStrong = "ppBorderStrong"
     /// The + on its green circle: dark on the one green, in light too, and white on Increase

@@ -122,6 +122,22 @@ struct HeartRateStatusTests {
 
 /// What the status is worked out from, as the session and the link hear of it.
 extension PhoneLinkTests {
+    @Test("Started right after another, a workout looks for its own reading, not the last one's")
+    func notTheLastOnes() throws {
+        let workout = WatchFixture.benchWorkout
+        let session = AppSession(workout: workout, store: nil, namer: .muscleGroupsOnly)
+        let now = Date.now
+        session.start(on: workout.id, at: now - 600)
+        let read = HeartRate(beatsPerMinute: 120, at: now - 2)
+        session.take(read, for: session.workoutSession?.id)
+        #expect(session.heartRateSignals?.status(at: now) == .live(read))
+        session.discard()
+        session.start(on: workout.id, at: now)
+        #expect(try #require(session.heartRateSignals).start < read.at)
+        #expect(session.heartRateSignals?.reading == nil)
+        #expect(session.heartRate == nil)
+    }
+
     @Test("The Watch paired, then joining, then gone, and a joining Watch's first reading's wait")
     func heartRateSource() async {
         let workout = WatchFixture.benchWorkout

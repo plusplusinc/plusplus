@@ -17,7 +17,7 @@ extension WorkoutScreen {
                 .allowsHitTesting(isTitleUnderBar)
                 .accessibilityShown(isTitleUnderBar)
         }
-        // Always there, ++ fading out for a workout and the heart rate in with its first reading,
+        // Always there, ++ fading out for a workout and the heart rate in from Start,
         // then back after it: the bar put an item in or took it out on the frame. Each draws its
         // own glass, which fades with it: the bar's own stayed as an empty circle.
         let barIsLive = barShowsWorkout

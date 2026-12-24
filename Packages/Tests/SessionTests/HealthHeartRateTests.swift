@@ -67,6 +67,15 @@ struct HealthHeartRateTests {
             == [reading(100, 80), reading(105, 80), reading(110, 80)])
     }
 
+    @Test("A rate held over a minute counts once, at its middle, and outvotes no Watch")
+    func longSample() {
+        #expect(sources([Taken("app", 90, 80, 61)]) == [reading(120.5, 90)])
+        let read = sources([
+            Taken("app", 90, 0, 600), Taken("watch", 120, 105), Taken("watch", 124, 150),
+        ])
+        #expect(read == [reading(105, 120), reading(150, 124)])
+    }
+
     @Test(
         "Offered only once a Watch sent some, saving was asked about, and reading wasn't",
         arguments: [

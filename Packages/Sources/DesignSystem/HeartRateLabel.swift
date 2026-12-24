@@ -6,7 +6,8 @@ public nonisolated enum HeartRateFace: Equatable, Sendable {
     case looking
     /// The number as it reads, and the beats a minute its heart beats at.
     case reading(String, rate: Int)
-    /// No reading any more: a gray heart, still, and "--".
+    /// No reading any more: a gray heart, still, and "--"; crossed out with Differentiate Without
+    /// Color or Reduce Motion on.
     case stopped
     /// None is coming: a crossed-out gray heart alone.
     case missing
@@ -42,6 +43,7 @@ public nonisolated enum HeartRateFace: Equatable, Sendable {
 public struct HeartRateLabel: View {
     private let face: HeartRateFace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiates
 
     /// How fast the heart pulses while looking, slower than any heart rate it could be read as.
     public static let lookingPace = 40
@@ -63,9 +65,7 @@ public struct HeartRateLabel: View {
                     .transition(.opacity)
             } else {
                 Image(systemName: face == .missing ? "heart.slash" : "heart")
-                    .foregroundStyle(
-                        face == .missing ? AnyShapeStyle(.pp(.textSecondary)) : AnyShapeStyle(.red),
-                    )
+                    .foregroundStyle(.pp(face == .missing ? .textSecondary : .heartRate))
                     .transition(.opacity)
             }
         }
@@ -77,11 +77,9 @@ public struct HeartRateLabel: View {
 
     private func row(_ words: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
-            Image(systemName: "heart.fill")
+            Image(systemName: slashesStopped && face == .stopped ? "heart.slash" : "heart.fill")
                 .imageScale(.small)
-                .foregroundStyle(
-                    face == .stopped ? AnyShapeStyle(.pp(.textSecondary)) : AnyShapeStyle(.red),
-                )
+                .foregroundStyle(.pp(face == .stopped ? .textSecondary : .heartRate))
                 .beats(at: rate)
                 .opacity(face == .looking ? Self.lookingLight : 1)
             Text(words)
@@ -92,6 +90,12 @@ public struct HeartRateLabel: View {
                 .rollsCharacters(on: words, reduceMotion: reduceMotion)
         }
         .lineLimit(1)
+    }
+
+    /// Color and the pulse alone tell a stopped heart from one looked for: where either is off,
+    /// a slash does too.
+    private var slashesStopped: Bool {
+        differentiates || reduceMotion
     }
 
     private var rate: Int? {
@@ -115,6 +119,8 @@ public struct HeartRateLabel: View {
                 WorkoutTimeLabel("04:12", isPaused: false)
             }
         }
+        HeartRateLabel(.stopped)
+            .environment(\._accessibilityDifferentiateWithoutColor, true)
     }
     .padding()
     .background(Color.pp(.background))

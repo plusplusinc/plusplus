@@ -242,7 +242,7 @@ private struct LiveHeartRatePlot: View, Animatable {
                 let room = CGRect(origin: .zero, size: proxy.size).inset(by: insets)
                 let size = 2 * HeartRateMetrics.newest
                 Circle()
-                    .fill(trace.isLive ? AnyShapeStyle(.red) : AnyShapeStyle(.pp(.textSecondary)))
+                    .fill(.pp(trace.isLive ? .heartRate : .textSecondary))
                     .frame(width: size, height: size)
                     .beats(at: trace.isLive ? trace.rate : nil)
                     .position(room.point(level(dot, head)))
