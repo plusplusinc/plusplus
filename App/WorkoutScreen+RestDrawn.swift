@@ -12,17 +12,10 @@ extension WorkoutScreen {
            let (resting, workoutSession) = drawnResting,
            let row = restRow(of: rest, in: workoutSession)
         {
-            let (ends, pausedLeft) = Self.times(
-                of: resting,
-                on: workoutSession,
-                end: phase.drawnEnd,
-            )
             let block = RestBlock(
                 stage: .open,
                 length: resting.length,
-                ends: ends,
-                pausedLeft: pausedLeft,
-                isPaused: workoutSession.isPaused,
+                state: Self.countState(of: resting, on: workoutSession, end: phase.drawnEnd),
             )
             return DrawnRestBlock(row: row, above: rest.isBack, block: block)
         }
@@ -34,11 +27,11 @@ extension WorkoutScreen {
            let row = restRow(after: move.set, isBack: move.isBack, in: live.workoutSession)
         {
             // Held as a pause holds it, where the skip came in one: the time left at the tap.
+            let left = skipped.remaining(atClock: skippedAt)
             let block = RestBlock(
                 stage: .none,
                 length: 0,
-                pausedLeft: skipped.remaining(atClock: skippedAt),
-                isPaused: live.workoutSession.isPaused,
+                state: live.workoutSession.isPaused ? .paused(left: left) : .held(left: left),
             )
             return DrawnRestBlock(row: row, above: move.isBack, block: block)
         }
@@ -48,34 +41,34 @@ extension WorkoutScreen {
            let left = LiveWorkout(workout: workout, workoutSession: workoutSession)
                .rest()
         {
-            let (ends, pausedLeft) = Self.times(of: left, on: workoutSession, stopped: true)
             let block = RestBlock(
                 stage: .none,
                 length: left.length,
-                ends: ends,
-                pausedLeft: pausedLeft,
+                state: Self.countState(of: left, on: workoutSession, stopped: true),
             )
             return DrawnRestBlock(row: row, above: rest.isBack, block: block)
         }
         return nil
     }
 
-    /// When `rest` ends, on `workout`'s clock running on from now, and the seconds it shows
-    /// where its count stands still (`WorkoutRest.shownLeft(atClock:)`): skipped, paused, ended,
-    /// or `stopped`, so the countdown holds; or where it stood at `end`, End's choice
-    /// (`WorkoutPhase.drawnEnd`), as the list shrinks out of the workout End took: running on
-    /// through the shrink, the count went on with a second's roll as it went.
-    static func times(
+    /// Where `rest`'s count stands: running to its end, on `workoutSession`'s clock running on
+    /// from now, or still (`WorkoutRest.shownLeft(atClock:)`): skipped, paused, ended, or
+    /// `stopped`, the list having left the workout End took, whose going holds it, not a pause it
+    /// ended in; or where it stood at `end`, End's choice (`WorkoutPhase.drawnEnd`), as the list
+    /// shrinks out of that workout: running on through the shrink, the count went on with a
+    /// second's roll as it went.
+    static func countState(
         of rest: WorkoutRest,
         on workoutSession: WorkoutSession,
         stopped: Bool = false,
         end: Date? = nil,
-    ) -> (ends: Date, pausedLeft: Double?) {
+    ) -> CountState {
         let holds = rest.skippedAt != nil || stopped || end != nil || workoutSession.isPaused
             || !workoutSession.isInProgress
-        return (
-            workoutSession.date(ofClock: rest.endClock),
-            holds ? rest.shownLeft(atClock: workoutSession.clock(at: end ?? .now)) : nil,
+        return CountState(
+            ends: workoutSession.date(ofClock: rest.endClock),
+            left: holds ? rest.shownLeft(atClock: workoutSession.clock(at: end ?? .now)) : nil,
+            isPaused: workoutSession.isPaused && !stopped,
         )
     }
 
@@ -90,24 +83,15 @@ extension WorkoutScreen {
         if let within = phase.drawnRest, within.isWithinExercise, within.beat >= .shown,
            let (resting, workoutSession) = drawnResting
         {
-            let isOver = within.beat == .returning
-            let (ends, pausedLeft) = Self.times(
-                of: resting,
-                on: workoutSession,
-                end: phase.drawnEnd,
-            )
+            let state = Self.countState(of: resting, on: workoutSession, end: phase.drawnEnd)
             return SlotCount(
-                isRunning: !isOver,
                 length: resting.length,
-                ends: ends,
-                pausedLeft: pausedLeft,
-                isOver: isOver,
+                state: within.beat == .returning ? .over(from: state) : state,
                 turns: within.beat == .settled,
-                isPaused: workoutSession.isPaused,
             )
         }
         let gap = workout.restBetweenSets(of: id).map(LiveWorkout.running(rest:)) ?? 0
-        return gap > 0 ? SlotCount(isRunning: false, length: gap) : nil
+        return gap > 0 ? SlotCount(length: gap, state: .waiting) : nil
     }
 }
 

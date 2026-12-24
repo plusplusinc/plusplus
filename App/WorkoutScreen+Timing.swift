@@ -65,8 +65,11 @@ extension WorkoutScreen {
         let workoutSession = shown.workoutSession
         return KeyFill(
             length: Double(timed.length),
-            ends: workoutSession.date(ofClock: timed.endClock),
-            pausedLeft: phase.heldClock(on: workoutSession).map { timed.remaining(atClock: $0) },
+            state: CountState(
+                ends: workoutSession.date(ofClock: timed.endClock),
+                left: phase.heldClock(on: workoutSession).map { timed.remaining(atClock: $0) },
+                isPaused: workoutSession.isPaused,
+            ),
         )
     }
 
@@ -157,12 +160,7 @@ extension WorkoutScreen {
         if let logged = phase.loggedAndDrawn ?? phase.endingHidden, logged.row == id,
            let kept = logs?.loggedCount(of: logged)
         {
-            return SlotCount(
-                isRunning: true,
-                length: kept.length,
-                pausedLeft: kept.left,
-                kind: .count,
-            )
+            return SlotCount(length: kept.length, state: .held(left: kept.left), kind: .count)
         }
         switch drawnStatus {
         case let .countingIn(count):
@@ -171,15 +169,16 @@ extension WorkoutScreen {
             return startIn(count, on: shown, time: time, loggedEarly: countBeats.earlyLog)
         case let .doing(timed?):
             let workoutSession = shown.workoutSession
+            let held = phase.heldClock(on: workoutSession, loggedEarly: countBeats.earlyLog)
             return SlotCount(
-                isRunning: true,
                 length: timed.length,
-                ends: workoutSession.date(ofClock: timed.endClock),
-                pausedLeft: phase.heldClock(on: workoutSession, loggedEarly: countBeats.earlyLog)
-                    .map { timed.remaining(atClock: $0) },
+                state: CountState(
+                    ends: workoutSession.date(ofClock: timed.endClock),
+                    left: held.map { timed.remaining(atClock: $0) },
+                    isPaused: workoutSession.isPaused,
+                ),
                 turns: true,
                 kind: .count,
-                isPaused: workoutSession.isPaused,
             )
         // On the way to the set, as from one just logged in another row, or ended on the way.
         case .comingUp, .logged, .doing(nil), nil:
@@ -229,15 +228,16 @@ extension WorkoutScreen {
     ) -> SlotCount {
         let workoutSession = shown.workoutSession
         let zero = count.startClock - LiveWorkout.startInHold
+        let held = phase.heldClock(on: workoutSession, loggedEarly: loggedEarly)
         return SlotCount(
-            isRunning: true,
             length: shown.startInLength,
-            ends: workoutSession.date(ofClock: zero),
-            pausedLeft: phase.heldClock(on: workoutSession, loggedEarly: loggedEarly)
-                .map { max(0, zero - $0) },
+            state: CountState(
+                ends: workoutSession.date(ofClock: zero),
+                left: held.map { max(0, zero - $0) },
+                isPaused: workoutSession.isPaused,
+            ),
             turns: true,
             kind: .startIn(time: time),
-            isPaused: workoutSession.isPaused,
         )
     }
 
@@ -245,9 +245,8 @@ extension WorkoutScreen {
     private func fullStartIn(on shown: LiveWorkout, time: String? = nil) -> SlotCount {
         let length = shown.startInLength
         return SlotCount(
-            isRunning: true,
             length: length,
-            pausedLeft: Double(length),
+            state: .held(left: Double(length)),
             kind: .startIn(time: time),
         )
     }

@@ -139,15 +139,19 @@ extension WorkoutScreen {
            let left = LiveWorkout(workout: workout, workoutSession: workoutSession)
                .rest()
         {
-            let (ends, pausedLeft) = Self.times(of: left, on: workoutSession, stopped: true)
-            return KeyFill(length: Double(left.length), ends: ends, pausedLeft: pausedLeft)
+            return KeyFill(
+                length: Double(left.length),
+                state: Self.countState(of: left, on: workoutSession, stopped: true),
+            )
         }
         guard let rest = phase.drawnRest, rest.beat < .returning,
               let (resting, workoutSession) = drawnResting,
               resting.shownLeft(atClock: workoutSession.clock(at: .now)) > 0
         else { return .over }
-        let (ends, pausedLeft) = Self.times(of: resting, on: workoutSession, end: phase.drawnEnd)
-        return KeyFill(length: Double(resting.length), ends: ends, pausedLeft: pausedLeft)
+        return KeyFill(
+            length: Double(resting.length),
+            state: Self.countState(of: resting, on: workoutSession, end: phase.drawnEnd),
+        )
     }
 
     /// What a tap on the key, or on Skip rest or +15 s, does. A log is stored through the session

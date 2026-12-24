@@ -47,9 +47,8 @@ struct TimedSetAccessibilityTests {
     @Test("Landing on Start in: name, set, time, start in 10 seconds, then Start in's time")
     func startIn() throws {
         let wait = SlotCount(
-            isRunning: true,
             length: 10,
-            pausedLeft: 10,
+            state: .held(left: 10),
             kind: .startIn(time: "30 seconds"),
         )
         let read = try read(exercise(wait))
@@ -60,7 +59,7 @@ struct TimedSetAccessibilityTests {
 
     @Test("The set's own count reads as the time left, never as Rest")
     func counting() throws {
-        let wait = SlotCount(isRunning: true, length: 30, pausedLeft: 18, kind: .count)
+        let wait = SlotCount(length: 30, state: .held(left: 18), kind: .count)
         let read = try read(exercise(wait, after: "then rest 0:30"))
         #expect(read.first == "Plank, Set 1 of 3, then rest 0:30")
         #expect(read.last == "Time left: 18 seconds")
@@ -71,7 +70,7 @@ struct TimedSetAccessibilityTests {
     func keys() throws {
         let keys = CountKeys(
             text: "Log early",
-            filling: KeyFill(length: 30, ends: .now, pausedLeft: 18),
+            filling: KeyFill(length: 30, state: .held(left: 18)),
             onKey: { },
             onExtend: { },
         )

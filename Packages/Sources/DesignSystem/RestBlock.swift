@@ -24,28 +24,26 @@ public struct RestBlock: View {
     let stage: Stage
     /// The rest's length.
     let length: Int
-    let ends: Date
+    /// Where its count stands.
+    let state: CountState
+
+    var ends: Date {
+        state.ends
+    }
+
     /// While paused, closing as the workout ends, or cut by Skip rest, the seconds left; nil
     /// while running.
-    let pausedLeft: Double?
-    /// Held by a pause, which keeps the count's figure (`figureKey(skips:)`); it stays white.
-    let isPaused: Bool
+    var pausedLeft: Double? {
+        state.stoodLeft
+    }
 
     @ScaledMetric(relativeTo: CurrentFigure.textStyle) private var size = CurrentFigure.size
     @Environment(\.locale) private var locale
 
-    public init(
-        stage: Stage,
-        length: Int,
-        ends: Date = .distantPast,
-        pausedLeft: Double? = nil,
-        isPaused: Bool = false,
-    ) {
+    public init(stage: Stage, length: Int, state: CountState = .waiting) {
         self.stage = stage
         self.length = length
-        self.ends = ends
-        self.pausedLeft = pausedLeft
-        self.isPaused = isPaused
+        self.state = state
     }
 
     /// The block leaving, held at what it showed at `date`: held by its going, not a pause.
@@ -53,8 +51,7 @@ public struct RestBlock: View {
         Self(
             stage: stage,
             length: length,
-            ends: ends,
-            pausedLeft: left(at: date),
+            state: .held(left: left(at: date), ends: ends),
         )
     }
 
@@ -146,7 +143,7 @@ public struct RestBlock: View {
     /// 0:00: a new figure there, put in as the rest between sets swapped back, stood where the
     /// swap ends from its first frame, 14 pt under the count it replaced.
     func figureKey(skips: Int) -> FigureKey {
-        FigureKey(isHeld: (pausedLeft ?? 0) > 0 && !isPaused, skips: skips)
+        FigureKey(isHeld: (pausedLeft ?? 0) > 0 && !state.isPaused, skips: skips)
     }
 
     struct FigureKey: Hashable {
@@ -392,7 +389,7 @@ private struct RestRoomLayout: Layout {
 
 #Preview {
     VStack(alignment: .leading) {
-        RestBlock(stage: .open, length: 90, ends: .now.addingTimeInterval(35))
+        RestBlock(stage: .open, length: 90, state: .running(ends: .now.addingTimeInterval(35)))
     }
     .padding()
     .background(Color.pp(.background))

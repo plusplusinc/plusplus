@@ -63,19 +63,17 @@ struct TimedSetSnapshotTests {
     /// The set's own count, held with `left` of 30 seconds to go.
     private static func count(left: Double, isPaused: Bool = false) -> SlotCount {
         SlotCount(
-            isRunning: true,
             length: 30,
-            pausedLeft: left,
+            state: isPaused ? .paused(left: left) : .held(left: left),
             turns: true,
             kind: .count,
-            isPaused: isPaused,
         )
     }
 
     private func countKeys(left: Double) -> some View {
         CountKeys(
             text: "Log early",
-            filling: KeyFill(length: 30, ends: .now, pausedLeft: left),
+            filling: KeyFill(length: 30, state: .held(left: left)),
             onKey: { },
             onExtend: { },
         )
@@ -92,9 +90,8 @@ struct TimedSetSnapshotTests {
             focus: focus,
             bars: Self.bars,
             setRest: SlotCount(
-                isRunning: true,
                 length: 5,
-                pausedLeft: 5,
+                state: .held(left: 5),
                 kind: .startIn(time: "30 seconds"),
             ),
         )

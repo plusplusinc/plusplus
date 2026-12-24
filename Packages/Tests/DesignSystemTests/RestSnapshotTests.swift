@@ -29,13 +29,13 @@ struct RestSnapshotTests {
         var restAbove = RestBlock(stage: .none, length: 0)
     }
 
-    private static let open = RestBlock(stage: .open, length: 90, pausedLeft: 62)
+    private static let open = RestBlock(stage: .open, length: 90, state: .held(left: 62))
 
     /// The rest's keys at the bottom, Skip rest filled to where `left` of 90 seconds stands.
     private static func restKeys(left: Double) -> some View {
         CountKeys(
             text: "Skip rest",
-            filling: KeyFill(length: 90, ends: .now, pausedLeft: left),
+            filling: KeyFill(length: 90, state: .held(left: left)),
             spoken: .left,
             onKey: { },
             onExtend: { },
@@ -130,7 +130,7 @@ struct RestSnapshotTests {
             detail: ["3 × 10 reps", "25 lb/side"],
             focus: Self.bench(set: 1, isDone: true),
             bars: SetProgress(done: 1, total: 3, spoken: "1 of 3 sets done"),
-            setRest: SlotCount(isRunning: true, length: 90, pausedLeft: 62),
+            setRest: SlotCount(length: 90, state: .held(left: 62)),
         )
         assertThemedSnapshots(
             of: screen([current, next], current: current.id, keys: Self.restKeys(left: 62)),
@@ -144,7 +144,11 @@ struct RestSnapshotTests {
             title: "Dumbbell bench press",
             detail: ["3 × 10 reps", "25 lb/side"],
             isDone: true,
-            rest: RestBlock(stage: .open, length: 90, pausedLeft: left, isPaused: isPaused),
+            rest: RestBlock(
+                stage: .open,
+                length: 90,
+                state: isPaused ? .paused(left: left) : .held(left: left),
+            ),
         )
         let coming = Row(
             title: "Goblet squat",

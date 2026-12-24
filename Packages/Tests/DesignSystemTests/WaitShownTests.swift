@@ -7,7 +7,7 @@ struct WaitShownTests {
 
     /// What a countdown of `kind`, 10 s long, reads with `left` seconds to go, held there.
     private static func reads(_ kind: SlotCount.Kind, left: Double) -> String {
-        let block = RestBlock(stage: .open, length: 10, pausedLeft: left)
+        let block = RestBlock(stage: .open, length: 10, state: .held(left: left))
         return RestBlock.text(
             block.left(at: .now, within: kind.shown(length: 10)),
             locale: locale,
