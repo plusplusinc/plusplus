@@ -57,7 +57,7 @@ public struct FilterOfferLine: View {
                     SmallCapsuleButton(
                         systemImage: "plus",
                         title: offer.title,
-                        symbolColor: .accent,
+                        symbolColor: .accentThin,
                         alignment: .trailing,
                         action: offer.action,
                     )

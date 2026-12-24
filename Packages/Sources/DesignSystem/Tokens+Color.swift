@@ -9,10 +9,14 @@ import SwiftUI
 public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// Green: what's active, and a value that went up; also the ++ mark, and the controls that
     /// make something: the fill of the + that adds an exercise (`FloatingButtonStyle`), the one
-    /// control filled green, and those drawn in it (`makesSomething()`). One brand green in every
+    /// control filled green. One brand green in every
     /// look, the maintainer's choice: about 2:1 on Light's white, so Light takes a darker one,
     /// 4.5:1 or more, only while Increase Contrast is on. At least 4.5:1 on `background` in dark.
     case accent = "ppAccent"
+    /// `accent` for something thin: a small +, words, the letters down the side of a list. In light
+    /// it is darker, 4.5:1 on white, where the brand green reads only as a filled shape or a bold
+    /// mark; in dark, the same green.
+    case accentThin = "ppAccentThin"
     case background = "ppBackground"
     /// The navigation bar's own inline title, the system's label: black in light, white in
     /// dark, for a copy drawn by hand to match it (`BarSearchField`'s title).

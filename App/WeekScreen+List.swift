@@ -112,7 +112,8 @@ extension WeekScreen {
             HStack(alignment: .center, spacing: 0) {
                 GripPlace {
                     Image(systemName: "plus")
-                        .foregroundStyle(.pp(.accent))
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.pp(.accentThin))
                         .accessibilityHidden(true)
                 }
                 Text("Add workout")

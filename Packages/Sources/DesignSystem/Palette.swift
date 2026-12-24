@@ -82,6 +82,7 @@ nonisolated struct Palette: Sendable {
             .rail: rail.resolved(),
             .textTertiary: rail.resolved(),
             .accent: nudged(RGB(0x46D17C), 4.5, on: marks).resolved(),
+            .accentThin: nudged(RGB(0x46D17C), 4.5, on: marks).resolved(),
             .done: nudged(RGB(0xB08CF0), 3, on: marks).resolved(),
             .railJoin: nudged(RGB(0x5CA8F5), 3, on: marks).resolved(),
             .dim: Self.dim,

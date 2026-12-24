@@ -31,10 +31,10 @@ struct ControlContrastTests {
     }
 
     /// The brand green is one color in light and dark, the maintainer's choice, under 3:1 on
-    /// light's grounds; Increase Contrast takes a darker one there. The + on the green circle
-    /// reads on either.
+    /// light's grounds, so only filled shapes and bold marks wear it there. Thin things wear
+    /// `accentThin`. The + on the green circle reads on it.
     @Test(
-        "The green is one color, and reads on a pill in dark or with Increase Contrast on",
+        "The green is one color, the green of thin things reads, and the + reads on the green",
         arguments: [ColorScheme.dark, .light], [ColorSchemeContrast.standard, .increased],
     )
     func green(scheme: ColorScheme, contrast: ColorSchemeContrast) {
@@ -48,10 +48,10 @@ struct ControlContrastTests {
         dark.colorScheme = .dark
         if scheme == .light, contrast == .standard {
             #expect(color(.accent) == Color.pp(.accent).resolve(in: dark))
-        } else {
-            // On an offer's small capsule it is a mark, held to the 3:1 for graphics.
-            #expect(wcagContrast(color(.accent), color(.pill)) >= 3)
         }
+        #expect(wcagContrast(color(.accentThin), color(.background)) >= 4.5)
+        // On an offer's small capsule it is a mark, held to the 3:1 for graphics.
+        #expect(wcagContrast(color(.accentThin), color(.pill)) >= 3)
         #expect(wcagContrast(color(.onAccent), color(.accent)) >= 4.5)
     }
 }
