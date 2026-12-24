@@ -31,7 +31,8 @@ extension LaunchOptions {
         var changed = row.at(round: set.round)
         let part: PlanPart = index == 0 && row.plan.weight != nil ? .weight : .target
         for _ in 0 ..< (index == 0 ? 2 : set.round - 1) {
-            changed.step(part, round: set.round, by: index == 0 ? .up : .down)
+            // Constant at the set's own numbers, so a step moves them.
+            changed.step(part, by: index == 0 ? .up : .down)
         }
         return changed.plannedNumbers(round: set.round)
     }
