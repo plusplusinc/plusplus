@@ -66,9 +66,6 @@ struct WorkoutLogTextTests {
             locale: locale,
         ) == "Name. Up 2 reps. 2 sets: 8 and 6 reps")
         #expect(Change.same.spokenText(locale: locale) == "Same as last time")
-        let period = LogPeriod(workoutSessions: [], calendar: calendar, now: Fixture.now)
-        #expect(period.spokenRange(locale: locale, calendar: calendar)
-            == "October 25 to November 21")
     }
 
     @Test("A workout's line: its day and length; its day alone, for Delete's alert")

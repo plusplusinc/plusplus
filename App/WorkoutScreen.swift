@@ -141,10 +141,9 @@ struct WorkoutScreen: View {
     @State var rowFrames = RowFrames()
     @State var keptNextLine = KeptNextLine()
     @State var routineAdds = 0
-    /// Where the list is held as the heart rate graph opens or closes, and how many times it has.
-    @State var graphHold: CGFloat?
-    @State var graphTurns = 0
-    @State var graphHeight: CGFloat = 0
+    /// The workout session whose heart rate graph is open: it goes as that one ends, and the
+    /// next begins with it closed.
+    @State var heartRateOpenIn: WorkoutSession.ID?
     @Environment(\.locale) var locale
     @Environment(\.weightUnit) var weightUnit
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
@@ -303,7 +302,6 @@ struct WorkoutScreen: View {
         .onScrollGeometryChange(for: ScrollExtent.self, of: ScrollExtent.init) { old, new in
             keepEndInView(from: old, to: new)
             keepEndPinned(from: old, to: new)
-            keepUnderGraph(new)
         }
         .onScrollPhaseChange { _, phase in
             isScrollingByHand = phase == .interacting || phase == .decelerating
@@ -325,9 +323,7 @@ struct WorkoutScreen: View {
         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
             tappedList(at: tap.location)
         })
-        .safeAreaBar(edge: .top, spacing: 0) { heartRateGraphRoom }
-        .overlay(alignment: .top) { heartRateGraph }
-        .task(id: graphTurns) { await letGraphHoldGo() }
+        .overlay(alignment: .topLeading) { heartRatePopover }
         .primaryKeyBar(
             isPresented: showsKey,
             face: liveKey.role,

@@ -27,11 +27,6 @@ extension AppSession {
         health.noteWatchHeartRate()
     }
 
-    /// Opens the workout's heart rate graph, or closes it.
-    public func toggleHeartRateGraph() {
-        graphOpenIn = graphOpenIn == workoutSession?.id ? nil : workoutSession?.id
-    }
-
     /// An action from the Watch applied whole (`LiveWorkout.isAppliedWhole(_:)`), with nothing
     /// for the screen to play. A Continue that ends the wrist's own pause, not the one in
     /// progress here: that pause is kept, and one in progress here goes on. A set logged in an

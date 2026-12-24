@@ -41,7 +41,7 @@ struct WorkoutTimeLabelSnapshotTests {
         )
     }
 
-    @Test("Heart rate: three digits, two, and none, all one width, the heart in one place")
+    @Test("Heart rate: three digits, two, and none, each centered in one width")
     func heartRate() {
         assertThemedSnapshots(
             of: list {
@@ -59,6 +59,7 @@ struct WorkoutTimeLabelSnapshotTests {
             of: list {
                 HeartRateButton("124", isOn: false) { }
                 HeartRateButton("124", isOn: true) { }
+                HeartRateButton("68", isOn: false) { }
                 HeartRateButton(nil, isOn: false) { }
             },
             width: Self.width,

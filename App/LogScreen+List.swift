@@ -3,8 +3,8 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-// What Log shows under its bar: the count, the calendar, and the list. The period the first two
-// read over is named in the bar (`LogScreen.periodText`).
+// What Log shows under its bar: what stays put (`header(_:)`), and the workouts scrolling under
+// it, or the empty line and Go to Workouts.
 
 extension LogScreen {
     /// With nothing logged, under the empty calendar.
@@ -12,59 +12,59 @@ extension LogScreen {
     static let goToWorkoutsLabel = "Go to Workouts"
 
     func content(_ log: WorkoutLog) -> some View {
-        let period = log.period(now: now, calendar: calendar)
-        let healthPrompt = session.healthPrompt
-        let showsHealthPrompt = healthPrompt != .nothing
+        let showsHealthPrompt = session.healthPrompt != .nothing
         return VStack(alignment: .leading, spacing: 0) {
-            if showsHealthPrompt {
-                healthPromptSlot(healthPrompt)
-                    .padding(.bottom, Spacing.lg)
-                    .transition(
-                        reduceMotion
-                            ? AnyTransition.fade
-                            : AnyTransition(.cutAway),
-                    )
-            }
-            workoutSessionCount(period)
-                .padding(.bottom, Spacing.md)
-            DayGrid(
-                initials: LogPeriod.weekdayInitials(calendar: calendar),
-                weeks: period.weeks.map { week in
-                    week.map { day in
-                        DayGrid.Square(
-                            id: day.date,
-                            number: LogPeriod.dayNumber(day, locale: locale, calendar: calendar),
-                            isDone: day.hasWorkoutSession,
-                            isToday: day.isToday,
-                            isShown: !day.isAfterToday,
-                            spoken: LogPeriod.spokenDay(day, locale: locale, calendar: calendar),
-                        )
-                    }
-                },
-            )
-            // A section break: the list, or the empty line and Go to Workouts, starts a part of
-            // its own under the calendar.
-            .padding(.bottom, Spacing.lg)
-            // The rows are always there, the empty part under their place while they are none:
-            // the first workout ever comes in where the first row goes, as any other
-            // does, and never rides up from where the empty part sat. Stacked, not laid over
-            // the rows in a ZStack: there, at the largest text sizes, Go to Workouts' label
-            // was cut short on one line rather than wrapping.
-            workoutSessionRows(log)
-            if log.workoutSessions.isEmpty {
-                noWorkoutSessions
-                    .opacity(emptyGivesWay ? 0 : 1)
-                    .allowsHitTesting(!emptyGivesWay)
-                    .accessibilityHidden(emptyGivesWay)
-                    // Gone at once once faded: its fade is `emptyGivesWay`'s.
-                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
-            }
+            header(log)
+                .padding(.horizontal, Spacing.md)
+                .padding(.top, Spacing.md)
+                .padding(.bottom, Spacing.sm)
+            workoutSessionList(log)
         }
         // The card's room closes as it fades, cut off where the calendar and rows have risen
         // to (`CutAway`). With Reduce Motion nothing rises: the card fades with its room kept,
         // then the room closes in one step (`afterCardCrossfade`); coming in, the room opens
         // at once and the card fades in over it.
         .animation(healthOfferAnimation(showing: showsHealthPrompt), value: showsHealthPrompt)
+    }
+
+    private func workoutSessionList(_ log: WorkoutLog) -> some View {
+        ScrollView {
+            // The rows are always there, the empty part under their place while they are none:
+            // the first workout ever comes in where the first row goes, as any other
+            // does, and never rides up from where the empty part sat. Stacked, not laid over
+            // the rows in a ZStack: there, at the largest text sizes, Go to Workouts' label
+            // was cut short on one line rather than wrapping.
+            VStack(alignment: .leading, spacing: 0) {
+                workoutSessionRows(log)
+                if log.workoutSessions.isEmpty {
+                    noWorkoutSessions
+                        .opacity(emptyGivesWay ? 0 : 1)
+                        .allowsHitTesting(!emptyGivesWay)
+                        .accessibilityHidden(emptyGivesWay)
+                        // Gone at once once faded: its fade is `emptyGivesWay`'s.
+                        .transition(.asymmetric(insertion: .opacity, removal: .identity))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Spacing.md)
+            .padding(.bottom, Spacing.xl)
+            // With nothing logged, the empty line and Go to Workouts center in the room under
+            // the calendar; where they need more, at the largest sizes, it scrolls.
+            .frame(minHeight: log.workoutSessions.isEmpty ? visibleHeight : nil, alignment: .top)
+        }
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            geometry.containerSize.height - geometry.contentInsets.top
+                - geometry.contentInsets.bottom
+        } action: { _, height in
+            visibleHeight = height
+        }
+        .onScrollTargetVisibilityChange(idType: WorkoutSession.ID.self) { inView in
+            follow(inView, in: log)
+        }
+        // The rows go under the calendar.
+        .scrollEdgeShades(.top)
+        // One row open at a time, closed by a scroll or a tap anywhere else.
+        .swipeActionsContainer()
     }
 
     private func healthOfferAnimation(showing: Bool) -> Animation? {
@@ -83,7 +83,7 @@ extension LogScreen {
     /// in Log's first frame after a finish, the access read since launch, so it doesn't come in
     /// over the workout arriving; only a read landing while Log is open, as with Log opened
     /// moments after a launch, brings it in, on its leave run backward.
-    private func healthPromptSlot(_ prompt: HealthPrompt) -> some View {
+    func healthPromptSlot(_ prompt: HealthPrompt) -> some View {
         let health = session.health
         return ZStack {
             switch prompt {
@@ -113,25 +113,6 @@ extension LogScreen {
             "You can enable sync later in PlusPlus\u{A0}Settings\u{A0}›\u{A0}Apple\u{A0}Health."
         case .denied: "You can enable sync later in Apple\u{A0}Health."
         }
-    }
-
-    /// "9 workouts", its number in purple, a heading for VoiceOver's rotor.
-    private func workoutSessionCount(_ period: LogPeriod) -> some View {
-        let text = period.workoutSessionCountText(locale: locale)
-        let number = period.workoutSessionCount.localized(locale)
-        var attributed = AttributedString.monoNumbers(text, font: .ppRowDetailNumber)
-        if let range = attributed.range(of: number) {
-            attributed[range].foregroundColor = .pp(.done)
-        }
-        return Text(attributed)
-            .font(.ppRowDetail)
-            .foregroundStyle(.pp(.textSecondary))
-            // Its words change at once and move with the calendar under them: crossfaded as the
-            // Apple Health card's room closes, the new words were drawn where the count was
-            // going, over the card, and the old ones where it had been.
-            .contentTransition(.identity)
-            .geometryGroup()
-            .accessibilityAddTraits(.isHeader)
     }
 
     private var noWorkoutSessions: some View {
@@ -186,6 +167,7 @@ extension LogScreen {
             .opacity(workoutSession.id == fadingIn ? 0 : 1)
             .onAppear { fadesIn(workoutSession.id) }
         } }
+        .scrollTargetLayout()
         // With Reduce Motion a workout coming in moves nothing: the rows take their places at
         // once, and the new one fades in from its own.
         .transaction(value: arriving) {

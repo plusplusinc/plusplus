@@ -1,10 +1,11 @@
 import SwiftUI
 
 /// The heart rate in a workout's bar: a small red heart and the number, as large as the time's.
-/// With no number, the last reading being too old, the heart is gray and still beside "--", in
-/// the same room: three digits', the heart at its leading edge, so neither a reading coming or
-/// going nor a digit more moves anything. The heart beats at the rate (`HeartBeat`). What
-/// VoiceOver reads is the button's (`HeartRateButton`).
+/// With no number, the last reading being too old, the heart is gray and still beside "--".
+/// The two are centered in room for three digits, so the glass around them never changes size;
+/// as the digits change in number, from 99 to 100, the heart slides over with them, and with
+/// Reduce Motion the two crossfade. The heart beats at the rate (`HeartBeat`). What VoiceOver
+/// reads is the button's (`HeartRateButton`).
 public struct HeartRateLabel: View {
     private let beats: String?
     private let rate: Int?
@@ -17,12 +18,16 @@ public struct HeartRateLabel: View {
     }
 
     public var body: some View {
-        ZStack(alignment: .leading) {
+        let words = beats ?? "--"
+        ZStack {
             // As wide as any three digits, SF Mono's being one width.
             row("000", rate: nil).hidden()
-            row(beats ?? "--", rate: rate)
+            row(words, rate: rate)
+                // Another view for another width, which crossfades where it stands.
+                .id(reduceMotion ? words.count : 0)
         }
         .animation(.fade, value: beats == nil)
+        .animation(reduceMotion ? .fade : .tapChange, value: words.count)
         .fixedSize()
     }
 
