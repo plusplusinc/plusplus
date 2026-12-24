@@ -6,7 +6,7 @@ import Foundation
 extension LiveWorkout {
     /// Whether `action`, from the other device, is a Continue that ends a pause other than the
     /// one in progress here, which `applying(_:)` keeps as that device's own.
-    public func isOwnPause(_ action: LinkAction) -> Bool {
+    func isOwnPause(_ action: LinkAction) -> Bool {
         guard action.action.action == .resume, let since = action.action.since else { return false }
         return since != workoutSession.pausedAt
     }

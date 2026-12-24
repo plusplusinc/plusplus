@@ -50,7 +50,7 @@ extension AppSession {
     /// any cleared workout is.
     func deleteIfCleared() {
         if current.isEmpty {
-            saves.yield(WorkoutSave(workout: current, lastNumbers: numbersSet, keepsEmpty: false))
+            saves.yield(currentSave)
         }
     }
 

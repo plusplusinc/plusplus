@@ -311,11 +311,7 @@ extension WatchWorkoutTests {
     func recoverWorkout() async throws {
         let (live, at) = WatchFixture.set.live
         let id = live.workoutSession.id
-        var linked = LinkedWorkout()
-        linked.take(
-            LinkState(rev: 1, watchSeq: 0, plan: live.workout, session: live.workoutSession),
-            for: id,
-        )
+        var linked = LinkedWorkout(copying: live)
         let set = try #require(live.currentSet)
         linked.act(.log(set), at: at)
         let wire = Wire(recovers: true)

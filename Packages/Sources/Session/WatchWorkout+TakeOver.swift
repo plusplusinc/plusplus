@@ -20,7 +20,7 @@ extension WatchWorkout {
     /// an end then is never its own; and the session a new one replaces reports nothing
     /// (`MirrorRelay`).
     func sessionStopped(byAnotherApp: Bool) {
-        guard !isAlone, live?.workoutSession.isInProgress == true else { return }
+        guard !isAlone, isInProgress else { return }
         // The two can come in either order: another app's, once heard, is the reason.
         stop = byAnotherApp ? .anotherApp : stop ?? .unexplained
     }
@@ -55,11 +55,9 @@ extension WatchWorkout {
     /// nothing begins a session for this workout: the phone joins them to it as it runs, or once
     /// it has finished, whenever they arrive; or they go on the next Start's session, if first.
     public func leaveStopped() {
-        guard stopped != nil, var linked else { return }
+        guard stopped != nil else { return }
         stop = nil
-        linked.leave()
-        self.linked = linked.earlier.isEmpty ? nil : linked
-        write(self.linked.flatMap { try? JSONEncoder().encode($0) })
+        letGo()
         queueHeld()
         reschedule()
     }

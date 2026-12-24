@@ -2,32 +2,21 @@ import Foundation
 import Testing
 import WorkoutStore
 
+extension Seeded {
+    /// `count` ids: drawn too, since a workout's id is part of its deal.
+    fileprivate mutating func ids(_ count: Int) -> [UUID] {
+        (0 ..< count).map { _ in
+            let words = (next(), next())
+            return withUnsafeBytes(of: words) { UUID(uuid: $0.load(as: uuid_t.self)) }
+        }
+    }
+}
+
 /// Shuffle's pass through a change on Routine, in any pass: a workout added takes a place among
 /// those still to come, each as likely, one removed drops out, and the rest keep their order.
 @Suite("What Shuffle keeps through an add or a remove")
 struct WeekShuffleChangeTests {
     typealias Week = WeekFixture
-
-    /// SplitMix64, so every run walks the same histories.
-    private struct Draws: RandomNumberGenerator {
-        var state: UInt64
-
-        mutating func next() -> UInt64 {
-            state &+= 0x9E37_79B9_7F4A_7C15
-            var mixed = state
-            mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
-            mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
-            return mixed ^ (mixed >> 31)
-        }
-
-        /// `count` ids: drawn too, since a workout's id is part of its deal.
-        mutating func ids(_ count: Int) -> [UUID] {
-            (0 ..< count).map { _ in
-                let words = (next(), next())
-                return withUnsafeBytes(of: words) { UUID(uuid: $0.load(as: uuid_t.self)) }
-            }
-        }
-    }
 
     /// A plan and its finishes, a day apart, with the workouts still to come in the pass as
     /// the plan has shown them: a pass's first deal is read from the plan, and from then on
@@ -130,7 +119,7 @@ struct WeekShuffleChangeTests {
         arguments: 1 ... 4,
     )
     func addedAtAnEvenPlace(done: Int) throws {
-        var draws = Draws(state: UInt64(done))
+        var draws = Seeded(state: UInt64(done))
         // Five workouts, `done` of them done: a place before each one left, and one after.
         var first = [Int](repeating: 0, count: 6 - done)
         var second = [Int](repeating: 0, count: 7 - done)
@@ -176,7 +165,7 @@ struct WeekShuffleChangeTests {
 
     @Test("Through adds and removes in passes 1 to 5, the rest of the pass keeps its order")
     func changesKeepThePass() {
-        var draws = Draws(state: 3)
+        var draws = Seeded(state: 3)
         let pool = draws.ids(12)
         for run in 0 ..< 60 {
             let size = Int.random(in: 3 ... 6, using: &draws)

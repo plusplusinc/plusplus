@@ -91,7 +91,7 @@ struct FloatingPlace<Floating: View>: View {
     let isLow: Bool
     /// Given the button's leading edge in the window as it changes, for the content under it
     /// (`floatingButtonLeading`).
-    var leading: (CGFloat) -> Void = { _ in }
+    let leading: (CGFloat) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {

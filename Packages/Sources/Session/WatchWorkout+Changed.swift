@@ -19,7 +19,7 @@ extension WatchWorkout {
     func changed() {
         changing?.cancel()
         changing = nil
-        write(linked.flatMap { try? JSONEncoder().encode($0) })
+        save()
         sendHeld()
         reschedule()
     }

@@ -82,7 +82,7 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
            let numbers = live.numbers(of: set)
         {
             // At the set's own numbers, as the wrist showed them, so a phone that hears it
-            // after its Finish cleared them logs them still. One at its plan's is sent as before.
+            // after its Finish cleared them logs them still.
             wanted = .log(set, done: numbers)
         }
         var link = LinkAction(seq: nextSeq, at: date, action: wanted)

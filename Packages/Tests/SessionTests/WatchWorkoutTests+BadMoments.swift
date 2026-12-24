@@ -35,9 +35,7 @@ extension WatchWorkoutTests {
     @Test("Relaunched with a workout saved and no session recovered, its clock is still set")
     func savedWorkoutWithNoSessionRecovered() async throws {
         let (live, at) = WatchFixture.resting.live
-        var linked = LinkedWorkout()
-        let state = LinkState(rev: 1, watchSeq: 0, plan: live.workout, session: live.workoutSession)
-        linked.take(state, for: live.workoutSession.id)
+        let linked = LinkedWorkout(copying: live)
         let wire = Wire()
         let watch = try wire.watch(saved: JSONEncoder().encode(linked), now: at)
         await watch.recover()
@@ -51,9 +49,7 @@ extension WatchWorkoutTests {
     )
     func stoppedOnlyWithNoSessionRecovered(recovers: Bool) async throws {
         let (live, at) = WatchFixture.set.live
-        var linked = LinkedWorkout()
-        let state = LinkState(rev: 1, watchSeq: 0, plan: live.workout, session: live.workoutSession)
-        linked.take(state, for: live.workoutSession.id)
+        let linked = LinkedWorkout(copying: live)
         let wire = Wire(recovers: recovers, late: (recover: 1, begin: 0))
         let watch = try wire.watch(saved: JSONEncoder().encode(linked), now: at)
         let recovering = Task { await watch.recover() }
@@ -76,9 +72,7 @@ extension WatchWorkoutTests {
     )
     func recoveredByEitherAsk(answers: [Bool]) async throws {
         let (live, at) = WatchFixture.set.live
-        var linked = LinkedWorkout()
-        let state = LinkState(rev: 1, watchSeq: 0, plan: live.workout, session: live.workoutSession)
-        linked.take(state, for: live.workoutSession.id)
+        let linked = LinkedWorkout(copying: live)
         let asks = Mutex(answers)
         let slow = StepClock()
         let (events, _) = AsyncStream.makeStream(of: MirrorEvent.self)
@@ -113,9 +107,7 @@ extension WatchWorkoutTests {
     @Test("A session another app's workout ends as it is taken back leaves the Watch stopped")
     func takenOverDuringRecovery() async throws {
         let (live, at) = WatchFixture.set.live
-        var linked = LinkedWorkout()
-        let state = LinkState(rev: 1, watchSeq: 0, plan: live.workout, session: live.workoutSession)
-        linked.take(state, for: live.workoutSession.id)
+        let linked = LinkedWorkout(copying: live)
         let wire = Wire(recovers: true, late: (recover: 1, begin: 0))
         let watch = try wire.watch(saved: JSONEncoder().encode(linked), now: at)
         let recovering = Task { await watch.recover() }
@@ -131,9 +123,7 @@ extension WatchWorkoutTests {
     @Test("Continue holds, though a recovery asked meanwhile finds no session but its own")
     func continueDuringRecovery() async throws {
         let (live, at) = WatchFixture.set.live
-        var linked = LinkedWorkout()
-        let state = LinkState(rev: 1, watchSeq: 0, plan: live.workout, session: live.workoutSession)
-        linked.take(state, for: live.workoutSession.id)
+        let linked = LinkedWorkout(copying: live)
         let wire = Wire(recovers: false, late: (recover: 1, begin: 2))
         let watch = try wire.watch(saved: JSONEncoder().encode(linked), now: at)
         wire.takeOver()
