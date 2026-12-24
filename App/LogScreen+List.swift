@@ -11,14 +11,14 @@ extension LogScreen {
     static let noWorkoutSessionsText = "Today is a good day to go from 0 to 1."
     static let goToWorkoutsLabel = "Go to Workouts"
 
-    func content(_ log: WorkoutLog) -> some View {
+    func content(_ log: WorkoutLog, weeks: LogWeeks) -> some View {
         let showsHealthPrompt = session.healthPrompt != .nothing
         return VStack(alignment: .leading, spacing: 0) {
-            header(log)
+            header(log, weeks: weeks)
                 .padding(.horizontal, Spacing.md)
                 .padding(.top, Spacing.md)
                 .padding(.bottom, Spacing.sm)
-            workoutSessionList(log)
+            workoutSessionList(log, weeks: weeks)
         }
         // The card's room closes as it fades, cut off where the calendar and rows have risen
         // to (`CutAway`). With Reduce Motion nothing rises: the card fades with its room kept,
@@ -27,7 +27,7 @@ extension LogScreen {
         .animation(healthOfferAnimation(showing: showsHealthPrompt), value: showsHealthPrompt)
     }
 
-    private func workoutSessionList(_ log: WorkoutLog) -> some View {
+    private func workoutSessionList(_ log: WorkoutLog, weeks: LogWeeks) -> some View {
         ScrollView {
             // The rows are always there, the empty part under their place while they are none:
             // the first workout ever comes in where the first row goes, as any other
@@ -60,12 +60,13 @@ extension LogScreen {
         }
         .onScrollTargetVisibilityChange(idType: WorkoutSession.ID.self) { ids in
             inView = ids
-            follow(ids, in: log)
+            follow(ids, in: log, weeks: weeks)
         }
         // A new week, the oldest workout deleted, or a text size that shows fewer weeks can leave
         // the same workouts in view.
-        .onChange(of: log.weeks(now: now, calendar: calendar).starts) { follow(inView, in: log) }
-        .onChange(of: weekCount) { follow(inView, in: log) } // The rows go under the calendar.
+        .onChange(of: weeks.starts) { follow(inView, in: log, weeks: weeks) }
+        .onChange(of: weekCount) { follow(inView, in: log, weeks: weeks) }
+        // The rows go under the calendar.
         .scrollEdgeShades(.top)
         // One row open at a time, closed by a scroll or a tap anywhere else.
         .swipeActionsContainer()

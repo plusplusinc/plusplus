@@ -15,8 +15,7 @@ extension LogScreen {
     }
 
     /// The Apple Health prompt while there is one, the month and count, and the calendar.
-    func header(_ log: WorkoutLog) -> some View {
-        let weeks = log.weeks(now: now, calendar: calendar)
+    func header(_ log: WorkoutLog, weeks: LogWeeks) -> some View {
         let healthPrompt = session.healthPrompt
         return VStack(alignment: .leading, spacing: 0) {
             if healthPrompt != .nothing {
@@ -95,9 +94,12 @@ extension LogScreen {
     /// Moves the calendar to the weeks of the workouts in view as the list scrolls
     /// (`LogWeeks.first(showing:of:count:)`). A calendar scrolled by hand stays where it was put
     /// until the list next scrolls a workout in or out, or the calendar's weeks change.
-    func follow(_ inView: [WorkoutSession.ID], in log: WorkoutLog) {
-        let week = log.weeks(now: now, calendar: calendar)
-            .first(showing: Set(inView), of: log.workoutSessions, count: weekCount)
+    func follow(_ inView: [WorkoutSession.ID], in log: WorkoutLog, weeks: LogWeeks) {
+        let week = weeks.first(
+            showing: Set(inView),
+            of: log.workoutSessions,
+            count: weekCount,
+        )
         guard let week, week != firstWeek else { return }
         withAnimation(reduceMotion ? nil : .scroll) {
             firstWeek = week
@@ -109,8 +111,7 @@ extension LogScreen {
     /// numbers are set in SF Mono, but the bar draws a system font's monospaced design in the
     /// default one, in a run, a text of its own, or a `UIFont`, so they show in SF Pro; only a
     /// named font kept its face.
-    var rangeText: some View {
-        let weeks = session.log?.leavingOut(arriving).weeks(now: now, calendar: calendar)
+    func rangeText(_ weeks: LogWeeks?) -> some View {
         let text = weeks?.rangeText(from: firstWeek, count: weekCount, locale: locale) ?? ""
         let spoken = weeks?.spokenRange(from: firstWeek, count: weekCount, locale: locale) ?? ""
         return Text(AttributedString.monoNumbers(text, font: .ppRowDetailNumber))
