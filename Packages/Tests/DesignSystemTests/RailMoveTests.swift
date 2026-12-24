@@ -9,8 +9,10 @@ import UIKit
 /// As a workout moves on to a superset's next member, the space above the current exercise's
 /// label moves from one row to the other on the move's animation, and the rows' frames
 /// interpolate to their new heights. A row's own stretch of loop was drawn from its height at the
-/// move's end at once, inside a row still drawn at its height before, so the loop broke for the
-/// whole move. Read from the frames drawn while it plays.
+/// move's end at once, inside a row still drawn at its height before, so the loop broke where one
+/// row's stretch meets the next, or ran short of its last node, for the whole move. Three members,
+/// as two have one stretch between them, which nothing can part. Read from the frames drawn while
+/// it plays.
 @MainActor
 @Suite("Rail moves on")
 struct RailMoveTests {
@@ -36,13 +38,13 @@ struct RailMoveTests {
         var body: some View {
             Rail(
                 rows,
-                links: [0],
+                links: [0, 1],
                 current: liveWorkout.current,
                 isMoving: liveWorkout.isMoving,
             ) { row in
                 RowLabel(title: row.title, detail: ["3 × 10 reps"])
                     // As the workout screen gives the current exercise (`currentTopSpace`).
-                    .padding(.top, row.id == liveWorkout.current ? 24 : 0)
+                    .padding(.top, row.id == liveWorkout.current ? Self.currentTopSpace : 0)
                     .railRow()
             } end: {
                 EmptyView()
@@ -53,6 +55,7 @@ struct RailMoveTests {
         }
 
         static let inset: CGFloat = 16
+        static let currentTopSpace: CGFloat = 24
     }
 
     /// The loop's column in the window: beside the rail's nodes, as the default text size's pen
@@ -74,7 +77,7 @@ struct RailMoveTests {
             columns.append(column())
         }
 
-        private func column() -> [Bool] {
+        func column() -> [Bool] {
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1
             let width = 4
@@ -135,7 +138,7 @@ struct RailMoveTests {
     }
 
     @Test(
-        "While rows move on an animation, a superset's loop shows no break on any frame",
+        "While rows move on an animation, a superset's loop stays whole, to its last node",
         arguments: [(from: 0, to: 1), (from: 1, to: 0)],
     )
     func unbroken(way: (from: Int, to: Int)) throws {
@@ -150,6 +153,9 @@ struct RailMoveTests {
         window.settle()
 
         let frames = Frames(window: window)
+        let before = frames.column()
+        let start = try #require(before.firstIndex(of: true))
+        let bottom = try #require(before.lastIndex(of: true))
         let link = CADisplayLink(target: frames, selector: #selector(Frames.frame(_:)))
         liveWorkout.isMoving = true
         window.settle()
@@ -158,13 +164,21 @@ struct RailMoveTests {
         }
         link.add(to: .main, forMode: .common)
         defer { link.invalidate() }
+        // The first member gives up or takes the space above its label, moving the loop's top.
+        let room = Int(Host.currentTopSpace)
+        let end = way.from == 0 ? start - room : start + room
         let deadline = Date.now.addingTimeInterval(1.2)
-        while frames.columns.count < 12, Date.now < deadline {
+        while abs((frames.columns.last?.firstIndex(of: true) ?? start) - end) > 1,
+              Date.now < deadline
+        {
             RunLoop.main.run(mode: .default, before: .now.addingTimeInterval(0.005))
         }
+        // Before the move and after it the loop is whole however it is drawn.
+        let partway = frames.columns.compactMap { $0.firstIndex(of: true) }
+            .filter { min(abs($0 - start), abs($0 - end)) > 3 }
         try #require(
-            frames.columns.count >= 12,
-            "the screen showed only \(frames.columns.count) frames",
+            partway.count >= 3,
+            "\(partway.count) frames showed the move partway, its top from \(start) to \(end)",
         )
 
         // A head's gap is 3 pt, and its antialiased edges a point either side.
@@ -174,6 +188,12 @@ struct RailMoveTests {
             #expect(
                 gap.length <= 5,
                 "frame \(index): the loop breaks for \(gap.length) pt at y \(gap.at)",
+            )
+            // The members' heights add up to the same, so the last node stays where it is.
+            let last = column.lastIndex(of: true) ?? 0
+            #expect(
+                abs(last - bottom) <= 1,
+                "frame \(index): the loop ends at \(last), not \(bottom)",
             )
         }
     }
