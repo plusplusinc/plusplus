@@ -30,6 +30,9 @@ import SwiftUI
 /// thumb covers its loop; with `railAutoscroll`, the list scrolls to make room for it where the
 /// rail has none above, the rail and the card staying still on the screen.
 ///
+/// A group whose rows are all in `doneOnce` goes round once, so its loop has no heads: a line that
+/// only joins them (`GroupLoop`), at rest, as it stretches, and held alike.
+///
 /// Given `regroup`, a hold on a row's node starts a drag that draws a group instead, the rows
 /// staying put: the rows from the held one to the one under the finger sit in one well, and the
 /// loops show what a drop would make, all in their own colors. A drop commits it, and the new
@@ -58,6 +61,8 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
     private let isMoving: Bool
     let onMove: ((RowID, RailSlot<RowID>) -> Void)?
     let links: Set<RowID>
+    /// The rows with one set, and those in a group with one round.
+    let doneOnce: Set<RowID>
     let regroup: RailRegroup<RowID>?
     let row: (Data.Element) -> Row
     private let end: End
@@ -119,6 +124,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
     public init(
         _ data: Data,
         links: Set<Data.Element.ID> = [],
+        doneOnce: Set<Data.Element.ID> = [],
         arriving: Data.Element.ID? = nil,
         current: Data.Element.ID? = nil,
         done: Set<Data.Element.ID> = [],
@@ -134,6 +140,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
         self.init(
             data,
             links: links,
+            doneOnce: doneOnce,
             arriving: arriving,
             current: current,
             done: done,
@@ -153,6 +160,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
     init(
         _ data: Data,
         links: Set<RowID> = [],
+        doneOnce: Set<RowID> = [],
         arriving: RowID? = nil,
         current: RowID? = nil,
         done: Set<RowID> = [],
@@ -170,6 +178,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
     ) {
         self.data = data
         self.links = links
+        self.doneOnce = doneOnce
         self.arriving = arriving
         self.current = current
         self.done = done
@@ -200,6 +209,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
         let lastOnLine = shown.last { $0.id != arriving }?.id
         let ids = shown.map(\.id)
         let shownLinks = RailLink.links(ids, joined: shownJoined)
+        let once = shownDoneOnce(ids)
         // The row below each: its node, and whether the group ends at it.
         let below = Dictionary(uniqueKeysWithValues: zip(ids, ids.dropFirst()).map { id, next in
             (id, (node: nodeInsets[next], ends: shownLinks[next] == .last))
@@ -225,6 +235,7 @@ public struct Rail<Data: RandomAccessCollection, Row: View, End: View>: View
                     drawsOwnLine: !drawsOnce,
                     easesHeads: isResizing && !drawsOnce,
                     link: shownLinks[item.id] ?? .solo,
+                    repeats: !once.contains(item.id),
                     flashes: flashes[item.id] ?? 0,
                     isLoopHidden: hiddenLoops.contains(item.id),
                     look: RailNodeLook(

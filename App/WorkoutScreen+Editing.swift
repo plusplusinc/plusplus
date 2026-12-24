@@ -38,6 +38,7 @@ extension WorkoutScreen {
             },
             change: (workout.exercises.filter { $0.id == id } + workout.partners(of: id))
                 .restChange,
+            repeats: workout.goesInRounds(id),
         )
     }
 
@@ -199,7 +200,7 @@ extension WorkoutScreen {
     /// a step; after a Create (`created`), the landed row is held for its sheet (`showCreated()`).
     func add(_ exercise: Exercise, created: AddArrival.Created? = nil) {
         let added = ContinuousClock.now
-        let row = WorkoutExercise(exercise: exercise, weightUnit: WeightUnit(region: locale))
+        let row = session.newRow(of: exercise, weightUnit: WeightUnit(region: locale))
         let arrival = session.beginAdd(of: row.id, created: created)
         arriving = row.id
         entering = row.id

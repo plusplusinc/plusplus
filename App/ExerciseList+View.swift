@@ -7,8 +7,8 @@ import WorkoutStore
 ///
 /// Under the bar, the filters' buttons, Muscle, Kind, and Equipment (`FilterBar`), read and
 /// write the host's filter through a binding, so it outlives the list. While one is on, the
-/// list is one list with no letter headings and no index: the matches, those that mainly work a
-/// chosen muscle first (`ExerciseList.filtered(by:matching:)`); then Create; then an "Also
+/// list is one list with no letter headings and no index: the matches, those that work
+/// every chosen muscle group first (`ExerciseFilter`); then Create; then an "Also
 /// needs" section for each piece one short of the chosen equipment, headed by a button that adds
 /// it (`NeedsHeader`).
 /// The first row has no line over it, where it would rule off the buttons. Each change puts
@@ -242,7 +242,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         }
         // The index takes the tint: green, as in the design, rather than the system's blue,
         // which in this app marks something arriving.
-        .tint(.pp(.accent))
+        .tint(.pp(.accentThin))
         .scrollContentBackground(.hidden)
         // Behind the whole screen, not the list's frame: the list gives the keyboard its room
         // and takes it back more slowly than the keyboard leaves, and the window's black showed

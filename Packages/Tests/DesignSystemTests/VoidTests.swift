@@ -48,7 +48,7 @@ nonisolated struct VoidTests {
         Pair(.textSecondary, on: .surfaceRaised, 4.5),
         Pair(.textSecondary, on: .pill, 4.5),
         Pair(.onPrimaryKey, on: .primaryKey, 4.5),
-        Pair(.onPrimaryKey, on: .accent, 4.5),
+        Pair(.onAccent, on: .accent, 4.5),
         Pair(.onPrimaryKey, on: .done, 4.5),
     ] + [ColorToken.rail, .railJoin, .done, .accent, .textTertiary].flatMap { mark in
         [Pair(mark, on: .background, 3), Pair(mark, on: .well, 3)]

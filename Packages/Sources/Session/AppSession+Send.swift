@@ -20,9 +20,10 @@ extension AppSession {
             // Worked out against the workout before the edit, but stored after it is in place,
             // so what follows the change (the Watch, the Live Activity) reads the two together.
             let edited = live?.handling(event, at: now)?.workoutSession
+            keepNumbersSet(in: workout, at: now)
             current = workout
             launchPick = nil
-            queueSave(WorkoutSave(workout: workout, keepsEmpty: workoutSession != nil))
+            queueSave(currentSave)
             if let edited, edited != workoutSession {
                 // The workout session is stored at once, so its workout goes with it, held or not.
                 saveHeld()
@@ -35,6 +36,12 @@ extension AppSession {
             // events (`arrived`, `timePassed`) don't, or a drag through a rest saved mid-way.
             if case .did = event {
                 saveHeld()
+            }
+            if event == .did(.finish), live.leftOpen(at: now) != nil {
+                leftOpenMemory.finished(
+                    workoutSession.id,
+                    LeftOpenFinish(of: workoutSession, at: now),
+                )
             }
             store(live.handling(event, at: now), over: workoutSession)
         }
@@ -51,6 +58,9 @@ extension AppSession {
         if !handled.isInProgress {
             keep(finished: handled)
         } else if handled != workoutSession {
+            if let kept = handled.keptGoingAt, kept != workoutSession.keptGoingAt {
+                leftOpenMemory.keptGoing(handled.id, at: kept)
+            }
             change(.save(handled))
         }
     }

@@ -29,11 +29,14 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     /// until it is logged (`LiveWorkout.numbers(of:)`); nil for none. Stored since V21, and sent
     /// on the link.
     public var ownNumbers: SetOwnNumbers?
+    /// When the person last chose to keep going with it left open (`LeftOpen`); nil for never.
+    /// Not in the store: the phone keeps it beside it (`LeftOpenMemory`), and sends it on the link.
+    public var keptGoingAt: Date?
     /// Its type in Apple Health, worked out at Finish from what was done then; nil while in
     /// progress, and for a workout finished before the store kept it (V14).
     public var healthActivity: HealthActivity?
     /// The workout Apple Health saved for it, as the store holds it; nil while owed. Only
-    /// `Store.markInHealth(_:as:)` writes it: a save of this value never changes it.
+    /// `Store.markInHealth(_:as:)` sets it: a save of this value never does.
     public internal(set) var healthWorkoutID: UUID?
 
     public init(
@@ -89,10 +92,11 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     /// runs on, so a pause stops it. Below zero only before the workout's time starts, with
     /// nothing logged: through the first set's "Start in", which counts up to zero, where the
     /// set and the time begin (`LiveWorkout.landingStart(at:)`). Once a set is
-    /// logged, never below zero, as with a device clock set back.
+    /// logged, never below zero, as with a device clock set back. At a moment past, as for an
+    /// action heard late, it stood as it did then: a pause or an end after it changes nothing.
     public func clock(at now: Date) -> Double {
-        let end = endedAt ?? pausedAt ?? now
-        let clock = end.timeIntervalSince(startedAt) - pausedSecondsOnClock
+        let end = min(now, endedAt ?? now, pausedAt ?? now)
+        let clock = clock(before: end)
         return sets.isEmpty ? clock : max(0, clock)
     }
 
@@ -180,18 +184,90 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
         guard isInProgress, let pausedAt else { return self }
         var resumed = self
         resumed.pausedAt = nil
-        let pause = DateInterval(start: pausedAt, end: max(now, pausedAt))
-        if !isTimeStarted(at: pausedAt) {
-            resumed.startedAt += pause.duration
+        return resumed.keeping(DateInterval(start: pausedAt, end: max(now, pausedAt)))
+    }
+
+    /// Running again at `now` from the pause the other device saw begin at `since`: the one in
+    /// progress, when it is that one. Otherwise that device's pause is kept as its own, from
+    /// `since` to `now`, and a pause in progress here stays in progress: a Continue ends only a
+    /// pause its device saw. Nil `since`, from a build before it, resumes as `resuming(at:)`.
+    public func resuming(at now: Date, since: Date?) -> Self {
+        guard let since, since != pausedAt else { return resuming(at: now) }
+        return keeping(DateInterval(start: since, end: max(now, since)))
+    }
+
+    /// With `pause` kept among the pauses resumed, joined with any it overlaps; one before the
+    /// time has started moves the start on instead (`resuming(at:)`). Unchanged once finished, or
+    /// by a pause of no length, as a Finish at the moment its pause began leaves (`EndAsk`).
+    private func keeping(_ pause: DateInterval) -> Self {
+        guard isInProgress, pause.duration > 0 else { return self }
+        var kept = self
+        if !isTimeStarted(at: pause.start) {
+            kept.startedAt += pause.duration
         } else {
-            resumed.pauses = Self.merging(pause, into: pauses)
-            // Paused before pauses kept their times (V14): zero, exactly, for every later one.
-            let unkept = pausedSeconds - Self.total(pauses)
+            kept.pauses = Self.merging(pause, into: pauses)
             // The kept pauses summed as `healthWithheld` sums them, so its `==` holds; a moment
             // paused on both devices counts once.
-            resumed.pausedSeconds = unkept + Self.total(resumed.pauses)
+            kept.pausedSeconds = unkeptPausedSeconds + Self.total(kept.pauses)
         }
-        return resumed
+        return kept
+    }
+
+    /// Finished, as it was just before its Finish: in progress, and paused where a pause ran
+    /// up to the Finish, so a Continue heard late, made before it, ends that pause there
+    /// (`LiveWorkout.joining(_:)`). Unchanged while in progress.
+    func reopening() -> Self {
+        guard let endedAt else { return self }
+        var open = self
+        open.endedAt = nil
+        if let last = pauses.last, last.end == endedAt {
+            open.pauses.removeLast()
+            open.pausedSeconds -= last.duration
+            open.pausedAt = last.start
+        }
+        return open
+    }
+
+    /// With no time paused after `date`: each pause since goes, in progress or over, and one
+    /// under way then ends there.
+    func droppingPauses(after date: Date) -> Self {
+        var kept = self
+        if let pausedAt, pausedAt >= date {
+            kept.pausedAt = nil
+        }
+        kept.pauses = pauses.filter { $0.start < date }
+            .map { DateInterval(start: $0.start, end: min($0.end, date)) }
+        kept.pausedSeconds = unkeptPausedSeconds + Self.total(kept.pauses)
+        return kept
+    }
+
+    /// Reopened (`reopening()`), with the pauses `finish` had, those its end dropped
+    /// (`droppingPauses(after:)`) included; the one then in progress is again, unless a
+    /// Continue joined since ended it.
+    func restoringPauses(of finish: LeftOpenFinish) -> Self {
+        var open = self
+        open.pauses = finish.pauses.reduce(pauses) { Self.merging($1, into: $0) }
+        open.pausedSeconds = unkeptPausedSeconds + Self.total(open.pauses)
+        if let pausedAt = finish.pausedAt,
+           !open.pauses.contains(where: { $0.start <= pausedAt && pausedAt < $0.end })
+        {
+            open.pausedAt = pausedAt
+        }
+        return open
+    }
+
+    /// The time paused with no times kept, before pauses kept theirs (V14): zero, exactly, for
+    /// every later workout.
+    private var unkeptPausedSeconds: Double {
+        pausedSeconds - Self.total(pauses)
+    }
+
+    /// The clock as it stood at `date`, leaving out only the time paused before it, however
+    /// late its pauses were heard.
+    private func clock(before date: Date) -> Double {
+        let unkept = unkeptPausedSeconds
+        let before = pauses.reduce(0) { $0 + max(0, min($1.end, date).timeIntervalSince($1.start)) }
+        return date.timeIntervalSince(startedAt) - unkept - before
     }
 
     /// `pauses` with `pause` in its place by its start, joined into one with any it overlaps,

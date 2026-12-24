@@ -58,7 +58,7 @@ struct DrawerSnapshotTests {
         VStack(alignment: .leading, spacing: Spacing.md) {
             EditableTitle(
                 text: .constant("Leg day"),
-                isEditing: .constant(false),
+                edit: .constant(TitleEdit()),
                 placeholder: "New workout",
                 accessibilityLabel: "Workout name",
                 accessibilityHint: "Renames the workout.",

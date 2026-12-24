@@ -249,6 +249,9 @@ public struct WireSession: Codable, Equatable, Sendable {
     /// session with none encodes as before. A build without the field ignores it: its page shows
     /// the plan's numbers, and its log, sent with no numbers, the phone logs at the set's own.
     var own: WireOwn?
+    /// When the person last kept going with it left open (`WorkoutSession.keptGoingAt`), so the
+    /// wrist's Finish ends it where the phone's would.
+    var keptGoingAt: Date?
 
     init(_ session: WorkoutSession) {
         id = session.id
@@ -262,10 +265,11 @@ public struct WireSession: Codable, Equatable, Sendable {
         sets = session.sets.map(WireLogged.init)
         count = session.count.map(WireCount.init)
         own = session.ownNumbers.map(WireOwn.init)
+        keptGoingAt = session.keptGoingAt
     }
 
     public var session: WorkoutSession {
-        WorkoutSession(
+        var session = WorkoutSession(
             id: id,
             workoutID: workoutID,
             workoutName: workoutName,
@@ -278,6 +282,8 @@ public struct WireSession: Codable, Equatable, Sendable {
             count: count?.count,
             ownNumbers: own?.own,
         )
+        session.keptGoingAt = keptGoingAt
+        return session
     }
 }
 
@@ -311,6 +317,13 @@ public struct WireAction: Codable, Equatable, Sendable {
     /// A set's numbers: a log's own, when it has them, and a change's.
     var target: WireTarget?
     var weight: WireWeight?
+    /// A Continue's: when the pause it ends began, as the device that tapped it saw it, so the
+    /// other keeps a pause it heard late as one (`WorkoutSession.resuming(at:since:)`).
+    public internal(set) var since: Date?
+    /// A log's: the set as the wrist logged it, its exercise's id and name with it, for a phone
+    /// whose workout no longer holds its row (`LiveWorkout.loggedInRowGone(_:)`). A phone build
+    /// without the field ignores it, and drops such a set.
+    var logged: WireLogged?
 
     init(_ action: WorkoutAction) {
         switch action {

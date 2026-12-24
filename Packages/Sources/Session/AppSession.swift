@@ -59,9 +59,7 @@ public final class AppSession {
     /// The finishes alone, as launch reads them before its first frame (`refreshFinishes()`),
     /// with any finished since, until the whole log is read; nil otherwise.
     var finishesBeforeLog: [WorkoutFinish]?
-    /// A read of the log failed and none has landed since, so the log may never come.
-    @ObservationIgnored var hasLogFailed = false
-    /// Called as each read of the log ends, landed or failed: how the Watch's link answers what
+    /// Called as each read of the log lands, not as one fails: how the Watch's link answers what
     /// it was asked before the log was read (`PhoneLink`).
     @ObservationIgnored var onLogRead: [() -> Void] = []
     /// Counts the finishes and the deletes from Log, so a read of the log begun before one reads
@@ -74,6 +72,9 @@ public final class AppSession {
         didSet { isInProgress = workoutSession != nil }
     }
 
+    /// End's dialog, waiting for its answer (`askToEnd(at:)`).
+    @ObservationIgnored var endAsk: EndAsk?
+    @ObservationIgnored let leftOpenMemory: LeftOpenMemory
     /// Whether a workout is in progress: unlike `workoutSession`, no set logged changes it.
     public private(set) var isInProgress = false
     /// Every exercise there is to pick, the ones created this session included.
@@ -90,26 +91,19 @@ public final class AppSession {
     /// The week planned on Week (`AppSession+Week.swift`), and its saves, each after the last.
     public internal(set) var weekPlan = WeekPlan()
     @ObservationIgnored var weekPlanSave: Task<Void, Never>?
-    /// Whether launch's read of the stored week plan failed, so nothing saves over it; the edits
-    /// made since, each with the workout open as it was made, to make to it once a read again
-    /// loads it; and whether that read is under way (`editWeekPlan(_:)`).
-    @ObservationIgnored var isWeekPlanUnread = false
-    @ObservationIgnored var unreadWeekEdits: [(open: Workout.ID, edit: (inout WeekPlan) -> Void)] =
-        []
-    @ObservationIgnored var isReadingWeekPlan = false
     /// Today, for the week plan and Log; a launch argument sets another day. `newDay()` redraws
     /// with it.
     public var now: () -> Date = { .now }
     /// The saved workouts as of the last read, with each workout left since.
     var saved: [Workout] = []
+    @ObservationIgnored var lastNumbers = LastNumbersKept()
     var isSwitching = false {
         didSet { if !isSwitching { endSwitchWaits() } }
     }
 
     /// Writes waiting for the switch or exercise change under way to end (`afterSwitching()`).
     @ObservationIgnored var switchEndWaiters: [CheckedContinuation<Void, Never>] = []
-    /// How many times the workout showing or the list has changed, so a read that one overtook
-    /// is dropped.
+    /// Counts the changes of the workout showing or the list, so a read one overtook is dropped.
     @ObservationIgnored var switches = 0
     /// The workout launch opened, and the day it did, while it shows untouched: no edit, no
     /// Start, no other workout shown since. A new day may open another (`newDay(weightUnit:)`).
@@ -117,7 +111,8 @@ public final class AppSession {
 
     /// Saving finished workouts to Apple Health.
     public let health: HealthSaving
-    /// Nil when the store didn't open: switching works in memory, and nothing saves.
+    /// Nil only in previews and tests: switching works in memory, and nothing saves. The app
+    /// opens no session without a store (`init(opening:weightUnit:now:namer:health:)`).
     @ObservationIgnored let store: Store?
     /// Names a workout session after its workout, at Start and again at Finish.
     @ObservationIgnored private let namer: WorkoutNamer
@@ -147,12 +142,14 @@ public final class AppSession {
         store: Store?,
         namer: WorkoutNamer,
         health: HealthSaving = HealthSaving(client: .unavailable),
+        defaults: UserDefaults = .standard,
     ) {
         self.namer = namer
         self.health = health
         opened = workout
         current = workout
-        self.workoutSession = workoutSession
+        leftOpenMemory = LeftOpenMemory(defaults: defaults)
+        self.workoutSession = workoutSession.map(leftOpenMemory.restoring)
         isInProgress = workoutSession != nil // `didSet` doesn't run in an initializer.
         self.exercises = exercises
         self.store = store
@@ -276,14 +273,6 @@ public final class AppSession {
         onWorkoutChange.forEach { $0(write) }
     }
 
-    /// A workout cleared to nothing while in progress was kept; once it ends, it is deleted, as
-    /// any cleared workout is.
-    func deleteIfCleared() {
-        if current.isEmpty {
-            saves.yield(WorkoutSave(workout: current, keepsEmpty: false))
-        }
-    }
-
     /// Reads the saved workouts again, for the Workouts screen and the Customize form's Used in.
     /// A read that fails leaves the last one, to be tried again at the next refresh; one that
     /// started before a switch is dropped, since it may be missing the workout left.
@@ -341,7 +330,7 @@ public final class AppSession {
     public func startNew() async {
         guard !isSwitching else { return }
         addExerciseFilter = ExerciseFilter()
-        guard !current.isEmpty else {
+        guard !current.holdsNothing else {
             return show(current)
         }
         await switchTo { Workout() }
@@ -356,7 +345,7 @@ public final class AppSession {
     public func startNew(from listFilter: WorkoutFilter) async {
         guard !isSwitching else { return }
         await startNew()
-        guard current.isEmpty else { return }
+        guard current.holdsNothing else { return }
         // After the show, whose reset on a new workout's id would wipe it.
         addExerciseFilter = listFilter.carried
         opensAddExerciseOnShow = true

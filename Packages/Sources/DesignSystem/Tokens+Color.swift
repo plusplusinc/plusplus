@@ -9,9 +9,15 @@ import SwiftUI
 public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// Green: what's active, and a value that went up; also the ++ mark, and the controls that
     /// make something: the fill of the + that adds an exercise (`FloatingButtonStyle`), the one
-    /// control filled green, and those drawn in it (`makesSomething()`). At least 4.5:1 on
-    /// `background` in every look.
+    /// control filled green. One brand green in every
+    /// look, the maintainer's choice: about 2:1 on Light's white, so Light takes a darker one,
+    /// 4.5:1 or more, only while Increase Contrast is on. At least 4.5:1 on `background` in dark.
     case accent = "ppAccent"
+    /// `accent` for something thin: a small +, words, the letters down the side of a list. In light
+    /// it is a darker green, 2.9:1 on white, picked by eye on a phone, since the brand green there
+    /// reads only as a filled shape or a bold mark; Increase Contrast takes `accent`'s dark green.
+    /// In dark, the same green.
+    case accentThin = "ppAccentThin"
     case background = "ppBackground"
     /// The navigation bar's own inline title, the system's label: black in light, white in
     /// dark, for a copy drawn by hand to match it (`BarSearchField`'s title).
@@ -23,7 +29,10 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     case done = "ppDone"
     /// The outline of a key-shaped button, and the title's resting cursor.
     case borderStrong = "ppBorderStrong"
-    /// The label on a primary key, and the + on its green circle.
+    /// The + on its green circle: dark on the one green, in light too, and white on Increase
+    /// Contrast's darker green.
+    case onAccent = "ppOnAccent"
+    /// The label on a primary key.
     case onPrimaryKey = "ppOnPrimaryKey"
     /// The fill of the one primary key on a screen, such as Start.
     case primaryKey = "ppPrimaryKey"
@@ -43,8 +52,9 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// settles to `rail`; a group's loop as a drop makes the group, then settling to
     /// `rail`. Never at rest, and never the line.
     case railJoin = "ppRailJoin"
-    /// A set still to do: its bar, filled, a gray nearer the background than `rail`, so `done`
-    /// stands apart from it in lightness too.
+    /// A set still to do: its bar, filled, at least 3:1 on `background` and on `well`. In light it
+    /// is `rail`'s gray; in dark, one nearer the background, so `done` stands apart from it in
+    /// lightness too.
     case toDo = "ppToDo"
     /// The ledge under a secondary key's `pill` face, darker than the face in both appearances:
     /// `well`'s dark, and in light `borderStrong`'s gray, where `well` is lighter than the face.

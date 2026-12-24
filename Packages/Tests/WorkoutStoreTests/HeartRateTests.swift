@@ -49,6 +49,35 @@ struct HeartRateTests {
         )
     }
 
+    @Test("The wait runs from Start, through the first \"Start in\", not from when the time starts")
+    func waitsFromStart() {
+        let start = WatchFixture.start
+        // In "Start in", on the first set, and with it logged: the same moment, Start's.
+        for (sets, then) in [(0, 2.0), (0, 8), (1, 1)] {
+            let (live, now) = WatchFixture.run(WatchFixture.benchWorkout, sets: sets, then: then)
+            #expect(live.heartRateStart == start)
+            let shown = { HeartRate.shown($0, startedAt: live.heartRateStart, at: $1) }
+            #expect(shown(nil, start + 14) == .waiting)
+            #expect(shown(nil, start + 15) == .noReading)
+            // One read during "Start in" is this workout's.
+            #expect(shown(HeartRate(beatsPerMinute: 99, at: start + 3), now) == .reading("99"))
+        }
+    }
+
+    @Test("A \"Start in\" begun with the time already running waits from the time's start")
+    func waitsFromTimeRunning() {
+        var live = LiveWorkout(
+            workout: WatchFixture.benchWorkout,
+            workoutSession: WorkoutSession(
+                workoutID: WatchFixture.benchWorkout.id,
+                workoutName: "",
+                startedAt: Self.read,
+            ),
+        )
+        live.workoutSession = live.landingStart(at: Self.read + 5)
+        #expect(live.heartRateStart == Self.read)
+    }
+
     @Test("No reading after the limit shows none")
     func noReading() {
         let start = Self.read

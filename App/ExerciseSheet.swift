@@ -195,7 +195,7 @@ struct ExerciseSheet<Customize: View>: View {
                 onToggle: onToggle,
                 onRulerMotion: rulerMoved,
                 bySet: .init(
-                    word: WorkoutExercise.progressWord(inSuperset: partners != nil),
+                    word: WorkoutExercise.progressWord(inRounds: rounds?.repeats == true),
                     onVary: onVary,
                 ),
                 accessory: auto.map(autoSwitch),

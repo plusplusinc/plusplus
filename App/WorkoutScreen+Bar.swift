@@ -68,17 +68,20 @@ extension WorkoutScreen {
         }
     }
 
-    /// Shows End's dialog: this screen's own at the root, and for a workout pushed on the
-    /// Workouts screen, that screen's, outside its navigation stack. Inside the stack, as this
-    /// screen's own would be there, iOS showed a popover with an arrow.
+    /// Pauses the workout and shows End's dialog, or, left open, asks whether it is done.
     private func askToEnd() {
-        if let pushedEnd {
-            pushedEnd.wrappedValue = EndChoices(
-                finish: finish,
-                discard: { _ = end(session.discard) },
-            )
-        } else {
-            isConfirmingEnd = true
+        guard !askIfDone() else { return }
+        movingKey { session.askToEnd() }
+        ask(.end)
+    }
+
+    /// The dialog went with the workout not ended: it runs on, where End's ask paused it. One
+    /// kept going with after being left open begins the count that waited for the answer.
+    func keepGoing() {
+        let wasLeftOpen = session.leftOpen() != nil
+        movingKey { session.keepGoing() }
+        if wasLeftOpen, phase.isAtRest, case .comingUp = session.situation() {
+            settleAtOnce()
         }
     }
 

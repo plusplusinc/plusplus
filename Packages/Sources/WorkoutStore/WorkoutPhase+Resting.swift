@@ -177,16 +177,4 @@ extension WorkoutPhase {
         guard case let .movingOn(move) = self else { return nil }
         return move
     }
-
-    /// The set whose words the key keeps while the workout moves on from it: a move's until the
-    /// next row rolls on, a close's and a fade's until they are over, so the key changes with the
-    /// row, not before it.
-    public var keySet: PlannedSet? {
-        switch self {
-        case let .movingOn(move) where !move.hasRolled && !move.isFromRest: move.set
-        case let .closing(set, _), let .fadingOn(set, _, false): set
-        case let .marking(marking): marking.set
-        default: nil
-        }
-    }
 }

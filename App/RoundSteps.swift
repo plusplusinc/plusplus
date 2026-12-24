@@ -17,4 +17,7 @@ struct RoundSteps {
     /// What a rest set by hand stays put through, by the members' sets: "reps", "the time", or
     /// "reps or time".
     let change: String
+    /// Whether the superset has more than one round, so the rest comes after each; else it comes
+    /// once, after the last exercise.
+    let repeats: Bool
 }

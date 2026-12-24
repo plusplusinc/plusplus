@@ -27,10 +27,10 @@ public struct PlanFigure: Hashable, Sendable {
 
 extension WorkoutExercise {
     /// The word that names where the current exercise is, "Set 1 of 3": "Set", or "Round" in a
-    /// superset, whose rows share one round count. A side reads apart (`Side.text`), so the view
-    /// can set it off.
-    public static func progressWord(inSuperset: Bool) -> String {
-        inSuperset ? "Round" : "Set"
+    /// superset of more than one round, whose rows share that count. A side reads apart
+    /// (`Side.text`), so the view can set it off.
+    public static func progressWord(inRounds: Bool) -> String {
+        inRounds ? "Round" : "Set"
     }
 
     /// The reps or time, then the weight if the exercise holds one, each saying what it is for

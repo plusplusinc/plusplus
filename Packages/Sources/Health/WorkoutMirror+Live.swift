@@ -25,8 +25,10 @@ extension WorkoutMirror {
                 #endif
             },
             begin: { try await link.begin() },
+            run: { await link.run(from: $0) },
             end: { await link.end() },
             recover: { await link.recover() },
+            mirrorAgain: { await link.mirrorAgain() },
             pause: { await link.pause() },
             resume: { await link.resume() },
             send: { try await link.send($0) },
@@ -52,6 +54,8 @@ private actor MirrorLink {
     var session: HKWorkoutSession?
     #if os(watchOS)
     var builder: HKLiveWorkoutBuilder?
+    /// Whether the session was run here: its state says so only a moment later.
+    private var hasRun = false
     #endif
 
     init(relay: MirrorRelay) {
@@ -105,28 +109,67 @@ private actor MirrorLink {
         let configuration = Self.configuration
         let store = HealthClient.store
         let session = try HKWorkoutSession(healthStore: store, configuration: configuration)
-        let builder = session.associatedWorkoutBuilder()
-        builder.dataSource = HKLiveWorkoutDataSource(
-            healthStore: store,
-            workoutConfiguration: configuration,
-        )
-        take(session)
-        builder.delegate = relay
-        self.builder = builder
+        collect(on: session)
         Self.askForHeartRate()
         session.prepare()
-        let start = Date()
         await mirror()
-        session.startActivity(with: start)
-        try await builder.beginCollection(at: start)
     }
 
+    /// Runs the session, prepared until now, and its builder. One recovered already running
+    /// comes back with its builder collecting, and neither is started again.
+    func run(from start: Date) async {
+        guard let session, let builder else { return }
+        await run(session, builder, from: start)
+    }
+
+    private func run(
+        _ session: HKWorkoutSession,
+        _ builder: HKLiveWorkoutBuilder,
+        from start: Date,
+    ) async {
+        guard !hasRun else { return }
+        hasRun = true
+        switch session.state {
+        case .notStarted, .prepared: session.startActivity(with: start)
+        case .running, .paused: break
+        default: return
+        }
+        guard builder.startDate == nil else { return }
+        do {
+            try await builder.beginCollection(at: start)
+        } catch {
+            // The link and the workout go on, with no heart rate.
+            Logger.mirror.error("Begin collection failed: \(error)")
+        }
+    }
+
+    /// Takes `session`, begun or recovered, in place of the last, its builder reading the sensors
+    /// into the relay. A recovered session's builder comes with neither data source nor delegate,
+    /// and without the first collects no heart rate (`recoverActiveWorkoutSession`).
+    private func collect(on session: HKWorkoutSession) {
+        take(session)
+        hasRun = false
+        let builder = session.associatedWorkoutBuilder()
+        builder.dataSource = HKLiveWorkoutDataSource(
+            healthStore: HealthClient.store,
+            workoutConfiguration: session.workoutConfiguration,
+        )
+        builder.delegate = relay
+        self.builder = builder
+    }
+
+    /// Ends the session. One still prepared, as at a Discard during "Start in", is run first:
+    /// Apple documents `end()` only for a session running or stopped.
     func end() async {
         guard let session else { return }
-        session.end()
+        let builder = builder
         self.session = nil
-        guard let builder else { return }
         self.builder = nil
+        if let builder, session.state == .notStarted || session.state == .prepared {
+            await run(session, builder, from: .now)
+        }
+        session.end()
+        guard let builder else { return }
         do {
             try await builder.endCollection(at: .now)
         } catch {
@@ -137,18 +180,34 @@ private actor MirrorLink {
 
     func recover() async -> Bool {
         let recovered: HKWorkoutSession? = await withCheckedContinuation { continuation in
-            HealthClient.store.recoverActiveWorkoutSession { session, _ in
+            HealthClient.store.recoverActiveWorkoutSession { session, error in
+                if let error {
+                    Logger.mirror.error("Recovering the workout session failed: \(error)")
+                }
                 continuation.resume(returning: session)
             }
         }
         // A Start that began a session meanwhile keeps it, with its builder: nothing recovered.
         guard let recovered, session == nil else { return false }
-        take(recovered)
-        let builder = recovered.associatedWorkoutBuilder()
-        builder.delegate = relay
-        self.builder = builder
+        collect(on: recovered)
+        Logger.mirror.notice("Recovered the workout session, state \(recovered.state.rawValue)")
         await mirror()
         return true
+    }
+
+    /// Mirroring stopped, then started, on the running session, as Apple hands a session to the
+    /// phone's app only as mirroring starts. A stop that fails, as with no mirroring up, still
+    /// starts it; a session ended or replaced during the stop does not.
+    func mirrorAgain() async {
+        guard let stopped = session, stopped.state != .ended else { return }
+        Logger.mirror.notice("The phone's app launched: mirroring to it again")
+        do {
+            try await stopped.stopMirroringToCompanionDevice()
+        } catch {
+            Logger.mirror.notice("Mirroring did not stop before starting again: \(error)")
+        }
+        guard session === stopped, stopped.state != .ended else { return }
+        await mirror()
     }
 
     /// Asks to read heart rate, which the builder's data source already collects for a workout,
@@ -179,6 +238,8 @@ private actor MirrorLink {
         throw MirrorError.unavailable
     }
 
+    func run(from _: Date) async { }
+
     func end() async {
         session = nil
     }
@@ -186,6 +247,8 @@ private actor MirrorLink {
     func recover() async -> Bool {
         false
     }
+
+    func mirrorAgain() async { }
     #endif
 }
 
@@ -194,7 +257,8 @@ private actor MirrorLink {
 /// new one connected, which read as the new one's and cut the link.
 private final class MirrorRelay: NSObject, HKWorkoutSessionDelegate, Sendable {
     let continuation: AsyncStream<MirrorEvent>.Continuation
-    private let current = Mutex<ObjectIdentifier?>(nil)
+    /// The session followed, and whether it has had a heart rate, so its first is logged once.
+    private let current = Mutex<(id: ObjectIdentifier?, hasHeartRate: Bool)>((nil, false))
 
     init(continuation: AsyncStream<MirrorEvent>.Continuation) {
         self.continuation = continuation
@@ -202,11 +266,11 @@ private final class MirrorRelay: NSObject, HKWorkoutSessionDelegate, Sendable {
 
     /// Takes `session`'s calls from now on, and no other's.
     func follow(_ session: HKWorkoutSession) {
-        current.withLock { $0 = ObjectIdentifier(session) }
+        current.withLock { $0 = (ObjectIdentifier(session), false) }
     }
 
     private func isCurrent(_ session: HKWorkoutSession) -> Bool {
-        current.withLock { $0 == ObjectIdentifier(session) }
+        current.withLock { $0.id == ObjectIdentifier(session) }
     }
 
     func workoutSession(
@@ -215,17 +279,31 @@ private final class MirrorRelay: NSObject, HKWorkoutSessionDelegate, Sendable {
         from fromState: HKWorkoutSessionState,
         date: Date,
     ) {
-        guard isCurrent(workoutSession) else { return }
-        switch toState {
-        case .ended: continuation.yield(.ended)
-        case .paused: continuation.yield(.paused)
-        case .running where fromState == .paused: continuation.yield(.resumed)
-        default: break
-        }
+        let isCurrent = isCurrent(workoutSession)
+        Logger.mirror.notice("""
+        Session state \(fromState.rawValue) to \(toState.rawValue), current: \(isCurrent)
+        """)
+        guard isCurrent, let event = MirrorEvent(changeTo: toState, from: fromState, at: date)
+        else { return }
+        continuation.yield(event)
+    }
+
+    func workoutSession(_ workoutSession: HKWorkoutSession, didGenerate event: HKWorkoutEvent) {
+        let isCurrent = isCurrent(workoutSession)
+        Logger.mirror.notice("Session event \(event.type.rawValue), current: \(isCurrent)")
+        guard isCurrent,
+              let event = MirrorEvent(generated: event.type, at: event.dateInterval.start)
+        else { return }
+        continuation.yield(event)
     }
 
     func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: any Error) {
         Logger.mirror.error("Workout session failed: \(error)")
+        if isCurrent(workoutSession),
+           (error as? HKError)?.code == .errorAnotherWorkoutSessionStarted
+        {
+            continuation.yield(.takenOver)
+        }
     }
 
     func workoutSession(
@@ -259,6 +337,13 @@ extension MirrorRelay: HKLiveWorkoutBuilderDelegate {
               let quantity = statistics.mostRecentQuantity(),
               let interval = statistics.mostRecentQuantityDateInterval()
         else { return }
+        let isFirst = current.withLock { current in
+            defer { current.hasHeartRate = true }
+            return !current.hasHeartRate
+        }
+        if isFirst {
+            Logger.mirror.notice("First heart rate of the workout session")
+        }
         let perMinute = HKUnit.count().unitDivided(by: .minute())
         continuation.yield(.heartRate(HeartRate(
             beatsPerMinute: quantity.doubleValue(for: perMinute),

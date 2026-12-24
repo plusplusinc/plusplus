@@ -24,28 +24,26 @@ public struct RestBlock: View {
     let stage: Stage
     /// The rest's length.
     let length: Int
-    let ends: Date
+    /// Where its count stands.
+    let state: CountState
+
+    var ends: Date {
+        state.ends
+    }
+
     /// While paused, closing as the workout ends, or cut by Skip rest, the seconds left; nil
     /// while running.
-    let pausedLeft: Double?
-    /// Held by a pause, which keeps the count's figure (`figureKey(skips:)`); it stays white.
-    let isPaused: Bool
+    var pausedLeft: Double? {
+        state.stoodLeft
+    }
 
     @ScaledMetric(relativeTo: CurrentFigure.textStyle) private var size = CurrentFigure.size
     @Environment(\.locale) private var locale
 
-    public init(
-        stage: Stage,
-        length: Int,
-        ends: Date = .distantPast,
-        pausedLeft: Double? = nil,
-        isPaused: Bool = false,
-    ) {
+    public init(stage: Stage, length: Int, state: CountState = .waiting) {
         self.stage = stage
         self.length = length
-        self.ends = ends
-        self.pausedLeft = pausedLeft
-        self.isPaused = isPaused
+        self.state = state
     }
 
     /// The block leaving, held at what it showed at `date`: held by its going, not a pause.
@@ -53,8 +51,7 @@ public struct RestBlock: View {
         Self(
             stage: stage,
             length: length,
-            ends: ends,
-            pausedLeft: left(at: date),
+            state: .held(left: left(at: date), ends: ends),
         )
     }
 
@@ -81,7 +78,7 @@ public struct RestBlock: View {
 
     /// The time left, its changing digits rolling as `rolls(on:to:)` says. With `turns` off, as
     /// with Reduce Motion, nothing rolls and the figure takes the update's own animation, so
-    /// `turns` never goes off in the change that moves the figure (`SetRest.turnsFigure`).
+    /// `turns` never goes off in the change that moves the figure (`SlotCount.turnsFigure`).
     /// Always within `shown`: "Start in" reads 0:10 as it comes in and 0:01 until it goes,
     /// never 0:00. `label` names it for accessibility: "Rest", or the wait in the figures' slot
     /// it counts ("Start in", "Time left").
@@ -104,7 +101,7 @@ public struct RestBlock: View {
                 // White through a pause too, as the workout's time is (decided 2026-11-24).
                 .foregroundStyle(.pp(.textPrimary))
                 .lineLimit(1)
-                .minimumScaleFactor(0.5)
+                .minimumScaleFactor(Self.leastScale)
                 // By its value, the figure rolls down as a second goes and up on +15 s. Only a
                 // change of its own: taking every update's animation away, the figure jumped to
                 // where a part going drops it while the part faded on its curve.
@@ -146,7 +143,7 @@ public struct RestBlock: View {
     /// 0:00: a new figure there, put in as the rest between sets swapped back, stood where the
     /// swap ends from its first frame, 14 pt under the count it replaced.
     func figureKey(skips: Int) -> FigureKey {
-        FigureKey(isHeld: (pausedLeft ?? 0) > 0 && !isPaused, skips: skips)
+        FigureKey(isHeld: (pausedLeft ?? 0) > 0 && !state.isPaused, skips: skips)
     }
 
     struct FigureKey: Hashable {
@@ -392,7 +389,7 @@ private struct RestRoomLayout: Layout {
 
 #Preview {
     VStack(alignment: .leading) {
-        RestBlock(stage: .open, length: 90, ends: .now.addingTimeInterval(35))
+        RestBlock(stage: .open, length: 90, state: .running(ends: .now.addingTimeInterval(35)))
     }
     .padding()
     .background(Color.pp(.background))

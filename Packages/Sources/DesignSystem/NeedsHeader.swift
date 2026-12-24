@@ -31,7 +31,7 @@ public struct NeedsHeader: View {
             SmallCapsuleButton(
                 systemImage: "plus",
                 title: addTitle,
-                symbolColor: .accent,
+                symbolColor: .accentThin,
                 alignment: .trailing,
                 action: onAdd,
             )

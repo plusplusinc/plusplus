@@ -150,6 +150,7 @@ extension Store {
             for exercise in exercises {
                 modelContext.delete(exercise)
             }
+            try deleteLastNumbers(of: id)
             var touched: [StoredWorkout] = []
             for row in rows {
                 if let workout = row.workout, !touched.contains(where: { $0 === workout }) {
@@ -159,7 +160,7 @@ extension Store {
             }
             for workout in touched {
                 let left = (workout.exercises ?? []).filter { $0.exerciseID != id }
-                if workout.name.isEmpty, left.isEmpty {
+                if Workout.holdsNothing(name: workout.name, rowCount: left.count) {
                     modelContext.delete(workout)
                 }
             }

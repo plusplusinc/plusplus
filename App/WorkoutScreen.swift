@@ -47,8 +47,8 @@ struct WorkoutScreen: View {
     @State var endFollow: EndFollow?
     /// Whether the list is being scrolled by hand, which the in-step scroll leaves alone.
     @State var isScrollingByHand = false
-    /// Whether the title's field has focus. Any touch outside the title ends the edit.
-    @State var isEditingTitle = false
+    /// The title's edit. Any touch outside the title ends it.
+    @State var titleEdit = TitleEdit()
     /// Where the touch down last came, which tells a tap on the list what to do, and the
     /// keyboard a picker waits on (`tappedList(at:)`).
     @State var titleTap = TapPastTitle()
@@ -70,8 +70,9 @@ struct WorkoutScreen: View {
     /// The workout's finishes, each popping a "++" off the key on two beats, an impact on each,
     /// held above the screen, which plays the impacts (`finishHaptics(_:)`).
     @Binding var finishBeats: FinishBeats
-    /// Whether the dialog asking how to end the workout shows, and the alert asking to delete it.
-    @State var isConfirmingEnd = false
+    /// What this screen's own dialog about ending the workout asks (`endChoices`), and whether
+    /// the alert asking to delete it shows.
+    @State var ownEnd: EndChoices?
     @State var isAskingToDeleteWorkout = false
     /// The scroll in Start's sequence, and how far the list is scrolled.
     @State var scrollBeat = ScrollBeat()
@@ -97,6 +98,9 @@ struct WorkoutScreen: View {
     /// `landingRoomTop` holds the landing. While it is on, the list's end is that room, so an
     /// added row's scroll to the end must not run.
     @State var isMakingRoom = false
+    /// Whether a rest before another exercise is over, at 0:00 or skipped, and holds its count
+    /// before the screen moves on (`watchRest()`).
+    @State var isRestUp = false
     /// Where the first exercise, the current one in a workout, is against the part showing.
     @State var currentPlace: CurrentPlace?
     /// The list's height between the bars, 0 until the list first has one. Read only in actions,
@@ -213,6 +217,7 @@ struct WorkoutScreen: View {
         let tracking = RowTracking(
             isOn: shown != nil || isStarting,
             growing: growingID(in: shown, current: currentID),
+            comingUp: comingUp,
         )
         let underBar = underBarCut
         let captionInPlace = captionInPlace(in: shown, current: currentID, rows: rows)
@@ -223,27 +228,18 @@ struct WorkoutScreen: View {
                 VStack(alignment: .leading, spacing: Spacing.md) {
                     EditableTitle(
                         text: Binding { workout.name } set: { workout.name = $0 },
-                        isEditing: $isEditingTitle,
+                        edit: $titleEdit,
                         placeholder: WorkoutNamer.unnamed,
                         suggestion: generatedName,
                         accessibilityLabel: "Workout name",
                         accessibilityHint: "Renames the workout.",
                     )
-                    .onScrollVisibilityChange(threshold: 0.01) { isVisible in
-                        // Not while the list is 0 high, as for a pass of its first layout: the
-                        // title is out of sight there, and taking it ran the screen again in that
-                        // frame, which SwiftUI logged as a fault per row (`rowSwipe`).
-                        guard listHeight > 0 else { return }
-                        // A short fade, so the small title has gone by the time the large one
-                        // is out from under the bar.
-                        withAnimation(.fade) {
-                            isTitleUnderBar = !isVisible
-                        }
-                    }
+                    .marksTitle(underBar: $isTitleUnderBar)
                     nextAndEquipment
                     Rail(
                         workout.exercises,
                         links: workout.joinedToNext,
+                        doneOnce: workout.doneOnce,
                         arriving: arriving,
                         current: litID,
                         done: shown?.finishedRows ?? [],

@@ -124,6 +124,15 @@ struct ExerciseKindTests {
         #expect(stretch.defaultRest(for: .time(seconds: 30)) == 0)
     }
 
+    @Test("A bike ride set to Mobility rests none, not the minute it ships with")
+    func mobilityDropsShippedRest() throws {
+        let ride = try Exercise.builtIn(named: "Stationary bike ride")
+        var settings = ride.settings
+        settings.kind = .mobility
+        let stretch = Exercise(builtIn: ride, customized: Customization(of: ride, to: settings))
+        #expect(WorkoutExercise(exercise: stretch, weightUnit: .pounds).rest == 0)
+    }
+
     @Test("Mobility is stored as \"stretch\", the string stores written before its rename hold")
     func mobilityStoredAsStretch() throws {
         let stored = StoredExercise(id: CreatedExercise.newID())

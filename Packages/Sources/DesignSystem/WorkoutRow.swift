@@ -98,7 +98,7 @@ public struct WorkoutRow: View {
         case up(String)
         /// A day to come, in gray: "Thursday", "Next Wednesday", "Wednesday, Dec 16".
         case coming(String)
-        /// In no routine's schedule, a step quieter.
+        /// In no routine's schedule, in the same gray.
         case notScheduled
         /// Finished today, in purple, as what's done is: "Done today".
         case doneToday
@@ -113,10 +113,17 @@ public struct WorkoutRow: View {
 
         var color: ColorToken {
             switch self {
-            case .up: .accent
-            case .coming: .textSecondary
-            case .notScheduled: .textTertiary
+            case .up: .accentThin
+            case .coming, .notScheduled: .textSecondary
             case .doneToday: .done
+            }
+        }
+
+        /// "Today" is semibold, so its green holds at the detail's size on white and gray.
+        var weight: Font.Weight {
+            switch self {
+            case .up: .semibold
+            case .coming, .notScheduled, .doneToday: .regular
             }
         }
     }
@@ -158,7 +165,7 @@ public struct WorkoutRow: View {
                 // finish, or as a new order moves the row.
                 ZStack(alignment: .leading) {
                     Text(next.words)
-                        .font(.ppRowDetail)
+                        .font(.ppRowDetail.weight(next.weight))
                         .foregroundStyle(.pp(next.color))
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                         .rollsWords(on: next, reduceMotion: reduceMotion)

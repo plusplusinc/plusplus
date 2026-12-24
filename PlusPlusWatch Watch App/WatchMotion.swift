@@ -182,7 +182,7 @@ private struct FinishArrival: ViewModifier {
 }
 
 /// A part of the slot going or coming, `swap` from 0 to 1 on the swap's curve, as the phone's
-/// figures and rest swap (`SetRest`).
+/// figures and rest swap (`SlotCount`).
 private struct SlotSwap: ViewModifier, Animatable {
     var swap: CGFloat
     let isComing: Bool

@@ -93,7 +93,7 @@ extension ButtonStyle where Self == PillButtonStyle {
     public static func greenPill(height: CGFloat = 0) -> PillButtonStyle {
         var style = PillButtonStyle(height: height)
         style.fill = .accent
-        style.labelColor = .onPrimaryKey
+        style.labelColor = .onAccent
         style.widens = true
         return style
     }
@@ -106,7 +106,10 @@ extension ButtonStyle where Self == PillButtonStyle {
         Button("Sync to Apple Health") { }
             .buttonStyle(.greenPill(height: 50))
         Button("OK") { }
-            .buttonStyle(.pill(filling: KeyFill(length: 5, ends: .now.addingTimeInterval(3))))
+            .buttonStyle(.pill(filling: KeyFill(
+                length: 5,
+                state: .running(ends: .now.addingTimeInterval(3)),
+            )))
     }
     .padding()
     .background(Color.pp(.background))

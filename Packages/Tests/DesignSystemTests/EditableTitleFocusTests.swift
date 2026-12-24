@@ -31,7 +31,7 @@ struct EditableTitleFocusTests {
 
     private struct Host: View {
         @State var name: String
-        @State var isEditing = false
+        @State var edit = TitleEdit()
         let suggestion: String?
         let log: Log
 
@@ -39,7 +39,7 @@ struct EditableTitleFocusTests {
             VStack(alignment: .leading, spacing: 0) {
                 EditableTitle(
                     text: $name,
-                    isEditing: $isEditing,
+                    edit: $edit,
                     placeholder: "New workout",
                     suggestion: suggestion,
                     accessibilityLabel: "Workout name",

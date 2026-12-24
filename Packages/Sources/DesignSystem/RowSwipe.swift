@@ -20,7 +20,9 @@ extension View {
     /// While `isOn` is false the row has no action, so VoiceOver offers none: disabling a row
     /// stops its swipe opening but leaves the button among its actions. Off, the row still slides
     /// aside to nothing, so a caller turning it off also disables the row. The modifier stays on
-    /// either way, so the row keeps its identity as it turns on and off.
+    /// either way, so the row keeps its identity as it turns on and off, unless it was swiped open:
+    /// SwiftUI has no call to close a swipe, so the row is built anew, closed, on that frame.
+    /// Turn it off while the row is still, before any motion of its own, which it would skip.
     public func rowSwipe<Value: Equatable>(
         _ title: LocalizedStringKey,
         value: Value,
@@ -40,17 +42,29 @@ struct RowSwipe<Value: Equatable>: ViewModifier, Equatable {
     let isOn: Bool
     let action: (Value) -> Void
 
+    /// Whether the row is slid aside.
+    @State private var isOpen = false
+    /// How many times the swipe was turned off while open: the row's identity, new each time.
+    @State private var closings = 0
+
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.title == rhs.title && lhs.value == rhs.value && lhs.tint == rhs.tint
             && lhs.isOn == rhs.isOn
     }
 
     func body(content: Content) -> some View {
-        content.swipeActions(edge: .trailing) {
-            if isOn {
-                Button(title, role: tint == nil ? .destructive : nil) { action(value) }
-                    .tint(tint)
+        content
+            .swipeActions(edge: .trailing) {
+                if isOn {
+                    Button(title, role: tint == nil ? .destructive : nil) { action(value) }
+                        .tint(tint)
+                }
+            } onPresentationChanged: { isOpen = $0 }
+            .id(closings)
+            .onChange(of: isOn) {
+                guard !isOn, isOpen else { return }
+                isOpen = false
+                closings += 1
             }
-        }
     }
 }

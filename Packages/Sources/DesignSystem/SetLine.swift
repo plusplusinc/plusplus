@@ -155,8 +155,11 @@ private struct SetTargetButtons: ViewModifier {
         content.overlayPreferenceValue(SetTargetKey.self) { spots in
             if let openSet {
                 GeometryReader { proxy in
-                    ForEach(Array(spots.enumerated()), id: \.offset) { _, spot in
-                        let rect = proxy[spot.bounds]
+                    ForEach(
+                        Array(Self.joined(spots, proxy).enumerated()),
+                        id: \.offset,
+                    ) { _, item in
+                        let (spot, rect) = item
                         let height = max(rect.height, Touch.minimum)
                         Button { openSet(spot.target) } label: {
                             Color.clear.contentShape(.rect)
@@ -175,6 +178,24 @@ private struct SetTargetButtons: ViewModifier {
                 }
             }
         }
+    }
+
+    /// Each target once, in order, over the union of every place that publishes it: a figure
+    /// whose number and unit are laid out apart, one over the other, is one button over both.
+    private static func joined(
+        _ spots: [SetTargetSpot],
+        _ proxy: GeometryProxy,
+    ) -> [(SetTargetSpot, CGRect)] {
+        var joined: [(SetTargetSpot, CGRect)] = []
+        for spot in spots {
+            let rect = proxy[spot.bounds]
+            if let index = joined.firstIndex(where: { $0.0.target == spot.target }) {
+                joined[index].1 = joined[index].1.union(rect)
+            } else {
+                joined.append((spot, rect))
+            }
+        }
+        return joined
     }
 }
 

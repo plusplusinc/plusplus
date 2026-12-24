@@ -88,3 +88,17 @@ struct StandingHeight: Layout {
         return ProposedViewSize(width: proposal.width, height: isCurrent ? end : nil)
     }
 }
+
+/// Everything above a view's bottom edge, however far it reaches up or to either side: the cut
+/// is the bottom edge alone.
+nonisolated struct BottomClip: Shape {
+    func path(in rect: CGRect) -> Path {
+        let far = max(rect.width, rect.height) * 4
+        return Path(CGRect(
+            x: rect.minX - far,
+            y: rect.minY - far,
+            width: rect.width + far * 2,
+            height: rect.height + far,
+        ))
+    }
+}

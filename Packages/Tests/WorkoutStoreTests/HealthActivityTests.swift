@@ -16,6 +16,10 @@ struct HealthActivityTests {
         // Conditioning and stretching.
         (["Jumping jacks", "Burpee", "Goblet squat"], .highIntensityIntervals),
         (["Hamstring stretch", "Pigeon stretch", "Calf stretch"], .flexibility),
+        // The bike or the rope alone, and the two together.
+        (["Stationary bike ride"], .cycling),
+        (["Jump rope"], .jumpRope),
+        (["Stationary bike ride", "Jump rope"], .highIntensityIntervals),
         // Nothing at all.
         ([], .traditionalStrength),
     ])
@@ -43,6 +47,9 @@ struct HealthActivityTests {
             // A kettlebell swing is conditioning, so its weight doesn't count toward strength's.
             (["Kettlebell swing", "Burpee", "Push-up", "Pull-up"], .functionalStrength),
             (["Burpee", "Hamstring stretch"], .highIntensityIntervals),
+            // A stretch after a ride leaves it a ride; a lift beside one is strength.
+            (["Stationary bike ride", "Hamstring stretch"], .cycling),
+            (["Stationary bike ride", "Goblet squat"], .traditionalStrength),
         ],
     )
     func mixed(names: [String], activity: HealthActivity) throws {
@@ -87,6 +94,8 @@ struct HealthActivityTests {
             "traditionalStrength": .traditionalStrength,
             "functionalStrength": .functionalStrength,
             "highIntensityIntervals": .highIntensityIntervals,
+            "cycling": .cycling,
+            "jumpRope": .jumpRope,
             "flexibility": .flexibility,
         ]
         for (raw, activity) in stored {

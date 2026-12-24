@@ -14,12 +14,9 @@ extension AppSession {
     /// line, and Week's ringed day. Setting `now` again tells what observes it. On a day after
     /// the one launch opened its workout, while that workout shows untouched (`launchPick`),
     /// opens what a launch would open now, if that is another workout. A sheet open on it, Add
-    /// exercise or a row's, keeps it: a pick there would land in a workout not yet looked at. A
-    /// week plan launch couldn't read, with edits waiting for it, is read again
-    /// (`readUnreadWeekPlan()`).
+    /// exercise or a row's, keeps it: a pick there would land in a workout not yet looked at.
     public func newDay(weightUnit: WeightUnit, calendar: Calendar = .current) async {
         now = now
-        readUnreadWeekPlan()
         // Checked before the read too, which marks the workout up opened.
         guard let pick = launchPick, let store, pick.id == current.id,
               !calendar.isDate(pick.day, inSameDayAs: now()), mayRepick
@@ -68,83 +65,48 @@ extension AppSession {
     }
 
     /// Takes `workout` out of the order, as Routine's Remove does: with Loop, the rest stay as
-    /// they showed (`WeekPlan.remove(_:finishes:)`).
+    /// they showed, and with Shuffle, the rest of the pass keeps its order
+    /// (`WeekPlan.remove(_:finishes:now:)`).
     public func removeFromWeek(_ workout: Workout.ID) {
-        editWeekPlan { [finishes = logFinishes, now = now()] in
+        editWeekPlan { [finishes = readFinishes, now = now()] in
             $0.remove(workout, finishes: finishes, now: now)
         }
     }
 
+    /// Takes a workout just deleted out of the order, as the store has, and stores the rest of
+    /// Shuffle's pass as it stood, which the store's own drop doesn't know
+    /// (`WeekPlan.delete(_:finishes:now:)`).
+    func dropFromWeek(_ workout: Workout.ID) {
+        editWeekPlan { [finishes = readFinishes, now = now()] in
+            $0.delete(workout, finishes: finishes, now: now)
+        }
+    }
+
     /// Makes `edit` to the week plan, first giving a plan the store never gave a seed, as one
-    /// with no store, one kept from then on, so a hold or a draw the edit makes is stored. After
-    /// a launch whose read of the plan failed, the edit shows at once, unstored, and the stored
-    /// plan is read again (`readUnreadWeekPlan()`).
-    private func editWeekPlan(_ edit: @escaping (inout WeekPlan) -> Void) {
+    /// with no store, one kept from then on, so a hold or a draw the edit makes is stored.
+    private func editWeekPlan(_ edit: (inout WeekPlan) -> Void) {
         var plan = weekPlan
         plan.giveSeed(.random(in: .min ... .max))
         edit(&plan)
         setWeekPlan(plan)
-        guard isWeekPlanUnread else { return }
-        unreadWeekEdits.append((current.id, edit))
-        readUnreadWeekPlan()
-    }
-
-    /// Reads the week plan launch couldn't, when an edit since is waiting for it: once it
-    /// loads, it takes the place of the one showing, with every edit made since launch made to
-    /// it, and is stored. A read that fails keeps the edits for the next edit's read, or the next
-    /// return to the app's front (`newDay(weightUnit:calendar:)`).
-    func readUnreadWeekPlan() {
-        guard isWeekPlanUnread, !unreadWeekEdits.isEmpty, !isReadingWeekPlan,
-              let store
-        else { return }
-        isReadingWeekPlan = true
-        let previous = weekPlanSave
-        weekPlanSave = Task {
-            await previous?.value
-            defer { isReadingWeekPlan = false }
-            let stored: WeekPlan
-            do {
-                stored = try await store.weekPlan()
-            } catch {
-                Logger.session.error("The week plan still didn't load: \(error)")
-                return
-            }
-            isWeekPlanUnread = false
-            var plan = stored
-            for unread in unreadWeekEdits {
-                unread.edit(&plan)
-            }
-            // Only those still in the order: one deleted since is gone from it.
-            let opens = Set(unreadWeekEdits.map(\.open)).intersection(plan.order)
-            unreadWeekEdits = []
-            weekPlan = stored
-            setWeekPlan(plan, keeping: opens)
-        }
     }
 
     /// Sets the week plan, started now if this gives it its first day and workout, shown at
     /// once and saved after any save before it. Stored with the open workout kept in its order
     /// even before the workout itself is stored, so one made on Week and then built is in the
     /// order after a relaunch, whichever save lands first; the store reads only saved workouts
-    /// back. A plan with no seed keeps the one before it, or gets one. After a launch whose read
-    /// of the plan failed (`isWeekPlanUnread`), the change shows and isn't stored: the empty plan
-    /// it starts from would overwrite the stored one (`editWeekPlan(_:)` reads it again). `opens`
-    /// are kept in the order as the open workout is.
-    func setWeekPlan(_ plan: WeekPlan, keeping opens: Set<Workout.ID> = []) {
+    /// back. A plan with no seed keeps the one before it, or gets one.
+    func setWeekPlan(_ plan: WeekPlan) {
         var plan = plan
         plan.giveSeed(weekPlan.seed ?? .random(in: .min ... .max))
         guard plan != weekPlan else { return }
         weekPlan = plan
-        guard !isWeekPlanUnread else {
-            Logger.session.error("The week plan isn't saved: the stored one never loaded")
-            return
-        }
         let previous = weekPlanSave
-        let open = opens.union([current.id])
+        let open = current.id
         weekPlanSave = Task { [store] in
             await previous?.value
             do {
-                try await store?.save(plan, keeping: open)
+                try await store?.save(plan, keeping: [open])
             } catch {
                 Logger.session.error("The week plan didn't save: \(error)")
             }
@@ -195,11 +157,12 @@ extension AppSession {
     }
 
     /// Puts `workout` at the end of the order, as Routine's Add workout and the workout screen's
-    /// Add to routine do: with Loop, the rest stay as they showed
-    /// (`WeekPlan.add(_:finishes:)`). One in the order already stays where it is.
+    /// Add to routine do: with Loop, the rest stay as they showed, and with Shuffle, it takes a
+    /// random place in the rest of the pass (`WeekPlan.add(_:finishes:now:)`). One in the order
+    /// already stays where it is.
     public func addToWeek(_ workout: Workout.ID) {
         guard !weekPlan.order.contains(workout) else { return }
-        editWeekPlan { [finishes = logFinishes, now = now()] in
+        editWeekPlan { [finishes = readFinishes, now = now()] in
             $0.add(workout, finishes: finishes, now: now)
         }
     }
@@ -209,7 +172,7 @@ extension AppSession {
     /// nothing. The workout open from Week stays, empty or not, until it is left
     /// (`leaveWeekIfEmpty()`): one just made there is empty until built.
     func keepSavedInWeekPlan() {
-        let open = current.isEmpty && screen != .weekWorkout ? [] : [current.id]
+        let open = current.holdsNothing && screen != .weekWorkout ? [] : [current.id]
         let kept = weekPlan.keeping(Set(saved.map(\.id) + open))
         if kept != weekPlan {
             weekPlan = kept
@@ -224,28 +187,24 @@ extension AppSession {
     public func startNewInWeek() async {
         guard !isSwitching else { return }
         addExerciseFilter = ExerciseFilter()
-        if current.isEmpty {
+        if current.holdsNothing {
             show(current, on: .weekWorkout)
         } else {
             await switchTo(pushing: .weekWorkout) { Workout() }
         }
-        guard screen == .weekWorkout, current.isEmpty else { return }
+        guard screen == .weekWorkout, current.holdsNothing else { return }
         addToWeek(current.id)
     }
 
     /// Takes the open workout out of the order if it is empty, as it is left from Week: never
     /// stored, it has no row to show there.
     func leaveWeekIfEmpty() {
-        guard current.isEmpty, weekPlan.order.contains(current.id) else { return }
+        guard current.holdsNothing, weekPlan.order.contains(current.id) else { return }
         removeFromWeek(current.id)
     }
 
     /// Returns once every week plan change so far has been stored.
     func weekPlanLanded() async {
-        // A read of a plan that didn't load at launch queues the save it makes behind it.
-        while let save = weekPlanSave {
-            await save.value
-            if weekPlanSave == save { return }
-        }
+        await weekPlanSave?.value
     }
 }

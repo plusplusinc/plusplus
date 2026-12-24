@@ -43,7 +43,7 @@ struct StoreHealthOwedTests {
         for workout in [later, earlier, marked, pausedBefore, noLength, inProgress] {
             try await store.save(workout)
         }
-        try await store.markInHealth(marked.id, as: UUID())
+        try await store.markInHealth(marked, as: UUID())
         let owed = try await store.owedToHealth()
         #expect(owed.map(\.id) == [earlier.id, later.id])
     }
@@ -56,7 +56,7 @@ struct StoreHealthOwedTests {
         ))
         let kept = Self.finished(100, 200)
         try await store.save(kept)
-        try await store.markInHealth(UUID(), as: UUID())
+        try await store.markInHealth(Self.finished(300, 400), as: UUID())
         #expect(try await store.owedToHealth().map(\.id) == [kept.id])
     }
 
@@ -72,7 +72,7 @@ struct StoreHealthOwedTests {
         do {
             let store = try StoreUpgradeTests.current(at: url)
             try await store.save(finished)
-            try await store.markInHealth(finished.id, as: healthID)
+            try await store.markInHealth(finished, as: healthID)
             // The copy in memory from before the mark, saved again, as a rename makes.
             var older = finished
             older.workoutName = "Upper body"

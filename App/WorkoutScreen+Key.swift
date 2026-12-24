@@ -86,8 +86,6 @@ extension WorkoutScreen {
     /// logged behind it. While the key swaps, `key` drops the tap.
     func tapKey() {
         guard editing == nil else { return }
-        // Nothing more once "Log early" has stopped the set.
-        guard countBeats.earlyLog == nil else { return }
         perform(liveKey.tap)
     }
 
@@ -119,13 +117,18 @@ extension WorkoutScreen {
         }
     }
 
-    /// Pauses or resumes the workout, from the time key at the top or from Continue. Where that
+    /// Pauses or resumes the workout, from the time key at the top or from Continue.
+    func togglePause() {
+        movingKey { session.togglePause() }
+    }
+
+    /// A pause or a resume, `change`, with the key's motion for it. Where it
     /// brings the key in or takes it away (`WorkoutKey.pauseMovesKey`), as in a set's "Start in",
     /// Continue comes up in and goes down out on the swap that brings the set's key in as "Start
     /// in" ends (`SetMotion.restSwap`), the + riding on it; with Reduce Motion, the bar fades
     /// it. Elsewhere the key changes kind, which the bar swaps on its own.
-    func togglePause() {
-        withAnimation(liveKey.pauseMovesKey ? SetMotion.restSwap : nil) { session.togglePause() }
+    func movingKey(_ change: () -> Void) {
+        withAnimation(liveKey.pauseMovesKey ? SetMotion.restSwap : nil, change)
     }
 
     /// The fill of Skip rest: running while the rest runs, held where it stood while paused, in
@@ -139,15 +142,19 @@ extension WorkoutScreen {
            let left = LiveWorkout(workout: workout, workoutSession: workoutSession)
                .rest()
         {
-            let (ends, pausedLeft) = Self.times(of: left, on: workoutSession, stopped: true)
-            return KeyFill(length: Double(left.length), ends: ends, pausedLeft: pausedLeft)
+            return KeyFill(
+                length: Double(left.length),
+                state: Self.countState(of: left, on: workoutSession, stopped: true),
+            )
         }
         guard let rest = phase.drawnRest, rest.beat < .returning,
               let (resting, workoutSession) = drawnResting,
               resting.shownLeft(atClock: workoutSession.clock(at: .now)) > 0
         else { return .over }
-        let (ends, pausedLeft) = Self.times(of: resting, on: workoutSession, end: phase.drawnEnd)
-        return KeyFill(length: Double(resting.length), ends: ends, pausedLeft: pausedLeft)
+        return KeyFill(
+            length: Double(resting.length),
+            state: Self.countState(of: resting, on: workoutSession, end: phase.drawnEnd),
+        )
     }
 
     /// What a tap on the key, or on Skip rest or +15 s, does. A log is stored through the session
@@ -157,7 +164,9 @@ extension WorkoutScreen {
         case .start:
             pressStart()
         case .finish:
-            finish()
+            if !askIfDone() {
+                finish()
+            }
         case .back:
             // With Reduce Motion the list jumps back, as the key's swap only fades.
             withAnimation(reduceMotion ? nil : .scroll, scrollToCurrent)

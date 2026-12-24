@@ -24,8 +24,9 @@ extension WorkoutScreen {
     /// sequence from the "++" to Log bringing the workout in (`DrawerTrip`): until the drawer
     /// opens, no touch reaches the app (`windowTouchesOff(_:)`, `AppSession.isHeldStill`).
     /// With VoiceOver, straight to Log, with no burst, the two impacts still playing a beat apart.
+    /// From the dialog, the workout ends as of End's tap (`EndAsk`).
     func finish() {
-        finish(at: .now)
+        finish(at: session.finishDate())
     }
 
     /// The same, the workout finished at `date`: the Watch's Finish, at the wrist's tap, which
@@ -47,14 +48,10 @@ extension WorkoutScreen {
 }
 
 extension View {
-    /// End's dialog on `screen`.
+    /// End's dialog on `screen`, and the wait to ask in it about a workout left open.
     func finishing(_ screen: WorkoutScreen) -> some View {
-        endWorkoutDialog(
-            isPresented: screen.$isConfirmingEnd,
-            session: screen.session,
-            finish: screen.finish,
-            discard: { _ = screen.end(screen.session.discard) },
-        )
+        endWorkoutDialog(choosing: screen.$ownEnd, session: screen.session)
+            .task(id: screen.leftOpenWatch) { await screen.watchLeftOpen() }
     }
 
     /// A finish's two impacts, the second `PrimaryKeyButtonStyle.finishBeat` after the first.

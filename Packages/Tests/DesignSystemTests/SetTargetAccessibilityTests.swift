@@ -8,7 +8,8 @@ import UIKit
 
 /// What VoiceOver reaches on the current exercise's line: after the row's own element, which
 /// keeps its label, each set that opens is a button of its own, then each large figure; a set to
-/// come is none. At the accessibility sizes the line has no labels and its sets no buttons.
+/// come is none. At the accessibility sizes the line is gone, and each logged set is a button in
+/// the list under the figures.
 @MainActor
 @Suite("Set targets' accessibility")
 struct SetTargetAccessibilityTests {
@@ -96,11 +97,14 @@ struct SetTargetAccessibilityTests {
         ])
     }
 
-    @Test("At the largest size the sets are no buttons; the figures still are")
+    @Test("At the largest size, each figure, then each logged set listed under them, a button")
     func largest() throws {
         let read = try buttons(exercise(.accessibility5))
-        #expect(!read.contains { $0.hasPrefix("Set 1") }, "\(read)")
-        #expect(read.contains("10 reps"), "\(read)")
+        #expect(Array(read.dropFirst()) == [
+            "10 reps",
+            "35 pounds",
+            "Set 1, logged, 8 reps, 35 pounds",
+        ], "\(read)")
     }
 }
 

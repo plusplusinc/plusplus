@@ -181,7 +181,10 @@ extension AppSession {
         await ready()
         await changeExercises(
             weightUnit: weightUnit,
-            storing: { try await $0.deleteExercise(id) },
+            storing: { store in
+                try await store.deleteExercise(id)
+                lastNumbers.forget(id)
+            },
             listing: { $0.removing(id) },
         )
     }

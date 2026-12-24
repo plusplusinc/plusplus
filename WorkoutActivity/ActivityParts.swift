@@ -8,6 +8,8 @@ enum Ink {
     static let secondary = Color("ppTextSecondary")
     /// Green: what's active.
     static let accent = Color("ppAccent")
+    /// `accent` for the caption's small words and numbers: darker in light, as in the app.
+    static let accentThin = Color("ppAccentThin")
     /// Purple: done, and nothing else.
     static let done = Color("ppDone")
     /// A set still to do.
@@ -68,7 +70,7 @@ extension WorkoutActivityState {
     var caption: AttributedString {
         // Resting before another exercise, its place belongs to a set not begun.
         guard !isRestBeforeExercise else { return AttributedString() }
-        let color: Color? = isFinishing ? Ink.done : isResting ? nil : Ink.accent
+        let color: Color? = isFinishing ? Ink.done : isResting ? nil : Ink.accentThin
         var parts: [AttributedString] = []
         if let place {
             var number = AttributedString(place.number.formatted())

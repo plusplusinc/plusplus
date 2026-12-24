@@ -53,8 +53,10 @@ BODY
 scripts/ci-times.py <branch>                           # once the checks end: their times against the budgets
 ```
 
-The push prints the command that watches its checks; when it prints none, `gh pr checks <n>
---watch --interval 60`. "PR check" is the one that decides.
+Once the PR is open, turn on Auto-fix for it: `mcp__ccd_pr__set_monitor` with its `url`, and
+`auto_fix` and `address_comments` true. The app then wakes the session for a failed check, a
+conflict, or a review comment; a subagent leaves it to its lead. Without that tool, use
+the command the push prints. "PR check" is the one that decides.
 
 Merge a branch's PR from its own worktree with no number (`gh pr merge --squash --auto` takes
 the branch's): a number written before `gh pr create` prints it is a guess, and a wrong one
@@ -106,13 +108,13 @@ is one), not the body. `--fill` skips the template. The agent record is comments
 body: the lead posts a line for each agent run as it hands back, the builder that opens the PR
 included (`/onward`), so a builder writes none.
 
-A change someone can see carries its before and after in the body itself, never as a path to a
-local file, which no reader of the PR can open: screenshots of `main` and the branch at the same
+A change someone can see carries its before and after in the body itself, never as a local
+file's path: screenshots of `main` and the branch at the same
 moment, and a recording of each where the change is motion. `scripts/pr-media.sh <pr> <file>...`
 pushes them to the `pr-media` branch and prints the Markdown image lines; a recording becomes a
-looping GIF. Say in a line above each image what it shows and which side is which. The PR's
-number exists only once `gh pr create` prints it, so open the PR, then add the images with
-`gh pr edit`. To put two recordings side by side, trimmed to the moment, make the GIF first and
+looping GIF. Say in a line above each image what it shows and which side is which. Open the PR
+first, for its number, then add the images with `gh pr edit`. To put two recordings side by
+side, trimmed to the moment, make the GIF first and
 pass that:
 ```sh
 ffmpeg -v error -ss <before start s> -t <seconds> -i before.mov -ss <after start s> -t <seconds> -i after.mov \
@@ -124,5 +126,4 @@ Write the body as the commit message it becomes, true before the merge too: toda
 change kept apart, as CLAUDE.md's "Tense tells the truth" says. The title is already the
 commit's subject, so
 do not repeat it in the body's first line, and leave each paragraph on a single line: GitHub
-re-wraps the body when it squashes, so prose hard-wrapped to this repo's width arrives on `main`
-with a short ragged line after every long one.
+re-wraps it when it squashes, so hard-wrapped prose arrives on `main` ragged.

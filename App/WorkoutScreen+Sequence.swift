@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The timed beats of Start, a logged set, and End run on the screen's one `sequence`
-/// (`SequenceTask`). Nothing stored waits on it: End's change to the store is made before its
-/// motion plays.
+/// The timed beats of Start, "Log early", a logged set, and End run on the screen's one `sequence`
+/// (`SequenceTask`). Nothing stored waits on it: a log, "Log early"'s included, is stored at its
+/// tap, and End's change to the store is made before its motion plays.
 extension WorkoutScreen {
     /// The screen going away: the sequence playing stops, and the phase settles at once to what
     /// the store holds, so the key never waits on a workout that is gone, or ignores one there,

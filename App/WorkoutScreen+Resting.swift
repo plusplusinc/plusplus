@@ -4,7 +4,7 @@ import WorkoutStore
 
 /// The rest between two exercises, after the last set of one, when the workout stores a rest
 /// after it. While the exercise is current, its caption line's end says the rest that will follow
-/// the set, "then rest 1:00" (`afterText(for:)`). The rest is a stop on the way: logging the last
+/// the set, "next rest 1:00" (`afterText(for:)`). The rest is a stop on the way: logging the last
 /// set plays a move to the next exercise with the rest as its destination (`RailStop.rest(in:)`),
 /// with a move's pulse (`SetMotion`): from the tap the row closes to a done row and the rest opens
 /// under it (`RestBlock`), the list staying where it is, as the next exercise grows a step
@@ -37,7 +37,7 @@ import WorkoutStore
 /// do nothing. With Reduce Motion, each move is one crossfade, the dot at the word through the
 /// rest.
 ///
-/// Between two sets of one plain exercise, the rest takes the figures' slot (`SetRest`); done one
+/// Between two sets of one plain exercise, the rest takes the figures' slot (`SlotCount`); done one
 /// side at a time, after a set's second side, never between its sides. From the tap, everything
 /// the log changes moves on one curve (`SetMotion.restSwap`), and the exercise's node stays
 /// steady green; with Reduce Motion it crossfades in and out.
@@ -280,7 +280,7 @@ extension WorkoutScreen {
     }
 
     /// What follows `set` at its caption line's end, before it is logged
-    /// (`LiveWorkout.follower(of:after:)`): "then rest 1:00" where a rest will run after it,
+    /// (`LiveWorkout.follower(of:after:)`): "next rest 1:00" where a rest will run after it,
     /// never for a rest of 0 s, which runs none; "last set" on the workout's last; else nothing.
     /// `earlier`, sets taken as logged first.
     func afterText(
@@ -291,7 +291,7 @@ extension WorkoutScreen {
         switch shown.follower(of: set, after: earlier) {
         case .lastSet:
             let last = String(localized: "last set")
-            return CaptionEnd(text: last, spoken: last)
+            return CaptionEnd(text: .init(last), spoken: last)
         case let .rest(seconds):
             return thenRest(seconds)
         case nil:
@@ -299,13 +299,13 @@ extension WorkoutScreen {
         }
     }
 
-    /// "then rest 1:00", for a rest of `seconds`, and in words, "then rest 1 minute".
+    /// "next rest 1:00", for a rest of `seconds`, and in words, "next rest 1 minute".
     func thenRest(_ seconds: Int) -> CaptionEnd {
         let clock = RestBlock.text(Double(seconds), locale: locale)
         let words = RestBlock.spoken(Double(seconds), locale: locale)
         return CaptionEnd(
-            text: String(localized: "then rest \(clock)"),
-            spoken: String(localized: "then rest \(words)"),
+            text: .init(label: String(localized: "next"), String(localized: "rest \(clock)")),
+            spoken: String(localized: "next rest \(words)"),
         )
     }
 
@@ -322,18 +322,27 @@ extension WorkoutScreen {
     }
 
     /// Sleeps to where the screen moves on (`WorkoutRest.leaveClock`), once 0:00 has held
-    /// a second, or a skip's time a quarter second, then ends the rest; never while paused. A rest
+    /// a second, or a skip's time a quarter second, then ends the rest; never while paused. Before
+    /// another exercise it wakes at 0:00 too, to note the hold (`isRestUp`). A rest
     /// gone while the screen rests, its row's rest set to 0 or the row deleted, ends at once. The
     /// rest's end is
     /// on the workout's clock, which runs on the wall clock, and the sleep on the device's: woken
     /// with time left, as after the wall clock stepped back, it sleeps on to the end.
     func watchRest() async {
+        isRestUp = false
         guard isResting else { return }
         while let resting {
             guard let workoutSession = session.workoutSession,
                   !workoutSession.isPaused else { return }
-            let left = resting.leaveClock - workoutSession.clock(at: .now)
+            let clock = workoutSession.clock(at: .now)
+            var left = resting.leaveClock - clock
             guard left > 0 else { break }
+            if resting.leadsToAnotherExercise {
+                isRestUp = resting.skippedAt != nil || clock >= resting.endClock
+                if !isRestUp {
+                    left = min(left, resting.endClock - clock)
+                }
+            }
             guard await (try? Task.sleep(for: .seconds(left), tolerance: .zero)) != nil
             else { return }
         }

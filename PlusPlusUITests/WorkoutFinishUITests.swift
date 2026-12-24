@@ -86,8 +86,27 @@ final nonisolated class WorkoutFinishUITests: XCTestCase {
                 "Add exercise went with the last set",
             )
         }
+        backingOutOfEndRunsOn(in: app)
         keyFinishGoesToLog(named: name, in: app)
         relaunchKeepsIt(named: name, title: title, in: app)
+    }
+
+    /// What End's dialog holds, and what its answers store, are `EndAskTests`' and
+    /// `AppSessionEndAskTests`'; this is the system dialog's word that it went, which only the
+    /// running app gives: a tap outside it leaves the workout running. On iPhone iOS leaves the
+    /// dialog's cancel button, Keep going, out, so that tap is the only way back.
+    @MainActor
+    private func backingOutOfEndRunsOn(in app: XCUIApplication) {
+        XCTContext.runActivity(named: "End, backed out of, leaves the workout running") { _ in
+            app.openEndDialog(withSetsLogged: true)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+            XCTAssertTrue(app.buttons["Discard workout"].disappears(), "The dialog stayed")
+            XCTAssertEqual(
+                reading(app.workoutTime.label, becoming: "Pause", within: 2),
+                "Pause",
+                "A tap outside End's dialog left the workout paused",
+            )
+        }
     }
 
     /// Which slot a drop lands in is `RailDragTests`'; this is the scroll view's range across the

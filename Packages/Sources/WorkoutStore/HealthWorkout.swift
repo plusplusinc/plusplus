@@ -7,19 +7,33 @@ public enum HealthActivity: String, Equatable, Sendable {
     case traditionalStrength
     /// Mostly strength exercises, most of them holding no weight.
     case functionalStrength
-    /// Mostly conditioning exercises.
+    /// Mostly conditioning exercises, other than the two below.
     case highIntensityIntervals
+    /// Mostly conditioning exercises, every one of them on an exercise bike.
+    case cycling
+    /// Mostly conditioning exercises, every one of them with a jump rope.
+    case jumpRope
     /// Mostly mobility exercises.
     case flexibility
 
     /// The type for a workout of `exercises`, by their kind (`[Exercise].kind`); for strength,
     /// by the share of its strength exercises alone that hold a weight (`Exercise.load`), so a
     /// pull-up's bar, a band, or a bench alone is bodyweight. Half or more is traditional, as
-    /// are no exercises at all.
+    /// are no exercises at all. For conditioning, by the equipment its conditioning exercises
+    /// alone all use, so one someone created on the bike is cycling too, and a stretch after a
+    /// ride leaves it cycling.
     init(exercises: [Exercise]) {
         switch exercises.kind {
         case .mobility: self = .flexibility
-        case .conditioning: self = .highIntensityIntervals
+        case .conditioning:
+            let conditioning = exercises.filter { $0.kind == .conditioning }
+            self = if conditioning.allSatisfy({ $0.equipment.contains(.exerciseBike) }) {
+                .cycling
+            } else if conditioning.allSatisfy({ $0.equipment.contains(.jumpRope) }) {
+                .jumpRope
+            } else {
+                .highIntensityIntervals
+            }
         case .strength:
             let strength = exercises.filter { $0.kind == .strength }
             let weighted = strength.count { $0.load != nil }

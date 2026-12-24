@@ -24,8 +24,8 @@ struct CurrentExerciseTextTests {
 
     @Test("Set, or round in a superset")
     func progress() {
-        #expect(WorkoutExercise.progressWord(inSuperset: false) == "Set")
-        #expect(WorkoutExercise.progressWord(inSuperset: true) == "Round")
+        #expect(WorkoutExercise.progressWord(inRounds: false) == "Set")
+        #expect(WorkoutExercise.progressWord(inRounds: true) == "Round")
     }
 
     @Test("Reps, time, and weight, each with what it counts")

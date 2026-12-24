@@ -96,7 +96,8 @@ extension WatchWorkoutTests {
         #expect(held.map(\.action.action) == [.discard])
         // Still sent again until the phone's end comes.
         let before = wire.sent(.actions(held), session: id)
-        try #require(await eventually { wire.timer.sleepers == 1 })
+        // The resend, and the workout session's limit (`WatchWorkout.wristEndLimit`).
+        try #require(await eventually { wire.timer.sleepers == 2 })
         wire.timer.advance(by: .seconds(WatchWorkout.resendInterval))
         #expect(await eventually { wire.sent(.actions(held), session: id) == before + 1 })
     }
@@ -135,9 +136,10 @@ extension WatchWorkoutTests {
         let wire = Wire()
         let watch = wire.watch()
         let id = try await discardCrossedByState(wire, watch)
-        let asleep = wire.timer.sleepers
+        // The resend, and the Discard's limit, which the Start's wait takes the place of.
+        try #require(await eventually { wire.timer.sleepers == 2 })
         let start = Task { await watch.start() }
-        try #require(await eventually { wire.timer.sleepers == asleep + 1 })
+        try #require(await eventually { watch.awaitedStart != nil && wire.timer.sleepers == 2 })
         #expect(watch.linked?.holdsDiscard == true)
         for _ in 1 ... 3 {
             try wire.phoneSends(.ended(LinkEnd(nil, at: .now)), session: id)
@@ -305,15 +307,11 @@ extension WatchWorkoutTests {
         #expect(watch.live == nil)
     }
 
-    @Test("Relaunched mid-workout, the Watch picks it up: held taps sent, the clock set")
+    @Test("Relaunched mid-workout, the Watch picks it up: taps sent, clock set, heart rate read")
     func recoverWorkout() async throws {
         let (live, at) = WatchFixture.set.live
         let id = live.workoutSession.id
-        var linked = LinkedWorkout()
-        linked.take(
-            LinkState(rev: 1, watchSeq: 0, plan: live.workout, session: live.workoutSession),
-            for: id,
-        )
+        var linked = LinkedWorkout(copying: live)
         let set = try #require(live.currentSet)
         linked.act(.log(set), at: at)
         let wire = Wire(recovers: true)
@@ -323,5 +321,9 @@ extension WatchWorkoutTests {
         #expect(wire.ends.withLock { $0 } == 0)
         #expect(watch.live?.workoutSession.sets.count == 1)
         #expect(watch.wake != nil)
+        let reading = HeartRate(beatsPerMinute: 124, at: at)
+        wire.beat(reading)
+        #expect(await eventually { watch.heartRate == reading })
+        #expect(watch.live?.workoutSession.isInProgress == true)
     }
 }

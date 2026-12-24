@@ -57,7 +57,7 @@ struct CurrentExerciseSnapshotTests {
             ],
             spokenFigures: "10 reps, 25 pounds per side",
         )
-        focus.after = "then rest 2:00"
+        focus.after = .init(label: "next", "rest 2:00")
         focus.sets = Self.labeled
         focus.note = note
         return Row(
@@ -75,6 +75,16 @@ struct CurrentExerciseSnapshotTests {
     @Test("Each set labeled, the figures with chevrons, then rest under them")
     func labeledSets() {
         assertThemedSnapshots(of: rail([bench(), next]), width: Self.width)
+    }
+
+    @Test("Long figures, 120 reps and 102.5 lb/side, show whole, at AX5 one over the other")
+    func longFigures() {
+        var row = bench()
+        row.focus?.figures = [
+            .init(number: "120", unit: "reps", opens: true),
+            .init(number: "102.5", unit: "lb/side", opens: true),
+        ]
+        assertThemedSnapshots(of: rail([row, next]), width: Self.width)
     }
 
     @Test("A short note sits under the name, above the set line")
