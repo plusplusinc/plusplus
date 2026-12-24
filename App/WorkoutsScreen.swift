@@ -73,9 +73,6 @@ struct WorkoutsScreen: View {
 
     /// The words typed in search, as typed.
     @State private var query = ""
-    private var isSearching: Bool {
-        !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
 
     /// The filter's sheet showing, if any.
     @State private var choosing: WorkoutsSheet?
@@ -92,7 +89,7 @@ struct WorkoutsScreen: View {
             uniquingKeysWith: { first, _ in first },
         )
         let filtered = filter.filtered(shown, equipment: equipment) { summaries[$0.id] }
-        let items = WorkoutsItem.items(filtered, filter: filter, isSearching: isSearching)
+        let items = WorkoutsItem.items(filtered, filter: filter, query: query)
         // Every row shown sets the scale, a section's included.
         let fullBar = WorkoutSummary.fullBarMinutes(among: items.compactMap {
             $0.workout.flatMap { summaries[$0.id] }
@@ -203,17 +200,11 @@ struct WorkoutsScreen: View {
                 text: $query,
                 title: "Workouts",
                 isTitleShown: isTitleUnderBar,
-                onTitleTap: {
+                onScrollToTop: {
                     withAnimation(.snappy) { scrollPosition.scrollTo(edge: .top) }
                 },
                 leading: MenuButton(session: session, drawsGlass: true),
             ))
-            // The edge swipe opens the drawer with the field open, too.
-            .onChange(of: session.isDrawerOpen) { _, isOpen in
-                if isOpen {
-                    UIApplication.shared.dropKeyboard()
-                }
-            }
             .sheet(item: $choosing) { sheet in
                 WorkoutsFilterSheet(
                     sheet: sheet,

@@ -11,7 +11,7 @@ import SwiftUI
 /// drawing the button and the title itself: a leading item of the bar's own beside it left no
 /// room for the open field, which reaching over it took no taps there. A screen whose large title
 /// scrolls in its content, as Workouts', says when the small one shows (`isTitleShown`) and what a
-/// tap on it does (`onTitleTap`).
+/// tap on it does (`onScrollToTop`).
 public struct BarSearch<Leading: View>: ViewModifier {
     @Binding var text: String
     let title: LocalizedStringKey
@@ -19,7 +19,7 @@ public struct BarSearch<Leading: View>: ViewModifier {
     /// scrolled under the bar.
     let isTitleShown: Bool
     /// What a tap on the drawn title does, as scrolling to the top; nil leaves it untappable.
-    let onTitleTap: (() -> Void)?
+    let onScrollToTop: (() -> Void)?
     let leading: Leading
     /// Runs as the field comes in, inside its animation, not after it, as an `onChange` would.
     let onOpen: () -> Void
@@ -42,7 +42,7 @@ public struct BarSearch<Leading: View>: ViewModifier {
         text: Binding<String>,
         title: LocalizedStringKey,
         isTitleShown: Bool = true,
-        onTitleTap: (() -> Void)? = nil,
+        onScrollToTop: (() -> Void)? = nil,
         leading: Leading,
         onOpen: @escaping () -> Void = { },
         leadingRoom: CGFloat = 0,
@@ -53,7 +53,7 @@ public struct BarSearch<Leading: View>: ViewModifier {
             text: text,
             title: title,
             isTitleShown: isTitleShown,
-            onTitleTap: onTitleTap,
+            onScrollToTop: onScrollToTop,
             leading: leading,
             onOpen: onOpen,
             leadingRoom: leadingRoom,
@@ -69,7 +69,7 @@ public struct BarSearch<Leading: View>: ViewModifier {
         text: Binding<String>,
         title: LocalizedStringKey,
         isTitleShown: Bool = true,
-        onTitleTap: (() -> Void)? = nil,
+        onScrollToTop: (() -> Void)? = nil,
         leading: Leading,
         onOpen: @escaping () -> Void,
         leadingRoom: CGFloat,
@@ -80,7 +80,7 @@ public struct BarSearch<Leading: View>: ViewModifier {
         _text = text
         self.title = title
         self.isTitleShown = isTitleShown
-        self.onTitleTap = onTitleTap
+        self.onScrollToTop = onScrollToTop
         self.leading = leading
         self.onOpen = onOpen
         self.leadingRoom = leadingRoom
@@ -111,7 +111,7 @@ public struct BarSearch<Leading: View>: ViewModifier {
                         width: width - 2 * Spacing.md - leadingRoom,
                         title: title,
                         isTitleShown: isTitleShown,
-                        onTitleTap: onTitleTap,
+                        onScrollToTop: onScrollToTop,
                         leadingRoom: leadingRoom,
                         onOpen: onOpen,
                         onSubmit: onSubmit,
@@ -126,10 +126,11 @@ public struct BarSearch<Leading: View>: ViewModifier {
 }
 
 extension UIApplication {
-    /// Ends a bar search's editing at a tap that pushes a screen, so the keyboard goes down with
-    /// the push, as the system's search does; back on the list, search stays open with its text,
-    /// keyboard down. Through the responder chain: the field is in a bar item, hosted apart from
-    /// the list, and a `FocusState` of the list's bound to it never took focus as it opened.
+    /// Ends a bar search's editing at a tap that pushes a screen or raises a sheet, so the
+    /// keyboard goes down with it, as the system's search does; back on the list, search stays
+    /// open with its text, keyboard down. Through the responder chain: the field is in a bar item,
+    /// hosted apart from the list, and a `FocusState` of the list's bound to it never took focus as
+    /// it opened.
     public func dropKeyboard() {
         sendAction(
             #selector(UIResponder.resignFirstResponder),

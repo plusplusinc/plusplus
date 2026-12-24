@@ -170,13 +170,9 @@ struct WorkoutFilterTests {
     /// The Workouts list's entries under `filter`, each as it reads: a name, "+", or "needs".
     private static func listed(
         _ filter: WorkoutFilter,
-        isSearching: Bool = false,
+        query: String = "",
     ) throws -> [String] {
-        let items = try WorkoutsItem.items(
-            filtered(filter),
-            filter: filter,
-            isSearching: isSearching,
-        )
+        let items = try WorkoutsItem.items(filtered(filter), filter: filter, query: query)
         return items.map { item in
             switch item {
             case let .workout(workout): workout.name
@@ -189,8 +185,10 @@ struct WorkoutFilterTests {
     @Test("Create workout ends the matches, before Also needs, only under a filter or a search")
     func createRowPlace() throws {
         #expect(try !Self.listed(WorkoutFilter()).contains("+"))
-        let searched = try Self.listed(WorkoutFilter(), isSearching: true)
+        let searched = try Self.listed(WorkoutFilter(), query: "e")
         #expect(try searched == Self.workouts().map(\.name) + ["+"])
+        // With nothing in it to match, a search narrows nothing and offers nothing.
+        #expect(try !Self.listed(WorkoutFilter(), query: " - ").contains("+"))
         #expect(try Self.listed(WorkoutFilter(equipment: [.piece(.dumbbells), .piece(.bench)]))
             .prefix(3) == ["Bench", "Rows", "+"])
         // Nothing matches: Create comes first, over the sections.

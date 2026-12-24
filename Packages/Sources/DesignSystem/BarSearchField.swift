@@ -36,8 +36,8 @@ import SwiftUI
 /// With a leading button the item spans the bar always (`spansAlways`) and draws the
 /// title at rest too: the bar's own leading item beside a spanning one left no room, and the
 /// field reaching over it took no taps there. With `isTitleShown` false the title is faded out,
-/// as a large title's small copy is until the large one has gone under the bar; with `onTitleTap`
-/// it is a button, read to VoiceOver, in the app's own title color.
+/// as a large title's small copy is until the large one has gone under the bar; with
+/// `onScrollToTop` it is a button, read to VoiceOver, in the app's own title color.
 ///
 /// The system's top bar search does not do this on iPhone. Its round button
 /// (`.searchable(placement: .toolbar)`, `.searchToolbarBehavior(.minimize)` and a top trailing
@@ -56,7 +56,7 @@ public struct BarSearchField<Leading: View>: View {
     /// Whether the title shows while the field is closed.
     let isTitleShown: Bool
     /// What a tap on the title does; nil leaves it untappable.
-    let onTitleTap: (() -> Void)?
+    let onScrollToTop: (() -> Void)?
     /// Room the bar keeps left of the item for its back button; the title centers half of it left.
     let leadingRoom: CGFloat
     /// The bar's leading button, drawn at the item's leading edge for the field to take over, for
@@ -76,7 +76,7 @@ public struct BarSearchField<Leading: View>: View {
         width: CGFloat,
         title: LocalizedStringKey? = nil,
         isTitleShown: Bool = true,
-        onTitleTap: (() -> Void)? = nil,
+        onScrollToTop: (() -> Void)? = nil,
         leadingRoom: CGFloat = 0,
         onOpen: @escaping () -> Void = { },
         onSubmit: @escaping () -> Void = { },
@@ -88,7 +88,7 @@ public struct BarSearchField<Leading: View>: View {
         self.width = width
         self.title = title
         self.isTitleShown = isTitleShown
-        self.onTitleTap = onTitleTap
+        self.onScrollToTop = onScrollToTop
         self.leadingRoom = leadingRoom
         self.onOpen = onOpen
         self.onSubmit = onSubmit
@@ -104,6 +104,7 @@ public struct BarSearchField<Leading: View>: View {
     @State private var titleWidth: CGFloat = 0
     @Environment(\.displayScale) private var displayScale
     @FocusState private var isFocused: Bool
+    @Environment(\.isBehindOpenDrawer) private var isBehindOpenDrawer
 
     @ScaledMetric(relativeTo: .body) private var height = Touch.minimum
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -147,6 +148,12 @@ public struct BarSearchField<Leading: View>: View {
                 collapse()
             }
         }
+        // The edge swipe opens the drawer with the field open, too: the keyboard goes down.
+        .onChange(of: isBehindOpenDrawer) { _, isBehind in
+            if isBehind {
+                isFocused = false
+            }
+        }
         // Focus follows the field in even if its appearing didn't take it; back from a pushed
         // screen the phase is unchanged.
         .onChange(of: phase.showsField) { _, isShown in
@@ -182,11 +189,11 @@ public struct BarSearchField<Leading: View>: View {
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { titleWidth = $0 }
                 .offset(x: titleOffset)
                 .opacity(isShown ? 1 : 0)
-                .allowsHitTesting(isShown && onTitleTap != nil)
+                .allowsHitTesting(isShown && onScrollToTop != nil)
                 // Untappable, it copies the bar's own title, the screen's, read out at rest; the
                 // copy shows only under the field or as it goes. The bar ignores
                 // `accessibilityHidden`.
-                .accessibilityShown(isShown && onTitleTap != nil)
+                .accessibilityShown(isShown && onScrollToTop != nil)
         }
     }
 
@@ -195,11 +202,11 @@ public struct BarSearchField<Leading: View>: View {
     private func titleWords(_ title: LocalizedStringKey) -> some View {
         let words = Text(title)
             .font(.ppBarTitle)
-            .foregroundStyle(.pp(onTitleTap == nil ? .barTitle : .textPrimary))
+            .foregroundStyle(.pp(onScrollToTop == nil ? .barTitle : .textPrimary))
             .lineLimit(1)
             .fixedSize()
-        if let onTitleTap {
-            Button(action: onTitleTap) { words }
+        if let onScrollToTop {
+            Button(action: onScrollToTop) { words }
                 .buttonStyle(.plain)
                 // A heading, as the system's own bar title is.
                 .accessibilityAddTraits(.isHeader)
