@@ -126,6 +126,14 @@ if [ -n "$TEXT_SIZE" ]; then
     "$ROOT/scripts/sim.sh" content-size "$TEXT_SIZE"
 fi
 xcrun simctl install "$SIMULATOR_UDID" "$APP"
+# With a workout in progress, the install ends its Live Activity, and the system asks for the app to
+# be opened to tell it so. Just after a boot that waits its turn long enough for `terminate` to find
+# nothing, then starts the app, and `launch` only fronts a running app, dropping the arguments
+# (its --terminate-running-process loses the same race). Opens are handled in order, so once a
+# launch of our own returns, the system's is behind us.
+if [ ${#ARGS[@]} -gt 0 ]; then
+    xcrun simctl launch "$SIMULATOR_UDID" "$BUNDLE_ID" > /dev/null
+fi
 xcrun simctl terminate "$SIMULATOR_UDID" "$BUNDLE_ID" 2> /dev/null || true
 LAUNCHED=$(xcrun simctl launch "$SIMULATOR_UDID" "$BUNDLE_ID" ${ARGS[@]+"${ARGS[@]}"})
 PID=${LAUNCHED##* }

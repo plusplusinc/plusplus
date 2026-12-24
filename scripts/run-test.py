@@ -116,8 +116,15 @@ class Arguments(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = [shlex.split(line) for line in self.calls.read_text().splitlines()]
         launches = [i for i, call in enumerate(calls) if call[:3] == ["xcrun", "simctl", "launch"]]
+        launch = calls[launches[-1]]
+        if len(launch) > 5:
+            # A plain launch and a terminate first, so an open the system has waiting can't start
+            # the app between them and the launch, which would then drop its arguments.
+            before = calls[launches[-1] - 2:launches[-1]]
+            self.assertEqual([call[2:] for call in before],
+                             [["launch", "Test", "test.bundle"], ["terminate", "Test", "test.bundle"]])
+            launches.pop(0)
         self.assertEqual(len(launches), 1, calls)
-        launch = calls[launches[0]]
         self.assertEqual(launch[3:5], ["Test", "test.bundle"])
         sizes = [call[5] for call in calls[:launches[0]]
                  if call[:5] == ["xcrun", "simctl", "ui", "Test", "content_size"]]
