@@ -160,12 +160,10 @@ struct AddWorkoutSheet: View {
         return filter.isOn ? items : items + [.create]
     }
 
-    /// The workouts whose shown names hold the typed words, or all of them with none typed.
+    /// The workouts whose shown names hold the typed words, or all of them with none typed, as
+    /// the Workouts list searches them.
     private var searched: [Workout] {
-        let kept = workouts.filter { !leaving.contains($0.id) }
-        let typed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !typed.isEmpty else { return kept }
-        return kept.filter { namer.listedName(of: $0).localizedStandardContains(typed) }
+        namer.workouts(workouts.filter { !leaving.contains($0.id) }, matching: query)
     }
 
     /// A filter's sheet, over the sheet taken to full height, as Add exercise's.
