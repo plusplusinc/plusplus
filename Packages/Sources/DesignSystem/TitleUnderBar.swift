@@ -12,7 +12,8 @@ extension View {
 /// `marksTitle(underBar:)`. As a screen first lays out, its scroll view is 0 high for a pass, and
 /// the title is out of sight there. Taken, that showed the small title at launch, fading as the
 /// scroll view got its height, and ran the workout screen again in that frame, which SwiftUI
-/// logged as a fault per row (`rowSwipe`). So nothing is marked until it has a height. Waiting until
+/// logged as a fault per row (`rowSwipe`). So nothing is marked until it has a height. Waiting
+/// until
 /// the title has been in sight would never mark it where a screen opens scrolled past it, as a
 /// relaunch into a workout can, on its current exercise.
 private struct TitleUnderBar: ViewModifier {
