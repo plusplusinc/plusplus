@@ -9,7 +9,8 @@ import WorkoutStore
 /// The app launches here when a finish was the last thing done (`Store.Launch.workouts`).
 /// Tapping one pushes it on the workout screen; the round green + at the bottom right, where an
 /// empty workout's + sits, pushes a new one. A line runs under each row, the last included, as
-/// under each row in Add exercise.
+/// under each row in Add exercise. With none saved, it says "No workouts" as an empty workout says
+/// "No exercises" (`EmptyNote`), its bars and + where they always are.
 ///
 /// Under the title, pinned once it scrolls away, the filters' bar (`WorkoutsFilterBar`): Muscle
 /// and Equipment open sheets of chips, Length a sheet of presets and two wheels (`LengthSheet`),
@@ -162,6 +163,8 @@ struct WorkoutsScreen: View {
                 .padding(.bottom, Spacing.md)
             }
             .scrollPosition($scrollPosition)
+            // With a filter on or a search typed, Create workout is there in its place.
+            .emptyNote("No workouts", isEmpty: items.isEmpty && session.hasReadSaved)
             // One row open at a time, closed by a scroll or a tap anywhere else.
             .swipeActionsContainer()
             .background { Color.pp(.background).ignoresSafeArea() }

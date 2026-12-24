@@ -53,6 +53,16 @@ struct AppSessionSwitchTests {
         return reading
     }
 
+    @Test("The list counts as read only once a read of it lands, so a failed one never says none")
+    func listReadOnceItLands() async {
+        struct Unread: Error { }
+        let session = AppSession(workout: Workout(), store: relaunch(), namer: .muscleGroupsOnly)
+        await session.refreshRecent { throw Unread() }
+        #expect(!session.hasReadSaved)
+        await session.refreshRecent { [] }
+        #expect(session.hasReadSaved)
+    }
+
     @Test("The workout left stays listed with its last edit, and a relaunch opens the one opened")
     func switchKeepsBoth() async throws {
         let session = await session()
