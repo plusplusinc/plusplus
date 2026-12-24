@@ -123,6 +123,7 @@ struct WatchRoot: View {
                 heldHeartRate: heldHeartRate,
                 askToEnd: workout.askToEnd,
                 keepGoing: workout.keepGoing,
+                turn: workout.turn,
                 act: workout.tap,
             )
         } else {
@@ -184,6 +185,8 @@ struct WorkoutPages: View {
     /// End was tapped, and its choice shows; then it was put away, unanswered (`EndAsk`).
     var askToEnd: () -> Void = { }
     var keepGoing: () -> Void = { }
+    /// The crown turned a number of a set by steps.
+    var turn: (PlanPart, PlannedSet, Int) -> Void = { _, _, _ in }
     let act: (WorkoutAction) -> Void
     @Environment(\.forcesDim) private var forcesDim
     /// The last second of the workout's clock, wrist up.
@@ -284,7 +287,7 @@ struct WorkoutPages: View {
             SetPage(
                 face: face,
                 heartRate: shownHeartRate(at: date),
-                turning: turning,
+                turning: turning(on: face),
             ) { tap in
                 act(tap.action(on: live))
             }
@@ -293,15 +296,13 @@ struct WorkoutPages: View {
         }
     }
 
-    /// The current set's numbers, each step an action on the workout.
-    private var turning: NumberTurning {
-        let set = live.currentSet
+    /// The numbers of `face`'s set, taken and turned.
+    private func turning(on face: WatchFace) -> NumberTurning {
+        guard let set = face.set else { return NumberTurning() }
         return NumberTurning(taken: $taken) { part in
-            set.map { live.turns(part, of: $0) } ?? 0 ... 0
+            live.turns(part, of: set)
         } turn: { part, steps in
-            if let set, let change = live.turning(part, of: set, by: steps) {
-                act(change)
-            }
+            turn(part, set, steps)
         }
     }
 

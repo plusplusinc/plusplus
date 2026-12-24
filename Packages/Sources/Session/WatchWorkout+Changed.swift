@@ -3,9 +3,17 @@ import WorkoutStore
 
 /// What follows every change the wrist makes: it is saved, sent, and the clock set by it.
 extension WatchWorkout {
-    /// The least time between two sends of a number the crown turns, as the phone's states keep
-    /// (`PhoneLink.stateSpacing`): each is a store write on the phone.
-    static let changeSpacing = 0.15
+    /// The least time between two sends of a number the crown turns, as between two of the
+    /// phone's states: each is a store write on the phone.
+    static let changeSpacing = PhoneLink.stateSpacing
+
+    /// The crown turned `part` of `set` by `steps`, from where the workout has it now: two turns
+    /// can come before the page is drawn again.
+    public func turn(_ part: PlanPart, of set: PlannedSet, by steps: Int) {
+        if let change = live?.turning(part, of: set, by: steps) {
+            tap(change)
+        }
+    }
 
     /// Saves, sends, and sets the clock for the next change.
     func changed() {

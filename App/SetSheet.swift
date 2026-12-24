@@ -108,7 +108,9 @@ struct SetSheet: View {
     /// once.
     private var held: Binding<WorkoutExercise> {
         Binding {
-            hold.shown(item)
+            var row = item
+            row.plan = hold.edit?.plan(over: item.plan) ?? item.plan
+            return row
         } set: { changed in
             if let changed = hold.change(changed, stored: item) {
                 item = changed
@@ -116,11 +118,11 @@ struct SetSheet: View {
         }
     }
 
-    /// A drag's value goes out at the lift and again as the ruler comes to rest, whole: what goes
-    /// out is the set's numbers alone, so nothing else on the row is written over.
+    /// A drag's value goes out at the lift and again as the ruler comes to rest, over the set's
+    /// numbers as they are then: the Watch's crown may have turned the other one meanwhile.
     private func rulerMoved(_ motion: RulerMotion) {
         if let edit = hold.move(motion) {
-            item = edit.to
+            item.plan = edit.plan(over: item.plan)
         }
     }
 }

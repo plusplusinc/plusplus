@@ -31,6 +31,37 @@ struct NumberTurning {
         let isTaken = self.part(on: face) == part
         taken.wrappedValue = isTaken ? nil : face.set.map { TakenNumber(set: $0, part: part) }
     }
+
+    func letGo() {
+        taken.wrappedValue = nil
+    }
+}
+
+/// The page of a number that can be taken: gives it the crown while it is, and lets it go at a
+/// tap anywhere nothing else takes, or once its set is no longer up.
+struct CrownPage: ViewModifier {
+    let face: WatchFace
+    let turning: NumberTurning
+
+    func body(content: Content) -> some View {
+        let taken = turning.part(on: face)
+        content
+            .contentShape(Rectangle())
+            .gesture(TapGesture().onEnded(turning.letGo), isEnabled: taken != nil)
+            // Its number is not still taken should the set come back.
+            .onChange(of: face.set) { turning.letGo() }
+            .background {
+                if let taken {
+                    CrownTurn(
+                        range: turning.range(taken),
+                        turn: { turning.turn(taken, $0) },
+                        letGo: turning.letGo,
+                    )
+                    // The crown's place is a number's own.
+                    .id(taken)
+                }
+            }
+    }
 }
 
 /// Draws nothing, and has the crown while it is on the page, which is while a number is taken: a

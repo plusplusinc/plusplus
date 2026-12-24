@@ -318,17 +318,9 @@ public struct WireAction: Codable, Equatable, Sendable {
     /// whose workout no longer holds its row (`LiveWorkout.loggedInRowGone(_:)`). A phone build
     /// without the field ignores it, and drops such a set.
     var logged: WireLogged?
-    /// A change's: the one value it changes, "target" or "weight"; nil for both. A build without
-    /// the field takes both, as the wrist showed them.
+    /// A change's: the one value it changes, a `PlanPart`'s raw value; nil for both. A build
+    /// without the field takes both, as the wrist showed them.
     var only: String?
-
-    private static func name(of part: PlanPart) -> String? {
-        switch part {
-        case .target: "target"
-        case .weight: "weight"
-        case .sets, .rest: nil
-        }
-    }
 
     init(_ action: WorkoutAction) {
         switch action {
@@ -338,7 +330,7 @@ public struct WireAction: Codable, Equatable, Sendable {
         case let .change(set, to, part): kind = "change"
             self.set = WireSet(set)
             numbers = to
-            only = part.flatMap(Self.name(of:))
+            only = part?.rawValue
         case .skipRest: kind = "skipRest"
         case let .extendRest(seconds): kind = "extendRest"
             self.seconds = seconds
@@ -359,11 +351,7 @@ public struct WireAction: Codable, Equatable, Sendable {
         case "log": set.map { .log($0.planned, done: numbers) }
         case "change":
             if let set, let numbers {
-                .change(
-                    set.planned,
-                    to: numbers,
-                    only: [PlanPart.target, .weight].first { Self.name(of: $0) == only },
-                )
+                .change(set.planned, to: numbers, only: only.flatMap(PlanPart.init(rawValue:)))
             } else {
                 nil
             }

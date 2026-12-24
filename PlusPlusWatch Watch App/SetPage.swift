@@ -69,7 +69,7 @@ struct SetPage: View {
             .watchPart(.figures)
         } keys: {
             SetPageKeys(key: face.key) {
-                letGo()
+                turning.letGo()
                 tap($0)
             }
             .watchPart(.keys)
@@ -77,28 +77,12 @@ struct SetPage: View {
             next
         }
         .watchMove(on: face.exercise, alignment: .topLeading)
-        .contentShape(Rectangle())
-        .gesture(TapGesture().onEnded(letGo), isEnabled: taken != nil)
-        .background {
-            if let taken {
-                CrownTurn(
-                    range: turning.range(taken),
-                    turn: { turning.turn(taken, $0) },
-                    letGo: letGo,
-                )
-                // The crown's place is a number's own.
-                .id(taken)
-            }
-        }
+        .modifier(CrownPage(face: face, turning: turning))
     }
 
     /// The number the crown has.
     private var taken: PlanPart? {
         turning.part(on: face)
-    }
-
-    private func letGo() {
-        turning.taken.wrappedValue = nil
     }
 
     /// "next", over the name beside the clock, through the rest before the exercise: there, so

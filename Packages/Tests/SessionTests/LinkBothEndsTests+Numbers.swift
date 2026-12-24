@@ -35,10 +35,9 @@ extension LinkBothEndsTests {
 extension LinkBothEndsTests {
     /// Turns `part` of the wrist's current set by `steps`, one at a time, as the crown does.
     private func turn(_ part: PlanPart, by steps: Int) throws {
+        let set = try #require(watch.live?.currentSet)
         for _ in 0 ..< abs(steps) {
-            let live = try #require(watch.live)
-            let set = try #require(live.currentSet)
-            try watch.tap(#require(live.turning(part, of: set, by: steps.signum())))
+            watch.turn(part, of: set, by: steps.signum())
         }
     }
 
