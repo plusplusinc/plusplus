@@ -278,6 +278,21 @@ extension LogWeeks {
         return "\(first.formatted(style)) to \(end)"
     }
 
+    /// The month `count` weeks from `start` are in, "December", or the two they cross, "November –
+    /// December", with the year they end in where it isn't today's: "October 2025".
+    public func monthText(
+        from start: Date?,
+        count: Int,
+        locale: Locale = .current,
+    ) -> String {
+        let (first, last) = days(from: start, count: count)
+        let style = dateStyle(locale: locale, calendar: calendar).month(.wide)
+        let isThisYear = calendar.isDate(last, equalTo: today, toGranularity: .year)
+        let end = last.formatted(isThisYear ? style : style.year())
+        guard !calendar.isDate(first, equalTo: last, toGranularity: .month) else { return end }
+        return "\(first.formatted(style))\u{2009}\u{2013}\u{2009}\(end)"
+    }
+
     /// The day of the month, "25", as its calendar square shows it.
     public func dayNumber(_ day: Day, locale: Locale = .current) -> String {
         day.date.formatted(dateStyle(locale: locale, calendar: calendar).day())

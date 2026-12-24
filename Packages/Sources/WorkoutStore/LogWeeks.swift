@@ -70,23 +70,28 @@ public struct LogWeeks: Equatable, Sendable {
     }
 
     /// The first of the `count` weeks to show for the workout sessions in view, of those listed,
-    /// newest first: this week last while the newest is in view, the oldest week first while the
-    /// oldest is, and between them the week of the newest in view last, the older ones above it.
-    /// Nil with none in view.
+    /// newest first: this week last while the newest is in view, else the weeks that hold the most
+    /// of those in view, the latest such. Nil with none in view.
     public func first(
         showing inView: Set<WorkoutSession.ID>,
         of listed: [WorkoutSession],
         count: Int,
     ) -> Date? {
-        guard let newest = listed.first(where: { inView.contains($0.id) }) else { return nil }
-        if newest.id == listed.first?.id {
-            return starts.suffix(count).first
+        let latest = max(starts.count - count, 0)
+        if let newest = listed.first, inView.contains(newest.id) {
+            return starts[latest]
         }
-        if let oldest = listed.last, inView.contains(oldest.id) {
-            return starts.first
+        let weeks = listed.filter { inView.contains($0.id) }
+            .compactMap { starts.firstIndex(of: Self.week(of: $0.startedAt, in: calendar)) }
+        // Weeks that end on one of theirs, or start the calendar, are enough to try.
+        let candidates = Set(weeks.map { min(max($0 - count + 1, 0), latest) })
+        let best = candidates.max { one, other in
+            let held = [one, other].map { first in
+                weeks.count { (first ..< first + count).contains($0) }
+            }
+            return held[0] != held[1] ? held[0] < held[1] : one < other
         }
-        let week = Self.week(of: newest.startedAt, in: calendar)
-        return starts.prefix { $0 <= week }.suffix(count).first
+        return best.map { starts[$0] }
     }
 
     /// The first and last day of `count` weeks from the one starting on `start`, today at the

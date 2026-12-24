@@ -3,8 +3,9 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-// What stays put at the top of Log: the count of every workout, and the calendar, whose weeks go
-// back to the first of them. The days it shows are named in the bar (`rangeText`).
+// What stays put at the top of Log: the month, with the count of every workout across from it, and
+// the calendar, whose weeks go back to the first of them. The days it shows are named in the bar
+// (`rangeText`).
 
 extension LogScreen {
     /// The weeks the calendar shows at once: at the accessibility sizes fewer, so the workouts
@@ -13,7 +14,7 @@ extension LogScreen {
         dynamicTypeSize.isAccessibilitySize ? 2 : LogWeeks.leastCount
     }
 
-    /// The Apple Health prompt while there is one, the count, and the calendar.
+    /// The Apple Health prompt while there is one, the month and count, and the calendar.
     func header(_ log: WorkoutLog) -> some View {
         let weeks = log.weeks(now: now, calendar: calendar)
         let healthPrompt = session.healthPrompt
@@ -27,8 +28,19 @@ extension LogScreen {
                             : AnyTransition(.cutAway),
                     )
             }
-            workoutSessionCount(log)
-                .padding(.bottom, Spacing.md)
+            // Stacked at the accessibility sizes, where the two don't fit side by side.
+            let isStacked = dynamicTypeSize.isAccessibilitySize
+            let layout = isStacked
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xs))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.sm))
+            layout {
+                month(weeks)
+                if !isStacked {
+                    Spacer(minLength: 0)
+                }
+                workoutSessionCount(log)
+            }
+            .padding(.bottom, Spacing.md)
             DayCalendar(
                 initials: weeks.weekdayInitials,
                 weeks: weeks.starts,
@@ -47,6 +59,16 @@ extension LogScreen {
                 }
             }
         }
+    }
+
+    /// The month the calendar shows, or the two it crosses, changing at once as it scrolls.
+    private func month(_ weeks: LogWeeks) -> some View {
+        Text(weeks.monthText(from: firstWeek, count: weekCount, locale: locale))
+            .font(.ppRowTitle)
+            .foregroundStyle(.pp(.textPrimary))
+            .contentTransition(.identity)
+            .geometryGroup()
+            .accessibilityAddTraits(.isHeader)
     }
 
     /// "9 workouts", its number in purple, a heading for VoiceOver's rotor.

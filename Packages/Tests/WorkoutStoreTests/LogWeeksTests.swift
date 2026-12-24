@@ -138,6 +138,25 @@ struct LogWeeksTests {
         #expect(first(showing: [0, 1, 2, 3, 4]) == day(2026, 10, 25), "all in view: this week last")
     }
 
+    @Test("Workouts in view too far apart for the calendar: the weeks that hold the most of them")
+    func followsTheMost() {
+        let listed = [0, 9, 40, 42, 44].map { Fixture.workoutSession(daysAgo: $0, []) }
+        let inView = Set(listed.dropFirst().map(\.id))
+        #expect(weeks(listed).first(showing: inView, of: listed, count: 4) == day(2026, 10, 4))
+    }
+
+    @Test("The calendar's month: one, the two it crosses, and the year where it isn't this one")
+    func monthText() {
+        func month(_ weeks: LogWeeks, from start: Date? = nil) -> String {
+            weeks.monthText(from: start, count: 4, locale: Fixture.locale)
+        }
+        #expect(month(weeks(now: day(2026, 11, 28))) == "November")
+        #expect(month(weeks()) == "October\(Self.dash)November")
+        let nextYear = weeks([Fixture.workoutSession(daysAgo: 0, [])], now: day(2027, 3, 6))
+        #expect(month(nextYear, from: day(2026, 12, 6)) == "December\(Self.dash)January")
+        #expect(month(nextYear, from: day(2026, 11, 15)) == "November\(Self.dash)December 2026")
+    }
+
     @Test("The bar's range: one month shortened, a year only where it isn't this one")
     func rangeAcrossMonthsAndYears() throws {
         let oneMonth = weeks(now: day(2026, 11, 28))

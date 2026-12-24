@@ -3,8 +3,9 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// The record of finished workouts: how many there are, a calendar of them, and the workouts
-/// themselves, newest first. The count and calendar stay put, and the workouts scroll under
+/// The record of finished workouts: how many there are, a calendar of them under its month's
+/// name, and the workouts themselves, newest first. The month, count, and calendar stay put, and
+/// the workouts scroll under
 /// them. The calendar shows four weeks and goes back to the first workout: it moves to the weeks
 /// of the workouts in view as they scroll, and scrolls by hand. "Log" is the bar's own inline
 /// title, centered, with ++ leading and the days the calendar shows trailing: "Oct 25 –
