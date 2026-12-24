@@ -74,9 +74,15 @@ def take(folder):
 
 
 def run(command, env):
-    child = subprocess.Popen(command, env=env, stderr=subprocess.STDOUT)
-    for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+    stops = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)
+    # A stop that comes as the command starts waits until it can be passed on. Taken sooner, it
+    # would end this process alone, freeing the slot with the command still running.
+    before = signal.pthread_sigmask(signal.SIG_BLOCK, stops)
+    child = subprocess.Popen(command, env=env, stderr=subprocess.STDOUT,
+                             preexec_fn=lambda: signal.pthread_sigmask(signal.SIG_SETMASK, before))
+    for number in stops:
         signal.signal(number, lambda received, _: child.send_signal(received))
+    signal.pthread_sigmask(signal.SIG_SETMASK, before)
     status = child.wait()
     return 128 - status if status < 0 else status
 
