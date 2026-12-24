@@ -19,16 +19,6 @@ public struct HeartRateLine: Equatable, Sendable {
     /// The line, broken where the Watch stopped reading for a while.
     public let runs: [[Point]]
 
-    /// Where it peaks.
-    public var peak: Point? {
-        runs.joined().max { $0.level < $1.level }
-    }
-
-    /// Where it dips lowest.
-    public var dip: Point? {
-        runs.joined().min { $0.level < $1.level }
-    }
-
     /// "Heart rate over the workout, from 94 to 161 beats per minute", for VoiceOver.
     public func spoken(locale: Locale = .current) -> String {
         let (low, high) = (lowest.localized(locale), highest.localized(locale))
@@ -40,24 +30,23 @@ public struct HeartRateLine: Equatable, Sendable {
 public struct HeartRateSet: Equatable, Sendable {
     public let exercise: Exercise.ID
     public let name: String
-    /// "set 2 of 3".
-    public let place: String
-    /// "5 reps".
-    public let amount: String
+    /// "Set 2 of 3".
+    let place: String
+    let spokenPlace: String
     let spokenAmount: String
     public let at: Double
     public let level: Double
     /// Beats a minute as it was logged, whole.
     public let beats: Int
 
-    /// "5 reps · 148 bpm".
+    /// "Set 2 of 3 · 148 bpm".
     public func detail(locale: Locale = .current) -> String {
-        "\(amount) · \(beats.localized(locale)) bpm"
+        "\(place) · \(beats.localized(locale)) bpm"
     }
 
     /// "Pull-up, set 2 of 3, 5 reps, 148 beats per minute", for VoiceOver.
     public func spoken(locale: Locale = .current) -> String {
-        "\(name), \(place), \(spokenAmount), \(beats.localized(locale)) beats per minute"
+        "\(name), \(spokenPlace), \(spokenAmount), \(beats.localized(locale)) beats per minute"
     }
 }
 
@@ -167,8 +156,8 @@ extension FinishedWorkout {
                 return HeartRateSet(
                     exercise: exercise.id,
                     name: exercise.name,
-                    place: "set \(number) of \(count)",
-                    amount: round.counted.numbers.target.text(locale: locale),
+                    place: "Set \(number) of \(count)",
+                    spokenPlace: "set \(number) of \(count)",
                     spokenAmount: round.counted.numbers.target.spokenText(locale: locale),
                     at: point.at,
                     level: point.level,

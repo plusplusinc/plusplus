@@ -9,14 +9,13 @@ struct HeartRateTraceTests {
     private func trace(_ marks: [(exercise: String, x: Double)]) -> HeartRateTrace {
         HeartRateTrace(
             runs: [run],
-            highest: .init("160", at: run[1]),
+            highest: "160",
             lowest: nil,
             marks: marks.enumerated().map { index, mark in
                 .init(
                     id: index,
                     exercise: mark.exercise,
                     name: "",
-                    set: "",
                     detail: "",
                     spoken: "",
                     at: CGPoint(x: mark.x, y: 0),
@@ -51,6 +50,47 @@ struct HeartRateTraceTests {
         #expect(HeartRateTrace.runs(broken, in: [0.1 ... 0.7]).map { $0.map(\.x) }
             == [[0.1, 0.2], [0.6, 0.7]])
         #expect(HeartRateTrace.runs(broken, in: [0.3 ... 0.5]).isEmpty)
+    }
+
+    /// A line up to a sharp peak and down again, twice, with a set logged at each of `marks`.
+    private func drawn(_ line: [CGPoint], _ marks: [CGPoint]) -> HeartRateDrawn {
+        let trace = HeartRateTrace(
+            runs: [line],
+            highest: "160",
+            lowest: "90",
+            marks: marks.enumerated().map {
+                .init(id: $0, exercise: "", name: "", detail: "", spoken: "", at: $1)
+            },
+            exercises: [],
+            spoken: "",
+        )
+        return HeartRateDrawn(trace, width: 370)
+    }
+
+    @Test("A dot over all but the tip of a peak goes on it, and one apart from it stays")
+    func dotsOnPeaks() {
+        let line = [
+            CGPoint(x: 0, y: 0), CGPoint(x: 0.5, y: 1), CGPoint(x: 0.51, y: 0.9), CGPoint(
+                x: 1,
+                y: 0.1,
+            ),
+        ]
+        #expect(drawn(line, [line[2]]).dots[0] == line[1])
+        let away = CGPoint(x: 0.6, y: 0.8)
+        #expect(drawn(line, [away]).dots[0] == away)
+    }
+
+    @Test("The highest reading is over what reaches highest: a bare peak, or a dot near its height")
+    func highest() {
+        let line = [
+            CGPoint(x: 0, y: 0), CGPoint(x: 0.3, y: 1), CGPoint(x: 0.5, y: 0.2),
+            CGPoint(x: 0.7, y: 0.97), CGPoint(x: 1, y: 0.1),
+        ]
+        #expect(drawn(line, []).highest == line[1])
+        #expect(drawn(line, []).lowest == line[0])
+        // Its center is lower than the bare peak, its top higher.
+        #expect(drawn(line, [line[3]]).highest == line[3])
+        #expect(drawn(line, [line[1], line[3]]).highest == line[1])
     }
 
     @Test("A label stays centered on its point but within the sides")

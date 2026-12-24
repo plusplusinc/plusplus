@@ -86,17 +86,16 @@ struct HeartRateStretchesTests {
         let finished = try finished()
         let line = try #require(finished.heartRateLine)
         #expect(line.lowest == 100)
-        #expect(line.peak?.level == 1)
-        #expect(line.dip?.level == 0)
         let sets = finished.heartRateSets(
             of: finished.workoutSession.loggedExercises(in: .builtIn),
             on: line,
             locale: locale,
         )
-        #expect(sets.map(\.place) == [1, 2, 3, 1, 2, 3].map { "set \($0) of 3" })
+        #expect(sets.map(\.place) == [1, 2, 3, 1, 2, 3].map { "Set \($0) of 3" })
         #expect(sets.map(\.beats) == [100, 100, 100, 150, 150, 150])
         #expect(abs(sets[0].at - 60.0 / 400) < 0.001)
         #expect(sets[0].name == "Barbell bench press")
+        #expect(sets[3].detail(locale: locale) == "Set 1 of 3 · 150 bpm")
         #expect(sets[3].spoken(locale: locale)
             .hasPrefix("Pull-up, set 1 of 3, 6 reps, 150 beats per minute"))
     }
@@ -113,7 +112,7 @@ struct HeartRateStretchesTests {
             locale: locale,
         )
         #expect(sets.map(\.place)
-            == ["set 1 of 3", "set 1 of 3", "set 2 of 3", "set 3 of 3"])
+            == ["Set 1 of 3", "Set 1 of 3", "Set 2 of 3", "Set 3 of 3"])
     }
 
     @Test("Readings through a pause are left out, and the line picks up where it stopped")

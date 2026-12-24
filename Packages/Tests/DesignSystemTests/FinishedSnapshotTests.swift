@@ -68,6 +68,11 @@ struct FinishedSnapshotTests {
             .overlay(alignment: .bottom) { RowLine().opacity(isLined ? 1 : 0) }
     }
 
+    /// As if the chart had it lit.
+    private func marked(_ row: some View) -> some View {
+        row.background { HeartRateMarkFill() }
+    }
+
     private func tiles(open: Int?) -> some View {
         ValueTiles(count: 2) {
             ForEach(0 ..< 2) { index in
@@ -100,7 +105,7 @@ struct FinishedSnapshotTests {
                 tiles(open: nil)
                     .padding(.bottom, Spacing.md)
                     .overlay(alignment: .bottom) { RowLine() }
-                row("Pull-up", .quiet("Same"), "3 × 6 reps")
+                marked(row("Pull-up", .quiet("Same"), "3 × 6 reps"))
                 row("Plank", .quiet("First time"), "3 × 45s")
             }
         }
@@ -191,6 +196,10 @@ struct FinishedSnapshotTests {
                 HeartRateChart(superset, lit: "Dumbbell bench press")
                 HeartRateChart(superset, lit: "Dumbbell bench press", shrink: 1)
                 HeartRateChart(HeartRateTrace.sample(["Plank"]), lit: "Plank")
+                HeartRateChart(
+                    HeartRateTrace.sample(["Half-kneeling landmine press with rotation"]),
+                    lit: "Half-kneeling landmine press with rotation",
+                )
             },
             width: Self.screenWidth,
             includingLight: true,

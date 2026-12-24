@@ -26,6 +26,10 @@ struct FinishedWorkoutView: View {
     let session: AppSession
     let id: WorkoutSession.ID
     let place: Place
+    /// The workout last finished (`AppSession.finished`), handed over rather than read here: this
+    /// page sometimes missed a change that came within its first frames, as heart rate from the
+    /// Watch can, though the screen around it was told.
+    let finished: FinishedWorkout?
     /// Whether all but the name has come in.
     var hasArrived = true
 
@@ -36,6 +40,15 @@ struct FinishedWorkoutView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var isNameFocused: Bool
     @Environment(\.locale) private var locale
+
+    /// Right after Finish there is no way back, so nothing for a bar to hold: without one, the
+    /// heart rate stays right under the status bar.
+    private var hasBar: Bool {
+        place == .log
+    }
+
+    /// The room of the bar that isn't there, which keeps the name where it is with one.
+    private static let barHeight: CGFloat = 54
 
     /// The exercise whose sets are pushed.
     private struct OpenedExercise: Hashable, Identifiable {
@@ -71,7 +84,7 @@ struct FinishedWorkoutView: View {
 
     /// The Watch's readings right after its finish, else Apple Health's.
     private func heartRate(of workoutSession: WorkoutSession) -> FinishedWorkout? {
-        if let finished = session.heartRate(of: workoutSession) {
+        if let finished = finished?.heartRate(of: workoutSession) {
             return finished
         }
         guard case let .readings(readings) = fromHealth else { return nil }
@@ -113,7 +126,7 @@ struct FinishedWorkoutView: View {
                 }
             }
             // Where the workout's own title sits.
-            .padding(.top, RailRowMetrics.verticalInset)
+            .padding(.top, RailRowMetrics.verticalInset + (hasBar ? 0 : Self.barHeight))
         } rows: {
             VStack(alignment: .leading, spacing: 0) {
                 heading(workoutSession, tells: tellsChange(changes))
@@ -121,7 +134,7 @@ struct FinishedWorkoutView: View {
                     row(exercise, change: changes[exercise.id], beats: beats[exercise.id])
                 }
                 if place == .afterFinish,
-                   let notDone = session.finished?.notDoneText(locale: locale)
+                   let notDone = finished?.notDoneText(locale: locale)
                 {
                     Text(notDone)
                         .font(.ppRowDetail)
@@ -137,6 +150,7 @@ struct FinishedWorkoutView: View {
         .navigationTitle(LogScreen.name(of: workoutSession))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(removing: .title)
+        .toolbarVisibility(hasBar ? .automatic : .hidden, for: .navigationBar)
         .onAppear {
             // Once: back from an exercise's sets, VoiceOver stays where it was.
             if place == .afterFinish, !hasArrived {
@@ -188,7 +202,7 @@ struct FinishedWorkoutView: View {
         let isAfter = place == .afterFinish
         return ExercisesHeading(
             workoutSession.exercisesText(locale: locale),
-            note: isAfter && session.finished?.isAsPlanned == true ? "all as planned" : nil,
+            note: isAfter && finished?.isAsPlanned == true ? "all as planned" : nil,
             trailing: tells ? "Since last time" : nil,
         )
         .padding(.bottom, Spacing.sm)
@@ -201,7 +215,7 @@ struct FinishedWorkoutView: View {
         beats: ExerciseHeartRate?,
     ) -> some View {
         let next = place == .afterFinish
-            ? session.finished?.differences(of: exercise.id, locale: locale) ?? [] : []
+            ? finished?.differences(of: exercise.id, locale: locale) ?? [] : []
         // Told even after Finish where there is no next time to set, as for an exercise since
         // taken out of the workout.
         let offPlan = next.isEmpty ? exercise.offPlan(locale: locale) : nil
@@ -216,13 +230,16 @@ struct FinishedWorkoutView: View {
                     + (offPlan?.isLess == true ? [.less] : []),
                 spoken: beats.map { "\(spoken). \($0.spoken(locale: locale))" } ?? spoken,
             ) { opened = OpenedExercise(id: exercise.id) }
-            if let finished = session.finished, !next.isEmpty {
+                .heartRateMark(exercise.id)
+            if let finished, !next.isEmpty {
                 NextTime(
                     session: session,
                     finished: finished,
                     differences: next,
                     open: $openNumber,
                 )
+                // Clear of the mark on the row over it.
+                .padding(.top, Spacing.sm)
                 .padding(.bottom, Spacing.md)
             }
         }
@@ -231,13 +248,12 @@ struct FinishedWorkoutView: View {
     }
 }
 
-extension AppSession {
+extension FinishedWorkout {
     /// The workout just finished with its heart rate, where `workoutSession` is it: the Watch's
     /// readings are only kept in memory, until the next finish.
     fileprivate func heartRate(of workoutSession: WorkoutSession) -> FinishedWorkout? {
-        guard var finished, finished.workoutSession.id == workoutSession.id,
-              !finished.heartRates.isEmpty
-        else { return nil }
+        guard self.workoutSession.id == workoutSession.id, !heartRates.isEmpty else { return nil }
+        var finished = self
         finished.workoutSession = workoutSession
         return finished
     }
@@ -252,20 +268,18 @@ extension HeartRateTrace {
         beats: [Exercise.ID: ExerciseHeartRate],
         locale: Locale,
     ) {
-        guard let line = finished.heartRateLine, let peak = line.peak, let dip = line.dip
-        else { return nil }
+        guard let line = finished.heartRateLine else { return nil }
         self.init(
             runs: line.runs.map { $0.map(CGPoint.init) },
-            highest: .init(line.highest.formatted(.number.locale(locale)), at: CGPoint(peak)),
+            highest: line.highest.formatted(.number.locale(locale)),
             lowest: line.lowest == line.highest ? nil
-                : .init(line.lowest.formatted(.number.locale(locale)), at: CGPoint(dip)),
+                : line.lowest.formatted(.number.locale(locale)),
             marks: finished.heartRateSets(of: exercises, on: line, locale: locale)
                 .enumerated().map { index, set in
                     .init(
                         id: index,
                         exercise: set.exercise,
                         name: set.name,
-                        set: set.place,
                         detail: set.detail(locale: locale),
                         spoken: set.spoken(locale: locale),
                         at: CGPoint(x: set.at, y: set.level),

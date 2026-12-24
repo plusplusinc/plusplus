@@ -58,6 +58,7 @@ public struct HeartRateChart: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             HeartRateHeading(
+                trace: trace,
                 picked: picked,
                 lit: lit.flatMap { id in trace.exercises.first { $0.id == id } },
                 isOneExercise: picksOnly != nil,
@@ -163,15 +164,14 @@ nonisolated enum HeartRateMetrics {
     }]
     let trace = HeartRateTrace(
         runs: runs,
-        highest: .init("161", at: runs[0][5]),
-        lowest: .init("94", at: runs[0][14]),
+        highest: "161",
+        lowest: "94",
         marks: (0 ..< 6).map {
             .init(
                 id: $0,
                 exercise: $0 < 3 ? "a" : "b",
                 name: $0 < 3 ? "Pull-up" : "Plank",
-                set: "set \($0 % 3 + 1) of 3",
-                detail: "5 reps · 148 bpm",
+                detail: "Set \($0 % 3 + 1) of 3 · 148 bpm",
                 spoken: "Pull-up",
                 at: runs[0][10 + $0 * 13],
             )

@@ -24,11 +24,13 @@ struct FinishedScreen: View {
     var body: some View {
         NavigationStack {
             // Kept by the session through the trip to Log, so what shows never blanks as it goes.
-            if let workoutSession = session.finished?.workoutSession {
+            if let finished = session.finished {
+                let workoutSession = finished.workoutSession
                 FinishedWorkoutView(
                     session: session,
                     id: workoutSession.id,
                     place: .afterFinish,
+                    finished: finished,
                     hasArrived: hasArrived,
                 )
                 .primaryKeyBar(isPresented: true) {

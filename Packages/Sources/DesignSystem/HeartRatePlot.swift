@@ -39,11 +39,14 @@ struct HeartRatePlot: View {
                 let room = CGRect(origin: .zero, size: proxy.size)
                     .inset(by: insets)
                 let radius = HeartRateMetrics.dot(of: trace.marks.count)
-                if let mark = trace.marks.first(where: { $0.id == picked }) {
+                let drawn = HeartRateDrawn(trace, width: proxy.size.width)
+                if let mark = trace.marks.first(where: { $0.id == picked }),
+                   let place = drawn.dots[mark.id]
+                {
                     Rectangle()
                         .fill(.pp(.textSecondary))
                         .frame(width: 1, height: proxy.size.height)
-                        .position(x: room.point(mark.place).x, y: proxy.size.height / 2)
+                        .position(x: room.point(place).x, y: proxy.size.height / 2)
                 }
                 ForEach(trace.marks) { mark in
                     let isPicked = mark.id == picked
@@ -52,28 +55,28 @@ struct HeartRatePlot: View {
                         opacity: lit == nil || lit == mark.exercise || isPicked ? 1 : dim,
                         fade: fade,
                     )
-                    .position(room.point(mark.place))
+                    .position(room.point(drawn.dots[mark.id] ?? mark.place))
                     .zIndex(isPicked ? 2 : lit == mark.exercise ? 1 : 0)
                 }
-            }
-            HeartRateExtremes(insets: insets) {
-                extreme(trace.highest, isOver: true)
-                if let lowest = trace.lowest {
-                    extreme(lowest, isOver: false)
+                HeartRateExtremes(insets: insets) {
+                    extreme(trace.highest, at: drawn.highest, isOver: true)
+                    if let lowest = trace.lowest {
+                        extreme(lowest, at: drawn.lowest, isOver: false)
+                    }
                 }
+                .opacity(extremes)
             }
-            .opacity(extremes)
         }
     }
 
-    private func extreme(_ extreme: HeartRateTrace.Extreme, isOver: Bool) -> some View {
-        Text(extreme.text)
+    private func extreme(_ text: String, at place: CGPoint, isOver: Bool) -> some View {
+        Text(text)
             .font(.ppCaptionNumber)
             .foregroundStyle(.pp(.textSecondary))
             .fixedSize()
             .layoutValue(
                 key: HeartRateExtremes.Place.self,
-                value: .init(place: extreme.place, isOver: isOver),
+                value: .init(place: place, isOver: isOver),
             )
     }
 
@@ -100,8 +103,8 @@ private struct HeartRateDot: View {
     }
 }
 
-/// Puts the highest reading over its point on the line and the lowest under its own, clear of a
-/// dot there, each kept within the sides.
+/// Puts the highest reading over its point on the line (`HeartRateDrawn`) and the lowest under
+/// its own, clear of a dot there, each kept within the sides.
 nonisolated struct HeartRateExtremes: Layout {
     struct Place: LayoutValueKey {
         static let defaultValue = Self(place: .zero, isOver: true)
