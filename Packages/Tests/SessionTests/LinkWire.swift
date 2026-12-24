@@ -48,6 +48,12 @@ final nonisolated class LinkWire: Sendable {
     /// opened its end, as the system holds it until then.
     private let phoneQueue = Mutex(QueueEnd())
     private let watchQueue = Mutex(QueueEnd())
+    /// The phone's Health access as told the Watch: the last one waits for it, as the system's
+    /// application context does.
+    private let health = AsyncStream.makeStream(
+        of: HealthAccess.self,
+        bufferingPolicy: .bufferingNewest(1),
+    )
 
     private struct QueueEnd {
         var received: AsyncStream<Data>
@@ -77,6 +83,8 @@ final nonisolated class LinkWire: Sendable {
     private func queued(onPhone: Bool) -> WatchQueue {
         WatchQueue(
             received: queueEnd(onPhone: onPhone) { $0.received },
+            health: health.stream,
+            tellHealth: { access in _ = self.health.continuation.yield(access) },
             open: { self.queueEnd(onPhone: onPhone) { $0.isOpen = true } },
             send: { data in self.queueEnd(onPhone: !onPhone) { $0.waiting.append(data) } },
         )

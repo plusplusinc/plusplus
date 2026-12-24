@@ -29,6 +29,11 @@ public struct WorkoutSummary: Equatable, Sendable {
         return max(5, Int(fives) * 5)
     }
 
+    /// `minutes` as a workout's row and the top of its screen both read them, "35 min".
+    public var length: String {
+        "\(minutes) min"
+    }
+
     /// The first `limit` muscles, the ones a row names, and every muscle past them, each on its
     /// own and still most first, so a bar of them all runs longest to shortest (decided
     /// 2026-11-23); none past them when there are no more.

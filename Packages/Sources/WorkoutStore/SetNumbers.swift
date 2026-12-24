@@ -19,6 +19,14 @@ public struct SetNumbers: Equatable, Sendable {
         target.measure == planned.target.measure && (weight == nil) == (planned.weight == nil)
     }
 
+    /// These with `part` as `other` has it: its target, or its weight.
+    func taking(_ part: PlanPart?, from other: Self) -> Self {
+        Self(
+            target: part == .target ? other.target : target,
+            weight: part == .weight ? other.weight : weight,
+        )
+    }
+
     /// Whether both have no weight, or the same mass in either unit.
     func hasSameWeight(as other: Self) -> Bool {
         switch (weight, other.weight) {

@@ -18,12 +18,11 @@ struct FinishBeats {
 
 extension WorkoutScreen {
     /// Finishes the workout, from the key with no dialog, or from End's Finish: two "+"s pop
-    /// off the key a beat apart, each with an impact, and meet as "++" over a still screen; once
-    /// they have gone the app goes to Log through the drawer, the screen holding still behind it
-    /// until Log replaces it (`end(holdingStill:_:)`). That is the session's trip to Log, one
-    /// sequence from the "++" to Log bringing the workout in (`DrawerTrip`): until the drawer
-    /// opens, no touch reaches the app (`windowTouchesOff(_:)`, `AppSession.isHeldStill`).
-    /// With VoiceOver, straight to Log, with no burst, the two impacts still playing a beat apart.
+    /// off the key a beat apart, each with an impact, and meet as "++" over a still screen
+    /// (`end(holdingStill:_:)`); once they have gone the screen after a workout takes its place
+    /// (`FinishedScreen`), whose Done goes on to Log. Until then no touch reaches the app
+    /// (`windowTouchesOff(_:)`, `AppSession.isHeldStill`). With VoiceOver, straight to that
+    /// screen, with no burst, the two impacts still playing a beat apart.
     /// From the dialog, the workout ends as of End's tap (`EndAsk`).
     func finish() {
         finish(at: session.finishDate())
@@ -35,7 +34,7 @@ extension WorkoutScreen {
         guard !voiceOver else {
             guard end({ session.finish(at: date) }) else { return }
             finishBeats.strike()
-            session.showLog()
+            session.showFinished()
             return
         }
         let hold = PrimaryKeyButtonStyle.finishBurst + PrimaryKeyButtonStyle.finishRest
@@ -43,24 +42,15 @@ extension WorkoutScreen {
         // The burst draws its second "+" on the same constant as the second impact, from the
         // first's trigger.
         finishBeats.strike()
-        session.showThroughDrawer(.log, after: .seconds(hold), reduceMotion: reduceMotion)
+        session.showFinished(after: .seconds(hold))
     }
 }
 
 extension View {
-    /// End's dialog on `screen`.
+    /// End's dialog on `screen`, and the wait to ask in it about a workout left open.
     func finishing(_ screen: WorkoutScreen) -> some View {
-        endWorkoutDialog(
-            isPresented: Binding { screen.isConfirmingEnd } set: { isPresented in
-                screen.isConfirmingEnd = isPresented
-                if !isPresented {
-                    screen.keepGoing()
-                }
-            },
-            session: screen.session,
-            finish: screen.finish,
-            discard: { _ = screen.end(screen.session.discard) },
-        )
+        endWorkoutDialog(choosing: screen.$ownEnd, session: screen.session)
+            .task(id: screen.leftOpenWatch) { await screen.watchLeftOpen() }
     }
 
     /// A finish's two impacts, the second `PrimaryKeyButtonStyle.finishBeat` after the first.

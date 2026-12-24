@@ -114,6 +114,7 @@ struct SetStepLines: View {
     @State private var rulerWidth: CGFloat = 0
     @State private var isRulerMoving = false
     @State private var rulerBuild = 0
+    @State private var rulerSteps = RulerSteps()
     @Namespace private var cards
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -238,6 +239,7 @@ struct SetStepLines: View {
 
     private func drawn(_ ruler: ValueRuler) -> some View {
         ruler.shown(isOpen)
+            .steps(rulerSteps)
             .alsoOnMotionChange { isRulerMoving = $0 != .resting }
             .id(rulerBuild)
             .transition(.identity)
@@ -281,6 +283,7 @@ struct SetStepLines: View {
         guard key == .increase ? line.canIncrease : line.canDecrease else { return }
         pick(line)
         lastStep = .now
+        rulerSteps.count += 1
         withAnimation(.quickChange) {
             steps.onStep(line.id, key)
         }

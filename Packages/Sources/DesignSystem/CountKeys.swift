@@ -50,7 +50,10 @@ public struct CountKeys: View {
             // Its value follows the count, on the count's own schedule, for every reader.
             // Redrawn only while VoiceOver ran, it stood at the reading the key came in with for
             // any other, such as Switch Control's speech or automation.
-            TimelineView(RestSchedule(ends: filling.ends, isPaused: filling.holds)) { context in
+            TimelineView(RestSchedule(
+                ends: filling.state.ends,
+                isPaused: filling.holds,
+            )) { context in
                 wideKey(at: context.date)
             }
             Button {
@@ -99,13 +102,13 @@ public struct CountKeys: View {
     VStack(spacing: Spacing.lg) {
         CountKeys(
             text: "Log early",
-            filling: KeyFill(length: 30, ends: .now.addingTimeInterval(20)),
+            filling: KeyFill(length: 30, state: .running(ends: .now.addingTimeInterval(20))),
             onKey: { },
             onExtend: { },
         )
         CountKeys(
             text: "Skip rest",
-            filling: KeyFill(length: 90, ends: .now, pausedLeft: 40),
+            filling: KeyFill(length: 90, state: .held(left: 40)),
             spoken: .left,
             onKey: { },
             onExtend: { },

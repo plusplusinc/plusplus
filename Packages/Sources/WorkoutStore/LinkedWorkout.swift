@@ -82,7 +82,7 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
            let numbers = live.numbers(of: set)
         {
             // At the set's own numbers, as the wrist showed them, so a phone that hears it
-            // after its Finish cleared them logs them still. One at its plan's is sent as before.
+            // after its Finish cleared them logs them still.
             wanted = .log(set, done: numbers)
         }
         var link = LinkAction(seq: nextSeq, at: date, action: wanted)
@@ -93,6 +93,11 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
            after.sets.count > live.workoutSession.sets.count
         {
             link.action.logged = after.sets.last { $0.planned == set }.map(WireLogged.init)
+        }
+        // A turn of the crown is a change a step: the one before it, of the same value and with
+        // nothing done since, is held no more, as this one says where the value now stands.
+        if let last = pending.last, link.action.replaces(last.action) {
+            pending.removeLast()
         }
         pending.append(link)
         nextSeq += 1

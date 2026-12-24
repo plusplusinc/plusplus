@@ -204,6 +204,7 @@ struct HealthFixture {
             store: hasStore ? store() : nil,
             namer: .muscleGroupsOnly,
             health: HealthSaving(client: health.client, defaults: defaults),
+            defaults: defaults,
         )
     }
 

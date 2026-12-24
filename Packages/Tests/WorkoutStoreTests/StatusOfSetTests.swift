@@ -177,17 +177,16 @@ extension StatusOfSetTests {
         #expect(phase.statusOfSet(shown: edited, stored: edited, at: Self.at(50)) == .doing(nil))
     }
 
-    @Test("A drawn count runs, and stands still where a pause, End, or a Log early tap left it")
+    @Test("A drawn count runs, and stands still where a pause or End left it")
     func heldClock() throws {
         let live = try Self.live()
         let paused = live.workoutSession.pausing(at: Self.at(12))
         let running = WorkoutPhase.running
         #expect(running.heldClock(on: live.workoutSession) == nil)
         #expect(running.heldClock(on: paused) == 12)
-        #expect(running.heldClock(on: live.workoutSession, loggedEarly: Self.at(14)) == 14)
         #expect(Self.ended(running, live).heldClock(on: live.workoutSession) == 15)
-        // Off rest, End leaves no count drawn to hold.
         let set = try #require(live.currentSet)
+        // Off rest, End leaves no count drawn to hold.
         #expect(Self.ended(.held(set), live).heldClock(on: live.workoutSession) == nil)
     }
 }

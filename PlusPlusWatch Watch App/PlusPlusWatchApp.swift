@@ -123,10 +123,15 @@ struct WatchRoot: View {
                 heldHeartRate: heldHeartRate,
                 askToEnd: workout.askToEnd,
                 keepGoing: workout.keepGoing,
+                turn: workout.turn,
                 act: workout.tap,
             )
         } else {
-            OpeningPage(isStarting: workout.isStarting, hasSettled: hasSettled)
+            OpeningPage(
+                isStarting: workout.isStarting,
+                hasSettled: hasSettled,
+                phoneHealth: options.phoneHealth ?? workout.phoneHealth,
+            )
         }
     }
 
@@ -184,10 +189,14 @@ struct WorkoutPages: View {
     /// End was tapped, and its choice shows; then it was put away, unanswered (`EndAsk`).
     var askToEnd: () -> Void = { }
     var keepGoing: () -> Void = { }
+    /// The crown turned a number of a set by steps.
+    var turn: (PlanPart, PlannedSet, Int) -> Void = { _, _, _ in }
     let act: (WorkoutAction) -> Void
     @Environment(\.forcesDim) private var forcesDim
     /// The last second of the workout's clock, wrist up.
     @State private var second = Date.now
+    /// The number of the current set the crown has.
+    @State private var taken: TakenNumber?
     @Environment(\.isLuminanceReduced) private var isWristDown
 
     var body: some View {
@@ -202,6 +211,10 @@ struct WorkoutPages: View {
             if frozenAt == nil, !isStill {
                 await keepTime()
             }
+        }
+        .onChange(of: isStill) {
+            // A lowered wrist brushes the crown.
+            taken = nil
         }
     }
 
@@ -242,6 +255,7 @@ struct WorkoutPages: View {
     private func turned(to page: Page) {
         guard page != self.page else { return }
         self.page = page
+        taken = nil
         leaveEnding()
     }
 
@@ -274,11 +288,25 @@ struct WorkoutPages: View {
     @ViewBuilder
     private func setPage(at date: Date) -> some View {
         if let face = live.watchFace(at: date) {
-            SetPage(face: face, heartRate: shownHeartRate(at: date)) { tap in
+            SetPage(
+                face: face,
+                heartRate: shownHeartRate(at: date),
+                turning: turning(on: face),
+            ) { tap in
                 act(tap.action(on: live))
             }
         } else {
             IdlePage()
+        }
+    }
+
+    /// The numbers of `face`'s set, taken and turned.
+    private func turning(on face: WatchFace) -> NumberTurning {
+        guard let set = face.set else { return NumberTurning() }
+        return NumberTurning(taken: $taken) { part in
+            live.turns(part, of: set)
+        } turn: { part, steps in
+            turn(part, set, steps)
         }
     }
 

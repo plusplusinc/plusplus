@@ -11,8 +11,10 @@ public enum WorkoutAction: Equatable, Sendable {
     case log(PlannedSet, done: SetNumbers? = nil)
     /// Changes what a logged set was done at, or what the set whose turn it is will be logged
     /// at, and nothing else: its plan's numbers, its place, its times, and the row's plan stay.
-    /// A change to any other set not logged changes nothing.
-    case change(PlannedSet, to: SetNumbers)
+    /// A change to any other set not logged changes nothing. With `only` a part, the target or
+    /// the weight, the set's other value stays as the device applying it has it, so one value
+    /// changed on each of two devices leaves both changed.
+    case change(PlannedSet, to: SetNumbers, only: PlanPart? = nil)
     case skipRest
     case extendRest(by: Int)
     case extendCount(by: Int)
@@ -38,13 +40,15 @@ extension LiveWorkout {
                 return workoutSession
             }
             return logging(set, of: row, done: done, at: date)
-        case let .change(set, numbers): return changing(set, to: numbers)
+        case let .change(set, numbers, part):
+            let held = part == nil ? nil : self.numbers(of: set)
+            return changing(set, to: held?.taking(part, from: numbers) ?? numbers)
         case .skipRest: return skippingRest(at: date)
         case let .extendRest(seconds): return extendingRest(by: seconds, at: date)
         case let .extendCount(seconds): return extendingCount(by: seconds, at: date)
         case let .beginCount(count): return adopting(count)
         case .pause: return workoutSession.pausing(at: date)
-        case .resume: return workoutSession.resuming(at: date)
+        case .resume: return keepingGoing(workoutSession.resuming(at: date), at: date)
         case .finish: return finishing(at: date)
         case .discard: return nil
         }
@@ -72,8 +76,9 @@ extension LiveWorkout {
 
     /// When the situation next changes with nobody touching it: a rest's `leaveClock`, a "Start
     /// in"'s end, a timed set's end; `now` while a count is due and none is begun, which the
-    /// device showing it begins. Nil while paused, on a set of reps, all logged, or not in
-    /// progress. With `WorkoutEvent.timePassed`, which logs a count run out and begins the
+    /// device showing it begins. Nil while paused, on a set of reps, all logged, not in
+    /// progress, or left open on a set coming up, whose count waits (`beginningCount(at:)`). With
+    /// `WorkoutEvent.timePassed`, which logs a count run out and begins the
     /// count out of a rest over, this is all a clock does to a workout.
     public func nextChange(after now: Date) -> Date? {
         guard workoutSession.isInProgress, !workoutSession.isPaused else { return nil }
@@ -81,7 +86,7 @@ extension LiveWorkout {
         case let .resting(rest): return workoutSession.date(ofClock: rest.leaveClock)
         case let .countingIn(count): return workoutSession.date(ofClock: count.startClock)
         case let .doing(_, timed?): return workoutSession.date(ofClock: timed.endClock)
-        case .comingUp: return now
+        case .comingUp: return leftOpen(at: now) == nil ? now : nil
         case .notStarted, .doing(_, nil), .allLogged, .nothingToDo: return nil
         }
     }

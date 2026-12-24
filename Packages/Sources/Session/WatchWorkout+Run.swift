@@ -5,9 +5,10 @@ import WorkoutStore
 /// runs as the workout's own time starts, at the end of the first set's "Start in"
 /// (`LiveWorkout.landingStart(at:)`), so the system's workout card counts the time the app does.
 extension WatchWorkout {
-    /// Whether Start on the phone brought the app up and its workout has yet to come.
+    /// Whether Start on the phone brought the app up and its workout has yet to come; not where
+    /// Health is off on the phone, as none can come.
     public var isStarting: Bool {
-        awaitedStart != nil
+        awaitedStart != nil && phoneHealth?.refusesWorkouts != true
     }
 
     /// How long a workout with no count yet holds its session: the phone sends it as Start is
@@ -48,4 +49,10 @@ extension WatchWorkout {
         }
         return nil
     }
+}
+
+/// A set whose count is due, in its workout session (`WatchWorkout.tick()`).
+struct DueCount: Equatable {
+    let session: UUID
+    let set: PlannedSet
 }

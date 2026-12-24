@@ -61,8 +61,9 @@ extension XCUIApplication {
         staticTexts["No exercises"]
     }
 
-    /// The bar's round search button, in Add exercise, labeled Search while closed and Close
-    /// search while open: there exactly while Add exercise shows.
+    /// The bar's round search button, labeled Search while closed and Close search while open.
+    /// Over an open workout it is there exactly while Add exercise shows; the Workouts screen has
+    /// one of its own.
     var searchButton: XCUIElement {
         buttons["barSearch.button"]
     }

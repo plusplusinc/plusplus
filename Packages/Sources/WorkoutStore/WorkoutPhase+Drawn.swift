@@ -27,16 +27,11 @@ extension WorkoutPhase {
         drawnEnd ?? .now
     }
 
-    /// The clock the count drawn at rest on a set stands still at, nil while it runs:
-    /// `loggedEarly`, the "Log early" tap that stopped it, while the log has yet to show; ended,
+    /// The clock the count drawn at rest on a set stands still at, nil while it runs: ended,
     /// where End found it (`drawnMoment`), as the workout's time holds; or paused.
-    public func heldClock(
-        on workoutSession: WorkoutSession,
-        loggedEarly: Date? = nil,
-    ) -> Double? {
-        guard workoutSession.isPaused || endingTookOver != nil || loggedEarly != nil
-        else { return nil }
-        return workoutSession.clock(at: loggedEarly ?? drawnMoment)
+    public func heldClock(on workoutSession: WorkoutSession) -> Double? {
+        guard workoutSession.isPaused || endingTookOver != nil else { return nil }
+        return workoutSession.clock(at: drawnMoment)
     }
 
     /// The rest the screen draws: the one under way, or the one End came in, while the list still

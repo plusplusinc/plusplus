@@ -60,6 +60,7 @@ nonisolated struct Palette: Sendable {
         let marks = [background, well]
         let rail = nudged(stepped(3.95), 3, on: marks)
         let textSecondary = nudged(stepped(5.93), 4.5, on: [background, surface, raised])
+        let accent = nudged(RGB(0x46D17C), 4.5, on: marks)
         let black = RGB(0x000000)
         colors = [
             .background: background.resolved(),
@@ -81,9 +82,10 @@ nonisolated struct Palette: Sendable {
             .textSecondary: textSecondary.resolved(),
             .rail: rail.resolved(),
             .textTertiary: rail.resolved(),
-            .accent: nudged(RGB(0x46D17C), 4.5, on: marks).resolved(),
-            .accentThin: nudged(RGB(0x46D17C), 4.5, on: marks).resolved(),
+            .accent: accent.resolved(),
+            .accentThin: accent.resolved(),
             .done: nudged(RGB(0xB08CF0), 3, on: marks).resolved(),
+            .less: nudged(RGB(0xE9C46A), 4.5, on: marks).resolved(),
             .railJoin: nudged(RGB(0x5CA8F5), 3, on: marks).resolved(),
             .dim: Self.dim,
             .shadow: black.resolved(opacity: 0.4),

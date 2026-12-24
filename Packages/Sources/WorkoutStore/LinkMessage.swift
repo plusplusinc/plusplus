@@ -20,6 +20,13 @@ public struct LinkMessage: Codable, Equatable, Sendable {
         /// The phone's workout is over, or it runs none: its answer to a message for a session
         /// it does not hold.
         case ended(LinkEnd)
+        /// The Watch's heart rate, for the phone to show, sent as the number the Watch shows
+        /// changes. It asks and confirms nothing. A phone build before it can't read the message
+        /// and drops it, and a Watch build before it sends none, so the wire's version stays.
+        case heartRate(WireHeartRate)
+        /// The Watch's heart rate through a workout the phone finished, sent once its end is
+        /// heard. A phone build before it drops the message, and shows none.
+        case heartRates(LinkHeartRates)
     }
 
     /// The session the phone's end goes under when it runs no workout: all zeros, which no
@@ -91,6 +98,33 @@ public struct LinkState: Codable, Equatable, Sendable {
         self.plan = plan.map(WirePlan.init)
         self.planRev = planRev
         self.session = WireSession(session)
+    }
+}
+
+/// The heart rate through a workout, as the Watch read it: whole beats a minute, each with the
+/// seconds since the first, so an hour of readings takes a few kilobytes.
+public struct LinkHeartRates: Codable, Equatable, Sendable {
+    var start: Date
+    var seconds: [Int]
+    var beats: [Int]
+
+    /// Readings past this many are thinned evenly, well inside what a queued transfer carries.
+    static let limit = 1500
+
+    /// Nil with none to send.
+    public init?(_ readings: [HeartRate]) {
+        guard let first = readings.first else { return nil }
+        let step = (readings.count + Self.limit - 1) / Self.limit
+        let kept = stride(from: 0, to: readings.count, by: step).map { readings[$0] }
+        start = first.at
+        seconds = kept.map { Int($0.at.timeIntervalSince(first.at).rounded()) }
+        beats = kept.map { Int($0.beatsPerMinute.rounded()) }
+    }
+
+    public var readings: [HeartRate] {
+        zip(seconds, beats).map { second, beats in
+            HeartRate(beatsPerMinute: Double(beats), at: start.addingTimeInterval(Double(second)))
+        }
     }
 }
 

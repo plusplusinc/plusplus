@@ -4,6 +4,21 @@ import WorkoutStore
 /// The phone's state of the workout on the Watch: taken as the wrist's copy
 /// (`LinkedWorkout.take(_:for:)`), never over what the wrist holds for the phone to join.
 extension WatchWorkout {
+    /// The workout as the wrist shows it now.
+    public var live: LiveWorkout? {
+        linked?.live
+    }
+
+    /// Keeps the phone's Health access as it is told, for the app's life.
+    func followPhoneHealth() {
+        let told = queue.health
+        Task { [weak self] in
+            for await access in told {
+                self?.phoneHealth = access
+            }
+        }
+    }
+
     /// The phone's `state` of workout session `session`.
     func take(_ state: LinkState, for session: UUID) {
         // A state sent before the end can arrive after it and bring the workout back, or drop
@@ -39,18 +54,17 @@ extension WatchWorkout {
             ended = LinkEnd(live.workoutSession, at: now())
             var over = linked
             over.end(LinkEnd(phone, at: now(), watchSeq: state.watchSeq))
+            self.linked = over
             if over.pending.isEmpty {
                 endedSession = session
-                self.linked = over
                 letGo()
                 Task { await endSession() }
             } else {
-                self.linked = over
                 sendHeld()
                 holdSession()
             }
         }
-        write(self.linked.flatMap { try? JSONEncoder().encode($0) })
+        save()
         reschedule()
     }
 }

@@ -38,8 +38,8 @@ keeps `rest` for when Auto goes off; and its superset's `roundRest` and `isRound
 same on every member, nil and true on a plain row. A rest out of range reads as never set.
 Since V26 it also holds each set's own numbers, each with a flag for whether
 they count (`SetValues`). Every save stores every row's plan, setting only
-the fields that changed, so an unchanged row stays clean. A row's `supersetID`, optional,
-joins it to the rows next to it with the same id; a workout is normalized as it loads
+the fields that changed. A row's `supersetID`, optional,
+joins it to adjacent rows sharing it; a workout is normalized as it loads
 (`normalizeSupersets()`). Writes save through `saveOrRollback(_:)`, which undoes a failed
 one; an actor's context never autosaves. An empty workout is deleted; every save
 marks it edited (`editedAt`), since a workout saves only when its name or
@@ -63,4 +63,4 @@ A row's `exerciseID` resolves through `ExerciseList`, the customized built-ins (
 with a `note` (V22) that Clear keeps and a `kind` (V23); a row
 it can't resolve is left out, and kept by saves. `deleteExercise` removes its rows too.
 V28's `StoredLastNumbers` holds what an exercise was last set at, for its next add (`LastNumbers`).
-V24's `StoredEquipment`: the person's pieces, with (V25) a `property`, and (V29) any piece's own `weightUnit`: a built-in's row holds only that.
+V24's `StoredEquipment`: the person's pieces, with (V25) a `property`, and (V29) any piece's own `weightUnit`.

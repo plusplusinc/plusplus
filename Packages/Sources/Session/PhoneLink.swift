@@ -85,13 +85,14 @@ public final class PhoneLink {
         let received = queue.received
         Task { [weak self] in
             for await data in received {
-                self?.receive(data)
+                self?.receive(LinkMessage.decoded(from: data))
             }
         }
         if session.hasLog {
             queue.open()
         }
         askQueued(about: running?.id)
+        tellHealth(session.health)
     }
 
     /// The app came back from the background: asks the Watch for what it holds, as what it
@@ -147,21 +148,22 @@ public final class PhoneLink {
             sendsPlan = true
             sayHello()
         case let .received(data):
+            let message = LinkMessage.decoded(from: data)
+            // Read on its own beat, it answers no hello.
+            if case let .heartRate(heartRate)? = message?.body {
+                session?.take(heartRate.reading, for: message?.session)
+                return
+            }
             isAnswered = true
             hello?.cancel()
-            receive(data)
-        case .disconnected:
+            receive(message)
+        case .disconnected, .ended:
             isConnected = false
             hello?.cancel()
-        case .ended:
-            isConnected = false
-            hello?.cancel()
-        case .paused, .resumed, .pauseOrResumeRequested, .takenOver:
+        case .paused, .resumed, .pauseOrResumeRequested, .takenOver, .heartRate:
             // The Watch turns a pause of its session into the workout's own, which reaches
-            // the phone as the Watch's action.
-            break
-        case .heartRate:
-            // Only the Watch's builder reads heart rate; the phone shows none.
+            // the phone as the Watch's action, and sends its heart rate as a message: the newest as
+            // it changes, and the whole workout's once it has ended.
             break
         }
     }
@@ -185,9 +187,13 @@ public final class PhoneLink {
         }
     }
 
-    private func receive(_ data: Data) {
-        guard let message = LinkMessage.decoded(from: data) else {
+    private func receive(_ message: LinkMessage?) {
+        guard let message else {
             Logger.link.error("A message from the Watch did not read")
+            return
+        }
+        if case let .heartRates(rates) = message.body {
+            session?.take(rates.readings, of: message.session)
             return
         }
         guard let running, message.session == running.id else {
@@ -212,28 +218,31 @@ public final class PhoneLink {
             sendsPlan = true
             sendStateSoon()
         case let .actions(actions):
-            let stored = applied(in: running.id)
-            var highest = max(stored, heard[running.id] ?? 0)
-            let (sorted, ended) = LinkAction.pairingPauses(in: actions.sorted { $0.seq < $1.seq })
-            for action in sorted where action.seq > highest {
-                highest = action.seq
-                heard[running.id] = highest
-                guard let wanted = action.action.action, !ended.contains(action.seq) else {
-                    continue
-                }
-                if session?.live?.isAppliedWhole(action) == true {
-                    session?.receiveWhole(action)
-                } else {
-                    session?.receive(wanted, at: action.at)
-                }
-            }
-            if highest > stored {
-                confirmOnceStored(highest, in: running.id)
-            }
-            sendStateSoon()
-        case .state, .ended:
+            receive(actions, in: running.id)
+        case .state, .ended, .heartRate, .heartRates:
             break
         }
+    }
+
+    /// Applies the Watch's `actions` not heard before to the running workout, `id`.
+    private func receive(_ actions: [LinkAction], in id: UUID) {
+        let stored = applied(in: id)
+        var highest = max(stored, heard[id] ?? 0)
+        let (sorted, ended) = LinkAction.pairingPauses(in: actions.sorted { $0.seq < $1.seq })
+        for action in sorted where action.seq > highest {
+            highest = action.seq
+            heard[id] = highest
+            guard let wanted = action.action.action, !ended.contains(action.seq) else { continue }
+            if session?.live?.isAppliedWhole(action) == true {
+                session?.receiveWhole(action)
+            } else {
+                session?.receive(wanted, at: action.at)
+            }
+        }
+        if highest > stored {
+            confirmOnceStored(highest, in: id)
+        }
+        sendStateSoon()
     }
 
     /// The newest state, at most one each `stateSpacing`.

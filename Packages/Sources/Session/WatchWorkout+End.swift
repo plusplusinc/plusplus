@@ -17,10 +17,10 @@ extension WatchWorkout {
                 // All it held, as after Close: nothing is left, and a later copy changes nothing.
                 endedSession = session
                 linked = nil
-                write(nil)
+                save()
             } else if kept != linked {
                 linked = kept
-                write(try? JSONEncoder().encode(kept))
+                save()
             }
             return
         }
@@ -57,7 +57,29 @@ extension WatchWorkout {
         letGo()
         clock?.cancel()
         guard !startGoesOn else { return }
-        Task { await endSession() }
+        Task { await wrapUp(end, of: session) }
+    }
+
+    /// Sends a finished workout's heart rate, then ends its workout session.
+    private func wrapUp(_ end: LinkEnd, of session: UUID) async {
+        if end.finished {
+            await sendHeartRates(of: session)
+        }
+        // A Start while that was sent has a workout session of its own.
+        guard awaitedStart == nil, !isInProgress else { return }
+        await endSession()
+    }
+
+    /// Sends the phone what the wrist read of workout session `id`, once, both ways: over the
+    /// workout session, there within the second, and queued, for a phone out of its reach. The
+    /// phone shows it on the screen after the workout, and taking it twice changes nothing.
+    private func sendHeartRates(of id: UUID) async {
+        guard let rates = LinkHeartRates(heartRates),
+              let data = try? LinkMessage(session: id, body: .heartRates(rates)).encoded()
+        else { return }
+        heartRates = []
+        queue.send(data)
+        try? await mirror.send(data)
     }
 
     /// The finished page for `end`. Finished on the wrist, then discarded on the phone, the
@@ -77,6 +99,11 @@ extension WatchWorkout {
         if linked?.earlier.isEmpty != false {
             linked = nil
         }
+        save()
+    }
+
+    /// Writes the wrist's copy, for a relaunch to come back to; nil with none.
+    func save() {
         write(linked.flatMap { try? JSONEncoder().encode($0) })
     }
 
@@ -87,7 +114,7 @@ extension WatchWorkout {
         if let end {
             ended = end
         }
-        write(try? JSONEncoder().encode(kept))
+        save()
         clock?.cancel()
         sendHeld()
         holdSession()

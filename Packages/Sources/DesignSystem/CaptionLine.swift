@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The current exercise's caption line: its first subview at the leading edge, "Set 1 of 3", and
-/// each one after it, "then rest 1:00", at the trailing edge where it fits beside the first with
+/// each one after it, "next rest 1:00", at the trailing edge where it fits beside the first with
 /// `spacing` between them; else under the first, at the leading edge. Each end subview is placed
 /// by its own width, so words that fit stay on the line even where wider words the line keeps
 /// room for (hidden subviews) would not; the line is as tall as its tallest end needs.
@@ -11,7 +11,7 @@ import SwiftUI
 /// and the lead's room past it may sit under them, so "done" kept laid out never pushes "then
 /// rest 0:05" under the line, nor moves it as it comes and goes. Ends under the lead go under it
 /// as it reads beside them, so in a narrow column "done"'s own line is the first line of
-/// "then rest 0:05", not a blank line over it.
+/// "next rest 0:05", not a blank line over it.
 struct CaptionLine: Layout {
     var spacing: CGFloat
 
@@ -87,7 +87,7 @@ struct CaptionLine: Layout {
 }
 
 /// The current exercise's caption line as `RowLabel` draws it for a set done a side at a time:
-/// "Set 1 of 3" (`ProgressLine`), and at its end "then rest 1:00" (`CaptionEndWords`), fitted
+/// "Set 1 of 3" (`ProgressLine`), and at its end "next rest 1:00" (`CaptionEndWords`), fitted
 /// by the lead without "done"; at the accessibility sizes, "1 of 3" alone. While a
 /// list crossfades by identity, the caption as the screen has it now (`CaptionInPlace`) in place
 /// of its own.
@@ -99,12 +99,6 @@ struct FocusCaption: View {
 
     @Environment(\.captionInPlace) private var captionInPlace
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    private func text(_ words: String) -> some View {
-        Text(AttributedString.monoNumbers(words, font: .ppCurrentProgress))
-            .font(.ppCurrentProgress)
-            .foregroundStyle(.pp(.textSecondary))
-    }
 
     var body: some View {
         let focus = captionInPlace?.focus ?? focus
@@ -119,8 +113,8 @@ struct FocusCaption: View {
                 // `afterRoom` is kept for a timed set alone.
                 if !focus.afterRoom.isEmpty {
                     ZStack(alignment: .topLeading) {
-                        ForEach(focus.afterRoom, id: \.self) { text($0).hidden() }
-                        startInTime.map(text)
+                        ForEach(focus.afterRoom, id: \.self) { AfterText(after: $0).hidden() }
+                        startInTime.map { AfterText(after: .init($0)) }
                     }
                 }
             }
@@ -151,7 +145,7 @@ public struct CaptionInPlace: Equatable {
     var focus: RowFocus
     var isResting: Bool
 
-    public init(focus: RowFocus, setRest: SetRest?) {
+    public init(focus: RowFocus, setRest: SlotCount?) {
         self.focus = focus
         isResting = setRest?.isResting == true
     }
@@ -169,7 +163,7 @@ extension View {
     }
 }
 
-extension SetRest {
+extension SlotCount {
     /// A timed set's time in words, "30 seconds", during its "Start in"; nil otherwise.
     var startInTime: String? {
         guard case let .startIn(time) = kind else { return nil }
@@ -177,36 +171,28 @@ extension SetRest {
     }
 }
 
-/// The words at the caption line's end, "then rest 1:00", "30 seconds", or "last set": laid out
+/// The words at the caption line's end, "next rest 1:00", "30 seconds", or "last set": laid out
 /// through a rest too, faded, so the line keeps its height, and with all the words it keeps room
 /// for (`RowFocus.afterRoom`) laid out unseen, so the line is as tall in each of a set's states:
-/// "30 seconds" stays beside "Round 1 of 3 · Left" where "then rest 0:30" will wrap under it,
+/// "30 seconds" stays beside "Round 1 of 3 · Left" where "next rest 0:30" will wrap under it,
 /// and the line holds that second line's height throughout. Words that change fade where each
 /// is placed, the old gone before the new show, never legible together, both within the slot's
 /// swap (`SetMotion.restSwap`, `SetRoom.handOff`); each words a view of their own, so an unseen
-/// "then rest" never shows as it gives way. Subviews of `CaptionLine`, after its lead.
+/// "next rest" never shows as it gives way. Subviews of `CaptionLine`, after its lead.
 struct CaptionEndWords: View {
     let focus: RowFocus
     let isResting: Bool
 
     var body: some View {
-        ForEach(focus.afterRoom, id: \.self) { words in
-            text(words).hidden()
-        }
+        ForEach(focus.afterRoom, id: \.self) { AfterText(after: $0).hidden() }
         // None with nothing after the set, so no empty line sits under the lead.
         focus.after.map { after in
-            text(after)
+            AfterText(after: after)
                 .opacity(focus.showsAfter ? 1 : 0)
                 .modifier(SetRoomGoing(isResting: isResting))
                 .id(after)
                 .transition(Self.change)
         }
-    }
-
-    private func text(_ words: String) -> some View {
-        Text(AttributedString.monoNumbers(words, font: .ppCurrentProgress))
-            .font(.ppCurrentProgress)
-            .foregroundStyle(.pp(.textSecondary))
     }
 
     /// The old words fade over the swap's first part, the new over the next, as the figures
@@ -217,5 +203,24 @@ struct CaptionEndWords: View {
             insertion: .opacity.animation(.easeOut(duration: part).delay(part)),
             removal: .opacity.animation(.easeIn(duration: part)),
         )
+    }
+}
+
+/// What follows a set, in the caption line's type: "next" dimmer than what it names, as on the
+/// Lock Screen card; words with no label in one gray.
+struct AfterText: View {
+    let after: RowFocus.After
+
+    var body: some View {
+        let words = Text(AttributedString.monoNumbers(after.text, font: .ppCurrentProgress))
+        Group {
+            if let label = after.label {
+                let next = Text(label).foregroundStyle(Color.pp(.textTertiary))
+                Text("\(next) \(words.foregroundStyle(Color.pp(.textPrimary)))")
+            } else {
+                words.foregroundStyle(.pp(.textSecondary))
+            }
+        }
+        .font(.ppCurrentProgress)
     }
 }

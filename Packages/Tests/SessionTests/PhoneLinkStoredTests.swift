@@ -14,14 +14,25 @@ struct PhoneLinkStoredTests {
     /// Each test's own, as the link keeps what it applied there.
     private let defaults = UserDefaults(suiteName: "PhoneLinkStoredTests.\(UUID())")!
 
-    @Test("A Watch set whose write didn't land is confirmed by no state, and comes in again")
-    func unstoredSetComesAgain() async throws {
-        // A folder of its own, so its removal takes SQLite's files beside the store too.
+    /// A workout under way on a phone where no write lands, with the Watch's first set heard.
+    private struct Unstored {
+        let session: AppSession
+        let fake: PhoneLinkTests.FakeMirror
+        var link: PhoneLink?
+        /// The workout session as it started, before the set, and the Watch's message of the set.
+        let started: WorkoutSession
+        let log: Data
+    }
+
+    /// A folder of its own for a store, so its removal takes SQLite's files beside it too.
+    private static func storeFolder() throws -> URL {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        return folder
+    }
+
+    private func hearUnstoredSet(of workout: Workout, in folder: URL) async throws -> Unstored {
         let url = folder.appending(path: "PlusPlus.store")
-        let workout = WatchFixture.benchWorkout
         try await Store(modelContainer: ModelContainer(
             for: Store.schema,
             configurations: ModelConfiguration(schema: Store.schema, url: url),
@@ -38,7 +49,7 @@ struct PhoneLinkStoredTests {
             namer: .muscleGroupsOnly,
         )
         let fake = PhoneLinkTests.FakeMirror()
-        var link: PhoneLink? = PhoneLink(session: session, mirror: fake.mirror, defaults: defaults)
+        let link = PhoneLink(session: session, mirror: fake.mirror, defaults: defaults)
         let start = Date.now.addingTimeInterval(-30)
         session.start(on: workout.id, at: start)
         session.landOnFirstSet(at: start)
@@ -50,26 +61,35 @@ struct PhoneLinkStoredTests {
         ])).encoded()
         fake.watch.yield(.received(log))
         #expect(await eventually { session.workoutSession?.sets.count == 1 })
-        await session.workoutSessionWritesLanded()
+        return Unstored(session: session, fake: fake, link: link, started: started, log: log)
+    }
+
+    @Test("A Watch set whose write didn't land is confirmed by no state, and comes in again")
+    func unstoredSetComesAgain() async throws {
+        let folder = try Self.storeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let workout = WatchFixture.benchWorkout
+        var phone = try await hearUnstoredSet(of: workout, in: folder)
+        await phone.session.workoutSessionWritesLanded()
         // Let any state the log brings go out.
         try await Task.sleep(for: .seconds(PhoneLink.stateSpacing * 3))
-        #expect(fake.states().allSatisfy { $0.watchSeq == 0 })
+        #expect(phone.fake.states().allSatisfy { $0.watchSeq == 0 })
 
         // The app killed: relaunched on the workout session as stored, before the set.
-        link = nil
+        phone.link = nil
         let relaunched = AppSession(
             workout: workout,
-            workoutSession: started,
+            workoutSession: phone.started,
             store: nil,
             namer: .muscleGroupsOnly,
         )
         let again = PhoneLinkTests.FakeMirror()
         let other = PhoneLink(session: relaunched, mirror: again.mirror, defaults: defaults)
         again.watch.yield(.connected)
-        again.watch.yield(.received(log))
+        again.watch.yield(.received(phone.log))
         #expect(await eventually { again.states().last?.watchSeq == 1 })
         #expect(relaunched.workoutSession?.sets.count == 1)
-        _ = (link, other)
+        _ = (phone, other)
     }
 
     @Test("An end the Watch asked for before the log was read waits for the writes to land")
@@ -112,45 +132,17 @@ struct PhoneLinkStoredTests {
         "A Watch set heard before a Finish whose write failed is written again when it comes again",
     )
     func failedFinishWrittenAgain() async throws {
-        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let folder = try Self.storeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
-        let workout = WatchFixture.benchWorkout
-        try await Store(modelContainer: ModelContainer(
-            for: Store.schema,
-            configurations: ModelConfiguration(schema: Store.schema, url: url),
-        )).save(workout)
-        // Read-only, so every write throws, as a write that failed.
-        let readOnly = try ModelContainer(
-            for: Store.schema,
-            configurations: ModelConfiguration(schema: Store.schema, url: url, allowsSave: false),
-        )
-        let session = AppSession(
-            workout: workout,
-            store: Store(modelContainer: readOnly),
-            namer: .muscleGroupsOnly,
-        )
-        let fake = PhoneLinkTests.FakeMirror()
-        let link = PhoneLink(session: session, mirror: fake.mirror, defaults: defaults)
-        let start = Date.now.addingTimeInterval(-30)
-        session.start(on: workout.id, at: start)
-        session.landOnFirstSet(at: start)
-        let started = try #require(session.workoutSession)
-        fake.watch.yield(.connected)
-        let set = try #require(LiveWorkout(workout: workout, workoutSession: started).currentSet)
-        let log = try LinkMessage(session: started.id, body: .actions([
-            LinkAction(seq: 1, at: .now, action: .log(set)),
-        ])).encoded()
-        fake.watch.yield(.received(log))
-        #expect(await eventually { session.workoutSession?.sets.count == 1 })
+        let phone = try await hearUnstoredSet(of: WatchFixture.benchWorkout, in: folder)
+        let session = phone.session
         session.finish(at: .now)
         await session.writesLanded()
         let tries = session.finishes
 
         // The Watch, told of none, sends it again: the phone writes the workout again.
-        fake.watch.yield(.received(log))
+        phone.fake.watch.yield(.received(phone.log))
         #expect(await eventually { session.finishes > tries })
-        _ = link
+        _ = phone
     }
 }

@@ -20,8 +20,8 @@ extension AppSession {
         finished.workoutName = shownName
         finished.healthActivity = HealthActivity(logged: finished.sets, in: exercises)
         change(.save(finished))
-        // Log follows a finish, the Watch's too, so Add exercise goes with the workout, or the
-        // next workout shown would come up with it open.
+        // Another screen follows a finish, the Watch's too, so Add exercise goes with the
+        // workout, or the next workout shown would come up with it open.
         addExercise = nil
         // In the log from the finish, not from the read after its write lands, so Log's first
         // frame after it already holds it, and the Health prompt is there with it
@@ -35,15 +35,34 @@ extension AppSession {
         if trip == nil || trip?.place == .log {
             justFinished = finished.id
         }
+        self.finished = FinishedWorkout(workoutSession: finished, workout: current)
         deleteIfCleared()
         health.offerAtFinish()
         catchUpHealth()
+    }
+
+    /// Whether a Start pressed on `workout` may still start: only on the open workout, while
+    /// its screen shows, once it has an exercise, with none in progress and no switch under way.
+    /// A workout switched away from, or being switched away from, starts nothing: the switch
+    /// stops Start. So does back from a pushed one within Start's beats, which would otherwise
+    /// start a workout with no screen showing it.
+    public func canStart(on workout: Workout.ID) -> Bool {
+        workoutSession == nil && !isSwitching && showing == .workout && workout == current.id
+            && !current.exercises.isEmpty
     }
 
     /// Ends the workout keeping nothing of it, as if Start never ran: Log has nothing to bring in.
     /// A workout cleared to nothing is deleted with it.
     public func discard() {
         send(.did(.discard))
+    }
+
+    /// A workout cleared to nothing while in progress was kept; once it ends, it is deleted, as
+    /// any cleared workout is. Called once `workoutSession` is nil, or the save keeps it.
+    func deleteIfCleared() {
+        if current.isEmpty {
+            saves.yield(currentSave)
+        }
     }
 
     /// Pauses the workout, or resumes it if paused.

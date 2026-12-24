@@ -13,18 +13,25 @@ public final class WatchWorkout {
     public internal(set) var linked: LinkedWorkout?
     /// Whether the phone answered the last thing sent.
     public internal(set) var isPhoneInReach = true
+    /// The phone's Health access, as it last told; nil until it has.
+    public internal(set) var phoneHealth: HealthAccess?
     /// The last workout's end, for the finished page, until Done.
     public internal(set) var ended: LinkEnd?
     /// Why the workout session stopped while the workout ran, until Continue (`continueHere()`)
     /// or Leave (`leaveStopped()`); nil once the workout is over, however the Watch hears it.
     public var stopped: WatchStop? {
-        live?.workoutSession.isInProgress == true ? stop : nil
+        isInProgress ? stop : nil
     }
 
     /// `stopped`, kept until a Continue, a Leave, or a Start clears it.
     var stop: WatchStop?
     /// The workout session's newest heart rate, shown while fresh (`HeartRate.shown(at:)`).
-    public private(set) var heartRate: HeartRate?
+    public internal(set) var heartRate: HeartRate?
+    /// The reading the phone was last sent, and for which workout session (`take(_:)`).
+    @ObservationIgnored var sentHeartRate: (session: UUID, reading: HeartRate)?
+    /// Every reading since the last Start, sent to the phone once it has finished the workout
+    /// (`sendHeartRates(of:)`). In memory alone: a relaunch keeps those from then on.
+    @ObservationIgnored var heartRates: [HeartRate] = []
 
     let mirror: WorkoutMirror
     /// The second way to the phone, for what the wrist holds once no workout session links the
@@ -33,11 +40,13 @@ public final class WatchWorkout {
     private let haptic: @MainActor (WatchHaptic) -> Void
     let write: @MainActor (Data?) -> Void
     let now: () -> Date
-    /// What held actions' resends (`resendInterval`) and Start's wait (`startWait`) run on.
+    /// What the waits on the phone run on: resends, Start's, and a held workout session's.
     let timer: any Clock<Duration>
     /// Runs alone, with no phone: the demo.
     private(set) var isAlone = false
     var clock: Task<Void, Never>?
+    /// The save and send a number just changed waits for (`changedSoon()`).
+    var changing: Task<Void, Never>?
     private var listening: Task<Void, Never>?
     var resending: Task<Void, Never>?
     /// Whether a workout session runs to send on: one begun or recovered here, or one the phone
@@ -111,11 +120,6 @@ public final class WatchWorkout {
         }
     }
 
-    /// The workout as the wrist shows it now.
-    public var live: LiveWorkout? {
-        linked?.live
-    }
-
     // MARK: Starting and ending
 
     /// Listens to the phone: from launch, for the app's life.
@@ -134,6 +138,7 @@ public final class WatchWorkout {
                 handled()
             }
         }
+        followPhoneHealth()
         queue.open()
     }
 
@@ -141,6 +146,7 @@ public final class WatchWorkout {
     /// that mirrors to the phone, and waits for the phone's first state (`awaitedStart`).
     public func start() async {
         ended = nil
+        heartRates = []
         planAsked = nil
         isAlone = false
         stop = nil
@@ -215,7 +221,11 @@ public final class WatchWorkout {
         if !followsSession {
             followPause(from: before)
         }
-        changed()
+        if case .change = action {
+            changedSoon()
+        } else {
+            changed()
+        }
     }
 
     private func finishOnWrist(_ before: LiveWorkout, action: WorkoutAction, at date: Date) {
@@ -236,13 +246,6 @@ public final class WatchWorkout {
     }
 
     // MARK: What time does
-
-    /// Saves, sends, and sets the clock for the next change.
-    private func changed() {
-        write(linked.flatMap { try? JSONEncoder().encode($0) })
-        sendHeld()
-        reschedule()
-    }
 
     func reschedule() {
         clock?.cancel()
@@ -340,6 +343,7 @@ extension WatchWorkout {
         case .connected:
             isPhoneInReach = true
             hasSession = true
+            sentHeartRate = nil // A phone app launched since has none.
             sendHeld()
         case let .received(data):
             isPhoneInReach = true
@@ -348,14 +352,10 @@ extension WatchWorkout {
         case .disconnected:
             isPhoneInReach = false
             resendHeld()
-        case .ended:
+        case .ended, .takenOver:
             hasSession = false
-            sessionStopped(byAnotherApp: false)
+            sessionStopped(byAnotherApp: event == .takenOver)
             endHeldSession() // Gone before its limit: what it held goes queued now.
-        case .takenOver:
-            hasSession = false
-            sessionStopped(byAnotherApp: true)
-            endHeldSession()
         case let .paused(date):
             sessionChanged(to: .paused, at: date)
         case let .resumed(date):
@@ -363,7 +363,8 @@ extension WatchWorkout {
         case let .pauseOrResumeRequested(date):
             pauseOrResume(askedAt: date)
         case let .heartRate(reading):
-            heartRate = reading
+            take(reading)
+            heartRates.append(reading)
         }
     }
 
@@ -387,14 +388,8 @@ extension WatchWorkout {
             // A queued end answers only what the wrist holds: a late copy never ends a Start.
             guard !queued || holds(message.session) else { return }
             take(end, for: message.session)
-        case .actions:
+        case .actions, .heartRate, .heartRates:
             break
         }
     }
-}
-
-/// A set whose count is due, in its workout session.
-private struct DueCount: Equatable {
-    let session: UUID
-    let set: PlannedSet
 }

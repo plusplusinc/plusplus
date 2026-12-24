@@ -153,21 +153,6 @@ extension LinkBothEndsTests {
         _ = link
     }
 
-    @Test("A Watch relaunched while holding sets for a workout the phone ended keeps them")
-    func relaunchKeepsHeld() async throws {
-        let link = try await start()
-        _ = try await wristHoldsAfterEnd()
-        let saved = try JSONEncoder().encode(#require(watch.linked))
-        let relaunched = WatchWorkout(
-            mirror: .unavailable,
-            saved: saved,
-            write: { _ in },
-            haptic: { _ in },
-        )
-        #expect(relaunched.linked?.pending.count == 1)
-        _ = link
-    }
-
     @Test("Sets held for the last workout go again until joined, past the next one's state")
     func earlierHeldGoUntilJoined() async throws {
         let link = try await start()

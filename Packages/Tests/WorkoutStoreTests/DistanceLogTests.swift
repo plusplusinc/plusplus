@@ -104,8 +104,34 @@ struct DistanceLogTests {
         #expect(start.target == Self.twoMiles)
     }
 
+    @Test("Added again, a run whose sets differ starts each at the distance last logged for it")
+    func lastLoggedEach() throws {
+        var row = try DistanceTests.row("running", in: .pounds)
+        row.plan.sets = 3
+        row.plan.rest = .byHand(seconds: 200)
+        row.setVariable(true, .target)
+        let session = LogFixture.workoutSession(daysAgo: 0, [
+            LogFixture.set("running", round: 1, Self.twoMiles, row: row.id),
+            // Logged once the app read in kilometers.
+            LogFixture.set("running", round: 2, .distance(Distance(5, .kilometers)), row: row.id),
+        ])
+        let start = row.exercise.startingPlan(
+            in: .pounds,
+            lastSet: LastNumbers(row.plan, setAt: .distantPast),
+            lastLogged: session.lastLogged("running"),
+            on: row,
+        )
+        let again = WorkoutExercise(exercise: row.exercise, plan: start)
+        let targets = (1 ... 3).map { again.plannedNumbers(round: $0).target }
+        #expect(targets[0] == Self.twoMiles)
+        #expect(targets[1].isSame(as: .distance(Distance(5, .kilometers))))
+        #expect(targets[1].distanceUnit == .miles)
+        #expect(targets[2] == Self.mile, "not done, it keeps its own")
+        #expect(start.rest == row.exercise.defaultPlan(in: .pounds).rest)
+    }
+
     @Test("Distances last set stay beside the reps and time an exercise was set at before")
-    func lastSet() {
+    func lastSet() throws {
         let timed = LastNumbers(
             ExercisePlan(sets: 1, target: .time(seconds: 600)),
             setAt: .distantPast,
@@ -117,6 +143,9 @@ struct DistanceLogTests {
         )
         #expect(far.numbers.distance == Distance(2, .miles))
         #expect(far.numbers.seconds == 600)
+        let start = try DistanceTests.row("running", in: .pounds).exercise
+            .startingPlan(in: .pounds, lastSet: far, lastLogged: nil, on: nil)
+        #expect(start.target == Self.twoMiles)
     }
 
     @Test("The Watch is sent each distance in the unit shown, and each set's own")

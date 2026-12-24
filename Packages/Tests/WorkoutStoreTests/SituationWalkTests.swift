@@ -181,7 +181,7 @@ extension SituationWalkTests {
             more.target = switch numbers.target {
             case let .reps(reps): .reps(reps + 1)
             case let .time(seconds): .time(seconds: seconds + 5)
-            case let .distance(far): .distance(far.stepped(by: .up) ?? far)
+            case let .distance(far): .distance(Distance(far.amount + far.unit.step, far.unit))
             }
             return more
         }

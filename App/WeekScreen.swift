@@ -84,9 +84,6 @@ struct WeekScreen: View {
     /// Whether the title has scrolled out of sight under the bar, for its small copy to show,
     /// as on Workouts.
     @State private var isTitleUnderBar = false
-    /// Whether the title has been reported in sight: the first report, as the screen lays out,
-    /// says it is not (`WorkoutsScreen.hasSeenTitle`).
-    @State private var hasSeenTitle = false
     /// End asked on the pushed workout in progress: its dialog shows from here, outside the
     /// stack, as on Workouts.
     @State private var pushedEnd: EndChoices?
@@ -134,15 +131,7 @@ struct WeekScreen: View {
                             .ppFixedTitleFont()
                             .foregroundStyle(.pp(.textPrimary))
                             .accessibilityAddTraits(.isHeader)
-                            .onScrollVisibilityChange(threshold: 0.01) { isVisible in
-                                if isVisible {
-                                    hasSeenTitle = true
-                                }
-                                guard hasSeenTitle else { return }
-                                withAnimation(.fade) {
-                                    isTitleUnderBar = !isVisible
-                                }
-                            }
+                            .marksTitle(underBar: $isTitleUnderBar)
                         SpokenHeader("Days")
                             .padding(.top, Self.daysGap)
                         DayToggles(

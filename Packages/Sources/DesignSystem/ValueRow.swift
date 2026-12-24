@@ -42,6 +42,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
     private let onToggle: () -> Void
     private let onStep: (StepKey) -> Void
 
+    @State private var rulerSteps = RulerSteps()
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -229,7 +230,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
                     )
                 if let ruler {
                     // Edge to edge of the fill, under the keys.
-                    ruler.shown(isOpen)
+                    ruler.shown(isOpen).steps(rulerSteps)
                         .padding(.bottom, Self.inset)
                 }
             }
@@ -316,6 +317,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
 
     private func step(_ key: StepKey) {
         guard key == .increase ? canIncrease : canDecrease else { return }
+        rulerSteps.count += 1
         withAnimation(Animation.quickChange) {
             onStep(key)
         }

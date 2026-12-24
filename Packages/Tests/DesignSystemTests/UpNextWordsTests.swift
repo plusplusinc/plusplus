@@ -12,7 +12,7 @@ struct UpNextWordsTests {
             side: side,
             figures: [.init(number: "10", unit: "reps"), .init(number: "25", unit: "lb")],
             spokenFigures: "10 reps, 25 pounds",
-            after: "then rest 1:00",
+            after: .init(label: "next", "rest 1:00"),
         )
     }
 

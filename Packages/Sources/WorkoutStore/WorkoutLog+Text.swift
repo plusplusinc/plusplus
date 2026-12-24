@@ -219,10 +219,28 @@ extension WorkoutSession {
     }
 }
 
+extension GroupWorkout {
+    /// "9 sets".
+    public func setsText(locale: Locale = .current) -> String {
+        counted(sets, "set", "sets", locale: locale)
+    }
+}
+
 extension GroupRecency {
     /// "Core, 0 sets", read after Balance's "Sets" caption.
     public func spokenText(locale: Locale = .current) -> String {
         "\(group.name), \(counted(sets, "set", "sets", locale: locale))"
+    }
+
+    /// "Last trained 16 days ago", "Last trained yesterday", or "Not trained yet": any finished
+    /// workout counts, one before the period too.
+    public func lastTrainedText(locale: Locale = .current) -> String {
+        guard let daysAgo else { return "Not trained yet" }
+        return switch daysAgo {
+        case ...0: "Last trained today"
+        case 1: "Last trained yesterday"
+        default: "Last trained \(daysAgo.localized(locale)) days ago"
+        }
     }
 }
 

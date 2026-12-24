@@ -112,11 +112,7 @@ public struct EquipmentList: Equatable, Sendable {
     /// The pieces whose names contain the query, in display order, by the exercise search's
     /// folding; a query with nothing left to match matches them all.
     public func matching(_ query: String) -> [Equipment] {
-        let query = lettersAndDigits(query)
-        guard !query.isEmpty else { return all }
-        return all.filter { piece in
-            name(of: piece).map { lettersAndDigits($0).localizedStandardContains(query) } ?? false
-        }
+        all.matching(query) { name(of: $0) ?? "" }
     }
 
     /// Whether a piece, other than `id` if given, is named `name`, by the one rule for a taken

@@ -268,7 +268,8 @@ reports, passed or failed. The next holder gets it with the last one's apps and 
 30 minutes (`PLUSPLUS_SIM_IDLE_MINUTES`) goes to whoever waits, and only the scripts count as
 use, so an agent driving it with raw commands asks `scripts/sim.sh udid` for its id in each. Past two a boot waits up to
 five minutes, then exits 75 naming the holders. They are permanent because a new simulator is
-slow to boot and needs the maintainer's approval in the Claude app. `PLUSPLUS_SIMULATOR` names another.
+slow to boot and needs the maintainer's approval. `PLUSPLUS_SIMULATOR` names another.
+Builds take turns too, two at once, with the same wait and exit (`scripts/build-slots.py`).
 
 The feature subagents in `.claude/agents/`, the planner, builder, and verifier, run one at a time on a slice's branch, because
 each phase needs the last one's files. The planner and builder work in the slice's worktree. A

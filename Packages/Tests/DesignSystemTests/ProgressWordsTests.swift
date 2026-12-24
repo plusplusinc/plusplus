@@ -20,7 +20,7 @@ struct ProgressWordsTests {
         word: String = "Set",
         isDone: Bool = false,
         side: String? = nil,
-        after: String? = nil,
+        after: RowFocus.After? = nil,
     ) -> RowFocus {
         RowFocus(
             place: SetPlace(
@@ -79,7 +79,7 @@ struct ProgressWordsTests {
 
     @Test("A timed set reads as a set of reps, whatever its caption's end says")
     func timed() {
-        let counting = Self.focus(2, after: "then rest 1:00")
+        let counting = Self.focus(2, after: .init(label: "next", "rest 1:00"))
         #expect(Self.reads(counting) == "Set 2 of 3")
         #expect(Self.changes(counting, Self.focus(2, isDone: true)) == [.end])
     }

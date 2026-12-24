@@ -53,6 +53,8 @@ class StandIns(unittest.TestCase):
         # No wrangler on this PATH, so a run that reaches the link stops before it archives.
         self.env = {"PATH": f"{tools}:/usr/bin:/bin", "HOME": os.environ["HOME"],
                     "CALLS": str(self.calls), "PLUSPLUS_OLDER_SCHEMA": "1",
+                    # Its stand-in builds are in no real build's way.
+                    "PLUSPLUS_NO_BUILD_SLOT": "1",
                     "NO_DEVICES": '{"result": {"devices": []}}',
                     "PLUSPLUS_BUILDS_WORKER": "builds", "PLUSPLUS_BUILDS_HOST": "builds.example"}
 
@@ -114,7 +116,7 @@ class ScratchRepository(StandIns):
         root = Path(self.dir.name) / "repo"
         (root / "scripts").mkdir(parents=True)
         (root / "App").mkdir()
-        for name in ("device.sh", "common.sh"):
+        for name in ("device.sh", "common.sh", "build-slots.py"):
             shutil.copy2(DEVICE.parent / name, root / "scripts" / name)
         subprocess.run(["git", "init", "-q", str(root)], check=True)
         self.store = root / "Packages/Sources/WorkoutStore"

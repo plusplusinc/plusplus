@@ -6,8 +6,8 @@ struct WaitShownTests {
     private static let locale = Locale(identifier: "en_US")
 
     /// What a countdown of `kind`, 10 s long, reads with `left` seconds to go, held there.
-    private static func reads(_ kind: SetRest.Kind, left: Double) -> String {
-        let block = RestBlock(stage: .open, length: 10, pausedLeft: left)
+    private static func reads(_ kind: SlotCount.Kind, left: Double) -> String {
+        let block = RestBlock(stage: .open, length: 10, state: .held(left: left))
         return RestBlock.text(
             block.left(at: .now, within: kind.shown(length: 10)),
             locale: locale,
@@ -16,7 +16,7 @@ struct WaitShownTests {
 
     @Test("Start in reads 0:00 at its end, and 0:10 while its count has not yet begun")
     func startIn() {
-        let kind = SetRest.Kind.startIn(time: "30 seconds")
+        let kind = SlotCount.Kind.startIn(time: "30 seconds")
         // Held there before its set begins (`LiveWorkout.startInHold`).
         #expect(Self.reads(kind, left: 0) == "0:00")
         #expect(Self.reads(kind, left: 0.4) == "0:01")

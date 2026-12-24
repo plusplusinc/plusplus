@@ -173,5 +173,10 @@ struct DistanceTests {
             let workout = try Workout(exercises: [Self.row(id, in: .pounds)])
             #expect(workout.estimatedSeconds == seconds + LiveWorkout.startIn, "\(id)")
         }
+        // As it reads beside the workout's name: three runs of 3 mi, 30 min each.
+        var row = try Self.row("running", in: .pounds)
+        row.plan.sets = 3
+        row.plan.target = .distance(Distance(3, .miles))
+        #expect(Workout(exercises: [row]).summary?.length == "95 min")
     }
 }

@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// A workout's row on the Workouts list: its name, wrapping, with its length trailing; under it
-/// its shape. The muscles are a bar of segments (`SegmentedBar`) in `barShare` of the row's
-/// width, as long as `fill` of that, with each group's word under the start of its segment, or
+/// A workout's row on the Workouts list: its name, wrapping, with its length trailing
+/// (`NameAndLength`); under it its shape. The muscles are a bar of segments (`SegmentedBar`) in
+/// `barShare` of the row's width, as long as `fill` of that, with each group's word under the start
+/// of its segment, or
 /// just after the word before when the segment is short; the kind trails level with the bar
 /// and the equipment level with the words, as many pieces as fit and "+N" for the rest. With no
 /// shape, the name alone. At the accessibility sizes, one column: the name, the bar across the
@@ -154,10 +155,7 @@ public struct WorkoutRow: View {
                 nameText
                 shape.map(stacked)
             } else {
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.md) {
-                    nameText
-                    shape.map { lengthText($0.length) }
-                }
+                NameAndLength(length: shape?.length) { nameText }
                 shape.map(lines)
             }
             next.map { next in
@@ -190,13 +188,6 @@ public struct WorkoutRow: View {
             .multilineTextAlignment(.leading)
             .lineLimit(isNameOneLine && !dynamicTypeSize.isAccessibilitySize ? 1 : nil)
             .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func lengthText(_ length: String) -> some View {
-        Text(AttributedString.monoNumbers(length, font: .ppWorkoutLengthNumber))
-            .font(.ppWorkoutLength)
-            .foregroundStyle(.pp(.textPrimary))
-            .fixedSize()
     }
 
     private func detail(_ text: String) -> some View {
@@ -244,9 +235,7 @@ public struct WorkoutRow: View {
             FlowLayout(spacing: Spacing.sm) {
                 words(shape.words)
             }
-            Text(AttributedString.monoNumbers(shape.length, font: .ppWorkoutLengthNumber))
-                .font(.ppWorkoutLength)
-                .foregroundStyle(.pp(.textPrimary))
+            LengthText(shape.length)
             Text(shape.kind)
             Text(shape.equipment.isEmpty ? "No equipment" : shape.equipment.joined(separator: ", "))
         }

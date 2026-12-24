@@ -57,7 +57,7 @@ struct CurrentExerciseSnapshotTests {
             ],
             spokenFigures: "10 reps, 25 pounds per side",
         )
-        focus.after = "then rest 2:00"
+        focus.after = .init(label: "next", "rest 2:00")
         focus.sets = Self.labeled
         focus.note = note
         return Row(

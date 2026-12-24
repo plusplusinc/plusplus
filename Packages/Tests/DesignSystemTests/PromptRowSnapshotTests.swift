@@ -20,7 +20,7 @@ struct PromptRowSnapshotTests {
         let view = VStack(spacing: Spacing.lg) {
             PromptRow("Sync to Apple Health", take: { }, dismiss: { })
             PromptNote(Self.note, held: nil)
-            PromptNote(Self.note, held: KeyFill(length: 5, ends: .now, pausedLeft: 2.5))
+            PromptNote(Self.note, held: KeyFill(length: 5, state: .held(left: 2.5)))
         }
         .padding(Spacing.md)
         .background(Color.pp(.background))

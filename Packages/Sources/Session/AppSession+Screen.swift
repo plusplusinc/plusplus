@@ -15,23 +15,28 @@ extension AppSession {
         case weekWorkout
         /// Log, its tabs showing.
         case log
+        /// The open workout, pushed onto Log from a Balance row, or made from one.
+        case logWorkout
         /// A finished workout session, pushed onto Log from its History tab.
         case workoutSession(WorkoutSession.ID)
+        /// The workout just finished, until Done goes on to Log.
+        case finished
 
         /// Whether something is pushed, so the edge swipe goes back rather than opening the
         /// drawer.
         public var isPushed: Bool {
             switch self {
-            case .pushedWorkout, .weekWorkout, .workoutSession: true
-            case .workout, .workouts, .week, .log: false
+            case .pushedWorkout, .weekWorkout, .logWorkout, .workoutSession: true
+            case .workout, .workouts, .week, .log, .finished: false
             }
         }
     }
 
     /// While a workout is in progress, and through a trip's lead, as a finish's before Log
-    /// (`isHeldStill`), the drawer stays shut: neither ++ nor a swipe opens it, only the trip.
+    /// (`isHeldStill`), the drawer stays shut: neither ++ nor a swipe opens it, only the trip. So
+    /// it does on the screen after a workout, which Done alone leaves, by a trip to Log.
     public var isDrawerLocked: Bool {
-        isInProgress || isHeldStill
+        isInProgress || isHeldStill || screen == .finished && trip == nil
     }
 
     /// Through a trip's lead, as a finish's "++" and the rest after it, the screen holds still:
@@ -52,9 +57,9 @@ extension AppSession {
     }
 
     /// Shows `place` by way of the drawer, so the eye sees where it went. From a closed drawer,
-    /// as Log's Go to Workouts and a finish go, the drawer first opens with its own motion,
-    /// marking the place showing, and is held open longer: the mark waits until the slide has
-    /// visibly arrived plus a hold (`opening.arrival` + `opening.holdBefore`), and stays on
+    /// as Log's Go to Workouts and Done after a workout go, the drawer first opens with its own
+    /// motion, marking the place showing, and is held open longer: the mark waits until the slide
+    /// has visibly arrived plus a hold (`opening.arrival` + `opening.holdBefore`), and stays on
     /// `place` for `opening.holdAfter` more once it has landed. From an open one, as a drawer
     /// row is tapped, the mark sets off at once. The mark moves to `place` (`drawerMark`); once
     /// `markWait` has passed, the caller's wait for the mark to land and rest there, plus any
@@ -65,9 +70,9 @@ extension AppSession {
     /// drawer mid-trip, a tap beside it or a swipe, ends it on `place` (`closeDrawer()`). Where
     /// the drawer is kept shut it goes straight there.
     ///
-    /// With a `lead`, as after a finish's "++", the trip waits that long before the drawer
-    /// opens, `place` pending from the call, so whatever ends a trip ends the wait too. Through
-    /// the lead the screen holds still (`isHeldStill`), so only the trip opens the drawer.
+    /// With a `lead` the trip waits that long before the drawer opens, `place` pending from the
+    /// call, so whatever ends a trip ends the wait too. Through the lead the screen holds still
+    /// (`isHeldStill`), so only the trip opens the drawer.
     ///
     /// The lead, the opening, the mark, and the close are one task on `beatClock`, the trip's
     /// step moving on with it (`DrawerTrip`). A trip to Log leaves a finish's workout waiting for
@@ -174,7 +179,7 @@ extension AppSession {
     func endTrip(showing place: Showing) {
         trip?.beats?.cancel()
         trip = nil
-        if place != .log {
+        if place != .log, place != .finished {
             justFinished = nil
         }
     }
@@ -185,13 +190,14 @@ extension AppSession {
         switch place {
         case .workouts: screen = .workouts
         case .week: screen = .week
-        case .log: screen = .log
+        case .log: arriveOnLog()
+        case .finished: screen = .finished
         case .workout: break
         }
     }
 
-    /// Pops the workout pushed onto the Workouts screen or Week, showing that screen again, as
-    /// its back button and back swipe do. A push goes through `open`, `startNew`, or
+    /// Pops the workout pushed onto the Workouts screen, Week, or Log, showing that screen again,
+    /// as its back button and back swipe do. A push goes through `open`, `startNew`, or
     /// `startNewInWeek`. Add exercise goes with the workout, and so does New's ask to open it: a
     /// sheet set as a back swipe ends, with nothing left to show it, would otherwise come up over
     /// the next workout shown. Refused while a workout is in progress, which nothing leaves until
@@ -205,17 +211,56 @@ extension AppSession {
         case .weekWorkout:
             screen = .week
             leaveWeekIfEmpty()
+        case .logWorkout: screen = .log
         default: return
         }
         opensAddExerciseOnShow = false
         addExercise = nil
     }
 
-    /// The list a screen a workout is pushed onto draws, Workouts or Routine: `held`, the list
-    /// as the push left it, while something is pushed, so an edit to the workout redraws nothing
-    /// hidden; the list as it is now once nothing is, whatever popped it.
+    /// Pushes a new, empty workout onto `place`, the Workouts screen or Log; an empty one open
+    /// already is shown as it is. Nothing is saved for the new workout until it changes. Either
+    /// way Add exercise starts with no filter: to the person, New is a different workout.
+    public func startNew(on place: Showing = .workouts) async {
+        guard !isSwitching else { return }
+        addExerciseFilter = ExerciseFilter()
+        guard !current.isEmpty else {
+            return show(current, on: pushedScreen(on: place))
+        }
+        await switchTo(pushing: pushedScreen(on: place)) { Workout() }
+    }
+
+    /// New from the Workouts list's Create workout row, shown while any of its filters is on, or
+    /// from Balance's, on Log, for a muscle group no workout trains: `startNew()`, then Add
+    /// exercise starts on the list's Muscle and Equipment filters, its Length carrying nothing,
+    /// and comes up by itself once the workout screen has arrived and the new workout has rested
+    /// (`takeAddExerciseOnShow(after:isTouched:)`), with no filter if none carried.
+    public func startNew(
+        from listFilter: WorkoutFilter,
+        on place: Showing = .workouts,
+    ) async {
+        guard !isSwitching else { return }
+        await startNew(on: place)
+        guard current.isEmpty else { return }
+        // After the show, whose reset on a new workout's id would wipe it.
+        addExerciseFilter = listFilter.carried
+        opensAddExerciseOnShow = true
+    }
+
+    /// The list a screen a workout is pushed onto draws, Workouts, Routine, or Log: `held`, the
+    /// list as the push left it, while something is pushed, so an edit to the workout redraws
+    /// nothing hidden; the list as it is now once nothing is, whatever popped it.
     public func listed(heldWhilePushed held: [Workout]?) -> [Workout] {
         if screen.isPushed, let held { held } else { listed }
+    }
+
+    /// The screen a workout opened from `place` is pushed onto it as.
+    func pushedScreen(on place: Showing) -> Screen {
+        switch place {
+        case .week: .weekWorkout
+        case .log: .logWorkout
+        case .workouts, .workout, .finished: .pushedWorkout
+        }
     }
 
     /// The place showing: the Workouts screen, Log, or a workout, which the drawer marks as
@@ -225,7 +270,8 @@ extension AppSession {
         case .workouts: .workouts
         case .week: .week
         case .log, .workoutSession: .log
-        case .workout, .pushedWorkout, .weekWorkout: .workout
+        case .workout, .pushedWorkout, .weekWorkout, .logWorkout: .workout
+        case .finished: .finished
         }
     }
 
@@ -250,6 +296,8 @@ extension AppSession {
         case week
         case log
         case workout
+        /// The screen after a workout, which the drawer marks as it does a workout.
+        case finished
     }
 
     /// Whether the open workout has anything to delete, for the workout screen's Delete: one

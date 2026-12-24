@@ -7,12 +7,9 @@ import WorkoutStore
 
 @main
 struct PlusPlusApp: App {
-    /// Nil when the store won't open: the app still works, and nothing saves. Better than a
-    /// crash at every launch, or a store quietly opened somewhere else. A store a newer version
-    /// saved is the one cause told apart, as updating opens it (`isSavedByNewerVersion`).
-    private let store: Store?
-    /// Whether the store was saved by a newer version of the app: then only `UpdateScreen` shows.
-    private let isSavedByNewerVersion: Bool
+    /// Opened by `WorkoutLauncher`, and held here so a scene made again finds it open; nil until
+    /// it opens.
+    @State private var store: Store?
     private let namer: WorkoutNamer
     /// Whether to start from an empty store, as the UI tests do.
     private let resetsStore: Bool
@@ -20,18 +17,6 @@ struct PlusPlusApp: App {
     @State private var look: Look
 
     init() {
-        do {
-            store = try Store.open(.local)
-            isSavedByNewerVersion = false
-        } catch is Store.SavedByNewerVersion {
-            Logger.app.error("A newer version saved the store: asking for the update")
-            store = nil
-            isSavedByNewerVersion = true
-        } catch {
-            Logger.app.fault("The store didn't open, so nothing will save: \(error)")
-            store = nil
-            isSavedByNewerVersion = false
-        }
         #if DEBUG
         namer = LaunchOptions.usesFallbackNames ? .muscleGroupsOnly : .standard
         resetsStore = LaunchOptions.resetsStore
@@ -60,27 +45,21 @@ struct PlusPlusApp: App {
 
     var body: some Scene {
         WindowGroup {
-            Group {
-                if isSavedByNewerVersion {
-                    UpdateScreen()
-                } else {
-                    WorkoutLauncher(store: store, namer: namer, resetsStore: resetsStore)
+            WorkoutLauncher(store: $store, namer: namer, resetsStore: resetsStore)
+                // The window itself is held, so the bars, sheets, alerts, and keyboard follow;
+                // nil with Automatic on lets it follow the phone. Void draws only where the
+                // scheme is dark (`Color.pp`).
+                .preferredColorScheme(look.colorScheme)
+                .environment(\.isVoid, look.isVoid)
+                .environment(look)
+                .modifier(AppWeightUnit())
+                #if DEBUG
+                // The public value can't be set; its underscored twin is what it reads.
+                .transformEnvironment(\._accessibilityReduceMotion) { reduces in
+                    reduces = reduces || LaunchOptions.reducesMotion
                 }
-            }
-            // The window itself is held, so the bars, sheets, alerts, and keyboard follow;
-            // nil with Automatic on lets it follow the phone. Void draws only where the
-            // scheme is dark (`Color.pp`).
-            .preferredColorScheme(look.colorScheme)
-            .environment(\.isVoid, look.isVoid)
-            .environment(look)
-            .modifier(AppWeightUnit())
-            #if DEBUG
-            // The public value can't be set; its underscored twin is what it reads.
-            .transformEnvironment(\._accessibilityReduceMotion) { reduces in
-                reduces = reduces || LaunchOptions.reducesMotion
-            }
-            .buildNoteAtLaunch()
-            #endif
+                .buildNoteAtLaunch()
+                #endif
         }
     }
 }

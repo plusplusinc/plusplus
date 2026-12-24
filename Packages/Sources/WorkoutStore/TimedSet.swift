@@ -219,9 +219,12 @@ extension LiveWorkout {
     /// now. A timed set with none due counts from the rest's move on, when that just happened,
     /// else opens on `startIn` from now; a reps set with none due begins nothing. Every "Start
     /// in" holds 0:00 for `startInHold` before the set begins. A count kept for no set goes. The
-    /// rest of the workout is unchanged until the rest before the set moves on.
+    /// rest of the workout is unchanged until the rest before the set moves on. Left open
+    /// (`LeftOpen`), none begins until the person keeps going: a timed set's count would run out
+    /// and log itself behind the question, and the hours would be the workout's.
     func beginningCount(at now: Date) -> WorkoutSession {
-        guard workoutSession.isInProgress, setCount == nil else { return workoutSession }
+        guard workoutSession.isInProgress, setCount == nil, leftOpen(at: now) == nil
+        else { return workoutSession }
         var begun = workoutSession
         begun.count = nil
         guard let set = currentSet else { return begun }
@@ -295,8 +298,11 @@ extension LiveWorkout {
     /// at the time done, as a log at that moment logs it, and one whose count ran out at its full
     /// time. A timed set still in "Start in" logs nothing: it never began. Paused, the set is
     /// logged as the pause began, where its count stopped, so its time of day and its clock agree.
+    /// Left open (`LeftOpen`), it finishes at its last logged set instead.
     public func finishing(at now: Date) -> WorkoutSession {
-        loggingCount(at: now).finishing(at: now)
+        let logged = loggingCount(at: now)
+        return leftOpen(at: now) == nil
+            ? logged.finishing(at: now) : logged.finishingAtLastLogged()
     }
 
     /// The set counting at `now` logged as a Finish then logs it (`finishing(at:)`), the workout

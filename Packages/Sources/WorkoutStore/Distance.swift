@@ -80,14 +80,6 @@ public struct Distance: Equatable, Sendable {
         guard let unit, unit != self.unit else { return self }
         return Self((meters / unit.metersEach).landingOnHundredths, unit)
     }
-
-    /// The next mark of its unit's step that way, held to its range; nil at the end it moves
-    /// toward.
-    func stepped(by direction: StepDirection) -> Self? {
-        let mark = amount.nextMark(of: unit.step, by: direction)
-        return amount.stepped(delta: mark - amount, within: unit.range)
-            .map { Self(setting: $0, unit) }
-    }
 }
 
 extension Distance {

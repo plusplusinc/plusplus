@@ -17,6 +17,9 @@ public enum WorkoutPhase: Equatable, Sendable {
     /// A workout, at rest on a set that is up: the key takes a log, a timed set's early while
     /// its count runs, which the stored workout says (`statusOfSet(shown:stored:at:)`).
     case running
+    /// "Log early" tapped, its log stored but not yet shown: the set is drawn stopped at the tap
+    /// while its key fills, then its log enters as any other (`logEarly(_:storing:)`).
+    case loggingEarly(PlannedSet)
     /// A workout at rest on a set's "Start in", reps or timed: it is still drawn, until the
     /// count's watch ends it inside its own animation (`startCount()`). A hold on the stored
     /// count's answer, not a copy of it: the key takes no log.
@@ -83,12 +86,14 @@ public enum WorkoutPhase: Equatable, Sendable {
             case countingIn
             /// Up: a timed set counting, or a reps set.
             case up
+            /// "Log early" just tapped, its key filling.
+            case loggedEarly
         }
 
         /// An ending's beats, in order.
         public enum Beat: Comparable, Sendable {
-            /// Begun: the key still in its bar. A finish rests here, under its "++" and the trip
-            /// to Log, until the screen goes (`isEndBegun`).
+            /// Begun: the key still in its bar. A finish rests here, under its "++", until
+            /// the screen goes (`isEndBegun`).
             case began
             /// The key leaving, its room with it.
             case keyLeaving
@@ -200,20 +205,7 @@ public enum WorkoutPhase: Equatable, Sendable {
     @discardableResult
     public mutating func end(_ workoutSession: WorkoutSession, at date: Date = .now) -> Bool {
         guard canEnd else { return false }
-        let hidden: PlannedSet? = switch self {
-        case .idle, .starting, .running, .countingIn, .closing(_, true), .fadingOn(_, true, _),
-             .ending:
-            nil
-        case let .held(set), let .closing(set, false), let .fadingOn(set, false, _):
-            set
-        case let .marking(marking):
-            marking.set
-        case let .movingOn(move):
-            move.beat < .shifting ? move.set : nil
-        case let .resting(rest):
-            rest.beat == .logged ? rest.set : nil
-        }
-        var ending = Ending(workoutSession: workoutSession, date: date, hidden: hidden)
+        var ending = Ending(workoutSession: workoutSession, date: date, hidden: hiddenByEnd)
         ending.rest = resting.flatMap { $0.beat >= .shown ? $0 : nil }
         ending.tookOver = atRestStatus(on: workoutSession, at: date)
         self = .ending(ending)
@@ -240,13 +232,13 @@ public enum WorkoutPhase: Equatable, Sendable {
         return true
     }
 
-    /// `set` was logged and stored, leading to `step`. Only at rest. `moves`: whether the screen
-    /// plays motion; with none, a step to another exercise, or past the last set, is one fade.
-    /// `rests`: whether a rest runs before the step to another exercise. A step to another
-    /// exercise, a superset member's or an exercise's last set, into a rest or not, is first
-    /// marked (`marked`): the set drawn done on its row, which stays current, until `show()`
-    /// plays what it leads to. Without the mark an exercise's last set left green, and the
-    /// maintainer found the move sudden (2026-12-15).
+    /// `set` was logged and stored, leading to `step`. Only at rest, or from its "Log early".
+    /// `moves`: whether the screen plays motion; with none, a step to another exercise, or past
+    /// the last set, is one fade. `rests`: whether a rest runs before the step to another
+    /// exercise. A step to another exercise, a superset member's or an exercise's last set, into
+    /// a rest or not, is first marked (`marked`): the set drawn done on its row, which stays
+    /// current, until `show()` plays what it leads to. Without the mark an exercise's last set
+    /// left green, and the maintainer found the move sudden (2026-12-15).
     @discardableResult
     public mutating func log(
         _ set: PlannedSet,
@@ -254,7 +246,7 @@ public enum WorkoutPhase: Equatable, Sendable {
         rests: Bool = false,
         moves: Bool,
     ) -> Bool {
-        guard takesLog else { return false }
+        guard takesLog || loggedEarly == set else { return false }
         if case .nextExercise = step {
             self = .marking(Marking(set: set, step: step, rests: rests, moves: moves))
         } else {
@@ -281,8 +273,8 @@ public enum WorkoutPhase: Equatable, Sendable {
         case var .resting(rest) where rest.beat == .logged:
             rest.beat = .shown
             self = .resting(rest)
-        case .idle, .starting, .running, .countingIn, .held, .movingOn, .closing, .fadingOn,
-             .resting, .ending:
+        case .idle, .starting, .running, .loggingEarly, .countingIn, .held, .movingOn, .closing,
+             .fadingOn, .resting, .ending:
             return false
         }
         return true
@@ -315,8 +307,8 @@ public enum WorkoutPhase: Equatable, Sendable {
             self = .atRest(in: situation)
         case .closing(_, true), .fadingOn(_, true, _):
             self = .atRest(in: situation)
-        case .idle, .starting, .running, .countingIn, .held, .marking, .movingOn, .closing,
-             .fadingOn, .resting, .ending:
+        case .idle, .starting, .running, .loggingEarly, .countingIn, .held, .marking, .movingOn,
+             .closing, .fadingOn, .resting, .ending:
             return false
         }
         return true
@@ -326,8 +318,9 @@ public enum WorkoutPhase: Equatable, Sendable {
     private var canEnd: Bool {
         switch self {
         case .idle, .starting(.pressed), .ending: false
-        case .starting(.growing), .starting(.landed), .starting(.fadingIn), .running, .countingIn,
-             .held, .marking, .movingOn, .closing, .fadingOn, .resting: true
+        case .starting(.growing), .starting(.landed), .starting(.fadingIn), .running,
+             .loggingEarly, .countingIn, .held, .marking, .movingOn, .closing, .fadingOn,
+             .resting: true
         }
     }
 
@@ -353,19 +346,6 @@ public enum WorkoutPhase: Equatable, Sendable {
 
     // MARK: What the screen reads
 
-    /// The sets logged and stored but not yet drawn: the screen draws the workout without them.
-    public var hidden: [PlannedSet] {
-        switch self {
-        case let .held(set): [set]
-        case let .marking(marking): [marking.set]
-        case let .movingOn(move) where move.beat == .logged: [move.set]
-        case let .closing(set, false), let .fadingOn(set, false, _): [set]
-        case let .resting(rest) where rest.beat == .logged: [rest.set]
-        case let .ending(ending): ending.hidden.map { [$0] } ?? []
-        case .idle, .starting, .running, .countingIn, .movingOn, .closing, .fadingOn, .resting: []
-        }
-    }
-
     /// Whether the workout moves on from a set logged: to another exercise, or past its last.
     public var isMovingOn: Bool {
         switch self {
@@ -373,7 +353,7 @@ public enum WorkoutPhase: Equatable, Sendable {
         // Until its close is over: the rows change height under it.
         // Between two sets of one, no row changes height.
         case let .resting(rest): !rest.isWithinExercise && rest.beat < .settled
-        case .idle, .starting, .running, .countingIn, .held, .ending: false
+        case .idle, .starting, .running, .loggingEarly, .countingIn, .held, .ending: false
         }
     }
 
@@ -385,8 +365,8 @@ public enum WorkoutPhase: Equatable, Sendable {
         switch self {
         case .starting(.landed), .starting(.fadingIn): .keepingRoom
         case let .ending(ending) where ending.beat >= .keyLeaving: .givingUpRoom
-        case .idle, .starting(.pressed), .starting(.growing), .running, .countingIn, .held,
-             .marking, .movingOn, .closing, .fadingOn, .resting, .ending: nil
+        case .idle, .starting(.pressed), .starting(.growing), .running, .loggingEarly,
+             .countingIn, .held, .marking, .movingOn, .closing, .fadingOn, .resting, .ending: nil
         }
     }
 }

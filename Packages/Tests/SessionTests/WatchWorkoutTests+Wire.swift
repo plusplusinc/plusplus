@@ -5,6 +5,17 @@ import Testing
 @testable import Session
 @testable import WorkoutStore
 
+extension LinkedWorkout {
+    /// The Watch's copy of `live`, as the phone's first state brings it.
+    init(copying live: LiveWorkout) {
+        self.init()
+        take(
+            LinkState(rev: 1, watchSeq: 0, plan: live.workout, session: live.workoutSession),
+            for: live.workoutSession.id,
+        )
+    }
+}
+
 extension WatchWorkoutTests {
     /// The link from the phone's side: what it sends the Watch, and what the Watch sends back,
     /// every send failing with `sendsFail`, as out of reach. The Watch's waits run on `timer`,

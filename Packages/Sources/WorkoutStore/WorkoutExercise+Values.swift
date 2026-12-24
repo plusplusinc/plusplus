@@ -122,30 +122,45 @@ extension WorkoutExercise {
         stepped(part, by: direction) != nil
     }
 
+    /// The range a part's steps stay within and how long one is, in its amount (`amount(of:)`);
+    /// nil for the weight of an exercise without one.
+    func steps(of part: PlanPart) -> (range: ClosedRange<Double>, step: Double)? {
+        switch part {
+        case .sets: return (PlanLimits.sets.asDoubles, 1)
+        case .target:
+            switch shownTarget {
+            case .reps: return (PlanLimits.reps.asDoubles, 1)
+            case .time: return (Self.timeRange.asDoubles, Double(Self.timeStep))
+            case let .distance(distance): return (distance.unit.range, distance.unit.step)
+            }
+        case .weight:
+            guard let weight = shownWeight, let load = exercise.load, let range = weightRange
+            else { return nil }
+            return (range, load.step(in: weight.unit))
+        case .rest: return (PlanLimits.rest.asDoubles, Double(PlanLimits.restStep))
+        }
+    }
+
     private func stepped(_ part: PlanPart, by direction: StepDirection) -> ExercisePlan? {
+        guard let (range, step) = steps(of: part) else { return nil }
+        let now = amount(of: part)
+        let mark = now.nextMark(of: step, by: direction)
+        guard let amount = now.stepped(delta: mark - now, within: range) else { return nil }
         var plan = plan
         switch part {
-        case .sets:
-            guard let sets = plan.sets.stepped(delta: direction.unit, within: PlanLimits.sets)
-            else { return nil }
-            plan.sets = sets
+        case .sets: plan.sets = Int(amount)
         case .target:
             plan = plan.measured(in: exercise.distanceUnit)
-            guard let target = plan.target.stepped(by: direction) else { return nil }
-            plan.target = target
+            switch plan.target {
+            case .reps: plan.target = .reps(Int(amount))
+            case .time: plan.target = .time(seconds: Int(amount))
+            case let .distance(distance):
+                plan.target = .distance(Distance(setting: amount, distance.unit))
+            }
         case .weight:
             plan = plan.weighed(in: exercise.weightUnit)
-            guard var weight = plan.weight, let load = exercise.load, let range = weightRange
-            else { return nil }
-            let step = load.step(in: weight.unit)
-            let mark = weight.amount.nextMark(of: step, by: direction)
-            guard let amount = weight.amount.stepped(delta: mark - weight.amount, within: range)
-            else { return nil }
-            weight.amount = amount
-            plan.weight = weight
-        case .rest:
-            guard let rest = rest.steppedRest(by: direction) else { return nil }
-            plan.rest = .byHand(seconds: rest)
+            plan.weight?.amount = amount
+        case .rest: plan.rest = .byHand(seconds: Int(amount))
         }
         return plan
     }
@@ -237,10 +252,9 @@ extension WorkoutExercise {
     }
 }
 
-extension StepDirection {
-    /// One step of a count, a set or a rep, this way.
-    var unit: Int {
-        self == .up ? 1 : -1
+extension ClosedRange<Int> {
+    var asDoubles: ClosedRange<Double> {
+        Double(lowerBound) ... Double(upperBound)
     }
 }
 
@@ -283,20 +297,6 @@ extension Comparable where Self: AdditiveArithmetic {
 }
 
 extension SetTarget {
-    /// The target one step that way, in the unit it is in; nil at its limit.
-    fileprivate func stepped(by direction: StepDirection) -> Self? {
-        switch self {
-        case let .reps(reps):
-            return reps.stepped(delta: direction.unit, within: PlanLimits.reps).map(Self.reps)
-        case let .time(seconds):
-            let mark = seconds.nextMark(of: WorkoutExercise.timeStep, by: direction)
-            return seconds.stepped(delta: mark - seconds, within: WorkoutExercise.timeRange)
-                .map(Self.time(seconds:))
-        case let .distance(distance):
-            return distance.stepped(by: direction).map(Self.distance)
-        }
-    }
-
     /// The number alone for reps, which its label names, and a time or a distance with its unit:
     /// "10", "30s", "1.5 mi".
     func number(locale: Locale) -> String {

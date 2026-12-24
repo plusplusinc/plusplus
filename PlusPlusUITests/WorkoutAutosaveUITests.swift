@@ -71,6 +71,7 @@ final nonisolated class WorkoutAutosaveUITests: XCTestCase {
             let left = reading(heading.frame.minX, until: { abs($0 - margin) <= 1 }, within: 2)
             XCTAssertEqual(left, margin, accuracy: 1, "The title is off the margin")
             XCTAssertEqual(app.workoutRows.count, 0, "Workouts lists a workout")
+            XCTAssertTrue(app.staticTexts["No workouts"].exists, "Workouts doesn't say it has none")
             XCTAssertEqual(
                 app.scrollViews.containing(.staticText, identifier: "Workouts").firstMatch.frame
                     .width,

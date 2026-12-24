@@ -13,6 +13,7 @@ nonisolated enum WatchPalette {
         .borderStrong: (0x4E4B43, 1),
         .dim: (0x000000, 0.5),
         .done: (0xB08CF0, 1),
+        .less: (0xE9C46A, 1),
         .onAccent: (0x161616, 1),
         .onPrimaryKey: (0x161616, 1),
         .pill: (0x34322D, 1),

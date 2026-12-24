@@ -36,7 +36,7 @@ extension Font {
     public static let ppRowTitleNumber = Font.system(.body, design: .monospaced, weight: .semibold)
     /// The current exercise's name, grown from `ppRowTitle`.
     public static let ppCurrentTitle = Font.system(.title, weight: .semibold)
-    /// The current exercise's caption line, "Set 1 of 3" and "then rest 1:00": SF Mono, as
+    /// The current exercise's caption line, "Set 1 of 3" and "next rest 1:00": SF Mono, as
     /// numbers are, a step under the row's name.
     public static let ppCurrentProgress = Font.system(
         .subheadline,
@@ -55,6 +55,8 @@ extension Font {
     )
     /// A workout's time on its key in the bar: SF Mono, so the digits hold still as they tick.
     public static let ppWorkoutTime = ppRowTitleNumber
+    /// The heart rate beside it, a step under it in size and weight, so the time leads.
+    public static let ppHeartRate = ppCurrentProgress
     /// A place in the drawer, Workouts or a workout under it: one font for all, so none reads as
     /// a heading over the others.
     public static let ppDrawerItem = Font.system(.body, weight: .medium)

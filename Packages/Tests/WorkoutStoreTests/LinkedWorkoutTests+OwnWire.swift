@@ -48,6 +48,20 @@ extension LinkedWorkoutTests {
         #expect(linked.live?.workoutSession.ownNumbers == nil)
     }
 
+    /// `heart-rate.json` is as the build that added it sends it; never edit it either.
+    @Test("The Watch's heart rate reads, and is sent as the build that added it sends it")
+    func heartRateCrossesTheLink() throws {
+        let message = try Self.readBack(LinkMessage.self, from: "heart-rate")
+        guard case let .heartRate(sent) = message.body else {
+            Issue.record("Expected a heart rate")
+            return
+        }
+        #expect(sent.reading == HeartRate(
+            beatsPerMinute: 124,
+            at: Date(timeIntervalSinceReferenceDate: 820_000_000),
+        ))
+    }
+
     @Test("A session holding no set's own numbers is sent with no field for them")
     func noOwnNumbersSentAsBefore() throws {
         let (live, _) = Self.onFirstSet
