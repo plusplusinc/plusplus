@@ -397,9 +397,3 @@ extension WatchWorkout {
         }
     }
 }
-
-/// A set whose count is due, in its workout session.
-private struct DueCount: Equatable {
-    let session: UUID
-    let set: PlannedSet
-}

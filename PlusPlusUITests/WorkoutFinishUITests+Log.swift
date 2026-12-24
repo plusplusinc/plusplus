@@ -14,22 +14,23 @@ extension WorkoutFinishUITests {
     /// until it comes in is `LogPeriodTests`'; this is the key's wire through the session to
     /// the drawer and Log, which only the running app composes.
     func keyFinishGoesToLog(named name: String, in app: XCUIApplication) {
-        XCTContext.runActivity(named: "Finish workout, then Done, goes to Log by the drawer, no dialog") { _ in
-            app.tapWorkoutKey(reading: "Finish workout")
-            XCTAssertFalse(app.buttons["Discard workout"].exists, "Finish workout asked first")
-            leaveFinishedScreen(named: name, in: app)
-            XCTAssertTrue(app.drawerTitle.appears(within: 4), "The drawer never opened")
-            XCTAssertTrue(app.drawerTitle.disappears(within: 4), "The drawer never closed")
-            let tabs = app.segmentedControls.firstMatch.buttons
-            XCTAssertTrue(tabs["History"].isSelected, "Log is not on History")
-            XCTAssertTrue(app.buttons["Menu"].exists, "Log shows no ++, as if pushed")
-            // The first workout ever: History's one row takes the empty line's place.
-            let logged = app.buttons.matching(identifier: "log.workout").firstMatch
-            XCTAssertTrue(logged.appears(), "The finished workout never came into History")
-            XCTAssertTrue(logged.label.hasPrefix(name), "History's row reads \(logged.label)")
-            XCTAssertFalse(app.buttons["log.goToWorkouts"].exists, "Go to Workouts stayed")
-            XCTAssertFalse(app.endKey.exists, "End stayed after Finish workout")
-        }
+        XCTContext
+            .runActivity(named: "Finish workout, then Done, goes to Log, no dialog") { _ in
+                app.tapWorkoutKey(reading: "Finish workout")
+                XCTAssertFalse(app.buttons["Discard workout"].exists, "Finish workout asked first")
+                leaveFinishedScreen(named: name, in: app)
+                XCTAssertTrue(app.drawerTitle.appears(within: 4), "The drawer never opened")
+                XCTAssertTrue(app.drawerTitle.disappears(within: 4), "The drawer never closed")
+                let tabs = app.segmentedControls.firstMatch.buttons
+                XCTAssertTrue(tabs["History"].isSelected, "Log is not on History")
+                XCTAssertTrue(app.buttons["Menu"].exists, "Log shows no ++, as if pushed")
+                // The first workout ever: History's one row takes the empty line's place.
+                let logged = app.buttons.matching(identifier: "log.workout").firstMatch
+                XCTAssertTrue(logged.appears(), "The finished workout never came into History")
+                XCTAssertTrue(logged.label.hasPrefix(name), "History's row reads \(logged.label)")
+                XCTAssertFalse(app.buttons["log.goToWorkouts"].exists, "Go to Workouts stayed")
+                XCTAssertFalse(app.endKey.exists, "End stayed after Finish workout")
+            }
         // When the prompt shows, and that its × is for good, are `HealthOfferTests`'; its look and
         // the note's are `PromptRowSnapshotTests`'. This is Log drawing them from the session,
         // and the × and OK's wires to it.

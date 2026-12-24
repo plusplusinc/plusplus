@@ -15,11 +15,11 @@ struct ReviewScreen: View {
 
     /// A set being put right.
     private struct Fixing: Identifiable {
-        let set: ReviewedSet
+        let reviewed: ReviewedSet
         let row: WorkoutExercise
 
         var id: PlannedSet {
-            set.id
+            reviewed.id
         }
     }
 
@@ -61,7 +61,7 @@ struct ReviewScreen: View {
         let item = session.finished?.workout.exercises.first { $0.id == set.id.row }
         let opens: (() -> Void)? = item.flatMap { item in
             guard !set.parts.isEmpty else { return nil }
-            return { fixing = Fixing(set: set, row: item) }
+            return { fixing = Fixing(reviewed: set, row: item) }
         }
         return ReviewSetRow(
             set.title,
@@ -75,7 +75,7 @@ struct ReviewScreen: View {
 
     @ViewBuilder
     private func sheet(_ fixing: Fixing) -> some View {
-        if let part = fixing.set.parts.first {
+        if let part = fixing.reviewed.parts.first {
             SetSheet(
                 item: Binding {
                     session.finished?.numbers(of: fixing.id).map { fixing.row.at($0) }
@@ -86,8 +86,8 @@ struct ReviewScreen: View {
                         to: changed.plannedNumbers(round: fixing.id.round),
                     )
                 },
-                title: fixing.set.title,
-                parts: fixing.set.parts,
+                title: fixing.reviewed.title,
+                parts: fixing.reviewed.parts,
                 plan: nil,
                 opensOn: part,
             )

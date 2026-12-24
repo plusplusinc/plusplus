@@ -39,7 +39,8 @@ extension LaunchOptions {
     static func heartRates(of workoutSession: WorkoutSession) -> [HeartRate] {
         guard let end = workoutSession.endedAt else { return [] }
         let length = end.timeIntervalSince(workoutSession.startedAt)
-        let logs = workoutSession.sets.map { $0.loggedAt.timeIntervalSince(workoutSession.startedAt) }
+        let logs = workoutSession.sets
+            .map { $0.loggedAt.timeIntervalSince(workoutSession.startedAt) }
         return stride(from: 0, to: length, by: 5).map { second in
             // Each set lifts it from about 40 s before its log, and it falls for 80 s after.
             let lift = logs.map { log in

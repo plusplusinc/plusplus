@@ -217,28 +217,31 @@ public final class PhoneLink {
             sendsPlan = true
             sendStateSoon()
         case let .actions(actions):
-            let stored = applied(in: running.id)
-            var highest = max(stored, heard[running.id] ?? 0)
-            let (sorted, ended) = LinkAction.pairingPauses(in: actions.sorted { $0.seq < $1.seq })
-            for action in sorted where action.seq > highest {
-                highest = action.seq
-                heard[running.id] = highest
-                guard let wanted = action.action.action, !ended.contains(action.seq) else {
-                    continue
-                }
-                if session?.live?.isAppliedWhole(action) == true {
-                    session?.receiveWhole(action)
-                } else {
-                    session?.receive(wanted, at: action.at)
-                }
-            }
-            if highest > stored {
-                confirmOnceStored(highest, in: running.id)
-            }
-            sendStateSoon()
+            receive(actions, in: running.id)
         case .state, .ended, .heartRates:
             break
         }
+    }
+
+    /// Applies the Watch's `actions` not heard before to the running workout, `id`.
+    private func receive(_ actions: [LinkAction], in id: UUID) {
+        let stored = applied(in: id)
+        var highest = max(stored, heard[id] ?? 0)
+        let (sorted, ended) = LinkAction.pairingPauses(in: actions.sorted { $0.seq < $1.seq })
+        for action in sorted where action.seq > highest {
+            highest = action.seq
+            heard[id] = highest
+            guard let wanted = action.action.action, !ended.contains(action.seq) else { continue }
+            if session?.live?.isAppliedWhole(action) == true {
+                session?.receiveWhole(action)
+            } else {
+                session?.receive(wanted, at: action.at)
+            }
+        }
+        if highest > stored {
+            confirmOnceStored(highest, in: id)
+        }
+        sendStateSoon()
     }
 
     /// The newest state, at most one each `stateSpacing`.

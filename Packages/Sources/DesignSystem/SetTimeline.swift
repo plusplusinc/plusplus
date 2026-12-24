@@ -36,7 +36,8 @@ public struct SetTimeline: View {
     }
 
     /// How long it takes to draw: unhurried, as nothing waits on it.
-    private static let drawing = Animation.timingCurve(0.3, 0, 0.2, 1, duration: 0.9)
+    private static let drawingTime: TimeInterval = 0.9
+    private static let drawing = Animation.timingCurve(0.3, 0, 0.2, 1, duration: drawingTime)
     private static let lineHeight: CGFloat = 72
 
     public var body: some View {
@@ -164,15 +165,16 @@ private nonisolated struct HeartRateShape: Shape {
 }
 
 #Preview {
-    let marks = (0 ..< 16).map { index in
+    let marks = (0 ..< 16).map { (index: Int) -> SetTimeline.Mark in
         SetTimeline.Mark(
             at: 0.05 + Double(index) * 0.06,
             isMore: index < 3,
             isLess: index == 4 || index == 5,
         )
     }
-    let line = (0 ..< 90).map { index in
-        CGPoint(x: Double(index) / 89, y: 0.5 + 0.4 * sin(Double(index) / 3))
+    let line = (0 ..< 90).map { index -> CGPoint in
+        let place = Double(index)
+        return CGPoint(x: place / 89, y: 0.5 + 0.4 * sin(place / 3))
     }
     VStack(spacing: Spacing.xl) {
         SetTimeline(marks: marks, heartRate: [line], spoken: "16 sets")

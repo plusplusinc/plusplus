@@ -4,11 +4,13 @@ import Foundation
 
 extension WorkoutSession {
     /// How long it took, as large figures, each a number and its unit: "42" "min", "1" "hr" "5"
-    /// "min", and under a minute "48" "sec".
+    /// "min", and under a minute "48" "sec". Rounded to the minute as Log's own length is
+    /// (`logLine(sets:locale:calendar:)`), so the two never read a minute apart.
     public func lengthFigures(locale: Locale = .current) -> [(number: String, unit: String)] {
         let seconds = Int(elapsed(at: endedAt ?? startedAt).components.seconds)
         guard seconds >= 60 else { return [(seconds.localized(locale), "sec")] }
-        let (hours, minutes) = (seconds / 3600, seconds % 3600 / 60)
+        let (hours, minutes) = Int((Double(seconds) / 60).rounded(.toNearestOrEven))
+            .quotientAndRemainder(dividingBy: 60)
         let inHours = hours > 0 ? [(number: hours.localized(locale), unit: "hr")] : []
         let inMinutes = hours == 0 || minutes > 0
             ? [(number: minutes.localized(locale), unit: "min")] : []
@@ -18,13 +20,9 @@ extension WorkoutSession {
     /// "42 minutes", for VoiceOver.
     public func spokenLength(locale: Locale = .current) -> String {
         let length = elapsed(at: endedAt ?? startedAt)
-        return length.formatted(
-            .units(
-                allowed: length < .seconds(60) ? [.seconds] : [.hours, .minutes],
-                width: .wide,
-            )
-            .locale(locale),
-        )
+        let units: Set<Duration.UnitsFormatStyle.Unit> = length < .seconds(60)
+            ? [.seconds] : [.hours, .minutes]
+        return length.formatted(.units(allowed: units, width: .wide).locale(locale))
     }
 }
 

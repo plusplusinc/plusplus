@@ -248,16 +248,6 @@ public final class AppSession {
         send(.start(workout), at: now)
     }
 
-    /// Whether a Start pressed on `workout` may still start: only on the open workout, while
-    /// its screen shows, once it has an exercise, with none in progress and no switch under way.
-    /// A workout switched away from, or being switched away from, starts nothing: the switch
-    /// stops Start. So does back from a pushed one within Start's beats, which would otherwise
-    /// start a workout with no screen showing it.
-    public func canStart(on workout: Workout.ID) -> Bool {
-        workoutSession == nil && !isSwitching && showing == .workout && workout == current.id
-            && !current.exercises.isEmpty
-    }
-
     /// The name the open workout shows, which its workout session keeps: empty for New workout.
     var shownName: String {
         namer.shownName(of: current) ?? ""

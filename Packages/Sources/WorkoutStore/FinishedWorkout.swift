@@ -6,7 +6,7 @@ import Foundation
 /// workout at the finish every time, so a choice taken back, or a set corrected after one, leaves
 /// nothing behind.
 public struct FinishedWorkout: Equatable, Sendable {
-    public internal(set) var workoutSession: WorkoutSession
+    public var workoutSession: WorkoutSession
     /// The workout as it stood at the finish.
     public let workout: Workout
     /// The rows whose plan takes what was done.
@@ -132,7 +132,9 @@ extension FinishedWorkout {
         let size = max(1, (heartRates.count + Self.linePoints - 1) / Self.linePoints)
         // Runs apart by a gap, each thinned to the mean of `size` readings at a time.
         let runs = heartRates.reduce(into: [[HeartRate]]()) { runs, reading in
-            if let last = runs.last?.last, reading.at.timeIntervalSince(last.at) <= Self.longestGap {
+            if let last = runs.last?.last,
+               reading.at.timeIntervalSince(last.at) <= Self.longestGap
+            {
                 runs[runs.count - 1].append(reading)
             } else {
                 runs.append([reading])

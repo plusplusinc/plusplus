@@ -14,8 +14,8 @@ struct FinishedWorkoutTests {
     /// leaves a set out.
     private func finished(
         _ workout: Workout,
-        isLogged: (_ row: Int, _ round: Int) -> Bool = { _, _ in true },
         done: (_ row: Int, _ round: Int, _ planned: SetNumbers) -> SetNumbers? = { _, _, _ in nil },
+        isLogged: (_ row: Int, _ round: Int) -> Bool = { _, _ in true },
     ) -> FinishedWorkout {
         var workoutSession = WorkoutSession(
             workoutID: workout.id,
@@ -221,6 +221,9 @@ struct FinishedWorkoutTests {
         #expect(figures(48) == [["48", "sec"]])
         #expect(figures(3900) == [["1", "hr"], ["5", "min"]])
         #expect(figures(7200) == [["2", "hr"]])
+        // As Log rounds it, up to a whole hour too.
+        #expect(figures(42 * 60 + 40) == [["43", "min"]])
+        #expect(figures(3595) == [["1", "hr"]])
     }
 
     @Test("Heart rate: outside the workout left out, broken at a gap, and nil with too little")
