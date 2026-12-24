@@ -88,7 +88,9 @@ private struct EndWorkoutDialog: ViewModifier {
             if !isLeftOpen || !offersFinish {
                 Button("Discard workout", role: .destructive) { asked?.discard() }
             }
-            Button("Keep going", role: .cancel) { }
+            // iPhone leaves a cancel button out, a tap outside being the way back. Nobody tapped
+            // End to bring this question up, so its other answer shows.
+            Button("Keep going", role: isLeftOpen ? nil : .cancel) { }
         } message: {
             if case let .leftOpen(open) = asked?.question {
                 let since = open.sinceText(at: .now, locale: locale)
