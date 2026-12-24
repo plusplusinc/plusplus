@@ -67,6 +67,15 @@ struct NextMenuSnapshotTests {
         #expect(menu.sizeThatFits(in: CGSize(width: room, height: 1000)).width <= room)
     }
 
+    @Test("The longest day, on the narrowest iPhone: whole, shrunk only at the largest text")
+    func longestDay() {
+        let menu = NextMenu(.coming("Wednesday, Dec 16"), spoken: "", item: .viewRoutine) { }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Spacing.md)
+            .background(Color.pp(.background))
+        assertThemedSnapshots(of: menu, width: 375)
+    }
+
     @Test("The touch room around the capsule takes no room in the layout")
     func touchRoomOutOfLayout() {
         let menu = UIHostingController(

@@ -58,10 +58,14 @@ extension LogScreen {
         } action: { _, height in
             visibleHeight = height
         }
-        .onScrollTargetVisibilityChange(idType: WorkoutSession.ID.self) { inView in
-            follow(inView, in: log)
+        .onScrollTargetVisibilityChange(idType: WorkoutSession.ID.self) { ids in
+            inView = ids
+            follow(ids, in: log)
         }
-        // The rows go under the calendar.
+        // A new week, the oldest workout deleted, or a text size that shows fewer weeks can leave
+        // the same workouts in view.
+        .onChange(of: log.weeks(now: now, calendar: calendar).starts) { follow(inView, in: log) }
+        .onChange(of: weekCount) { follow(inView, in: log) } // The rows go under the calendar.
         .scrollEdgeShades(.top)
         // One row open at a time, closed by a scroll or a tap anywhere else.
         .swipeActionsContainer()

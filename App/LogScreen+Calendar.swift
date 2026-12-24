@@ -94,7 +94,7 @@ extension LogScreen {
 
     /// Moves the calendar to the weeks of the workouts in view as the list scrolls
     /// (`LogWeeks.first(showing:of:count:)`). A calendar scrolled by hand stays where it was put
-    /// until the list next scrolls a workout in or out.
+    /// until the list next scrolls a workout in or out, or the calendar's weeks change.
     func follow(_ inView: [WorkoutSession.ID], in log: WorkoutLog) {
         let week = log.weeks(now: now, calendar: calendar)
             .first(showing: Set(inView), of: log.workoutSessions, count: weekCount)
