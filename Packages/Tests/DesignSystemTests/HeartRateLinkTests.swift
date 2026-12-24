@@ -159,4 +159,17 @@ struct HeartRateLinkTests {
         scroll(link, to: 0, of: 200)
         #expect(asked == [60], "Not pulled back")
     }
+
+    @Test("With one above it shut at once, what opens is shown once the page is where it was sent")
+    func swapped() {
+        let link = opened(at: 300, of: 900)
+        var asked: [CGFloat] = []
+        link.scrollTo = { asked.append($0) }
+        // With Reduce Motion the rows are where they end up before the page has scrolled.
+        #expect(link.open("Plank", from: "Plank").y == 120)
+        link.put(.init(id: "Plank"), isExercise: true, at: 580 ... 860)
+        #expect(asked.isEmpty)
+        scroll(link, to: 120, of: 900)
+        #expect(asked == [160])
+    }
 }

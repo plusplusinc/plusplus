@@ -42,6 +42,8 @@ final class HeartRateLink {
     /// does it.
     @ObservationIgnored var growing: AnyHashable?
     @ObservationIgnored var scrollTo: (CGFloat) -> Void = { _ in }
+    /// Where the page was last asked to scroll for that.
+    @ObservationIgnored private var asked: CGFloat = 0
     /// The exercise open.
     @ObservationIgnored private(set) var open: String?
     /// How tall what each exercise opens is, and the lines its row shows only while shut.
@@ -60,8 +62,10 @@ final class HeartRateLink {
         scroll = .init(y: extent.scrolledY, endY: extent.endY, height: extent.containerHeight)
         self.leastHeight = leastHeight
         follow()
-        // Not for where the page is alone, which VoiceOver moves too: that would pull it back.
-        if scroll.endY != last.endY || scroll.height != last.height {
+        // Not for a scroll nothing here asked for, as VoiceOver's: that would pull it back.
+        if scroll.endY != last.endY || scroll.height != last.height
+            || abs(scroll.y - asked) <= ScrollExtent.slack
+        {
             keepUp()
         }
     }
@@ -117,6 +121,7 @@ final class HeartRateLink {
             y = min(y, scroll.endY - shuts)
         }
         y = max(y, 0)
+        asked = y
         return (y, lift + y - scroll.y)
     }
 
@@ -140,6 +145,7 @@ final class HeartRateLink {
 
     private func keepUp() {
         guard let growing, let y = scroll(toShow: growing, lift: lift) else { return }
+        asked = y
         scrollTo(y)
     }
 
