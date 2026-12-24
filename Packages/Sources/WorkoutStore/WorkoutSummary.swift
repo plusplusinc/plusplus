@@ -25,13 +25,22 @@ public struct WorkoutSummary: Equatable, Sendable {
     /// The length as the row reads it and the Length filter compares: the estimate to the
     /// nearest 5 minutes, never under 5.
     public var minutes: Int {
+        Self.minutes(seconds)
+    }
+
+    /// `minutes` as a workout's row reads them, "35 min", as the top of its screen does
+    /// (`Workout.length`).
+    public var length: String {
+        Self.length(seconds)
+    }
+
+    private static func minutes(_ seconds: Int) -> Int {
         let fives = (Double(seconds) / 300).rounded()
         return max(5, Int(fives) * 5)
     }
 
-    /// `minutes` as a workout's row and the top of its screen both read them, "35 min".
-    public var length: String {
-        "\(minutes) min"
+    fileprivate static func length(_ seconds: Int) -> String {
+        "\(minutes(seconds)) min"
     }
 
     /// The first `limit` muscles, the ones a row names, and every muscle past them, each on its
@@ -75,6 +84,12 @@ extension Workout {
             total += rest(after: set, before: next)
         }
         return total
+    }
+
+    /// The length its row reads (`WorkoutSummary.length`), without the rest of its shape; nil
+    /// with no exercises.
+    public var length: String? {
+        exercises.isEmpty ? nil : WorkoutSummary.length(estimatedSeconds)
     }
 
     /// The workout's shape, nil with no exercises. A group's share counts each exercise's sets

@@ -189,7 +189,7 @@ extension WorkoutScreen {
     /// the title takes taps across the whole line. It stays the plan's length while the workout
     /// runs. The two scroll away together, and only the name shows in the bar.
     func titleAndLength(suggesting generatedName: String?) -> some View {
-        NameAndLength(length: workout.summary?.length) {
+        NameAndLength(length: workout.length) {
             EditableTitle(
                 text: Binding { workout.name } set: { workout.name = $0 },
                 edit: $titleEdit,
