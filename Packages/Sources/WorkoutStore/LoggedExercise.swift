@@ -71,7 +71,7 @@ extension WorkoutSession {
             if rounds[id] == nil {
                 order.append(id)
                 rounds[id] = []
-                units[id] = list.exercise(id: id)?.weightUnit ?? list.equipment.appWeightUnit
+                units[id] = list.weightUnit(for: id)
             }
             var set = logged
             set.numbers = logged.numbers.shown(

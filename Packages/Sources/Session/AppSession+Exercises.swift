@@ -109,11 +109,7 @@ extension AppSession {
             self.current = shown
             self.onWorkoutChange.forEach { $0(nil) }
         }
-        if let shownScreen {
-            shownScreen.show(shown, showing)
-        } else {
-            showing()
-        }
+        show(shown, showing)
         await refreshRecent(weightUnit: unit)
     }
 
@@ -287,12 +283,17 @@ extension AppSession {
         // An edit like any other, so a count whose set's measure it flips goes, and the one due
         // after it begins, unless the screen is on its way to a set as it is stored.
         let storing = { self.send(.edited(shown, isOnTheWay: self.isScreenOnTheWay)) }
-        if let shownScreen {
-            shownScreen.show(shown, storing)
-        } else {
-            storing()
-        }
+        show(shown, storing)
         await refreshRecent(weightUnit: weightUnit)
+    }
+
+    /// Has the screen showing the open workout, if one does, take `workout`, and makes `change`.
+    private func show(_ workout: Workout, _ change: @escaping () -> Void) {
+        if let shownScreen {
+            shownScreen.show(workout, change)
+        } else {
+            change()
+        }
     }
 
     /// `workout`, the open one, its edits landed, read back through the exercises as they are now:

@@ -6,6 +6,9 @@ import Foundation
 
 let noBreakSpace = "\u{00A0}"
 
+/// "/side", its word joiners keeping "lb/side" whole where a line breaks: it broke after the slash.
+let wholeSide = "\u{2060}/\u{2060}side"
+
 extension WorkoutExercise {
     /// The row's detail line in parts: the plan, then the weight if it holds one.
     /// "3 × 10 reps per side", "50 lb"; where its sets differ, each set's number, which count the

@@ -3,9 +3,8 @@ import SwiftUI
 /// A heart that beats at the heart rate beside it: bright on each beat, then a little darker
 /// until the next, its size and place never changing. It is there to be found, not to draw the
 /// eye from the set: a slight change, with no sharp edge to it. A new reading takes the next beat,
-/// never the one
-/// under way, so the pace shifts without a skip. With no reading, with Reduce Motion, and off
-/// screen it stays bright and nothing runs.
+/// never the one under way, so the pace shifts without a skip. With no reading, with Reduce
+/// Motion, and with the app away it stays bright and nothing runs.
 ///
 /// Each beat is two short animations of the heart's own opacity, still between them, rather than
 /// a view drawn again every frame: the Watch shows it through a whole workout.

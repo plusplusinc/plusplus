@@ -131,6 +131,26 @@ struct SetTurnTests {
         #expect(WireAction(wrist).action == wrist)
     }
 
+    @Test("Back on the plan's reps, the set's own weight stays, which an older phone also takes")
+    func backOnThePlanKeepsTheOther() throws {
+        var live = try Self.live(Weight(45, .pounds))
+        let set = try #require(live.currentSet)
+        let planned = try #require(live.numbers(of: set))
+        for (part, steps) in [(PlanPart.weight, 1), (.target, -1)] {
+            let turn = try #require(live.turning(part, of: set, by: steps))
+            live.workoutSession = try #require(live.applying(turn, at: SetNumbersTests.at(6)))
+        }
+        let heavier = try #require(live.numbers(of: set)?.weight)
+        #expect(heavier != planned.weight)
+        guard case let .change(_, numbers, part) = live.turning(.target, of: set, by: 1)
+        else {
+            Issue.record("the turn back is a change")
+            return
+        }
+        #expect(part == .target)
+        #expect(numbers == SetNumbers(target: planned.target, weight: heavier))
+    }
+
     @Test("Turns of one number held for the phone are held as the last, in order with the rest")
     func heldAsLast() throws {
         var linked = LinkedWorkout(

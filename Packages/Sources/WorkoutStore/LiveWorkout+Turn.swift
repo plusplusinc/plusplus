@@ -25,7 +25,10 @@ extension LiveWorkout {
                 turned.set(part, to: amount)
             }
         }
-        return .change(set, to: turned.plannedNumbers(round: set.round), only: part)
+        // The set's other number goes as the set has it: a phone from before `only` takes both.
+        let numbers = item.plannedNumbers(round: set.round)
+            .taking(part, from: turned.plannedNumbers(round: set.round))
+        return .change(set, to: numbers, only: part)
     }
 
     /// The steps `part` of `set` can turn, down to up, from where it is: the crown's range, so it

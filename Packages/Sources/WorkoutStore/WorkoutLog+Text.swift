@@ -27,8 +27,7 @@ extension TopSet {
 
     static func figure(amount: String, weight: Weight?, load: Load?, locale: Locale) -> String {
         guard let weight else { return amount }
-        // Word joiners keep "lb/side" whole where a line breaks: it broke after the slash.
-        let side = load == .pair ? "\u{2060}/\u{2060}side" : ""
+        let side = load == .pair ? wholeSide : ""
         return "\(amount)\(noBreakSpace)×\(noBreakSpace)\(weight.text(locale: locale))\(side)"
     }
 }
@@ -128,6 +127,12 @@ extension Gain {
     }
 }
 
+extension Distance {
+    fileprivate func text(isSpoken: Bool, locale: Locale) -> String {
+        isSpoken ? spokenText(locale: locale) : text(locale: locale)
+    }
+}
+
 extension LoggedExercise {
     /// Its rounds' figures, joined: "10 × 50 lb · 10 × 50 lb".
     public func figures(locale: Locale = .current) -> String {
@@ -153,7 +158,8 @@ extension LoggedExercise {
             case .time where isSpoken: TimeText.spoken(seconds: planned, locale: locale)
             case .time: SetTarget.clock(planned, locale: locale)
             case let .distance(distance):
-                distance.shown(in: counted.numbers.target.distanceUnit).text(locale: locale)
+                distance.shown(in: counted.numbers.target.distanceUnit)
+                    .text(isSpoken: isSpoken, locale: locale)
             }
             let which = index == rounds.count - 1
                 ? "Last set"

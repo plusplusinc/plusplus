@@ -53,7 +53,7 @@ public struct FinishedWorkout: Equatable, Sendable {
     public mutating func setNext(_ row: WorkoutExercise.ID, _ plan: ExercisePlan) {
         guard let before = workout.exercises.first(where: { $0.id == row }) else { return }
         var plan = plan
-        if !speaksForRounds(before) {
+        if !workout.speaksForRounds(before) {
             plan.sets = before.plan.sets
         }
         choices[row] = .own(plan)
@@ -68,7 +68,7 @@ public struct FinishedWorkout: Equatable, Sendable {
         func matches(_ plan: ExercisePlan) -> Bool {
             var other = before
             other.plan = plan
-            if !speaksForRounds(before) {
+            if !workout.speaksForRounds(before) {
                 other.plan.sets = next.plan.sets
             }
             return other.plan.sets == next.plan.sets && next.rounds.allSatisfy { round in
@@ -92,13 +92,6 @@ public struct FinishedWorkout: Equatable, Sendable {
         else { return [] }
         let setsDiffer = difference.plan.sets != before.plan.sets
         return before.exercise.planParts.filter { $0 != .sets || setsDiffer }
-    }
-
-    /// Whether `row`'s difference holds its superset's rounds, as the first of its rows does; true
-    /// for a plain row.
-    private func speaksForRounds(_ row: WorkoutExercise) -> Bool {
-        guard let superset = row.supersetID else { return true }
-        return workout.exercises.first { $0.supersetID == superset }?.id == row.id
     }
 
     /// Takes the Watch's readings, those from before the workout's time started or after its end
@@ -236,16 +229,7 @@ extension FinishedWorkout {
 extension LoggedSet {
     /// How its reps, time, or distance, and its weight, each stand against the plan's.
     var againstPlan: [AgainstPlan] {
-        [
-            AgainstPlan(
-                Double(numbers.target.amount),
-                planned: Double(plannedNumbers.target.amount),
-            ),
-            AgainstPlan(
-                numbers.weight?.kilograms ?? 0,
-                planned: plannedNumbers.weight?.kilograms ?? 0,
-                within: Weight.sameMass,
-            ),
-        ]
+        let standing = numbers.against(plannedNumbers)
+        return [standing.target, standing.weight]
     }
 }

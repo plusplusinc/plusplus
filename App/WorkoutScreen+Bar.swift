@@ -48,6 +48,7 @@ extension WorkoutScreen {
                         session: session,
                         start: LiveWorkout(workout: workout, workoutSession: timed)
                             .heartRateStart,
+                        isShown: barIsLive,
                     )
                     .opacity(barIsLive ? 1 : 0)
                     .transition(.opacity)

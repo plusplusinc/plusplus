@@ -55,6 +55,7 @@ struct SetPage: View {
         } middle: {
             WatchMiddle(
                 middle: middle,
+                set: face.set,
                 isQuiet: face.isQuiet,
                 countLeft: face.countLeft,
                 spokenFigures: face.spokenFigures,

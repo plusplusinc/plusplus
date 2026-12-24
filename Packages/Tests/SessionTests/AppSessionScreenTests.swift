@@ -260,3 +260,53 @@ struct AppSessionScreenTests {
         #expect(session.current == saved)
     }
 }
+
+/// Start, on a workout pushed on the Workouts screen and on one at the root.
+extension AppSessionScreenTests {
+    @Test("Back from a pushed workout before its Start lands starts nothing")
+    func backBeforeStartLands() async throws {
+        let session = await pushedSession()
+        let workout = try addingExercise(to: session.current, in: session)
+        #expect(session.canStart(on: workout.id))
+        session.popWorkout()
+        #expect(!session.canStart(on: workout.id))
+        session.start(on: workout.id)
+        #expect(session.workoutSession == nil)
+    }
+
+    @Test("A pop while a pushed workout is in progress is refused, and pops again once it ends")
+    func popAfterStart() async throws {
+        let session = await pushedSession()
+        let workout = try addingExercise(to: session.current, in: session)
+        session.start(on: workout.id)
+        session.popWorkout()
+        #expect(session.screen == .pushedWorkout)
+        session.discard()
+        session.popWorkout()
+        #expect(session.screen == .workouts)
+    }
+
+    @Test("Start on a pushed workout keeps the screen it was pressed on, for its Start to play")
+    func startPushed() async throws {
+        let session = await pushedSession()
+        _ = try addingExercise(to: saved, in: session)
+        session.start(on: session.current.id)
+        #expect(session.screen == .pushedWorkout)
+        #expect(session.opened == saved)
+        #expect(session.workoutSession?.workoutID == saved.id)
+        // Its "Start in" begins as its own Start lands on the first set.
+        #expect(session.workoutSession?.count == nil)
+    }
+
+    @Test("Start at the root keeps the screen the workout opened with")
+    func startAtRoot() throws {
+        let workout = Workout(name: "Upper")
+        let session = session(workout)
+        _ = try addingExercise(to: workout, in: session)
+        session.start(on: session.current.id)
+        #expect(session.screen == .workout)
+        #expect(session.opened == workout)
+        // Its "Start in" begins as its own Start lands on the first set.
+        #expect(session.workoutSession?.count == nil)
+    }
+}

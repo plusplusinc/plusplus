@@ -90,6 +90,12 @@ extension Exercise {
 }
 
 extension ExerciseList {
+    /// The unit a weight of the exercise `id` reads in now, the app's for one since deleted; nil
+    /// outside the app's own list, where each reads in its own.
+    func weightUnit(for id: Exercise.ID) -> WeightUnit? {
+        exercise(id: id)?.weightUnit ?? equipment.appWeightUnit
+    }
+
     /// The unit a distance logged of the exercise `id` reads in now; nil for a set of anything
     /// else, and outside the app's own list, where each reads in its own. One since deleted has
     /// no course left to ask, so meters stay meters and the rest read as a run's do.

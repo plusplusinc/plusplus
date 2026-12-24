@@ -123,6 +123,8 @@ struct WorkoutHeartRate: View {
     let session: AppSession
     /// From when a reading is this workout's (`LiveWorkout.heartRateStart`).
     let start: Date
+    /// Whether the bar shows it, without which its heart keeps still.
+    let isShown: Bool
 
     @Environment(\.locale) private var locale
     /// When the last reading went stale, which draws again without it.
@@ -132,7 +134,7 @@ struct WorkoutHeartRate: View {
         let shown = shown
         ZStack {
             if let reading, reading.at >= start {
-                HeartRateLabel(shown?.text, rate: shown?.rate)
+                HeartRateLabel(shown?.text, rate: isShown ? shown?.rate : nil)
                     .transition(.opacity)
             }
         }

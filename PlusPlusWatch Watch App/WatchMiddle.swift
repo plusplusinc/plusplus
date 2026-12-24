@@ -15,6 +15,8 @@ import WorkoutStore
 /// phone's rest does.
 struct WatchMiddle: View {
     let middle: WatchFace.Middle
+    /// The set the figures are of.
+    var set: PlannedSet?
     var isQuiet = false
     var countLeft: Double?
     /// The figures in words, one for each (`WatchFace.spokenFigures`).
@@ -25,10 +27,10 @@ struct WatchMiddle: View {
     var taken: PlanPart?
     var tapFigure: (PlanPart) -> Void = { _ in }
     var stepFigure: (PlanPart, Int) -> Void = { _, _ in }
-    /// Whether the set's words went under its numbers, where they stay while it is up, so a
-    /// number turned shorter, "10 reps" to "9", does not move from under the eye. A new set's
-    /// middle is a new view (`watchSwap`), fitted afresh.
-    @State private var staysUnder = false
+    /// The set whose words went under its numbers, where they stay while it is up, so a number
+    /// turned shorter, "10 reps" to "9", does not move from under the eye. The next set is fitted
+    /// afresh.
+    @State private var under: PlannedSet?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The smallest share of the figure's full size the numbers shrink to, to keep their words
@@ -81,13 +83,16 @@ struct WatchMiddle: View {
             switch middle {
             case let .figures(figures):
                 ViewThatFits {
-                    ForEach(Self.fits.filter { !($0.isBeside && staysUnder) }, id: \.self) { fit in
+                    ForEach(
+                        Self.fits.filter { !($0.isBeside && set != nil && under == set) },
+                        id: \.self,
+                    ) { fit in
                         Group {
                             if fit.isBeside {
                                 beside(figures, scale: fit.scale)
                             } else {
                                 under(figures, scale: fit.scale)
-                                    .preference(key: WordsUnder.self, value: true)
+                                    .preference(key: WordsUnder.self, value: set)
                             }
                         }
                         // To the words' baseline, so the digits center, not the room under a
@@ -95,8 +100,8 @@ struct WatchMiddle: View {
                         .ppWatchCutBelowBaseline()
                     }
                 }
-                .onPreferenceChange(WordsUnder.self) { isUnder in
-                    if isUnder { staysUnder = true }
+                .onPreferenceChange(WordsUnder.self) { set in
+                    if let set { under = set }
                 }
             case let .count(label, time):
                 // Its word over it while the count shrinks two steps at most; with less room,
@@ -248,12 +253,12 @@ struct CountLabeled: PreferenceKey {
     }
 }
 
-/// Whether the figures' words are under them (`WatchMiddle.staysUnder`).
+/// The set whose figures have their words under them (`WatchMiddle.under`); nil with them beside.
 private struct WordsUnder: PreferenceKey {
-    static let defaultValue = false
+    static let defaultValue: PlannedSet? = nil
 
-    static func reduce(value: inout Bool, nextValue: () -> Bool) {
-        value = value || nextValue()
+    static func reduce(value: inout PlannedSet?, nextValue: () -> PlannedSet?) {
+        value = value ?? nextValue()
     }
 }
 

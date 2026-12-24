@@ -142,7 +142,7 @@ extension WorkoutSession {
     /// done (`LiveWorkout.finishing(at:)`): a timed set short of its plan, logged in the second
     /// the workout's clock stopped in, as a log is on the clock's whole seconds. A set logged
     /// early by its key has some of the clock after it.
-    private func isCutShort(_ set: LoggedSet) -> Bool {
+    func isCutShort(_ set: LoggedSet) -> Bool {
         guard let endedAt, let logged = set.clockWhenLogged, set.numbers.target.isTime,
               set.numbers.target.amount < set.plannedNumbers.target.amount
         else { return false }

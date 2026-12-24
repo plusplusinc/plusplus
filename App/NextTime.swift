@@ -92,6 +92,7 @@ private struct NextNumbers: View {
                     .id(NextNumber(row: item.id, part: part))
             }
         }
+        .onChange(of: item) { hold.landed() }
         // Left while a ruler coasts: what it showed last is saved.
         .onDisappear { rulerMoved(.resting) }
     }
@@ -137,17 +138,17 @@ private struct NextNumbers: View {
 
     private var held: Binding<WorkoutExercise> {
         Binding {
-            hold.shown(item)
+            hold.row(over: item)
         } set: { changed in
-            if let changed = hold.change(changed, stored: item) {
+            if let changed = hold.change(changed, stored: hold.current(item)) {
                 item = changed
             }
         }
     }
 
     private func rulerMoved(_ motion: RulerMotion) {
-        if let edit = hold.move(motion) {
-            item = edit.to
+        if let row = hold.move(motion, over: item) {
+            item = row
         }
     }
 }

@@ -86,9 +86,12 @@ extension RulerHold<WorkoutExercise> {
     /// The row to write as the ruler moves (`move(_:)`), over the row as `stored` then; nil when
     /// the drag changes nothing of it.
     mutating func move(_ motion: RulerMotion, over stored: WorkoutExercise) -> WorkoutExercise? {
-        guard let plan = move(motion)?.plan(over: stored.plan), plan != stored.plan
+        // The last write may not be back yet: a value returned to where the drag began still
+        // counts.
+        let before = current(stored)
+        guard let plan = move(motion)?.plan(over: before.plan), plan != before.plan
         else { return nil }
-        var row = stored
+        var row = before
         row.plan = plan
         wrote(row, over: stored)
         return row

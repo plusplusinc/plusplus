@@ -16,6 +16,17 @@ extension AppSession {
         let keepsEmpty: Bool
         var isEdit = true
         var at = Date.now
+
+        /// This, replacing `waiting`, not stored yet: the person's edit stays an edit, made when
+        /// it was.
+        func over(_ waiting: Self?) -> Self {
+            guard let waiting, waiting.isEdit, !isEdit, waiting.workout.id == workout.id
+            else { return self }
+            var save = self
+            save.isEdit = true
+            save.at = waiting.at
+            return save
+        }
     }
 
     /// The save of the open workout as it is now.
@@ -78,10 +89,9 @@ extension AppSession {
             for await entry in stream {
                 switch entry {
                 case let .write(write):
-                    if case let .save(workoutSession) = write {
-                        last = workoutSession.id
-                    } else if case let .discard(id) = write {
-                        last = id
+                    last = switch write {
+                    case let .save(workoutSession): workoutSession.id
+                    case let .discard(id): id
                     }
                     await writes.land(write.storeWrite)
                 case let .delete(id): await writes.land(.deleteWorkoutSession(id))
@@ -137,9 +147,18 @@ extension AppSession {
     /// Sends the workout's save, or holds it while the edit is still moving.
     func queueSave(_ save: WorkoutSave) {
         if holdsSaves {
-            heldSave = save
+            heldSave = save.over(heldSave)
         } else {
-            saves.yield(save)
+            yieldSave(save)
+        }
+    }
+
+    /// Queues `save` over one still waiting there, which it replaces.
+    private func yieldSave(_ save: WorkoutSave) {
+        guard case let .dropped(waiting) = saves.yield(save) else { return }
+        let merged = save.over(waiting)
+        if merged.isEdit != save.isEdit {
+            saves.yield(merged)
         }
     }
 
@@ -149,7 +168,7 @@ extension AppSession {
         guard let heldSave else { return }
         self.heldSave = nil
         guard heldSave.workout.id == current.id else { return }
-        saves.yield(heldSave)
+        yieldSave(heldSave)
     }
 
     /// Lets the last edit land, one held for a moving edit included.

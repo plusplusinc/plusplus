@@ -87,8 +87,7 @@ extension Workout {
     public func weighed(as list: ExerciseList) -> Self {
         var workout = self
         workout.exercises = exercises.map { row in
-            let unit = list.exercise(id: row.exercise.id)?.weightUnit
-                ?? list.equipment.appWeightUnit
+            let unit = list.weightUnit(for: row.exercise.id)
             let distanceUnit = list.distanceUnit(for: row.exercise.id, logged: row.plan.target)
             return WorkoutExercise(
                 id: row.id,

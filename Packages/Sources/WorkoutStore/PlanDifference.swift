@@ -11,6 +11,20 @@ public enum AgainstPlan: Equatable, Sendable {
     }
 }
 
+extension SetNumbers {
+    /// How its reps, time, or distance, and its weight, each stand against `planned`'s.
+    func against(_ planned: Self) -> (target: AgainstPlan, weight: AgainstPlan) {
+        (
+            AgainstPlan(Double(target.amount), planned: Double(planned.target.amount)),
+            AgainstPlan(
+                weight?.kilograms ?? 0,
+                planned: planned.weight?.kilograms ?? 0,
+                within: Weight.sameMass,
+            ),
+        )
+    }
+}
+
 /// An exercise a finished workout did at other numbers than its plan's: what was planned, what
 /// was done, and the plan that would ask for what was done next time. Only the numbers that
 /// differ are in it.
@@ -63,19 +77,17 @@ extension WorkoutSession {
     /// its plan's, in the workout's order. A set is held against the numbers planned as it was
     /// logged, so a plan edited mid-workout is no difference by itself; a count's +15 s is one. A
     /// set done a side at a time counts as its lesser side (`LoggedRound.counted`). One with no
-    /// set done is none of these (`notDone(in:)`).
+    /// set done is none of these (`notDone(in:)`), and a set the finish cut short is left out.
     func differences(in workout: Workout, locale: Locale) -> [PlanDifference] {
-        var supersets: Set<UUID> = []
-        return workout.exercises.compactMap { row in
-            // A superset's rounds are one number for all its rows, so the first speaks for them.
-            let speaksForRounds = row.supersetID.map { supersets.insert($0).inserted } ?? true
+        workout.exercises.compactMap { row in
             let members = row.supersetID.map { id in
                 workout.exercises.filter { $0.supersetID == id }.map(\.id)
             } ?? [row.id]
             let rounds = members.map { doneRounds(of: $0).count }.max() ?? 0
             return difference(
                 of: row,
-                rounds: speaksForRounds ? rounds : nil,
+                rounds: workout.speaksForRounds(row) ? rounds : nil,
+                word: workout.goesInRounds(row.id) ? "round" : "set",
                 locale: locale,
             )
         }
@@ -89,16 +101,19 @@ extension WorkoutSession {
 
     /// `row`'s rounds done, by round.
     private func doneRounds(of row: WorkoutExercise.ID) -> [Int: DoneRound] {
-        Dictionary(grouping: sets.filter { $0.row == row }, by: \.round).mapValues { sides in
+        let sets = sets.filter { $0.row == row && !isCutShort($0) }
+        return Dictionary(grouping: sets, by: \.round).mapValues { sides in
             let counted = LoggedRound(round: sides[0].round, sides: sides).counted
             return DoneRound(done: counted.numbers, planned: counted.plannedNumbers)
         }
     }
 
-    /// `rounds`, how many were done where this row speaks for them; nil where another does.
+    /// `rounds`, how many were done where this row speaks for them; nil where another does. `word`
+    /// is what one is called, "set" or "round".
     private func difference(
         of row: WorkoutExercise,
         rounds: Int?,
+        word: String,
         locale: Locale,
     ) -> PlanDifference? {
         let done = doneRounds(of: row.id)
@@ -108,9 +123,10 @@ extension WorkoutSession {
         if let rounds, rounds > 0, rounds < row.plan.sets {
             plan.sets = rounds
             parts.append(.init(
-                planned: Self.sets(row.plan.sets, locale: locale),
+                planned: counted(row.plan.sets, word, word + "s", locale: locale)
+                    .replacing(" ", with: noBreakSpace),
                 done: [.init(text: rounds.localized(locale), against: .less)],
-                unit: noBreakSpace + (rounds == 1 ? "set" : "sets"),
+                unit: noBreakSpace + (rounds == 1 ? word : word + "s"),
             ))
         }
         let numbers = RowNumbers(row: row, done: done, sets: plan.sets, locale: locale)
@@ -122,10 +138,6 @@ extension WorkoutSession {
         }
         guard !parts.isEmpty else { return nil }
         return PlanDifference(id: row.id, name: row.exercise.name, parts: parts, plan: plan)
-    }
-
-    private static func sets(_ sets: Int, locale: Locale) -> String {
-        counted(sets, "set", "sets", locale: locale).replacing(" ", with: noBreakSpace)
     }
 }
 
@@ -172,10 +184,24 @@ private struct RowNumbers {
         done.sorted { $0.key < $1.key }.map(\.value)
     }
 
+    /// How each round done stands against the plan it is shown beside, the one at the finish.
+    private var standings: [(target: AgainstPlan, weight: AgainstPlan)] {
+        done.sorted { $0.key < $1.key }.map { round, numbers in
+            numbers.done.against(row.plannedNumbers(round: round))
+        }
+    }
+
     /// What `value` reads in each round of next time's plan: as done, or as planned for one not
-    /// done.
-    private func next<Value>(_ value: (SetNumbers) -> Value) -> [Value] {
-        (1 ... max(sets, 1)).map { value(done[$0]?.done ?? row.plannedNumbers(round: $0)) }
+    /// done, or done at an amount no plan holds, as a timed set logged at 0 s.
+    private func next(
+        within limits: ClosedRange<Double>,
+        _ value: (SetNumbers) -> Double,
+    ) -> [Double] {
+        (1 ... max(sets, 1)).map { round in
+            guard let done = done[round].map({ value($0.done) }), limits.contains(done)
+            else { return value(row.plannedNumbers(round: round)) }
+            return done
+        }
     }
 
     private func planned<Value>(_ value: (SetNumbers) -> Value) -> [Value] {
@@ -190,7 +216,7 @@ private struct RowNumbers {
         let shown = { (numbers: SetNumbers) in
             numbers.target.shown(in: target.distanceUnit).shownAmount
         }
-        let next = next { shown($0).clamped(to: target.planLimits) }
+        let next = next(within: target.planLimits, shown)
         let planned = planned(shown)
         guard rounds.allSatisfy({ $0.done.target.measure == target.measure }),
               rounds.contains(where: { !$0.done.target.isSame(as: $0.planned.target) }),
@@ -200,14 +226,8 @@ private struct RowNumbers {
         plan.setTargets(next)
         return .init(
             planned: Self.joined(planned.map(figure)) + unit(after: planned),
-            done: Self.merged(rounds.map { round in
-                .init(
-                    text: figure(shown(round.done)),
-                    against: AgainstPlan(
-                        Double(round.done.target.amount),
-                        planned: Double(round.planned.target.amount),
-                    ),
-                )
+            done: Self.merged(zip(rounds, standings).map { round, standing in
+                .init(text: figure(shown(round.done)), against: standing.target)
             }),
             unit: unit(after: rounds.map { shown($0.done) }),
         )
@@ -240,7 +260,7 @@ private struct RowNumbers {
               rounds.contains(where: { !$0.done.hasSameWeight(as: $0.planned) })
         else { return nil }
         let shown = { (numbers: SetNumbers) in numbers.weight?.shown(in: unit).amount ?? 0 }
-        let next = next { shown($0).clamped(to: PlanLimits.weight) }
+        let next = next(within: PlanLimits.weight, shown)
         let planned = planned(shown)
         guard next != Array(planned.prefix(sets)) else { return nil }
         plan = plan.weighed(in: unit)
@@ -249,18 +269,11 @@ private struct RowNumbers {
             plan.weight = Weight(next[0], unit)
         }
         let text = { (amount: Double) in Weight(amount, unit).number(locale: locale) }
-        let suffix = noBreakSpace + unit.rawValue + (row.exercise.load == .pair ? "/side" : "")
+        let suffix = noBreakSpace + unit.rawValue + (row.exercise.load == .pair ? wholeSide : "")
         return .init(
             planned: Self.joined(planned.map(text)) + suffix,
-            done: Self.merged(rounds.map { round in
-                .init(
-                    text: text(shown(round.done)),
-                    against: AgainstPlan(
-                        round.done.weight?.kilograms ?? 0,
-                        planned: round.planned.weight?.kilograms ?? 0,
-                        within: Weight.sameMass,
-                    ),
-                )
+            done: Self.merged(zip(rounds, standings).map { round, standing in
+                .init(text: text(shown(round.done)), against: standing.weight)
             }),
             unit: suffix,
         )
