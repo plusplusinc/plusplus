@@ -346,7 +346,6 @@ public actor Store {
     }
 }
 
-#if DEBUG
 extension Store {
     func storedWorkoutSession(id: UUID) throws -> StoredWorkoutSession? {
         var descriptor =
@@ -354,7 +353,10 @@ extension Store {
         descriptor.fetchLimit = 1
         return try modelContext.fetch(descriptor).first
     }
+}
 
+#if DEBUG
+extension Store {
     /// Empties the store, so a UI test starts from a new workout, no workout session, and no
     /// exercise anyone created or customized.
     public func deleteAll() throws {
