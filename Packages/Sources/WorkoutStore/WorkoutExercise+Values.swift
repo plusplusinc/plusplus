@@ -206,8 +206,7 @@ extension WorkoutExercise {
 
     /// A part's value as its open row reads it while a ruler sets it: a weight, miles, or
     /// kilometers with one decimal, a time or a rest in `dialedTimeParts`' shape; reps and sets as
-    /// they read anywhere; each
-    /// set's so where it is Variable, "30.0, 35.0, 40.0 lb".
+    /// they read anywhere; each set's so where it is Variable, "30.0, 35.0, 40.0 lb".
     public func dialedValue(of part: PlanPart, locale: Locale = .current) -> String {
         if isVariable(part) {
             return variedText(of: part, dialed: true, locale: locale).map { qualified($0, part) }

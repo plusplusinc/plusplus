@@ -137,8 +137,8 @@ extension WorkoutScreen {
     /// stopped it, in that set's own row only; at rest on the set, "Start in" or the count as
     /// the phase says; out of a rest, "Start in" or the count, which the rest's end began; else,
     /// on the way to it (Start, a move), "Start in", held at its full count until the screen
-    /// comes to rest on it. On a reps set, its "Start in" the same way, else the rest or its
-    /// figures.
+    /// comes to rest on it. On a set of reps or a distance, its "Start in" the same way, else the
+    /// rest or its figures.
     func setWait(of id: WorkoutExercise.ID, current: WorkoutExercise.ID?) -> SetRest? {
         let rest = setRest(of: id, current: current)
         guard id == current, let shown, let row = workout.exercises.first(where: { $0.id == id })

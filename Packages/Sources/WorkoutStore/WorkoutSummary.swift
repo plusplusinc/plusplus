@@ -54,8 +54,8 @@ extension Workout {
     /// How long the workout takes, in seconds, walked in the order its sets are done
     /// (`setOrder`): each set's work (`Exercise.estimatedSeconds(of:)`), and between each two the
     /// rest the live workout runs (`rest(after:before:)`), nothing after the last. Before each set,
-    /// the "Start in" the live workout runs
-    /// (`startIn(before:after:)`): as each exercise comes up, and before a set's other side.
+    /// the "Start in" the live workout runs (`startIn(before:after:)`): as each exercise comes
+    /// up, and before a set's other side.
     public var estimatedSeconds: Int {
         let order = setOrder
         let rows = Dictionary(exercises.map { ($0.id, $0) }) { first, _ in first }
