@@ -172,7 +172,7 @@ extension AppSession {
     /// nothing. The workout open from Week stays, empty or not, until it is left
     /// (`leaveWeekIfEmpty()`): one just made there is empty until built.
     func keepSavedInWeekPlan() {
-        let open = current.isEmpty && screen != .weekWorkout ? [] : [current.id]
+        let open = current.holdsNothing && screen != .weekWorkout ? [] : [current.id]
         let kept = weekPlan.keeping(Set(saved.map(\.id) + open))
         if kept != weekPlan {
             weekPlan = kept
@@ -187,19 +187,19 @@ extension AppSession {
     public func startNewInWeek() async {
         guard !isSwitching else { return }
         addExerciseFilter = ExerciseFilter()
-        if current.isEmpty {
+        if current.holdsNothing {
             show(current, on: .weekWorkout)
         } else {
             await switchTo(pushing: .weekWorkout) { Workout() }
         }
-        guard screen == .weekWorkout, current.isEmpty else { return }
+        guard screen == .weekWorkout, current.holdsNothing else { return }
         addToWeek(current.id)
     }
 
     /// Takes the open workout out of the order if it is empty, as it is left from Week: never
     /// stored, it has no row to show there.
     func leaveWeekIfEmpty() {
-        guard current.isEmpty, weekPlan.order.contains(current.id) else { return }
+        guard current.holdsNothing, weekPlan.order.contains(current.id) else { return }
         removeFromWeek(current.id)
     }
 

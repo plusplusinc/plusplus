@@ -330,7 +330,7 @@ public final class AppSession {
     public func startNew() async {
         guard !isSwitching else { return }
         addExerciseFilter = ExerciseFilter()
-        guard !current.isEmpty else {
+        guard !current.holdsNothing else {
             return show(current)
         }
         await switchTo { Workout() }
@@ -345,7 +345,7 @@ public final class AppSession {
     public func startNew(from listFilter: WorkoutFilter) async {
         guard !isSwitching else { return }
         await startNew()
-        guard current.isEmpty else { return }
+        guard current.holdsNothing else { return }
         // After the show, whose reset on a new workout's id would wipe it.
         addExerciseFilter = listFilter.carried
         opensAddExerciseOnShow = true
