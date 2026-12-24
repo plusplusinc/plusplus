@@ -95,7 +95,7 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     /// logged, never below zero, as with a device clock set back. At a moment past, as for an
     /// action heard late, it stood as it did then: a pause or an end after it changes nothing.
     public func clock(at now: Date) -> Double {
-        let end = [now, endedAt, pausedAt].compactMap(\.self).min() ?? now
+        let end = min(now, endedAt ?? now, pausedAt ?? now)
         let clock = clock(before: end)
         return sets.isEmpty ? clock : max(0, clock)
     }

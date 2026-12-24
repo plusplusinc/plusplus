@@ -28,7 +28,7 @@ extension WatchWorkout {
 
     /// Whether the phone owes the Watch something: a confirmation, or a plan.
     private var isOwed: Bool {
-        held != nil || !heldEarlier.isEmpty || planAsked != nil
+        !heldMessages.isEmpty || planAsked != nil
     }
 
     /// Asks for a plan the Watch lacks, with a hello the phone answers with it, and sends the

@@ -17,9 +17,10 @@ struct LoggedSets: View {
         // While the list crossfades, the sets as the screen has them now, in both copies, as
         // the line's labels do (`CaptionInPlace`).
         let marks = captionInPlace?.focus.sets ?? marks
+        let logged = marks.enumerated().filter { $0.element.state == .logged }
         VStack(alignment: .leading, spacing: Spacing.xs) {
             // By the set's index, which `.set(index)` opens, so a line keeps its identity.
-            ForEach(logged(marks), id: \.offset) { index, mark in
+            ForEach(logged, id: \.offset) { index, mark in
                 HStack(alignment: .center, spacing: Spacing.sm) {
                     Text(AttributedString.monoNumbers(mark.full, font: .ppCurrentProgress))
                         .font(.ppCurrentProgress)
@@ -39,12 +40,7 @@ struct LoggedSets: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         // With none logged, it takes back the gap its row keeps over it, so nothing blank sits
         // under the figures; the first log brings it in with its line.
-        .topSpace(marks.contains { $0.state == .logged } ? 0 : -Self.gapOver)
-    }
-
-    /// The logged sets, each with its index among all the sets.
-    private func logged(_ marks: [SetMark]) -> [(offset: Int, element: SetMark)] {
-        marks.enumerated().filter { $0.element.state == .logged }
+        .topSpace(logged.isEmpty ? -Self.gapOver : 0)
     }
 
     /// The gap the row keeps over the list, between it and the figures (`RowLabel`).

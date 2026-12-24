@@ -15,13 +15,16 @@ extension RestBlock {
         return seconds
     }
 
+    /// The least a countdown shrinks to where its room is narrow (`CountdownFit`).
+    static let leastScale: CGFloat = 0.5
+
     /// A shut rest's figure, "0:00", drawn once in the countdown's font, with no timeline: what a
     /// shut countdown showed, its length 0, so the room lays out as it did.
     static func shutFigure(size: CGFloat, locale: Locale) -> some View {
         Text(text(0, locale: locale))
             .font(.system(size: size, weight: .bold, design: .monospaced))
             .lineLimit(1)
-            .minimumScaleFactor(0.5)
+            .minimumScaleFactor(leastScale)
             .accessibilityHidden(true)
     }
 }

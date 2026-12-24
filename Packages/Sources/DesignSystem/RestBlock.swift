@@ -101,7 +101,7 @@ public struct RestBlock: View {
                 // White through a pause too, as the workout's time is (decided 2026-11-24).
                 .foregroundStyle(.pp(.textPrimary))
                 .lineLimit(1)
-                .minimumScaleFactor(0.5)
+                .minimumScaleFactor(Self.leastScale)
                 // By its value, the figure rolls down as a second goes and up on +15 s. Only a
                 // change of its own: taking every update's animation away, the figure jumped to
                 // where a part going drops it while the part faded on its curve.

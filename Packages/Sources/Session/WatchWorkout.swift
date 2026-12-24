@@ -20,7 +20,7 @@ public final class WatchWorkout {
     /// Why the workout session stopped while the workout ran, until Continue (`continueHere()`)
     /// or Leave (`leaveStopped()`); nil once the workout is over, however the Watch hears it.
     public var stopped: WatchStop? {
-        live?.workoutSession.isInProgress == true ? stop : nil
+        isInProgress ? stop : nil
     }
 
     /// `stopped`, kept until a Continue, a Leave, or a Start clears it.
@@ -35,7 +35,7 @@ public final class WatchWorkout {
     private let haptic: @MainActor (WatchHaptic) -> Void
     let write: @MainActor (Data?) -> Void
     let now: () -> Date
-    /// What held actions' resends (`resendInterval`) and Start's wait (`startWait`) run on.
+    /// What the waits on the phone run on: resends, Start's, and a held workout session's.
     let timer: any Clock<Duration>
     /// Runs alone, with no phone: the demo.
     private(set) var isAlone = false
@@ -237,7 +237,7 @@ public final class WatchWorkout {
 
     /// Saves, sends, and sets the clock for the next change.
     private func changed() {
-        write(linked.flatMap { try? JSONEncoder().encode($0) })
+        save()
         sendHeld()
         reschedule()
     }
@@ -346,14 +346,10 @@ extension WatchWorkout {
         case .disconnected:
             isPhoneInReach = false
             resendHeld()
-        case .ended:
+        case .ended, .takenOver:
             hasSession = false
-            sessionStopped(byAnotherApp: false)
+            sessionStopped(byAnotherApp: event == .takenOver)
             endHeldSession() // Gone before its limit: what it held goes queued now.
-        case .takenOver:
-            hasSession = false
-            sessionStopped(byAnotherApp: true)
-            endHeldSession()
         case let .paused(date):
             sessionChanged(to: .paused, at: date)
         case let .resumed(date):

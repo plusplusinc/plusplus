@@ -45,7 +45,9 @@ extension Workout {
     /// Whether `id` is in a superset of more than one round, so its place reads as a round; in one
     /// done once it reads as a lone exercise's, "Set 1 of 1", which doesn't suggest repeating.
     public func goesInRounds(_ id: WorkoutExercise.ID) -> Bool {
-        isInSuperset(id) && !doneOnce.contains(id)
+        guard let superset = exercises.first(where: { $0.id == id })?.supersetID
+        else { return false }
+        return exercises.contains { $0.supersetID == superset && $0.plan.sets > 1 }
     }
 
     /// The other rows in `id`'s superset, in order; none for a plain row.

@@ -193,20 +193,6 @@ struct LiveWorkoutLateTests {
             == paused.resuming(at: Self.at(130)))
     }
 
-    /// The same numbers every run, so a failure fails the same way each time.
-    private struct Seeded: RandomNumberGenerator {
-        var state: UInt64
-
-        mutating func next() -> UInt64 {
-            // SplitMix64.
-            state &+= 0x9E37_79B9_7F4A_7C15
-            var mixed = state
-            mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
-            mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
-            return mixed ^ (mixed >> 31)
-        }
-    }
-
     /// Up to three pauses in order on one device, whole seconds between 20 and 500.
     private static func pauses(using generator: inout Seeded) -> [ClosedRange<Int>] {
         var pauses: [ClosedRange<Int>] = []
