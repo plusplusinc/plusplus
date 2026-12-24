@@ -47,6 +47,7 @@ struct AddWorkoutSheet: View {
     }
 
     @State private var query = ""
+    @State private var scrollPosition = ScrollPosition()
     /// The workout Delete last asked about, kept as the alert goes, so its title keeps the name.
     @State private var deleting: Workout?
     @State private var isAskingToDelete = false
@@ -72,7 +73,7 @@ struct AddWorkoutSheet: View {
                     }
                 }
                 .modifier(BarSearch(
-                    text: $query,
+                    text: $query.showingTop(of: $scrollPosition),
                     title: "Add workout",
                     leading: GlassCloseButton("Close") { dismiss() },
                     onOpen: onExpand,
@@ -142,6 +143,7 @@ struct AddWorkoutSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, Spacing.md)
         }
+        .scrollPosition($scrollPosition)
         // As the system's search does: a drag down the list drops the keyboard.
         .scrollDismissesKeyboard(.immediately)
         .containerBackground(Color.pp(.background), for: .navigation)

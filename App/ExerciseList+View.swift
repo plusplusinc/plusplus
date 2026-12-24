@@ -96,8 +96,8 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
 
     var body: some View {
         let filtered = exercises.filtered(by: filter, matching: query)
-        // The list's identity is its filter (`list(_:)`); in a container of its own, so a new
-        // filter replaces the list alone. Straight on the list, the bar was replaced with it,
+        // The list's identity is its filter and search (`list(_:)`); in a container of its own, so
+        // a new one replaces the list alone. Straight on the list, the bar was replaced with it,
         // and its buttons popped where they should slide.
         ZStack { list(filtered) }
             // The system picked the hard edge while typing, a hairline under the bar over a
@@ -224,9 +224,10 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
             }
         }
         .listStyle(.plain)
-        // A new filter is a new list, from its top, with no scroll to watch: the results are
-        // new. The filter is the list's identity, not a scroll asked from a change.
-        .id(filter)
+        // A new filter or search is a new list, from its top, with no scroll to watch: the
+        // results are new. The two are the list's identity, not a scroll asked from a change,
+        // which a `List` takes from no scroll position.
+        .id([filter, query] as [AnyHashable])
         // From the keyboard's start up to the end of its way down: the index fits itself to the
         // list's room, which follows the keyboard, and shown meanwhile it squashed to a third of
         // its height and grew back.

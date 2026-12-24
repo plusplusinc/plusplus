@@ -185,7 +185,7 @@ struct WorkoutsScreen: View {
             // The small title as the workout screen's: faded until the large one is under the
             // bar, and a tap on it scrolls to the top.
             .modifier(BarSearch(
-                text: $query,
+                text: $query.showingTop(of: $scrollPosition),
                 title: "Workouts",
                 isTitleShown: isTitleUnderBar,
                 onScrollToTop: {
