@@ -38,7 +38,7 @@ extension WeekPlan {
     }
 
     /// Whether any training day has a time.
-    var hasTime: Bool {
+    public var hasTime: Bool {
         trainingDays.contains { times.time(on: $0) != nil }
     }
 
