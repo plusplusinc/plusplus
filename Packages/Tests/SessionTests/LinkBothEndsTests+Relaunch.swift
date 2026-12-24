@@ -93,7 +93,7 @@ extension LinkBothEndsTests {
         )
         let recovering = Task { await relaunched.recover() }
         await slow.sleeper()
-        relaunched.phoneLaunched(asking: id)
+        relaunched.phoneLaunched(asking: id, ask: nil)
         slow.advance(by: .seconds(1))
         await recovering.value
         #expect(await eventually { asks.withLock { $0 } == ["recovered", "mirrored"] })

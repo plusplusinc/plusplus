@@ -27,6 +27,10 @@ public struct LinkMessage: Codable, Equatable, Sendable {
         /// The Watch's heart rate through a workout the phone finished, sent once its end is
         /// heard. A phone build before it drops the message, and shows none.
         case heartRates(LinkHeartRates)
+        /// The Watch's answer to a queued hello for a workout it never had, with the hello's
+        /// `ask`: the phone opens the Watch app for it. Sent only to a hello with one, so a
+        /// phone build before it gets none.
+        case neverHad(ask: UUID)
     }
 
     /// The session the phone's end goes under when it runs no workout: all zeros, which no
@@ -37,11 +41,17 @@ public struct LinkMessage: Codable, Equatable, Sendable {
     /// The workout session it is about (`WorkoutSession.id`); one for another is dropped.
     public var session: UUID
     public var body: Body
+    /// A queued hello's: which launch of the phone's app asks, for the Watch's `neverHad` to
+    /// name, so an answer to an earlier launch, which the Watch may have the workout since, opens
+    /// nothing. Nil on every other message, and from a phone build before it; a Watch build
+    /// before it ignores it.
+    public var ask: UUID?
 
-    public init(session: UUID, body: Body) {
+    public init(session: UUID, body: Body, ask: UUID? = nil) {
         wire = Self.version
         self.session = session
         self.body = body
+        self.ask = ask
     }
 
     public func encoded() throws -> Data {

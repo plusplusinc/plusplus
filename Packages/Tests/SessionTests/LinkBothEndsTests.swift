@@ -31,6 +31,7 @@ struct LinkBothEndsTests {
             haptic: { _ in },
             timer: timer,
             queue: wire.watchQueued,
+            defaults: fixture.defaults,
         )
         watch.listen()
     }

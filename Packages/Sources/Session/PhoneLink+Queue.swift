@@ -1,4 +1,6 @@
 import Foundation
+import Health
+import OSLog
 import WorkoutStore
 
 /// The phone's side of the queued way (`WatchQueue`), for what the Watch may not hear on a
@@ -33,11 +35,35 @@ extension PhoneLink {
     /// Asks the Watch, once a launch, for what it holds of workout session `id`, running at
     /// launch: a last launch may have taken what the Watch queued for it and quit before
     /// applying it. The Watch queues back what it holds, which applies once, and hands its workout
-    /// session over again, as the last launch took the mirrored one with it.
+    /// session over again, as the last launch took the mirrored one with it; or it says it never
+    /// had the workout.
     func askQueued(about id: UUID?) {
-        guard let id, let hello = try? LinkMessage(session: id, body: .hello).encoded() else {
-            return
-        }
+        let ask = UUID()
+        guard let id,
+              let hello = try? LinkMessage(session: id, body: .hello, ask: ask).encoded()
+        else { return }
+        asking = ask
         queue.send(hello)
+    }
+
+    /// The Watch never had workout session `id`, as one out of reach at Start: opens the Watch app
+    /// for it, whatever has been logged since. Once a launch, for the answer to its own `ask`,
+    /// and only while `id` runs with no mirrored session come: an answer can arrive late, and a
+    /// Start again would replace the session of a Watch that has the workout by then.
+    func openForOneNeverHad(_ id: UUID, answering ask: UUID) {
+        guard asking == ask, running?.id == id else { return }
+        asking = nil
+        openWatchApp()
+    }
+
+    func openWatchApp() {
+        let mirror = mirror
+        Task {
+            do {
+                try await mirror.openWatchApp()
+            } catch {
+                Logger.link.info("The Watch app did not open: \(error)")
+            }
+        }
     }
 }

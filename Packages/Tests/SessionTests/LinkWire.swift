@@ -105,6 +105,12 @@ final nonisolated class LinkWire: Sendable {
         queueEnd(onPhone: false) { $0.waiting.append(data) }
     }
 
+    /// `message` waits for the phone as if the Watch queued it.
+    func queueToPhone(_ message: LinkMessage) throws {
+        let data = try message.encoded()
+        queueEnd(onPhone: true) { $0.waiting.append(data) }
+    }
+
     /// Delivers what the Watch queued to the phone app running now, if it opened its end.
     func deliverToPhone() {
         deliver(onPhone: true)

@@ -10,13 +10,13 @@ import WorkoutStore
 /// Watch, Start's call fails, nothing is handed over, and the phone runs as it did without one.
 public final class PhoneLink {
     private weak var session: AppSession?
-    private let mirror: WorkoutMirror
+    let mirror: WorkoutMirror
     private let now: () -> Date
     /// The workout session the Watch was brought up for, by a launch before this one too, so it is
     /// brought up once: a second Start would replace the session the Watch is running.
     private var opened: UUID?
     /// The workout session running, as last seen: its end is sent once it goes.
-    private var running: WorkoutSession?
+    private(set) var running: WorkoutSession?
     /// Whether a mirrored session is up.
     private(set) var isConnected = false
     /// Whether the Watch has answered on the mirrored session since it was handed over.
@@ -55,6 +55,8 @@ public final class PhoneLink {
     /// (`PhoneLink+Queue.swift`).
     let queue: WatchQueue
     var queuedEnds: [UUID: QueuedEnd] = [:]
+    /// What this launch's queued hello asks under (`openForOneNeverHad(_:answering:)`).
+    var asking: UUID?
 
     /// The least time between two states, so a burst of taps sends the newest only.
     static let stateSpacing = 0.15
@@ -125,14 +127,7 @@ public final class PhoneLink {
         guard let current else { return }
         if opened != current.id, current.sets.isEmpty {
             opened = current.id
-            let mirror = mirror
-            Task {
-                do {
-                    try await mirror.openWatchApp()
-                } catch {
-                    Logger.link.info("The Watch app did not open: \(error)")
-                }
-            }
+            openWatchApp()
         }
         sendsPlan = sendsPlan || planSent != session.current
         sendStateSoon()
@@ -144,6 +139,7 @@ public final class PhoneLink {
         switch event {
         case .connected:
             isConnected = true
+            asking = nil
             isAnswered = false
             sendsPlan = true
             sayHello()
@@ -196,6 +192,10 @@ public final class PhoneLink {
             session?.take(rates.readings, of: message.session)
             return
         }
+        if case let .neverHad(ask) = message.body {
+            openForOneNeverHad(message.session, answering: ask)
+            return
+        }
         guard let running, message.session == running.id else {
             // Until a read of the log lands the phone can't tell a finish from a discard, so it
             // says nothing then, however many reads fail, and answers once one lands
@@ -219,7 +219,7 @@ public final class PhoneLink {
             sendStateSoon()
         case let .actions(actions):
             receive(actions, in: running.id)
-        case .state, .ended, .heartRate, .heartRates:
+        case .state, .ended, .heartRate, .heartRates, .neverHad:
             break
         }
     }
