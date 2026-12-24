@@ -14,8 +14,10 @@ struct LiveHeartRateGraph: View {
     let session: AppSession
     /// The workout as drawn, which the screen still holds as it ends.
     let live: LiveWorkout
+    let isOpen: Bool
 
     @Environment(\.locale) private var locale
+    @Environment(\.scenePhase) private var scenePhase
     @State private var kept = KeptTrace()
     /// The set picked, and how many were logged then.
     @State private var picked: (mark: HeartRateTrace.Mark, sets: Int)?
@@ -39,6 +41,12 @@ struct LiveHeartRateGraph: View {
             guard !isTouched, picked != nil,
                   await (try? Task.sleep(for: Self.namedFor)) != nil else { return }
             picked = nil
+        }
+        // Opened, or looked at again: Apple Health may have more by now.
+        .task(id: isOpen && scenePhase == .active) {
+            if isOpen, scenePhase == .active {
+                await session.fillHeartRates(at: .now)
+            }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .padding(.horizontal, Spacing.md)
@@ -143,7 +151,7 @@ extension WorkoutScreen {
         let isOpen = showsHeartRateGraph
         return OpeningRoom(isOpen: isOpen) {
             if let drawnLive {
-                LiveHeartRateGraph(session: session, live: drawnLive)
+                LiveHeartRateGraph(session: session, live: drawnLive, isOpen: isOpen)
             }
         }
         .animation(reduceMotion ? nil : .scroll, value: isOpen)

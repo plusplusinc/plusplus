@@ -70,4 +70,39 @@ struct HeartRatesKeptTests {
         // Too few to draw.
         #expect(live.soFar(with: [reading(5)]).heartRateLine == nil)
     }
+
+    @Test("Apple Health fills only what the phone missed, in order, of this workout alone")
+    func fills() async throws {
+        let fixture = try HealthFixture()
+        let health = FakeHealth(.on)
+        let session = fixture.launched(health, workout: workout)
+        session.start(on: session.current.id, at: start)
+        let id = try #require(session.workoutSession?.id)
+        for second in [100.0, 105] {
+            session.take(reading(second), for: id)
+        }
+        // Before the start, missed, beside the phone's own, missed, and after now.
+        health.heartRates.withLock {
+            $0 = [-30.0, 40, 102, 110, 160, 500].map { reading($0, 90) }
+        }
+        await session.fillHeartRates(at: start.addingTimeInterval(200))
+        await session.fillHeartRates(at: start.addingTimeInterval(200))
+        #expect(session.heartRates
+            == [reading(40, 90), reading(100), reading(105), reading(160, 90)])
+    }
+
+    @Test("Never asks Apple Health for heart rate, nor reads it before the person was asked")
+    func neverAsks() async throws {
+        let fixture = try HealthFixture()
+        let health = FakeHealth(.on)
+        health.asksForHeartRate.withLock { $0 = true }
+        health.heartRates.withLock { $0 = [reading(40)] }
+        let session = fixture.launched(health, workout: workout)
+        session.health.noteWatchHeartRate()
+        session.start(on: session.current.id, at: start)
+        await session.fillHeartRates(at: start.addingTimeInterval(200))
+        #expect(session.heartRates.isEmpty)
+        #expect(health.asksForHeartRate.withLock { $0 })
+        #expect(health.heartRateReads.withLock { $0.isEmpty })
+    }
 }

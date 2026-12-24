@@ -1,7 +1,8 @@
 import XCTest
 
 /// A workout across real taps and relaunches: Start growing the first exercise into the
-/// current one with the next in view, tapping the key to log its sets until the next exercise
+/// current one with the next in view, the heart rate opening its graph, tapping the key to log its
+/// sets until the next exercise
 /// is current, the key going back to it once scrolled away, pause and Continue's resume,
 /// edits staying on, the time, the next set, and a note held through a relaunch while paused, a
 /// measure switched at rest opening on "Start in", the drawer locked, Finish offered, and
@@ -24,7 +25,9 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
             "balance-board-hold", "barbell-back-squat", "calf-raise", "step-up", "chin-up",
             "inverted-row", "ring-dip",
         ]
-        let title = app.launchSeeding(seeded, arguments: ["-fallbackNames", "YES"])
+        let title = app.launchSeeding(seeded, arguments: [
+            "-fallbackNames", "YES", "-heartRate", "124", "-seedHeartRate", "YES",
+        ])
         // Added through the picker, and Start pressed straight after, as the row still enters.
         app.pickExercise("Biceps curl, Dumbbells", searching: "biceps")
         startShowsTheCurrentExercise(in: app)
@@ -109,7 +112,7 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
             .runActivity(named: "A tap on the key logs a set, and the last one moves on") { _ in
                 let rows = app.exerciseRows
                 let bench = rows.element(boundBy: 0)
-                app.tapWorkoutKey(reading: "Log set")
+                theHeartRateOpensItsGraph(in: app, over: bench)
                 XCTAssertTrue(
                     reading(
                         bench.label,

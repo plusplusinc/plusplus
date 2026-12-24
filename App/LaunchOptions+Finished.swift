@@ -11,8 +11,9 @@ extension LaunchOptions {
         UserDefaults.standard.integer(forKey: "seedMinutes")
     }
 
-    /// `-seedHeartRate YES`: a finished workout has a heart rate, as if from the Watch: up
-    /// through each set and down after it.
+    /// `-seedHeartRate YES`: a workout has a heart rate, as if from the Watch: up through each set
+    /// and down after it. A finished one's shows on its page, and a running one's in its graph,
+    /// which `-heartRate` puts the button for in the bar.
     static var seedsHeartRate: Bool {
         UserDefaults.standard.bool(forKey: "seedHeartRate")
     }
