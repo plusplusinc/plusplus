@@ -149,7 +149,8 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
         systemTexts: [String] = [],
         unnamedChrome: Bool = false,
     ) throws {
-        let bar = app.navigationBars.firstMatch.frame
+        // The small title on two lines is 1.5 pt taller than the bar on each side, still in view.
+        let bar = app.navigationBars.firstMatch.frame.insetBy(dx: 0, dy: -2)
         try app.performAccessibilityAudit(for: [.dynamicType, .textClipped]) { issue in
             guard let element = issue.element else {
                 if unnamedChrome {
