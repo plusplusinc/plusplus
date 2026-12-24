@@ -3,12 +3,15 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// The record of finished workouts: how many the period holds, its calendar, and the workouts
-/// themselves, newest first. "Log" is the bar's own inline title, centered, with ++ leading and
-/// the period trailing: "Oct 25 – Nov 21", plain secondary text, not a control.
+/// The record of finished workouts: how many there are, a calendar of them, and the workouts
+/// themselves, newest first. The count and calendar stay put, and the workouts scroll under
+/// them. The calendar shows four weeks and goes back to the first workout: it moves to the weeks
+/// of the workouts in view as they scroll, and scrolls by hand. "Log" is the bar's own inline
+/// title, centered, with ++ leading and the days the calendar shows trailing: "Oct 25 –
+/// Nov 21", plain secondary text, not a control.
 /// After a finish it opens from the screen after it (`FinishedScreen`), through the drawer: the
 /// workout just finished comes into the list once the drawer has closed
-/// (`bringIn()`). The period is `LogPeriod`'s four calendar weeks. Once a workout has been
+/// (`bringIn()`). Once a workout has been
 /// finished, whenever Apple Health reads as never asked and Log holds a finished workout,
 /// Log opens on a green button to sync workouts there (`healthPromptSlot`), until its ×
 /// dismisses it for good.
@@ -36,9 +39,13 @@ struct LogScreen: View {
     /// With Reduce Motion, the workout just finished, in the list at its place but not yet faded
     /// in: the rows take their new places at once, and only this one fades (`fadesIn(_:)`).
     @State var fadingIn: WorkoutSession.ID?
-    /// The scroll view's height inside its bars, for an empty Log to fill.
-    @State private var visibleHeight: CGFloat = 0
+    /// The height the workouts scroll in, for an empty Log to fill.
+    @State var visibleHeight: CGFloat = 0
+    /// The week at the top of the calendar, which a scroll of the calendar or the list moves
+    /// (`follow(_:in:)`); nil until then, this week showing last.
+    @State var firstWeek: Date?
     @Environment(\.locale) var locale
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
@@ -56,29 +63,12 @@ struct LogScreen: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let log = session.log {
-                        content(log.leavingOut(arriving))
-                    }
+            ZStack {
+                Color.pp(.background).ignoresSafeArea()
+                if let log = session.log {
+                    content(log.leavingOut(arriving))
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Spacing.md)
-                .padding(.top, Spacing.md)
-                .padding(.bottom, Spacing.xl)
-                // With nothing logged, the empty line and Go to Workouts center in the room
-                // under the calendar; where they need more, at the largest sizes, it scrolls.
-                .frame(minHeight: showsNoWorkoutSessions ? visibleHeight : nil, alignment: .top)
             }
-            .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                geometry.containerSize.height - geometry.contentInsets.top
-                    - geometry.contentInsets.bottom
-            } action: { _, height in
-                visibleHeight = height
-            }
-            // One row open at a time, closed by a scroll or a tap anywhere else.
-            .swipeActionsContainer()
-            .background { Color.pp(.background).ignoresSafeArea() }
             .navigationDestination(item: pushedWorkoutSession) { id in
                 if let log = session.log, let workoutSession = log.workoutSession(id: id) {
                     WorkoutSessionScreen(
@@ -95,7 +85,7 @@ struct LogScreen: View {
                     MenuButton(session: session)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    periodText
+                    rangeText
                 }
                 .sharedBackgroundVisibility(.hidden)
             }
@@ -181,23 +171,6 @@ struct LogScreen: View {
                 emptyGivesWay = false
             }
         }
-    }
-
-    /// The period, trailing in the bar. Always there, empty until the log is read, so the bar
-    /// never puts the item in or takes it out. Its numbers are set in SF Mono, but the bar draws
-    /// a system font's monospaced design in the default one, in a run, a text of its own, or a
-    /// `UIFont`, so they show in SF Pro; only a named font kept its face.
-    private var periodText: some View {
-        let period = session.log?.period(now: now, calendar: calendar)
-        let text = period?.rangeText(locale: locale, calendar: calendar) ?? ""
-        return Text(AttributedString.monoNumbers(text, font: .ppRowDetailNumber))
-            .font(.ppRowDetail)
-            .foregroundStyle(.pp(.textSecondary))
-            .lineLimit(1)
-            .fixedSize()
-            .accessibilityLabel(period?.spokenRange(locale: locale, calendar: calendar) ?? "")
-            .accessibilityShown(period != nil)
-            .hiddenBehindDrawer()
     }
 
     /// Whether Log lists nothing, the workout yet to come in left out.

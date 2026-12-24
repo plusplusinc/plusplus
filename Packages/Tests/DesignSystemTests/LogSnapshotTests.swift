@@ -51,7 +51,33 @@ struct LogSnapshotTests {
             .background(Color.pp(.background))
     }
 
-    /// Log's top, as `LogScreen.content` lays it out: the count, its number purple.
+    /// The last four weeks of `weeks(done:)`, after two older ones scrolled out above them.
+    private func calendar(done: Set<Int>) -> some View {
+        let shown = Self.weeks(done: done)
+        let week: TimeInterval = 7 * 86400
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        return DayCalendar(
+            initials: Self.initials,
+            weeks: (-2 ..< 4).map { start.addingTimeInterval(Double($0) * week) },
+            count: 4,
+            first: .constant(nil),
+        ) { first in
+            let index = Int(first.timeIntervalSince(start) / week)
+            guard index < 0 else { return shown[index] }
+            return (0 ..< 7).map { day in
+                DayGrid.Square(
+                    id: first.addingTimeInterval(Double(day) * 86400),
+                    number: "0",
+                    isDone: true,
+                    isToday: false,
+                    isShown: true,
+                    spoken: "Older",
+                )
+            }
+        }
+    }
+
+    /// Log's top, as `LogScreen.header` lays it out: the count, its number purple.
     private func logTop(count: Int, done: Set<Int>) -> some View {
         var text = AttributedString.monoNumbers("\(count) workouts", font: .ppRowDetailNumber)
         if let range = text.range(of: "\(count)") {
@@ -60,7 +86,7 @@ struct LogSnapshotTests {
         return VStack(alignment: .leading, spacing: 0) {
             line(text)
                 .padding(.bottom, Spacing.md)
-            DayGrid(initials: Self.initials, weeks: Self.weeks(done: done))
+            calendar(done: done)
                 .padding(.bottom, Spacing.lg)
         }
     }

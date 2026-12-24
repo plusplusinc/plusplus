@@ -233,46 +233,58 @@ extension WorkoutSession {
     }
 }
 
-extension LogPeriod {
-    /// The period from its first day to today, as the system writes a range of days: "Oct 25 –
-    /// Nov 21", "Nov 1 – 21" within one month, a year on each side across one.
-    public func rangeText(locale: Locale = .current, calendar: Calendar = .current) -> String {
-        (firstDay ..< today).formatted(
-            Date.IntervalFormatStyle(
-                locale: locale,
-                calendar: calendar,
-                timeZone: calendar.timeZone,
-            )
-            .month(.abbreviated).day(),
+extension WorkoutLog {
+    /// "9 workouts", "1 workout": all there are.
+    public func countText(locale: Locale = .current) -> String {
+        counted(workoutSessions.count, "workout", "workouts", locale: locale)
+    }
+}
+
+extension LogWeeks {
+    /// The days `count` weeks from `start` cover, as the system writes a range: "Oct 25 –
+    /// Nov 21", "Nov 1 – 21" within one month. Only days that end in a year other than today's
+    /// say it, once: across the last New Year, "Dec 6 – Jan 2" is short enough for the bar.
+    public func rangeText(
+        from start: Date?,
+        count: Int,
+        locale: Locale = .current,
+    ) -> String {
+        let (first, last) = days(from: start, count: count)
+        let isThisYear = calendar.isDate(last, equalTo: today, toGranularity: .year)
+        guard calendar.isDate(first, equalTo: last, toGranularity: .year) else {
+            let style = dateStyle(locale: locale, calendar: calendar).month(.abbreviated).day()
+            let end = last.formatted(isThisYear ? style : style.year())
+            return "\(first.formatted(style))\u{2009}\u{2013}\u{2009}\(end)"
+        }
+        let style = Date.IntervalFormatStyle(
+            locale: locale,
+            calendar: calendar,
+            timeZone: calendar.timeZone,
         )
+        .month(.abbreviated).day()
+        return (first ..< last).formatted(isThisYear ? style : style.year())
     }
 
     /// "October 25 to November 21", for VoiceOver: the range in words, not a dash.
-    public func spokenRange(locale: Locale = .current, calendar: Calendar = .current) -> String {
+    public func spokenRange(
+        from start: Date?,
+        count: Int,
+        locale: Locale = .current,
+    ) -> String {
+        let (first, last) = days(from: start, count: count)
+        let isThisYear = calendar.isDate(last, equalTo: today, toGranularity: .year)
         let style = dateStyle(locale: locale, calendar: calendar).month(.wide).day()
-        return "\(firstDay.formatted(style)) to \(today.formatted(style))"
+        let end = last.formatted(isThisYear ? style : style.year())
+        return "\(first.formatted(style)) to \(end)"
     }
 
     /// The day of the month, "25", as its calendar square shows it.
-    public static func dayNumber(
-        _ day: Day,
-        locale: Locale = .current,
-        calendar: Calendar = .current,
-    ) -> String {
+    public func dayNumber(_ day: Day, locale: Locale = .current) -> String {
         day.date.formatted(dateStyle(locale: locale, calendar: calendar).day())
     }
 
-    /// "9 workouts", "1 workout".
-    public func workoutSessionCountText(locale: Locale = .current) -> String {
-        counted(workoutSessionCount, "workout", "workouts", locale: locale)
-    }
-
     /// "Saturday, November 21, workout", "Friday, November 20, no workout", for VoiceOver.
-    public static func spokenDay(
-        _ day: Day,
-        locale: Locale = .current,
-        calendar: Calendar = .current,
-    ) -> String {
+    public func spokenDay(_ day: Day, locale: Locale = .current) -> String {
         let date = day.date.formatted(
             dateStyle(locale: locale, calendar: calendar).weekday(.wide).month(.wide).day(),
         )

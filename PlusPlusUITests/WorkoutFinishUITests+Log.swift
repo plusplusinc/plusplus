@@ -6,11 +6,12 @@ import XCTest
 /// is `StoreLaunchTests`'; what Log reads from the store and how each row reads are the
 /// package's (`StoreWorkoutSessionTests`, `WorkoutLogTextTests`);
 /// this is what a relaunch brings back to Log, the system push and back of an opened
-/// workout, the period in the bar, and a row's swipe to Delete, which ends it on an empty Log.
+/// workout, the calendar's days in the bar, and a row's swipe to Delete, which ends it on an empty
+/// Log.
 @MainActor
 extension WorkoutFinishUITests {
     /// When each beat comes is `AppSessionDrawerTripTests`', and Log's leaving the workout out
-    /// until it comes in is `LogPeriodTests`'; this is the key's wire through the session to
+    /// until it comes in is `LogWeeksTests`'; this is the key's wire through the session to
     /// the drawer and Log, which only the running app composes.
     func keyFinishGoesToLog(named name: String, in app: XCUIApplication) {
         XCTContext
@@ -83,10 +84,10 @@ extension WorkoutFinishUITests {
             XCTAssertTrue(plank.appears(), "The opened workout shows no Plank")
             app.tapBack()
             XCTAssertTrue(logged.appears(), "Back did not return to Log")
-            // The period shows once, in the bar, read as words.
-            let period = app.navigationBars.staticTexts
+            // The calendar's days show once, in the bar, read as words.
+            let range = app.navigationBars.staticTexts
                 .matching(NSPredicate(format: "label CONTAINS %@", " to "))
-            XCTAssertEqual(period.count, 1, "The bar reads no period, or more than one")
+            XCTAssertEqual(range.count, 1, "The bar reads no range of days, or more than one")
             // Log slides back in under the popped workout.
             XCTAssertTrue(logged.settles(), "Log kept moving")
         }
