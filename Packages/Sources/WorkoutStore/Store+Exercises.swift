@@ -2,6 +2,28 @@ import Foundation
 import SwiftData
 
 extension Store {
+    /// Every exercise there is to pick: the built-ins, as customized, and each created one this
+    /// build can read. One it can't, from a newer version, is kept in the store, never deleted.
+    /// With two customizations of one built-in, as sync could leave, the latest edited counts.
+    public func exercises() throws -> ExerciseList {
+        let customizations = try modelContext.fetch(FetchDescriptor<StoredCustomization>(
+            sortBy: [SortDescriptor(\.editedAt, order: .reverse)],
+        ))
+        // Two rows for one built-in, as sync could leave: the latest edited note counts.
+        let notes = Dictionary(grouping: customizations, by: \.exerciseID)
+            .compactMapValues(Self.note(of:))
+        return try ExerciseList(
+            created: modelContext.fetch(FetchDescriptor<StoredExercise>()).compactMap(\.created),
+            // A row kept only for its note changes nothing, so it never hides an older one that
+            // does.
+            customizations: customizations.filter { !$0.changed.isEmpty }.map(\.customization),
+            notes: notes,
+            equipment: EquipmentList(
+                created: modelContext.fetch(FetchDescriptor<StoredEquipment>()).map(\.created),
+            ),
+        )
+    }
+
     /// The workout `id` as stored, its rows read through today's exercises, without marking it
     /// opened; nil if there is none.
     public func workout(_ id: Workout.ID, weightUnit: WeightUnit) throws -> Workout? {
