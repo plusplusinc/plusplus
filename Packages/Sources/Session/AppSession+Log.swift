@@ -110,7 +110,7 @@ extension AppSession {
             finishesRead = finishes
             await workoutSessionWritesLanded()
             do {
-                let read = try await WorkoutLog(workoutSessions: writes.over(load()))
+                let read = try await WorkoutLog(workoutSessions: writes.over(writes.reading(load)))
                 if finishesRead == finishes {
                     log = read
                     finishesBeforeLog = nil

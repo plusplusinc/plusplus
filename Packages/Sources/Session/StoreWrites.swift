@@ -31,6 +31,10 @@ final class StoreWrites {
     private let ends: UnsavedEnds
     /// What was deleted or discarded, stored so or not yet: nothing more of it is written.
     private var gone: Set<StoreWrite.Key> = []
+    /// The exercises deleted (`forgetNumbers(of:)`).
+    private var forgotten: Set<Exercise.ID> = []
+    /// How many writes that had to wait have landed.
+    private var lateLandings = 0
     /// The last write sent, which the next waits for.
     private var turn: Task<Void, Never>?
     private var beat: Task<Void, Never>?
@@ -91,14 +95,22 @@ final class StoreWrites {
         }
     }
 
-    /// Takes the numbers last set for the exercise `id`, being deleted, out of the saves waiting,
-    /// which would bring them back.
+    /// What `load` reads from the store, read again if a write that waited landed meanwhile: the
+    /// read may have begun before it, and `over(_:)` no longer has it.
+    func reading<Read>(_ load: () async throws -> Read) async rethrows -> Read {
+        var landedBefore: Int
+        var read: Read
+        repeat {
+            landedBefore = lateLandings
+            read = try await load()
+        } while landedBefore != lateLandings
+        return read
+    }
+
+    /// Leaves the numbers last set for the exercise `id`, being deleted, out of every workout
+    /// saved from here on: one waiting would bring them back.
     func forgetNumbers(of id: Exercise.ID) {
-        waiting = waiting.map { write in
-            guard case var .workout(save) = write else { return write }
-            save.lastNumbers[id] = nil
-            return .workout(save)
-        }
+        forgotten.insert(id)
     }
 
     // MARK: Making a write
@@ -129,8 +141,11 @@ final class StoreWrites {
             return await makeExercises()
         }
         let older = waiting.firstIndex { $0.key == sent.key }
-        let write = sent.replacing(older.map { waiting[$0] })
+        let write = sent.replacing(older.map { waiting[$0] }).forgetting(forgotten)
         let landed = await attempt(write)
+        if landed, older != nil {
+            lateLandings += 1
+        }
         if landed, !needsExercises(write) {
             waiting.removeAll { $0.key == write.key }
         } else if landed || waits {
@@ -158,6 +173,7 @@ final class StoreWrites {
         while let next = waiting.firstIndex(where: { $0.key == .exercises }) {
             guard await attempt(waiting[next]) else { return false }
             waiting.remove(at: next)
+            lateLandings += 1
         }
         return true
     }

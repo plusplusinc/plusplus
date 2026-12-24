@@ -94,4 +94,20 @@ extension AppSessionRetryTests {
         #expect(try await fixture.stored(fixture.upper.id)?.name == "Upper two")
         #expect(!clock.hasSleeper)
     }
+
+    @Test("A refused edit that lands while the workouts are being read is not read over")
+    func landsDuringRead() async throws {
+        let session = try await closing()
+        let store = try #require(session.store)
+        await fixture.refuse()
+        session.save(fixture.upper.named("Upper two"))
+        await session.writesTried()
+        await fixture.allow()
+        await session.refreshRecent {
+            let read = try await store.workoutsByRecency(weightUnit: .pounds)
+            await session.retryWrites()
+            return read
+        }
+        #expect(session.saved.first { $0.id == fixture.upper.id }?.name == "Upper two")
+    }
 }

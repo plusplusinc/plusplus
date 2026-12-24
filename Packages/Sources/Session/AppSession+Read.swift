@@ -14,7 +14,7 @@ extension AppSession {
     func refreshRecent(reading load: () async throws -> [Workout]) async {
         let switchesBefore = switches
         do {
-            let read = try await load()
+            let read = try await writes.reading(load)
             guard switches == switchesBefore else { return }
             saved = withUnstored(read)
             hasReadSaved = true

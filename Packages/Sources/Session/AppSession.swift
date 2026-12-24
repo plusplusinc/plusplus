@@ -299,7 +299,9 @@ public final class AppSession {
             await writes.land(.opened(id, weightUnit, at: .now))
             let read: Workout?
             do {
-                read = try await store.workout(id, weightUnit: weightUnit)
+                read = try await writes.reading {
+                    try await store.workout(id, weightUnit: weightUnit)
+                }
             } catch {
                 Logger.session.error("The workout didn't load: \(error)")
                 read = saved.first { $0.id == id }

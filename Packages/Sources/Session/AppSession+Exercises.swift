@@ -203,8 +203,7 @@ extension AppSession {
 
     /// Deletes a created exercise, and its rows from every workout that uses it, once `ready`
     /// has returned: the beats a screen plays first, while its rows still show. From the call
-    /// until the delete has been sent to the store, it is deleting (`isDeleting(_:)`), so none of
-    /// its
+    /// until the store has answered the delete, it is deleting (`isDeleting(_:)`), so none of its
     /// rows opens a sheet and it can't be picked: a row tapped in the beats opened on a form
     /// for an exercise going, and a pick added a row the delete then took.
     public func deleteExercise(
@@ -254,11 +253,10 @@ extension AppSession {
     /// reads the list in its turn, so it sees what a change ahead left. The list takes `listing`
     /// once the store has answered, so a form on the exercise stays up while it saves; a write it
     /// refused shows as if stored, and is made again (`StoreWrites`). Waits for a switch or
-    /// exercise change under way rather
-    /// than being dropped, since a change dropped is the person's words or settings lost, and
-    /// holds off Start and a switch while it runs. With no store, nothing changes. The workout
-    /// screen showing stores the open workout's edit as it shows it (`ShownScreen.show`), so it
-    /// never draws the edit's count on the workout before it.
+    /// exercise change under way rather than being dropped, since a change dropped is the
+    /// person's words or settings lost, and holds off Start and a switch while it runs. With no
+    /// store, nothing changes. The workout screen showing stores the open workout's edit as it
+    /// shows it (`ShownScreen.show`), so it never draws the edit's count on the workout before it.
     func changeExercises(
         weightUnit: WeightUnit,
         storing change: () -> StoreWrite.ExerciseWrite?,

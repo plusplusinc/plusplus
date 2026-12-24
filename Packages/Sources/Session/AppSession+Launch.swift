@@ -83,6 +83,7 @@ extension AppSession {
                 await writes.land(delete)
             }
         }
+        ends.keepFinish(ofOnly: workoutSession?.id)
         if let id = workoutSession?.id, let finishedAt = ends.finish(of: id) {
             finish(at: finishedAt)
             // As a launch after a finish: on Workouts, with nothing for Log to bring in.

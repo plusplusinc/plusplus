@@ -66,7 +66,7 @@ extension WorkoutScreen {
         } else {
             showStoredWorkout()
         }
-        // Gone from the session's list by now, or back in it if the delete was refused.
+        // Gone from the session's list by now.
         leavingExercise = nil
     }
 

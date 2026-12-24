@@ -17,6 +17,12 @@ struct UnsavedEnds {
         finishes[id.uuidString]
     }
 
+    /// Drops every finish but `id`'s: a launch found the others stored as finished, or never.
+    func keepFinish(ofOnly id: WorkoutSession.ID?) {
+        guard !finishes.isEmpty else { return }
+        finishes = finishes.filter { $0.key == id?.uuidString }
+    }
+
     /// The workouts deleted, and the workout sessions discarded or deleted, which the store may
     /// still have.
     var deletes: [StoreWrite] {

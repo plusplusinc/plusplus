@@ -74,8 +74,8 @@ extension AppSession {
         await workoutSessionWritesLanded()
         await health.refreshed()
         guard let store else { return }
-        // Settled with saving off too: the store alone says which deletes landed.
-        // One whose delete the store refused stays owed as it is: it is settled once it lands.
+        // Settled with saving off too: the store alone says which deletes landed. One it refused
+        // stays owed as it is, settled once it lands.
         let landed = await settledRemovals(
             removals.filter { !writes.isWaiting(.workoutSession($0)) },
             in: store,
@@ -89,8 +89,8 @@ extension AppSession {
         await saveOwed(from: store)
     }
 
-    /// Drops the removals whose delete never landed, as when the store refused it or the app
-    /// closed before it, so their workout is saved as owed, and returns those whose delete
+    /// Drops the removals whose delete never landed, as when the app closed
+    /// before it, so their workout is saved as owed, and returns those whose delete
     /// landed; nil when the store didn't answer.
     private func settledRemovals(
         _ removals: [WorkoutSession.ID],

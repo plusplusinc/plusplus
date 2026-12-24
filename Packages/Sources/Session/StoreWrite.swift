@@ -73,6 +73,13 @@ enum StoreWrite {
         }
     }
 
+    /// The write without the numbers last set for `exercises`, which were deleted.
+    func forgetting(_ exercises: Set<Exercise.ID>) -> Self {
+        guard case var .workout(save) = self, !exercises.isEmpty else { return self }
+        save.lastNumbers = save.lastNumbers.filter { !exercises.contains($0.key) }
+        return .workout(save)
+    }
+
     /// Makes the write, the week plan's order keeping the workouts `unstored`.
     func land(in store: Store, unstored: Set<Workout.ID>) async throws {
         switch self {
