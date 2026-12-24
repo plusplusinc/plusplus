@@ -163,7 +163,7 @@ extension View {
     }
 }
 
-extension SetRest {
+extension SlotCount {
     /// A timed set's time in words, "30 seconds", during its "Start in"; nil otherwise.
     var startInTime: String? {
         guard case let .startIn(time) = kind else { return nil }
