@@ -12,10 +12,10 @@ struct BuildNote: Decodable {
     /// The Claude Code session that made the build, when the script could tell.
     let session: URL?
 
-    static let current: BuildNote? = Bundle.main
+    static let current: Self? = Bundle.main
         .url(forResource: "BuildNote", withExtension: "json")
         .flatMap { try? Data(contentsOf: $0) }
-        .flatMap { try? JSONDecoder().decode(BuildNote.self, from: $0) }
+        .flatMap { try? JSONDecoder().decode(Self.self, from: $0) }
 
     /// The last build whose note was closed: each shows by itself once.
     private static let closedKey = "closedBuildNote"

@@ -130,7 +130,7 @@ scripts/test.sh              # package and script tests on macOS, in seconds
 scripts/build.sh             # app for the simulator, compact diagnostics
 scripts/test.sh sim          # everything on the simulator, including snapshots
 scripts/run.sh [name]        # build, install, launch, screenshot to .build/screenshots/
-scripts/device.sh "<line>"   # install on the iPhone, else a link, showing the line
+scripts/device.sh "<line>"   # on the iPhone, else a link, showing the line
 scripts/sim.sh <command>     # drive the simulator: shots, appearance, reset, erase, log, motion, shutdown, list
 scripts/lint.sh [--fix]      # SwiftFormat, SwiftLint, US English, as CI runs them
 scripts/board.sh <command>   # the private project board; run bare to list its commands
