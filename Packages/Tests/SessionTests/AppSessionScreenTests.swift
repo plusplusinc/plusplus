@@ -8,7 +8,7 @@ import Testing
 /// it, through each way in and out, and what the drawer marks for each.
 @Suite("Workout session screen")
 struct AppSessionScreenTests {
-    private let store: Store
+    let store: Store
     let saved = Workout(name: "Lower")
 
     init() async throws {
