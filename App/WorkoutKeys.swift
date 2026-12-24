@@ -30,8 +30,8 @@ enum EndQuestion: Equatable {
 
 /// What End's dialog asks and chooses between, a workout screen's own finish and discard; and
 /// `keepGoing`, run whenever the dialog goes, which does nothing once either has ended the
-/// workout. A workout pushed on the Workouts screen hands them to that screen, which presents the
-/// dialog outside its navigation stack (`endWorkoutDialog`).
+/// workout. Held by the screen, or, for a workout pushed on the Workouts screen, by that one
+/// (`WorkoutScreen.endChoices`).
 struct EndChoices {
     let question: EndQuestion
     let finish: () -> Void
@@ -40,45 +40,15 @@ struct EndChoices {
 }
 
 extension View {
-    /// End's dialog for a pushed workout, showing while `choices` holds its screen's.
+    /// Asks whether to finish the workout and keep it, or discard it, while `choices` holds the
+    /// screen's; the scratch app's dialog. Attached to the whole screen, navigation stack
+    /// included, so iOS shows it centered: attached to Finish or to the stack's content, it came
+    /// as a popover with an arrow.
     func endWorkoutDialog(
         choosing choices: Binding<EndChoices?>,
         session: AppSession,
     ) -> some View {
-        let asked = choices.wrappedValue
-        return endWorkoutDialog(
-            asking: asked?.question,
-            dismissed: {
-                let asked = choices.wrappedValue
-                choices.wrappedValue = nil
-                asked?.keepGoing()
-            },
-            session: session,
-            finish: { asked?.finish() },
-            discard: { asked?.discard() },
-        )
-    }
-
-    /// Asks whether to finish the workout and keep it, or discard it, with `finish` and
-    /// `discard` the screen's; the scratch app's dialog. Attached to the whole screen,
-    /// navigation stack included, so iOS shows it centered: attached to Finish or to the stack's
-    /// content, it came as a popover with an arrow. It shows while there is a `question`.
-    /// `dismissed` runs however it goes, the only word of a tap outside it, and after a button's
-    /// action has run (Apple's documentation), so a Finish has already ended the workout.
-    func endWorkoutDialog(
-        asking question: EndQuestion?,
-        dismissed: @escaping () -> Void,
-        session: AppSession,
-        finish: @escaping () -> Void,
-        discard: @escaping () -> Void,
-    ) -> some View {
-        modifier(EndWorkoutDialog(
-            question: question,
-            dismissed: dismissed,
-            session: session,
-            finish: finish,
-            discard: discard,
-        ))
+        modifier(EndWorkoutDialog(choices: choices, session: session))
     }
 }
 
@@ -89,35 +59,38 @@ extension View {
 /// Of a workout left open, it asks whether it is done, with End's own words for the answers:
 /// Finish workout, or, with nothing logged to keep, Discard workout, as End offers then.
 private struct EndWorkoutDialog: ViewModifier {
-    let question: EndQuestion?
-    let dismissed: () -> Void
+    @Binding var choices: EndChoices?
     let session: AppSession
-    let finish: () -> Void
-    let discard: () -> Void
     @Environment(\.locale) private var locale
 
     func body(content: Content) -> some View {
+        let asked = choices
         let offersFinish = session.workoutSession?.offersFinish == true
-        let isLeftOpen = question?.isLeftOpen == true
+        let isLeftOpen = asked?.question.isLeftOpen == true
         content.confirmationDialog(
             isLeftOpen ? "Are you done with this workout?" : "End this workout?",
-            isPresented: Binding { question != nil } set: { isPresented in
+            // Set to false however the dialog goes, the only word of a tap outside it, and after
+            // a button's action has run (Apple's documentation), so a Finish has already ended
+            // the workout. Taken back by the screen, `choices` is nil by then: nothing answered.
+            isPresented: Binding { choices != nil } set: { isPresented in
                 if !isPresented {
-                    dismissed()
+                    let asked = choices
+                    choices = nil
+                    asked?.keepGoing()
                 }
             },
             titleVisibility: .visible,
         ) {
             // Only with something to keep: until a set is done, it can only be discarded.
             if offersFinish {
-                Button("Finish workout", action: finish)
+                Button("Finish workout") { asked?.finish() }
             }
             if !isLeftOpen || !offersFinish {
-                Button("Discard workout", role: .destructive, action: discard)
+                Button("Discard workout", role: .destructive) { asked?.discard() }
             }
             Button("Keep going", role: .cancel) { }
         } message: {
-            if case let .leftOpen(open) = question {
+            if case let .leftOpen(open) = asked?.question {
                 let since = open.sinceText(at: .now, locale: locale)
                 if offersFinish {
                     Text("""

@@ -1,47 +1,38 @@
 import Foundation
 import WorkoutStore
 
-/// What was answered to a workout left open (`LeftOpen`), kept on the device beside the store,
-/// for the one workout session last asked about: when the person kept going, so a relaunch
-/// doesn't ask again before another two hours; and, once finished, when that Finish came, so what
-/// the Watch did before it out of reach still joins (`LiveWorkout.joining(_:finishedAt:)`).
+/// What was answered to workouts left open (`LeftOpen`), kept on the device beside the store:
+/// when the person kept going with the one in progress, so a relaunch doesn't ask again before
+/// another two hours; and each Finish of one, by its workout session, so what the Watch did
+/// before it out of reach still joins, however many workouts later it is heard
+/// (`LiveWorkout.joining(_:leftOpen:)`).
 struct LeftOpenMemory {
     let defaults: UserDefaults
 
-    private static let sessionKey = "leftOpen.session"
-    private static let keptGoingKey = "leftOpen.keptGoingAt"
-    private static let finishedKey = "leftOpen.finishedAt"
+    private static let keptGoingKey = "leftOpen.keptGoing"
+    private static let finishesKey = "leftOpen.finishes"
 
     func keptGoing(_ id: WorkoutSession.ID, at date: Date) {
-        keep(date, as: Self.keptGoingKey, for: id)
+        defaults.set([id.uuidString: date], forKey: Self.keptGoingKey)
     }
 
-    func finished(_ id: WorkoutSession.ID, at date: Date) {
-        keep(date, as: Self.finishedKey, for: id)
+    func finished(_ id: WorkoutSession.ID, _ finish: LeftOpenFinish) {
+        var finishes = defaults.dictionary(forKey: Self.finishesKey) ?? [:]
+        finishes[id.uuidString] = try? JSONEncoder().encode(finish)
+        defaults.set(finishes, forKey: Self.finishesKey)
     }
 
     /// `stored`, the workout session a launch read, with when the person kept going with it, of
     /// which the store has no word.
     func restoring(_ stored: WorkoutSession) -> WorkoutSession {
         var restored = stored
-        restored.keptGoingAt = date(Self.keptGoingKey, for: stored.id)
+        restored.keptGoingAt = defaults
+            .dictionary(forKey: Self.keptGoingKey)?[stored.id.uuidString] as? Date
         return restored
     }
 
-    func finishedAt(_ id: WorkoutSession.ID) -> Date? {
-        date(Self.finishedKey, for: id)
-    }
-
-    private func keep(_ date: Date, as key: String, for id: WorkoutSession.ID) {
-        defaults.set(id.uuidString, forKey: Self.sessionKey)
-        for other in [Self.keptGoingKey, Self.finishedKey] where other != key {
-            defaults.removeObject(forKey: other)
-        }
-        defaults.set(date, forKey: key)
-    }
-
-    private func date(_ key: String, for id: WorkoutSession.ID) -> Date? {
-        guard defaults.string(forKey: Self.sessionKey) == id.uuidString else { return nil }
-        return defaults.object(forKey: key) as? Date
+    func finish(of id: WorkoutSession.ID) -> LeftOpenFinish? {
+        (defaults.dictionary(forKey: Self.finishesKey)?[id.uuidString] as? Data)
+            .flatMap { try? JSONDecoder().decode(LeftOpenFinish.self, from: $0) }
     }
 }

@@ -70,9 +70,9 @@ struct WorkoutScreen: View {
     /// The workout's finishes, each popping a "++" off the key on two beats, an impact on each,
     /// held above the screen, which plays the impacts (`finishHaptics(_:)`).
     @Binding var finishBeats: FinishBeats
-    /// What the dialog about ending the workout asks, and whether the alert asking to delete it
-    /// shows.
-    @State var endQuestion: EndQuestion?
+    /// What this screen's own dialog about ending the workout asks (`endChoices`), and whether
+    /// the alert asking to delete it shows.
+    @State var ownEnd: EndChoices?
     @State var isAskingToDeleteWorkout = false
     /// The scroll in Start's sequence, and how far the list is scrolled.
     @State var scrollBeat = ScrollBeat()
