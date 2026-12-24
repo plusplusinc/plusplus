@@ -45,9 +45,10 @@ extension WorkoutExercise {
         }
     }
 
-    /// A weight shows only on an exercise that holds one.
+    /// A weight shows only on an exercise that holds one, in the exercise's unit
+    /// (`Exercise.weightUnit`), whatever unit it is stored in.
     var shownWeight: Weight? {
-        exercise.load == nil ? nil : plan.weight
+        exercise.load == nil ? nil : plan.weight?.shown(in: exercise.weightUnit)
     }
 }
 
@@ -74,9 +75,14 @@ extension SetTarget {
 
 extension Weight {
     /// The number alone, as the current exercise shows it large beside its unit: "50",
-    /// "142.5", "1.25", no trailing zeros, at most two decimals.
+    /// "142.5", "1.25", no trailing zeros, at most two decimals; one converted from the other
+    /// unit, at most one, "61.2".
     func number(locale: Locale, decimals: ClosedRange<Int> = 0 ... 2) -> String {
-        amount.formatted(.number.precision(.fractionLength(decimals)).locale(locale))
+        amount.formatted(.number.precision(.fractionLength(shown(decimals))).locale(locale))
+    }
+
+    private func shown(_ decimals: ClosedRange<Int>) -> ClosedRange<Int> {
+        isConverted ? decimals.clamped(to: 0 ... 1) : decimals
     }
 
     /// As the system writes a mass at the abbreviated width, in its own unit: "50 lb",
@@ -102,7 +108,7 @@ extension Weight {
         return mass.formatted(.measurement(
             width: width,
             usage: .asProvided,
-            numberFormatStyle: .number.precision(.fractionLength(decimals)),
+            numberFormatStyle: .number.precision(.fractionLength(shown(decimals))),
         ).locale(locale))
     }
 }

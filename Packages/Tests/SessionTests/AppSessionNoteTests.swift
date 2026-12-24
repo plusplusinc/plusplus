@@ -93,7 +93,8 @@ struct AppSessionNoteTests {
         }
         await customize.value
         await note.value
-        let read = try #require(try await relaunch().exercises().exercise(id: bench.id))
+        let list = try await relaunch().exercises(weightUnit: .pounds)
+        let read = try #require(list.exercise(id: bench.id))
         #expect(read.name == "Flat dumbbell press")
         #expect(read.note == "Seat on 4")
         #expect(session.current.exercises[1].exercise == read)
@@ -118,7 +119,8 @@ struct AppSessionNoteTests {
         }
         await note.value
         await customize.value
-        let read = try #require(try await relaunch().exercises().exercise(id: bench.id))
+        let list = try await relaunch().exercises(weightUnit: .pounds)
+        let read = try #require(list.exercise(id: bench.id))
         #expect(read.name == "Flat dumbbell press")
         #expect(read.note == "Seat on 4")
     }

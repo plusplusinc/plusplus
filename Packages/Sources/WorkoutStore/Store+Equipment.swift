@@ -18,6 +18,38 @@ extension Store {
         }
     }
 
+    /// Stores `unit` as the built-in `piece`'s, or nothing for nil, so it follows the app's.
+    public func save(_ unit: WeightUnit?, ofBuiltIn piece: Equipment) throws {
+        let stored = try storedEquipment(piece)
+        try saveOrRollback {
+            // One row per built-in, kept only while it has a unit; any other sync left goes.
+            for extra in stored.dropFirst(unit == nil ? 0 : 1) {
+                modelContext.delete(extra)
+            }
+            guard let unit else { return }
+            let target = stored.first ?? {
+                let new = StoredEquipment(id: piece.rawValue)
+                modelContext.insert(new)
+                return new
+            }()
+            target.update(\.weightUnit, to: unit.rawValue)
+        }
+    }
+
+    /// Every piece's name and unit, with `appWeightUnit` as the app's.
+    func equipment(appWeightUnit: WeightUnit?) throws -> EquipmentList {
+        let stored = try modelContext.fetch(FetchDescriptor<StoredEquipment>())
+        let builtInUnits = stored.compactMap { row in
+            let piece = Equipment(rawValue: row.id)
+            return piece.isCreated ? nil : row.unit.map { (piece, $0) }
+        }
+        return EquipmentList(
+            created: stored.map(\.created).filter(\.id.isCreated),
+            builtInUnits: Dictionary(builtInUnits, uniquingKeysWith: { first, _ in first }),
+            appWeightUnit: appWeightUnit,
+        )
+    }
+
     /// Deletes the created piece `id` and takes it off every exercise that uses it, in one
     /// save: a created exercise's equipment, and a built-in's customization, recomputed against
     /// how it shipped (`Customization.removing(_:)`), so one left as shipped no longer changes

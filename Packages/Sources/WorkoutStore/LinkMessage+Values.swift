@@ -15,6 +15,7 @@ public struct WirePlan: Codable, Equatable, Sendable {
         var load: String?
         var sets: Int
         var target: WireTarget
+        /// In the unit the phone shows it in, which the Watch shows the row's logged sets in too.
         var weight: WireWeight?
         /// Each set's own reps or seconds, as `target` is, the first set's first, where they are
         /// Variable; nil, and left out of the message, where every set takes `target`. A Watch
@@ -67,7 +68,7 @@ public struct WirePlan: Codable, Equatable, Sendable {
                 load: row.exercise.load.map { "\($0)" },
                 sets: row.plan.sets,
                 target: WireTarget(row.plan.target),
-                weight: row.plan.weight.map(WireWeight.init),
+                weight: row.shownWeight.map(WireWeight.init),
                 setTargets: row.isVariable(.target)
                     ? row.amounts(of: .target).map { Int($0) } : nil,
                 setWeights: row.isVariable(.weight) ? row.amounts(of: .weight) : nil,
@@ -91,7 +92,7 @@ public struct WirePlan: Codable, Equatable, Sendable {
                     load: row.load.flatMap(Load.init(wire:)),
                     perSide: row.isPerSide,
                     tags: .groupOnly,
-                ),
+                ).weighed(in: row.weight?.weight.unit),
                 plan: row.plan,
                 supersetID: row.supersetID,
                 roundRest: row.roundRest.map { Rest.byHand(seconds: $0) } ?? .neverSet,

@@ -35,7 +35,10 @@ public struct TopSet: Equatable, Sendable {
             let unit = now.weight?.unit ?? then.weight?.unit ?? .pounds
             let perUnit = unit == .kilograms ? 1 : Weight.kilogramsPerPound
             let amount = abs(difference / perUnit)
-            let gain = Gain.weight(Weight((amount * 100).rounded() / 100, unit))
+            // To the decimals its sets read to: one for a weight converted from the other unit.
+            let isConverted = [now.weight, then.weight].contains { $0?.isConverted == true }
+            let places = isConverted ? 10.0 : 100
+            let gain = Gain.weight(Weight((amount * places).rounded() / places, unit))
             return difference > 0 ? .up(gain) : .down(gain)
         }
         let amount = now.target.amount - then.target.amount

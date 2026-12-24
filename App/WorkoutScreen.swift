@@ -141,6 +141,7 @@ struct WorkoutScreen: View {
     @State var keptNextLine = KeptNextLine()
     @State var routineAdds = 0
     @Environment(\.locale) var locale
+    @Environment(\.weightUnit) var weightUnit
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) var voiceOver

@@ -95,7 +95,7 @@ struct WeekScreen: View {
     @State private var held: [Workout]?
     /// Shuffle's turn on or off (`choose(_:)`).
     @State var shuffleTurn = OrderTurn<WeekPlan.Ordering>()
-    @Environment(\.locale) private var locale
+    @Environment(\.weightUnit) private var weightUnit
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     /// The room above the day toggles, from the title, and below them, to the first card.
@@ -311,7 +311,7 @@ struct WeekScreen: View {
             shuffleTurn.finish(choosing: session.chooseOrdering)
         }
         .task {
-            await session.refreshRecent(weightUnit: WeightUnit(region: locale))
+            await session.refreshRecent(weightUnit: weightUnit)
             await session.refreshLog()
         }
     }
@@ -365,7 +365,7 @@ struct WeekScreen: View {
 
 extension WeekScreen {
     private func open(_ id: Workout.ID) {
-        Task { await session.open(id, weightUnit: WeightUnit(region: locale), from: .week) }
+        Task { await session.open(id, weightUnit: weightUnit, from: .week) }
     }
 }
 

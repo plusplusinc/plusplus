@@ -8,7 +8,11 @@ extension Store {
         var descriptor = FetchDescriptor<StoredWorkout>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         guard let stored = try modelContext.fetch(descriptor).first else { return nil }
-        return try Self.workout(from: stored, exercises: exercises(), weightUnit: weightUnit)
+        return try Self.workout(
+            from: stored,
+            exercises: exercises(weightUnit: weightUnit),
+            weightUnit: weightUnit,
+        )
     }
 
     /// Stores a built-in's customization in place of any it had; an empty one deletes it.

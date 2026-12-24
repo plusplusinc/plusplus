@@ -57,14 +57,20 @@ public struct LoggedExercise: Identifiable, Equatable, Sendable {
 extension WorkoutSession {
     /// Its sets grouped by exercise, in the order each exercise was first logged, so a superset's
     /// A1 B1 A2 B2 reads A then B, and one exercise in two rows reads once. A round is a row's
-    /// round: an exercise in two rows keeps both rows' rounds, in the order logged.
+    /// round: an exercise in two rows keeps both rows' rounds, in the order logged. Weights read in
+    /// the unit the exercise's do now, or the app's for one since deleted, so figures, gains, and
+    /// top sets across workouts share one; what is logged stays as it was.
     public func loggedExercises(in list: ExerciseList) -> [LoggedExercise] {
         var order: [String] = []
         var rounds: [String: [LoggedRound]] = [:]
         var roundIndex: [String: [PlannedSet: Int]] = [:]
         var names: [String: String] = [:]
-        for set in sets {
-            let id = set.exerciseID
+        for logged in sets {
+            let id = logged.exerciseID
+            var set = logged
+            set.numbers = logged.numbers.shown(
+                in: list.exercise(id: id).map(\.weightUnit) ?? list.equipment.appWeightUnit,
+            )
             if rounds[id] == nil {
                 order.append(id)
                 rounds[id] = []

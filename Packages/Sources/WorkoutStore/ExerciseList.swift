@@ -69,7 +69,9 @@ public struct ExerciseList: Equatable, Sendable {
             known.equipment = created.equipment.filter(equipment.contains)
             return Exercise(created: known, equipment: equipment)
         }
-        let unsorted = builtIns + created
+        let unsorted = (builtIns + created).map { exercise in
+            exercise.weighed(in: equipment.weightUnit(of: exercise.equipment))
+        }
         all = unsorted.sorted { one, other in
             switch one.name.localizedStandardCompare(other.name) {
             case .orderedAscending: true
@@ -244,6 +246,16 @@ extension ExerciseList {
     /// property, so its exercises hold a weight or don't by it.
     public func addingEquipment(_ created: CreatedEquipment) -> Self {
         with(equipment: equipment.adding(created))
+    }
+
+    /// The list with the built-in `piece` weighed in `unit`, or in the app's for nil.
+    public func weighing(_ piece: Equipment, in unit: WeightUnit?) -> Self {
+        with(equipment: equipment.weighing(piece, in: unit))
+    }
+
+    /// The list with `unit` as the app's, for every exercise whose equipment has none of its own.
+    public func weighing(in unit: WeightUnit) -> Self {
+        with(equipment: equipment.weighing(in: unit))
     }
 
     /// The list without the created piece `id`, taken off every exercise that used it, as the

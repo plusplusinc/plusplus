@@ -30,6 +30,10 @@ public struct Exercise: Identifiable, Equatable, Sendable {
     /// The person's own cues for it, the same in every workout; empty for none. Not one of its
     /// settings: Customize doesn't set it, and Clear customizations leaves it.
     public private(set) var note = ""
+    /// The unit its weights read and step in, whatever unit each is stored in: its equipment's,
+    /// else the app's, as its list says (`EquipmentList.weightUnit(of:)`). Nil outside one, where
+    /// a weight reads in its own.
+    public private(set) var weightUnit: WeightUnit?
 
     init(
         id: String,
@@ -58,7 +62,8 @@ public struct Exercise: Identifiable, Equatable, Sendable {
     }
 
     /// The values a new row starts with, a weight in `unit` included for an exercise that holds
-    /// one: the empty bar for a bar, else a light, safe start in the steps real kit comes in.
+    /// one, or in its own `weightUnit` where it has one: the empty bar for a bar, else a light,
+    /// safe start in the steps real kit comes in.
     /// Its rest is unset, so it follows the reps or time, unless its shipped plan sets one.
     public func defaultPlan(in unit: WeightUnit) -> ExercisePlan {
         var plan = plan
@@ -69,11 +74,19 @@ public struct Exercise: Identifiable, Equatable, Sendable {
     /// Nil only for an exercise with no load. A loaded one missing its start, which a test rules
     /// out for the built-ins, starts at one step.
     func startingWeight(in unit: WeightUnit) -> Weight? {
-        switch load {
+        let unit = weightUnit ?? unit
+        return switch load {
         case nil: nil
         case .bar: .emptyBar(unit)
         case let .some(load): startsAt?.weight(in: unit) ?? Weight(load.step(in: unit), unit)
         }
+    }
+
+    /// This exercise with its weights read in `unit`, or each in its own for nil.
+    func weighed(in unit: WeightUnit?) -> Self {
+        var weighed = self
+        weighed.weightUnit = unit
+        return weighed
     }
 
     /// This exercise with `note` as its note, trimmed (`String.trimmedNote`).

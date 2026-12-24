@@ -27,11 +27,11 @@ public enum Load: Sendable {
 }
 
 /// The unit a weight was set in. Stored with every weight, so a weight never changes meaning.
-public enum WeightUnit: String, Sendable {
+public enum WeightUnit: String, CaseIterable, Sendable {
     case pounds = "lb"
     case kilograms = "kg"
 
-    /// The unit a new weight takes: pounds in a US region, kilograms elsewhere.
+    /// The app's unit until someone chooses one: pounds in a US region, kilograms elsewhere.
     public init(region locale: Locale) {
         self = locale.measurementSystem == .us ? .pounds : .kilograms
     }

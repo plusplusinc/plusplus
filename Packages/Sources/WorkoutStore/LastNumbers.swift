@@ -67,13 +67,13 @@ public struct LoggedRow: Equatable, Sendable {
             plan.target = .time(seconds: constant)
         }
         if var weight = plan.weight {
-            // A Constant weight takes the unit it was logged in; weights by set are in the plan's.
+            // A Constant weight takes the unit it was logged in; weights by set share the plan's.
             if !plan.weightBySet.isVariable, let logged = last.counted.numbers.weight {
                 weight.unit = logged.unit
             }
             let unit = weight.unit
             take(into: &weight.amount, &plan.weightBySet, within: PlanLimits.weight, sets: sets) {
-                $0.weight?.unit == unit ? $0.weight?.amount : nil
+                $0.weight?.shown(in: unit).amount
             }
             plan.weight = weight
         }
@@ -129,7 +129,7 @@ extension WorkoutSession {
 }
 
 extension Exercise {
-    /// The plan a new row of it starts with, a weight never used in `unit`, the region's.
+    /// The plan a new row of it starts with, a weight never used in `unit`, the app's.
     /// `lastSet` is what it was last set at, `lastLogged` where it was last logged, and `row` that
     /// row as it is now, nil once deleted. The later counts. Logged, it starts with the row's
     /// count of sets, since a workout ended early logs fewer than it plans; with the row gone,

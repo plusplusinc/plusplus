@@ -68,7 +68,7 @@ struct WorkoutsScreen: View {
     /// End asked on the pushed workout in progress: its dialog shows from here, outside the
     /// stack, with that screen's finish and discard.
     @State private var pushedEnd: EndChoices?
-    @Environment(\.locale) private var locale
+    @Environment(\.weightUnit) private var weightUnit
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -298,10 +298,6 @@ struct WorkoutsScreen: View {
 
     private func takeOrder() {
         order = session.listed.map(\.id)
-    }
-
-    private var weightUnit: WeightUnit {
-        WeightUnit(region: locale)
     }
 }
 

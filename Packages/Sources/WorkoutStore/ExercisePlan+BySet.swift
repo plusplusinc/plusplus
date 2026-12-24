@@ -64,11 +64,13 @@ extension WorkoutExercise {
                     ?? seconds,
             )
         }
-        var weight = shownWeight
+        // The set's own is in the unit the plan's is stored in, so it is put in before either is
+        // shown in the exercise's.
+        var weight = exercise.load == nil ? nil : plan.weight
         if let own = plan.weightBySet.own(round: round, within: PlanLimits.weight) {
             weight?.amount = own
         }
-        return SetNumbers(target: target, weight: weight)
+        return SetNumbers(target: target, weight: weight).shown(in: exercise.weightUnit)
     }
 
     /// The row as `round`'s sets are planned: Constant at their numbers.
@@ -126,6 +128,7 @@ extension WorkoutExercise {
             plan.secondsBySet.setVariable(isOn, from: seconds, sets: sets)
         case (.weight, _):
             if let weight = shownWeight {
+                plan = plan.weighed(in: weight.unit)
                 plan.weightBySet.setVariable(isOn, from: weight.amount, sets: sets)
             }
         case (.sets, _), (.rest, _): break
@@ -166,6 +169,7 @@ extension WorkoutExercise {
         case let (.target, .time(constant), .time(seconds)):
             plan.secondsBySet.set(seconds, round: round, constant: constant, sets: sets)
         case (.weight, _, _):
+            plan = plan.weighed(in: exercise.weightUnit)
             plan.weightBySet.set(
                 changed.amount(of: .weight),
                 round: round,

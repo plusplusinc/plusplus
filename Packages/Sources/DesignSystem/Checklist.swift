@@ -16,7 +16,8 @@ import SwiftUI
 /// words in the rows' own color and weight ("Create equipment", or Create "Blocks"), under a line
 /// that starts where the rows' words do, at the +, not past it. Given `menu`, holding an item that
 /// has one opens the system's context
-/// menu: Edit… and, in red, Delete. Muscle groups have neither, and draw as before. Given a
+/// menu: Edit… and, where it can go, in red, Delete. Muscle groups have neither, and draw as
+/// before. Given a
 /// `revealed` item, the list scrolls it to the middle, or as near as its ends allow, once it is in
 /// the list: an item just created, which would otherwise sit below the fold as search closes and
 /// the list fills back in from its top.
@@ -136,12 +137,12 @@ public struct ChecklistCreate {
     }
 }
 
-/// What holding a checklist's item offers: Edit… and Delete.
+/// What holding a checklist's item offers: Edit… and, for one that can go, Delete.
 public struct ChecklistMenu {
     let onEdit: () -> Void
-    let onDelete: () -> Void
+    let onDelete: (() -> Void)?
 
-    public init(onEdit: @escaping () -> Void, onDelete: @escaping () -> Void) {
+    public init(onEdit: @escaping () -> Void, onDelete: (() -> Void)?) {
         self.onEdit = onEdit
         self.onDelete = onDelete
     }
@@ -156,12 +157,14 @@ private struct ChecklistHold: ViewModifier {
             content.contextMenu {
                 Group {
                     Button("Edit…", systemImage: "pencil", action: menu.onEdit)
-                    Button(
-                        "Delete",
-                        systemImage: "trash",
-                        role: .destructive,
-                        action: menu.onDelete,
-                    )
+                    if let onDelete = menu.onDelete {
+                        Button(
+                            "Delete",
+                            systemImage: "trash",
+                            role: .destructive,
+                            action: onDelete,
+                        )
+                    }
                 }
                 // The system's colors, not the list's green, as Add exercise's hold menu.
                 .tint(nil)

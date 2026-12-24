@@ -32,14 +32,14 @@ extension WorkoutExercise {
             timeParts(of: part, dialed: false, locale: locale)?.text
                 ?? qualified(plan.target.number(locale: locale), .target)
         case .weight:
-            qualified(plan.weight?.text(locale: locale) ?? "", .weight)
+            qualified(shownWeight?.text(locale: locale) ?? "", .weight)
         case .rest:
             Self.restParts(rest, dialed: false, locale: locale).text
         }
     }
 
     /// A part's value as a number, the one its text reads: sets, reps or seconds, the weight in
-    /// its unit, the rest in seconds. A row's digits roll up or down by it.
+    /// the unit it shows in, the rest in seconds. A row's digits roll up or down by it.
     public func amount(of part: PlanPart) -> Double {
         switch part {
         case .sets: Double(plan.sets)
@@ -48,7 +48,7 @@ extension WorkoutExercise {
             case let .reps(reps): Double(reps)
             case let .time(seconds): Double(seconds)
             }
-        case .weight: plan.weight?.amount ?? 0
+        case .weight: shownWeight?.amount ?? 0
         case .rest: Double(rest)
         }
     }
@@ -56,7 +56,7 @@ extension WorkoutExercise {
     /// The weight as its open row reads it while a ruler sets it, always one decimal or two,
     /// "25.0 lb", "27.5 lb/side", so its digits keep their count as the ruler turns.
     public func dialedWeight(locale: Locale = .current) -> String {
-        qualified(plan.weight?.text(locale: locale, decimals: 1 ... 2) ?? "", .weight)
+        qualified(shownWeight?.text(locale: locale, decimals: 1 ... 2) ?? "", .weight)
     }
 
     /// A part's value in words, for VoiceOver: "3 sets", "10 reps per side", "20 pounds per
@@ -116,7 +116,8 @@ extension WorkoutExercise {
     }
 
     /// Moves a part one step up or down: a set or a rep at a time, a time 5 s at a time, a
-    /// weight its load's step in its unit, and a rest to the next 15 s mark. It stops at the
+    /// weight its load's step in the unit it shows in, which it then keeps (20.4 kg, from 45 lb,
+    /// goes to 22.5 or 20 kg), and a rest to the next 15 s mark. It stops at the
     /// limits a plan is stored within, a time at 5 s, a weight at zero, and a rest at none.
     public mutating func step(_ part: PlanPart, by direction: StepDirection) {
         if let stepped = stepped(part, by: direction) {
@@ -149,6 +150,7 @@ extension WorkoutExercise {
                 plan.target = .time(seconds: seconds)
             }
         case .weight:
+            plan = plan.weighed(in: exercise.weightUnit)
             guard var weight = plan.weight, let load = exercise.load, let range = weightRange
             else { return nil }
             let step = load.step(in: weight.unit)
@@ -240,9 +242,10 @@ extension WorkoutExercise {
         return PlanLimits.weight
     }
 
-    /// Sets the weight to an amount in its own unit, held to `weightRange`.
+    /// Sets the weight to an amount in the unit it shows in, held to `weightRange`.
     public mutating func setWeight(_ amount: Double) {
         guard let range = weightRange else { return }
+        plan = plan.weighed(in: exercise.weightUnit)
         plan.weight?.amount = amount.clamped(to: range)
     }
 }
