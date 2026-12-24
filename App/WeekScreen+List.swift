@@ -21,7 +21,6 @@ extension WeekScreen {
                     .pastEnd(.bottom, words: pullWords.below, height: lastRowHeight)
                     .padding(.horizontal, Spacing.md)
             }
-            .padding(.horizontal, -Spacing.md)
             .scrollBounceBehavior(.always)
             .scrollClipDisabled()
             .mask { Rectangle().padding(.horizontal, -Spacing.xl) }
@@ -37,6 +36,8 @@ extension WeekScreen {
             }
             .onScrollPhaseChange { pullWords.isTouched = $1 == .interacting }
             .scrollEdgeShades(topRadius: Radius.card)
+            // Outermost, so the shades span the card as the scroll view does.
+            .padding(.horizontal, -Spacing.md)
             addRow(hasRows: hasRows)
         }
         .sensoryFeedback(.rowPlaced, trigger: landings)
