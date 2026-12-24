@@ -325,15 +325,19 @@ public struct WireAction: Codable, Equatable, Sendable {
     /// whose workout no longer holds its row (`LiveWorkout.loggedInRowGone(_:)`). A phone build
     /// without the field ignores it, and drops such a set.
     var logged: WireLogged?
+    /// A change's: the one value it changes, a `PlanPart`'s raw value; nil for both. A build
+    /// without the field takes both, as the wrist showed them.
+    var only: String?
 
     init(_ action: WorkoutAction) {
         switch action {
         case let .log(set, done): kind = "log"
             self.set = WireSet(set)
             numbers = done
-        case let .change(set, to): kind = "change"
+        case let .change(set, to, part): kind = "change"
             self.set = WireSet(set)
             numbers = to
+            only = part?.rawValue
         case .skipRest: kind = "skipRest"
         case let .extendRest(seconds): kind = "extendRest"
             self.seconds = seconds
@@ -354,7 +358,7 @@ public struct WireAction: Codable, Equatable, Sendable {
         case "log": set.map { .log($0.planned, done: numbers) }
         case "change":
             if let set, let numbers {
-                .change(set.planned, to: numbers)
+                .change(set.planned, to: numbers, only: only.flatMap(PlanPart.init(rawValue:)))
             } else {
                 nil
             }
@@ -368,6 +372,12 @@ public struct WireAction: Codable, Equatable, Sendable {
         case "discard": .discard
         default: nil
         }
+    }
+
+    /// Whether both change the same value or values of the same set, so this one, later, says all
+    /// `earlier` did.
+    func replaces(_ earlier: Self) -> Bool {
+        kind == "change" && earlier.kind == kind && earlier.set == set && earlier.only == only
     }
 
     /// `target` and `weight` as a set's numbers; nil with no `target`.

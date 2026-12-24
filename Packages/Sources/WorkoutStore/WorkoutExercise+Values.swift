@@ -130,38 +130,41 @@ extension WorkoutExercise {
         stepped(part, by: direction) != nil
     }
 
-    private func stepped(_ part: PlanPart, by direction: StepDirection) -> ExercisePlan? {
-        var plan = plan
+    /// The range a part's steps stay within and how long one is, in its amount (`amount(of:)`);
+    /// nil for the weight of an exercise without one.
+    func steps(of part: PlanPart) -> (range: ClosedRange<Double>, step: Double)? {
         switch part {
-        case .sets:
-            guard let sets = plan.sets.stepped(delta: direction.unit, within: PlanLimits.sets)
-            else { return nil }
-            plan.sets = sets
+        case .sets: return (PlanLimits.sets.asDoubles, 1)
         case .target:
             switch plan.target {
-            case let .reps(reps):
-                guard let reps = reps.stepped(delta: direction.unit, within: PlanLimits.reps)
-                else { return nil }
-                plan.target = .reps(reps)
-            case let .time(seconds):
-                let mark = seconds.nextMark(of: Self.timeStep, by: direction)
-                guard let seconds = seconds.stepped(delta: mark - seconds, within: Self.timeRange)
-                else { return nil }
-                plan.target = .time(seconds: seconds)
+            case .reps: return (PlanLimits.reps.asDoubles, 1)
+            case .time: return (Self.timeRange.asDoubles, Double(Self.timeStep))
+            }
+        case .weight:
+            guard let weight = shownWeight, let load = exercise.load, let range = weightRange
+            else { return nil }
+            return (range, load.step(in: weight.unit))
+        case .rest: return (PlanLimits.rest.asDoubles, Double(PlanLimits.restStep))
+        }
+    }
+
+    private func stepped(_ part: PlanPart, by direction: StepDirection) -> ExercisePlan? {
+        guard let (range, step) = steps(of: part) else { return nil }
+        let now = amount(of: part)
+        let mark = now.nextMark(of: step, by: direction)
+        guard let amount = now.stepped(delta: mark - now, within: range) else { return nil }
+        var plan = plan
+        switch part {
+        case .sets: plan.sets = Int(amount)
+        case .target:
+            switch plan.target {
+            case .reps: plan.target = .reps(Int(amount))
+            case .time: plan.target = .time(seconds: Int(amount))
             }
         case .weight:
             plan = plan.weighed(in: exercise.weightUnit)
-            guard var weight = plan.weight, let load = exercise.load, let range = weightRange
-            else { return nil }
-            let step = load.step(in: weight.unit)
-            let mark = weight.amount.nextMark(of: step, by: direction)
-            guard let amount = weight.amount.stepped(delta: mark - weight.amount, within: range)
-            else { return nil }
-            weight.amount = amount
-            plan.weight = weight
-        case .rest:
-            guard let rest = rest.steppedRest(by: direction) else { return nil }
-            plan.rest = .byHand(seconds: rest)
+            plan.weight?.amount = amount
+        case .rest: plan.rest = .byHand(seconds: Int(amount))
         }
         return plan
     }
@@ -250,10 +253,9 @@ extension WorkoutExercise {
     }
 }
 
-extension StepDirection {
-    /// One step of a count, a set or a rep, this way.
-    var unit: Int {
-        self == .up ? 1 : -1
+extension ClosedRange<Int> {
+    fileprivate var asDoubles: ClosedRange<Double> {
+        Double(lowerBound) ... Double(upperBound)
     }
 }
 

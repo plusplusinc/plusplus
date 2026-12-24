@@ -10,20 +10,13 @@ extension ExerciseSheet {
     var held: Binding<WorkoutExercise> {
         Binding {
             var row = item
-            row.plan = plan(with: hold.edit)
+            row.plan = hold.edit?.plan(over: item.plan) ?? item.plan
             return row
         } set: { changed in
             if let changed = hold.change(changed, stored: item) {
                 item = changed
             }
         }
-    }
-
-    /// The stored plan with what `edit` changed over it: the row may have changed under a drag,
-    /// a set logged on the Watch, the exercise stored anew by its note or Customize.
-    private func plan(with edit: RulerHold<WorkoutExercise>.Edit?) -> ExercisePlan {
-        guard let edit else { return item.plan }
-        return item.plan.merging(edit.to.plan, since: edit.from.plan)
     }
 
     func number(of part: SheetPart) -> Double {
@@ -73,7 +66,7 @@ extension ExerciseSheet {
     /// `onRulerMotion`, whose lift saves at once. Only what the drag changed is written.
     func rulerMoved(_ motion: RulerMotion) {
         if let edit = hold.move(motion) {
-            let plan = plan(with: edit)
+            let plan = edit.plan(over: item.plan)
             if plan != item.plan {
                 item.plan = plan
             }
@@ -84,5 +77,14 @@ extension ExerciseSheet {
             rounds.set(edit.to)
         }
         onRulerMotion(motion)
+    }
+}
+
+extension RulerHold<WorkoutExercise>.Edit {
+    /// The stored plan with what this changed over it: the row may have changed under a drag, a
+    /// set logged or a number turned on the Watch, the exercise stored anew by its note or
+    /// Customize.
+    func plan(over stored: ExercisePlan) -> ExercisePlan {
+        stored.merging(to.plan, since: from.plan)
     }
 }

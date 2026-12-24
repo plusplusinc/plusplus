@@ -160,8 +160,9 @@ public enum Rest: Equatable, Sendable {
     }
 }
 
-/// A value a plan holds.
-public enum PlanPart: Sendable {
+/// A value a plan holds. Its raw value goes over the link to the other device
+/// (`WireAction.only`).
+public enum PlanPart: String, Sendable {
     case sets
     /// Reps or time.
     case target
