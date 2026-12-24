@@ -30,12 +30,16 @@ public struct TopSet: Equatable, Sendable {
         let (now, then) = (numbers, earlier.numbers)
         guard then.target.isTime == now.target.isTime else { return .changed }
         let difference = kilograms - earlier.kilograms
-        if abs(difference) > Weight.sameMass {
-            // In the later set's unit, or the earlier's when the later has none.
-            let unit = now.weight?.unit ?? then.weight?.unit ?? .pounds
-            let perUnit = unit == .kilograms ? 1 : Weight.kilogramsPerPound
-            let amount = abs(difference / perUnit)
-            let gain = Gain.weight(Weight((amount * 100).rounded() / 100, unit))
+        // In the later set's unit, or the earlier's when the later has none, to the decimals its
+        // sets read to: one for a weight converted from the other unit.
+        let unit = now.weight?.unit ?? then.weight?.unit ?? .pounds
+        let isConverted = [now.weight, then.weight].contains { $0?.isConverted == true }
+        let places = isConverted ? 10.0 : 100
+        let gained = (Weight(abs(difference), .kilograms).shown(in: unit).amount * places)
+            .rounded() / places
+        // Two that read the same, 10 kg and 22 lb in pounds, are the same weight here.
+        if gained > 0, abs(difference) > Weight.sameMass {
+            let gain = Gain.weight(Weight(gained, unit))
             return difference > 0 ? .up(gain) : .down(gain)
         }
         let amount = now.target.amount - then.target.amount

@@ -60,16 +60,19 @@ extension LiveWorkout {
     /// plan with the values held as its own in place; else its row's plan. A set done a side at
     /// a time before Per side was turned off reads as its round in Log does, its lesser side.
     /// The one answer the log's default, the current exercise's figures, the Watch's page, and
-    /// the Lock Screen all read. Nil for a set whose row is gone.
+    /// the Lock Screen all read, its weight in the row's unit (`Exercise.weightUnit`), or as
+    /// logged with the row gone. Nil for a set not logged whose row is gone.
     public func numbers(of set: PlannedSet) -> SetNumbers? {
         let done = workoutSession.loggedSets(doing: set)
+        let row = workout.exercises.first { $0.id == set.row }
         if !done.isEmpty {
             return LoggedRound(round: set.round, sides: done).counted.numbers
+                .shown(in: row?.exercise.weightUnit)
         }
-        guard let row = workout.exercises.first(where: { $0.id == set.row }) else { return nil }
+        guard let row else { return nil }
         let plan = row.plannedNumbers(round: set.round)
         guard let own = workoutSession.ownNumbers, own.set == set else { return plan }
-        return own.numbers(over: plan)
+        return own.numbers(over: plan).shown(in: row.exercise.weightUnit)
     }
 
     /// The workout session with `set` changed to `numbers`: a logged set's numbers as done

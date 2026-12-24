@@ -139,8 +139,8 @@ struct ExerciseForm: View {
     private func afterSaves(_ editing: EquipmentEditing) -> EquipmentEditing {
         EquipmentEditing(
             create: editing.create,
-            edit: { piece, name, property in
-                afterLastSave { await editing.edit(piece, name, property) }
+            edit: { piece, settings in
+                afterLastSave { await editing.edit(piece, settings) }
             },
             delete: { piece in
                 let wasChecked = stored.equipment.remove(piece) != nil

@@ -58,7 +58,7 @@ public actor Store {
         inProgress.fetchLimit = 1
         if let current = try modelContext.fetch(inProgress).first {
             let workoutSession = current.workoutSession
-            let exercises = try exercises()
+            let exercises = try exercises(weightUnit: weightUnit)
             let workout = try stored(id: workoutSession.workoutID)
                 .map { Self.workout(from: $0, exercises: exercises, weightUnit: weightUnit) }
                 ?? Workout(id: workoutSession.workoutID, name: workoutSession.workoutName)
@@ -70,7 +70,7 @@ public actor Store {
         if let up = try workoutUp(among: workouts, now: now, calendar: calendar) {
             return try .workout(Self.workout(
                 from: up,
-                exercises: exercises(),
+                exercises: exercises(weightUnit: weightUnit),
                 weightUnit: weightUnit,
             ))
         }
@@ -83,7 +83,7 @@ public actor Store {
         guard lastFinish <= latest.recency else { return .workouts }
         return try .workout(Self.workout(
             from: latest,
-            exercises: exercises(),
+            exercises: exercises(weightUnit: weightUnit),
             weightUnit: weightUnit,
         ))
     }
@@ -208,14 +208,18 @@ public actor Store {
     ) throws -> Workout? {
         guard let stored = try stored(id: id) else { return nil }
         try saveOrRollback { stored.openedAt = now }
-        return try Self.workout(from: stored, exercises: exercises(), weightUnit: weightUnit)
+        return try Self.workout(
+            from: stored,
+            exercises: exercises(weightUnit: weightUnit),
+            weightUnit: weightUnit,
+        )
     }
 
     /// Every saved workout, the latest opened or edited first; a tie by id, so the order is
     /// stable. Sorted here: a sort descriptor can't take the later of two dates. The lists
     /// sort again, by name (`alphabetical(by:)`).
     public func workoutsByRecency(weightUnit: WeightUnit) throws -> [Workout] {
-        let exercises = try exercises()
+        let exercises = try exercises(weightUnit: weightUnit)
         return try modelContext.fetch(FetchDescriptor<StoredWorkout>())
             .sorted(by: Self.isMoreRecent(_:than:))
             .map { Self.workout(from: $0, exercises: exercises, weightUnit: weightUnit) }
@@ -260,7 +264,9 @@ public actor Store {
     /// Every exercise there is to pick: the built-ins, as customized, and each created one this
     /// build can read. One it can't, from a newer version, is kept in the store, never deleted.
     /// With two customizations of one built-in, as sync could leave, the latest edited counts.
-    public func exercises() throws -> ExerciseList {
+    /// Their weights read in `weightUnit`, the app's, but where their equipment has its own;
+    /// with none given, each in the unit it is stored in.
+    public func exercises(weightUnit: WeightUnit? = nil) throws -> ExerciseList {
         let customizations = try modelContext.fetch(FetchDescriptor<StoredCustomization>(
             sortBy: [SortDescriptor(\.editedAt, order: .reverse)],
         ))
@@ -273,9 +279,7 @@ public actor Store {
             // does.
             customizations: customizations.filter { !$0.changed.isEmpty }.map(\.customization),
             notes: notes,
-            equipment: EquipmentList(
-                created: modelContext.fetch(FetchDescriptor<StoredEquipment>()).map(\.created),
-            ),
+            equipment: equipment(appWeightUnit: weightUnit),
         )
     }
 

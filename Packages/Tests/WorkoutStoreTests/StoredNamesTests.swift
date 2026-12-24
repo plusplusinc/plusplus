@@ -40,6 +40,7 @@ struct StoredNamesTests {
         26: StoreSchemaV26.self,
         27: StoreSchemaV27.self,
         28: StoreSchemaV28.self,
+        29: StoreSchemaV29.self,
     ]
 
     /// Every stored entity's properties and the version each first shipped in, written down from
@@ -63,6 +64,7 @@ struct StoredNamesTests {
             "id": 24,
             "name": 24,
             "property": 25,
+            "weightUnit": 29,
         ],
         "StoredExercise": [
             "createdAt": 8,

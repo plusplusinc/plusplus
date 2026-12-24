@@ -26,26 +26,3 @@ enum StoreSchemaV25: VersionedSchema {
         }
     }
 }
-
-typealias StoredEquipment = StoreSchemaV25.StoredEquipment
-
-extension StoredEquipment {
-    var created: CreatedEquipment {
-        CreatedEquipment(
-            id: Equipment(rawValue: id),
-            name: name,
-            createdAt: createdAt,
-            property: property.flatMap(EquipmentProperty.init(rawValue:)),
-        )
-    }
-
-    /// Sets only the fields that changed, so an unchanged piece stays clean, and a property this
-    /// build doesn't know stays while the piece's own reads the same.
-    func write(_ created: CreatedEquipment) {
-        update(\.name, to: created.name)
-        update(\.createdAt, to: created.createdAt)
-        if property.flatMap(EquipmentProperty.init(rawValue:)) != created.property {
-            property = created.property?.rawValue
-        }
-    }
-}

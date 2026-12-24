@@ -135,8 +135,15 @@ extension Equipment {
     /// ball in `equipment`, so a built-in wins; else the first, in `list`'s order, of someone's
     /// own with weight; nil for kit that holds none.
     static func loadPiece(of equipment: Set<Equipment>, in list: EquipmentList) -> Equipment? {
-        [.barbell, .dumbbells, .kettlebell, .medicineBall].first(where: equipment.contains)
-            ?? list.ordered(equipment).first { list.created($0)?.hasWeight == true }
+        if let builtIn = [.barbell, .dumbbells, .kettlebell, .medicineBall]
+            .first(where: equipment.contains)
+        {
+            return builtIn
+        }
+        // Asked of every exercise as the list is made, so the pieces are put in order only for
+        // one that uses someone's own.
+        guard equipment.contains(where: \.isCreated) else { return nil }
+        return list.ordered(equipment).first { list.created($0)?.hasWeight == true }
     }
 
     /// The lightest start a built-in held in this piece has, for a created exercise to start

@@ -341,13 +341,14 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     /// numbers, and times stay, so the rest after it does not move. Unchanged once finished,
     /// for a set not logged, or for numbers that do not fit its plan (`SetNumbers.fits(_:)`). So
     /// a change heard before its set's log does nothing: each device's actions arrive in order.
+    /// A weight left at the same mass stays in the unit it was logged in.
     public func changing(_ set: PlannedSet, to numbers: SetNumbers) -> Self {
         guard isInProgress,
               let index = sets.firstIndex(where: { $0.planned == set }),
               numbers.fits(sets[index].plannedNumbers)
         else { return self }
         var changed = self
-        changed.sets[index].numbers = numbers
+        changed.sets[index].numbers = numbers.keepingWeight(of: sets[index].numbers)
         return changed
     }
 

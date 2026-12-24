@@ -122,7 +122,7 @@ struct AppSessionLastNumbersTests {
         await session.writesLanded()
         let stored = try await Store(modelContainer: container)
             .workout(second.id, weightUnit: .pounds)
-        #expect(stored == second)
+        #expect(stored?.exercises.map(\.plan) == second.exercises.map(\.plan))
     }
 
     @Test("Logged at numbers other than the plan's, it starts at those, in progress and after")

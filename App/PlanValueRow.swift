@@ -124,11 +124,10 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
     ) -> ValueRuler? {
         switch part {
         case .weight:
-            guard let amount = row.plan.weight?.amount, let range = row.weightRange
-            else { return nil }
+            guard let range = row.weightRange else { return nil }
             let locale = locale
             return ValueRuler(
-                value: amount,
+                value: row.amount(of: .weight),
                 range: range,
                 label: { $0.formatted(.number.precision(.fractionLength(0 ... 1)).locale(locale)) },
                 onChange: set,

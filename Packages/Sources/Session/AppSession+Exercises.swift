@@ -13,21 +13,23 @@ extension AppSession {
         } catch {
             Logger.session.error("The created exercise didn't save: \(error)")
         }
-        return Exercise(created: created, equipment: exercises.equipment)
+        return exercises.exercise(id: created.id)
+            ?? Exercise(created: created, equipment: exercises.equipment)
     }
 
     /// Adds a piece of equipment named `name`, as Create names it
     /// (`EquipmentList.createdName(from:)`), to the list at once, and returns it once it is
     /// stored, so an exercise save that checks it lands after it; nil, adding nothing, for a
-    /// name that is empty or another piece's. A failed save is logged, and the piece stays
-    /// usable this session.
+    /// name that is empty or another piece's. Its weights read in `ownUnit`, or in the app's
+    /// for nil. A failed save is logged, and the piece stays usable this session.
     public func createEquipment(
         named name: String,
         property: EquipmentProperty? = nil,
+        ownUnit: WeightUnit? = nil,
     ) async -> Equipment? {
         let name = EquipmentList.createdName(from: name)
         guard exercises.equipment.canName(name) else { return nil }
-        let created = CreatedEquipment(name: name, property: property)
+        let created = CreatedEquipment(name: name, property: property, weightUnit: ownUnit)
         exercises = exercises.addingEquipment(created)
         do {
             try await store?.save(created)
@@ -37,25 +39,28 @@ extension AppSession {
         return created.id
     }
 
-    /// Gives the created piece `id` the name `name`, as Create names it, and `property`,
-    /// everywhere it is named; nothing for a name that is empty or another piece's, or when
-    /// neither changes. Every workout's rows of an exercise using it read the change at once: a
-    /// weight to plan with weight on, none with it off; a row keeps a weight it stored. The piece
-    /// is read again in its turn, so one a change ahead deleted stays deleted.
+    /// Gives the created piece `id` the name `name`, as Create names it, `property`, and
+    /// `ownUnit`, nil for the app's, everywhere it is named; nothing for a name that is empty or
+    /// another piece's, or when none changes. Every workout's rows of an exercise using it read
+    /// the change at once: a weight to plan with weight on, none with it off, in its unit; a row
+    /// keeps a weight it stored. The piece is read again in its turn, so one a change ahead
+    /// deleted stays deleted.
     public func editEquipment(
         _ id: Equipment,
         name: String,
         property: EquipmentProperty?,
+        ownUnit: WeightUnit? = nil,
         weightUnit: WeightUnit,
     ) async {
         let name = EquipmentList.createdName(from: name)
         // Checked now as well, so an edit that changes nothing sends no change at all.
-        guard editing(id, name: name, property: property) != nil else { return }
+        let edit = { self.editing(id, name: name, property: property, ownUnit: ownUnit) }
+        guard edit() != nil else { return }
         var edited: CreatedEquipment?
         await changeExercises(
             weightUnit: weightUnit,
             storing: { store in
-                edited = editing(id, name: name, property: property)
+                edited = edit()
                 if let edited {
                     try await store.save(edited)
                 }
@@ -64,12 +69,13 @@ extension AppSession {
         )
     }
 
-    /// The created piece `id` as named `name` with `property`; nil when it is gone, the name is
-    /// another piece's, or neither changes.
+    /// The created piece `id` as named `name` with `property` and `ownUnit`; nil when it is gone,
+    /// the name is another piece's, or none changes.
     private func editing(
         _ id: Equipment,
         name: String,
         property: EquipmentProperty?,
+        ownUnit: WeightUnit?,
     ) -> CreatedEquipment? {
         guard let stored = exercises.equipment.created(id),
               exercises.equipment.canName(name, besides: id)
@@ -77,7 +83,45 @@ extension AppSession {
         var edited = stored
         edited.name = name
         edited.property = property
+        edited.weightUnit = ownUnit
         return edited == stored ? nil : edited
+    }
+
+    /// Weighs the built-in `piece` in `ownUnit`, or in the app's for nil: every workout's rows
+    /// of an exercise that holds its weight in it read so at once, each weight as it was stored.
+    public func setWeightUnit(
+        _ ownUnit: WeightUnit?,
+        ofBuiltIn piece: Equipment,
+        weightUnit: WeightUnit,
+    ) async {
+        guard exercises.equipment.ownWeightUnit(of: piece) != ownUnit else { return }
+        await changeExercises(
+            weightUnit: weightUnit,
+            storing: { try await $0.save(ownUnit, ofBuiltIn: piece) },
+            listing: { $0.weighing(piece, in: ownUnit) },
+        )
+    }
+
+    /// Reads every weight in `unit`, the app's, but on equipment with a unit of its own: the open
+    /// workout, a workout session in progress, the saved ones, and Log. The unit is the app's to
+    /// keep, and each weight stays as it was stored, so it is no edit: nothing is saved, and the
+    /// workout launch picked is still untouched. Nothing when the list is in it already, as at
+    /// each return to the app.
+    public func useWeightUnit(_ unit: WeightUnit) async {
+        await afterSwitching()
+        guard exercises.equipment.appWeightUnit != unit else { return }
+        exercises = exercises.weighing(in: unit)
+        let shown = current.weighed(as: exercises)
+        let showing = {
+            self.current = shown
+            self.onWorkoutChange.forEach { $0(nil) }
+        }
+        if let shownScreen {
+            shownScreen.show(shown, showing)
+        } else {
+            showing()
+        }
+        await refreshRecent(weightUnit: unit)
     }
 
     /// Deletes the created piece `id`, taking it off every exercise that uses it, so every

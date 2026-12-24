@@ -42,7 +42,7 @@ extension WorkoutScreen {
     /// alert's Delete.
     func deleteExercise(_ id: Exercise.ID, closing: DeleteClosing) async {
         let confirmed = ContinuousClock.now
-        await session.deleteExercise(id, weightUnit: WeightUnit(region: locale)) {
+        await session.deleteExercise(id, weightUnit: weightUnit) {
             let stores: ContinuousClock.Instant
             switch closing {
             case .rowSheet:

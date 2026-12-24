@@ -3,11 +3,11 @@ import SwiftData
 import Testing
 @testable import WorkoutStore
 
-/// A shape one version past the app's, as a later build would store: V28's models and one more.
+/// A shape one version past the app's, as a later build would store: V29's models and one more.
 private enum NewerSchema: VersionedSchema {
     static let versionIdentifier = Schema.Version(999, 0, 0)
     static var models: [any PersistentModel.Type] {
-        StoreSchemaV28.models + [OnlyInNewer.self]
+        StoreSchemaV29.models + [OnlyInNewer.self]
     }
 }
 
@@ -16,7 +16,7 @@ private enum NewerSchema: VersionedSchema {
 private enum EditedSchema: VersionedSchema {
     static let versionIdentifier = StoreMigrationPlan.current.versionIdentifier
     static var models: [any PersistentModel.Type] {
-        StoreSchemaV28.models + [OnlyInNewer.self]
+        StoreSchemaV29.models + [OnlyInNewer.self]
     }
 }
 
@@ -35,7 +35,7 @@ private enum NewerPlan: SchemaMigrationPlan {
 
     static var stages: [MigrationStage] {
         StoreMigrationPlan.stages + [
-            .lightweight(fromVersion: StoreSchemaV28.self, toVersion: NewerSchema.self),
+            .lightweight(fromVersion: StoreSchemaV29.self, toVersion: NewerSchema.self),
         ]
     }
 }

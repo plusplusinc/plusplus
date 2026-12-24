@@ -13,7 +13,7 @@ struct PlanNumbers: Equatable {
 
     /// The plan these give `exercise`, its rest never set, field by field: a field never stored,
     /// out of range, or for another measure reads as the exercise's default, a weight in
-    /// `weightUnit`, the region's. A weight shows only on an exercise that holds one, and in the
+    /// `weightUnit`, the app's. A weight shows only on an exercise that holds one, and in the
     /// unit it was saved in. The sets' own numbers come as stored, one out of range read as the
     /// Constant number where it is asked for (`SetValues.own(round:within:)`); weights by set are
     /// amounts in the stored weight's unit, so with no weight stored there are none.

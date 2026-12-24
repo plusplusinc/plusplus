@@ -30,7 +30,7 @@ struct WorkoutLauncher: View {
     /// place, and no session is made, so nothing writes, until a read succeeds. Try again starts
     /// a try only once the last has failed, one at a time.
     @State private var failedTry: Int?
-    @Environment(\.locale) private var locale
+    @Environment(\.weightUnit) private var weightUnit
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -100,13 +100,17 @@ struct WorkoutLauncher: View {
                     }
                     // A rest or count may have moved on while the app was away.
                     activity?.refresh()
-                    Task { await session.newDay(weightUnit: WeightUnit(region: locale)) }
+                    Task {
+                        // The region may have changed meanwhile, and the unit with it.
+                        await session.useWeightUnit(weightUnit)
+                        await session.newDay(weightUnit: weightUnit)
+                    }
                 }
             }
             .onReceive(
                 NotificationCenter.default
                     .publisher(for: UIApplication.significantTimeChangeNotification),
-            ) { _ in Task { await session.newDay(weightUnit: WeightUnit(region: locale)) } }
+            ) { _ in Task { await session.newDay(weightUnit: weightUnit) } }
         } else {
             Color.pp(.background)
                 .ignoresSafeArea()
@@ -147,7 +151,6 @@ struct WorkoutLauncher: View {
                     session.catchUp()
                     link = PhoneLink(session: session, mirror: .live, queue: .live)
                     activity = WorkoutActivityKeeper(session: session)
-                    let weightUnit = WeightUnit(region: locale)
                     // On the Workouts list, after a finish, the list is read before the first
                     // frame, so it never shows empty and then fills.
                     if session.screen == .workouts {
@@ -198,12 +201,12 @@ struct WorkoutLauncher: View {
 
     /// Read after `launch()`, which may reset the store first.
     private func exercises() async -> ExerciseList {
-        guard let store else { return .builtIn }
+        guard let store else { return .builtIn.weighing(in: weightUnit) }
         do {
-            return try await store.exercises()
+            return try await store.exercises(weightUnit: weightUnit)
         } catch {
             Logger.app.error("Only the built-in exercises: the created ones didn't load: \(error)")
-            return .builtIn
+            return .builtIn.weighing(in: weightUnit)
         }
     }
 
@@ -219,12 +222,12 @@ struct WorkoutLauncher: View {
             if resetsStore {
                 try await LaunchOptions.resetStore(
                     store,
-                    weightUnit: WeightUnit(region: locale),
+                    weightUnit: weightUnit,
                     namer: namer,
                 )
             }
             #endif
-            return try await store.launch(weightUnit: WeightUnit(region: locale), now: now())
+            return try await store.launch(weightUnit: weightUnit, now: now())
         } catch {
             Logger.app.error("Opening nothing: the launch read failed: \(error)")
             return nil
