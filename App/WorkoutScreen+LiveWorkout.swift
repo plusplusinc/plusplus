@@ -210,7 +210,8 @@ extension WorkoutScreen {
     /// until it goes, the key up, the bar as it was (`WorkoutPhase.isEndBegun`), the list as
     /// drawn, so through the "++" and the rest after it nothing in it moves. None of the motion
     /// plays: the screen after a workout takes its place, and its going settles the phase with no
-    /// animation (`stopSequence()`), so the workout next opens at rest. Returns false when a second End is refused.
+    /// animation (`stopSequence()`), so the workout next opens at rest. Returns false
+    /// when a second End is refused.
     @discardableResult
     func end(holdingStill: Bool = false, _ change: () -> Void) -> Bool {
         // Once only: a second End is refused.

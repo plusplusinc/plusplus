@@ -69,7 +69,8 @@ extension AppSession {
     /// the drawer is kept shut it goes straight there.
     ///
     /// With a `lead` the trip waits that long before the drawer opens, `place` pending from the
-    /// call, so whatever ends a trip ends the wait too. Through the lead the screen holds still (`isHeldStill`), so only the trip opens the drawer.
+    /// call, so whatever ends a trip ends the wait too. Through the lead the screen holds still
+    /// (`isHeldStill`), so only the trip opens the drawer.
     ///
     /// The lead, the opening, the mark, and the close are one task on `beatClock`, the trip's
     /// step moving on with it (`DrawerTrip`). A trip to Log leaves a finish's workout waiting for
