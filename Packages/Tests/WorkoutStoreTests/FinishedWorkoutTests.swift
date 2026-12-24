@@ -220,10 +220,14 @@ extension FinishedWorkoutTests {
     func ownRounds() throws {
         var workout = try Workout(name: "", exercises: [bench(), pullUp()])
         workout.join(workout.exercises[0].id, .below)
-        var finished = finished(workout, done: { row, _, planned in
-            row == 0 ? SetNumbers(target: planned.target, weight: Weight(145, .pounds))
-                : SetNumbers(target: .reps(6), weight: nil)
-        }, isLogged: { _, round in round < 3 })
+        var finished = finished(
+            workout,
+            done: { row, _, planned in
+                row == 0 ? SetNumbers(target: planned.target, weight: Weight(145, .pounds))
+                    : SetNumbers(target: .reps(6), weight: nil)
+            },
+            isLogged: { _, round in round < 3 },
+        )
         let rows = finished.workout.exercises
         #expect(finished.partsToSet(of: rows[0].id) == [.sets, .target, .weight])
         #expect(finished.partsToSet(of: rows[1].id) == [.target])
