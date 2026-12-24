@@ -108,7 +108,11 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                     filter: announcedFilter,
                     equipment: exercises.equipment,
                     onOpen: open,
-                    offers: FilterOffer.offers(in: query, given: filter),
+                    offers: FilterOffer.offers(
+                        in: query,
+                        given: filter,
+                        among: exercises.equipment,
+                    ),
                     onTake: take,
                 )
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: {
