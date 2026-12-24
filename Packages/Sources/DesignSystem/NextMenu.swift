@@ -102,6 +102,7 @@ private struct NextCapsule: View {
         HStack(spacing: Spacing.xs) {
             ZStack {
                 Text(next.words)
+                    .fontWeight(next.weight)
                     .lineLimit(1)
                     .fixedSize()
                     .rollsWords(on: next, reduceMotion: reduceMotion)
