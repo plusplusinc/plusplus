@@ -43,6 +43,24 @@ struct RulerCoastTests {
         #expect(RulerCoast.distance(from: -velocity) == -RulerCoast.distance(from: velocity))
     }
 
+    @Test("A quick swipe one way builds on the coast it caught, either way, up to a top speed")
+    func quickSwipesBuild() {
+        #expect(RulerCoast.launch(swipe: 2000, onto: 0, held: 0) == 2000)
+        #expect(RulerCoast.launch(swipe: 2000, onto: 1500, held: 0.1) == 3500)
+        #expect(RulerCoast.launch(swipe: -2000, onto: -1500, held: 0.1) == -3500)
+        let top = RulerCoast.topSpeed
+        #expect(RulerCoast.launch(swipe: 5000, onto: 11000, held: 0.1) == top)
+        #expect(RulerCoast.launch(swipe: -5000, onto: -11000, held: 0.1) == -top)
+    }
+
+    @Test("A swipe back, a long hold, and a gentle release leave the coast behind")
+    func otherSwipesStartAfresh() {
+        #expect(RulerCoast.launch(swipe: -900, onto: 3000, held: 0.1) == -900)
+        #expect(RulerCoast.launch(swipe: 900, onto: 3000, held: 0.5) == 900)
+        let gentle = RulerCoast.launch(swipe: 50, onto: 3000, held: 0.1)
+        #expect(RulerCoast.distance(from: gentle) < Self.tick)
+    }
+
     @Test("A flick lands on a tick, and one past an end lands on the end")
     func landsOnATickInTheRange() {
         let scale = RulerScale(range: 0 ... 600, tick: 5, spacing: Self.tick)
