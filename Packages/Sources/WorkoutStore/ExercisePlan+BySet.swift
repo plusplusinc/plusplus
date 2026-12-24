@@ -65,7 +65,7 @@ extension WorkoutExercise {
             )
         case let .distance(distance):
             .distance(Distance(
-                plan.distanceBySet.own(round: round, within: distance.unit.range)
+                plan.distanceBySet.own(round: round, within: distance.unit.readable)
                     ?? distance.amount,
                 distance.unit,
             ))

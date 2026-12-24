@@ -65,8 +65,16 @@ extension Exercise {
     /// The built-in run's id: with no equipment, nothing else tells it from a jumping jack.
     static let runningID = "running"
 
+    /// A built-in's is the one it shipped with, so a row on a machine of one's own is still one.
     var course: Course {
-        Course(equipment: equipment)
+        Course(equipment: (Self.builtIn(id: id) ?? self).equipment)
+    }
+
+    /// Whether it may be done outdoors, which the app doesn't ask: a run, a ride on a bicycle,
+    /// and anything else that covers ground on no machine.
+    var mayBeOutdoors: Bool {
+        equipment.contains(.bicycle) || course == .foot
+            && (id == Self.runningID || settings.measure == .distance)
     }
 
     /// About how long a set of `target` takes, in seconds: a rep `WorkoutSummary.secondsPerRep`,
@@ -81,17 +89,15 @@ extension Exercise {
 }
 
 extension ExerciseList {
-    /// The unit a distance of the exercise `id` reads in now; nil outside the app's own list,
-    /// where each reads in its own. One since deleted has no course left to ask, so meters stay
-    /// meters and the rest read as a run's do.
+    /// The unit a distance logged of the exercise `id` reads in now; nil for a set of anything
+    /// else, and outside the app's own list, where each reads in its own. One since deleted has
+    /// no course left to ask, so meters stay meters and the rest read as a run's do.
     func distanceUnit(for id: Exercise.ID, logged target: SetTarget) -> DistanceUnit? {
+        guard let unit = target.distanceUnit else { return nil }
         if let exercise = exercise(id: id) {
             return exercise.distanceUnit
         }
-        if case let .distance(distance) = target, distance.unit == .meters {
-            return .meters
-        }
-        return equipment.appWeightUnit.map(Course.foot.unit(app:))
+        return unit == .meters ? unit : equipment.appWeightUnit.map(Course.foot.unit(app:))
     }
 
     /// What the exercise `id`'s sets can be measured in. Distance is for covering ground, so of

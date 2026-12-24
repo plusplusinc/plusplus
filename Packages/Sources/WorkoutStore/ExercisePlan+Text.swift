@@ -54,7 +54,7 @@ extension WorkoutExercise {
     }
 
     /// The Constant target, a distance in the exercise's unit (`Exercise.distanceUnit`).
-    var shownTarget: SetTarget {
+    public var shownTarget: SetTarget {
         plan.target.shown(in: exercise.distanceUnit)
     }
 }

@@ -133,7 +133,7 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
                 onChange: set,
             )
         case .target:
-            return switch row.plan.target {
+            return switch row.shownTarget {
             case .reps:
                 nil
             case let .time(seconds):
@@ -141,12 +141,7 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
                     set(Double($0))
                 }
             case let .distance(distance):
-                .distance(
-                    row.amount(of: .target),
-                    in: row.exercise.distanceUnit ?? distance.unit,
-                    locale: locale,
-                    set: set,
-                )
+                .distance(distance.amount, in: distance.unit, locale: locale, set: set)
             }
         case .rest:
             return .time(row.rest, range: WorkoutExercise.restRange, locale: locale) {

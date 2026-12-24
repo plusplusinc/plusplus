@@ -24,6 +24,12 @@ public enum DistanceUnit: String, CaseIterable, Sendable {
         }
     }
 
+    /// The distances read as someone's own, 10 m to 400 km in any unit: past both ends of every
+    /// `range`, so one set at an end still counts read in another unit.
+    var readable: ClosedRange<Double> {
+        10 / metersEach ... 400_000 / metersEach
+    }
+
     /// The decimals a distance reads with; `dialed`, those it keeps while a ruler sets it, so its
     /// digits keep their count as the ruler turns.
     fileprivate func decimals(dialed: Bool) -> ClosedRange<Int> {
@@ -60,7 +66,7 @@ public struct Distance: Equatable, Sendable {
     /// `amount` as a ruler or a step sets it: held to the unit's range, and with none of a
     /// tenth's floating point, 0.30000000000000004.
     init(setting amount: Double, _ unit: DistanceUnit) {
-        self.init(Self.toHundredths(amount).clamped(to: unit.range), unit)
+        self.init(amount.toHundredths.clamped(to: unit.range), unit)
     }
 
     /// Two units compare by it.
@@ -72,9 +78,7 @@ public struct Distance: Equatable, Sendable {
     /// hair of two decimals it lands on them, so one converted back is the amount it was.
     func shown(in unit: DistanceUnit?) -> Self {
         guard let unit, unit != self.unit else { return self }
-        let amount = meters / unit.metersEach
-        let entered = Self.toHundredths(amount)
-        return Self(abs(amount - entered) < 1e-6 ? entered : amount, unit)
+        return Self((meters / unit.metersEach).landingOnHundredths, unit)
     }
 
     /// The next mark of its unit's step that way, held to its range; nil at the end it moves
@@ -83,10 +87,6 @@ public struct Distance: Equatable, Sendable {
         let mark = amount.nextMark(of: unit.step, by: direction)
         return amount.stepped(delta: mark - amount, within: unit.range)
             .map { Self(setting: $0, unit) }
-    }
-
-    static func toHundredths(_ amount: Double) -> Double {
-        (amount * 100).rounded() / 100
     }
 }
 
@@ -166,7 +166,7 @@ extension ExercisePlan {
         else { return self }
         var plan = self
         let amount = { (stored: Double) in
-            Distance(stored, distance.unit).shown(in: unit).amount.clamped(to: unit.range)
+            Distance(stored, distance.unit).shown(in: unit).amount.clamped(to: unit.readable)
         }
         plan.target = .distance(Distance(amount(distance.amount), unit))
         plan.distanceBySet.values = distanceBySet.values.map(amount)

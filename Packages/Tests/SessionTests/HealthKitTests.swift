@@ -10,31 +10,38 @@ struct HealthKitTests {
     private let workout = HealthWorkout(
         id: UUID(),
         activity: .traditionalStrength,
+        isIndoors: true,
         start: Date(timeIntervalSinceReferenceDate: 0),
         end: Date(timeIntervalSinceReferenceDate: 600),
         pauses: [],
     )
 
-    @Test("Each of the app's types goes as Health's own, done indoors", arguments: [
+    @Test("Each of the app's types goes as Health's own, indoors or not said", arguments: [
         (HealthActivity.traditionalStrength, HKWorkoutActivityType.traditionalStrengthTraining),
         (.functionalStrength, .functionalStrengthTraining),
         (.highIntensityIntervals, .highIntensityIntervalTraining),
         (.cycling, .cycling),
+        (.running, .running),
+        (.rowing, .rowing),
         (.jumpRope, .jumpRope),
         (.flexibility, .flexibility),
     ])
-    func indoorType(activity: HealthActivity, type: HKWorkoutActivityType) {
-        let typed = HealthWorkout(
-            id: workout.id,
-            activity: activity,
-            start: workout.start,
-            end: workout.end,
-            pauses: [],
-        )
-        let configuration = HealthClient.configuration(for: typed)
-        #expect(configuration.activityType == type)
-        #expect(configuration.locationType == .indoor)
-        #expect(HealthClient.metadata(for: typed)[HKMetadataKeyIndoorWorkout] as? Bool == true)
+    func typeAndPlace(activity: HealthActivity, type: HKWorkoutActivityType) {
+        for isIndoors in [true, false] {
+            let typed = HealthWorkout(
+                id: workout.id,
+                activity: activity,
+                isIndoors: isIndoors,
+                start: workout.start,
+                end: workout.end,
+                pauses: [],
+            )
+            let configuration = HealthClient.configuration(for: typed)
+            #expect(configuration.activityType == type)
+            #expect(configuration.locationType == (isIndoors ? .indoor : .unknown))
+            let told = HealthClient.metadata(for: typed)[HKMetadataKeyIndoorWorkout] as? Bool
+            #expect(told == (isIndoors ? true : nil))
+        }
     }
 
     @Test("A workout carries its workout session's id, and nothing more")

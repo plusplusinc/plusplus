@@ -6,7 +6,7 @@ public enum SetTarget: Equatable, Sendable {
     case time(seconds: Int)
     case distance(Distance)
 
-    var measure: Measure {
+    public var measure: Measure {
         switch self {
         case .reps: .reps
         case .time: .time

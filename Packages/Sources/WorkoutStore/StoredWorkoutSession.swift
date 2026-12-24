@@ -214,10 +214,10 @@ extension StoredLoggedSet {
     fileprivate static func storedTarget(
         _ reps: Int?,
         _ seconds: Int?,
-        _ distance: Distance?,
+        _ distance: @autoclosure () -> Distance?,
     ) -> SetTarget? {
         reps.map(SetTarget.reps) ?? seconds.map { .time(seconds: $0) }
-            ?? distance.map(SetTarget.distance)
+            ?? distance().map(SetTarget.distance)
     }
 
     fileprivate static func storedWeight(_ amount: Double?, _ unit: String?) -> Weight? {

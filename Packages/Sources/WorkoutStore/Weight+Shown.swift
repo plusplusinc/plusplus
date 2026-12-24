@@ -22,17 +22,26 @@ extension Weight {
     func shown(in unit: WeightUnit?) -> Self {
         guard let unit, unit != self.unit else { return self }
         let amount = unit == .kilograms ? kilograms : amount / Self.kilogramsPerPound
-        let entered = (amount * 100).rounded() / 100
-        return Self(abs(amount - entered) < Self.enteredTolerance ? entered : amount, unit)
+        return Self(amount.landingOnHundredths, unit)
     }
 
     /// Whether the amount has more than two decimals, as only a conversion gives: it reads to
     /// one, "61.2 kg", where one someone set reads as set, "1.25 kg".
     var isConverted: Bool {
-        abs(amount * 100 - (amount * 100).rounded()) > Self.enteredTolerance * 100
+        amount.landingOnHundredths != amount.toHundredths
+    }
+}
+
+extension Double {
+    var toHundredths: Double {
+        (self * 100).rounded() / 100
     }
 
-    private static let enteredTolerance = 1e-6
+    /// A converted amount within a hair of two decimals as those two, else unrounded, so one
+    /// someone set and converted back is the amount it was.
+    var landingOnHundredths: Double {
+        abs(self - toHundredths) < 1e-6 ? toHundredths : self
+    }
 }
 
 extension SetNumbers {

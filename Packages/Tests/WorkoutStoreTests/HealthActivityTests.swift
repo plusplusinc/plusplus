@@ -23,8 +23,8 @@ struct HealthActivityTests {
         // A run, a row, and a ride on either bike.
         (["Running"], .running),
         (["Rowing", "Hamstring stretch"], .rowing),
-        (["Cycling"], .bicycling),
-        (["Cycling", "Stationary bike ride"], .bicycling),
+        (["Cycling"], .cycling),
+        (["Cycling", "Stationary bike ride"], .cycling),
         (["Running", "Rowing"], .highIntensityIntervals),
         // Nothing at all.
         ([], .traditionalStrength),
@@ -93,6 +93,23 @@ struct HealthActivityTests {
         #expect(HealthActivity(logged: logged.sets, in: .builtIn) == .traditionalStrength)
     }
 
+    @Test("Indoors unless a run or a bicycle ride is among what was logged", arguments: [
+        (["push-up", "stationary-bike-ride"], true),
+        (["rowing"], true),
+        (["running"], false),
+        (["cycling"], false),
+        (["running", "cycling"], false),
+        (["push-up", "pull-up", "running"], false),
+    ])
+    func indoors(ids: [Exercise.ID], isIndoors: Bool) throws {
+        var finished = LogFixture.workoutSession(
+            daysAgo: 0,
+            ids.map { LogFixture.set($0, .time(seconds: 600)) },
+        )
+        finished.endedAt = finished.startedAt + 1200
+        #expect(try HealthWorkout(finished, in: .builtIn).isIndoors == isIndoors)
+    }
+
     @Test("A stored type reads back by its raw string, an unknown one as none")
     func rawValues() {
         // The strings stored: a renamed case would read every workout stored before as none.
@@ -101,7 +118,6 @@ struct HealthActivityTests {
             "functionalStrength": .functionalStrength,
             "highIntensityIntervals": .highIntensityIntervals,
             "cycling": .cycling,
-            "bicycling": .bicycling,
             "running": .running,
             "rowing": .rowing,
             "jumpRope": .jumpRope,

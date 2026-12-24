@@ -74,11 +74,11 @@ extension HealthClient {
         )
     }
 
-    /// The workout's type, done indoors unless it may not be (`HealthActivity.isIndoors`).
+    /// The workout's type, done indoors unless it may not be (`HealthWorkout.isIndoors`).
     static func configuration(for workout: HealthWorkout) -> HKWorkoutConfiguration {
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = workout.activity.type
-        configuration.locationType = workout.activity.isIndoors ? .indoor : .unknown
+        configuration.locationType = workout.isIndoors ? .indoor : .unknown
         return configuration
     }
 
@@ -86,7 +86,7 @@ extension HealthClient {
     /// by which the app can find the Health workout it saved for one.
     static func metadata(for workout: HealthWorkout) -> [String: Any] {
         var metadata: [String: Any] = [HKMetadataKeyExternalUUID: workout.id.uuidString]
-        if workout.activity.isIndoors {
+        if workout.isIndoors {
             metadata[HKMetadataKeyIndoorWorkout] = true
         }
         return metadata
@@ -94,18 +94,12 @@ extension HealthClient {
 }
 
 extension HealthActivity {
-    /// Whether it is always done indoors. A run or a bicycle ride can be either, and the app
-    /// doesn't ask, so Health isn't told.
-    var isIndoors: Bool {
-        self != .running && self != .bicycling
-    }
-
     var type: HKWorkoutActivityType {
         switch self {
         case .traditionalStrength: .traditionalStrengthTraining
         case .functionalStrength: .functionalStrengthTraining
         case .highIntensityIntervals: .highIntensityIntervalTraining
-        case .cycling, .bicycling: .cycling
+        case .cycling: .cycling
         case .running: .running
         case .rowing: .rowing
         case .jumpRope: .jumpRope

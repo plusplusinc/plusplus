@@ -72,12 +72,12 @@ public struct LoggedRow: Equatable, Sendable {
             // As a weight below: a Constant one takes the unit it was logged in.
             if !plan.distanceBySet.isVariable,
                case let .distance(logged) = last.counted.numbers.target,
-               logged.unit.range.contains(logged.amount)
+               logged.unit.readable.contains(logged.amount)
             {
                 constant.unit = logged.unit
             }
             let unit = constant.unit
-            take(into: &constant.amount, &plan.distanceBySet, within: unit.range, sets: sets) {
+            take(into: &constant.amount, &plan.distanceBySet, within: unit.readable, sets: sets) {
                 guard case let .distance(done) = $0.target else { return nil }
                 return done.shown(in: unit).amount
             }

@@ -42,7 +42,7 @@ extension StoreUpgradeTests {
         #expect(exercises.exercise(id: "plank")?.name == "Plank")
     }
 
-    private static func expectGarage(_ garage: Workout?, _ ids: StoreWholeFixture) {
+    static func expectGarage(_ garage: Workout?, _ ids: StoreWholeFixture) {
         var bench = ExercisePlan(sets: 4, target: .reps(10), weight: Weight(60, .kilograms))
         bench.repsBySet = SetValues(isVariable: true, values: [10, 8, 6, 6])
         bench.weightBySet = SetValues(isVariable: true, values: [60, 65, 70, 70])

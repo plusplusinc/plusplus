@@ -137,6 +137,18 @@ struct DistanceTests {
         #expect(row.rest == 60)
     }
 
+    @Test("A row with its machine swapped for one's own is still a row, in meters")
+    func ownMachine() throws {
+        let rowing = try Exercise.builtIn(named: "Rowing")
+        var settings = rowing.settings
+        settings.equipment = []
+        let list = Self.list(.pounds).customizing(rowing.id, to: settings)
+        let customized = try #require(list.exercise(id: rowing.id))
+        let row = WorkoutExercise(exercise: customized, weightUnit: .pounds)
+        #expect(row.plan.target == .distance(Distance(500, .meters)))
+        #expect(HealthActivity(exercises: [customized]) == .rowing)
+    }
+
     @Test("An automatic rest is about as long as the set, to a 15 s step, at most 10 minutes")
     func autoRest() {
         let sled = Exercise(created: CreatedExercise(

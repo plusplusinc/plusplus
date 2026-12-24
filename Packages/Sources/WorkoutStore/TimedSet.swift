@@ -269,11 +269,9 @@ extension LiveWorkout {
         // A count's time replaces `done`'s, so only its weight has to fit the plan. Else one that
         // doesn't fit, as a distance a Watch build before distances sends back as no reps, gives
         // way to the set's own numbers.
+        let given = done.flatMap { timed != nil || $0.fits(plan) ? $0 : nil } ?? numbers(of: set)
         let counted = timed == nil
-            ? done.flatMap { $0.fits(plan) ? $0 : nil } ?? numbers(of: set)
-            : (done ?? numbers(of: set)).map {
-                SetNumbers(target: plan.target, weight: $0.weight)
-            }
+            ? given : given.map { SetNumbers(target: plan.target, weight: $0.weight) }
         var logged = workoutSession.logging(
             set,
             of: row,

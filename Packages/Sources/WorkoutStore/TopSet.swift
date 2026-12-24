@@ -52,7 +52,7 @@ public struct TopSet: Equatable, Sendable {
         case let .distance(distance):
             // In the later set's unit, as a weight's; two that read the same are the same here.
             let earlier = then.target.shown(in: distance.unit).shownAmount
-            let gained = Distance.toHundredths(abs(distance.amount - earlier))
+            let gained = abs(distance.amount - earlier).toHundredths
             guard gained > 0 else { return .same }
             gain = .distance(Distance(gained, distance.unit))
         }

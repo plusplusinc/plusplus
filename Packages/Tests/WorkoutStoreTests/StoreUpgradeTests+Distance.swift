@@ -29,12 +29,8 @@ extension StoreUpgradeTests {
 
         let store = try Self.current(at: url)
         let workouts = try await store.workoutsByRecency(weightUnit: .pounds)
-        #expect(workouts.map(\.name)
-            == [StoreWholeFixture.shortName, StoreWholeFixture.garageName])
         let garage = try #require(workouts.last)
-        #expect(garage.exercises.map(\.plan.target)
-            == [.reps(10), .reps(12), .time(seconds: 40), .reps(8)])
-        #expect(garage.exercises[0].plan.repsBySet.values == [10, 8, 6, 6])
+        Self.expectGarage(garage, ids)
         #expect(garage.exercises.allSatisfy { !$0.plan.distanceBySet.isVariable })
         #expect(try await store.finishedWorkoutSessions() == [sessions[0], sessions[1]])
         #expect(try await store.launch(weightUnit: .pounds).workoutSession == sessions[2])

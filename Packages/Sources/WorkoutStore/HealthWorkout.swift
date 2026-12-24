@@ -7,12 +7,10 @@ public enum HealthActivity: String, Equatable, Sendable {
     case traditionalStrength
     /// Mostly strength exercises, most of them holding no weight.
     case functionalStrength
-    /// Mostly conditioning exercises, other than the five below.
+    /// Mostly conditioning exercises, other than the four below.
     case highIntensityIntervals
-    /// Mostly conditioning exercises, every one of them on an exercise bike.
+    /// Mostly conditioning exercises, every one of them on an exercise bike or a bicycle.
     case cycling
-    /// The same on a bike of either kind, a bicycle among them.
-    case bicycling
     /// Mostly conditioning exercises, every one of them the built-in run.
     case running
     /// Mostly conditioning exercises, every one of them on a rowing machine.
@@ -33,10 +31,8 @@ public enum HealthActivity: String, Equatable, Sendable {
         case .mobility: self = .flexibility
         case .conditioning:
             let conditioning = exercises.filter { $0.kind == .conditioning }
-            self = if conditioning.allSatisfy({ $0.equipment.contains(.exerciseBike) }) {
+            self = if conditioning.allSatisfy({ $0.course == .bike }) {
                 .cycling
-            } else if conditioning.allSatisfy({ $0.course == .bike }) {
-                .bicycling
             } else if conditioning.allSatisfy({ $0.course == .rower }) {
                 .rowing
             } else if conditioning.allSatisfy({ $0.id == Exercise.runningID }) {
@@ -67,12 +63,16 @@ public enum HealthActivity: String, Equatable, Sendable {
     }
 }
 
-/// What Apple Health gets for a finished workout: its type, its start and end, and its pauses,
-/// which Health leaves out of the length. Nothing else: no calories, none being measured.
+/// What Apple Health gets for a finished workout: its type, whether it was indoors, its start and
+/// end, and its pauses, which Health leaves out of the length. Nothing else: no calories and no
+/// distance, neither being measured.
 public struct HealthWorkout: Equatable, Sendable {
     /// The workout session it was made from.
     public let id: WorkoutSession.ID
     public let activity: HealthActivity
+    /// False where any of it may have been outdoors (`Exercise.mayBeOutdoors`): Health is then
+    /// told neither.
+    public let isIndoors: Bool
     public let start: Date
     public let end: Date
     /// Each pause, from when it began to when it ended, in order.
@@ -81,12 +81,14 @@ public struct HealthWorkout: Equatable, Sendable {
     public init(
         id: WorkoutSession.ID,
         activity: HealthActivity,
+        isIndoors: Bool,
         start: Date,
         end: Date,
         pauses: [DateInterval],
     ) {
         self.id = id
         self.activity = activity
+        self.isIndoors = isIndoors
         self.start = start
         self.end = end
         self.pauses = pauses
@@ -116,6 +118,9 @@ public struct HealthWorkout: Equatable, Sendable {
         self.init(
             id: finished.id,
             activity: finished.healthActivity ?? HealthActivity(logged: finished.sets, in: list),
+            isIndoors: !finished.sets.contains {
+                list.exercise(id: $0.exerciseID)?.mayBeOutdoors == true
+            },
             start: finished.startedAt,
             end: end,
             pauses: finished.pauses,

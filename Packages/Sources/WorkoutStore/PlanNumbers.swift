@@ -23,7 +23,7 @@ struct PlanNumbers: Equatable {
     /// none stored there are none.
     func plan(for exercise: Exercise, weightUnit: WeightUnit) -> ExercisePlan {
         let fallback = exercise.defaultPlan(in: weightUnit)
-        let distance = distance.flatMap { $0.unit.range.contains($0.amount) ? $0 : nil }
+        let distance = distance.flatMap { $0.unit.readable.contains($0.amount) ? $0 : nil }
         let weight = weight.flatMap { PlanLimits.weight.contains($0.amount) ? $0 : nil }
         let target: SetTarget =
             switch fallback.target {

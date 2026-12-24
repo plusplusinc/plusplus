@@ -140,6 +140,23 @@ struct DistanceLogTests {
         }
     }
 
+    @Test(
+        "The shortest and longest distances read the same on the Watch in the other unit",
+        arguments: [
+            (WeightUnit.kilograms, 0.1, WeightUnit.pounds),
+            (.pounds, 200, .kilograms),
+        ],
+    )
+    func wireEnds(unit: WeightUnit, end: Double, shown: WeightUnit) throws {
+        var row = try DistanceTests.row("running", in: unit)
+        row.plan.sets = 2
+        row.setVariable(true, .target)
+        row.set(.target, round: 1, to: end)
+        let phone = Workout(exercises: [row]).weighed(as: DistanceTests.list(shown)).exercises[0]
+        let watch = WirePlan(Workout(exercises: [phone])).workout.exercises[0]
+        #expect(watch.plannedNumbers(round: 1) == phone.plannedNumbers(round: 1))
+    }
+
     /// `sent` as a build before distances reads it and sends it back, without their fields.
     private static func throughOlderBuild<Value: Codable>(_ sent: Value) throws -> Value {
         func stripped(_ value: Any) -> Any {
