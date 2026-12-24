@@ -77,6 +77,9 @@ public final class AppSession {
     /// End's dialog, waiting for its answer (`askToEnd(at:)`).
     @ObservationIgnored var endAsk: EndAsk?
     @ObservationIgnored let leftOpenMemory: LeftOpenMemory
+    /// The workout last finished, for the screen after it (`Screen.finished`), from its Finish
+    /// until the next one.
+    public internal(set) var finished: FinishedWorkout?
     /// Whether a workout is in progress: unlike `workoutSession`, no set logged changes it.
     public private(set) var isInProgress = false
     /// The Watch's newest heart rate in the workout, as `PhoneLink` heard it; shown while fresh
@@ -245,16 +248,6 @@ public final class AppSession {
     /// starts as it ends (`landOnFirstSet`).
     public func start(on workout: Workout.ID, at now: Date = .now) {
         send(.start(workout), at: now)
-    }
-
-    /// Whether a Start pressed on `workout` may still start: only on the open workout, while
-    /// its screen shows, once it has an exercise, with none in progress and no switch under way.
-    /// A workout switched away from, or being switched away from, starts nothing: the switch
-    /// stops Start. So does back from a pushed one within Start's beats, which would otherwise
-    /// start a workout with no screen showing it.
-    public func canStart(on workout: Workout.ID) -> Bool {
-        workoutSession == nil && !isSwitching && showing == .workout && workout == current.id
-            && !current.exercises.isEmpty
     }
 
     /// The name the open workout shows, which its workout session keeps: empty for New workout.

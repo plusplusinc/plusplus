@@ -151,9 +151,9 @@ public struct FinishBurst: View {
 /// The finish's beats, for the screen that plays it.
 extension PrimaryKeyButtonStyle {
     /// How long the "++" over the key lasts as a workout finishes: the screen holds under it,
-    /// and the trip to Log starts once it and `finishRest` are over.
+    /// and the screen after a workout shows once it and `finishRest` are over.
     public static let finishBurst = FinishBurst.duration
-    /// The beat of stillness once the burst has gone, before the drawer opens: without it the
+    /// The beat of stillness once the burst has gone, before that screen: without it the
     /// finish read as too fast (Dave, 2026-11-23).
     public static let finishRest = 0.3
     /// From the burst's first "+", and its haptic, to the second.

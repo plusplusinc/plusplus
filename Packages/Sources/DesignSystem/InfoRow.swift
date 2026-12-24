@@ -9,7 +9,7 @@ import SwiftUI
 /// own breaks after its @, never inside a word. VoiceOver reads the name and the value as one
 /// element.
 public struct InfoRow: View {
-    private let title: String
+    private let title: AttributedString
     private let value: String?
     private let destination: Destination?
 
@@ -42,6 +42,15 @@ public struct InfoRow: View {
     }
 
     public init(_ title: String, value: String? = nil, destination: Destination? = nil) {
+        self.init(AttributedString(title), value: value, destination: destination)
+    }
+
+    /// With runs of its own colors and fonts, as the numbers done after a workout.
+    public init(
+        _ title: AttributedString,
+        value: String? = nil,
+        destination: Destination? = nil,
+    ) {
         self.title = title
         self.value = value
         self.destination = destination

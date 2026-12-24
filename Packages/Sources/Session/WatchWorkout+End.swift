@@ -57,7 +57,24 @@ extension WatchWorkout {
         letGo()
         clock?.cancel()
         guard !startGoesOn else { return }
-        Task { await endSession() }
+        Task {
+            if end.finished {
+                await sendHeartRates(of: session)
+            }
+            await endSession()
+        }
+    }
+
+    /// Sends the phone what the wrist read of workout session `id`, once, both ways: over the
+    /// workout session, there within the second, and queued, for a phone out of its reach. The
+    /// phone shows it on the screen after the workout, and taking it twice changes nothing.
+    private func sendHeartRates(of id: UUID) async {
+        guard let rates = LinkHeartRates(heartRates),
+              let data = try? LinkMessage(session: id, body: .heartRates(rates)).encoded()
+        else { return }
+        heartRates = []
+        queue.send(data)
+        try? await mirror.send(data)
     }
 
     /// The finished page for `end`. Finished on the wrist, then discarded on the phone, the

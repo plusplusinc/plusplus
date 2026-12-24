@@ -14,6 +14,15 @@ extension AppSession {
         }
     }
 
+    /// The Watch's heart rate, for the workout screen to show; not another workout's, nor one
+    /// a later reading overtook on the way.
+    func take(_ reading: HeartRate, for id: UUID?) {
+        guard let workoutSession, id == workoutSession.id,
+              reading.at >= heartRate?.at ?? .distantPast
+        else { return }
+        heartRate = reading
+    }
+
     /// An action from the Watch applied whole (`LiveWorkout.isAppliedWhole(_:)`), with nothing
     /// for the screen to play. A Continue that ends the wrist's own pause, not the one in
     /// progress here: that pause is kept, and one in progress here goes on. A set logged in an
@@ -44,6 +53,9 @@ extension AppSession {
         let owesHealth = (try? HealthWorkout(joined, in: exercises))
             != (try? HealthWorkout(finished, in: exercises))
         showInLog(joined, over: finished)
+        if self.finished?.workoutSession == finished {
+            self.finished?.workoutSession = joined
+        }
         // A read of the log under way, begun before this write, reads again after it.
         finishes += 1
         let landed = await withCheckedContinuation { done in
@@ -51,6 +63,9 @@ extension AppSession {
         }
         guard landed else {
             showInLog(finished, over: joined)
+            if self.finished?.workoutSession == joined {
+                self.finished?.workoutSession = finished
+            }
             return nil
         }
         if owesHealth {
@@ -60,7 +75,7 @@ extension AppSession {
     }
 
     /// Puts `workoutSession` in Log in place of `shown`, if Log still shows that.
-    private func showInLog(_ workoutSession: WorkoutSession, over shown: WorkoutSession) {
+    func showInLog(_ workoutSession: WorkoutSession, over shown: WorkoutSession) {
         log = log.map { log in
             WorkoutLog(
                 workoutSessions: log.workoutSessions

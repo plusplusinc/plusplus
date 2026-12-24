@@ -47,6 +47,8 @@ nonisolated struct TextContrastTests {
             Pair(words: "M, a day off", drawn: DayToggles.offInk, ground: .pill),
             Pair(words: "No exercises", drawn: EmptyNote.ink, ground: .background),
             Pair(words: "Add a note", drawn: NoteCard.ink, ground: .surface),
+            Pair(words: "6 reps, under plan", drawn: PlanStanding.less.color, ground: .well),
+            Pair(words: "8 reps, as planned", drawn: PlanStanding.same.color, ground: .well),
             Pair(
                 words: "Not scheduled",
                 drawn: WorkoutRow.Next.notScheduled.color,

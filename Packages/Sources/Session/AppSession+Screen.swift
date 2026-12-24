@@ -19,21 +19,24 @@ extension AppSession {
         case logWorkout
         /// A finished workout session, pushed onto Log from its History tab.
         case workoutSession(WorkoutSession.ID)
+        /// The workout just finished, until Done goes on to Log.
+        case finished
 
         /// Whether something is pushed, so the edge swipe goes back rather than opening the
         /// drawer.
         public var isPushed: Bool {
             switch self {
             case .pushedWorkout, .weekWorkout, .logWorkout, .workoutSession: true
-            case .workout, .workouts, .week, .log: false
+            case .workout, .workouts, .week, .log, .finished: false
             }
         }
     }
 
     /// While a workout is in progress, and through a trip's lead, as a finish's before Log
-    /// (`isHeldStill`), the drawer stays shut: neither ++ nor a swipe opens it, only the trip.
+    /// (`isHeldStill`), the drawer stays shut: neither ++ nor a swipe opens it, only the trip. So
+    /// it does on the screen after a workout, which Done alone leaves, by a trip to Log.
     public var isDrawerLocked: Bool {
-        isInProgress || isHeldStill
+        isInProgress || isHeldStill || screen == .finished && trip == nil
     }
 
     /// Through a trip's lead, as a finish's "++" and the rest after it, the screen holds still:
@@ -176,7 +179,7 @@ extension AppSession {
     func endTrip(showing place: Showing) {
         trip?.beats?.cancel()
         trip = nil
-        if place != .log {
+        if place != .log, place != .finished {
             justFinished = nil
         }
     }
@@ -188,6 +191,7 @@ extension AppSession {
         case .workouts: screen = .workouts
         case .week: screen = .week
         case .log: arriveOnLog()
+        case .finished: screen = .finished
         case .workout: break
         }
     }
@@ -255,7 +259,7 @@ extension AppSession {
         switch place {
         case .week: .weekWorkout
         case .log: .logWorkout
-        case .workouts, .workout: .pushedWorkout
+        case .workouts, .workout, .finished: .pushedWorkout
         }
     }
 
@@ -267,6 +271,7 @@ extension AppSession {
         case .week: .week
         case .log, .workoutSession: .log
         case .workout, .pushedWorkout, .weekWorkout, .logWorkout: .workout
+        case .finished: .finished
         }
     }
 
@@ -291,6 +296,8 @@ extension AppSession {
         case week
         case log
         case workout
+        /// The screen after a workout, which the drawer marks as it does a workout.
+        case finished
     }
 
     /// Whether the open workout has anything to delete, for the workout screen's Delete: one

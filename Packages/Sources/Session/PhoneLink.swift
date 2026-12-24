@@ -151,7 +151,7 @@ public final class PhoneLink {
             let message = LinkMessage.decoded(from: data)
             // Read on its own beat, it answers no hello.
             if case let .heartRate(heartRate)? = message?.body {
-                take(heartRate.reading, for: message?.session)
+                session?.take(heartRate.reading, for: message?.session)
                 return
             }
             isAnswered = true
@@ -162,17 +162,10 @@ public final class PhoneLink {
             hello?.cancel()
         case .paused, .resumed, .pauseOrResumeRequested, .takenOver, .heartRate:
             // The Watch turns a pause of its session into the workout's own, which reaches
-            // the phone as the Watch's action, and sends its heart rate as a message.
+            // the phone as the Watch's action, and sends its heart rate as a message: the newest as
+            // it changes, and the whole workout's once it has ended.
             break
         }
-    }
-
-    /// The Watch's heart rate, for the workout screen to show; not another workout's, nor one
-    /// a later reading overtook on the way.
-    private func take(_ reading: HeartRate, for id: UUID?) {
-        guard let session, id == running?.id, reading.at >= session.heartRate?.at ?? .distantPast
-        else { return }
-        session.heartRate = reading
     }
 
     /// Hello once a second until the Watch answers or the workout ends: a send in the instant of
@@ -199,6 +192,10 @@ public final class PhoneLink {
             Logger.link.error("A message from the Watch did not read")
             return
         }
+        if case let .heartRates(rates) = message.body {
+            session?.take(rates.readings, of: message.session)
+            return
+        }
         guard let running, message.session == running.id else {
             // Until a read of the log lands the phone can't tell a finish from a discard, so it
             // says nothing then, however many reads fail, and answers once one lands
@@ -221,28 +218,31 @@ public final class PhoneLink {
             sendsPlan = true
             sendStateSoon()
         case let .actions(actions):
-            let stored = applied(in: running.id)
-            var highest = max(stored, heard[running.id] ?? 0)
-            let (sorted, ended) = LinkAction.pairingPauses(in: actions.sorted { $0.seq < $1.seq })
-            for action in sorted where action.seq > highest {
-                highest = action.seq
-                heard[running.id] = highest
-                guard let wanted = action.action.action, !ended.contains(action.seq) else {
-                    continue
-                }
-                if session?.live?.isAppliedWhole(action) == true {
-                    session?.receiveWhole(action)
-                } else {
-                    session?.receive(wanted, at: action.at)
-                }
-            }
-            if highest > stored {
-                confirmOnceStored(highest, in: running.id)
-            }
-            sendStateSoon()
-        case .state, .ended, .heartRate:
+            receive(actions, in: running.id)
+        case .state, .ended, .heartRate, .heartRates:
             break
         }
+    }
+
+    /// Applies the Watch's `actions` not heard before to the running workout, `id`.
+    private func receive(_ actions: [LinkAction], in id: UUID) {
+        let stored = applied(in: id)
+        var highest = max(stored, heard[id] ?? 0)
+        let (sorted, ended) = LinkAction.pairingPauses(in: actions.sorted { $0.seq < $1.seq })
+        for action in sorted where action.seq > highest {
+            highest = action.seq
+            heard[id] = highest
+            guard let wanted = action.action.action, !ended.contains(action.seq) else { continue }
+            if session?.live?.isAppliedWhole(action) == true {
+                session?.receiveWhole(action)
+            } else {
+                session?.receive(wanted, at: action.at)
+            }
+        }
+        if highest > stored {
+            confirmOnceStored(highest, in: id)
+        }
+        sendStateSoon()
     }
 
     /// The newest state, at most one each `stateSpacing`.

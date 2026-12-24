@@ -29,6 +29,9 @@ public final class WatchWorkout {
     public internal(set) var heartRate: HeartRate?
     /// The reading the phone was last sent, and for which workout session (`take(_:)`).
     @ObservationIgnored var sentHeartRate: (session: UUID, reading: HeartRate)?
+    /// Every reading since the last Start, sent to the phone once it has finished the workout
+    /// (`sendHeartRates(of:)`). In memory alone: a relaunch keeps those from then on.
+    @ObservationIgnored var heartRates: [HeartRate] = []
 
     let mirror: WorkoutMirror
     /// The second way to the phone, for what the wrist holds once no workout session links the
@@ -143,6 +146,7 @@ public final class WatchWorkout {
     /// that mirrors to the phone, and waits for the phone's first state (`awaitedStart`).
     public func start() async {
         ended = nil
+        heartRates = []
         planAsked = nil
         isAlone = false
         stop = nil
@@ -360,6 +364,7 @@ extension WatchWorkout {
             pauseOrResume(askedAt: date)
         case let .heartRate(reading):
             take(reading)
+            heartRates.append(reading)
         }
     }
 
@@ -383,7 +388,7 @@ extension WatchWorkout {
             // A queued end answers only what the wrist holds: a late copy never ends a Start.
             guard !queued || holds(message.session) else { return }
             take(end, for: message.session)
-        case .actions, .heartRate:
+        case .actions, .heartRate, .heartRates:
             break
         }
     }
