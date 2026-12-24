@@ -21,9 +21,9 @@ public enum StepKey: Sendable, Hashable {
 /// value listing every set's number, each changing in its own place (`PiecedValue`); the row then
 /// steps nothing itself. With a ruler, the value's digits roll up or down by the way `number`
 /// went (`.quickChange`), a time's units, handed over as `RowValue.time`, each kept in place as its
-/// shape changes (`TimePiece`), a
-/// weight's number apart from its unit. With Reduce Motion a new number crossfades, the old value
-/// and the new each at its own place, and nothing beside it moves.
+/// shape changes (`TimePiece`), a weight's number apart from its unit. With Reduce Motion a new
+/// number crossfades, the old value and the new each at its own place, and nothing beside it
+/// moves. In `ValueTiles` it is a tile, its value under its label and its stepper apart from it.
 public struct ValueRow<Accessory: View, Footer: View>: View {
     private let label: String
     private let note: String?
@@ -43,6 +43,8 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
     private let onStep: (StepKey) -> Void
 
     @State private var rulerSteps = RulerSteps()
+    @Environment(\.valueRowIsTile) private var isTile
+    @Environment(\.valueTileID) private var tileID
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -98,6 +100,24 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
     }
 
     public var body: some View {
+        if isTile {
+            // Two views, which `ValueTiles` lays out apart.
+            header
+                .frame(maxHeight: .infinity, alignment: .top)
+                .valueRowFill()
+                .overlay { ValueTileOutline(isShown: isOpen) }
+                .shownInScroll(as: tileID, part: 0)
+            region
+                .padding(.top, isOpen ? ValueRowFill.controlInset : 0)
+                .valueRowFill()
+                .shownInScroll(as: tileID, part: 1)
+        } else {
+            whole
+                .shownInScroll(as: tileID, part: 0)
+        }
+    }
+
+    private var whole: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(spacing: 0) {
                 header
@@ -105,18 +125,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
             }
             .valueRowFill()
             if let footer {
-                // Inset to the label, in a grouped list's footer type, and shown only while open.
-                footer
-                    .font(.ppRowDetail)
-                    .foregroundStyle(.pp(.textSecondary))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, Self.inset)
-                    .padding(.vertical, Spacing.sm)
-                    .opacity(isOpen ? 1 : 0)
-                    .accessibilityShown(isOpen)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: isOpen ? nil : 0, alignment: .top)
-                    .clipped()
+                ValueRowFooter(isShown: isOpen, inset: Self.inset) { footer }
             }
         }
     }
@@ -125,7 +134,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
     /// trailed its row's fill by a quarter second as rows above it opened or closed.
     /// At the accessibility sizes the value goes under its label, so neither breaks mid-word.
     private var header: some View {
-        let stacked = dynamicTypeSize.isAccessibilitySize
+        let stacked = isTile || dynamicTypeSize.isAccessibilitySize
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.sm))
             : AnyLayout(HStackLayout(spacing: Spacing.sm))
         return layout {
@@ -321,41 +330,6 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         withAnimation(Animation.quickChange) {
             onStep(key)
         }
-    }
-}
-
-extension ValueRow where Accessory == EmptyView, Footer == EmptyView {
-    /// A row with nothing under its stepper or its fill.
-    public init(
-        label: String,
-        note: String? = nil,
-        value: RowValue,
-        number: Double? = nil,
-        tag: String? = nil,
-        showsTag: Bool = true,
-        spokenValue: String,
-        isOpen: Bool,
-        canDecrease: Bool,
-        canIncrease: Bool,
-        onToggle: @escaping () -> Void,
-        onStep: @escaping (StepKey) -> Void,
-    ) {
-        self.init(
-            label: label,
-            note: note,
-            value: value,
-            number: number,
-            tag: tag,
-            showsTag: showsTag,
-            spokenValue: spokenValue,
-            isOpen: isOpen,
-            canDecrease: canDecrease,
-            canIncrease: canIncrease,
-            onToggle: onToggle,
-            onStep: onStep,
-            accessory: nil,
-            footer: nil,
-        )
     }
 }
 

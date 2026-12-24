@@ -6,9 +6,9 @@ import SwiftUI
 import Testing
 @testable import DesignSystem
 
-/// Log's tabs and an opened workout session, built from the components `LogScreen` and
-/// `WorkoutSessionScreen` compose them from. The screens live in the app, which has no test
-/// target; their bars and segmented control are system chrome, checked on the simulator.
+/// Log's tabs, built from the components `LogScreen` composes them from; an opened workout is
+/// `FinishedSnapshotTests`'. The screen lives in the app, which has no test target; its bar and
+/// segmented control are system chrome, checked on the simulator.
 @Suite("Log")
 struct LogSnapshotTests {
     private static let screenWidth: CGFloat = 390
@@ -103,7 +103,7 @@ struct LogSnapshotTests {
         assertThemedSnapshots(of: view, width: Self.screenWidth)
     }
 
-    @Test("A workout opened, or Diff: a gain in green, Same, First time, a drop, and a note")
+    @Test("Diff: a gain in green, Same, First time, a drop, and a note")
     func exercises() {
         let view = screen {
             LogRow(

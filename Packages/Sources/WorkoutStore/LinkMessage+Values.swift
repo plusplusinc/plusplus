@@ -65,7 +65,7 @@ public struct WirePlan: Codable, Equatable, Sendable {
         id = workout.id
         name = workout.name
         rows = workout.exercises.map { row in
-            let setTargets = row.isVariable(.target) ? row.amounts(of: .target) : nil
+            let setTargets = row.isVariable(.target) ? row.plannedSets.amounts(of: .target) : nil
             let isDistance = row.plan.target.measure == .distance
             return Row(
                 id: row.id,
@@ -78,7 +78,7 @@ public struct WirePlan: Codable, Equatable, Sendable {
                 weight: row.shownWeight.map(WireWeight.init),
                 setTargets: isDistance ? nil : setTargets?.map { Int($0) },
                 setDistances: isDistance ? setTargets : nil,
-                setWeights: row.isVariable(.weight) ? row.amounts(of: .weight) : nil,
+                setWeights: row.isVariable(.weight) ? row.plannedSets.amounts(of: .weight) : nil,
                 rest: row.rest,
                 supersetID: row.supersetID,
                 roundRest: workout.restAfterRound(of: row.id),
