@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 /// How far a ruler coasts once a finger lets it go: a drag that grows with its speed, as a wheel
 /// in oil, and a dry friction that doesn't, as a brake pad. Friction rules when it is slow, so a
@@ -19,5 +19,27 @@ enum RulerCoast {
         let settled = friction * glide
         let distance = glide * (speed - settled * log1p(speed / settled))
         return velocity < 0 ? -distance : distance
+    }
+
+    /// The most speed quick swipes build up to, in points a second.
+    static let topSpeed: CGFloat = 12000
+
+    /// The speed a ruler leaves a finger at: the `swipe`'s own, and, caught while it coasted at
+    /// `coast` and swiped on the same way, the speed it still had, so quick swipes build on one
+    /// another. The slower the swipe, and the longer the finger `held` it, the less it keeps: a
+    /// quick one has it for about a tenth of a second, and one caught and moved gently to an
+    /// exact value goes nowhere after.
+    static func launch(swipe: CGFloat, onto coast: CGFloat, held: TimeInterval) -> CGFloat {
+        guard swipe * coast > 0 else { return swipe }
+        let kept = (1 - smoothstep((held - 0.15) / 0.25)) * smoothstep(abs(swipe) / 1000)
+        // A swipe faster than the top on its own keeps its speed.
+        let top = max(topSpeed, abs(swipe))
+        return (swipe + coast * kept).clamped(to: -top ... top)
+    }
+
+    /// 0 up to 0, 1 from 1, and no corner on the way.
+    private static func smoothstep(_ x: Double) -> Double {
+        let x = x.clamped(to: 0 ... 1)
+        return x * x * (3 - 2 * x)
     }
 }

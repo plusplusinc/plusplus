@@ -129,8 +129,8 @@ public struct ValueRuler: View {
 
         @State private var position = ScrollPosition()
         @State private var motion = RulerMotion.resting
-        /// Where the ruler is, for the flick that starts there.
-        @State private var offset = RulerOffset()
+        /// Where the ruler is and how fast it goes, for the next flick.
+        @State private var travel = RulerTravel()
         /// The value this ruler last wrote through `onChange`, so one written from outside while
         /// it moves can be told apart.
         @State private var written: Double?
@@ -174,7 +174,7 @@ public struct ValueRuler: View {
             // value's
             // place along the ticks, as a fraction, which puts it under the line at any width.
             .defaultScrollAnchor(scale.anchor(of: ruler.value))
-            .scrollTargetBehavior(TickSnap(scale: scale, offset: offset))
+            .scrollTargetBehavior(TickSnap(scale: scale, travel: travel))
             .onScrollPhaseChange { _, phase in
                 let new: RulerMotion = switch phase {
                 case .tracking, .interacting: .dragging
@@ -188,6 +188,7 @@ public struct ValueRuler: View {
                 if new == .dragging {
                     stepsAtDrag = ruler.steps.count
                 }
+                travel.changed(from: motion, to: new)
                 motion = new
                 ruler.onMotionChange(new)
             }
@@ -198,7 +199,7 @@ public struct ValueRuler: View {
                 }
             }
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, x in
-                offset.x = x
+                travel.moved(to: x)
                 guard isScrolling else { return }
                 // A − / + tapped mid-flick: a fast one's next tick came before the stepped value
                 // was drawn, and was written over it.
@@ -255,6 +256,7 @@ public struct ValueRuler: View {
             if motion == .coasting {
                 // Ended first: the slide below stops the flick, and the ticks it passes on the
                 // way are not the person's.
+                travel.changed(from: motion, to: .resting)
                 motion = .resting
                 ruler.onMotionChange(.resting)
             }
@@ -343,33 +345,6 @@ public enum RulerMotion: Sendable {
 extension Double {
     fileprivate func isMultiple(of step: Double) -> Bool {
         (self / step).rounded() * step == self
-    }
-}
-
-/// The offset a ruler was last at, read as a flick starts. A class, so writing it each frame
-/// redraws nothing.
-private final class RulerOffset {
-    var x: CGFloat?
-}
-
-/// Rests a flick on the tick where `RulerCoast` stops it, and a drag let go without speed on the
-/// nearest one. The system draws the way there, slowing on its own curve.
-private struct TickSnap: ScrollTargetBehavior {
-    let scale: RulerScale
-    let offset: RulerOffset
-
-    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        // In points a millisecond, as UIKit gives it: a 1,700-point-a-second swipe read 1.7
-        // (iOS 27). Measured from where the ruler is, not back from the proposed target, which
-        // is already held to the content's ends.
-        let velocity = context.velocity.dx * 1000
-        if velocity != 0 {
-            let x = offset.x ?? context.originalTarget.rect.origin.x
-            target.rect.origin.x = scale.landing(from: x, velocity: velocity)
-            return
-        }
-        let maxX = max(0, context.contentSize.width - context.containerSize.width)
-        target.rect.origin.x = scale.snapped(target.rect.origin.x).clamped(to: 0 ... maxX)
     }
 }
 
