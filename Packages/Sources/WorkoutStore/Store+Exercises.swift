@@ -15,15 +15,14 @@ extension Store {
         )
     }
 
-    /// Stores a built-in's customization in place of any it had; an empty one deletes it.
+    /// Stores a built-in's customization in place of any it had; an empty one deletes it, but for
+    /// its note and any setting a newer version changed that this one can't read
+    /// (`StoredCustomization.write(_:at:)`), which only `clearCustomizations(_:)` clears.
     public func save(_ customization: Customization) throws {
-        guard !customization.isEmpty else {
-            try clearCustomizations(customization.exerciseID)
-            return
-        }
         let id = customization.exerciseID
         guard let shipped = Exercise.builtIn(id: id) else { return }
         let stored = try storedCustomizations(of: id)
+        guard !customization.isEmpty || !stored.isEmpty else { return }
         try saveOrRollback {
             try keepLoggedNames(
                 of: id,
@@ -43,6 +42,9 @@ extension Store {
                 modelContext.delete(extra)
             }
             target.write(customization, at: .now)
+            if target.holdsNothing {
+                modelContext.delete(target)
+            }
         }
     }
 
@@ -97,10 +99,9 @@ extension Store {
                 modelContext.delete(extra)
             }
             if let note, let kept = stored.first {
+                kept.changed = ""
                 if let shipped {
                     kept.write(Customization(unchanged: shipped), at: .now)
-                } else {
-                    kept.changed = ""
                 }
                 kept.note = note
                 kept.editedAt = .now

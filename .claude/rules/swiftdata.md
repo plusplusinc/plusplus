@@ -4,9 +4,7 @@ paths: ["Packages/Sources/WorkoutStore/**"]
 
 # Persistence: SwiftData
 
-`WorkoutStoreContainer` owns where and how data is stored, not what. It takes a `Schema`, so the
-model list evolves without touching storage wiring. `StorageMode` is explicit (`.local`,
-`.inMemory`) because the modes point at different databases.
+`WorkoutStoreContainer` owns where and how data is stored, not what: it takes a `Schema`.
 
 The store will sync through CloudKit, and CloudKit constrains the schema at runtime, not compile
 time. Every `@Model` follows these from the start:
@@ -14,8 +12,10 @@ time. Every `@Model` follows these from the start:
 - Every property is optional or has a default value.
 - No `@Attribute(.unique)` and no `#Unique`.
 - Relationships are optional and declare an inverse.
-- Store enums as raw strings with computed accessors, and decode unknown values to a fallback,
-  so a row written by a newer app version degrades instead of crashing.
+- Store enums as raw strings, and decode unknown values to a fallback, so a newer version's row
+  degrades instead of crashing. A save leaves such a value as stored until that field changes
+  here: write it only where the stored one reads differently (`update(_:to:unreadAs:)`,
+  `Set.stored(over:)`, `PlanNumbers.reads`), with a test in `StoreLaterValuesTests`.
 
 `Store` is the one `@ModelActor`, opened by `Store.open` with its own schema, versioned: every
 stored shape shipped so far is a `VersionedSchema` (`RoutineSchemaV1` to `V14`, then
@@ -37,8 +37,7 @@ user last set, nil if never, and `isRestAuto`, true while rest follows the targe
 keeps `rest` for when Auto goes off; and its superset's `roundRest` and `isRoundRestAuto`, the
 same on every member, nil and true on a plain row. A rest out of range reads as never set.
 Since V26 it also holds each set's own numbers, each with a flag for whether
-they count (`SetValues`). Every save stores every row's plan, setting only
-the fields that changed. A row's `supersetID`, optional,
+they count (`SetValues`). Every save stores every row's plan. A row's `supersetID`, optional,
 joins it to adjacent rows sharing it; a workout is normalized as it loads
 (`normalizeSupersets()`). Writes save through `saveOrRollback(_:)`, which undoes a failed
 one; an actor's context never autosaves. An empty workout is deleted; a save

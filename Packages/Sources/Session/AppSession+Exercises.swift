@@ -198,8 +198,9 @@ extension AppSession {
         await changeExercises(
             weightUnit: weightUnit,
             storing: {
-                exercises.original(id: id)
-                    .map { .saving(Customization(of: $0, to: $0.settings)) }
+                exercises.original(id: id).map { _ in
+                    .save(.customization(id)) { try await $0.clearCustomizations(id) }
+                }
             },
             listing: { $0.clearingCustomizations(id) },
         )

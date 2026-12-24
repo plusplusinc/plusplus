@@ -42,4 +42,16 @@ extension Set where Element: NamedCase {
     init(stored: String) {
         self.init(stored.split(separator: ",").compactMap { Element(rawValue: String($0)) })
     }
+
+    /// The set as stored over `old`: as it is where it reads the same, else with the values in it
+    /// this build doesn't know after its own.
+    func stored(over old: String) -> String {
+        guard self != Self(stored: old) else { return old }
+        return ([stored].filter { !$0.isEmpty } + Self.unread(in: old)).joined(separator: ",")
+    }
+
+    /// The values `stored` names that this build doesn't know.
+    static func unread(in stored: String) -> [String] {
+        stored.split(separator: ",").map(String.init).filter { Element(rawValue: $0) == nil }
+    }
 }

@@ -50,4 +50,27 @@ struct PlanNumbers: Equatable {
         }
         return plan
     }
+
+    /// Whether the plan these give `exercise` has `numbers`' distance, and its weight, by set and
+    /// not, so a save leaves the stored one: a default stands in for one this build can't read.
+    /// Asked in either unit the app could have read them in, which changes the default.
+    func reads(
+        _ numbers: Self,
+        for exercise: Exercise,
+    ) -> (distance: Bool, weight: Bool) {
+        let read = WeightUnit.allCases.map { unit in
+            Self(plan(
+                for: exercise.weighed(in: unit).measured(in: exercise.course.unit(app: unit)),
+                weightUnit: unit,
+            ))
+        }
+        return (
+            read.contains {
+                $0.distance == numbers.distance && $0.distanceBySet == numbers.distanceBySet
+            },
+            read.contains {
+                $0.weight == numbers.weight && $0.weightBySet == numbers.weightBySet
+            },
+        )
+    }
 }

@@ -62,11 +62,7 @@ extension StoredEquipment {
     func write(_ created: CreatedEquipment) {
         update(\.name, to: created.name)
         update(\.createdAt, to: created.createdAt)
-        if property.flatMap(EquipmentProperty.init(rawValue:)) != created.property {
-            property = created.property?.rawValue
-        }
-        if unit != created.weightUnit {
-            weightUnit = created.weightUnit?.rawValue
-        }
+        update(\.property, to: created.property)
+        update(\.weightUnit, to: created.weightUnit)
     }
 }

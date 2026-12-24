@@ -100,7 +100,15 @@ struct AppSessionExerciseTests {
         #expect(saved.exercises.map(\.exercise.name) == ["Bench press"])
         #expect(try await relaunch().exercises().exercise(id: bench.id)?.name == "Bench press")
 
+        // A clear takes a setting a later version stored too, which a customize would keep.
+        let context = ModelContext(container)
+        let stored = try #require(try context.fetch(FetchDescriptor<StoredCustomization>()).first)
+        stored.changed = "name,measure"
+        stored.measure = "calories"
+        try context.save()
+
         await session.clearCustomizations(bench.id, weightUnit: .pounds)
+        #expect(try ModelContext(container).fetchCount(FetchDescriptor<StoredCustomization>()) == 0)
         #expect(session.exercises == .builtIn)
         #expect(session.current.exercises.map(\.exercise) == [row.exercise])
         let cleared = try #require(session.listed.first { $0.id == other.id })

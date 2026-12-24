@@ -68,13 +68,12 @@ extension Store {
             for stored in customizations
                 where Set<Equipment>(stored: stored.equipment).contains(id)
             {
-                if let removed = stored.customization.removing(id) {
-                    stored.write(removed, at: .now)
-                } else if !stored.note.trimmedNote.isEmpty,
-                          let shipped = Exercise.builtIn(id: stored.exerciseID)
+                if let left = stored.customization.removing(id)
+                    ?? Exercise.builtIn(id: stored.exerciseID).map(Customization.init(unchanged:))
                 {
-                    stored.write(Customization(unchanged: shipped), at: .now)
-                } else {
+                    stored.write(left, at: .now)
+                }
+                if stored.holdsNothing {
                     modelContext.delete(stored)
                 }
             }

@@ -22,7 +22,23 @@ extension StoredWorkoutSession {
         update(\.countSide, to: workoutSession.count?.set.side?.rawValue)
         update(\.countStartClock, to: workoutSession.count?.startClock)
         update(\.countAdded, to: workoutSession.count?.added ?? 0)
-        let own = workoutSession.ownNumbers
+        // Ones it can't read, as in a newer version's unit, stay until this set or another has its
+        // own here; they name their set, so they count for no other.
+        if ownNumbers != workoutSession.ownNumbers {
+            write(workoutSession.ownNumbers)
+        }
+        // A stored pause list it couldn't read, as from a newer version, read as none and is left
+        // as it is, unless the workout now has its own.
+        if !workoutSession.pauses.isEmpty || pauses != nil {
+            let pauseTimes = workoutSession.pauses.flatMap { [$0.start, $0.end] }
+            update(\.pauseTimes, to: pauseTimes.isEmpty ? nil : pauseTimes)
+        }
+        update(\.healthActivity, to: workoutSession.healthActivity)
+        // Not `healthWorkoutID`: only `Store.markInHealth` sets it, so a save from a copy read
+        // before it was kept never clears it; only a save asked to owe Health again does.
+    }
+
+    private func write(_ own: SetOwnNumbers?) {
         update(\.ownRowID, to: own?.set.row)
         update(\.ownRound, to: own?.set.round)
         update(\.ownSide, to: own?.set.side?.rawValue)
@@ -35,22 +51,6 @@ extension StoredWorkoutSession {
         update(\.ownDistanceUnit, to: ownTarget?.distance?.unit.rawValue)
         update(\.ownWeight, to: own?.weight?.amount)
         update(\.ownWeightUnit, to: own?.weight?.unit.rawValue)
-        // A stored pause list or type it couldn't read, as from a newer version, read as none
-        // and is left as it is, as `healthWorkoutID` is, unless the workout now has its own.
-        if !workoutSession.pauses.isEmpty || pauses != nil {
-            let pauseTimes = workoutSession.pauses.flatMap { [$0.start, $0.end] }
-            update(\.pauseTimes, to: pauseTimes.isEmpty ? nil : pauseTimes)
-        }
-        if workoutSession.healthActivity != nil || !holdsUnreadActivity {
-            update(\.healthActivity, to: workoutSession.healthActivity?.rawValue)
-        }
-        // Not `healthWorkoutID`: only `Store.markInHealth` sets it, so a save from a copy read
-        // before it was kept never clears it; only a save asked to owe Health again does.
-    }
-
-    /// Whether the stored type is one this version doesn't know.
-    private var holdsUnreadActivity: Bool {
-        healthActivity.map { HealthActivity(rawValue: $0) == nil } ?? false
     }
 
     /// Each kept pause, none when nothing is stored; nil when the stored times don't pair
@@ -119,7 +119,8 @@ extension StoredWorkoutSession {
 }
 
 extension StoredLoggedSet {
-    /// Writes every field of `set`, logged `position`th, setting only those that differ.
+    /// Writes every field of `set`, logged `position`th, setting only those that differ. A weight
+    /// in a unit this build doesn't know reads as none, and stays until the set has one here.
     func write(_ set: LoggedSet, position: Int) {
         update(\.rowID, to: set.row)
         update(\.exerciseID, to: set.exerciseID)
@@ -132,15 +133,19 @@ extension StoredLoggedSet {
         update(\.seconds, to: done.seconds)
         update(\.distance, to: done.distance?.amount)
         update(\.distanceUnit, to: done.distance?.unit.rawValue)
-        update(\.weight, to: done.weight)
-        update(\.weightUnit, to: done.unit)
+        if Self.storedWeight(weight, weightUnit) != set.numbers.weight {
+            update(\.weight, to: done.weight)
+            update(\.weightUnit, to: done.unit)
+        }
         let planned = Self.fields(set.plannedNumbers)
         update(\.plannedReps, to: planned.reps)
         update(\.plannedSeconds, to: planned.seconds)
         update(\.plannedDistance, to: planned.distance?.amount)
         update(\.plannedDistanceUnit, to: planned.distance?.unit.rawValue)
-        update(\.plannedWeight, to: planned.weight)
-        update(\.plannedWeightUnit, to: planned.unit)
+        if Self.storedWeight(plannedWeight, plannedWeightUnit) != set.plannedNumbers.weight {
+            update(\.plannedWeight, to: planned.weight)
+            update(\.plannedWeightUnit, to: planned.unit)
+        }
         update(\.loggedAt, to: set.loggedAt)
         update(\.clockWhenLogged, to: set.clockWhenLogged)
         update(\.restAdjustment, to: set.restAdjustment)
