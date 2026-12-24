@@ -12,7 +12,7 @@ import SwiftUI
 /// tap plays the system's selection tick. No note under the list: the
 /// screen's title says what it is.
 ///
-/// Given `create`, the list ends in a row that makes a new item: a thin green + and the row's
+/// Given `create`, the list ends in a row that makes a new item: a green + and the row's
 /// words in the rows' own color and weight ("Create equipment", or Create "Blocks"), under a line
 /// that starts where the rows' words do, at the +, not past it. Given `menu`, holding an item that
 /// has one opens the system's context
@@ -111,9 +111,8 @@ public struct Checklist<Item: Hashable>: View {
                     Image(systemName: "circle")
                         .foregroundStyle(Color.pp(.textSecondary))
                         .opacity(isChecked ? 0 : 1)
-                    // The check is cut out of the fill, so the row shows through.
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(Color.pp(.accent))
+                        .checkOnAccent()
                         .opacity(isChecked ? 1 : 0)
                 }
                 .font(.ppCheckMark)

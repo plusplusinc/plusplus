@@ -109,6 +109,8 @@ case "$MODE" in
             echo "fast runs the whole package; a test filter is for sim: scripts/test.sh sim ${ONLY[*]}" >&2
             exit 64
         fi
+        # The package's build and the scripts' tests each use every core, so one slot holds both.
+        [ -n "${PLUSPLUS_NO_BUILD_SLOT:-}" ] || { build_slot "$ROOT/scripts/test.sh" fast; exit; }
         scripts="$RESULTS/scripts"
         rm -rf "$scripts"
         mkdir -p "$scripts"
@@ -132,6 +134,17 @@ case "$MODE" in
                 exit 64
             fi
         done
+        only=()
+        for identifier in ${ONLY[@]+"${ONLY[@]}"}; do
+            only+=(-only-testing:"$identifier")
+        done
+        # Built first, for a simulator only named, so a wait for a build slot holds no simulator
+        # and a long test run holds no build slot. The last run's results go first, so a failed
+        # build can't leave them to be read as this run's.
+        rm -rf "$RESULTS/test.xcresult"
+        SIMULATOR_NAME="${SIMULATOR_NAME:-$(shared_simulators any)}" \
+            run_xcodebuild test-build build-for-testing ${only[@]+"${only[@]}"} ||
+            failed $? "no test ran"
         # Whatever the last session left on the simulator (dark mode, a minimized keyboard) is
         # what the UI tests would see. Only a shared simulator is reset, which borrows it: the reset
         # can reboot, and any other simulator is a person's.
@@ -149,13 +162,9 @@ case "$MODE" in
             held_simulator
             echo "not resetting \"$SIMULATOR_NAME\": only a shared simulator is reset" >&2
         fi
-        only=()
-        for identifier in ${ONLY[@]+"${ONLY[@]}"}; do
-            only+=(-only-testing:"$identifier")
-        done
         status=0
         started=$(date +%s)
-        run_xcodebuild test test ${only[@]+"${only[@]}"} || status=$?
+        PLUSPLUS_NO_BUILD_SLOT=1 run_xcodebuild test test-without-building ${only[@]+"${only[@]}"} || status=$?
         # The summary also fails a run that executed no tests, or none a filter names;
         # xcodebuild's own failure wins.
         if ! xcresult tests "$RESULTS/test.xcresult" ${ONLY[@]+"${ONLY[@]}"} && [ "$status" -eq 0 ]; then

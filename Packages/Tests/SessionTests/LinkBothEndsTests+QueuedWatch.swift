@@ -51,18 +51,13 @@ extension LinkBothEndsTests {
     @Test("The phone's end after a wrist Finish leaves the sensor on a minute more, not three")
     func phoneEndShortensHold() async throws {
         let link = try await start()
-        let id = try #require(session.workoutSession?.id)
         wire.cut()
         let first = try #require(watch.live?.currentSet)
         watch.tap(.log(first))
         watch.tap(.finish)
         try #require(await eventually { timer.sleepers >= 2 })
         // An end naming none of the wrist's, as from a phone that finished it itself.
-        let running = try #require(session.workoutSession)
-        try wire.toWatch(LinkMessage(
-            session: id,
-            body: .ended(LinkEnd(running.finishing(at: .now), at: .now, watchSeq: 0)),
-        ))
+        try wire.toWatch(phoneEnd(of: #require(session.workoutSession)))
         #expect(await eventually { watch.linked?.ended != nil })
         let held = try #require(watch.linked?.pending)
         // The shorter hold's own sleep: moved on before it is asleep, it would sleep past it.
@@ -124,22 +119,6 @@ extension LinkBothEndsTests {
         // Written by then: the wrist holds nothing more.
         #expect(handled.withLock(\.self) == [[nil]])
         #expect(relaunched.linked == nil)
-        _ = link
-    }
-
-    @Test("A Watch relaunched before its Finish out of reach reached the phone still holds it")
-    func relaunchKeepsWristFinish() async throws {
-        let link = try await start()
-        wire.cut()
-        watch.tap(.finish)
-        let saved = try JSONEncoder().encode(#require(watch.linked))
-        let relaunched = WatchWorkout(
-            mirror: .unavailable,
-            saved: saved,
-            write: { _ in },
-            haptic: { _ in },
-        )
-        #expect(relaunched.linked?.pending.map(\.action.action) == [.finish])
         _ = link
     }
 

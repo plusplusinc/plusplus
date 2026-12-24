@@ -3,16 +3,17 @@ import SwiftUI
 import UIKit
 #endif
 
-/// A wait's countdown in the figures' place, drawn by `content` at a size, in its figure's box
-/// for that size (`figureBox(size:)`). At the accessibility sizes, the size the longest time it
-/// starts at, `seconds`, fits in the room its column has short of the floating button, where
-/// the button's place measures it (`floatingButtonLeading`), so every digit stays clear of the +
-/// and the box, trimmed for the size drawn, keeps "Rest" over it as far off as over a full-size
-/// count and its left edge on the column's; never past `size`. At other sizes, `size`.
+/// A wait's countdown in the figures' place, `content` in its font at `size`, in the figure's box
+/// for the size it shows at (`figureBox(size:)`). At the accessibility sizes, that is the size
+/// the longest time it starts at, `seconds`, fits in the room its column has short of the
+/// floating button, where the button's place measures it (`floatingButtonLeading`), so every
+/// digit stays clear of the + and the box, trimmed for the size drawn, keeps "Rest" over it as
+/// far off as over a full-size count and its left edge on the column's; never past `size`. At
+/// other sizes, `size`.
 struct CountdownFit<Content: View>: View {
     let size: CGFloat
     let seconds: Int
-    @ViewBuilder let content: (CGFloat) -> Content
+    @ViewBuilder let content: () -> Content
 
     @Environment(\.floatingButtonLeading) private var floatingLeading
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -26,7 +27,7 @@ struct CountdownFit<Content: View>: View {
         // Drawn in its font at `size`, held to the room, where its own `minimumScaleFactor`
         // shrinks it: a font set smaller here reads, to the accessibility audit, as text that
         // does not follow the text size.
-        content(size)
+        content()
             // The bearing the box takes off is drawn in the frame, so the frame holds it too.
             .frame(
                 maxWidth: fit.map { $0.room + $0.size * CurrentFigure.bearing },
@@ -47,12 +48,7 @@ struct CountdownFit<Content: View>: View {
         let room = floatingLeading - Spacing.xs - start
         let natural = Self.width(RestBlock.text(Double(seconds), locale: locale), size: size)
         guard natural > room, room > 0 else { return nil }
-        return (room, max(size * room / natural, size * Self.leastScale))
-    }
-
-    /// The least a countdown shrinks to, its own `minimumScaleFactor`.
-    static var leastScale: CGFloat {
-        0.5
+        return (room, max(size * room / natural, size * RestBlock.leastScale))
     }
 
     /// `text`'s width in the countdown's font at `size`, less the side bearing its box takes off.

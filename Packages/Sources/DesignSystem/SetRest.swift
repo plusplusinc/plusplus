@@ -176,7 +176,7 @@ struct SetRoom: View, Animatable {
                             .opacity(Self.word(rest.kind) == nil ? 0 : 1)
                             .accessibilityHidden(Self.word(rest.kind) == nil)
                         // With Reduce Motion the figure changes at once.
-                        CountdownFit(size: size, seconds: rest.length) { size in
+                        CountdownFit(size: size, seconds: rest.length) {
                             WaitCountdown(
                                 block: block,
                                 size: size,

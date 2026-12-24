@@ -57,9 +57,11 @@ struct TimePage: View {
 
 /// End's choice: Discard, a dark key with a red word, beside Finish; with nothing logged, Discard
 /// alone, as on the phone (`WorkoutSession.offersFinish`). The workout is paused
-/// while it shows (`EndAsk`); swiping to another page puts it away, and the workout runs on.
+/// while it shows (`EndAsk`); swiping to another page puts it away, and the workout runs on, as
+/// VoiceOver's scrub and its "Keep going" action do.
 struct EndChoicePage: View {
     let offersFinish: Bool
+    let keepGoing: () -> Void
     let finish: () -> Void
     let discard: () -> Void
 
@@ -96,6 +98,8 @@ struct EndChoicePage: View {
                 }
             }
         }
+        .accessibilityAction(.escape, keepGoing)
+        .accessibilityAction(named: "Keep going", keepGoing)
     }
 }
 
