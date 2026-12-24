@@ -75,6 +75,11 @@ struct SetValuesTests {
         row.set(.weight, round: 3, to: 5000)
         #expect(Self.weights(row) == [0, 30, 1000])
 
+        // Constant, the ruler sets the number they share.
+        row.setVariable(false, .weight)
+        row.set(.weight, to: 5000)
+        #expect(Self.weights(row) == [1000, 1000, 1000])
+
         var plank = try WorkoutExercise.builtIn("Plank") { $0.target = .time(seconds: 45) }
         plank.setVariable(true, .target)
         plank.set(.target, round: 1, to: 0)

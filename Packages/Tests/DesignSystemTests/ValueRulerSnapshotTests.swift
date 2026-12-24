@@ -12,8 +12,10 @@ import Testing
 struct ValueRulerSnapshotTests {
     private static let width: CGFloat = 390
 
+    /// As the store writes it (`WorkoutExercise.rulerTime`), which this target cannot import.
     private static func timeLabel(_ seconds: Double) -> String {
-        Duration.seconds(seconds)
+        guard seconds < 60 || seconds.truncatingRemainder(dividingBy: 60) == 0 else { return "" }
+        return Duration.seconds(seconds)
             .formatted(.units(allowed: [.minutes, .seconds], width: .narrow))
     }
 

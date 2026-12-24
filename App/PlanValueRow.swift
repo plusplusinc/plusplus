@@ -23,15 +23,28 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
     let onToggle: () -> Void
     /// Told as a ruler starts moving, as the finger lifts, and as it comes to rest.
     var onRulerMotion: (RulerMotion) -> Void = { _ in }
+    /// What it takes to give each set its own number; nil in a set's own sheet, which has the
+    /// one set.
+    var bySet: BySet?
     var accessory: Accessory?
     var footer: Footer?
+
+    /// How a row offers Constant and Variable (`SetSteps`).
+    struct BySet {
+        /// What a set is called: "Set", or "Round" in a superset.
+        let word: String
+        /// Makes the change it is handed, the part turning Constant or Variable, in the motion
+        /// its sheet grows in.
+        let onVary: (() -> Void) -> Void
+    }
 
     @Environment(\.locale) private var locale
 
     var body: some View {
         // Read once: a set's sheet works its row out on each read of the binding.
         let row = item
-        let ruler = ruler(row)
+        let isVariable = row.isVariable(part)
+        let ruler = ruler(row) { item.set(part, to: $0) }
         ValueRow(
             label: label ?? row.label(of: part),
             note: note,
@@ -41,13 +54,54 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
             showsTag: showsTag,
             spokenValue: spokenValue ?? row.spokenValue(of: part, locale: locale),
             isOpen: isOpen,
-            canDecrease: row.canStep(part, by: .down),
-            canIncrease: row.canStep(part, by: .up),
+            canDecrease: !isVariable && row.canStep(part, by: .down),
+            canIncrease: !isVariable && row.canStep(part, by: .up),
             onToggle: onToggle,
             onStep: { item.step(part, by: StepDirection($0)) },
             ruler: ruler?.onMotionChange(onRulerMotion),
+            sets: row.canVary(part) ? bySet.map { setSteps(row, $0) } : nil,
             accessory: accessory,
             footer: footer,
+        )
+    }
+
+    /// Its sets' lines, each at its own number, stepped alone; while the part is Constant, every
+    /// one at the plan's, and stepping it.
+    private func setSteps(_ row: WorkoutExercise, _ bySet: BySet) -> SetSteps {
+        let isVariable = row.isVariable(part)
+        return SetSteps(
+            label: row.label(of: part),
+            isTime: part == .target && row.plan.target.isTime,
+            isVariable: Binding { isVariable } set: { isOn in
+                bySet.onVary { item.setVariable(isOn, part) }
+            },
+            lines: row.rounds.map { round in
+                let set = row.at(round: round)
+                return SetSteps.Line(
+                    id: round,
+                    name: "\(bySet.word) \(round.formatted(.number.locale(locale)))",
+                    value: row.lineValue(of: part, round: round, dialed: true, locale: locale),
+                    number: set.amount(of: part),
+                    spokenValue: set.spokenValue(of: part, locale: locale),
+                    canDecrease: set.canStep(part, by: .down),
+                    canIncrease: set.canStep(part, by: .up),
+                    ruler: ruler(set) { amount in
+                        if isVariable {
+                            item.set(part, round: round, to: amount)
+                        } else {
+                            item.set(part, to: amount)
+                        }
+                    }?
+                        .onMotionChange(onRulerMotion),
+                )
+            },
+            onStep: { round, key in
+                if isVariable {
+                    item.step(part, round: round, by: StepDirection(key))
+                } else {
+                    item.step(part, by: StepDirection(key))
+                }
+            },
         )
     }
 
@@ -62,8 +116,12 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
         )
     }
 
-    /// The weight, a timed set's time, or a rest, dragged on a ruler in its open row.
-    private func ruler(_ row: WorkoutExercise) -> ValueRuler? {
+    /// The weight, a timed set's time, or a rest, dragged on a ruler in its open row; `set` takes
+    /// each value it passes.
+    private func ruler(
+        _ row: WorkoutExercise,
+        set: @escaping (Double) -> Void,
+    ) -> ValueRuler? {
         switch part {
         case .weight:
             guard let amount = row.plan.weight?.amount, let range = row.weightRange
@@ -73,16 +131,16 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
                 value: amount,
                 range: range,
                 label: { $0.formatted(.number.precision(.fractionLength(0 ... 1)).locale(locale)) },
-                onChange: { item.setWeight($0) },
+                onChange: set,
             )
         case .target:
             guard case let .time(seconds) = row.plan.target else { return nil }
             return .time(seconds, range: WorkoutExercise.timeRange, locale: locale) {
-                item.setTime($0)
+                set(Double($0))
             }
         case .rest:
             return .time(row.rest, range: WorkoutExercise.restRange, locale: locale) {
-                item.setRest($0)
+                set(Double($0))
             }
         case .sets:
             return nil
@@ -129,14 +187,15 @@ extension StepDirection {
 }
 
 extension ValueRuler {
-    /// Room for a "10:00" label each 30 s, six 5 s ticks apart, with a gap between labels.
+    /// Wide enough to drag a 5 s tick at a time.
     private static var timeSpacing: CGFloat {
         10
     }
 
     /// A ruler in seconds, a timed set's or a rest's: a tick each 5 s, so a drag can rest on any
-    /// 5 s (a rest's − / + still go to its 15 s marks), taller each 15 s, labeled each 30 s in
-    /// minutes and seconds as the open row reads.
+    /// 5 s (a rest's − / + still go to its 15 s marks), taller each 15 s and
+    /// tallest each 30 s, labeled at 30 s and each whole minute: "17m 30s" between "17m" and
+    /// "18m" ran into both.
     static func time(
         _ seconds: Int,
         range: ClosedRange<Int>,
