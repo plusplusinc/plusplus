@@ -8,8 +8,10 @@ import Foundation
 /// workout ends, the key keeps its words while a tap is Start's, which does nothing until Start
 /// is back. What a tap lands on (a sheet over the key, the key out in a swap) is the screen's.
 /// During a rest the key is Skip rest and +15 s (`Role.rest`), whose taps are `skipRest`'s and
-/// `extendRest(by:)`'s. While the workout is paused it is Continue, which resumes it, and no
-/// other tap goes through (`continues`).
+/// `extendRest(by:)`'s. While the workout is paused it is Continue, which resumes it, or after the
+/// last set Finish workout, with End beside it (`Role.showsEnd`), whose tap is `end`'s, and no
+/// other tap goes through (`continues`). Ended from there, it keeps its words and its End until it
+/// is gone.
 public struct WorkoutKey: Sendable {
     /// The workout in progress as stored, every log in it: what a tap reads. Nil out of one, and
     /// from End's choice.
@@ -62,13 +64,24 @@ public struct WorkoutKey: Sendable {
         }
     }
 
+    /// The workout, while it is paused: as stored, or ended while paused, as the ending took it,
+    /// until the list leaves it. Read from the stored workout alone, Continue turned to "Log set"
+    /// as the workout ended, under a finish's "++".
+    private var paused: LiveWorkout? {
+        let ended = shown.flatMap { shown in
+            phase.drawnWorkoutSession
+                .map { LiveWorkout(workout: shown.workout, workoutSession: $0) }
+        }
+        guard let live = stored ?? ended, live.workoutSession.isPaused else { return nil }
+        return live
+    }
+
     /// Whether the key is Continue: the workout paused with a set still to do, ahead of every
     /// role but Start and Finish workout, the current exercise scrolled away or not, in a rest,
     /// a count, or its "Start in" (decided 2026-11-24). Paused after the last set, the key stays
-    /// Finish workout.
+    /// Finish workout, with End beside it.
     private var continues: Bool {
-        guard let stored, stored.workoutSession.isPaused else { return false }
-        return !stored.isDone
+        paused?.isDone == false
     }
 
     /// Whether a pause or a resume here brings the key in or takes it away, rather than changing
@@ -80,8 +93,10 @@ public struct WorkoutKey: Sendable {
 
     /// What the key is for, as the workout is drawn.
     public var role: Role {
-        guard shown != nil, !phase.isStarting, continues else { return runningRole }
-        return .continueWorkout
+        guard shown != nil, !phase.isStarting, paused != nil else { return runningRole }
+        guard !continues else { return .continueWorkout }
+        let running = runningRole
+        return running == .finish ? .finishPaused : running
     }
 
     /// The key's role as if the workout ran, paused or not.
@@ -209,6 +224,12 @@ public struct WorkoutKey: Sendable {
         phase.isSkipped(rest, stored: stored)
     }
 
+    /// What a tap on End does: asks how to end the workout. Only while it is paused, where End
+    /// shows, and nothing once it has ended.
+    public var end: Tap {
+        role.showsEnd && stored != nil ? .end : .nothing
+    }
+
     /// What a tap on the key does, as the workout is stored. Out of a workout, Start. After the
     /// last set, Finish workout. Paused, Continue, which resumes it, nothing logged. Otherwise,
     /// where the current exercise is scrolled away when the tap lands, back to it, nothing
@@ -259,6 +280,9 @@ extension WorkoutKey {
         /// The current exercise is scrolled away, above it or not: the key goes back to it.
         case back(name: String, isAbove: Bool)
         case finish
+        /// Finish workout with the workout paused: another key than `finish`, with End beside it,
+        /// so a workout with every set logged can still be discarded.
+        case finishPaused
         /// During a rest, Skip rest and +15 s in the log key's place: another key, so they swap
         /// with it as any two keys do, never crossfading through it in its place.
         case rest
@@ -266,9 +290,15 @@ extension WorkoutKey {
         /// key, saying which as `log` does, filling as it counts, with +15 s beside it. Another
         /// key than `log`, which the bar swaps in.
         case count(String)
-        /// The workout paused: "Continue", which resumes it, in every other key's place but
-        /// Start's and Finish workout's (`continues`).
+        /// The workout paused: "Continue", which resumes it, with End beside it, in every other
+        /// key's place but Start's and Finish workout's (`continues`).
         case continueWorkout
+
+        /// Whether End shows, on the key's left: only while the workout is paused, so no stray
+        /// tap ends one that runs (decided 2026-12-24).
+        public var showsEnd: Bool {
+            self == .continueWorkout || self == .finishPaused
+        }
 
         /// A timed set's log key, its words while it counts or waits on its "Start in".
         static var logEarly: Self {
@@ -282,6 +312,7 @@ extension WorkoutKey {
             case log
             case back
             case finish
+            case finishPaused
             case rest
             case count
             case continueWorkout
@@ -293,6 +324,7 @@ extension WorkoutKey {
             case .log: .log
             case .back: .back
             case .finish: .finish
+            case .finishPaused: .finishPaused
             case .rest: .rest
             case .count: .count
             case .continueWorkout: .continueWorkout
@@ -314,6 +346,8 @@ extension WorkoutKey {
         /// Goes back to the current exercise, logging nothing.
         case back
         case finish
+        /// End: asks how to end the paused workout, nothing ended yet.
+        case end
         /// Skip rest: the rest running ends now.
         case skipRest
         /// +15 s: the rest running gets `by` seconds more.

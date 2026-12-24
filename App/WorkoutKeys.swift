@@ -3,22 +3,10 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// End, in the bar while a workout is in progress, and held there, asking nothing, while a
-/// finish holds the screen still; it only asks: the workout pauses and the screen presents its
-/// dialog, whose choices are to finish the workout session or discard it (`EndAsk`).
-struct EndButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button("End", action: action)
-            .accessibilityLabel("End workout")
-            .hiddenBehindDrawer()
-    }
-}
-
 /// What a workout screen's dialog asks about ending its workout.
 enum EndQuestion: Equatable {
-    /// End was tapped: how to end it.
+    /// End was tapped, beside Continue or Finish workout on a paused workout: how to end it,
+    /// finished or discarded (`EndAsk`).
     case end
     /// Nothing has been logged for two hours: whether it is done (`WorkoutScreen.askIfDone()`).
     case leftOpen(LeftOpen)

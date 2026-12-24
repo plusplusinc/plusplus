@@ -4,7 +4,8 @@ import WorkoutStore
 
 /// The screen's one key, at the bottom: Start, then in a workout what logs its sets, goes back
 /// to the current exercise while it is scrolled away, and finishes the workout; while the
-/// workout is paused, Continue, which resumes it (VoiceOver: "Continue workout").
+/// workout is paused, Continue, which resumes it (VoiceOver: "Continue workout"), and End to its
+/// left, there only then (`PausedKeys`).
 extension WorkoutScreen {
     /// The key as the workout stands: what it says, which the bar swaps as its kind changes
     /// (`primaryKeyBar`), and what a tap does.
@@ -22,7 +23,8 @@ extension WorkoutScreen {
     /// change; across kinds, another key, which the bar swaps in. While the bar has it out in a
     /// swap, a tap or a VoiceOver activation does nothing, and the key stays enabled, so
     /// VoiceOver doesn't read it dimmed for the swap's length. During a rest the bar swaps it for
-    /// Skip rest, filling as the rest runs, and +15 s (`CountKeys`), and back as the rest ends.
+    /// Skip rest, filling as the rest runs, and +15 s (`CountKeys`), and back as the rest ends;
+    /// paused, for End and Continue, or End and Finish workout.
     @ViewBuilder
     func key(_ role: WorkoutKey.Role, isOut: Bool) -> some View {
         if role == .rest {
@@ -36,6 +38,15 @@ extension WorkoutScreen {
             )
         } else if case let .count(text) = role {
             countKeys(text, isOut: isOut)
+        } else if role.showsEnd {
+            PausedKeys(
+                // The word alone, in Log set's light key (decided 2026-11-24).
+                text: role == .continueWorkout ? String(localized: "Continue") : spokenKey(role),
+                spoken: spokenKey(role),
+                isOut: isOut,
+                onEnd: { perform(liveKey.end) },
+                onKey: { tapKey() },
+            )
         } else {
             mainKey(role, isOut: isOut)
         }
@@ -60,10 +71,7 @@ extension WorkoutScreen {
         case let .back(exercise, isAbove):
             // Whole, wrapping at the largest text sizes rather than cut short.
             Label(exercise, systemImage: isAbove ? "arrow.up" : "arrow.down")
-        case .continueWorkout:
-            // The word alone, in Log set's light key (decided 2026-11-24).
-            Text("Continue")
-        case .log, .finish, .rest, .count:
+        case .log, .finish, .finishPaused, .rest, .count, .continueWorkout:
             // One branch, so words that stay are the same view: a branch per role crossfaded
             // "Log last set" into itself as the last set's row closed, which dimmed it.
             Text(verbatim: spokenKey(role))
@@ -75,7 +83,7 @@ extension WorkoutScreen {
         case .start: String(localized: "Start")
         case let .log(text), let .count(text): text
         case let .back(exercise, _): String(localized: "Go to current exercise, \(exercise)")
-        case .finish: String(localized: "Finish workout")
+        case .finish, .finishPaused: String(localized: "Finish workout")
         case .rest: String(localized: "Skip rest")
         case .continueWorkout: String(localized: "Continue workout")
         }
@@ -157,7 +165,16 @@ extension WorkoutScreen {
         )
     }
 
-    /// What a tap on the key, or on Skip rest or +15 s, does. A log is stored through the session
+    /// Shows End's dialog, or, left open, asks whether the workout is done. It is paused already,
+    /// as End shows only then, so backing out leaves it paused, its keys still there.
+    private func askToEnd() {
+        guard editing == nil, !askIfDone() else { return }
+        session.askToEnd()
+        ask(.end)
+    }
+
+    /// What a tap on the key, or on End, Skip rest, or +15 s, does. A log is stored through the
+    /// session
     /// at once and shown through `play(_:leadingTo:)`.
     func perform(_ tap: WorkoutKey.Tap) {
         switch tap {
@@ -167,6 +184,8 @@ extension WorkoutScreen {
             if !askIfDone() {
                 finish()
             }
+        case .end:
+            askToEnd()
         case .back:
             // With Reduce Motion the list jumps back, as the key's swap only fades.
             withAnimation(reduceMotion ? nil : .scroll, scrollToCurrent)

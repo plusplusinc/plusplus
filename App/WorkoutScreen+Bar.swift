@@ -2,7 +2,8 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// The screen's bar: ++ or End, the title once it is under the bar, and ••• or a workout's time.
+/// The screen's bar: ++ outside a workout, the title once it is under the bar, and ••• or a
+/// workout's time.
 extension WorkoutScreen {
     @ToolbarContentBuilder
     var barItems: some ToolbarContent {
@@ -16,27 +17,21 @@ extension WorkoutScreen {
                 .allowsHitTesting(isTitleUnderBar)
                 .accessibilityShown(isTitleUnderBar)
         }
-        // One item, its key changing in a crossfade: the bar put one in or took one out on
-        // the frame.
+        // Always there, ++ fading out for a workout and back in after it: the bar put the item in
+        // or took it out on the frame. ++ draws its own glass, which fades with it: the bar's own
+        // stayed as an empty circle, or went on the frame.
         let barIsLive = barShowsWorkout
-        if barIsLive || !isPushed {
+        if !isPushed {
             ToolbarItem(placement: .topBarLeading) {
                 ZStack {
-                    if barIsLive {
-                        EndButton {
-                            // Under a finish's "++" the workout has ended: nothing to ask.
-                            if session.workoutSession != nil {
-                                askToEnd()
-                            }
-                        }
-                        .transition(.opacity)
-                    } else {
-                        MenuButton(session: session)
+                    if !barIsLive {
+                        MenuButton(session: session, drawsGlass: true)
                             .transition(.opacity)
                     }
                 }
                 .animation(.fade, value: barIsLive)
             }
+            .sharedBackgroundVisibility(.hidden)
         }
         let timed = session.workoutSession ?? endingTime
         // Its own item, left of the time's and off the glass: it is no button. There all along,
@@ -89,24 +84,18 @@ extension WorkoutScreen {
         }
     }
 
-    /// Pauses the workout and shows End's dialog, or, left open, asks whether it is done.
-    private func askToEnd() {
-        guard !askIfDone() else { return }
-        movingKey { session.askToEnd() }
-        ask(.end)
-    }
-
-    /// The dialog went with the workout not ended: it runs on, where End's ask paused it. One
-    /// kept going with after being left open begins the count that waited for the answer.
+    /// The dialog went with the workout not ended: it stays as it was, paused where End was
+    /// tapped. One kept going with after being left open begins the count that waited for the
+    /// answer.
     func keepGoing() {
         let wasLeftOpen = session.leftOpen() != nil
-        movingKey { session.keepGoing() }
+        session.keepGoing()
         if wasLeftOpen, phase.isAtRest, case .comingUp = session.situation() {
             settleAtOnce()
         }
     }
 
-    /// Whether the bar draws the workout in progress: End and its time. Held under a finish's
+    /// Whether the bar draws the workout in progress: its time, and no ++. Held under a finish's
     /// "++", where the store has already ended it, so the bar changes only as the ending plays.
     var barShowsWorkout: Bool {
         session.workoutSession != nil || phase.isEndBegun
@@ -164,7 +153,7 @@ extension WorkoutScreen {
                 scrollPosition.scrollTo(edge: .top)
             }
         } label: {
-            // A name too long for the room between End and the time wraps to a second line,
+            // A name too long for the room the bar's other items leave wraps to a second line,
             // its two lines about the same length, and shrinks only if two are not enough.
             BalancedText(
                 shownName ?? WorkoutNamer.unnamed,

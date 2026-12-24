@@ -350,8 +350,8 @@ struct WorkoutScreen: View {
         // window's black behind the keyboard's rounded top corners.
         .background { Color.pp(.background).ignoresSafeArea() }
         .navigationBarTitleDisplayMode(.inline)
-        // A workout in progress pushed on the Workouts screen has End where back was, and no
-        // back swipe: nothing leaves it until it ends.
+        // A workout in progress pushed on the Workouts screen has no back button, and no back
+        // swipe: nothing leaves it until it ends, by End once paused or by Finish workout.
         .navigationBarBackButtonHidden(isPushed && barShowsWorkout)
         .sheet(item: addExerciseOpening, content: picker)
         // By item, so the sheet keeps its content as it slides away; by opening, so each opening
