@@ -12,6 +12,8 @@ public struct ReviewSetRow: View {
     private let spoken: String
     private let open: (() -> Void)?
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     public init(
         _ title: String,
         done: String,
@@ -49,7 +51,7 @@ public struct ReviewSetRow: View {
             Text(AttributedString.monoNumbers(title, font: .ppRowDetailNumber))
                 .font(.ppRowDetail)
                 .foregroundStyle(.pp(.textSecondary))
-            VStack(alignment: .trailing, spacing: Spacing.xxs) {
+            VStack(alignment: figuresAlignment, spacing: Spacing.xxs) {
                 Text(figures)
                     .font(.ppRowDetail)
                 if let planned {
@@ -65,6 +67,11 @@ public struct ReviewSetRow: View {
         .padding(.vertical, Spacing.xs)
         .frame(maxWidth: .infinity, minHeight: Touch.minimum, alignment: .leading)
         .contentShape(.rect)
+    }
+
+    /// Trailing at the screen's edge, leading once the text is large enough to put them under.
+    private var figuresAlignment: HorizontalAlignment {
+        dynamicTypeSize.isAccessibilitySize ? .leading : .trailing
     }
 
     private var figures: AttributedString {
