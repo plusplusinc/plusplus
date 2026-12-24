@@ -87,9 +87,7 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
             app.tapBack()
             XCTAssertTrue(title.disappears(), "The chevron did not pop")
             XCTAssertEqual(app.workoutRowLabels, ["Chest"], "The untouched new one was listed")
-            app.buttons["New workout"].tap()
-            XCTAssertEqual(title.value(becoming: "New workout"), "New workout")
-            app.addExercise("Pull-up, Pull-up bar", searching: "pullup")
+            createWorkoutFromSearch(in: app)
             XCTAssertEqual(title.value(becoming: "Back"), "Back")
             XCTAssertFalse(app.buttons["Menu"].exists, "++ shows on a pushed workout")
             attach(named: "pushed-workout")
@@ -126,6 +124,23 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
             attach(named: "chevron-renamed")
         }
         workoutsFilter(in: app)
+    }
+
+    /// Makes "Back", typed in a search nothing matches, with its Create row, picking Pull-up as
+    /// Add exercise rises by itself. The search ends with it, so the caller finds ++ and every
+    /// workout, the new one included, on the way back.
+    @MainActor
+    private func createWorkoutFromSearch(in app: XCUIApplication) {
+        app.search(for: "back")
+        XCTAssertEqual(reading(app.workoutRowLabels, becoming: [], within: 2), [])
+        let create = app.buttons["workouts.create"]
+        XCTAssertEqual(create.label, "Create \u{201C}Back\u{201D}")
+        create.tap()
+        let close = app.buttons["Close"]
+        XCTAssertTrue(close.appears(), "Add exercise didn't rise on the new workout")
+        app.search(for: "pullup")
+        app.pickerRows["Pull-up, Pull-up bar"].tap()
+        XCTAssertTrue(app.buttons["BackButton"].appears(), "Picking left Add exercise open")
     }
 
     /// The filters' wire, on "Chest day" (a barbell and a bench) and "Back" (a pull-up bar):
@@ -175,6 +190,25 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
             clear.tap()
             XCTAssertEqual(reading(app.workoutRowLabels, becoming: all, within: 2), all)
         }
+        workoutsSearch(in: app, all: all)
+    }
+
+    /// The search's wire: the field in the bar takes ++'s place and narrows the list, leaving
+    /// Create workout under the match, and its X brings ++ and every workout back. What matches
+    /// is `WorkoutNamerTests`'; that the bar's field, hosted apart from the screen, reaches this
+    /// list, and gives ++ back to the bar, is the running app's.
+    @MainActor
+    private func workoutsSearch(in app: XCUIApplication, all: [String]) {
+        XCTContext.runActivity(named: "Search narrows Workouts, and its X undoes it") { _ in
+            app.search(for: "chestd")
+            let found = ["Chest day"]
+            XCTAssertEqual(reading(app.workoutRowLabels, becoming: found, within: 2), found)
+            XCTAssertTrue(app.buttons["workouts.create"].exists, "No Create workout in a search")
+            XCTAssertFalse(app.buttons["Menu"].exists, "++ stayed under the open field")
+            app.searchButton.tap()
+            XCTAssertEqual(reading(app.workoutRowLabels, becoming: all, within: 2), all)
+            XCTAssertTrue(app.buttons["Menu"].appears(), "The X gave no ++ back")
+        }
     }
 
     /// With Barbell and Bench on, Create workout is one button naming them, and pushes a new
@@ -187,10 +221,12 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
         let create = app.buttons["workouts.create"]
         XCTAssertEqual(create.label, "Create workout, \(kit)")
         create.tap()
-        XCTAssertTrue(app.searchButton.appears(), "Add exercise didn't rise on the new workout")
+        // Its Close, not its search button, which the Workouts bar has too.
+        let close = app.buttons["Close"]
+        XCTAssertTrue(close.appears(), "Add exercise didn't rise on the new workout")
         XCTAssertEqual(app.buttons["Equipment"].value as? String, kit, "The filter didn't carry")
-        app.buttons["Close"].tap()
-        XCTAssertTrue(app.searchButton.disappears(), "Close left Add exercise up")
+        close.tap()
+        XCTAssertTrue(close.disappears(), "Close left Add exercise up")
         app.tapBack()
         XCTAssertEqual(app.buttons["Equipment"].value(becoming: kit), kit)
     }

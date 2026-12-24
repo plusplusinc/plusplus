@@ -48,6 +48,7 @@ struct ExercisePartsTests {
         Parts("Child\u{2019}s pose", 1, .time(seconds: 60), nil, false),
         Parts("Chin-up", 3, .reps(6), nil, false),
         Parts("Cross-body shoulder stretch", 1, .time(seconds: 30), nil, true),
+        Parts("Cycling", 1, .distance(Distance(5, .miles)), nil, false),
         Parts("Dead bug", 3, .reps(10), nil, false),
         Parts("Dead hang", 3, .time(seconds: 30), nil, false),
         Parts("Decline push-up", 3, .reps(10), nil, false),
@@ -84,6 +85,8 @@ struct ExercisePartsTests {
         Parts("Ring dip", 3, .reps(8), nil, false),
         Parts("Ring push-up", 3, .reps(10), nil, false),
         Parts("Romanian deadlift", 3, .reps(10), .pair, false),
+        Parts("Rowing", 1, .distance(Distance(500, .meters)), nil, false),
+        Parts("Running", 1, .distance(Distance(1, .miles)), nil, false),
         Parts("Side plank", 3, .time(seconds: 30), nil, true),
         Parts("Stationary bike ride", 1, .time(seconds: 600), nil, false),
         Parts("Step-up", 3, .reps(10), .pair, true),
@@ -112,27 +115,16 @@ struct ExercisePartsTests {
         }
     }
 
-    @Test("The totals: 47 reps, 19 time; 7 one weight, 14 pairs, 5 bars; 18 per side")
+    @Test("The totals: 47 reps, 19 time, 3 distance; 7 one weight, 14 pairs, 5 bars; 18 per side")
     func totals() {
         let all = Exercise.builtIn
-        #expect(all.count {
-            if case .reps = $0.defaultPlan(in: .pounds).target {
-                true
-            } else {
-                false
-            }
-        } == 47)
-        #expect(all.count {
-            if case .time = $0.defaultPlan(in: .pounds).target {
-                true
-            } else {
-                false
-            }
-        } == 19)
+        #expect(all.count { $0.settings.measure == .reps } == 47)
+        #expect(all.count { $0.settings.measure == .time } == 19)
+        #expect(all.count { $0.settings.measure == .distance } == 3)
         #expect(all.count { $0.load == .single } == 7)
         #expect(all.count { $0.load == .pair } == 14)
         #expect(all.count { $0.load == .bar } == 5)
-        #expect(all.count { $0.load == nil } == 40)
+        #expect(all.count { $0.load == nil } == 43)
         #expect(all.count(where: \.isPerSide) == 18)
     }
 

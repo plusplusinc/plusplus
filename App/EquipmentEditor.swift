@@ -10,11 +10,11 @@ import WorkoutStore
 /// exercises' folding), and, editing, a change. A name another piece has shows "Already on the
 /// list" under the Name row, its room always laid out. New from the plain row opens with the
 /// keyboard up on the empty name; from search, its name filled in, and Edit…, with it down. ✓, or
-/// Return with something to save, hands the name, as Create
-/// names it, and the property to `onSave`, which returns to the list.
+/// Return with something to save, hands the name, as Create names it, the property, and the unit
+/// to `onSave`, which returns to the list. A built-in's has no Name row, only the unit.
 struct EquipmentEditor: View {
     /// What the screen is pushed for: a new piece, starting from a name typed in search, or one
-    /// of the person's own to change.
+    /// to change: of the person's own, or a built-in for its unit.
     struct Target: Hashable, Identifiable {
         let piece: Equipment?
         let name: String
@@ -26,13 +26,17 @@ struct EquipmentEditor: View {
 
     let title: String
     /// The piece as stored, which ✓ waits for a change from; nil for a new one.
-    let original: CreatedEquipment?
+    let original: EquipmentSettings?
+    /// Whether it is a built-in, whose name and weight ship, so only its unit shows.
+    let isBuiltIn: Bool
     /// Whether no other piece has the name.
     let canName: (String) -> Bool
-    let onSave: (String, EquipmentProperty?) -> Void
+    let onSave: (EquipmentSettings) -> Void
 
     @State private var name: String
     @State private var hasWeight: Bool
+    @State private var weightUnit: WeightUnit?
+    @Environment(\.weightUnit) private var appUnit
     @State private var nameSelection: TextSelection?
     @State private var hasSaved = false
     @FocusState private var isNameFocused: Bool
@@ -40,24 +44,32 @@ struct EquipmentEditor: View {
     init(
         title: String,
         name: String,
-        original: CreatedEquipment?,
+        original: EquipmentSettings?,
+        isBuiltIn: Bool = false,
         canName: @escaping (String) -> Bool,
-        onSave: @escaping (String, EquipmentProperty?) -> Void,
+        onSave: @escaping (EquipmentSettings) -> Void,
     ) {
         self.title = title
         self.original = original
+        self.isBuiltIn = isBuiltIn
         self.canName = canName
         self.onSave = onSave
         _name = State(initialValue: name)
-        _hasWeight = State(initialValue: original?.hasWeight ?? false)
+        _hasWeight = State(initialValue: original?.property == .weight)
+        _weightUnit = State(initialValue: original?.weightUnit)
     }
 
     private var createdName: String {
         EquipmentList.createdName(from: name)
     }
 
-    private var property: EquipmentProperty? {
-        hasWeight ? .weight : nil
+    /// What ✓ saves.
+    private var settings: EquipmentSettings {
+        EquipmentSettings(
+            name: createdName,
+            property: hasWeight ? .weight : nil,
+            weightUnit: weightUnit,
+        )
     }
 
     private var isTaken: Bool {
@@ -65,28 +77,34 @@ struct EquipmentEditor: View {
     }
 
     private var canSave: Bool {
-        guard canName(createdName) else { return false }
-        guard let original else { return true }
-        return createdName != original.name || property != original.property
+        canName(createdName) && settings != original
     }
 
     var body: some View {
         Form {
-            Section {
-                ExerciseNameRow(
-                    name: $name,
-                    selection: $nameSelection,
-                    isFocused: $isNameFocused,
-                    identifier: "equipment.name",
-                    onReturn: save,
-                )
-            } footer: {
-                Text("Already on the list")
-                    .opacity(isTaken ? 1 : 0)
-                    .accessibilityShown(isTaken)
+            if !isBuiltIn {
+                Section {
+                    ExerciseNameRow(
+                        name: $name,
+                        selection: $nameSelection,
+                        isFocused: $isNameFocused,
+                        identifier: "equipment.name",
+                        onReturn: save,
+                    )
+                } footer: {
+                    Text("Already on the list")
+                        .opacity(isTaken ? 1 : 0)
+                        .accessibilityShown(isTaken)
+                }
+                .listRowBackground(Color.pp(.surface))
             }
-            .listRowBackground(Color.pp(.surface))
-            EquipmentProperties(hasWeight: $hasWeight)
+            EquipmentProperties(
+                hasWeight: isBuiltIn ? nil : $hasWeight,
+                unit: $weightUnit,
+                appUnit: appUnit,
+                of: WeightUnit.allCases,
+                unitName: \.name,
+            )
         }
         .scrollContentBackground(.hidden)
         .background(Color.pp(.background))
@@ -113,7 +131,7 @@ struct EquipmentEditor: View {
     private func save() {
         guard canSave, !hasSaved else { return }
         hasSaved = true
-        onSave(createdName, property)
+        onSave(settings)
     }
 }
 
@@ -124,20 +142,34 @@ struct EquipmentEditor: View {
             name: "Sandbag",
             original: nil,
             canName: { EquipmentList.builtIn.canName($0) },
-            onSave: { _, _ in },
+            onSave: { _ in },
         )
     }
 }
 
 #Preview("Edit") {
     let sandbag = CreatedEquipment(name: "Sandbag", property: .weight)
+    let list = EquipmentList(created: [sandbag])
     NavigationStack {
         EquipmentEditor(
             title: sandbag.name,
             name: sandbag.name,
-            original: sandbag,
-            canName: { EquipmentList(created: [sandbag]).canName($0, besides: sandbag.id) },
-            onSave: { _, _ in },
+            original: EquipmentSettings(of: sandbag.id, in: list),
+            canName: { list.canName($0, besides: sandbag.id) },
+            onSave: { _ in },
+        )
+    }
+}
+
+#Preview("Built-in") {
+    NavigationStack {
+        EquipmentEditor(
+            title: "Kettlebell",
+            name: "Kettlebell",
+            original: EquipmentSettings(of: .kettlebell, in: .builtIn),
+            isBuiltIn: true,
+            canName: { _ in true },
+            onSave: { _ in },
         )
     }
 }

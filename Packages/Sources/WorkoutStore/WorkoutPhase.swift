@@ -79,6 +79,10 @@ public enum WorkoutPhase: Equatable, Sendable {
         /// goes: switched to the stored workout, the slot changed as it shrank. Nil where End
         /// took over a phase not at rest.
         public internal(set) var tookOver: AtRest?
+        /// Whether End came on the way from a set logged to the next, between its log and the
+        /// next one up: neither one's key shows until the workout goes
+        /// (`WorkoutKey.waitsToStart`).
+        public internal(set) var isBetweenSets = false
 
         /// At rest on a set, as End found it.
         public enum AtRest: Equatable, Sendable {
@@ -92,8 +96,8 @@ public enum WorkoutPhase: Equatable, Sendable {
 
         /// An ending's beats, in order.
         public enum Beat: Comparable, Sendable {
-            /// Begun: the key still in its bar. A finish rests here, under its "++" and the trip
-            /// to Log, until the screen goes (`isEndBegun`).
+            /// Begun: the key still in its bar. A finish rests here, under its "++", until
+            /// the screen goes (`isEndBegun`).
             case began
             /// The key leaving, its room with it.
             case keyLeaving
@@ -208,6 +212,7 @@ public enum WorkoutPhase: Equatable, Sendable {
         var ending = Ending(workoutSession: workoutSession, date: date, hidden: hiddenByEnd)
         ending.rest = resting.flatMap { $0.beat >= .shown ? $0 : nil }
         ending.tookOver = atRestStatus(on: workoutSession, at: date)
+        ending.isBetweenSets = isBetweenSets
         self = .ending(ending)
         return true
     }
@@ -321,6 +326,16 @@ public enum WorkoutPhase: Equatable, Sendable {
         case .starting(.growing), .starting(.landed), .starting(.fadingIn), .running,
              .loggingEarly, .countingIn, .held, .marking, .movingOn, .closing, .fadingOn,
              .resting: true
+        }
+    }
+
+    /// On the way from a set logged to the next: held, or moving on, out of a rest included. Not
+    /// in a rest, whose own keys show.
+    private var isBetweenSets: Bool {
+        switch self {
+        case .held, .marking, .movingOn, .closing, .fadingOn: true
+        case let .resting(rest): rest.beat == .logged || rest.beat == .returning
+        case .idle, .starting, .running, .loggingEarly, .countingIn, .ending: false
         }
     }
 

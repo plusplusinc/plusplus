@@ -74,8 +74,12 @@ extension AppSession {
         await workoutSessionWritesLanded()
         await health.refreshed()
         guard let store else { return }
-        // Settled with saving off too: the store alone says which deletes landed.
-        let landed = await settledRemovals(removals, in: store)
+        // Settled with saving off too: the store alone says which deletes landed. One it refused
+        // stays owed as it is, settled once it lands.
+        let landed = await settledRemovals(
+            removals.filter { !writes.isWaiting(.workoutSession($0)) },
+            in: store,
+        )
         guard health.access == .on else { return }
         if let landed {
             await makeRemovals(landed)
@@ -85,9 +89,9 @@ extension AppSession {
         await saveOwed(from: store)
     }
 
-    /// Drops the removals whose delete never landed, as when the store refused it or the app
-    /// closed before it, so their workout is saved as owed, and returns those whose delete
-    /// landed; nil when the store didn't answer.
+    /// Drops the removals whose delete never landed, as when the app closed before it, so
+    /// their workout is saved as owed, and returns those whose delete landed; nil when the store
+    /// didn't answer.
     private func settledRemovals(
         _ removals: [WorkoutSession.ID],
         in store: Store,
@@ -120,7 +124,9 @@ extension AppSession {
     private func saveOwed(from store: Store) async {
         let owed: [WorkoutSession]
         do {
+            // One with a write waiting isn't as the store has it: it is caught up once that lands.
             owed = try await store.owedToHealth()
+                .filter { !writes.isWaiting(.workoutSession($0.id)) }
         } catch {
             Logger.session.error("What Apple Health is owed didn't load: \(error)")
             return
@@ -158,6 +164,7 @@ extension AppSession {
             do {
                 try await store.markInHealth(finished, as: healthID)
             } catch {
+                // Still owed, so the next catch-up saves it again in place of this one.
                 Logger.session.error("A workout's Apple Health id didn't save: \(error)")
             }
         }

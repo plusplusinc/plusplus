@@ -51,7 +51,7 @@ struct AppSessionTests {
         session.save(workout)
         await session.open(other.id, weightUnit: .pounds)
         #expect(session.current == other)
-        #expect(try await relaunch().openWorkout(workout.id, weightUnit: .pounds) == workout)
+        #expect(try await relaunch().workout(workout.id, weightUnit: .pounds) == workout)
     }
 
     @Test("Of edits not yet saved, the newest is the one that lands")
@@ -63,7 +63,7 @@ struct AppSessionTests {
             session.save(workout)
         }
         await session.startNew()
-        #expect(try await relaunch().openWorkout(workout.id, weightUnit: .pounds)?.name == "Three")
+        #expect(try await relaunch().workout(workout.id, weightUnit: .pounds)?.name == "Three")
     }
 
     /// The store deletes a cleared workout it is handed (`StoreTests`); this holds that the
@@ -109,7 +109,7 @@ struct AppSessionTests {
         releaseRead.yield()
         await switching.value
         #expect(session.current == other)
-        #expect(try await relaunch().openWorkout(workout.id, weightUnit: .pounds) == edited)
+        #expect(try await relaunch().workout(workout.id, weightUnit: .pounds) == edited)
     }
 
     @Test("An edit made as the read ends is saved before the next workout shows")
@@ -125,7 +125,7 @@ struct AppSessionTests {
             return other
         }
         #expect(session.current == other)
-        #expect(try await relaunch().openWorkout(workout.id, weightUnit: .pounds) == edited)
+        #expect(try await relaunch().workout(workout.id, weightUnit: .pounds) == edited)
     }
 
     @Test("A workout's end is saved even with the next start queued behind it")
@@ -169,11 +169,11 @@ struct AppSessionTests {
         session.start(on: workout.id)
         session.save(Workout(id: workout.id))
         await session.writesLanded()
-        let kept = try await relaunch().openWorkout(workout.id, weightUnit: .pounds)
+        let kept = try await relaunch().workout(workout.id, weightUnit: .pounds)
         #expect(kept?.isEmpty == true)
         session.finish()
         await session.writesLanded()
-        #expect(try await relaunch().openWorkout(workout.id, weightUnit: .pounds) == nil)
+        #expect(try await relaunch().workout(workout.id, weightUnit: .pounds) == nil)
     }
 
     @Test("After every change to a workout, a relaunch opens it as the session shows it")

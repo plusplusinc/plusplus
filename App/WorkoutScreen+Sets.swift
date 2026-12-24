@@ -21,8 +21,8 @@ extension WorkoutScreen {
     }
 
     /// The current exercise on `set` at the set's own numbers (`LiveWorkout.numbers(of:)`), its
-    /// reps and weight each opening the set's sheet, and its sets as its line labels them,
-    /// `resting` while a rest between its sets has the figures' place.
+    /// reps or distance and its weight each opening the set's sheet, and its sets as its line
+    /// labels them, `resting` while a rest between its sets has the figures' place.
     func setFocus(of item: WorkoutExercise, on set: PlannedSet, resting: Bool) -> RowFocus {
         // Read once: each read builds the workout as drawn.
         let shown = shown
@@ -31,7 +31,7 @@ extension WorkoutScreen {
         var focus = atSet.focus(on: set, inRounds: inRounds, locale: locale)
         // Each figure opens the part its sheet steps, in the same order; a timed set's number is
         // its count, nothing to tap.
-        if case .reps = item.plan.target, let parts = shown?.sheetParts(of: set) {
+        if !item.plan.target.isTime, let parts = shown?.sheetParts(of: set) {
             focus.figures = focus.figures.enumerated().map { index, figure in
                 let part = parts.dropFirst(index).first
                 return .init(

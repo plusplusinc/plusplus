@@ -27,6 +27,8 @@ public struct Equipment: Hashable, Sendable, RawRepresentable {
     public static let balanceBoard = Self(rawValue: "balance-board")
     public static let exerciseBike = Self(rawValue: "exercise-bike")
     public static let jumpRope = Self(rawValue: "jump-rope")
+    public static let bicycle = Self(rawValue: "bicycle")
+    public static let rowingMachine = Self(rawValue: "rowing-machine")
 
     /// The pieces that ship, in the order an exercise's equipment is stored in (`Set.stored`);
     /// lists show them by name (`EquipmentList`).
@@ -58,6 +60,8 @@ public struct Equipment: Hashable, Sendable, RawRepresentable {
         Shipped(.balanceBoard, "Balance board", "a balance board"),
         Shipped(.exerciseBike, "Exercise bike", "an exercise bike"),
         Shipped(.jumpRope, "Jump rope", "a jump rope"),
+        Shipped(.bicycle, "Bicycle", "a bicycle"),
+        Shipped(.rowingMachine, "Rowing machine", "a rowing machine"),
     ]
 
     struct Shipped {
@@ -74,7 +78,8 @@ public struct Equipment: Hashable, Sendable, RawRepresentable {
 }
 
 /// A piece of equipment someone created, as they named it, and what it has. Built-ins have no
-/// such record: their names ship (`Equipment.shipped`).
+/// such record: their names ship (`Equipment.shipped`), and a unit someone set for one is its
+/// list's (`EquipmentList.ownWeightUnit(of:)`).
 public struct CreatedEquipment: Identifiable, Equatable, Sendable {
     public let id: Equipment
     public var name: String
@@ -82,17 +87,21 @@ public struct CreatedEquipment: Identifiable, Equatable, Sendable {
     /// What the piece has, nil for nothing: with `.weight`, an exercise using it holds a weight
     /// (`Equipment.loadPiece(of:in:)`).
     public var property: EquipmentProperty?
+    /// The unit its weights read in; nil to follow the app's.
+    public var weightUnit: WeightUnit?
 
     public init(
         id: Equipment = .newID(),
         name: String,
         createdAt: Date = .now,
         property: EquipmentProperty? = nil,
+        weightUnit: WeightUnit? = nil,
     ) {
         self.id = id
         self.name = name
         self.createdAt = createdAt
         self.property = property
+        self.weightUnit = weightUnit
     }
 
     /// Whether an exercise using it gets a weight to plan and log.

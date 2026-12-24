@@ -6,12 +6,17 @@ import Testing
 /// in one appearance only. A colorset changed without its copy would leave the Watch a shade off.
 @Suite("Watch palette")
 struct WatchPaletteTests {
-    @Test("Every token's Watch color is PlusPlus dark's", arguments: ColorToken.allCases)
-    func watchColorIsDarks(token: ColorToken) {
+    @Test(
+        "Every token's Watch color is PlusPlus dark's",
+        arguments: ColorToken.allCases,
+        [ColorSchemeContrast.standard, .increased],
+    )
+    func watchColorIsDarks(token: ColorToken, contrast: ColorSchemeContrast) {
         var environment = EnvironmentValues()
         environment.colorScheme = .dark
+        environment._colorSchemeContrast = contrast
         let dark = Color.pp(token).resolve(in: environment)
-        let watch = WatchPalette[token]
+        let watch = WatchPalette[token, contrast]
         for (drawn, copied) in [
             (dark.red, watch.red), (dark.green, watch.green), (dark.blue, watch.blue),
             (dark.opacity, watch.opacity),

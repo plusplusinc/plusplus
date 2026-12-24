@@ -73,7 +73,7 @@ extension StoreUpgradeTests {
             seed: 7,
             shuffle: WeekPlan.Shuffle(seed: 7, round: 1, roundStart: WeekFixture.nov(23, 6)),
         ))
-        let first = try await store.openWorkout(ids[0], weightUnit: .pounds)
+        let first = try await store.workout(ids[0], weightUnit: .pounds)
         #expect(first?.exercises.first?.plan.repsBySet == SetValues(
             isVariable: true,
             values: [12, 10, 8],

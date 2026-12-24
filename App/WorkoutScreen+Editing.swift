@@ -111,7 +111,7 @@ extension WorkoutScreen {
                         await session.setNote(
                             note,
                             of: exercise,
-                            weightUnit: WeightUnit(region: locale),
+                            weightUnit: weightUnit,
                         )
                     }
                 },
@@ -200,7 +200,7 @@ extension WorkoutScreen {
     /// a step; after a Create (`created`), the landed row is held for its sheet (`showCreated()`).
     func add(_ exercise: Exercise, created: AddArrival.Created? = nil) {
         let added = ContinuousClock.now
-        let row = session.newRow(of: exercise, weightUnit: WeightUnit(region: locale))
+        let row = session.newRow(of: exercise, weightUnit: weightUnit)
         let arrival = session.beginAdd(of: row.id, created: created)
         arriving = row.id
         entering = row.id

@@ -53,6 +53,16 @@ struct AppSessionSwitchTests {
         return reading
     }
 
+    @Test("The list counts as read only once a read of it lands, so a failed one never says none")
+    func listReadOnceItLands() async {
+        struct Unread: Error { }
+        let session = AppSession(workout: Workout(), store: relaunch(), namer: .muscleGroupsOnly)
+        await session.refreshRecent { throw Unread() }
+        #expect(!session.hasReadSaved)
+        await session.refreshRecent { [] }
+        #expect(session.hasReadSaved)
+    }
+
     @Test("The workout left stays listed with its last edit, and a relaunch opens the one opened")
     func switchKeepsBoth() async throws {
         let session = await session()
@@ -87,7 +97,7 @@ struct AppSessionSwitchTests {
         hold.letGo()
         await switching.value
         #expect(session.current.id == lower.id)
-        #expect(try await relaunch().openWorkout(upper.id, weightUnit: .pounds) == second)
+        #expect(try await relaunch().workout(upper.id, weightUnit: .pounds) == second)
     }
 
     @Test("A list read a switch overtook leaves the list as the switch left it")
@@ -138,10 +148,10 @@ struct AppSessionSwitchTests {
         try await store.save(unnamed)
         // A measure this build doesn't know, as a later version could store.
         let context = ModelContext(container)
-        try #require(context.fetch(FetchDescriptor<StoredExercise>()).first).measure = "distance"
+        try #require(context.fetch(FetchDescriptor<StoredExercise>()).first).measure = "calories"
         try context.save()
 
-        let opened = try #require(try await relaunch().openWorkout(unnamed.id, weightUnit: .pounds))
+        let opened = try #require(try await relaunch().workout(unnamed.id, weightUnit: .pounds))
         #expect(opened.exercises.isEmpty)
         let session = AppSession(workout: opened, store: relaunch(), namer: .muscleGroupsOnly)
         await session.refreshRecent(weightUnit: .pounds)

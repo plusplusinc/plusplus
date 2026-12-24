@@ -70,14 +70,15 @@ extension StoredWeekPlan {
         )
     }
 
-    /// Sets only the fields that changed. A plan with no seed keeps the one stored.
+    /// Sets only the fields that changed. A plan with no seed keeps the one stored, and an
+    /// ordering this build can't read stays until Shuffle is chosen here.
     func write(_ plan: WeekPlan) {
         update(
             \.trainingDays,
             to: plan.trainingDays.sorted().map(String.init).joined(separator: ","),
         )
         update(\.workoutOrder, to: Self.joined(plan.order))
-        update(\.ordering, to: plan.ordering.rawValue)
+        update(\.ordering, to: plan.ordering, unreadAs: .loop)
         if let seed = plan.seed {
             update(\.shuffleSeed, to: Int(Int64(bitPattern: seed)))
         }

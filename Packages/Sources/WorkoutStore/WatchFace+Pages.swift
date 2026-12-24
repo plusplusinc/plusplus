@@ -108,8 +108,7 @@ extension WorkoutExercise {
             guard part == .target, exercise.isPerSide else {
                 return range.map { qualified($0, part) } ?? first.value(of: part, locale: locale)
             }
-            // Word joiners keep "8/side" whole where a line breaks: it broke after the slash.
-            return (range ?? first.plan.target.number(locale: locale)) + "\u{2060}/\u{2060}side"
+            return (range ?? first.plan.target.number(locale: locale)) + wholeSide
         }
         .joined(separator: "\(noBreakSpace)× ")
     }

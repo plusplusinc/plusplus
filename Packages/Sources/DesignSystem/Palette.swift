@@ -19,6 +19,10 @@ nonisolated struct Palette: Sendable {
     /// edge, and a card on it none either.
     static let voidSheet = Self(ground: 0x1C1C1E)
 
+    /// The two with Increase Contrast on.
+    static let voidIncreased = Self(ground: 0x000000, isIncreased: true)
+    static let voidSheetIncreased = Self(ground: 0x1C1C1E, isIncreased: true)
+
     /// The ground of Void's screen under an open drawer, so the screen reads lifted above the
     /// black drawer, where a dimmed black screen showed no edge against it: about half the
     /// sheets' step off black (1.11:1 to the sheets' 1.23:1), quieter than a sheet. A step lower,
@@ -44,7 +48,10 @@ nonisolated struct Palette: Sendable {
     /// sinks below the ground, as PlusPlus dark's does, where the ground has room below it, and
     /// rises a step on black. The meaningful colors are PlusPlus dark's, moved in lightness only
     /// where a job's contrast needs it, which on these grounds it doesn't.
-    private init(ground: UInt32) {
+    ///
+    /// With Increase Contrast on, the steps are those of PlusPlus dark's high-contrast colors, and
+    /// purple lightens until it stands 3:1 from a set to do, the track its bars fill.
+    private init(ground: UInt32, isIncreased: Bool = false) {
         let background = RGB(ground)
         let white = RGB(0xFFFFFF)
         func stepped(_ ratio: Double, below: Bool = false) -> RGB {
@@ -59,7 +66,11 @@ nonisolated struct Palette: Sendable {
         let well = contrast(sunk, background) < 1.08 ? stepped(1.11) : sunk
         let marks = [background, well]
         let rail = nudged(stepped(3.95), 3, on: marks)
-        let textSecondary = nudged(stepped(5.93), 4.5, on: [background, surface, raised])
+        let textSecondary = nudged(
+            stepped(isIncreased ? 9.44 : 5.93), 4.5, on: [background, surface, raised],
+        )
+        let toDo = stepped(3.14)
+        let done = nudged(RGB(0xB08CF0), 3, on: marks)
         let accent = nudged(RGB(0x46D17C), 4.5, on: marks)
         let black = RGB(0x000000)
         colors = [
@@ -74,17 +85,18 @@ nonisolated struct Palette: Sendable {
             .selectionFill: raised.resolved(),
             .pill: raised.resolved(),
             .secondaryKeyLedge: well.resolved(),
-            .pillOnSurface: stepped(1.69).resolved(),
-            .borderStrong: stepped(1.89).resolved(),
+            .pillOnSurface: stepped(isIncreased ? 3.05 : 1.69).resolved(),
+            .borderStrong: stepped(isIncreased ? 3.95 : 1.89).resolved(),
             .separator: stepped(2.24).resolved(),
-            .toDo: stepped(3.14).resolved(),
+            .toDo: toDo.resolved(),
             .well: well.resolved(),
             .textSecondary: textSecondary.resolved(),
             .rail: rail.resolved(),
-            .textTertiary: rail.resolved(),
+            .textTertiary: (isIncreased ? stepped(6.53) : rail).resolved(),
             .accent: accent.resolved(),
             .accentThin: accent.resolved(),
-            .done: nudged(RGB(0xB08CF0), 3, on: marks).resolved(),
+            .done: (isIncreased ? nudged(done, 3, on: [toDo]) : done).resolved(),
+            .less: nudged(RGB(0xE9C46A), 4.5, on: marks).resolved(),
             .railJoin: nudged(RGB(0x5CA8F5), 3, on: marks).resolved(),
             .dim: Self.dim,
             .shadow: black.resolved(opacity: 0.4),

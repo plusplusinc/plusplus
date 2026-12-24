@@ -28,7 +28,7 @@ struct HeartRateTests {
         let shown = { (now: Date) in
             HeartRate.shown(reading, startedAt: start, at: now, locale: Self.locale)
         }
-        #expect(shown(Self.read + 5) == .reading("124"))
+        #expect(shown(Self.read + 5) == .reading("124", beats: 124))
         #expect(shown(Self.read + 31) == .noReading)
     }
 
@@ -45,7 +45,7 @@ struct HeartRateTests {
         let first = HeartRate(beatsPerMinute: 124, at: start + 5)
         #expect(
             HeartRate.shown(first, startedAt: start, at: start + 6, locale: Self.locale)
-                == .reading("124"),
+                == .reading("124", beats: 124),
         )
     }
 
@@ -60,7 +60,10 @@ struct HeartRateTests {
             #expect(shown(nil, start + 14) == .waiting)
             #expect(shown(nil, start + 15) == .noReading)
             // One read during "Start in" is this workout's.
-            #expect(shown(HeartRate(beatsPerMinute: 99, at: start + 3), now) == .reading("99"))
+            #expect(shown(HeartRate(beatsPerMinute: 99, at: start + 3), now) == .reading(
+                "99",
+                beats: 99,
+            ))
         }
     }
 

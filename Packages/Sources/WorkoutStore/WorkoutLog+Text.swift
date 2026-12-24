@@ -27,7 +27,7 @@ extension TopSet {
 
     static func figure(amount: String, weight: Weight?, load: Load?, locale: Locale) -> String {
         guard let weight else { return amount }
-        let side = load == .pair ? "/side" : ""
+        let side = load == .pair ? wholeSide : ""
         return "\(amount)\(noBreakSpace)×\(noBreakSpace)\(weight.text(locale: locale))\(side)"
     }
 }
@@ -66,11 +66,12 @@ extension LoggedRound {
 }
 
 extension SetTarget {
-    /// "10" for reps, "0:45" for a time.
+    /// "10" for reps, "0:45" for a time, "1.5 mi" for a distance.
     func figureText(locale: Locale) -> String {
         switch self {
         case let .reps(reps): reps.localized(locale)
         case let .time(seconds): Self.clock(seconds, locale: locale)
+        case let .distance(distance): distance.text(locale: locale)
         }
     }
 
@@ -112,6 +113,7 @@ extension Gain {
         case let .reps(reps, true):
             counted(reps, "rep", "reps", locale: locale).replacing(" ", with: noBreakSpace)
         case let .seconds(seconds): SetTarget.clock(seconds, locale: locale)
+        case let .distance(distance): distance.text(locale: locale)
         }
     }
 
@@ -120,7 +122,14 @@ extension Gain {
         case let .weight(weight): weight.spokenText(locale: locale)
         case let .reps(reps, _): counted(reps, "rep", "reps", locale: locale)
         case let .seconds(seconds): TimeText.spoken(seconds: seconds, locale: locale)
+        case let .distance(distance): distance.spokenText(locale: locale)
         }
+    }
+}
+
+extension Distance {
+    fileprivate func text(isSpoken: Bool, locale: Locale) -> String {
+        isSpoken ? spokenText(locale: locale) : text(locale: locale)
     }
 }
 
@@ -131,16 +140,27 @@ extension LoggedExercise {
     }
 
     /// The quiet line under its figures: "Per side." for one done a side at a time, then a note
-    /// for each round short of its plan, "Set 2 planned at 1:00.", "Last set planned at 8."; nil
-    /// for none.
+    /// for each round short of its plan, "Set 2 planned at 1:00.", "Last set planned at 8.",
+    /// "Last set planned at 2 mi."; nil for none.
     public func detail(locale: Locale = .current) -> String? {
+        detail(locale: locale, isSpoken: false)
+    }
+
+    /// `detail(locale:)`, or as VoiceOver reads it, a time in words: "Last set planned at 1
+    /// minute."
+    private func detail(locale: Locale, isSpoken: Bool) -> String? {
         var parts: [String] = isPerSide ? ["Per side."] : []
         for (index, round) in rounds.enumerated() where round.isShort {
             let planned = round.sides.map(\.plannedLength).max() ?? 0
-            let target = round.counted.plannedNumbers.target
-            let length = target.isTime
-                ? SetTarget.clock(planned, locale: locale)
-                : planned.localized(locale)
+            let counted = round.counted
+            let length = switch counted.plannedNumbers.target {
+            case .reps: planned.localized(locale)
+            case .time where isSpoken: TimeText.spoken(seconds: planned, locale: locale)
+            case .time: SetTarget.clock(planned, locale: locale)
+            case let .distance(distance):
+                distance.shown(in: counted.numbers.target.distanceUnit)
+                    .text(isSpoken: isSpoken, locale: locale)
+            }
             let which = index == rounds.count - 1
                 ? "Last set"
                 : "Set \((index + 1).localized(locale))"
@@ -158,7 +178,7 @@ extension LoggedExercise {
             name,
             change.spokenText(locale: locale),
             "\(count): \(sets)",
-            detail(locale: locale),
+            detail(locale: locale, isSpoken: true),
         ]
         .compactMap(\.self)
         .joined(separator: ". ")
@@ -210,13 +230,6 @@ extension WorkoutSession {
         elapsed(at: endedAt ?? startedAt)
             .formatted(.units(allowed: [.hours, .minutes], width: .abbreviated).locale(locale))
             .replacing(",", with: "")
-    }
-}
-
-extension GroupRecency {
-    /// "Core, 0 sets", read after Balance's "Sets" caption.
-    public func spokenText(locale: Locale = .current) -> String {
-        "\(group.name), \(counted(sets, "set", "sets", locale: locale))"
     }
 }
 

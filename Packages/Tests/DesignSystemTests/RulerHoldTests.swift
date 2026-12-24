@@ -65,6 +65,35 @@ struct RulerHoldTests {
         #expect(hold.move(.resting) == nil)
     }
 
+    /// The view behind the sheet redraws a frame after a write, so the sheet reads the old value
+    /// once more. Shown to the ruler, it read as a − / + tapped mid-flick and ended every flick.
+    @Test("What was written shows until the stored value changes, at the lift and at rest")
+    func writtenShowsUntilItLands() {
+        var hold = RulerHold<Int>()
+        _ = hold.move(.dragging)
+        _ = hold.change(120, stored: 35)
+        _ = hold.move(.coasting)
+        hold.wrote(120, over: 35)
+        #expect(hold.current(35) == 120)
+        hold.landed()
+        _ = hold.change(200, stored: 120)
+        _ = hold.move(.resting)
+        hold.wrote(200, over: 120)
+        #expect(hold.shown(120) == 200)
+        // Once it lands, the stored value is shown whatever it is, the one from before included.
+        hold.landed()
+        #expect(hold.shown(120) == 120)
+    }
+
+    @Test("A stored value changed meanwhile, and a step at rest, show over what was written")
+    func newerValuesShow() {
+        var hold = RulerHold<Int>()
+        hold.wrote(120, over: 35)
+        #expect(hold.current(60) == 60)
+        #expect(hold.change(35, stored: 120) == 35)
+        #expect(hold.shown(35) == 35)
+    }
+
     @Test("A value from outside moves the ruler at rest and mid-flick, never under the finger")
     func followsOutsideValues() {
         #expect(RulerMotion.resting.follows(50, written: 45))

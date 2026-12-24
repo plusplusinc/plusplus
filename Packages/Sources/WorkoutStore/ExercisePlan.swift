@@ -4,6 +4,15 @@ import Foundation
 public enum SetTarget: Equatable, Sendable {
     case reps(Int)
     case time(seconds: Int)
+    case distance(Distance)
+
+    public var measure: Measure {
+        switch self {
+        case .reps: .reps
+        case .time: .time
+        case .distance: .distance
+        }
+    }
 }
 
 /// What a loaded exercise holds. An exercise with no load has no weight at all.
@@ -27,11 +36,11 @@ public enum Load: Sendable {
 }
 
 /// The unit a weight was set in. Stored with every weight, so a weight never changes meaning.
-public enum WeightUnit: String, Sendable {
+public enum WeightUnit: String, CaseIterable, Sendable {
     case pounds = "lb"
     case kilograms = "kg"
 
-    /// The unit a new weight takes: pounds in a US region, kilograms elsewhere.
+    /// The app's unit until someone chooses one: pounds in a US region, kilograms elsewhere.
     public init(region locale: Locale) {
         self = locale.measurementSystem == .us ? .pounds : .kilograms
     }
@@ -70,20 +79,23 @@ struct StartingWeight: Equatable, Sendable {
     }
 }
 
-/// An exercise's values in a workout: its sets count, their reps or time and their weight, each
-/// one number for every set or one of its own for each (`SetValues`), and the rest after each.
+/// An exercise's values in a workout: its sets count, their target (reps, time, or distance) and
+/// their weight, each one number for every set or one of its own for each (`SetValues`), and the
+/// rest after each.
 public struct ExercisePlan: Equatable, Sendable {
     public var sets: Int
-    /// The Constant reps or time: every set's, unless its values by set are Variable, so only a
-    /// row's `plannedNumbers(round:)` says what a set is planned at.
+    /// The Constant target: every set's, unless its values by set are Variable, so only a row's
+    /// `plannedNumbers(round:)` says what a set is planned at.
     public var target: SetTarget
     /// The Constant weight. Nil only for an exercise with no load; one that holds a weight always
     /// has one.
     public var weight: Weight?
-    // Reps and seconds are apart, as they are stored, so a number keeps its meaning if the
+    // Each measure's are apart, as they are stored, so a number keeps its meaning if the
     // exercise's measure changes.
     public var repsBySet = SetValues<Int>()
     public var secondsBySet = SetValues<Int>()
+    /// Amounts in the target distance's unit.
+    public var distanceBySet = SetValues<Double>()
     /// Amounts in `weight`'s unit.
     public var weightBySet = SetValues<Double>()
     /// After each set, the last included, which is the way to the next exercise.
@@ -111,6 +123,9 @@ public struct ExercisePlan: Equatable, Sendable {
         if edited.weight != base.weight { merged.weight = edited.weight }
         if edited.repsBySet != base.repsBySet { merged.repsBySet = edited.repsBySet }
         if edited.secondsBySet != base.secondsBySet { merged.secondsBySet = edited.secondsBySet }
+        if edited.distanceBySet != base.distanceBySet {
+            merged.distanceBySet = edited.distanceBySet
+        }
         if edited.weightBySet != base.weightBySet { merged.weightBySet = edited.weightBySet }
         if edited.rest != base.rest { merged.rest = edited.rest }
         return merged
@@ -160,10 +175,11 @@ public enum Rest: Equatable, Sendable {
     }
 }
 
-/// A value a plan holds.
-public enum PlanPart: Sendable {
+/// A value a plan holds. Its raw value goes over the link to the other device
+/// (`WireAction.only`).
+public enum PlanPart: String, Sendable {
     case sets
-    /// Reps or time.
+    /// Reps, time, or distance.
     case target
     case weight
     /// After each set.
@@ -186,16 +202,18 @@ public enum SheetPart: Hashable, Sendable {
 }
 
 extension Collection<WorkoutExercise> {
-    /// What a rest set by hand on these rows stays put through: "reps", "the time" where every
-    /// set is timed, or "reps or time" where some are.
+    /// What a rest set by hand on these rows stays put through: "reps", "the time", or "the
+    /// distance" where every set has that measure, or those there are, "reps or time".
     public var restChange: String {
-        let timed = filter {
-            if case .time = $0.plan.target {
-                true
-            } else {
-                false
-            }
-        }.count
-        return timed == 0 ? "reps" : timed == count ? "the time" : "reps or time"
+        let measures = Set(map(\.plan.target.measure))
+        if measures.count > 1 {
+            return Measure.allCases.filter(measures.contains).map { $0.name.lowercased() }
+                .formatted(.list(type: .or).locale(Locale(identifier: "en_US")))
+        }
+        return switch measures.first {
+        case .reps, nil: "reps"
+        case .time: "the time"
+        case .distance: "the distance"
+        }
     }
 }

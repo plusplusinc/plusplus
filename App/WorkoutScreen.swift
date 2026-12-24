@@ -142,6 +142,7 @@ struct WorkoutScreen: View {
     @State var keptNextLine = KeptNextLine()
     @State var routineAdds = 0
     @Environment(\.locale) var locale
+    @Environment(\.weightUnit) var weightUnit
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) var voiceOver
@@ -226,15 +227,7 @@ struct WorkoutScreen: View {
             // list coming in and the one going stood one after the other.
             ZStack(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: Spacing.md) {
-                    EditableTitle(
-                        text: Binding { workout.name } set: { workout.name = $0 },
-                        edit: $titleEdit,
-                        placeholder: WorkoutNamer.unnamed,
-                        suggestion: generatedName,
-                        accessibilityLabel: "Workout name",
-                        accessibilityHint: "Renames the workout.",
-                    )
-                    .marksTitle(underBar: $isTitleUnderBar)
+                    titleAndLength(suggesting: generatedName)
                     nextAndEquipment
                     Rail(
                         workout.exercises,

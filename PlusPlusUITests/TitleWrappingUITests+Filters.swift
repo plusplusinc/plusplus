@@ -48,6 +48,11 @@ extension TitleWrappingUITests {
     /// still do. Taking an offer turns its filter on. Leaves no filter on.
     func offersAtAX5(in app: XCUIApplication) throws {
         let words = app.staticTexts["Filter by"]
+        XCTContext.runActivity(named: "A slow press opens search, as one on ++ the drawer") { _ in
+            app.searchButton.press(forDuration: 0.5)
+            let label = app.searchButton.label(becoming: "Close search")
+            XCTAssertEqual(label, "Close search", "Lifting under the enlarged label did nothing")
+        }
         try XCTContext.runActivity(named: "The offer line at AX5 passes the audit") { _ in
             app.search(for: "arm")
             let offer = app.buttons["Add arms to Muscle"]

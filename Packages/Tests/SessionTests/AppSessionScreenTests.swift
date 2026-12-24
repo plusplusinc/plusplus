@@ -68,7 +68,9 @@ struct AppSessionScreenTests {
         #expect(!session.isDrawerOpen)
     }
 
-    @Test("A workout session opened from History is pushed on Log, still marking Log; back pops it")
+    @Test(
+        "A workout session opened from the list is pushed on Log, still marking Log; back pops it",
+    )
     func openWorkoutSession() {
         let session = session()
         session.showLog()

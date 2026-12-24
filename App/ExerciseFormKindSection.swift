@@ -7,6 +7,8 @@ import WorkoutStore
 /// Per side. Each saves as it changes, through the bindings `ExerciseForm` hands it.
 struct ExerciseFormKindSection: View {
     @Binding var kind: ExerciseKind
+    /// What Measure offers (`ExerciseList.measures(for:)`).
+    let measures: [Measure]
     @Binding var measure: Measure
     @Binding var isPerSide: Bool
 
@@ -20,7 +22,7 @@ struct ExerciseFormKindSection: View {
             .pickerStyle(.menu)
             .tint(Color.pp(.textSecondary))
             Picker("Measure", selection: $measure) {
-                ForEach(Measure.allCases, id: \.self) { measure in
+                ForEach(measures, id: \.self) { measure in
                     Text(measure.name).tag(measure)
                 }
             }
@@ -37,7 +39,12 @@ struct ExerciseFormKindSection: View {
     @Previewable @State var measure = Measure.time
     @Previewable @State var isPerSide = true
     Form {
-        ExerciseFormKindSection(kind: $kind, measure: $measure, isPerSide: $isPerSide)
+        ExerciseFormKindSection(
+            kind: $kind,
+            measures: Measure.allCases,
+            measure: $measure,
+            isPerSide: $isPerSide,
+        )
     }
     .scrollContentBackground(.hidden)
     .background(Color.pp(.background))

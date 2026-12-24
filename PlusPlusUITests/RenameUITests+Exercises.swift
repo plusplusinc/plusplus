@@ -125,6 +125,7 @@ extension RenameUITests {
                 whole,
                 "The last opening's search still narrows the list",
             )
+            searchShowsTheFirstMatch(in: app)
             app.choose("Legs", under: "Muscle")
             app.pickerRows["Barbell back squat, Barbell"].tap()
             XCTAssertTrue(search.disappears(), "The pick left the picker open")
@@ -149,6 +150,35 @@ extension RenameUITests {
             app.buttons["Close"].tap()
             XCTAssertTrue(search.disappears(), "Close left the picker up")
         }
+    }
+
+    /// In the open picker scrolled down, a search with more matches than the screen holds shows
+    /// from its first one, and closed, the whole list shows from its top. The `List`'s scroll as
+    /// its rows change is the running app's; a scroll view's is `BarSearchScrollTests`'. Leaves
+    /// the search closed and the sheet at full height.
+    private func searchShowsTheFirstMatch(in app: XCUIApplication) {
+        let first = app.pickerRows["Backward arm circles"]
+        // Opening it takes the sheet to full height, where a swipe scrolls the list.
+        app.search(for: "p")
+        closeSearch(in: app)
+        XCTAssertTrue(first.settles(), "The list kept moving as the sheet rose")
+        app.pickerRows.element(boundBy: 6).swipeUp()
+        XCTAssertTrue(first.disappears(), "The list didn't scroll")
+        app.search(for: "p")
+        XCTAssertEqual(app.searchField.value(becoming: "p"), "p")
+        let match = app.pickerRows["Barbell bench press, Barbell, bench"]
+        XCTAssertTrue(match.appears(), "The first match isn't in sight")
+        XCTAssertGreaterThan(match.frame.minY, app.buttons["Equipment"].frame.maxY)
+        closeSearch(in: app)
+        XCTAssertTrue(first.appears(), "The cleared search doesn't show the list from its top")
+    }
+
+    /// Taps the open search's ×, the 44 pt at the trailing end of its button's frame, which spans
+    /// the field.
+    private func closeSearch(in app: XCUIApplication) {
+        app.searchButton.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+            .withOffset(CGVector(dx: -22, dy: 0)).tap()
+        XCTAssertEqual(app.searchButton.label(becoming: "Search"), "Search")
     }
 
     /// On an empty workout, a tap in the empty space opens the picker, and one that ends the

@@ -21,12 +21,14 @@ extension WatchWorkoutTests {
     /// every send failing with `sendsFail`, as out of reach. The Watch's waits run on `timer`,
     /// and `recovers` is whether the system kept a workout session through a relaunch. With
     /// `late`, the system's recovery and a Start's begin each take that many seconds of `slow`.
+    /// With `heartRatesHang`, a send of them never returns.
     final class Wire: Sendable {
         private let sent = Mutex<[LinkMessage]>([])
         private let events: AsyncStream<MirrorEvent>
         private let phone: AsyncStream<MirrorEvent>.Continuation
         private let sendsFail: Bool
         private let recovers: Bool
+        private let heartRatesHang: Bool
         private let late: (recover: Int, begin: Int)?
         /// How often the Watch ended its workout session, and what it last kept for a relaunch.
         let ends = Mutex(0)
@@ -42,11 +44,13 @@ extension WatchWorkoutTests {
             sendsFail: Bool = false,
             recovers: Bool = false,
             late: (recover: Int, begin: Int)? = nil,
+            heartRatesHang: Bool = false,
         ) {
             (events, phone) = AsyncStream.makeStream(of: MirrorEvent.self)
             self.sendsFail = sendsFail
             self.recovers = recovers
             self.late = late
+            self.heartRatesHang = heartRatesHang
         }
 
         @MainActor func watch(saved: Data? = nil, now: Date? = nil) -> WatchWorkout {
@@ -64,6 +68,10 @@ extension WatchWorkoutTests {
                 send: { [self] data in
                     if let message = LinkMessage.decoded(from: data) {
                         sent.withLock { $0.append(message) }
+                        if heartRatesHang, case .heartRates = message.body {
+                            // Nothing moves `slow` on, and a cancel doesn't end it either.
+                            await Task { try? await slow.sleep(for: .seconds(1)) }.value
+                        }
                     }
                     if sendsFail {
                         throw MirrorError.unavailable

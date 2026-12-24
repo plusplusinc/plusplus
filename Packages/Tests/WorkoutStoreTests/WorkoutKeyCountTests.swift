@@ -290,6 +290,51 @@ struct WorkoutKeyCountTests {
 }
 
 extension WorkoutKeyCountTests {
+    /// Every moment from a set's log to the next set up, onto a timed set and a reps set. The
+    /// set coming up took its key in as the workout ended, "Log last set" for a timed one too:
+    /// only at rest did End keep that it waited.
+    @Test("Ended on the way to the next set, no log key shows", arguments: [true, false])
+    func endedOnTheWay(ontoTimed: Bool) throws {
+        var plank = try WorkoutExercise.builtIn("Plank") { $0.sets = 1 }
+        plank.plan.target = .time(seconds: 30)
+        let pushUp = try WorkoutExercise.builtIn("Push-up") { $0.sets = 1 }
+        let workout = Workout(exercises: ontoTimed ? [pushUp, plank] : [plank, pushUp])
+        let begun = LiveWorkout(
+            workout: workout,
+            workoutSession: WorkoutSession(
+                workoutID: workout.id,
+                workoutName: "Test",
+                startedAt: Self.start,
+            ),
+        )
+        let set = try #require(begun.currentSet)
+        let live = try TimedSetTests.logged(begun, at: 20)
+        let step = begun.step(logging: set)
+        var phases: [WorkoutPhase] = [
+            .held(set),
+            .marking(.init(set: set, step: step, rests: false, moves: true)),
+            .fadingOn(set, isShown: false),
+            .fadingOn(set, isShown: true),
+            // Within one exercise, the next set swapping back in at its rest's end.
+            .resting(.init(set: set, isBack: false, isWithinExercise: true, beat: .returning)),
+        ]
+        for beat in [WorkoutPhase.Move.Beat.logged, .shown, .landed, .shifting, .rolled] {
+            phases.append(.movingOn(.init(set: set, way: .onward, beat: beat)))
+        }
+        for phase in phases {
+            var ended = phase
+            ended.end(live.workoutSession, at: Self.start.addingTimeInterval(21))
+            let key = WorkoutKey(
+                stored: nil,
+                shown: live.hiding(ended.hidden),
+                phase: ended,
+                wayBack: nil,
+                isScrolledAway: false,
+            )
+            #expect(key.waitsToStart, "\(phase): \(key.role) shows")
+        }
+    }
+
     /// Back after time away during the rest before a later set of the same plank: the count
     /// begun from then opens on a fresh "Start in" though the plan has none there, and the key
     /// reads it as the count's slot does, rather than "Log early" from the plan alone. Back

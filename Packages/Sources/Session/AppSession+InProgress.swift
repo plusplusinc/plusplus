@@ -6,7 +6,7 @@ import WorkoutStore
 extension AppSession {
     /// Finishes the workout session, keeping it with the name the workout shows now, and a timed
     /// set counting logged at the time done (`LiveWorkout.finishing(at:)`), and names it as the
-    /// one Log has yet to bring into History (`justFinished`), with its Apple Health type as
+    /// one Log has yet to bring into its list (`justFinished`), with its Apple Health type as
     /// what it logged makes it now. With Apple Health on, the catch-up after its write has
     /// landed saves it there from what the store keeps (`catchUpHealth()`); whether the system
     /// lets the app is read then, not in the Finish tap's turn.
@@ -20,24 +20,35 @@ extension AppSession {
         finished.workoutName = shownName
         finished.healthActivity = HealthActivity(logged: finished.sets, in: exercises)
         change(.save(finished))
-        // Log follows a finish, the Watch's too, so Add exercise goes with the workout, or the
-        // next workout shown would come up with it open.
+        // Another screen follows a finish, the Watch's too, so Add exercise goes with the
+        // workout, or the next workout shown would come up with it open.
         addExercise = nil
         // In the log from the finish, not from the read after its write lands, so Log's first
         // frame after it already holds it, and the Health prompt is there with it
-        // (`healthPrompt`); History leaves it out until it comes in (`justFinished`).
+        // (`healthPrompt`); its list leaves it out until it comes in (`justFinished`).
         log = log.map { WorkoutLog(workoutSessions: $0.workoutSessions + [finished]) }
         finishesBeforeLog?.append(contentsOf: WorkoutLog(workoutSessions: [finished]).finishes)
         finishes += 1
-        // It waits for Log, whether a trip there is under way or the screen's own is yet to start
-        // (`show(_:after:throughDrawer:markWait:)`). A trip anywhere else leaves none for Log,
-        // which then lists it as it reads, with no arrival.
+        // It waits for Log, which Done on the screen after a workout goes on to, or a trip there
+        // under way. A trip anywhere else leaves none for Log, which then lists it as it reads,
+        // with no arrival.
         if trip == nil || trip?.place == .log {
             justFinished = finished.id
         }
+        self.finished = FinishedWorkout(workoutSession: finished, workout: current)
         deleteIfCleared()
         health.offerAtFinish()
         catchUpHealth()
+    }
+
+    /// Whether a Start pressed on `workout` may still start: only on the open workout, while
+    /// its screen shows, once it has an exercise, with none in progress and no switch under way.
+    /// A workout switched away from, or being switched away from, starts nothing: the switch
+    /// stops Start. So does back from a pushed one within Start's beats, which would otherwise
+    /// start a workout with no screen showing it.
+    public func canStart(on workout: Workout.ID) -> Bool {
+        workoutSession == nil && !isSwitching && showing == .workout && workout == current.id
+            && !current.exercises.isEmpty
     }
 
     /// Ends the workout keeping nothing of it, as if Start never ran: Log has nothing to bring in.

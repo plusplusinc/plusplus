@@ -23,6 +23,8 @@ struct SetPage: View {
     let face: WatchFace
     /// The heart rate at the trailing inset (`captionLine`, `CaptionHeartRate`).
     var heartRate = HeartRate.Shown.noReading
+    /// The set's numbers, tapped and then changed by the crown (`TakenNumber`).
+    var turning = NumberTurning()
     let tap: (SetPageTap) -> Void
     @State private var fit = CaptionFit()
     /// The caption whose whole width `fit.whole` holds.
@@ -53,21 +55,36 @@ struct SetPage: View {
         } middle: {
             WatchMiddle(
                 middle: middle,
+                set: face.set,
                 isQuiet: face.isQuiet,
                 countLeft: face.countLeft,
                 spokenFigures: face.spokenFigures,
+                turns: face.turns,
+                turnNames: face.turnNames,
+                taken: taken,
+                tapFigure: { turning.tap($0, on: face) },
+                stepFigure: turning.turn,
             )
             .onPreferenceChange(CountLabeled.self) { countLabeled = $0 }
-            .watchSwap(on: MiddleKind(face.middle))
+            .watchSwap(on: MiddleKind(face))
             .overlay(alignment: Self.underAlignment) { heartRateUnder }
             .watchPart(.figures)
         } keys: {
-            SetPageKeys(key: face.key, tap: tap)
-                .watchPart(.keys)
+            SetPageKeys(key: face.key) {
+                turning.letGo()
+                tap($0)
+            }
+            .watchPart(.keys)
         } besideClock: {
             next
         }
         .watchMove(on: face.exercise, alignment: .topLeading)
+        .modifier(CrownPage(face: face, turning: turning))
+    }
+
+    /// The number the crown has.
+    private var taken: PlanPart? {
+        turning.part(on: face)
     }
 
     /// "next", over the name beside the clock, through the rest before the exercise: there, so
@@ -308,17 +325,18 @@ private struct ExerciseHeader: View {
     }
 }
 
-/// What the middle shows, apart from a count's time, which runs on each second: a change of it
-/// swaps the middle in its slot.
+/// What the middle shows, apart from a count's time, which runs on each second, and what a set's
+/// own numbers were changed to, whose figures change in place: a change of it swaps the middle
+/// in its slot.
 private enum MiddleKind: Hashable {
     case figures([PlanFigure])
     case count(label: String)
     case timed
     case allLogged
 
-    init(_ middle: WatchFace.Middle) {
-        switch middle {
-        case let .figures(figures): self = .figures(figures)
+    init(_ face: WatchFace) {
+        switch face.middle {
+        case .figures: self = .figures(face.plannedFigures)
         case let .count(label, _): self = .count(label: label)
         case .timed: self = .timed
         case .allLogged: self = .allLogged

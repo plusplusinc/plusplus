@@ -60,7 +60,8 @@ public struct AppearancePicture: View {
 /// an outline in the page's active color, shown when `isOutlined`, its corner the phone's
 /// opened by that room at every size. A picture: no text, hidden from VoiceOver. Every length
 /// is a multiple of the phone's width, which grows with Dynamic Type up to the largest size
-/// short of the accessibility sizes (`largest`), as a list's icons stop growing.
+/// short of the accessibility sizes (`largest`), as a list's icons stop growing. Smart Invert
+/// leaves it as drawn: inverted, the light phone was dark and the dark one light.
 struct TinyPhone: View {
     static let largest = DynamicTypeSize.xxxLarge
 
@@ -123,6 +124,7 @@ private struct Picture: View {
             .environment(\.isVoid, isVoid)
             // A picture of the workout screen, so in its screen's look on a sheet too.
             .environment(\.isOnSheet, false)
+            .accessibilityIgnoresInvertColors()
             .padding(room)
             .overlay {
                 RoundedRectangle(cornerRadius: corner + room, style: .continuous)

@@ -8,7 +8,7 @@ struct WorkoutLogTextTests {
     private let locale = LogFixture.locale
 
     private func plain(_ text: String?) -> String? {
-        text?.replacing("\u{00A0}", with: " ")
+        text?.replacing("\u{00A0}", with: " ").replacing("\u{2060}", with: "")
     }
 
     @Test("A figure: reps with weight, reps alone, a time, a pair's weight per side")
@@ -16,6 +16,8 @@ struct WorkoutLogTextTests {
         let fifty = TopSet(SetNumbers(target: .reps(10), weight: Fixture.pounds(50)))
         #expect(plain(fifty.figure(load: .bar, locale: locale)) == "10 × 50 lb")
         #expect(plain(fifty.figure(load: .pair, locale: locale)) == "10 × 50 lb/side")
+        // Joined, so no line breaks after the slash.
+        #expect(fifty.figure(load: .pair, locale: locale).hasSuffix("lb\u{2060}/\u{2060}side"))
         let ten = TopSet(SetNumbers(target: .reps(10), weight: nil))
         #expect(ten.figure(load: nil, locale: locale) == "10")
         let minute = TopSet(SetNumbers(target: .time(seconds: 60), weight: nil))
@@ -47,6 +49,9 @@ struct WorkoutLogTextTests {
         let plank = workoutSession.loggedExercises(in: .builtIn)[0]
         #expect(plank.detail(locale: locale)
             == "Set 2 planned at 1:00. Last set planned at 1:00.")
+        // VoiceOver hears a length, not a time of day.
+        #expect(plank.spoken(change: .same, locale: locale)
+            .hasSuffix("Set 2 planned at 1 minute. Last set planned at 1 minute."))
         let sides = Fixture.workoutSession(daysAgo: 0, [
             Fixture.set("side-plank", .time(seconds: 48), planned: .time(seconds: 60), side: .left),
             Fixture.set("side-plank", .time(seconds: 60), side: .right),
@@ -72,8 +77,6 @@ struct WorkoutLogTextTests {
         #expect(pullUp.spoken(change: .up(.reps(2, withWeight: false)), locale: locale)
             == "Name. Up 2 reps. 2 sets: 8 reps, 6 reps")
         #expect(Change.same.spokenText(locale: locale) == "Same as last time")
-        let core = GroupRecency(group: .core, daysAgo: nil, sets: 0)
-        #expect(core.spokenText(locale: locale) == "Core, 0 sets")
         let period = LogPeriod(workoutSessions: [], calendar: calendar, now: Fixture.now)
         #expect(period.spokenRange(locale: locale, calendar: calendar)
             == "October 25 to November 21")

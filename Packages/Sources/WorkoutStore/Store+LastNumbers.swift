@@ -56,6 +56,8 @@ extension StoredLastNumbers {
                 weight: Weight(stored: weight, unit: weightUnit),
                 repsBySet: Self.bySet(setReps),
                 secondsBySet: Self.bySet(setSeconds),
+                distance: Distance(stored: distance, unit: distanceUnit),
+                distanceBySet: Self.bySet(setDistances),
                 weightBySet: Self.bySet(setWeights),
             ),
             setAt: setAt,
@@ -75,6 +77,11 @@ extension StoredLastNumbers {
         if let seconds = numbers.seconds {
             update(\.seconds, to: seconds)
             update(\.setSeconds, to: Self.stored(numbers.secondsBySet))
+        }
+        if let distance = numbers.distance {
+            update(\.distance, to: distance.amount)
+            update(\.distanceUnit, to: distance.unit.rawValue)
+            update(\.setDistances, to: Self.stored(numbers.distanceBySet))
         }
         if let weight = numbers.weight {
             update(\.weight, to: weight.amount)

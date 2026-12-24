@@ -11,6 +11,8 @@ public enum WatchFixture: String, CaseIterable, Sendable {
     case resting
     case allLogged
     case timed
+    /// A set by distance: no count, a key to log it.
+    case distance
     case perSide
     /// A name too long for one line, on a set done a side at a time.
     case longName
@@ -61,6 +63,7 @@ public enum WatchFixture: String, CaseIterable, Sendable {
         case .resting: Self.run(Self.benchWorkout, sets: 1, then: 32)
         case .allLogged: Self.run(Self.pushDayWorkout, sets: 9, then: 1)
         case .timed: Self.run(Self.plankWorkout, sets: 0, then: 24)
+        case .distance: Self.run(Self.runWorkout, sets: 1, then: 70)
         case .perSide: Self.run(Self.rowWorkout, sets: 2, then: 70)
         case .longName: Self.run(Self.singleArmWorkout, sets: 2, then: 70)
         case .longNameResting: Self.run(Self.singleArmWorkout, sets: 2, then: 32)
@@ -113,6 +116,10 @@ public enum WatchFixture: String, CaseIterable, Sendable {
 
     static let plankWorkout = Workout(name: "Core", exercises: [
         row("plank", sets: 3, .time(seconds: 60), nil, rest: 30),
+    ])
+
+    static let runWorkout = Workout(name: "Intervals", exercises: [
+        row("running", sets: 4, .distance(Distance(1.5, .miles)), nil, rest: 60),
     ])
 
     static let rowWorkout = Workout(name: "Pull day", exercises: [

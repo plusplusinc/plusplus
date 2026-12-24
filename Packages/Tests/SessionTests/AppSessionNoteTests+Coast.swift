@@ -53,11 +53,15 @@ extension AppSessionNoteTests {
         let gate = SaveGate(container, edits: [{ }, { step(4) }, { step(5) }])
         await session.changeExercises(
             weightUnit: .pounds,
-            storing: { store in
-                try await store.saveNote("Seat on 4", ofBuiltIn: "dumbbell-bench-press")
-                step(3)
+            storing: {
+                .save(.note("dumbbell-bench-press")) {
+                    try await $0.saveNote("Seat on 4", ofBuiltIn: "dumbbell-bench-press")
+                }
             },
-            listing: { $0.noting("dumbbell-bench-press", "Seat on 4") },
+            listing: {
+                step(3)
+                return $0.noting("dumbbell-bench-press", "Seat on 4")
+            },
         )
         session.holdSaves(false)
         #expect(session.current.exercises[0].plan.sets == 5)

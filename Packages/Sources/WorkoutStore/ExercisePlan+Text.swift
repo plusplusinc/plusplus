@@ -6,6 +6,9 @@ import Foundation
 
 let noBreakSpace = "\u{00A0}"
 
+/// "/side", its word joiners keeping "lb/side" whole where a line breaks: it broke after the slash.
+let wholeSide = "\u{2060}/\u{2060}side"
+
 extension WorkoutExercise {
     /// The row's detail line in parts: the plan, then the weight if it holds one.
     /// "3 × 10 reps per side", "50 lb"; where its sets differ, each set's number, which count the
@@ -14,8 +17,10 @@ extension WorkoutExercise {
     public func detailParts(locale: Locale = .current) -> [String] {
         let sets = "\(plan.sets.localized(locale))\(noBreakSpace)×\(noBreakSpace)"
         let first = plannedNumbers(round: 1)
+        // A time carries its unit in each number, and a distance in its last.
+        let unit = plan.target.measure == .reps ? noBreakSpace + "reps" : ""
         let amount = variedText(of: .target, locale: locale).map {
-            (isListed ? "" : sets) + $0 + (plan.target.isTime ? "" : noBreakSpace + "reps")
+            (isListed ? "" : sets) + $0 + unit
         } ?? (plan.sets > 1 ? sets : "") + first.target.text(locale: locale)
         let weight = variedText(of: .weight, locale: locale)
             ?? first.weight?.text(locale: locale)
@@ -45,38 +50,52 @@ extension WorkoutExercise {
         }
     }
 
-    /// A weight shows only on an exercise that holds one.
+    /// A weight shows only on an exercise that holds one, in the exercise's unit
+    /// (`Exercise.weightUnit`), whatever unit it is stored in.
     var shownWeight: Weight? {
-        exercise.load == nil ? nil : plan.weight
+        exercise.load == nil ? nil : plan.weight?.shown(in: exercise.weightUnit)
+    }
+
+    /// The Constant target, a distance in the exercise's unit (`Exercise.distanceUnit`).
+    public var shownTarget: SetTarget {
+        plan.target.shown(in: exercise.distanceUnit)
     }
 }
 
 extension SetTarget {
-    /// "1 rep", "10 reps", "30s", "1m 35s", "2m".
+    /// "1 rep", "10 reps", "30s", "1m 35s", "2m", "1.5 mi".
     func text(locale: Locale) -> String {
         switch self {
         case let .reps(reps): counted(reps, "rep", "reps", locale: locale)
             .replacing(" ", with: noBreakSpace)
         case let .time(seconds): TimeText.text(seconds: seconds, locale: locale)
+        case let .distance(distance): distance.text(locale: locale)
         }
     }
 
-    /// "1 rep", "10 reps", "45 seconds", "2 minutes", "2 minutes, 30 seconds".
+    /// "1 rep", "10 reps", "45 seconds", "2 minutes", "2 minutes, 30 seconds", "1.5 miles".
     func spokenText(locale: Locale) -> String {
         switch self {
         case let .reps(reps):
             counted(reps, "rep", "reps", locale: locale)
         case let .time(seconds):
             TimeText.spoken(seconds: seconds, locale: locale)
+        case let .distance(distance):
+            distance.spokenText(locale: locale)
         }
     }
 }
 
 extension Weight {
     /// The number alone, as the current exercise shows it large beside its unit: "50",
-    /// "142.5", "1.25", no trailing zeros, at most two decimals.
+    /// "142.5", "1.25", no trailing zeros, at most two decimals; one converted from the other
+    /// unit, at most one, "61.2".
     func number(locale: Locale, decimals: ClosedRange<Int> = 0 ... 2) -> String {
-        amount.formatted(.number.precision(.fractionLength(decimals)).locale(locale))
+        amount.formatted(.number.precision(.fractionLength(shown(decimals))).locale(locale))
+    }
+
+    private func shown(_ decimals: ClosedRange<Int>) -> ClosedRange<Int> {
+        isConverted ? decimals.clamped(to: 0 ... 1) : decimals
     }
 
     /// As the system writes a mass at the abbreviated width, in its own unit: "50 lb",
@@ -102,7 +121,7 @@ extension Weight {
         return mass.formatted(.measurement(
             width: width,
             usage: .asProvided,
-            numberFormatStyle: .number.precision(.fractionLength(decimals)),
+            numberFormatStyle: .number.precision(.fractionLength(shown(decimals))),
         ).locale(locale))
     }
 }

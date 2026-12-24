@@ -87,12 +87,11 @@ struct WeekScreen: View {
     /// End asked on the pushed workout in progress: its dialog shows from here, outside the
     /// stack, as on Workouts.
     @State private var pushedEnd: EndChoices?
-    /// The list as a pushed workout left it, while it covers Routine, as on Workouts
-    /// (`WorkoutsScreen.held`).
+    /// The list as a pushed workout left it, while it covers Routine (`pushes(_:as:holding:)`).
     @State private var held: [Workout]?
     /// Shuffle's turn on or off (`choose(_:)`).
     @State var shuffleTurn = OrderTurn<WeekPlan.Ordering>()
-    @Environment(\.locale) private var locale
+    @Environment(\.weightUnit) private var weightUnit
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     /// The room above the day toggles, from the title, and below them, to the first card.
@@ -240,20 +239,16 @@ struct WeekScreen: View {
             .onScreenArrival {
                 enterArriving(added: .now, waitingFor: .zero)
             }
-            .onAppear { held = nil }
-            .onDisappear {
-                if session.screen.isPushed {
-                    held = session.listed
-                }
-            }
-            .navigationDestination(isPresented: isWorkoutPushed) {
+            .pushes(
                 OpenWorkoutScreen(
                     session: session,
                     namer: namer,
                     finishBeats: $finishBeats,
                     pushedEnd: $pushedEnd,
-                )
-            }
+                ),
+                as: .weekWorkout,
+                holding: $held,
+            )
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // As Workouts': always there, faded, and a tap scrolls to the top.
@@ -300,7 +295,7 @@ struct WeekScreen: View {
             shuffleTurn.finish(choosing: session.chooseOrdering)
         }
         .task {
-            await session.refreshRecent(weightUnit: WeightUnit(region: locale))
+            await session.refreshRecent(weightUnit: weightUnit)
             await session.refreshLog()
         }
     }
@@ -354,7 +349,7 @@ struct WeekScreen: View {
 
 extension WeekScreen {
     private func open(_ id: Workout.ID) {
-        Task { await session.open(id, weightUnit: WeightUnit(region: locale), from: .week) }
+        Task { await session.open(id, weightUnit: weightUnit, from: .week) }
     }
 }
 

@@ -26,12 +26,19 @@ public final class WatchWorkout {
     /// `stopped`, kept until a Continue, a Leave, or a Start clears it.
     var stop: WatchStop?
     /// The workout session's newest heart rate, shown while fresh (`HeartRate.shown(at:)`).
-    public private(set) var heartRate: HeartRate?
+    public internal(set) var heartRate: HeartRate?
+    /// The reading the phone was last sent, and for which workout session (`take(_:)`).
+    @ObservationIgnored var sentHeartRate: (session: UUID, reading: HeartRate)?
+    /// Every reading since the last Start, sent to the phone once it has finished the workout
+    /// (`sendHeartRates(of:)`). In memory alone: a relaunch keeps those from then on.
+    @ObservationIgnored var heartRates: [HeartRate] = []
 
     let mirror: WorkoutMirror
     /// The second way to the phone, for what the wrist holds once no workout session links the
     /// two (`queueHeld()`), and the phone's ends that answer it.
     let queue: WatchQueue
+    /// Where the last workout session taken is kept (`lastTaken`).
+    let defaults: UserDefaults
     private let haptic: @MainActor (WatchHaptic) -> Void
     let write: @MainActor (Data?) -> Void
     let now: () -> Date
@@ -40,6 +47,8 @@ public final class WatchWorkout {
     /// Runs alone, with no phone: the demo.
     private(set) var isAlone = false
     var clock: Task<Void, Never>?
+    /// The save and send a number just changed waits for (`changedSoon()`).
+    var changing: Task<Void, Never>?
     private var listening: Task<Void, Never>?
     var resending: Task<Void, Never>?
     /// Whether a workout session runs to send on: one begun or recovered here, or one the phone
@@ -98,8 +107,10 @@ public final class WatchWorkout {
         now: @escaping () -> Date = { .now },
         timer: any Clock<Duration> = ContinuousClock(),
         queue: WatchQueue = .unavailable,
+        defaults: UserDefaults = .standard,
     ) {
         self.mirror = mirror
+        self.defaults = defaults
         self.queue = queue
         self.write = write
         self.haptic = haptic
@@ -139,6 +150,7 @@ public final class WatchWorkout {
     /// that mirrors to the phone, and waits for the phone's first state (`awaitedStart`).
     public func start() async {
         ended = nil
+        heartRates = []
         planAsked = nil
         isAlone = false
         stop = nil
@@ -213,7 +225,11 @@ public final class WatchWorkout {
         if !followsSession {
             followPause(from: before)
         }
-        changed()
+        if case .change = action {
+            changedSoon()
+        } else {
+            changed()
+        }
     }
 
     private func finishOnWrist(_ before: LiveWorkout, action: WorkoutAction, at date: Date) {
@@ -234,13 +250,6 @@ public final class WatchWorkout {
     }
 
     // MARK: What time does
-
-    /// Saves, sends, and sets the clock for the next change.
-    private func changed() {
-        save()
-        sendHeld()
-        reschedule()
-    }
 
     func reschedule() {
         clock?.cancel()
@@ -338,6 +347,7 @@ extension WatchWorkout {
         case .connected:
             isPhoneInReach = true
             hasSession = true
+            sentHeartRate = nil // A phone app launched since has none.
             sendHeld()
         case let .received(data):
             isPhoneInReach = true
@@ -357,7 +367,8 @@ extension WatchWorkout {
         case let .pauseOrResumeRequested(date):
             pauseOrResume(askedAt: date)
         case let .heartRate(reading):
-            heartRate = reading
+            take(reading)
+            heartRates.append(reading)
         }
     }
 
@@ -369,7 +380,7 @@ extension WatchWorkout {
         }
         switch message.body {
         case .hello where queued:
-            phoneLaunched(asking: message.session)
+            phoneLaunched(asking: message.session, ask: message.ask)
         case .hello:
             send(.hello, session: message.session)
             if linked?.sessionID == message.session {
@@ -381,14 +392,8 @@ extension WatchWorkout {
             // A queued end answers only what the wrist holds: a late copy never ends a Start.
             guard !queued || holds(message.session) else { return }
             take(end, for: message.session)
-        case .actions:
+        case .actions, .heartRate, .heartRates, .neverHad:
             break
         }
     }
-}
-
-/// A set whose count is due, in its workout session.
-private struct DueCount: Equatable {
-    let session: UUID
-    let set: PlannedSet
 }

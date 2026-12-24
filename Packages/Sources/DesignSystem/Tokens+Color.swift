@@ -5,7 +5,8 @@ import SwiftUI
 /// Named for the job a color does, not the color it is, so a palette change touches only the
 /// asset catalog and `Palette`. Light and dark pairs live in `Tokens.xcassets` under the raw
 /// value; a case without a colorset renders clear, which the palette snapshot makes obvious.
-/// Void's are `Palette`'s.
+/// Void's are `Palette`'s. A pair that falls short with Increase Contrast on, words under 4.5:1 or
+/// a mark that means something under 3:1, has high-contrast colors beside it, in both.
 public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// Green: what's active, and a value that went up; also the ++ mark, and the controls that
     /// make something: the fill of the + that adds an exercise (`FloatingButtonStyle`), the one
@@ -32,6 +33,10 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// The + on its green circle: dark on the one green, in light too, and white on Increase
     /// Contrast's darker green.
     case onAccent = "ppOnAccent"
+    /// Yellow: a set done at less than its plan asked, on the screen after a workout. Neither good
+    /// nor bad, only different, so not a warning's red. At least 4.5:1 on `background` and on
+    /// `well`, as it colors numbers.
+    case less = "ppLess"
     /// The label on a primary key.
     case onPrimaryKey = "ppOnPrimaryKey"
     /// The fill of the one primary key on a screen, such as Start.
@@ -101,12 +106,18 @@ nonisolated struct TokenColor: ShapeStyle, Hashable {
 
     func resolve(in environment: EnvironmentValues) -> Color.Resolved {
         #if os(watchOS)
-        return WatchPalette[token]
+        return WatchPalette[token, environment.colorSchemeContrast]
         #else
         guard environment.drawsVoid else {
             return Color(token.rawValue, bundle: .module).resolve(in: environment)
         }
-        return (environment.isOnSheet ? Palette.voidSheet : .void)[token]
+        let palette: Palette = switch (environment.isOnSheet, environment.colorSchemeContrast) {
+        case (false, .increased): .voidIncreased
+        case (true, .increased): .voidSheetIncreased
+        case (false, _): .void
+        case (true, _): .voidSheet
+        }
+        return palette[token]
         #endif
     }
 }

@@ -29,9 +29,12 @@ public struct WorkoutExercise: Identifiable, Equatable, Sendable {
         self.roundRest = roundRest
     }
 
-    /// A row at its exercise's defaults, as one never used starts, a weight in `weightUnit`, the
-    /// region's.
+    /// A row at its exercise's defaults, as one never used starts, a weight in the exercise's unit
+    /// or, for one with none, in `weightUnit`, the app's, which it then reads in; a distance in
+    /// the unit that goes with it.
     public init(id: UUID = UUID(), exercise: Exercise, weightUnit: WeightUnit) {
+        let exercise = exercise.weighed(in: exercise.weightUnit ?? weightUnit)
+            .measured(in: exercise.distanceUnit ?? exercise.course.unit(app: weightUnit))
         self.init(id: id, exercise: exercise, plan: exercise.defaultPlan(in: weightUnit))
     }
 }

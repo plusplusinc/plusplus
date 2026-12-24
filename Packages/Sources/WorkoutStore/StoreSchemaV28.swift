@@ -36,5 +36,3 @@ enum StoreSchemaV28: VersionedSchema {
         }
     }
 }
-
-typealias StoredLastNumbers = StoreSchemaV28.StoredLastNumbers

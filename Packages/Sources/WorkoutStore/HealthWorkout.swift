@@ -7,10 +7,14 @@ public enum HealthActivity: String, Equatable, Sendable {
     case traditionalStrength
     /// Mostly strength exercises, most of them holding no weight.
     case functionalStrength
-    /// Mostly conditioning exercises, other than the two below.
+    /// Mostly conditioning exercises, other than the four below.
     case highIntensityIntervals
-    /// Mostly conditioning exercises, every one of them on an exercise bike.
+    /// Mostly conditioning exercises, every one of them on an exercise bike or a bicycle.
     case cycling
+    /// Mostly conditioning exercises, every one of them the built-in run.
+    case running
+    /// Mostly conditioning exercises, every one of them on a rowing machine.
+    case rowing
     /// Mostly conditioning exercises, every one of them with a jump rope.
     case jumpRope
     /// Mostly mobility exercises.
@@ -20,15 +24,20 @@ public enum HealthActivity: String, Equatable, Sendable {
     /// by the share of its strength exercises alone that hold a weight (`Exercise.load`), so a
     /// pull-up's bar, a band, or a bench alone is bodyweight. Half or more is traditional, as
     /// are no exercises at all. For conditioning, by the equipment its conditioning exercises
-    /// alone all use, so one someone created on the bike is cycling too, and a stretch after a
-    /// ride leaves it cycling.
+    /// alone all use now, so one someone created on the bike, or moved to it, is cycling too, and
+    /// a stretch after a ride leaves it cycling; a run uses none, so it goes by its id.
     init(exercises: [Exercise]) {
         switch exercises.kind {
         case .mobility: self = .flexibility
         case .conditioning:
             let conditioning = exercises.filter { $0.kind == .conditioning }
-            self = if conditioning.allSatisfy({ $0.equipment.contains(.exerciseBike) }) {
+            let courses = Set(conditioning.map { Course(equipment: $0.equipment) })
+            self = if courses == [.bike] {
                 .cycling
+            } else if courses == [.rower] {
+                .rowing
+            } else if conditioning.allSatisfy({ $0.id == Exercise.runningID }) {
+                .running
             } else if conditioning.allSatisfy({ $0.equipment.contains(.jumpRope) }) {
                 .jumpRope
             } else {
@@ -55,12 +64,16 @@ public enum HealthActivity: String, Equatable, Sendable {
     }
 }
 
-/// What Apple Health gets for a finished workout: its type, its start and end, and its pauses,
-/// which Health leaves out of the length. Nothing else: no calories, none being measured.
+/// What Apple Health gets for a finished workout: its type, whether it was indoors, its start and
+/// end, and its pauses, which Health leaves out of the length. Nothing else: no calories and no
+/// distance, neither being measured.
 public struct HealthWorkout: Equatable, Sendable {
     /// The workout session it was made from.
     public let id: WorkoutSession.ID
     public let activity: HealthActivity
+    /// False where any of it may have been outdoors (`Exercise.mayBeOutdoors`): Health is then
+    /// told neither.
+    public let isIndoors: Bool
     public let start: Date
     public let end: Date
     /// Each pause, from when it began to when it ended, in order.
@@ -69,12 +82,14 @@ public struct HealthWorkout: Equatable, Sendable {
     public init(
         id: WorkoutSession.ID,
         activity: HealthActivity,
+        isIndoors: Bool,
         start: Date,
         end: Date,
         pauses: [DateInterval],
     ) {
         self.id = id
         self.activity = activity
+        self.isIndoors = isIndoors
         self.start = start
         self.end = end
         self.pauses = pauses
@@ -104,6 +119,9 @@ public struct HealthWorkout: Equatable, Sendable {
         self.init(
             id: finished.id,
             activity: finished.healthActivity ?? HealthActivity(logged: finished.sets, in: list),
+            isIndoors: !finished.sets.contains {
+                list.exercise(id: $0.exerciseID)?.mayBeOutdoors == true
+            },
             start: finished.startedAt,
             end: end,
             pauses: finished.pauses,

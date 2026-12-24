@@ -18,6 +18,11 @@ public actor Store {
         queue.asUnownedSerialExecutor()
     }
 
+    #if DEBUG
+    /// Which saves a test refuses (`refuseSaves(where:)`).
+    var refuses: (@Sendable (_ models: Set<String>) -> Bool)?
+    #endif
+
     /// Returns once every call made on the store before it has run: the queue runs them in turn.
     public func callsLanded() { }
 
@@ -58,7 +63,7 @@ public actor Store {
         inProgress.fetchLimit = 1
         if let current = try modelContext.fetch(inProgress).first {
             let workoutSession = current.workoutSession
-            let exercises = try exercises()
+            let exercises = try exercises(weightUnit: weightUnit)
             let workout = try stored(id: workoutSession.workoutID)
                 .map { Self.workout(from: $0, exercises: exercises, weightUnit: weightUnit) }
                 ?? Workout(id: workoutSession.workoutID, name: workoutSession.workoutName)
@@ -70,7 +75,7 @@ public actor Store {
         if let up = try workoutUp(among: workouts, now: now, calendar: calendar) {
             return try .workout(Self.workout(
                 from: up,
-                exercises: exercises(),
+                exercises: exercises(weightUnit: weightUnit),
                 weightUnit: weightUnit,
             ))
         }
@@ -83,7 +88,7 @@ public actor Store {
         guard lastFinish <= latest.recency else { return .workouts }
         return try .workout(Self.workout(
             from: latest,
-            exercises: exercises(),
+            exercises: exercises(weightUnit: weightUnit),
             weightUnit: weightUnit,
         ))
     }
@@ -163,20 +168,6 @@ public actor Store {
         try saveOrRollback { modelContext.delete(stored) }
     }
 
-    /// Makes `changes` and saves them, or, when either throws, undoes every change since the last
-    /// save and rethrows: reads still return what was stored before, and no later save of
-    /// something else lands the write unasked. Every write in the store goes through this, so none
-    /// is ever left pending, and a rollback drops only the write that failed.
-    func saveOrRollback(_ changes: () throws -> Void) throws {
-        do {
-            try changes()
-            try modelContext.save()
-        } catch {
-            modelContext.rollback()
-            throw error
-        }
-    }
-
     /// A workout cleared to nothing is kept only while it is in progress; ending the workout
     /// session deletes it in the same save, so no empty workout outlives one cut short between
     /// two writes.
@@ -199,23 +190,18 @@ public actor Store {
         }
     }
 
-    /// Marks the workout opened at `now` and returns it, or nil, storing nothing, if there is
-    /// no such workout. Opening counts as using: a relaunch opens it.
-    public func openWorkout(
-        _ id: Workout.ID,
-        weightUnit: WeightUnit,
-        at now: Date = .now,
-    ) throws -> Workout? {
-        guard let stored = try stored(id: id) else { return nil }
+    /// Marks the workout opened at `now`, storing nothing if there is no such workout. Opening
+    /// counts as using: a relaunch opens it.
+    public func openWorkout(_ id: Workout.ID, at now: Date = .now) throws {
+        guard let stored = try stored(id: id) else { return }
         try saveOrRollback { stored.openedAt = now }
-        return try Self.workout(from: stored, exercises: exercises(), weightUnit: weightUnit)
     }
 
     /// Every saved workout, the latest opened or edited first; a tie by id, so the order is
     /// stable. Sorted here: a sort descriptor can't take the later of two dates. The lists
     /// sort again, by name (`alphabetical(by:)`).
     public func workoutsByRecency(weightUnit: WeightUnit) throws -> [Workout] {
-        let exercises = try exercises()
+        let exercises = try exercises(weightUnit: weightUnit)
         return try modelContext.fetch(FetchDescriptor<StoredWorkout>())
             .sorted(by: Self.isMoreRecent(_:than:))
             .map { Self.workout(from: $0, exercises: exercises, weightUnit: weightUnit) }
@@ -226,11 +212,13 @@ public actor Store {
     /// next save without it. Empty is judged on what is stored: a workout still holding a row this
     /// build can't read is kept (`writeRows`). `lastNumbers`, the numbers edits last set for each
     /// exercise, go in the same save, even with a workout emptied before it was ever stored.
+    /// Without `isEdit`, a workout already stored stays as recent as it was.
     public func save(
         _ workout: Workout,
         lastNumbers: [Exercise.ID: LastNumbers] = [:],
         at now: Date = .now,
         keepsEmpty: Bool = false,
+        isEdit: Bool = true,
     ) throws {
         let stored = try stored(id: workout.id)
         if stored == nil, workout.holdsNothing, !keepsEmpty {
@@ -247,7 +235,9 @@ public actor Store {
                 return new
             }()
             target.name = workout.name
-            target.editedAt = now
+            if isEdit || stored == nil {
+                target.editedAt = now
+            }
             let rowCount = try writeRows(workout.exercises, of: target)
             // Left in the week plan's order, which reads back only saved workouts: one cleared
             // while open and built again keeps its place.
@@ -260,7 +250,9 @@ public actor Store {
     /// Every exercise there is to pick: the built-ins, as customized, and each created one this
     /// build can read. One it can't, from a newer version, is kept in the store, never deleted.
     /// With two customizations of one built-in, as sync could leave, the latest edited counts.
-    public func exercises() throws -> ExerciseList {
+    /// Their weights read in `weightUnit`, the app's, but where their equipment has its own;
+    /// with none given, each in the unit it is stored in.
+    public func exercises(weightUnit: WeightUnit? = nil) throws -> ExerciseList {
         let customizations = try modelContext.fetch(FetchDescriptor<StoredCustomization>(
             sortBy: [SortDescriptor(\.editedAt, order: .reverse)],
         ))
@@ -273,9 +265,7 @@ public actor Store {
             // does.
             customizations: customizations.filter { !$0.changed.isEmpty }.map(\.customization),
             notes: notes,
-            equipment: EquipmentList(
-                created: modelContext.fetch(FetchDescriptor<StoredEquipment>()).map(\.created),
-            ),
+            equipment: equipment(appWeightUnit: weightUnit),
         )
     }
 
@@ -301,13 +291,6 @@ public actor Store {
     private static func isMoreRecent(_ one: StoredWorkout, than other: StoredWorkout) -> Bool {
         let (oneRecency, otherRecency) = (one.recency, other.recency)
         return oneRecency != otherRecency ? oneRecency > otherRecency : one.id < other.id
-    }
-
-    func storedWorkoutSession(id: UUID) throws -> StoredWorkoutSession? {
-        var descriptor =
-            FetchDescriptor<StoredWorkoutSession>(predicate: #Predicate { $0.id == id })
-        descriptor.fetchLimit = 1
-        return try modelContext.fetch(descriptor).first
     }
 
     private func stored(id: UUID) throws -> StoredWorkout? {
@@ -343,6 +326,32 @@ public actor Store {
         exercises.normalizeSupersets()
         let (id, name, unreadable) = (stored.id, stored.name, rows.count - exercises.count)
         return Workout(id: id, name: name, exercises: exercises, unreadableCount: unreadable)
+    }
+}
+
+extension Store {
+    /// Makes `changes` and saves them, or, when either throws, undoes every change since the last
+    /// save and rethrows: reads still return what was stored before, and no later save of
+    /// something else lands the write unasked. Every write in the store goes through this, so none
+    /// is ever left pending, and a rollback drops only the write that failed.
+    func saveOrRollback(_ changes: () throws -> Void) throws {
+        do {
+            try changes()
+            #if DEBUG
+            try refuseIfAsked()
+            #endif
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
+    }
+
+    func storedWorkoutSession(id: UUID) throws -> StoredWorkoutSession? {
+        var descriptor =
+            FetchDescriptor<StoredWorkoutSession>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return try modelContext.fetch(descriptor).first
     }
 }
 

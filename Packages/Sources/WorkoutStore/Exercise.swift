@@ -14,7 +14,8 @@ public struct Exercise: Identifiable, Equatable, Sendable {
     /// Empty for bodyweight.
     public let equipment: Set<Equipment>
     /// The sets and target a new row starts with. Its target's case is how a set is measured,
-    /// reps or time, so the measure and its default can't disagree. Its weight is `startsAt`'s.
+    /// so the measure and its default can't disagree. Its weight is `startsAt`'s, and its distance
+    /// its course's (`defaultPlan(in:)`).
     private let plan: ExercisePlan
     /// What a set holds, or nil for no weight at all.
     public let load: Load?
@@ -30,6 +31,12 @@ public struct Exercise: Identifiable, Equatable, Sendable {
     /// The person's own cues for it, the same in every workout; empty for none. Not one of its
     /// settings: Customize doesn't set it, and Clear customizations leaves it.
     public private(set) var note = ""
+    /// The unit its weights read and step in, whatever unit each is stored in: its equipment's,
+    /// else the app's, as its list says (`EquipmentList.weightUnit(of:)`). Nil outside one, where
+    /// a weight reads in its own.
+    public private(set) var weightUnit: WeightUnit?
+    /// The same for its distances: its course's for the app's unit (`Course.unit(app:)`).
+    public private(set) var distanceUnit: DistanceUnit?
 
     init(
         id: String,
@@ -58,22 +65,41 @@ public struct Exercise: Identifiable, Equatable, Sendable {
     }
 
     /// The values a new row starts with, a weight in `unit` included for an exercise that holds
-    /// one: the empty bar for a bar, else a light, safe start in the steps real kit comes in.
-    /// Its rest is unset, so it follows the reps or time, unless its shipped plan sets one.
+    /// one, or in its own `weightUnit` where it has one: the empty bar for a bar, else a light,
+    /// safe start in the steps real kit comes in. A distance starts where its course does.
+    /// Its rest is unset, so it follows its target, unless its shipped plan sets one.
     public func defaultPlan(in unit: WeightUnit) -> ExercisePlan {
         var plan = plan
         plan.weight = startingWeight(in: unit)
+        if case .distance = plan.target {
+            plan.target = .distance(course.start(app: unit).shown(in: distanceUnit))
+        }
         return plan
     }
 
     /// Nil only for an exercise with no load. A loaded one missing its start, which a test rules
     /// out for the built-ins, starts at one step.
     func startingWeight(in unit: WeightUnit) -> Weight? {
-        switch load {
+        let unit = weightUnit ?? unit
+        return switch load {
         case nil: nil
         case .bar: .emptyBar(unit)
         case let .some(load): startsAt?.weight(in: unit) ?? Weight(load.step(in: unit), unit)
         }
+    }
+
+    /// This exercise with its weights read in `unit`, or each in its own for nil.
+    func weighed(in unit: WeightUnit?) -> Self {
+        var weighed = self
+        weighed.weightUnit = unit
+        return weighed
+    }
+
+    /// This exercise with its distances read in `unit`, or each in its own for nil.
+    func measured(in unit: DistanceUnit?) -> Self {
+        var measured = self
+        measured.distanceUnit = unit
+        return measured
     }
 
     /// This exercise with `note` as its note, trimmed (`String.trimmedNote`).
@@ -86,16 +112,12 @@ public struct Exercise: Identifiable, Equatable, Sendable {
     /// Its six settings as Customize shows them, its kind read from its tags and its measure
     /// from its plan's target.
     public var settings: ExerciseSettings {
-        let measure: Measure = switch plan.target {
-        case .reps: .reps
-        case .time: .time
-        }
-        return ExerciseSettings(
+        ExerciseSettings(
             name: name,
             muscleGroups: muscleGroups,
             equipment: equipment,
             kind: kind,
-            measure: measure,
+            measure: plan.target.measure,
             isPerSide: isPerSide,
         )
     }
@@ -135,6 +157,10 @@ extension Exercise {
         }
         var plan = settings.measure == original.measure
             ? shipped.plan : Self.derivedPlan(settings.measure)
+        if settings.measure == .distance {
+            // A ride's rest stays as shipped, short of the ride itself, by distance as by time.
+            plan.rest = shipped.plan.rest
+        }
         if tags.kind == .stretch {
             // Not a rest its shipped plan sets: a stretch rests none.
             plan.rest = .neverSet
@@ -174,9 +200,7 @@ extension [Exercise] {
     /// and an apostrophe of either kind, or none, finds Farmer’s carry. A query with nothing
     /// left to match matches everything.
     public func matching(_ query: String) -> [Exercise] {
-        let query = lettersAndDigits(query)
-        guard !query.isEmpty else { return self }
-        return filter { lettersAndDigits($0.name).localizedStandardContains(query) }
+        matching(query, name: \.name)
     }
 
     /// Whether one of these is named `name`, by the one rule for a taken name

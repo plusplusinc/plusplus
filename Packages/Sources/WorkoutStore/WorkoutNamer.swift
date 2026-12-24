@@ -47,6 +47,26 @@ public struct WorkoutNamer: Sendable {
         shownName(of: workout) ?? Self.unnamed
     }
 
+    /// The workouts whose listed names, chosen or made, contain the query, in order, by the
+    /// exercise search's folding (`matching(_:name:)`); the exercises in them are not searched.
+    public func workouts(_ workouts: [Workout], matching query: String) -> [Workout] {
+        workouts.matching(query, name: listedName(of:))
+    }
+
+    /// The name the Create row under `workouts` gives a new one for a search of `query`, as an
+    /// exercise's (`ExerciseList.createdName(from:)`, `offersCreate(for:)`): what is typed, or nil,
+    /// for no row, when one of them shows exactly that name. With nothing typed it is empty, a
+    /// workout made with no name, if the list offers one, as under a filter.
+    public func createdName(
+        from query: String,
+        among workouts: [Workout],
+        offersUnnamed: Bool,
+    ) -> String? {
+        let typed = ExerciseList.createdName(from: query)
+        guard !typed.isEmpty else { return offersUnnamed ? typed : nil }
+        return isName(typed, among: workouts.lazy.map(listedName(of:))) ? nil : typed
+    }
+
     private static func unique(_ exercises: [Exercise]) -> [Exercise] {
         var seen = Set<Exercise.ID>()
         return exercises.filter { seen.insert($0.id).inserted }

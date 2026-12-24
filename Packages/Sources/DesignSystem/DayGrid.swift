@@ -74,6 +74,9 @@ public struct DayGrid: View {
         // The squares' size comes from the width alone: offered less height, as by a screen
         // filling its room below, they drew smaller.
         .fixedSize(horizontal: false, vertical: true)
+        // The squares and their numbers move as one when the grid does: a number whose color
+        // changed in the same update ran ahead of the grid, out of its square.
+        .geometryGroup()
     }
 
     private func squareView(_ square: Square) -> some View {

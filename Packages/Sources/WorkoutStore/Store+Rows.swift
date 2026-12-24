@@ -54,7 +54,7 @@ extension Store {
                 new.workout = workout
                 return new
             }()
-            row.write(item.plan)
+            row.write(item.plan, for: item.exercise)
             if item.supersetID != nil || !pairedUnread.contains(item.id) {
                 row.write(roundRest: item.roundRest)
                 row.update(\.supersetID, to: item.supersetID)
