@@ -175,12 +175,13 @@ extension SituationWalkTests {
             }
         }
 
-        /// `numbers` with a rep, or five seconds, more.
+        /// `numbers` with a rep, five seconds, or a step of distance more.
         static func more(_ numbers: SetNumbers) -> SetNumbers {
             var more = numbers
             more.target = switch numbers.target {
             case let .reps(reps): .reps(reps + 1)
             case let .time(seconds): .time(seconds: seconds + 5)
+            case let .distance(far): .distance(far.stepped(by: .up) ?? far)
             }
             return more
         }

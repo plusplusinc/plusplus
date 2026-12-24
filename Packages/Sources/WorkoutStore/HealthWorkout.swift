@@ -7,10 +7,16 @@ public enum HealthActivity: String, Equatable, Sendable {
     case traditionalStrength
     /// Mostly strength exercises, most of them holding no weight.
     case functionalStrength
-    /// Mostly conditioning exercises, other than the two below.
+    /// Mostly conditioning exercises, other than the five below.
     case highIntensityIntervals
     /// Mostly conditioning exercises, every one of them on an exercise bike.
     case cycling
+    /// The same on a bike of either kind, a bicycle among them.
+    case bicycling
+    /// Mostly conditioning exercises, every one of them the built-in run.
+    case running
+    /// Mostly conditioning exercises, every one of them on a rowing machine.
+    case rowing
     /// Mostly conditioning exercises, every one of them with a jump rope.
     case jumpRope
     /// Mostly mobility exercises.
@@ -21,7 +27,7 @@ public enum HealthActivity: String, Equatable, Sendable {
     /// pull-up's bar, a band, or a bench alone is bodyweight. Half or more is traditional, as
     /// are no exercises at all. For conditioning, by the equipment its conditioning exercises
     /// alone all use, so one someone created on the bike is cycling too, and a stretch after a
-    /// ride leaves it cycling.
+    /// ride leaves it cycling; a run uses none, so it goes by its id.
     init(exercises: [Exercise]) {
         switch exercises.kind {
         case .mobility: self = .flexibility
@@ -29,6 +35,12 @@ public enum HealthActivity: String, Equatable, Sendable {
             let conditioning = exercises.filter { $0.kind == .conditioning }
             self = if conditioning.allSatisfy({ $0.equipment.contains(.exerciseBike) }) {
                 .cycling
+            } else if conditioning.allSatisfy({ $0.course == .bike }) {
+                .bicycling
+            } else if conditioning.allSatisfy({ $0.course == .rower }) {
+                .rowing
+            } else if conditioning.allSatisfy({ $0.id == Exercise.runningID }) {
+                .running
             } else if conditioning.allSatisfy({ $0.equipment.contains(.jumpRope) }) {
                 .jumpRope
             } else {

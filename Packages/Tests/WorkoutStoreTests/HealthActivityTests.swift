@@ -20,6 +20,12 @@ struct HealthActivityTests {
         (["Stationary bike ride"], .cycling),
         (["Jump rope"], .jumpRope),
         (["Stationary bike ride", "Jump rope"], .highIntensityIntervals),
+        // A run, a row, and a ride on either bike.
+        (["Running"], .running),
+        (["Rowing", "Hamstring stretch"], .rowing),
+        (["Cycling"], .bicycling),
+        (["Cycling", "Stationary bike ride"], .bicycling),
+        (["Running", "Rowing"], .highIntensityIntervals),
         // Nothing at all.
         ([], .traditionalStrength),
     ])
@@ -95,6 +101,9 @@ struct HealthActivityTests {
             "functionalStrength": .functionalStrength,
             "highIntensityIntervals": .highIntensityIntervals,
             "cycling": .cycling,
+            "bicycling": .bicycling,
+            "running": .running,
+            "rowing": .rowing,
             "jumpRope": .jumpRope,
             "flexibility": .flexibility,
         ]

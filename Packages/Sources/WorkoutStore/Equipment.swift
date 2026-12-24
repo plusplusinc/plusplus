@@ -27,6 +27,8 @@ public struct Equipment: Hashable, Sendable, RawRepresentable {
     public static let balanceBoard = Self(rawValue: "balance-board")
     public static let exerciseBike = Self(rawValue: "exercise-bike")
     public static let jumpRope = Self(rawValue: "jump-rope")
+    public static let bicycle = Self(rawValue: "bicycle")
+    public static let rowingMachine = Self(rawValue: "rowing-machine")
 
     /// The pieces that ship, in the order an exercise's equipment is stored in (`Set.stored`);
     /// lists show them by name (`EquipmentList`).
@@ -58,6 +60,8 @@ public struct Equipment: Hashable, Sendable, RawRepresentable {
         Shipped(.balanceBoard, "Balance board", "a balance board"),
         Shipped(.exerciseBike, "Exercise bike", "an exercise bike"),
         Shipped(.jumpRope, "Jump rope", "a jump rope"),
+        Shipped(.bicycle, "Bicycle", "a bicycle"),
+        Shipped(.rowingMachine, "Rowing machine", "a rowing machine"),
     ]
 
     struct Shipped {

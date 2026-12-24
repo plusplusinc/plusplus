@@ -207,6 +207,7 @@ struct ExerciseForm: View {
             .listRowBackground(Color.pp(.surface))
             ExerciseFormKindSection(
                 kind: saving(\.kind),
+                measures: exercises.measures(for: id),
                 measure: saving(\.measure),
                 isPerSide: saving(\.isPerSide),
             )

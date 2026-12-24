@@ -67,7 +67,7 @@ struct StoreBuiltInTests {
         try await relaunch().clearCustomizations("barbell-bench-press")
         #expect(try await relaunch().exercises() == .builtIn)
         let cleared = try await reread(workouts[0].id)
-        #expect(cleared.exercise == Self.bench?.weighed(in: .pounds))
+        #expect(try cleared.exercise == Self.row().exercise)
         #expect(try cleared.plan == Self.row().plan)
     }
 
@@ -144,7 +144,7 @@ struct StoreBuiltInTests {
         #expect(try await relaunch().exercises() == .builtIn)
         #expect(try ModelContext(container).fetchCount(FetchDescriptor<StoredCustomization>()) == 0)
         let cleared = try await reread(workout.id)
-        #expect(cleared.exercise == Self.bench?.weighed(in: .pounds))
+        #expect(try cleared.exercise == Self.row().exercise)
         #expect(cleared.plan == before.plan)
         #expect(cleared.rest == before.rest)
     }

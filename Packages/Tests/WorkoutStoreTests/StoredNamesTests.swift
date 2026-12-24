@@ -11,38 +11,6 @@ import Testing
 /// edit it. It can't see a shape changed under the same names: the committed V14 store can.
 @Suite("Stored names")
 struct StoredNamesTests {
-    private static let shipped: [Int: any VersionedSchema.Type] = [
-        1: RoutineSchemaV1.self,
-        2: RoutineSchemaV2.self,
-        3: RoutineSchemaV3.self,
-        4: RoutineSchemaV4.self,
-        5: RoutineSchemaV5.self,
-        6: RoutineSchemaV6.self,
-        7: RoutineSchemaV7.self,
-        8: RoutineSchemaV8.self,
-        9: RoutineSchemaV9.self,
-        10: RoutineSchemaV10.self,
-        11: RoutineSchemaV11.self,
-        12: RoutineSchemaV12.self,
-        13: RoutineSchemaV13.self,
-        14: RoutineSchemaV14.self,
-        15: StoreSchemaV15.self,
-        16: StoreSchemaV16.self,
-        17: StoreSchemaV17.self,
-        18: StoreSchemaV18.self,
-        19: StoreSchemaV19.self,
-        20: StoreSchemaV20.self,
-        21: StoreSchemaV21.self,
-        22: StoreSchemaV22.self,
-        23: StoreSchemaV23.self,
-        24: StoreSchemaV24.self,
-        25: StoreSchemaV25.self,
-        26: StoreSchemaV26.self,
-        27: StoreSchemaV27.self,
-        28: StoreSchemaV28.self,
-        29: StoreSchemaV29.self,
-    ]
-
     /// Every stored entity's properties and the version each first shipped in, written down from
     /// the code at a8510b7 for versions 1 to 14, and from the rename's for 15 on. A version
     /// stores the properties that shipped in it or before, less those `lastShipped` has gone.
@@ -79,10 +47,13 @@ struct StoredNamesTests {
             "note": 22,
         ],
         "StoredLastNumbers": [
+            "distance": 30,
+            "distanceUnit": 30,
             "exerciseID": 28,
             "reps": 28,
             "seconds": 28,
             "setAt": 28,
+            "setDistances": 30,
             "setReps": 28,
             "setSeconds": 28,
             "setWeights": 28,
@@ -92,10 +63,14 @@ struct StoredNamesTests {
         ],
         "StoredLoggedSet": [
             "clockWhenLogged": 15,
+            "distance": 30,
+            "distanceUnit": 30,
             "exerciseID": 15,
             "exerciseName": 15,
             "id": 15,
             "loggedAt": 15,
+            "plannedDistance": 30,
+            "plannedDistanceUnit": 30,
             "plannedReps": 15,
             "plannedSeconds": 15,
             "plannedWeight": 15,
@@ -195,8 +170,11 @@ struct StoredNamesTests {
             "startedAt": 5,
         ],
         "StoredWorkoutExercise": [
+            "distance": 30,
+            "distanceUnit": 30,
             "exerciseID": 16,
             "id": 16,
+            "isDistanceVariable": 30,
             "isRepsVariable": 26,
             "isRestAuto": 16,
             "isRoundRestAuto": 16,
@@ -207,6 +185,7 @@ struct StoredNamesTests {
             "rest": 16,
             "roundRest": 16,
             "seconds": 16,
+            "setDistances": 30,
             "setReps": 26,
             "setSeconds": 26,
             "setWeights": 26,
@@ -226,6 +205,8 @@ struct StoredNamesTests {
             "healthActivity": 15,
             "healthWorkoutID": 15,
             "id": 15,
+            "ownDistance": 30,
+            "ownDistanceUnit": 30,
             "ownReps": 21,
             "ownRound": 21,
             "ownRowID": 21,
@@ -269,6 +250,39 @@ struct StoredNamesTests {
 }
 
 extension StoredNamesTests {
+    private static let shipped: [Int: any VersionedSchema.Type] = [
+        1: RoutineSchemaV1.self,
+        2: RoutineSchemaV2.self,
+        3: RoutineSchemaV3.self,
+        4: RoutineSchemaV4.self,
+        5: RoutineSchemaV5.self,
+        6: RoutineSchemaV6.self,
+        7: RoutineSchemaV7.self,
+        8: RoutineSchemaV8.self,
+        9: RoutineSchemaV9.self,
+        10: RoutineSchemaV10.self,
+        11: RoutineSchemaV11.self,
+        12: RoutineSchemaV12.self,
+        13: RoutineSchemaV13.self,
+        14: RoutineSchemaV14.self,
+        15: StoreSchemaV15.self,
+        16: StoreSchemaV16.self,
+        17: StoreSchemaV17.self,
+        18: StoreSchemaV18.self,
+        19: StoreSchemaV19.self,
+        20: StoreSchemaV20.self,
+        21: StoreSchemaV21.self,
+        22: StoreSchemaV22.self,
+        23: StoreSchemaV23.self,
+        24: StoreSchemaV24.self,
+        25: StoreSchemaV25.self,
+        26: StoreSchemaV26.self,
+        27: StoreSchemaV27.self,
+        28: StoreSchemaV28.self,
+        29: StoreSchemaV29.self,
+        30: StoreSchemaV30.self,
+    ]
+
     /// Every property a version stopped storing, and the last version that stored it.
     private static let lastShipped: [String: [String: Int]] = [
         "StoredExercise": ["muscleGroup": 14],

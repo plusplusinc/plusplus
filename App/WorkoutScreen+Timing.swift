@@ -149,7 +149,7 @@ extension WorkoutScreen {
             return rest
         }
         guard case let .time(seconds) = plannedNumbers(of: row, in: shown).target else {
-            return repsStartIn(of: row, in: shown) ?? rest
+            return untimedStartIn(of: row, in: shown) ?? rest
         }
         // The workout with every log, the one drawn hidden included.
         let logs = (session.workoutSession ?? phase.drawnWorkoutSession)
@@ -200,11 +200,11 @@ extension WorkoutScreen {
         phase.statusOfSet(shown: shown, stored: live, at: phase.drawnMoment)
     }
 
-    /// A reps set's "Start in" in the figures' slot, as a timed set's: running at rest on it or
-    /// out of a rest; held at its full count on the way to it (Start, a move) where one is due;
-    /// else nil, and the set's figures stand.
-    private func repsStartIn(of row: WorkoutExercise, in shown: LiveWorkout) -> SetRest? {
-        guard case .reps = row.plan.target, let set = shown.currentSet,
+    /// A set of reps' or a distance's "Start in" in the figures' slot, as a timed set's: running
+    /// at rest on it or out of a rest; held at its full count on the way to it (Start, a move)
+    /// where one is due; else nil, and the set's figures stand.
+    private func untimedStartIn(of row: WorkoutExercise, in shown: LiveWorkout) -> SetRest? {
+        guard !row.plan.target.isTime, let set = shown.currentSet,
               set.row == row.id, phase.loggedAndDrawn == nil
         else { return nil }
         if case let .countingIn(count) = drawnStatus {

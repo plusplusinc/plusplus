@@ -30,9 +30,11 @@ public struct WorkoutExercise: Identifiable, Equatable, Sendable {
     }
 
     /// A row at its exercise's defaults, as one never used starts, a weight in the exercise's unit
-    /// or, for one with none, in `weightUnit`, the app's, which it then reads in.
+    /// or, for one with none, in `weightUnit`, the app's, which it then reads in; a distance in
+    /// the unit that goes with it.
     public init(id: UUID = UUID(), exercise: Exercise, weightUnit: WeightUnit) {
-        let weighed = exercise.weighed(in: exercise.weightUnit ?? weightUnit)
-        self.init(id: id, exercise: weighed, plan: weighed.defaultPlan(in: weightUnit))
+        let exercise = exercise.weighed(in: exercise.weightUnit ?? weightUnit)
+            .measured(in: exercise.distanceUnit ?? exercise.course.unit(app: weightUnit))
+        self.init(id: id, exercise: exercise, plan: exercise.defaultPlan(in: weightUnit))
     }
 }

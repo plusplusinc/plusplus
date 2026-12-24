@@ -313,7 +313,7 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
               numbers.fits(sets[index].plannedNumbers)
         else { return self }
         var changed = self
-        changed.sets[index].numbers = numbers.keepingWeight(of: sets[index].numbers)
+        changed.sets[index].numbers = numbers.keepingUnits(of: sets[index].numbers)
         return changed
     }
 

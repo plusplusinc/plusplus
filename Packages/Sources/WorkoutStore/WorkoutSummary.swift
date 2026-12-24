@@ -52,9 +52,9 @@ public struct WorkoutSummary: Equatable, Sendable {
 
 extension Workout {
     /// How long the workout takes, in seconds, walked in the order its sets are done
-    /// (`setOrder`): each set's work, and between each two the rest the live workout runs
-    /// (`rest(after:before:)`), nothing after the last. A rep takes `secondsPerRep`; a timed set
-    /// its seconds. Before each set, the "Start in" the live workout runs
+    /// (`setOrder`): each set's work (`Exercise.estimatedSeconds(of:)`), and between each two the
+    /// rest the live workout runs (`rest(after:before:)`), nothing after the last. Before each set,
+    /// the "Start in" the live workout runs
     /// (`startIn(before:after:)`): as each exercise comes up, and before a set's other side.
     public var estimatedSeconds: Int {
         let order = setOrder
@@ -63,10 +63,8 @@ extension Workout {
         for (index, set) in order.enumerated() {
             if let row = rows[set.row] {
                 total += Self.startIn(before: set, after: index > 0 ? order[index - 1] : nil)
-                switch row.plannedNumbers(round: set.round).target {
-                case let .reps(reps): total += reps * WorkoutSummary.secondsPerRep
-                case let .time(seconds): total += seconds
-                }
+                total += row.exercise
+                    .estimatedSeconds(of: row.plannedNumbers(round: set.round).target)
             }
             let next = order.indices.contains(index + 1) ? order[index + 1] : nil
             total += rest(after: set, before: next)

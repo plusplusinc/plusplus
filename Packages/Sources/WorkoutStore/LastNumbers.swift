@@ -11,7 +11,7 @@ public struct LastNumbers: Equatable, Sendable {
     var numbers: PlanNumbers
     var setAt: Date
 
-    /// `plan`'s numbers, set at `setAt`. One `plan` has none of, the other measure's or a weight
+    /// `plan`'s numbers, set at `setAt`. One `plan` has none of, another measure's or a weight
     /// its exercise doesn't hold now, stays as `earlier` had it, as a row keeps its own.
     public init(_ plan: ExercisePlan, setAt: Date, keeping earlier: Self? = nil) {
         let plan = plan.asStart
@@ -25,6 +25,9 @@ public struct LastNumbers: Equatable, Sendable {
         case let .time(seconds):
             numbers.seconds = seconds
             numbers.secondsBySet = plan.secondsBySet
+        case let .distance(distance):
+            numbers.distance = distance
+            numbers.distanceBySet = plan.distanceBySet
         }
         if let weight = plan.weight {
             numbers.weight = weight
@@ -57,7 +60,7 @@ public struct LoggedRow: Equatable, Sendable {
         switch plan.target {
         case var .reps(constant):
             take(into: &constant, &plan.repsBySet, within: PlanLimits.reps, sets: sets) {
-                $0.target.isTime ? nil : $0.target.amount
+                $0.target.measure == .reps ? $0.target.amount : nil
             }
             plan.target = .reps(constant)
         case var .time(constant):
@@ -65,6 +68,20 @@ public struct LoggedRow: Equatable, Sendable {
                 $0.target.isTime ? $0.target.amount : nil
             }
             plan.target = .time(seconds: constant)
+        case var .distance(constant):
+            // As a weight below: a Constant one takes the unit it was logged in.
+            if !plan.distanceBySet.isVariable,
+               case let .distance(logged) = last.counted.numbers.target,
+               logged.unit.range.contains(logged.amount)
+            {
+                constant.unit = logged.unit
+            }
+            let unit = constant.unit
+            take(into: &constant.amount, &plan.distanceBySet, within: unit.range, sets: sets) {
+                guard case let .distance(done) = $0.target else { return nil }
+                return done.shown(in: unit).amount
+            }
+            plan.target = .distance(constant)
         }
         if var weight = plan.weight {
             // A Constant weight takes the unit it was logged in, unless its amount can't be
@@ -177,6 +194,7 @@ extension ExercisePlan {
         plan.rest = .neverSet
         plan.repsBySet = repsBySet.inUse(sets: sets)
         plan.secondsBySet = secondsBySet.inUse(sets: sets)
+        plan.distanceBySet = distanceBySet.inUse(sets: sets)
         plan.weightBySet = weightBySet.inUse(sets: sets)
         return plan
     }

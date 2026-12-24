@@ -26,6 +26,18 @@ struct RulerScaleTests {
         }
     }
 
+    /// A sum of tenths is a hair off one, 0.30000000000000004: written through a ruler and read
+    /// back rounded, it would look changed from outside and end a flick.
+    @Test("A tick of a tenth is that tenth exactly, for every tick")
+    func tenths() {
+        let scale = RulerScale(range: 0.1 ... 200, tick: 0.1, spacing: 10)
+        #expect(scale.count == 2000)
+        for index in 0 ..< scale.count {
+            let tenth = Double(index + 1) / 10
+            #expect(scale.value(at: CGFloat(index) * 10) == tenth)
+        }
+    }
+
     @Test("Offsets past either end read as the end's value")
     func offsetsHeldToTheRange() {
         let scale = RulerScale(range: Self.rest.range, tick: Self.rest.tick, spacing: 10)

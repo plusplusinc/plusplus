@@ -23,6 +23,8 @@ public struct WirePlan: Codable, Equatable, Sendable {
         /// numbers, the phone logs at the set's own; so the wire's version stays, and no set
         /// logged between two installs is dropped.
         var setTargets: [Int]?
+        /// Each set's own distance, in `target`'s unit, likewise.
+        var setDistances: [Double]?
         /// Each set's own weight, in `weight`'s unit, likewise.
         var setWeights: [Double]?
         var rest: Int
@@ -45,6 +47,9 @@ public struct WirePlan: Codable, Equatable, Sendable {
                     plan.repsBySet = bySet
                 }
             }
+            if let setDistances {
+                plan.distanceBySet = SetValues(isVariable: true, values: setDistances)
+            }
             if let setWeights {
                 plan.weightBySet = SetValues(isVariable: true, values: setWeights)
             }
@@ -60,17 +65,19 @@ public struct WirePlan: Codable, Equatable, Sendable {
         id = workout.id
         name = workout.name
         rows = workout.exercises.map { row in
-            Row(
+            let setTargets = row.isVariable(.target) ? row.amounts(of: .target) : nil
+            let isDistance = row.plan.target.measure == .distance
+            return Row(
                 id: row.id,
                 exerciseID: row.exercise.id,
                 name: row.exercise.name,
                 isPerSide: row.exercise.isPerSide,
                 load: row.exercise.load.map { "\($0)" },
                 sets: row.plan.sets,
-                target: WireTarget(row.plan.target),
+                target: WireTarget(row.shownTarget),
                 weight: row.shownWeight.map(WireWeight.init),
-                setTargets: row.isVariable(.target)
-                    ? row.amounts(of: .target).map { Int($0) } : nil,
+                setTargets: isDistance ? nil : setTargets?.map { Int($0) },
+                setDistances: isDistance ? setTargets : nil,
                 setWeights: row.isVariable(.weight) ? row.amounts(of: .weight) : nil,
                 rest: row.rest,
                 supersetID: row.supersetID,
@@ -92,7 +99,7 @@ public struct WirePlan: Codable, Equatable, Sendable {
                     load: row.load.flatMap(Load.init(wire:)),
                     perSide: row.isPerSide,
                     tags: .groupOnly,
-                ).weighed(in: row.weight?.weight.unit),
+                ).weighed(in: row.weight?.weight.unit).measured(in: row.target.unit),
                 plan: row.plan,
                 supersetID: row.supersetID,
                 roundRest: row.roundRest.map { Rest.byHand(seconds: $0) } ?? .neverSet,
@@ -115,16 +122,31 @@ extension Load {
 public struct WireTarget: Codable, Equatable, Sendable {
     var reps: Int?
     var seconds: Int?
+    /// A distance and `DistanceUnit`'s raw value, both or neither. A build without them reads a
+    /// distance as 0 reps, which fits no distance's plan (`SetNumbers.fits(_:)`), so the phone
+    /// logs that Watch's sets at their own distances and drops its changes to their numbers.
+    var distance: Double?
+    var distanceUnit: String?
 
     init(_ target: SetTarget) {
         switch target {
         case let .reps(reps): self.reps = reps
         case let .time(seconds): self.seconds = seconds
+        case let .distance(distance):
+            self.distance = distance.amount
+            distanceUnit = distance.unit.rawValue
         }
     }
 
+    var unit: DistanceUnit? {
+        distanceUnit.flatMap(DistanceUnit.init(rawValue:))
+    }
+
     var target: SetTarget {
-        seconds.map { .time(seconds: $0) } ?? .reps(reps ?? 0)
+        if let distance, let unit {
+            return .distance(Distance(distance, unit))
+        }
+        return seconds.map { .time(seconds: $0) } ?? .reps(reps ?? 0)
     }
 }
 

@@ -263,13 +263,17 @@ extension LiveWorkout {
         at now: Date,
     ) -> WorkoutSession {
         let clock = workoutSession.clock(at: now)
-        let done = done ?? numbers(of: set)
+        let plan = row.plannedNumbers(round: set.round)
         let timed = timedSet.flatMap { $0.set == set ? $0 : nil }
         let endClock = timed.flatMap { $0.isOver(atClock: clock) ? $0.endClock : nil }
-        // A count's time replaces `done`'s, so only its weight has to fit the plan.
-        let counted = timed == nil ? done : done.map {
-            SetNumbers(target: row.plannedNumbers(round: set.round).target, weight: $0.weight)
-        }
+        // A count's time replaces `done`'s, so only its weight has to fit the plan. Else one that
+        // doesn't fit, as a distance a Watch build before distances sends back as no reps, gives
+        // way to the set's own numbers.
+        let counted = timed == nil
+            ? done.flatMap { $0.fits(plan) ? $0 : nil } ?? numbers(of: set)
+            : (done ?? numbers(of: set)).map {
+                SetNumbers(target: plan.target, weight: $0.weight)
+            }
         var logged = workoutSession.logging(
             set,
             of: row,

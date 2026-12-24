@@ -1,7 +1,7 @@
 import Foundation
 
-/// A set's numbers: its reps or time, and a weight where the exercise holds one. Planned, as a
-/// row's plan gives them, or as done.
+/// A set's numbers: its reps, time, or distance, and a weight where the exercise holds one.
+/// Planned, as a row's plan gives them, or as done.
 public struct SetNumbers: Equatable, Sendable {
     public var target: SetTarget
     /// Nil for an exercise with no load.
@@ -12,11 +12,11 @@ public struct SetNumbers: Equatable, Sendable {
         self.weight = weight
     }
 
-    /// Whether these can stand for a set planned at `planned`: the same measure, reps or time,
-    /// and a weight exactly where `planned` has one. The range is the stepper's to keep
+    /// Whether these can stand for a set planned at `planned`: the same measure, and a weight
+    /// exactly where `planned` has one. The range is the stepper's to keep
     /// (`PlanLimits`): a timed set logged early can be done at 0 s.
     func fits(_ planned: Self) -> Bool {
-        target.isTime == planned.target.isTime && (weight == nil) == (planned.weight == nil)
+        target.measure == planned.target.measure && (weight == nil) == (planned.weight == nil)
     }
 
     /// Whether both have no weight, or the same mass in either unit.

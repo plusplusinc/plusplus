@@ -137,10 +137,7 @@ public struct ValueRuler: View {
                     leadRoom
                     LazyHStack(spacing: 0) {
                         ForEach(0 ..< scale.count, id: \.self) { index in
-                            ruler.tickCell(
-                                ruler.range.lowerBound + Double(index) * ruler.tick,
-                                width: scale.spacing,
-                            )
+                            ruler.tickCell(scale.mark(index), width: scale.spacing)
                         }
                     }
                     // Not a `scrollTargetLayout`: `TickSnap` does the snapping, and with one, the
@@ -331,7 +328,12 @@ struct RulerScale: Equatable {
     func value(at x: CGFloat) -> Double {
         // Held to 0 even when a bad tick leaves no ticks, where a range ending below 0 would trap.
         let index = Int((x / spacing).rounded()).clamped(to: 0 ... max(count - 1, 0))
-        return range.lowerBound + Double(index) * tick
+        return mark(index)
+    }
+
+    /// The value of the tick at `index`, with none of a sum of tenths' floating point.
+    func mark(_ index: Int) -> Double {
+        ((range.lowerBound + Double(index) * tick) * 1000).rounded() / 1000
     }
 
     /// The scroll anchor that puts `value` under the line, whatever the ruler's width or

@@ -74,31 +74,40 @@ extension HealthClient {
         )
     }
 
-    /// The workout's type, done indoors: every workout the app saves is one.
+    /// The workout's type, done indoors unless it may not be (`HealthActivity.isIndoors`).
     static func configuration(for workout: HealthWorkout) -> HKWorkoutConfiguration {
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = workout.activity.type
-        configuration.locationType = .indoor
+        configuration.locationType = workout.activity.isIndoors ? .indoor : .unknown
         return configuration
     }
 
-    /// Indoors, for Health's "Indoor Workout" row, and the workout session's own id, by which the
-    /// app can find the Health workout it saved for one.
+    /// Indoors, for Health's "Indoor Workout" row, where it is, and the workout session's own id,
+    /// by which the app can find the Health workout it saved for one.
     static func metadata(for workout: HealthWorkout) -> [String: Any] {
-        [
-            HKMetadataKeyIndoorWorkout: true,
-            HKMetadataKeyExternalUUID: workout.id.uuidString,
-        ]
+        var metadata: [String: Any] = [HKMetadataKeyExternalUUID: workout.id.uuidString]
+        if workout.activity.isIndoors {
+            metadata[HKMetadataKeyIndoorWorkout] = true
+        }
+        return metadata
     }
 }
 
 extension HealthActivity {
+    /// Whether it is always done indoors. A run or a bicycle ride can be either, and the app
+    /// doesn't ask, so Health isn't told.
+    var isIndoors: Bool {
+        self != .running && self != .bicycling
+    }
+
     var type: HKWorkoutActivityType {
         switch self {
         case .traditionalStrength: .traditionalStrengthTraining
         case .functionalStrength: .functionalStrengthTraining
         case .highIntensityIntervals: .highIntensityIntervalTraining
-        case .cycling: .cycling
+        case .cycling, .bicycling: .cycling
+        case .running: .running
+        case .rowing: .rowing
         case .jumpRope: .jumpRope
         case .flexibility: .flexibility
         }

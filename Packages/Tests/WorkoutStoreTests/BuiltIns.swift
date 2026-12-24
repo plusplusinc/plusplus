@@ -15,7 +15,8 @@ extension Exercise {
 
 extension WorkoutExercise {
     /// A row of the built-in exercise named `name`, its default plan changed by `edit`. It reads in
-    /// its weight's unit, pounds unless `edit` sets another, as with that the app's.
+    /// its weight's unit, pounds unless `edit` sets another, as with that the app's, and in the
+    /// distance unit that goes with it.
     static func builtIn(
         _ name: String,
         _ edit: (inout ExercisePlan) -> Void = { _ in },
@@ -23,7 +24,8 @@ extension WorkoutExercise {
         let exercise = try Exercise.builtIn(named: name)
         var plan = exercise.defaultPlan(in: .pounds)
         edit(&plan)
-        let weighed = exercise.weighed(in: plan.weight?.unit ?? .pounds)
-        return WorkoutExercise(exercise: weighed, plan: plan)
+        let unit = plan.weight?.unit ?? .pounds
+        let read = exercise.weighed(in: unit).measured(in: exercise.course.unit(app: unit))
+        return WorkoutExercise(exercise: read, plan: plan)
     }
 }

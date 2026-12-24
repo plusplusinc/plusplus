@@ -131,7 +131,7 @@ struct SeededWorkout {
         var row = row
         for part in [PlanPart.target, .weight] {
             row.setVariable(true, part)
-            let isReps = part == .target && !row.plan.target.isTime
+            let isReps = if part == .target, case .reps = row.plan.target { true } else { false }
             for round in row.rounds {
                 let steps = isReps ? (2 - round) * 2 : round - 2
                 for _ in 0 ..< abs(steps) {

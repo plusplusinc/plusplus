@@ -1,7 +1,8 @@
 import Foundation
 
 /// An exercise's best round in one workout: the heaviest, and among those at that weight, the
-/// most reps or the longest time. No weight orders as zero, so bodyweight to weighted is a gain.
+/// most reps, the longest time, or the farthest. No weight orders as zero, so bodyweight to
+/// weighted is a gain.
 public struct TopSet: Equatable, Sendable {
     public let numbers: SetNumbers
 
@@ -23,12 +24,12 @@ public struct TopSet: Equatable, Sendable {
     }
 
     /// How `self` compares with `earlier`, the same exercise's top set in a workout before;
-    /// `.first` with none. Weight decides and the reps or time break a tie, so 8 × 135 lb to
-    /// 5 × 150 lb is up 15 lb. One in reps against one in time, after a Customize, is `.changed`.
+    /// `.first` with none. Weight decides and the target breaks a tie, so 8 × 135 lb to
+    /// 5 × 150 lb is up 15 lb. Two in different measures, after a Customize, are `.changed`.
     public func change(from earlier: Self?) -> Change {
         guard let earlier else { return .first }
         let (now, then) = (numbers, earlier.numbers)
-        guard then.target.isTime == now.target.isTime else { return .changed }
+        guard then.target.measure == now.target.measure else { return .changed }
         let difference = kilograms - earlier.kilograms
         // In the later set's unit, or the earlier's when the later has none, to the decimals its
         // sets read to: one for a weight converted from the other unit.
@@ -44,9 +45,17 @@ public struct TopSet: Equatable, Sendable {
         }
         let amount = now.target.amount - then.target.amount
         guard amount != 0 else { return .same }
-        let gain: Gain = now.target.isTime
-            ? .seconds(abs(amount))
-            : .reps(abs(amount), withWeight: now.weight != nil)
+        let gain: Gain
+        switch now.target {
+        case .reps: gain = .reps(abs(amount), withWeight: now.weight != nil)
+        case .time: gain = .seconds(abs(amount))
+        case let .distance(distance):
+            // In the later set's unit, as a weight's; two that read the same are the same here.
+            let earlier = then.target.shown(in: distance.unit).shownAmount
+            let gained = Distance.toHundredths(abs(distance.amount - earlier))
+            guard gained > 0 else { return .same }
+            gain = .distance(Distance(gained, distance.unit))
+        }
         return amount > 0 ? .up(gain) : .down(gain)
     }
 }
@@ -58,7 +67,7 @@ public enum Change: Equatable, Sendable {
     case up(Gain)
     case same
     case down(Gain)
-    /// One in reps and the other in time; shows nothing.
+    /// Each in its own measure, as one in reps and the other in time; shows nothing.
     case changed
 
     public var isUp: Bool {
@@ -70,11 +79,12 @@ public enum Change: Equatable, Sendable {
     }
 }
 
-/// How much a top set moved: a weight, reps, or seconds.
+/// How much a top set moved: a weight, reps, seconds, or a distance.
 public enum Gain: Equatable, Sendable {
     case weight(Weight)
     /// `withWeight` when the set also carries a weight, so the figure says "reps" and can't be
     /// read as pounds.
     case reps(Int, withWeight: Bool)
     case seconds(Int)
+    case distance(Distance)
 }

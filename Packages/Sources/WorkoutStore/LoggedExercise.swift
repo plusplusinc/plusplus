@@ -14,7 +14,7 @@ public struct LoggedRound: Equatable, Sendable {
         return whole.isEmpty ? sides : whole
     }
 
-    /// The set the round counts as: its lesser side, fewer reps or the shorter time, since "per
+    /// The set the round counts as: its lesser side, fewer reps, less time, or less far, since "per
     /// side" claims both sides did it; a round with one side logged counts as that side.
     public var counted: LoggedSet {
         kept.min { $0.numbers.target.amount < $1.numbers.target.amount } ?? sides[0]
@@ -74,7 +74,10 @@ extension WorkoutSession {
                 units[id] = list.exercise(id: id)?.weightUnit ?? list.equipment.appWeightUnit
             }
             var set = logged
-            set.numbers = logged.numbers.shown(in: units[id])
+            set.numbers = logged.numbers.shown(
+                in: units[id],
+                list.distanceUnit(for: id, logged: logged.numbers.target),
+            )
             if let name = set.exerciseName {
                 names[id] = name
             }
@@ -100,7 +103,7 @@ extension WorkoutSession {
 }
 
 extension LoggedSet {
-    /// The reps or seconds planned, a timed set's +15 s taps included.
+    /// The reps, seconds, or meters planned, a timed set's +15 s taps included.
     var plannedLength: Int {
         let planned = plannedNumbers.target
         return planned.amount + (planned.isTime ? timeAdded : 0)
@@ -116,11 +119,13 @@ extension LoggedSet {
 }
 
 extension SetTarget {
-    /// The reps or seconds.
+    /// The reps, the seconds, or the distance to the whole meter, so two in different units
+    /// compare; what a distance reads as is `shownAmount`.
     var amount: Int {
         switch self {
         case let .reps(reps): reps
         case let .time(seconds): seconds
+        case let .distance(distance): Int(distance.meters.rounded())
         }
     }
 

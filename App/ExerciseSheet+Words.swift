@@ -39,11 +39,16 @@ extension ExerciseSheet {
         if rounds != nil {
             return "Auto rest follows the exercises in this superset."
         }
-        if case .time = item.plan.target {
-            return item.isVariable(.target) ? "Auto rest matches the longest set's time."
+        return switch item.plan.target {
+        case .reps:
+            "Auto rest follows your reps and the exercise. Heavier sets rest longer."
+        case .time:
+            item.isVariable(.target) ? "Auto rest matches the longest set's time."
                 : "Auto rest matches the set's time."
+        case .distance:
+            item.isVariable(.target) ? "Auto rest follows the longest set's distance."
+                : "Auto rest follows the set's distance."
         }
-        return "Auto rest follows your reps and the exercise. Heavier sets rest longer."
     }
 
     /// What a part is for, in gray under its label, where the label alone doesn't say.

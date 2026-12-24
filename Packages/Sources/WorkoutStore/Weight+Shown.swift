@@ -36,15 +36,24 @@ extension Weight {
 }
 
 extension SetNumbers {
-    /// The numbers with the weight in `unit`, as it is for nil.
-    func shown(in unit: WeightUnit?) -> Self {
-        SetNumbers(target: target, weight: weight?.shown(in: unit))
+    /// The numbers with the weight in `unit` and a distance in `distanceUnit`, each as it is for
+    /// nil.
+    func shown(in unit: WeightUnit?, _ distanceUnit: DistanceUnit?) -> Self {
+        SetNumbers(target: target.shown(in: distanceUnit), weight: weight?.shown(in: unit))
+    }
+
+    /// The numbers in the units `exercise` reads in, as they are for nil.
+    func shown(as exercise: Exercise?) -> Self {
+        shown(in: exercise?.weightUnit, exercise?.distanceUnit)
     }
 
     /// These with `old`'s weight where it is the same mass, so a change of the reps alone keeps
-    /// the weight in the unit it was logged in.
-    func keepingWeight(of old: Self) -> Self {
-        hasSameWeight(as: old) ? SetNumbers(target: target, weight: old.weight) : self
+    /// the weight in the unit it was logged in; and `old`'s distance where it is as far.
+    func keepingUnits(of old: Self) -> Self {
+        SetNumbers(
+            target: target.isSame(as: old.target) ? old.target : target,
+            weight: hasSameWeight(as: old) ? old.weight : weight,
+        )
     }
 }
 
@@ -64,16 +73,17 @@ extension ExercisePlan {
 }
 
 extension Workout {
-    /// The workout with each row read in the unit `list` has for its exercise now; every weight
-    /// as it was stored.
+    /// The workout with each row read in the units `list` has for its exercise now; every weight
+    /// and distance as it was stored.
     public func weighed(as list: ExerciseList) -> Self {
         var workout = self
         workout.exercises = exercises.map { row in
             let unit = list.exercise(id: row.exercise.id)?.weightUnit
                 ?? list.equipment.appWeightUnit
+            let distanceUnit = list.distanceUnit(for: row.exercise.id, logged: row.plan.target)
             return WorkoutExercise(
                 id: row.id,
-                exercise: row.exercise.weighed(in: unit),
+                exercise: row.exercise.weighed(in: unit).measured(in: distanceUnit),
                 plan: row.plan,
                 supersetID: row.supersetID,
                 roundRest: row.roundRest,

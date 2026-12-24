@@ -14,8 +14,10 @@ extension WorkoutExercise {
     public func detailParts(locale: Locale = .current) -> [String] {
         let sets = "\(plan.sets.localized(locale))\(noBreakSpace)×\(noBreakSpace)"
         let first = plannedNumbers(round: 1)
+        // A time carries its unit in each number, and a distance in its last.
+        let unit = plan.target.measure == .reps ? noBreakSpace + "reps" : ""
         let amount = variedText(of: .target, locale: locale).map {
-            (isListed ? "" : sets) + $0 + (plan.target.isTime ? "" : noBreakSpace + "reps")
+            (isListed ? "" : sets) + $0 + unit
         } ?? (plan.sets > 1 ? sets : "") + first.target.text(locale: locale)
         let weight = variedText(of: .weight, locale: locale)
             ?? first.weight?.text(locale: locale)
@@ -50,25 +52,33 @@ extension WorkoutExercise {
     var shownWeight: Weight? {
         exercise.load == nil ? nil : plan.weight?.shown(in: exercise.weightUnit)
     }
+
+    /// The Constant target, a distance in the exercise's unit (`Exercise.distanceUnit`).
+    var shownTarget: SetTarget {
+        plan.target.shown(in: exercise.distanceUnit)
+    }
 }
 
 extension SetTarget {
-    /// "1 rep", "10 reps", "30s", "1m 35s", "2m".
+    /// "1 rep", "10 reps", "30s", "1m 35s", "2m", "1.5 mi".
     func text(locale: Locale) -> String {
         switch self {
         case let .reps(reps): counted(reps, "rep", "reps", locale: locale)
             .replacing(" ", with: noBreakSpace)
         case let .time(seconds): TimeText.text(seconds: seconds, locale: locale)
+        case let .distance(distance): distance.text(locale: locale)
         }
     }
 
-    /// "1 rep", "10 reps", "45 seconds", "2 minutes", "2 minutes, 30 seconds".
+    /// "1 rep", "10 reps", "45 seconds", "2 minutes", "2 minutes, 30 seconds", "1.5 miles".
     func spokenText(locale: Locale) -> String {
         switch self {
         case let .reps(reps):
             counted(reps, "rep", "reps", locale: locale)
         case let .time(seconds):
             TimeText.spoken(seconds: seconds, locale: locale)
+        case let .distance(distance):
+            distance.spokenText(locale: locale)
         }
     }
 }

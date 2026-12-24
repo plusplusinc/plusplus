@@ -51,7 +51,7 @@ The dependency rules between the packages are the architecture; they are spelled
 ## Status and contributing
 
 Early: the app launches into the workout next in your routine, up today or not, else the workout you last opened or edited (your Workouts list if you
-finished one since), or an empty one, which you can name and add built-in exercises or your own to, each with its own sets, reps or time, weight, and rest,
+finished one since), or an empty one, which you can name and add built-in exercises or your own to, each with its own sets, reps, time, or distance, weight, and rest,
 set in a sheet, and put in order by holding and dragging them. Every change saves on the phone, an
 unnamed workout is named for its exercises, and nothing syncs yet. The ++ drawer opens
 Workouts, Routine, Log, and Settings. Workouts lists your saved workouts A to Z,

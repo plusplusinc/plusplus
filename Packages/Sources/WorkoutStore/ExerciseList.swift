@@ -71,6 +71,7 @@ public struct ExerciseList: Equatable, Sendable {
         }
         let unsorted = (builtIns + created).map { exercise in
             exercise.weighed(in: equipment.weightUnit(of: exercise.equipment))
+                .measured(in: equipment.appWeightUnit.map(exercise.course.unit(app:)))
         }
         all = unsorted.sorted { one, other in
             switch one.name.localizedStandardCompare(other.name) {

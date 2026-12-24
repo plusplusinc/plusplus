@@ -4,11 +4,13 @@ import Foundation
 public enum Measure: String, CaseIterable, Sendable {
     case reps
     case time
+    case distance
 
     public var name: String {
         switch self {
         case .reps: "Reps"
         case .time: "Time"
+        case .distance: "Distance"
         }
     }
 }
@@ -78,7 +80,8 @@ extension Exercise {
     /// weight by the first of barbell (a bar), dumbbells (one when per side, else a pair),
     /// kettlebell, and medicine ball (one) it uses, starting where the lightest built-in of that
     /// piece starts, else by a piece of someone's own that has weight in `equipment` (one,
-    /// starting at a step); 3 × 10 reps or 3 × 30 s; rests as the longest-resting of its groups,
+    /// starting at a step); starts at `derivedPlan(_:)`; rests as the longest-resting of its
+    /// groups,
     /// or not at all as a stretch; and is named by its kind and its groups alone, every one of
     /// them.
     public init(created: CreatedExercise, equipment list: EquipmentList = .builtIn) {
@@ -119,14 +122,14 @@ extension Exercise {
         }
     }
 
-    /// The plan a new row starts with for `measure`, when nothing shipped says: 3 × 10 reps or
-    /// 3 × 30 s.
+    /// The plan a new row starts with for `measure`, when nothing shipped says: 3 × 10 reps,
+    /// 3 × 30 s, or a distance once.
     static func derivedPlan(_ measure: Measure) -> ExercisePlan {
-        let target: SetTarget = switch measure {
-        case .reps: .reps(10)
-        case .time: .time(seconds: 30)
+        switch measure {
+        case .reps: ExercisePlan(sets: 3, target: .reps(10))
+        case .time: ExercisePlan(sets: 3, target: .time(seconds: 30))
+        case .distance: .coveringGround()
         }
-        return ExercisePlan(sets: 3, target: target)
     }
 }
 

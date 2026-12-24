@@ -4,7 +4,7 @@ extension StoredWorkoutExercise {
     /// Writes every field of the plan, setting only the fields that differ, so an unchanged row
     /// stays clean. A row's plan is stored even when it is the default, so it keeps what was
     /// shown if a later version's default changes; a rest the user never set stays nil, so it
-    /// follows the reps. The other measure's number, and a weight while its exercise holds
+    /// follows the target. Another measure's number, and a weight while its exercise holds
     /// none, are kept rather than cleared: an exercise someone changes from reps to time and
     /// back, or to bodyweight and back, comes back with the numbers it had. Its sets' own numbers
     /// are kept so too, and while their value is Constant.
@@ -13,6 +13,9 @@ extension StoredWorkoutExercise {
         switch plan.target {
         case let .reps(count): update(\.reps, to: count)
         case let .time(time): update(\.seconds, to: time)
+        case let .distance(far):
+            update(\.distance, to: far.amount)
+            update(\.distanceUnit, to: far.unit.rawValue)
         }
         if let weight = plan.weight {
             update(\.weight, to: weight.amount)
@@ -20,6 +23,7 @@ extension StoredWorkoutExercise {
         }
         write(plan.repsBySet, \.setReps, isVariable: \.isRepsVariable)
         write(plan.secondsBySet, \.setSeconds, isVariable: \.isSecondsVariable)
+        write(plan.distanceBySet, \.setDistances, isVariable: \.isDistanceVariable)
         write(plan.weightBySet, \.setWeights, isVariable: \.isWeightVariable)
         update(\.rest, to: plan.rest.lastByHand)
         update(\.isRestAuto, to: plan.rest.isAuto)
@@ -64,11 +68,25 @@ extension StoredWorkoutExercise {
             weight: Weight(stored: weight, unit: self.weightUnit),
             repsBySet: SetValues(isVariable: isRepsVariable, values: setReps ?? []),
             secondsBySet: SetValues(isVariable: isSecondsVariable, values: setSeconds ?? []),
+            distance: Distance(stored: distance, unit: distanceUnit),
+            distanceBySet: SetValues(isVariable: isDistanceVariable, values: setDistances ?? []),
             weightBySet: SetValues(isVariable: isWeightVariable, values: setWeights ?? []),
         )
         var plan = numbers.plan(for: exercise, weightUnit: weightUnit)
         plan.rest = Self.rest(seconds: rest, isAuto: isRestAuto)
         return plan
+    }
+}
+
+extension Distance {
+    /// A stored distance; nil for none, or one in a unit this build doesn't know.
+    init?(stored amount: Double?, unit: String?) {
+        guard let amount, let unit else { return nil }
+        guard let known = DistanceUnit(rawValue: unit) else {
+            Logger.storage.error("Read an unknown distance unit \(unit, privacy: .public) as none")
+            return nil
+        }
+        self.init(amount, known)
     }
 }
 

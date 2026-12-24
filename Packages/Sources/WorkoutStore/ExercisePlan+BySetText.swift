@@ -15,11 +15,12 @@ extension WorkoutExercise {
         plan.sets <= Self.mostListed
     }
 
-    /// The reps or seconds, or the weight in its unit, each set is planned at, the first first.
+    /// The reps, the seconds, or the distance or the weight in its unit, each set is planned at,
+    /// the first first.
     func amounts(of part: PlanPart) -> [Double] {
         rounds.map { round in
             let numbers = plannedNumbers(round: round)
-            return part == .weight ? numbers.weight?.amount ?? 0 : Double(numbers.target.amount)
+            return part == .weight ? numbers.weight?.amount ?? 0 : numbers.target.shownAmount
         }
     }
 
@@ -49,10 +50,16 @@ extension WorkoutExercise {
         else { return nil }
         let shown = shownRounds(amounts, isRange: isRange)
         return shown.enumerated().map { index, round in
-            // The last weight brings the unit for them all.
-            if index == shown.count - 1, part == .weight {
-                return plannedNumbers(round: round).weight?
-                    .text(locale: locale, decimals: Self.decimals(dialed: dialed)) ?? ""
+            // The last weight or distance brings the unit for them all.
+            if index == shown.count - 1 {
+                let numbers = plannedNumbers(round: round)
+                if part == .weight {
+                    return numbers.weight?
+                        .text(locale: locale, decimals: Self.decimals(dialed: dialed)) ?? ""
+                }
+                if case let .distance(distance) = numbers.target {
+                    return distance.text(dialed: dialed, locale: locale)
+                }
             }
             return lineValue(of: part, round: round, dialed: dialed, locale: locale)
         }
@@ -76,13 +83,14 @@ extension WorkoutExercise {
             return numbers.weight?
                 .number(locale: locale, decimals: Self.decimals(dialed: dialed)) ?? ""
         }
-        if dialed, case let .time(seconds) = numbers.target {
-            return Self.dialedTimeParts(seconds, locale: locale).text
+        return switch numbers.target {
+        case let .time(seconds) where dialed: Self.dialedTimeParts(seconds, locale: locale).text
+        case let .distance(distance): distance.number(dialed: dialed, locale: locale)
+        case .reps, .time: numbers.target.number(locale: locale)
         }
-        return numbers.target.number(locale: locale)
     }
 
-    /// The reps or time, or the weight, in words, for VoiceOver, with nothing of what it is for:
+    /// The target, or the weight, in words, for VoiceOver, with nothing of what it is for:
     /// "10 reps"; where the sets differ, each one's, the last with its unit, "12, 10, and 8
     /// reps", "30, 35, and 40 pounds", "30 seconds, 45 seconds, and 1 minute"; or their range,
     /// "6 to 12 reps".
@@ -93,7 +101,7 @@ extension WorkoutExercise {
             let isLast = index == shown.count - 1
             guard part == .weight else {
                 return isLast || numbers.target.isTime ? numbers.target.spokenText(locale: locale)
-                    : numbers.target.number(locale: locale)
+                    : lineValue(of: part, round: round, locale: locale)
             }
             return isLast ? numbers.weight?.spokenText(locale: locale) ?? ""
                 : numbers.weight?.number(locale: locale) ?? ""

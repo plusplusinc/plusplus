@@ -19,24 +19,24 @@ time. Every `@Model` follows these from the start:
 
 `Store` is the one `@ModelActor`, opened by `Store.open` with its own schema, versioned: every
 stored shape shipped so far is a `VersionedSchema` (`RoutineSchemaV1` to `V14`, then
-`StoreSchemaV15` to `V29`), and `StoreMigrationPlan` runs a lightweight stage between each but
+`StoreSchemaV15` to `V30`), and `StoreMigrationPlan` runs a lightweight stage between each but
 the two moving rows to renamed models, since a plain rename drops them silently. Staged
 migration refuses a store whose shape matches none of the plan's versions, so a shipped version
 never changes: a stored change is a new version, a new stage, and a test that opens the last
 shape, written on disk, under it (`StoreUpgradeTests`). Its `Stored…` models are internal:
 `Workout`, a value, crosses the boundary, and the store diffs its rows by id rather than
 replacing them, so a row's identity is stable. A row carries its
-`position`, since a relationship is unordered, and its plan: `sets`, `reps` or `seconds` (apart,
-so a number keeps its meaning if the measure changes), and `weight` with
-`weightUnit`, the unit's raw string. Each is optional; nil is never stored: a row saved
+`position`, since a relationship is unordered, and its plan: `sets`, `reps`, `seconds`, or (V30) `distance` (apart,
+so a number keeps its meaning if the measure changes), and `weight`, with
+each unit's raw string. Each is optional; nil is never stored: a row saved
 before plans existed reads as its exercise's default, field by field, as does a value out of
-range or for the other measure; a weight never stored, or in an unknown unit, reads as the
+range or for another measure; a weight never stored, or in an unknown unit, reads as the
 exercise's starting weight in the app's unit, which `launch` is given. A
 saved weight keeps its own unit, however it shows (`Weight+Shown.swift`). Since V7 a row also carries its rest: `rest`, the seconds the
-user last set, nil if never, and `isRestAuto`, true while rest follows the reps or time, which
+user last set, nil if never, and `isRestAuto`, true while rest follows the target, which
 keeps `rest` for when Auto goes off; and its superset's `roundRest` and `isRoundRestAuto`, the
 same on every member, nil and true on a plain row. A rest out of range reads as never set.
-Since V26 it also holds each set's own reps, seconds, and weights, each with a flag for whether
+Since V26 it also holds each set's own numbers, each with a flag for whether
 they count (`SetValues`). Every save stores every row's plan, setting only
 the fields that changed, so an unchanged row stays clean. A row's `supersetID`, optional,
 joins it to the rows next to it with the same id; a workout is normalized as it loads
