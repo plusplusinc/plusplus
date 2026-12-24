@@ -114,7 +114,7 @@ struct ExerciseListSnapshotTests {
         }
         .scrollContentBackground(.hidden)
         .background(Color.pp(.background))
-        .frame(height: 340)
+        .frame(height: 400)
     }
 
     @Test("New equipment's Properties: Weight with its switch on, then Weight unit, as the app's")

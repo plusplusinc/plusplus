@@ -7,6 +7,8 @@ import SwiftUI
 /// Weight unit alone, as what a barbell holds is no choice. Its own view so another way of
 /// choosing a property swaps in without touching the screen around it.
 public struct EquipmentProperties<Unit: Hashable>: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     private let hasWeight: Binding<Bool>?
     @Binding private var unit: Unit?
     private let units: [Unit]
@@ -41,6 +43,8 @@ public struct EquipmentProperties<Unit: Hashable>: View {
                 }
                 .pickerStyle(.menu)
                 .tint(Color.pp(.textSecondary))
+                // At these sizes the menu goes under the name, and the row's own room is gone.
+                .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? Spacing.md : 0)
                 .accessibilityIdentifier("equipment.unit")
             }
         } header: {

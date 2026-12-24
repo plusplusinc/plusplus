@@ -30,14 +30,28 @@ public struct ChoiceRow<Value: Hashable>: View {
                 .fixedSize(horizontal: false, vertical: true)
                 // The menu says it.
                 .accessibilityHidden(true)
-            Picker(title, selection: $value) {
-                ForEach(values, id: \.self) { value in
-                    Text(name(value)).tag(value)
+            // A menu drawn here rather than the picker's own, whose inset, wider at larger text,
+            // would keep the value off the card's edges, where the switches and chevrons are.
+            Menu {
+                Picker(title, selection: $value) {
+                    ForEach(values, id: \.self) { value in
+                        Text(name(value)).tag(value)
+                    }
                 }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } label: {
+                HStack(spacing: Spacing.xs) {
+                    Text(name(value))
+                    Image(systemName: "chevron.up.chevron.down")
+                        .imageScale(.small)
+                }
+                .foregroundStyle(.pp(.textSecondary))
+                .frame(minHeight: Touch.minimum)
+                .contentShape(.rect)
             }
-            .pickerStyle(.menu)
-            .labelsHidden()
-            .tint(Color.pp(.textSecondary))
+            .accessibilityLabel(title)
+            .accessibilityValue(name(value))
         }
         .frame(maxWidth: .infinity, minHeight: Touch.minimum, alignment: .leading)
         .padding(.vertical, Spacing.xs)
