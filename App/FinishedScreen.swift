@@ -4,8 +4,8 @@ import SwiftUI
 import WorkoutStore
 
 /// The screen after a workout, from Finish until Done: the finished workout as Log shows it
-/// (`FinishedWorkoutView`), with next time's numbers to set where something was done at others
-/// than planned.
+/// (`FinishedWorkoutView`), with next time's numbers to set, whether or not an exercise was done
+/// as planned.
 ///
 /// It takes the workout's place at once, its name and key where the workout's were, and the rest
 /// fades in: fading the two screens into each other dimmed everything behind them and showed

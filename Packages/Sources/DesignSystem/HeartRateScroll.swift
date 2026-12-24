@@ -10,18 +10,26 @@ import SwiftUI
 /// the exercise of the set under it instead and brings its row into view, and that one stays lit
 /// once the finger lifts, until the list is scrolled by hand. With the chart not yet at the bar
 /// the list waits for the finger to lift, or the line would move out from under it. The lit
-/// exercise's row says so too (`heartRateMark(_:)`).
+/// exercise's row says so too (`exerciseCard(_:isOpen:)`).
+///
+/// One exercise at a time opens in place (`ExerciseRow`, `PageScroll`), and stays lit while any of
+/// it shows. The row tapped holds still while one above it shuts, and the page scrolls along with
+/// what opens only as far as it takes to show it.
 ///
 /// At the accessibility sizes, and in a window too short for both, the chart scrolls away with
-/// the rest, and only a finger lights an exercise. Rows say which they are with
-/// `heartRateRow(_:)`; what a tile opens (`ValueTiles`) is shown with `ShowInScroll`.
+/// the rest, and only a finger or opening one lights an exercise. What a tile opens (`ValueTiles`)
+/// is shown the same way.
 public struct HeartRateScroll<Header: View, Rows: View>: View {
     private let trace: HeartRateTrace?
+    @Binding private var open: String?
     private let header: Header
     private let rows: Rows
 
     @State private var link = HeartRateLink()
     @State private var position = ScrollPosition()
+    @State private var lift: CGFloat = 0
+    /// Counts the page's moves, so one that another has taken over from doesn't end it.
+    @State private var slides = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -32,10 +40,12 @@ public struct HeartRateScroll<Header: View, Rows: View>: View {
 
     public init(
         _ trace: HeartRateTrace?,
+        open: Binding<String?>,
         @ViewBuilder header: () -> Header,
         @ViewBuilder rows: () -> Rows,
     ) {
         self.trace = trace
+        _open = open
         self.header = header()
         self.rows = rows()
     }
@@ -56,6 +66,7 @@ public struct HeartRateScroll<Header: View, Rows: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .animation(.fade, value: trace == nil)
             .coordinateSpace(.named(HeartRateLink.space))
+            .modifier(PageLift(lift: lift, link: link))
         }
         .scrollPosition($position)
         .onScrollGeometryChange(for: ScrollExtent.self) { ScrollExtent($0) } action: {
@@ -72,8 +83,74 @@ public struct HeartRateScroll<Header: View, Rows: View>: View {
         .onChange(of: trace == nil, initial: true) {
             link.hasChart = !$1
         }
+        .onAppear {
+            link.scrollTo = { y in
+                withTransaction(\.disablesAnimations, true) { position.scrollTo(y: y) }
+            }
+        }
         .environment(link)
-        .environment(\.showInScroll, ShowInScroll { show($0) })
+        .environment(\.pageScroll, PageScroll(
+            open: toggle,
+            makeGrow: grow,
+            makeStep: step,
+            pick: { link.fix($0) },
+        ))
+    }
+
+    private func toggle(_ id: String) {
+        let next = open == id ? nil : id
+        let (y, lifted) = link.open(next, from: id)
+        slides += 1
+        withTransaction(\.disablesAnimations, true) {
+            lift = reduceMotion ? 0 : lifted
+            if lifted != 0 {
+                position.scrollTo(y: y)
+            }
+        }
+        grow(next) {
+            open = next
+            lift = 0
+        }
+    }
+
+    private func grow(_ id: AnyHashable?, _ change: () -> Void) {
+        link.growing = id
+        withAnimation(reduceMotion ? nil : .unfold, change) {
+            // The next to grow may have started.
+            if link.growing == id {
+                link.growing = nil
+            }
+        }
+    }
+
+    /// The page's height is reported as it will be from the first frame, though the scroll view
+    /// can't yet be scrolled that far: so the page is drawn where it is going as it grows there,
+    /// and scrolled to it once it has.
+    private func step(_ id: AnyHashable?, _ change: () -> Void) {
+        link.growing = nil
+        slides += 1
+        let slide = slides
+        withAnimation(reduceMotion ? nil : .unfold, change)
+        // On a later turn of the run loop, with that height in.
+        Task {
+            guard slide == slides else { return }
+            let now = link.scroll
+            let y = id.map { link.scroll(toShow: $0, lift: 0) ?? now.y }
+                ?? min(now.y - lift, now.endY)
+            guard !reduceMotion else {
+                position.scrollTo(y: y)
+                return
+            }
+            withAnimation(.unfold, completionCriteria: .removed) {
+                lift = now.y - y
+            } completion: {
+                guard slide == slides, lift != 0 else { return }
+                withTransaction(\.disablesAnimations, true) {
+                    position.scrollTo(y: link.scroll.y - lift)
+                    lift = 0
+                }
+            }
+        }
     }
 
     private func chart(_ trace: HeartRateTrace) -> some View {
@@ -92,7 +169,8 @@ public struct HeartRateScroll<Header: View, Rows: View>: View {
     }
 
     private func show(_ id: AnyHashable) {
-        guard let y = link.scroll(toShow: id) else { return }
+        link.growing = nil
+        guard let y = link.scroll(toShow: id, lift: link.lift) else { return }
         withAnimation(reduceMotion ? nil : .scroll) {
             position.scrollTo(y: y)
         }
@@ -122,7 +200,7 @@ private struct PinnedHeartRate: View {
             HeartRateChart(
                 trace,
                 lit: link.lit,
-                picked: link.mark,
+                picked: link.picked(in: trace),
                 height: Self.height,
                 shrink: shrink,
                 onPick: onPick,
@@ -166,136 +244,77 @@ private struct PinnedHeartRate: View {
     }
 }
 
-/// What ties a page's list to its chart: where its rows are, and which exercise is lit.
-@Observable
-final class HeartRateLink {
-    /// What is where: a row, or one of the parts that show as one.
-    struct Place: Hashable {
-        let id: AnyHashable
-        var part = 0
+/// What a row of the page asks of it.
+public struct PageScroll {
+    fileprivate let open: @MainActor (String) -> Void
+    fileprivate let makeGrow: @MainActor (AnyHashable?, () -> Void) -> Void
+    fileprivate let makeStep: @MainActor (AnyHashable?, () -> Void) -> Void
+    fileprivate let pick: @MainActor (Int?) -> Void
+
+    /// Opens the exercise `id`, shutting the one open, or shuts it.
+    func toggle(_ id: String) {
+        open(id)
     }
 
-    nonisolated static let space = "page"
-
-    /// The exercise lit: the one a finger picked, else the one being read.
-    private(set) var lit: String?
-    /// The set a finger picked, until the list is scrolled by hand.
-    private(set) var mark: HeartRateTrace.Mark?
-    /// Whether the chart stays at the bar.
-    private(set) var isPinned = true
-
-    @ObservationIgnored var isLarge = false {
-        didSet { follow() }
+    /// Makes `change`, which opens a `Fold` in the part marked `id`, in the page's own motion, and
+    /// scrolls along only as far as it takes to show all of it; with nil, scrolls nowhere.
+    public func grow(_ id: AnyHashable?, _ change: () -> Void) {
+        makeGrow(id, change)
     }
 
-    /// With no chart, nothing is lit.
-    @ObservationIgnored var hasChart = false {
-        didSet { follow() }
+    /// The same for a `ValueRow`'s stepper, whose row is where it ends up from the first frame.
+    public func step(_ id: AnyHashable?, _ change: () -> Void) {
+        makeStep(id, change)
     }
 
-    /// Whether a finger is picking along the line.
-    @ObservationIgnored var isTouched = false
-    /// Whether the chart is at the bar in its compact form, where scrolling leaves it be.
-    @ObservationIgnored var isCompact = false
-    /// The chart's height in its compact form.
-    @ObservationIgnored var pinnedHeight: CGFloat = 0
-    @ObservationIgnored private var read: String?
-    @ObservationIgnored private var places: [Place: ClosedRange<CGFloat>] = [:]
-    @ObservationIgnored private var exercises: Set<String> = []
-    @ObservationIgnored private var scroll = ReadingLine.Scroll(y: 0, endY: 0, height: 0)
-    @ObservationIgnored private var leastHeight: CGFloat = 0
-
-    func scrolled(to extent: ScrollExtent, leastHeight: CGFloat) {
-        scroll = .init(y: extent.scrolledY, endY: extent.endY, height: extent.containerHeight)
-        self.leastHeight = leastHeight
-        follow()
-    }
-
-    /// A finger scrolling the list takes over from what one picked in the chart.
-    func scrolledByHand() {
-        guard !isTouched else { return }
-        pick(nil)
-    }
-
-    /// Picks a set, or none.
-    func pick(_ mark: HeartRateTrace.Mark?) {
-        guard self.mark != mark else { return }
-        self.mark = mark
-        follow()
-    }
-
-    func put(_ place: Place, isExercise: Bool, at frame: ClosedRange<CGFloat>) {
-        places[place] = frame
-        if isExercise, let id = place.id.base as? String {
-            exercises.insert(id)
-        }
-        follow()
-    }
-
-    func remove(_ place: Place) {
-        places[place] = nil
-        if let id = place.id.base as? String {
-            exercises.remove(id)
-        }
-    }
-
-    /// Where to scroll to show the row or the part of one known as `id`, clear of the chart as it
-    /// is once pinned; nil where it shows.
-    func scroll(toShow id: AnyHashable) -> CGFloat? {
-        let parts = places.filter { $0.key.id == id && $0.value.lowerBound < $0.value.upperBound }
-            .values
-        guard let top = parts.map(\.lowerBound).min(), let foot = parts.map(\.upperBound).max()
-        else { return nil }
-        return ReadingLine.scroll(
-            toShow: top ... foot,
-            from: scroll,
-            // And clear of the fade at its foot.
-            covered: isPinned ? pinnedHeight + Spacing.md : 0,
-        )
-    }
-
-    private func follow() {
-        let pins = !isLarge && scroll.height >= leastHeight
-        if isPinned != pins {
-            isPinned = pins
-        }
-        let rows = exercises.compactMap { id in places[Place(id: id)].map { (id: id, place: $0) } }
-            .sorted { $0.place.lowerBound < $1.place.lowerBound }
-        read = pins && hasChart ? ReadingLine.row(in: rows, at: scroll, current: read) : nil
-        let now = mark?.exercise ?? read
-        if lit != now {
-            lit = now
-        }
-    }
-}
-
-/// Scrolls the page only as far as it takes to show all of the part marked with an id.
-public struct ShowInScroll: Sendable {
-    private let show: @MainActor (AnyHashable) -> Void
-
-    init(_ show: @escaping @MainActor (AnyHashable) -> Void) {
-        self.show = show
-    }
-
-    @MainActor
-    public func callAsFunction(_ id: some Hashable) {
-        show(AnyHashable(id))
+    /// Picks out the set being put right in the chart, by its mark's id, or none.
+    public func fix(_ mark: Int?) {
+        pick(mark)
     }
 }
 
 extension EnvironmentValues {
-    @Entry public var showInScroll = ShowInScroll { _ in }
+    @Entry public var pageScroll = PageScroll(
+        open: { _ in },
+        makeGrow: { _, change in change() },
+        makeStep: { _, change in change() },
+        pick: { _ in },
+    )
+    /// The exercise whose row this is in.
+    @Entry var exerciseInScroll: String?
 }
 
 extension View {
     /// This row in a `HeartRateScroll` is the exercise `id`'s, as its chart knows it.
-    public func heartRateRow(_ id: String) -> some View {
+    func heartRateRow(_ id: String) -> some View {
         modifier(PlaceInScroll(place: .init(id: id), isExercise: true))
     }
 
-    /// Marks one of the parts a `HeartRateScroll` shows together as `id` (`ShowInScroll`).
-    func shownInScroll(as id: AnyHashable?, part: Int) -> some View {
+    /// Marks one of the parts a `HeartRateScroll` shows together as `id` (`PageScroll`).
+    public func shownInScroll(as id: AnyHashable?, part: Int = 0) -> some View {
         modifier(PlaceInScroll(place: id.map { .init(id: $0, part: part) }, isExercise: false))
+    }
+}
+
+extension View {
+    /// Tells the page how tall this part of its exercise's row is, whatever of it shows.
+    func tellsHeight(of part: ExercisePart) -> some View {
+        modifier(PartHeight(part: part))
+    }
+}
+
+private struct PartHeight: ViewModifier {
+    let part: ExercisePart
+
+    @Environment(HeartRateLink.self) private var link: HeartRateLink?
+    @Environment(\.exerciseInScroll) private var exercise
+
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+            if let exercise {
+                link?.put($0, of: part, in: exercise)
+            }
+        }
     }
 }
 

@@ -95,13 +95,21 @@ public struct FinishedWorkout: Equatable, Sendable {
         return done.map { matches($0.plan) } == true ? .done : nil
     }
 
+    /// The rows of the exercise `id` to set for next time: each with a set done. None for one
+    /// taken out of the workout before the finish.
+    public func rowsToSet(of id: Exercise.ID) -> [WorkoutExercise.ID] {
+        workout.exercises.map(\.id).filter { row in
+            workout.exercises.contains { $0.id == row && $0.exercise.id == id }
+                && workoutSession.sets.contains { $0.row == row }
+        }
+    }
+
     /// The numbers of `row` to set for next time, in order: its reps or time, its weight, and
     /// first its sets where fewer were done than planned.
     public func partsToSet(of row: WorkoutExercise.ID) -> [PlanPart] {
-        guard let before = workout.exercises.first(where: { $0.id == row }),
-              let difference = differences().first(where: { $0.id == row })
-        else { return [] }
-        let setsDiffer = difference.plan.sets != before.plan.sets
+        guard let before = workout.exercises.first(where: { $0.id == row }) else { return [] }
+        let difference = differences().first { $0.id == row }
+        let setsDiffer = difference.map { $0.plan.sets != before.plan.sets } ?? false
         return before.exercise.planParts.filter { $0 != .sets || setsDiffer }
     }
 
@@ -118,20 +126,22 @@ public struct FinishedWorkout: Equatable, Sendable {
     }
 
     /// The workout as it will be next time: as at the finish, each row chosen for at what was done
-    /// or at the numbers set. Only a row done at other numbers than its plan's: one put right to
-    /// match it, which the screen no longer asks about, keeps its plan.
+    /// or at the numbers set. What was done is a choice only where it differs from the plan: a
+    /// row put right to match it, which the screen no longer asks about, keeps its plan.
     public var next: Workout {
         var next = workout
-        for difference in differences() {
-            guard let choice = choices[difference.id],
-                  var row = next.exercises.first(where: { $0.id == difference.id }),
-                  let before = workout.exercises.first(where: { $0.id == difference.id })
+        guard !choices.isEmpty else { return next }
+        let differences = differences()
+        for before in workout.exercises {
+            guard let choice = choices[before.id],
+                  var row = next.exercises.first(where: { $0.id == before.id })
             else { continue }
-            // Merged, as a superset's rounds, which its first row speaks for, may have changed.
-            let plan = switch choice {
-            case .done: difference.plan
+            let plan: ExercisePlan? = switch choice {
+            case .done: differences.first { $0.id == before.id }?.plan
             case let .own(plan): plan
             }
+            guard let plan else { continue }
+            // Merged, as a superset's rounds, which its first row speaks for, may have changed.
             row.plan = row.plan.merging(plan, since: before.plan)
             next.update(row)
         }

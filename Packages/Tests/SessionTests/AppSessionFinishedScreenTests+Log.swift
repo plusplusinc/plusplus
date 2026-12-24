@@ -34,4 +34,19 @@ extension AppSessionFinishedScreenTests {
         let stored = try await fixture.store().finishedWorkoutSessions()
         #expect(stored.first { $0.id == id }.map(weight) == 45)
     }
+
+    @Test("One done as planned asks for more next time, there when the workout is next opened")
+    func setNextOnPlan() async throws {
+        var workout = workout
+        workout.exercises[0].plan.sets = 1
+        let session = try await finished(workout)
+        session.showFinished()
+        #expect(session.finished?.isAsPlanned == true)
+        var plan = workout.exercises[0].plan
+        plan.weight = Weight(450, .pounds)
+        session.setNext(workout.exercises[0].id, plan)
+        await session.writesLanded()
+        let saved = try await fixture.store().workout(workout.id, weightUnit: .pounds)
+        #expect(saved?.exercises[0].plan.weight?.amount == 450)
+    }
 }

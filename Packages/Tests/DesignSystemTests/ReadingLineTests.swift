@@ -16,12 +16,12 @@ struct ReadingLineTests {
     }
 
     /// The rows lit as the list goes from its top to its end, a point at a time.
-    private static func read(_ rows: [Row], height: CGFloat = 700) -> [Int] {
+    private static func read(_ rows: [Row], height: CGFloat = 700, by step: CGFloat = 1) -> [Int] {
         let end = (rows.last?.place.upperBound ?? 0) + 100
         let endY = max(end - height, 0)
         var read: [Int] = []
         var current: Int?
-        for y in stride(from: 0, through: endY, by: 1) {
+        for y in stride(from: 0, through: endY, by: step) {
             current = ReadingLine.row(
                 in: rows,
                 at: .init(y: y, endY: endY, height: height),
@@ -43,6 +43,15 @@ struct ReadingLineTests {
     ] as [[CGFloat]])
     func turns(heights: [CGFloat]) {
         #expect(Self.read(Self.rows(heights)) == Array(heights.indices))
+    }
+
+    @Test(
+        "With only a little room to scroll, every row still has its turn",
+        arguments: [12, 30, 90],
+    )
+    func shortScroll(room: CGFloat) {
+        let rows = Self.rows([90, 90, 90])
+        #expect(Self.read(rows, height: 770 - room, by: 0.25) == [0, 1, 2])
     }
 
     @Test("At rest at the top, past it, and with nothing to scroll, none is read")
@@ -86,13 +95,13 @@ struct ReadingLineTests {
                 current: current,
             )
         }
-        // The line is at 800, the edge, halfway through the scroll's 400 to 1200.
-        for y: CGFloat in [249, 250, 251] {
+        // The line is at 800, the edge, halfway from 400 to 1200, which it goes from 8 to 500.
+        for y: CGFloat in [253, 254, 255] {
             #expect(row(y, current: 0) == 0)
             #expect(row(y, current: 1) == 1)
         }
-        #expect(row(260, current: 0) == 1)
-        #expect(row(240, current: 1) == 0)
+        #expect(row(264, current: 0) == 1)
+        #expect(row(244, current: 1) == 0)
     }
 
     @Test("A row is scrolled to only as far as it takes, clear of what is pinned")

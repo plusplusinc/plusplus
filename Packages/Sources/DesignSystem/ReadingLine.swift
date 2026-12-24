@@ -28,7 +28,7 @@ nonisolated enum ReadingLine {
     ) -> ID? {
         guard scroll.y > start, scroll.endY > start, let first = rows.first, let last = rows.last
         else { return nil }
-        let progress = min(scroll.y / scroll.endY, 1)
+        let progress = min((scroll.y - start) / (scroll.endY - start), 1)
         let end = scroll.endY + scroll.height
         let line = first.place.lowerBound + (end - first.place.lowerBound) * progress
         // The end is the last row's whatever is held.
