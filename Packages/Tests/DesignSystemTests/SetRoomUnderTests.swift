@@ -2,7 +2,7 @@ import CoreGraphics
 import Testing
 @testable import DesignSystem
 
-/// What follows the set, "then rest 0:06", on its line under the figures where the sets are
+/// What follows the set, "next rest 0:06", on its line under the figures where the sets are
 /// labeled (`SetRoom.underGoing(_:rest:)`): gone with the figures while a rest or "Start in"
 /// has their place, there while a timed set counts.
 @Suite("The words under a set's figures")

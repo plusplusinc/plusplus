@@ -14,9 +14,9 @@ struct RowParts {
     let after: CaptionEnd?
 }
 
-/// What follows a set at the end of the current exercise's caption line, "then rest 1:00", and
-/// in words for VoiceOver, "then rest 1 minute".
+/// What follows a set at the end of the current exercise's caption line, "next rest 1:00", and
+/// in words for VoiceOver, "next rest 1 minute".
 struct CaptionEnd: Equatable {
-    let text: String
+    let text: RowFocus.After
     let spoken: String
 }

@@ -3,7 +3,7 @@ import SwiftUI
 /// The rest between two sets of the current exercise, which takes the place of its figures
 /// (`SetRoom`): "Rest" in a caption's style over the countdown in a figure's, white while paused.
 /// Logging the set swaps the two on one curve from the tap (`SetMotion.restSwap`): the set's
-/// parts fade as they drop a few points, "then rest 1:00" at the caption line's end with them,
+/// parts fade as they drop a few points, "next rest 1:00" at the caption line's end with them,
 /// then the rest's fade in as they rise into place; at the rest's end they swap back the same
 /// way. Skip rest, filling, and +15 s are at the bottom, in the key's place (`CountKeys`).
 public struct SetRest {
@@ -32,7 +32,7 @@ public struct SetRest {
         turns || isOver
     }
 
-    /// Whether a rest runs in the slot: "then rest 1:00" goes for a rest only, and stays through
+    /// Whether a rest runs in the slot: "next rest 1:00" goes for a rest only, and stays through
     /// "Start in" and a set's count, as through a reps set.
     var isResting: Bool {
         isRunning && kind == .rest
@@ -116,7 +116,7 @@ public struct SetRest {
 /// capitals' tops at theirs, and the countdown stands a line lower than the figures, which the
 /// swap's fade and rise carry, the figures gone before it shows. The number row is as tall as the
 /// taller of its two states, so nothing below moves as they swap. Where the sets are labeled
-/// (`SetLine`), what follows the set, "then rest 2:00", sits on a line under the figures'
+/// (`SetLine`), what follows the set, "next rest 2:00", sits on a line under the figures'
 /// captions, in that unseen line's room, and goes with the figures for a rest or "Start in";
 /// under a timed set's own count it stays, as it stays beside a reps set's figures.
 ///
@@ -233,7 +233,7 @@ struct SetRoom: View, Animatable {
 
     /// How far the words under the figures have gone, `going` being the figures': with them
     /// under a rest and "Start in", never under a timed set's own count, which they follow as
-    /// they follow a reps set's figures ("then rest 0:06").
+    /// they follow a reps set's figures ("next rest 0:06").
     static func underGoing(_ going: CGFloat, rest: SetRest?) -> CGFloat {
         rest?.kind == .count ? 0 : going
     }
@@ -359,7 +359,7 @@ extension SetRest.Kind {
     }
 }
 
-/// A part of the set outside the figures slot, "then rest 1:00" at the caption line's end, going
+/// A part of the set outside the figures slot, "next rest 1:00" at the caption line's end, going
 /// as the rest comes in and back as it ends, on the slot's own fade, in place: words at the line's
 /// end never move or cross the words beside them. `swap` as `SetRoom`'s.
 struct SetRoomGoing: ViewModifier, Animatable {

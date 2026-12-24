@@ -9,7 +9,7 @@ import Testing
 /// screen composes them, each held still (`pausedLeft`): "Start in" over its count, the set's
 /// time at the caption line's end, over the key's room kept empty, since no key shows through
 /// it; the set's own count where the figures stand,
-/// "then rest" at the line's end, over "Log early", gray, filling with purple from its leading
+/// "next rest" at the line's end, over "Log early", gray, filling with purple from its leading
 /// edge, its label dark over the purple and light over the gray, beside "+15 s"; and paused, the
 /// count white over Continue. At AX5, both keys' words whole.
 @Suite("Timed set")
@@ -47,7 +47,7 @@ struct TimedSetSnapshotTests {
         .background(Color.pp(.background))
     }
 
-    private static func plank(after: String?, side: String? = nil) -> RowFocus {
+    private static func plank(after: RowFocus.After?, side: String? = nil) -> RowFocus {
         RowFocus(
             place: SetPlace(word: "Set", number: 2, total: 3),
             side: side,
@@ -83,9 +83,9 @@ struct TimedSetSnapshotTests {
 
     @Test("Start in: 0:05, the set's time beside the side though its rest wraps, and no key")
     func startIn() {
-        var focus = Self.plank(after: "30 seconds", side: "Left")
+        var focus = Self.plank(after: .init("30 seconds"), side: "Left")
         focus.place = SetPlace(word: "Round", number: 1, total: 3)
-        focus.afterRoom = ["30 seconds", "then rest 0:30"]
+        focus.afterRoom = [.init("30 seconds"), .init(label: "next", "rest 0:30")]
         let plank = Row(
             title: "Side plank",
             detail: ["3 × 30s per side"],
@@ -107,7 +107,7 @@ struct TimedSetSnapshotTests {
         let plank = Row(
             title: "Plank",
             detail: ["3 × 30s"],
-            focus: Self.plank(after: "then rest 0:30"),
+            focus: Self.plank(after: .init(label: "next", "rest 0:30")),
             bars: Self.bars,
             setRest: Self.count(left: 15),
         )
@@ -122,7 +122,7 @@ struct TimedSetSnapshotTests {
         let plank = Row(
             title: "Plank",
             detail: ["3 × 30s"],
-            focus: Self.plank(after: "then rest 0:30"),
+            focus: Self.plank(after: .init(label: "next", "rest 0:30")),
             bars: Self.bars,
             setRest: Self.count(left: 2),
         )
@@ -137,7 +137,7 @@ struct TimedSetSnapshotTests {
         let plank = Row(
             title: "Plank",
             detail: ["3 × 30s"],
-            focus: Self.plank(after: "then rest 0:30"),
+            focus: Self.plank(after: .init(label: "next", "rest 0:30")),
             bars: Self.bars,
             setRest: Self.count(left: 18, isPaused: true),
         )
@@ -152,7 +152,7 @@ struct TimedSetSnapshotTests {
         let sidePlank = Row(
             title: "Side plank",
             detail: ["3 × 30s per side"],
-            focus: Self.plank(after: "then rest 0:30", side: "Right"),
+            focus: Self.plank(after: .init(label: "next", "rest 0:30"), side: "Right"),
             bars: Self.bars,
             setRest: Self.count(left: 20),
         )

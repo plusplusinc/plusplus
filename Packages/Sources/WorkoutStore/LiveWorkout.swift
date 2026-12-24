@@ -133,7 +133,7 @@ extension LiveWorkout {
     }
 
     /// What follows a set, as its caption line's end says it: "last set" on the workout's last,
-    /// "then rest 1:00" where a rest will run after it.
+    /// "next rest 1:00" where a rest will run after it.
     public enum Follower: Equatable, Sendable {
         case lastSet
         case rest(seconds: Int)
