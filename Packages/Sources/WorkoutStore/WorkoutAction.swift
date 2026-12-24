@@ -11,8 +11,10 @@ public enum WorkoutAction: Equatable, Sendable {
     case log(PlannedSet, done: SetNumbers? = nil)
     /// Changes what a logged set was done at, or what the set whose turn it is will be logged
     /// at, and nothing else: its plan's numbers, its place, its times, and the row's plan stay.
-    /// A change to any other set not logged changes nothing.
-    case change(PlannedSet, to: SetNumbers)
+    /// A change to any other set not logged changes nothing. With `only` a part, the reps or time
+    /// or the weight, the set's other value stays as the device applying it has it, so one value
+    /// changed on each of two devices leaves both changed.
+    case change(PlannedSet, to: SetNumbers, only: PlanPart? = nil)
     case skipRest
     case extendRest(by: Int)
     case extendCount(by: Int)
@@ -38,7 +40,9 @@ extension LiveWorkout {
                 return workoutSession
             }
             return logging(set, of: row, done: done, at: date)
-        case let .change(set, numbers): return changing(set, to: numbers)
+        case let .change(set, numbers, part):
+            let held = part == nil ? nil : self.numbers(of: set)
+            return changing(set, to: held?.taking(part, from: numbers) ?? numbers)
         case .skipRest: return skippingRest(at: date)
         case let .extendRest(seconds): return extendingRest(by: seconds, at: date)
         case let .extendCount(seconds): return extendingCount(by: seconds, at: date)

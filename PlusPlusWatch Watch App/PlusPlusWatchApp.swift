@@ -188,6 +188,8 @@ struct WorkoutPages: View {
     @Environment(\.forcesDim) private var forcesDim
     /// The last second of the workout's clock, wrist up.
     @State private var second = Date.now
+    /// The number of the current set the crown has.
+    @State private var taken: TakenNumber?
     @Environment(\.isLuminanceReduced) private var isWristDown
 
     var body: some View {
@@ -202,6 +204,10 @@ struct WorkoutPages: View {
             if frozenAt == nil, !isStill {
                 await keepTime()
             }
+        }
+        .onChange(of: isStill) {
+            // A lowered wrist brushes the crown.
+            taken = nil
         }
     }
 
@@ -242,6 +248,7 @@ struct WorkoutPages: View {
     private func turned(to page: Page) {
         guard page != self.page else { return }
         self.page = page
+        taken = nil
         leaveEnding()
     }
 
@@ -274,11 +281,27 @@ struct WorkoutPages: View {
     @ViewBuilder
     private func setPage(at date: Date) -> some View {
         if let face = live.watchFace(at: date) {
-            SetPage(face: face, heartRate: shownHeartRate(at: date)) { tap in
+            SetPage(
+                face: face,
+                heartRate: shownHeartRate(at: date),
+                turning: turning,
+            ) { tap in
                 act(tap.action(on: live))
             }
         } else {
             IdlePage()
+        }
+    }
+
+    /// The current set's numbers, each step an action on the workout.
+    private var turning: NumberTurning {
+        let set = live.currentSet
+        return NumberTurning(taken: $taken) { part in
+            set.map { live.turns(part, of: $0) } ?? 0 ... 0
+        } turn: { part, steps in
+            if let set, let change = live.turning(part, of: set, by: steps) {
+                act(change)
+            }
         }
     }
 

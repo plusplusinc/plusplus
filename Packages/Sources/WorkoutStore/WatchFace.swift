@@ -103,6 +103,13 @@ public struct WatchFace: Equatable, Sendable {
     /// A set's figures in words, one for each, as the phone's current exercise reads them, for
     /// VoiceOver: "10 reps per side", "50 pounds". Empty with no figures in the middle.
     public var spokenFigures: [String] = []
+    /// The set whose figures show, and what each figure is: the part a tap on it takes for the
+    /// crown to change (`LiveWorkout.turning(_:of:by:)`). No parts where the phone's sheet for
+    /// the set steps none, as for one done a side at a time.
+    public var set: PlannedSet?
+    public var turns: [PlanPart] = []
+    /// The set's figures as its plan has them, the same whatever it is changed to.
+    public var plannedFigures: [PlanFigure] = []
 
     /// The caption's runs that show, without those VoiceOver alone hears ("Set ").
     public var shownRuns: [CaptionRun] {
@@ -181,6 +188,10 @@ extension LiveWorkout {
             let key = logText.map { WatchFace.Key.log($0) }
             var face = setFace(set, locale: locale, middle: .figures(figures), key: key)
             face.spokenFigures = item?.spokenFigureParts(side: set.side, locale: locale) ?? []
+            face.set = set
+            face.turns = sheetParts(of: set)
+            face.plannedFigures = row(of: set)?.at(round: set.round)
+                .shownFigures(side: set.side, locale: locale) ?? []
             return face
         case let .resting(rest):
             let left = rest.shownLeft(atClock: clock)

@@ -38,6 +38,8 @@ public final class WatchWorkout {
     /// Runs alone, with no phone: the demo.
     private(set) var isAlone = false
     var clock: Task<Void, Never>?
+    /// The save and send a number just changed waits for (`changedSoon()`).
+    var changing: Task<Void, Never>?
     private var listening: Task<Void, Never>?
     var resending: Task<Void, Never>?
     /// Whether a workout session runs to send on: one begun or recovered here, or one the phone
@@ -215,7 +217,11 @@ public final class WatchWorkout {
         if !followsSession {
             followPause(from: before)
         }
-        changed()
+        if case .change = action {
+            changedSoon()
+        } else {
+            changed()
+        }
     }
 
     private func finishOnWrist(_ before: LiveWorkout, action: WorkoutAction, at date: Date) {
@@ -236,13 +242,6 @@ public final class WatchWorkout {
     }
 
     // MARK: What time does
-
-    /// Saves, sends, and sets the clock for the next change.
-    private func changed() {
-        write(linked.flatMap { try? JSONEncoder().encode($0) })
-        sendHeld()
-        reschedule()
-    }
 
     func reschedule() {
         clock?.cancel()
