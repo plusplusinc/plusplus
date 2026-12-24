@@ -68,7 +68,7 @@ with the feature.
   the one entry that shows a stored log), `SetMotion`, `RailPulse`, `SetBeat` in `RailRow.swift`.
   Where a workout is and what a log leads to are `LiveWorkout`'s, and where the screen is in
   showing a log `WorkoutPhase`'s, both in `WorkoutStore`; its timed beats run on the screen's
-  `SequenceTask` (`WorkoutScreen+Sequence.swift`).
+  `SequenceTask`.
 - Rests: `WorkoutScreen+Resting.swift`, `+RestDrawn.swift`, `RestBlock`, `SetRest`, `WorkoutRest`. "Start in"
   and a timed set's count: `WorkoutScreen+Timing.swift`, `TimedSet`; keys, `CountKeys`.
 - Dragging a row, and supersets: `RailDrag`, `RailLiftGesture`, `RailAutoscroll`, `LoopPen`
@@ -78,15 +78,15 @@ with the feature.
   `ActivityParts.swift` (`NextText`, `rolls(on:reduceMotion:)`), `WorkoutActivityWidget`, in
   `WorkoutActivity/`, which links no package: its colorsets copy `DesignSystem`'s. What they
   show is `LiveWorkout.activityState(at:locale:)`'s.
-- Drawer, Workouts: `SideDrawer`, `DrawerSwipe`, `DrawerMenu`, `DrawerButtonStyle`,
-  `WorkoutsScreen`, `WorkoutRow`, `LengthSheet`, `NeedsHeader`. The drawer's mark and a way through it: `drawerMarks()`, `DrawerWay`,
-  `AppSession.show(_:after:throughDrawer:markWait:)`. Routine: `WeekScreen`, `DayToggles`, `OrderRow`, `WorkoutNext`, `WorkoutScreen+Week.swift` (`NextMenu`).
+- Drawer, Workouts: `SideDrawer`, `DrawerPhase`, `DrawerSwipe`, `DrawerMenu`, `DrawerButtonStyle`,
+  `WorkoutsScreen`, `WorkoutRow`, `LengthSheet`, `NeedsHeader`. The drawer's mark and a trip through it: `drawerMarks()`, `DrawerTripMotion`,
+  `AppSession.show(_:after:throughDrawer:markWait:)`. Routine: `WeekScreen`, `DayToggles`, `OrderRow`, `RowArrival`, `OrderTurn`, `WorkoutNext`, `WorkoutScreen+Week.swift` (`NextMenu`).
 - Log: `LogScreen`, `LogScreen+Tabs.swift`, `WorkoutSessionScreen`, `DayGrid`, `LogRow`,
   `CountRow`, `PillButtonStyle`, `WorkoutLog`, `LogPeriod`, `PromptRow`, `CutAway`. Add exercise, Customize: `ExercisePicker`, `ExerciseListView`, `CustomizeScreen`,
-  `ExerciseForm`, `EquipmentChecklist`, `EquipmentEditor`, `BarSearchField`, `FilterBar`, `ChipSheet`, `FilterButtonRow`, `CreateLabel` (both lists').
+  `ExerciseForm`, `EquipmentChecklist`, `EquipmentEditor`, `BarSearchField` (`BarSearchPhase`), `FilterBar`, `ChipSheet`, `FilterButtonRow`, `CreateLabel` (both lists').
 - The title and a generated name typing in: `TitleTextView`, `EditableTitle+Typing.swift`,
   `SuggestionTiming`. The exercise sheet: `ValueRow`, `ValueRuler` (`RulerScale`), `TimePiece`,
-  `PlanValueRow`, `ExerciseSheet.swift`, its note `NoteCard` and `NoteSheet`; a set's own, `SetSheet`. The current exercise's
+  `PlanValueRow`, each set's own `SetSteps`, `SegmentedChoice`, `PiecedValue`, `ExerciseSheet.swift`, its note `NoteCard` and `NoteSheet`; a set's own, `SetSheet` (`SheetFit`). The current exercise's
   large numbers: `CurrentFigures`, sized by `CurrentFigure`.
 - Settings: `SettingsSheet` (`AppearanceChoice`, `HealthChoice`), `AboutScreen`, `SettingRow`, `InfoRow`, `AppearancePicture`, `PhoneScheme`,
   `Appearance`, `Look`, `Palette`, `sheetGround(filled:)`.
@@ -144,7 +144,7 @@ The code at each named spot works around it.
 - Controls in a navigation bar or `safeAreaBar` are hosted apart from the screen and ignore
   `accessibilityHidden`: behind the drawer each applies `.hiddenBehindDrawer()`. A bar item's
   elements update only with its host's state, so their state lives there (`BarSearchField`'s
-  `isOpen`). A
+  `phase`). A
   `TimelineView` in a navigation bar item looped layout with a count,
   stalling it: the time key ticks from a task (`WorkoutTimeKey`).
 - Attach a `confirmationDialog` outside the `NavigationStack`; inside, iOS shows a popover with
@@ -154,17 +154,15 @@ The code at each named spot works around it.
   Place a value by a scroll anchor, a fraction of the content (`RulerScale.anchor(of:)`), which
   holds at any width, and set offsets only once laid out.
 - A scroll view laid out while hidden (opacity 0) gets its UIKit view only when it first draws,
-  which starts at an offset from an earlier layout pass, not SwiftUI's current one: the AX5
-  sheet's weight ruler opened on 29 under 25 lb. Build it only while it shows
+  which starts at an offset from an earlier layout pass, not SwiftUI's current one. Build it only while it shows
   (`ValueRuler.shown(_:)`).
 - A lazy stack laid out again at a new text size puts back the scroll
   offset it had over the scroll anchor. Give it an identity per size (`.id(spacing)`).
 - A scroll asked from `onScrollGeometryChange` to a content's new end can stop at the old end:
-  the growth is reported before the scroll view takes it. Following only growths, the list
-  rested short of its end; follow every change short of the end
-  once the following has begun (`keepEndInView`, `EndFollow`).
+  the growth is reported before the scroll view takes it. Follow every change short of the end once the following has begun (`keepEndInView`, `EndFollow`).
 - A sheet's `.height` detent measures inside its safe area: grow it by the content's overflow
-  alone (`ExerciseSheet.fit(_:)`). A floating one gets that room, as a safe area.
+  alone (`ExerciseSheet.fit(_:)`). A floating one gets that room, as a safe area. Keep the
+  height it leaves a detent until it arrives, or it jumps in one frame (`SheetFit`).
 - `ViewThatFits` on the workout screen hung the app as the title took focus; use a small
   `Layout` (`FigureLayout`).
 - A hold on a row in a scroll view is a UIKit long press (`RailLiftGesture`) outside the row's

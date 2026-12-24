@@ -309,11 +309,15 @@ extension WorkoutKeyCountTests {
                 workoutSession: logged.beginningCount(at: back),
             )
             #expect(live.countStage(at: back) == stage, "Back \(away) s after the rest")
+            let count = try #require(live.setCount)
+            let status: StatusOfSet = stage == .startIn
+                ? .countingIn(count) : .doing(live.timedSet)
             for phase in [
                 WorkoutPhase.movingOn(move),
                 .fadingOn(next, isShown: false, isFromRest: true),
             ] {
                 let key = Self.key(live, phase: phase)
+                #expect(key.statusOfSet == status, "Back \(away) s, \(phase)")
                 #expect(key.drawnCount == live.countStage(at: back), "Back \(away) s, \(phase)")
                 #expect(key.waitsToStart == (stage == .startIn), "Back \(away) s, \(phase)")
             }

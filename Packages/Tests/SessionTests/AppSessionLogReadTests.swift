@@ -52,16 +52,18 @@ struct AppSessionLogReadTests {
         }
     }
 
-    /// The store's read, counted, the first held once it has read until `hold` lets go, and
-    /// failing the first time with `failsFirst`.
+    /// The store's read, counted, the first held once it has read, letting `hasRead` go, until
+    /// `hold` lets go, and failing the first time with `failsFirst`.
     private func reader(
         counting reads: Reads,
         holding hold: Hold?,
+        telling hasRead: Hold? = nil,
         failsFirst: Bool = false,
     ) -> () async throws -> [WorkoutSession] {
         { [store] in
             let read = try await store.finishedWorkoutSessions()
             if reads.add() == 1 {
+                hasRead?.letGo()
                 await hold?.waited()
                 if failsFirst {
                     throw CancellationError()
@@ -109,6 +111,27 @@ struct AppSessionLogReadTests {
         await delete.value
         #expect(reads.value == 2)
         #expect(session.log?.workoutSessions.map(\.id) == [kept.id])
+    }
+
+    @Test("A workout finished while a read runs is in the log once it lands, read again")
+    func finishReadsAgain() async throws {
+        let exercise = WorkoutExercise(exercise: Exercise.builtIn[0], weightUnit: .pounds)
+        let workout = Workout(name: "Push", exercises: [exercise])
+        let session = AppSession(workout: workout, store: store, namer: .muscleGroupsOnly)
+        session.start(on: workout.id)
+        let finished = try #require(session.workoutSession)
+        let reads = Reads()
+        let hasRead = Hold()
+        let hold = Hold()
+        let load = reader(counting: reads, holding: hold, telling: hasRead)
+        let first = await started { await session.refreshLog(reading: load) }
+        // Once the store has answered without it, so only another read can list it.
+        await hasRead.waited()
+        session.finish()
+        hold.letGo()
+        await first.value
+        #expect(reads.value == 2)
+        #expect(session.log?.workoutSessions.map(\.id).contains(finished.id) == true)
     }
 
     @Test("A delete while a read runs that fails still reads again, the deleted workout gone")

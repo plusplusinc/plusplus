@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 extension TitleWrappingUITests {
     /// Opens Log from the drawer, audits its empty History, and goes back to the Workouts
-    /// screen by its Go to Workouts, whose way through the drawer only the running app plays.
+    /// screen by its Go to Workouts, whose trip through the drawer only the running app plays.
     func logAtAX5(in app: XCUIApplication) throws {
         try XCTContext.runActivity(named: "Log at AX5 clips nothing; Go to Workouts goes") { _ in
             app.openDrawer(andTap: "Log")

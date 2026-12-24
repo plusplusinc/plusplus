@@ -209,6 +209,9 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
             XCTAssertEqual(grabber.value(becoming: "Expanded"), "Expanded")
             time.tap()
             XCTAssertTrue(app.buttons["Increase"].appears(), "Tapping Time opened no stepper")
+            app.buttons["Variable"].tap()
+            let first = app.descendants(matching: .any)["Set 1"]
+            XCTAssertTrue(first.appears(), "Variable opened no line for each set")
             attach(named: "sheet-expanded-ax5")
             // The sheet's title is in its bar, which caps it as it does the system's.
             try auditBelowTheBar(in: app, systemTexts: ["Kneeling hip flexor stretch"])

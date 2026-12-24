@@ -10,7 +10,7 @@ import XCTest
 /// Delete, which ends it on an empty History.
 @MainActor
 extension WorkoutFinishUITests {
-    /// When each beat comes is `AppSessionDrawerWayTests`', and Log's leaving the workout out
+    /// When each beat comes is `AppSessionDrawerTripTests`', and Log's leaving the workout out
     /// until it comes in is `LogPeriodTests`'; this is the key's wire through the session to
     /// the drawer and Log, which only the running app composes.
     func keyFinishGoesToLog(named name: String, in app: XCUIApplication) {
@@ -45,10 +45,11 @@ extension WorkoutFinishUITests {
                 dismiss.tap()
                 let ok = app.buttons["OK"]
                 XCTAssertTrue(ok.appears(), "The × left no note in the prompt's place")
-                XCTAssertTrue(dismiss.disappears(), "The × left the prompt on Log")
-                // At once, not after `settles()`: the note ends itself 5.4 s after it shows.
+                // At once, not after `settles()` or another check: the note ends itself 5.4 s
+                // after it shows.
                 ok.tap()
                 XCTAssertTrue(ok.disappears(), "OK left the note on Log")
+                XCTAssertTrue(dismiss.disappears(), "The × left the prompt on Log")
             }
     }
 
@@ -141,7 +142,7 @@ extension WorkoutFinishUITests {
     /// Run last, on a launch into the workout under way with its one set logged
     /// (`-seedWorkout 1`), so the dialog offers Finish at once. That a finish goes to Log by the
     /// drawer, from a workout pushed from the list too, and what interrupts it at each step, are
-    /// `AppSessionDrawerWayTests`' and `DrawerTripFinishTests`'; Log's Go to Workouts is
+    /// `AppSessionDrawerTripTests`'; Log's Go to Workouts is
     /// `TitleWrappingUITests`'. This is the wire from the system dialog's Finish workout, which
     /// only the running app composes, to the same finish as the key's.
     func dialogFinishGoesToLog(named name: String, in app: XCUIApplication) {

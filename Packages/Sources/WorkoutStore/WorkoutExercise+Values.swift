@@ -89,7 +89,8 @@ extension WorkoutExercise {
     }
 
     /// A timed set's time or a rest in its parts, as `value(of:)` reads it, or with `dialed`,
-    /// as `dialedValue(of:)` does; nil for sets, reps, and a weight. A time done one side at a
+    /// as `dialedValue(of:)` does; nil for sets, reps, a weight, and a time that is Variable,
+    /// which reads as text. A time done one side at a
     /// time ends "per side".
     public func timeParts(
         of part: PlanPart,
@@ -98,7 +99,7 @@ extension WorkoutExercise {
     ) -> TimeParts? {
         switch part {
         case .target:
-            guard case let .time(seconds) = plan.target else { return nil }
+            guard case let .time(seconds) = plan.target, !isVariable(part) else { return nil }
             let time = dialed ? Self.dialedTimeParts(seconds, locale: locale)
                 : TimeText.parts(seconds: seconds, locale: locale)
             return exercise.isPerSide ? time.with(words: "per side") : time
@@ -198,9 +199,11 @@ extension WorkoutExercise {
         TimeText.parts(seconds: seconds, bothUnits: true, locale: locale)
     }
 
-    /// A time as a ruler's label reads it, as a value does: "30s", "1m", "1m 30s".
+    /// A time as a ruler's label reads it, as a value does, "30s", "1m", "2m"; empty at a half
+    /// minute past the first, whose "17m 30s" ran into the "17m" and "18m" beside it.
     public static func rulerTime(_ seconds: Int, locale: Locale = .current) -> String {
-        TimeText.text(seconds: seconds, locale: locale)
+        seconds < 60 || seconds.isMultiple(of: 60)
+            ? TimeText.text(seconds: seconds, locale: locale) : ""
     }
 
     /// A rest as a sentence reads it, "1 min 35 sec" where a value reads "1m 35s", and "no rest"
@@ -216,8 +219,13 @@ extension WorkoutExercise {
     }
 
     /// A part's value as its open row reads it while a ruler sets it: a weight with one decimal,
-    /// a time or a rest in `dialedTimeParts`' shape; reps and sets as they read anywhere.
+    /// a time or a rest in `dialedTimeParts`' shape; reps and sets as they read anywhere; each
+    /// set's so where it is Variable, "30.0, 35.0, 40.0 lb".
     public func dialedValue(of part: PlanPart, locale: Locale = .current) -> String {
+        if isVariable(part) {
+            return variedText(of: part, dialed: true, locale: locale).map { qualified($0, part) }
+                ?? at(round: 1).dialedValue(of: part, locale: locale)
+        }
         if part == .weight {
             return dialedWeight(locale: locale)
         }

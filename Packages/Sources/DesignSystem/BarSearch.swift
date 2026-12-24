@@ -14,13 +14,14 @@ public struct BarSearch<Leading: View>: ViewModifier {
     @Binding var text: String
     let title: LocalizedStringKey
     let leading: Leading
+    /// Runs as the field comes in, inside its animation, not after it, as an `onChange` would.
     let onOpen: () -> Void
     /// Room the bar keeps at its leading edge for a button of its own, as the system's back
     /// button on a pushed screen: the item spans the rest.
     let leadingRoom: CGFloat
-    /// Whether the field is open, for a host that opens or closes it itself, as Equipment's
-    /// Create row does; nil keeps it here.
-    let isOpenByHost: Binding<Bool>?
+    /// Where the search is, for a host that closes it itself, as Equipment does once a piece is
+    /// made; nil keeps it here.
+    let phaseByHost: Binding<BarSearchPhase>?
     /// The field's Return.
     let onSubmit: () -> Void
 
@@ -28,8 +29,7 @@ public struct BarSearch<Leading: View>: ViewModifier {
     @State private var width: CGFloat = 0
     /// Held here, not in the item: the bar reads its item's elements again only as the host's
     /// state changes (`BarSearchField`).
-    @State private var isOpen = false
-    @State private var isSpanning: Bool
+    @State private var ownPhase: BarSearchPhase
 
     public init(
         text: Binding<String>,
@@ -37,7 +37,7 @@ public struct BarSearch<Leading: View>: ViewModifier {
         leading: Leading,
         onOpen: @escaping () -> Void,
         leadingRoom: CGFloat = 0,
-        isOpenByHost: Binding<Bool>? = nil,
+        phaseByHost: Binding<BarSearchPhase>? = nil,
         onSubmit: @escaping () -> Void = { },
     ) {
         self.init(
@@ -46,49 +46,41 @@ public struct BarSearch<Leading: View>: ViewModifier {
             leading: leading,
             onOpen: onOpen,
             leadingRoom: leadingRoom,
-            isOpenByHost: isOpenByHost,
+            phaseByHost: phaseByHost,
             onSubmit: onSubmit,
-            spanningAtRest: false,
+            startingAt: .closed,
         )
     }
 
-    /// `spanningAtRest` holds the item across the bar with the field closed, as at the close's
-    /// last frame, for a test to set beside the bar at rest.
+    /// `startingAt` holds the search at a phase, as `closing` for the close's last frame, for a
+    /// test to set beside the bar at rest.
     init(
         text: Binding<String>,
         title: LocalizedStringKey,
         leading: Leading,
         onOpen: @escaping () -> Void,
         leadingRoom: CGFloat,
-        isOpenByHost: Binding<Bool>?,
+        phaseByHost: Binding<BarSearchPhase>?,
         onSubmit: @escaping () -> Void,
-        spanningAtRest: Bool,
+        startingAt phase: BarSearchPhase,
     ) {
         _text = text
         self.title = title
         self.leading = leading
         self.onOpen = onOpen
         self.leadingRoom = leadingRoom
-        self.isOpenByHost = isOpenByHost
+        self.phaseByHost = phaseByHost
         self.onSubmit = onSubmit
-        _isSpanning = State(initialValue: spanningAtRest)
+        _ownPhase = State(initialValue: phase)
     }
 
-    /// Whether the field is open: the host's when it holds it, else this modifier's own.
-    private var open: Binding<Bool> {
-        isOpenByHost ?? $isOpen
-    }
-
-    /// Whether the item spans the bar always, drawing `leading` and the title.
-    private var spansAlways: Bool {
-        Leading.self != EmptyView.self
+    /// The host's phase when it holds it, else this modifier's own.
+    private var phase: Binding<BarSearchPhase> {
+        phaseByHost ?? $ownPhase
     }
 
     private var spans: Bool {
-        spansAlways || BarSearchField<Leading>.spans(
-            isOpen: open.wrappedValue,
-            isSpanning: isSpanning,
-        )
+        BarSearchField<Leading>.spansAlways || phase.wrappedValue.spansBar
     }
 
     public func body(content: Content) -> some View {
@@ -99,21 +91,12 @@ public struct BarSearch<Leading: View>: ViewModifier {
                 ToolbarItem(placement: .topBarTrailing) {
                     BarSearchField(
                         text: $text,
-                        // `BarSearchField` turns it inside the open's animation, so `onOpen`
-                        // runs in that transaction, not after it, as an `onChange` would.
-                        isOpen: Binding {
-                            open.wrappedValue
-                        } set: { isOpening in
-                            open.wrappedValue = isOpening
-                            if isOpening {
-                                onOpen()
-                            }
-                        },
-                        isSpanning: spansAlways ? .constant(true) : $isSpanning,
+                        phase: phase,
                         prompt: "Search",
                         width: width - 2 * Spacing.md - leadingRoom,
                         title: title,
                         leadingRoom: leadingRoom,
+                        onOpen: onOpen,
                         onSubmit: onSubmit,
                     ) { leading }
                 }
