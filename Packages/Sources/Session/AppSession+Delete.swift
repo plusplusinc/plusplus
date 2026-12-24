@@ -4,8 +4,8 @@ import WorkoutStore
 extension AppSession {
     /// Deletes a saved workout, its workout sessions staying stored. For the open one, its last
     /// edit lands and the session takes a new, empty workout and shows Workouts, whether the
-    /// deleted one was pushed or at the root, or Week, where one pushed from there goes back and
-    /// one deleted from Week's Add workout stays, before the store deletes it, so no save can bring
+    /// deleted one was pushed or at the root, or Week or Log, where one pushed from there goes back
+    /// and one deleted from Week's Add workout stays, before the store deletes it, so no save can bring
     /// it back. Refused for a workout in
     /// progress, and while a switch is under way. A
     /// delete that fails leaves the workout listed.
@@ -15,7 +15,12 @@ extension AppSession {
         defer { isSwitching = false }
         if id == current.id {
             await finishSaving()
-            show(Workout(), on: [.week, .weekWorkout].contains(screen) ? .week : .workouts)
+            let place: Screen = switch screen {
+            case .week, .weekWorkout: .week
+            case .logWorkout: .log
+            default: .workouts
+            }
+            show(Workout(), on: place)
         }
         do {
             try await store?.deleteWorkout(id)

@@ -162,6 +162,41 @@ struct LogSnapshotTests {
         }
         assertThemedSnapshots(of: view, width: Self.screenWidth)
     }
+
+    @Test("Balance, a group open: when it was last trained, then the workouts that train it")
+    func balanceOpen() {
+        let view = screen {
+            CountRow(
+                "Core",
+                count: "3",
+                fraction: 0.15,
+                isStressed: true,
+                isOpen: true,
+                spoken: "Core",
+            )
+            .padding(.bottom, Spacing.lg / 2)
+            Card("Core") {
+                line(AttributedString.monoNumbers(
+                    "Last trained 16 days ago",
+                    font: .ppRowDetailNumber,
+                ))
+                .padding(.top, Spacing.md)
+                .padding(.bottom, Spacing.sm)
+                RowLine()
+                TrainedByRow("Full body", sets: "9 sets", next: .up("Today"), spoken: "")
+                RowLine()
+                TrainedByRow(
+                    "Legs, core, and a long finisher of carries and sled pushes",
+                    sets: "6 sets",
+                    next: .coming("Thursday"),
+                    spoken: "",
+                )
+                RowLine()
+                TrainedByRow("Morning stretch", sets: "2 sets", spoken: "")
+            }
+        }
+        assertThemedSnapshots(of: view, width: Self.screenWidth)
+    }
 }
 
 #endif

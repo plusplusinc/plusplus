@@ -112,6 +112,19 @@ extension WorkoutFinishUITests {
                 XCTAssertEqual(groups.count, 6, "Balance shows \(groups.count) muscle groups")
                 XCTAssertFalse(line.exists, "Balance still shows Diff's line")
             }
+        // Which workouts a group lists is `WorkoutBalanceTests`', and the pushes
+        // `AppSessionScreenTests`'; this is the wire through the running app's stack and back.
+        XCTContext
+            .runActivity(named: "A Balance row opens in place; its workout opens, and back") { _ in
+                app.buttons["Core, 1 set"].tap()
+                let trainedBy = app.buttons["log.trainedBy"]
+                XCTAssertTrue(trainedBy.settles(), "Core opened onto no workout")
+                XCTAssertTrue(trainedBy.label.hasPrefix(name), "It lists \(trainedBy.label)")
+                trainedBy.tap()
+                XCTAssertTrue(title.appears(), "The workout did not open")
+                app.tapBack()
+                XCTAssertTrue(trainedBy.appears(), "Back did not return to Core, still open")
+            }
         deleteFromHistory(named: name, in: app)
         dialogFinishGoesToLog(named: name, in: app)
     }

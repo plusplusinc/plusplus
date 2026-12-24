@@ -62,8 +62,9 @@ struct WorkoutLauncher: View {
                     WorkoutsScreen(session: session, namer: namer, finishBeats: $finishBeats)
                 case .week, .weekWorkout:
                     WeekScreen(session: session, namer: namer, finishBeats: $finishBeats)
-                case .log, .workoutSession:
-                    LogScreen(session: session)
+                case .log, .workoutSession, .logWorkout:
+                    LogScreen(session: session, namer: namer, finishBeats: $finishBeats)
+                        .id(session.logArrivals)
                 }
             }
             // A finish's hold before its trip to Log is still: no touch reaches the screen, its
