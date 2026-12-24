@@ -37,6 +37,8 @@ public final class WatchWorkout {
     /// The second way to the phone, for what the wrist holds once no workout session links the
     /// two (`queueHeld()`), and the phone's ends that answer it.
     let queue: WatchQueue
+    /// Where the last workout session taken is kept (`lastTaken`).
+    let defaults: UserDefaults
     private let haptic: @MainActor (WatchHaptic) -> Void
     let write: @MainActor (Data?) -> Void
     let now: () -> Date
@@ -105,8 +107,10 @@ public final class WatchWorkout {
         now: @escaping () -> Date = { .now },
         timer: any Clock<Duration> = ContinuousClock(),
         queue: WatchQueue = .unavailable,
+        defaults: UserDefaults = .standard,
     ) {
         self.mirror = mirror
+        self.defaults = defaults
         self.queue = queue
         self.write = write
         self.haptic = haptic
@@ -376,7 +380,7 @@ extension WatchWorkout {
         }
         switch message.body {
         case .hello where queued:
-            phoneLaunched(asking: message.session)
+            phoneLaunched(asking: message.session, ask: message.ask)
         case .hello:
             send(.hello, session: message.session)
             if linked?.sessionID == message.session {
@@ -388,7 +392,7 @@ extension WatchWorkout {
             // A queued end answers only what the wrist holds: a late copy never ends a Start.
             guard !queued || holds(message.session) else { return }
             take(end, for: message.session)
-        case .actions, .heartRate, .heartRates:
+        case .actions, .heartRate, .heartRates, .neverHad:
             break
         }
     }

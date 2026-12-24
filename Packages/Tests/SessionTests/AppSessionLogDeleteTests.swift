@@ -64,33 +64,4 @@ struct AppSessionLogDeleteTests {
         let stored = try ModelContext(container).fetch(FetchDescriptor<StoredWorkoutSession>())
         #expect(stored.isEmpty)
     }
-
-    @Test("A delete the store refuses leaves the workout in the log")
-    func failedDeleteListed() async throws {
-        // A folder of its own, so its removal takes SQLite's files beside the store too.
-        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "PlusPlus.store")
-        let workoutSession = finished(at: 10)
-        try await Store(modelContainer: ModelContainer(
-            for: Store.schema,
-            configurations: ModelConfiguration(schema: Store.schema, url: url),
-        )).save(workoutSession)
-        // The same file opened read-only: its reads work, and its saves throw.
-        let readOnly = try ModelContainer(
-            for: Store.schema,
-            configurations: ModelConfiguration(schema: Store.schema, url: url, allowsSave: false),
-        )
-        await #expect(throws: (any Error).self) {
-            try await Store(modelContainer: readOnly).deleteWorkoutSession(workoutSession.id)
-        }
-        let session = AppSession(
-            workout: workout,
-            store: Store(modelContainer: readOnly),
-            namer: .muscleGroupsOnly,
-        )
-        await session.deleteWorkoutSession(workoutSession.id)
-        #expect(session.log?.workoutSessions == [workoutSession])
-    }
 }

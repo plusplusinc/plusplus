@@ -14,13 +14,19 @@ extension AppSession {
     func refreshRecent(reading load: () async throws -> [Workout]) async {
         let switchesBefore = switches
         do {
-            let read = try await load()
+            let read = try await writes.reading(load)
             guard switches == switchesBefore else { return }
-            saved = read
+            saved = withUnstored(read)
             hasReadSaved = true
             keepSavedInWeekPlan()
         } catch {
             Logger.session.error("The saved workouts didn't load: \(error)")
         }
+    }
+
+    /// Workouts `read` from the store, as they are with what it refused so far (`StoreWrites`):
+    /// each edited, deleted, and read through the exercises as the session has them.
+    func withUnstored(_ read: [Workout]) -> [Workout] {
+        writes.waiting.isEmpty ? read : writes.over(read).map { $0.read(as: exercises) }
     }
 }

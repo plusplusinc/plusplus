@@ -231,7 +231,7 @@ struct LogScreen: View {
         }
         Task {
             await session.deleteWorkoutSession(id)
-            // Gone from the log once stored; back in History if the delete failed.
+            // Gone from the log by now.
             withAnimation(.snappy) {
                 _ = leaving.remove(id)
             }

@@ -1,4 +1,5 @@
 import Foundation
+import WorkoutStore
 
 /// A relaunch of either app: on the Watch, the workout session the system kept, and what the wrist
 /// held; on the phone, the workout running here, handed to it again.
@@ -27,14 +28,41 @@ extension WatchWorkout {
     /// (`PhoneLink.askQueued(about:)`): what the wrist holds goes back, and the workout session is
     /// mirrored to it again, as the launch before took the mirrored one with it. In turn with a
     /// recovery, as the hello may be what launched the Watch's app, and with another hello's.
-    func phoneLaunched(asking id: UUID) {
-        guard holds(id) else { return }
-        queueHeld()
+    ///
+    /// A Start still waiting for its workout hands its session over too: the launch that made it
+    /// quit before sending one. With none, a workout never taken here is answered, for the phone
+    /// to open the app for it; one taken and let go since (`lastTaken`) stays gone.
+    func phoneLaunched(asking id: UUID, ask: UUID?) {
+        if holds(id) {
+            queueHeld()
+        } else if lastTaken == id {
+            return
+        } else if awaitedStart == nil {
+            answerNeverHad(id, ask: ask)
+            return
+        }
         inTurn {
-            guard self.hasSession, self.linked?.sessionID == id else { return }
+            guard self.hasSession, self.linked?.sessionID == id || self.awaitedStart != nil
+            else { return }
             await self.mirror.mirrorAgain()
         }
     }
+
+    private func answerNeverHad(_ id: UUID, ask: UUID?) {
+        guard let ask,
+              let data = try? LinkMessage(session: id, body: .neverHad(ask: ask)).encoded()
+        else { return }
+        queue.send(data)
+    }
+
+    /// The workout session last taken from the phone, kept on the device past its end, a Leave,
+    /// or a relaunch: the phone, which may still run it, is not asked to start it here again.
+    var lastTaken: UUID? {
+        get { defaults.string(forKey: Self.lastTakenKey).flatMap(UUID.init(uuidString:)) }
+        set { defaults.set(newValue?.uuidString, forKey: Self.lastTakenKey) }
+    }
+
+    private static let lastTakenKey = "watchLink.lastTaken"
 
     /// A workout session the system kept through a relaunch is taken back with the
     /// workout saved, or ended with none, unless a Start the phone ran meanwhile now waits. A

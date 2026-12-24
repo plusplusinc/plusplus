@@ -18,6 +18,11 @@ public actor Store {
         queue.asUnownedSerialExecutor()
     }
 
+    #if DEBUG
+    /// Which saves a test refuses (`refuseSaves(where:)`).
+    var refuses: (@Sendable (_ models: Set<String>) -> Bool)?
+    #endif
+
     /// Returns once every call made on the store before it has run: the queue runs them in turn.
     public func callsLanded() { }
 
@@ -161,20 +166,6 @@ public actor Store {
     public func deleteWorkoutSession(_ id: WorkoutSession.ID) throws {
         guard let stored = try storedWorkoutSession(id: id), stored.endedAt != nil else { return }
         try saveOrRollback { modelContext.delete(stored) }
-    }
-
-    /// Makes `changes` and saves them, or, when either throws, undoes every change since the last
-    /// save and rethrows: reads still return what was stored before, and no later save of
-    /// something else lands the write unasked. Every write in the store goes through this, so none
-    /// is ever left pending, and a rollback drops only the write that failed.
-    func saveOrRollback(_ changes: () throws -> Void) throws {
-        do {
-            try changes()
-            try modelContext.save()
-        } catch {
-            modelContext.rollback()
-            throw error
-        }
     }
 
     /// A workout cleared to nothing is kept only while it is in progress; ending the workout
@@ -348,6 +339,23 @@ public actor Store {
 }
 
 extension Store {
+    /// Makes `changes` and saves them, or, when either throws, undoes every change since the last
+    /// save and rethrows: reads still return what was stored before, and no later save of
+    /// something else lands the write unasked. Every write in the store goes through this, so none
+    /// is ever left pending, and a rollback drops only the write that failed.
+    func saveOrRollback(_ changes: () throws -> Void) throws {
+        do {
+            try changes()
+            #if DEBUG
+            try refuseIfAsked()
+            #endif
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
+    }
+
     func storedWorkoutSession(id: UUID) throws -> StoredWorkoutSession? {
         var descriptor =
             FetchDescriptor<StoredWorkoutSession>(predicate: #Predicate { $0.id == id })

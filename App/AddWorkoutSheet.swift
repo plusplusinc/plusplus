@@ -100,7 +100,7 @@ struct AddWorkoutSheet: View {
         }
         Task {
             await onDelete(id)
-            // Gone from `workouts` once stored; back in the list if the delete failed.
+            // Gone from `workouts` by now; back in the list if a switch was under way.
             withAnimation(.snappy) {
                 _ = leaving.remove(id)
             }

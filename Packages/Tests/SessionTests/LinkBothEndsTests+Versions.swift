@@ -43,4 +43,37 @@ extension LinkBothEndsTests {
         #expect(finished.sets.map(\.numbers) == numbers)
         _ = link
     }
+
+    /// `LinkMessage` as the builds before `ask` have it.
+    private struct MessageBefore: Decodable {
+        let wire: Int
+        let session: UUID
+        let body: LinkMessage.Body
+    }
+
+    @Test("A Watch build before the phone's hello said which launch asks reads it as before")
+    func helloToWatchBehind() throws {
+        let link = launchLink()
+        session.start(on: workout.id, at: .now)
+        let id = try #require(session.workoutSession?.id)
+        wire.quitPhone()
+        let relaunched = launchLink()
+        let hello = try #require(wire.waitingForWatch.first { $0.body == .hello })
+        #expect(hello.ask != nil)
+        let read = try JSONDecoder().decode(MessageBefore.self, from: hello.encoded())
+        #expect(read.wire == LinkMessage.version)
+        #expect(read.session == id)
+        #expect(read.body == .hello)
+        _ = (link, relaunched)
+    }
+
+    @Test("A phone build before its hello said which launch asks gets no answer")
+    func helloFromPhoneBehind() async throws {
+        let ask = UUID()
+        try wire.queueToWatch(LinkMessage(session: UUID(), body: .hello))
+        try wire.queueToWatch(LinkMessage(session: ask, body: .hello, ask: ask))
+        wire.deliverToWatch()
+        #expect(await eventually { !wire.waitingForPhone.isEmpty })
+        #expect(wire.waitingForPhone.map(\.session) == [ask])
+    }
 }

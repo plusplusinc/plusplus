@@ -29,8 +29,9 @@ extension AppSession {
             return
         }
         // Checked again after the read: a tap meanwhile keeps what it touched.
-        guard case let .workout(next) = launch, launchPick?.id == current.id,
-              next.id != current.id, mayRepick
+        guard case let .workout(read) = launch, launchPick?.id == current.id,
+              read.id != current.id, mayRepick,
+              let next = withUnstored([read]).first(where: { $0.id == read.id })
         else { return }
         show(next, on: .workout)
         launchPick = (next.id, now())
@@ -103,13 +104,10 @@ extension AppSession {
         weekPlan = plan
         let previous = weekPlanSave
         let open = current.id
-        weekPlanSave = Task { [store] in
+        weekPlanSave = Task { [writes] in
             await previous?.value
-            do {
-                try await store?.save(plan, keeping: [open])
-            } catch {
-                Logger.session.error("The week plan didn't save: \(error)")
-            }
+            let kept = writes.unstoredWorkouts.union([open])
+            await writes.land(.save(.weekPlan) { try await $0.save(plan, keeping: kept) })
         }
     }
 
