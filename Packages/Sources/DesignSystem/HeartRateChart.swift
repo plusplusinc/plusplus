@@ -31,7 +31,7 @@ public struct HeartRateChart: View {
     @State private var isDrawn = false
     @State private var isTouched = false
     /// How wide three digits are, and how high one is with a little room.
-    @ScaledMetric(relativeTo: .caption) private var digits: CGFloat = 22
+    @ScaledMetric(relativeTo: .caption) private var digits: CGFloat = 24
     @ScaledMetric(relativeTo: .caption) private var digit: CGFloat = 12
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

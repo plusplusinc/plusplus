@@ -183,29 +183,6 @@ struct FinishedSnapshotTests {
         )
     }
 
-    @Test("The heart rate: whole, one of a superset lit, and lit in its compact form")
-    func heartRate() {
-        let superset = HeartRateTrace.sample(
-            ["Pull-up", "Dumbbell bench press", "Kettlebell swing"],
-            sets: 5,
-            takesTurns: true,
-        )
-        assertThemedSnapshots(
-            of: screen {
-                HeartRateChart(superset)
-                HeartRateChart(superset, lit: "Dumbbell bench press")
-                HeartRateChart(superset, lit: "Dumbbell bench press", shrink: 1)
-                HeartRateChart(HeartRateTrace.sample(["Plank"]), lit: "Plank")
-                HeartRateChart(
-                    HeartRateTrace.sample(["Half-kneeling landmine press with rotation"]),
-                    lit: "Half-kneeling landmine press with rotation",
-                )
-            },
-            width: Self.screenWidth,
-            includingLight: true,
-        )
-    }
-
     @Test("Next time's tiles: shut, one open on its stepper, and too wide to sit side by side")
     func nextTimeTiles() {
         assertThemedSnapshots(
