@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// A heart that beats at the heart rate beside it: bright on each beat, then darker until the
-/// next, its size and place never changing. A new reading takes the next beat, never the one
+/// A heart that beats at the heart rate beside it: bright on each beat, then a little darker
+/// until the next, its size and place never changing. It is there to be found, not to draw the
+/// eye from the set: a slight change, with no sharp edge to it. A new reading takes the next beat,
+/// never the one
 /// under way, so the pace shifts without a skip. With no reading, with Reduce Motion, and off
 /// screen it stays bright and nothing runs.
 ///
@@ -16,14 +18,14 @@ struct HeartBeat: ViewModifier {
     @State private var isBright = true
     @State private var lastBeat: ContinuousClock.Instant?
 
-    /// How dark it goes between beats: plainly darker, and still a red heart.
-    private static let dark = 0.4
+    /// How dark it goes between beats: at 0.4 it drew the eye through a whole workout.
+    private static let dark = 0.72
 
     func body(content: Content) -> some View {
         let rate = reduceMotion || scenePhase == .background ? nil : rate
         let pace = rate.map(HeartPace.init)
         content
-            .animation(isBright ? .easeOut(duration: HeartPace.brightens) : pace?.darkening) {
+            .animation(isBright ? pace?.brightening : pace?.darkening) {
                 $0.opacity(isBright ? 1 : Self.dark)
             }
             .task(id: rate) {
@@ -43,7 +45,7 @@ struct HeartBeat: ViewModifier {
             lastBeat = next
             isBright = true
             // Cut short by a new reading, it darkens now rather than staying bright a beat.
-            try? await clock.sleep(until: next + HeartPace.staysBright, tolerance: .zero)
+            try? await clock.sleep(until: next + pace.untilDarkening, tolerance: .zero)
             isBright = false
         }
     }
@@ -54,17 +56,27 @@ struct HeartPace: Equatable {
     /// From one beat to the next.
     let period: Duration
 
-    static let brightens = 0.08
-    static let staysBright = Duration.milliseconds(120)
-    /// The longest it takes to darken, at a slow heart rate; at a fast one, over half the beat.
-    private static let darkens = 0.35
+    /// The longest it takes to brighten and to darken, at a slow heart rate; at a fast one, a
+    /// share of the beat each.
+    private static let brightens = 0.2
+    private static let darkens = 0.5
 
     init(_ rate: Int) {
         period = .seconds(60) / min(max(rate, 30), 240)
     }
 
+    var brightening: Animation {
+        .easeInOut(duration: untilDarkening / .seconds(1))
+    }
+
+    /// From a beat to where it is brightest, and darkens from.
+    var untilDarkening: Duration {
+        min(.seconds(Self.brightens), period * 0.3)
+    }
+
     var darkening: Animation {
-        .easeOut(duration: min(Self.darkens, period / .seconds(1) * 0.55))
+        let time = min(Self.darkens, period / .seconds(1) * 0.6)
+        return .easeInOut(duration: time)
     }
 
     /// The next beat: a period after the last, or now for the first and after a pause.

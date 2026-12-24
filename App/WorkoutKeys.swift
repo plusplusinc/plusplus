@@ -116,8 +116,9 @@ private struct EndWorkoutDialog: ViewModifier {
 
 /// The heart rate from the Watch, left of the workout's time in the bar, not a button: the
 /// newest reading of this workout's, by the rule the Watch's pages follow
-/// (`HeartRate.shown(_:startedAt:at:)`), so it goes once one is too old. With none, nothing
-/// shows, in the same room.
+/// (`HeartRate.shown(_:startedAt:at:)`), so it goes once one is too old. Its room is kept from
+/// the workout's first reading on, so one coming or going moves nothing; before it, and all
+/// through a workout with no Watch, it takes none, and the bar centers the workout's name.
 struct WorkoutHeartRate: View {
     let session: AppSession
     /// From when a reading is this workout's (`LiveWorkout.heartRateStart`).
@@ -129,15 +130,20 @@ struct WorkoutHeartRate: View {
 
     var body: some View {
         let shown = shown
-        HeartRateLabel(shown?.text, rate: shown?.rate)
-            .hiddenBehindDrawer()
-            .task(id: reading) {
-                guard let reading else { return }
-                let wait = reading.stale.timeIntervalSinceNow
-                guard await (try? Task.sleep(for: .seconds(wait), tolerance: .zero)) != nil
-                else { return }
-                shownAt = max(.now, reading.stale)
+        ZStack {
+            if let reading, reading.at >= start {
+                HeartRateLabel(shown?.text, rate: shown?.rate)
+                    .transition(.opacity)
             }
+        }
+        .hiddenBehindDrawer()
+        .task(id: reading) {
+            guard let reading else { return }
+            let wait = reading.stale.timeIntervalSinceNow
+            guard await (try? Task.sleep(for: .seconds(wait), tolerance: .zero)) != nil
+            else { return }
+            shownAt = max(.now, reading.stale)
+        }
     }
 
     private var shown: (text: String, rate: Int)? {
