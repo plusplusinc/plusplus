@@ -8,10 +8,8 @@ import SwiftUI
 /// average, and highest. With an exercise lit, its name and its average and highest, and the
 /// stretches of the line it drove are drawn heavier in the text's color, the rest of the line and
 /// the other sets' dots dimmed: a superset's exercises, done by turns, each have several. What a
-/// dot is, touching it tells: a finger on the chart picks the set nearest it as it comes down and
-/// as it moves sideways, with a tick from one to the next; the set's dot grows and the heading
-/// names it, with its beats. It stays picked once the finger lifts. A move more up or down than
-/// across is the scroll view's.
+/// dot is, touching it tells (`HeartRatePicker`): the set's dot grows and the heading names it,
+/// with its beats. A move more up or down than across is the scroll view's.
 ///
 /// It knows nothing of what is around it: the caller keeps what is `picked`, says how high the
 /// line goes, and with `shrink`, from 0 to 1, takes it to its compact form. The heading keeps
@@ -28,10 +26,6 @@ public struct HeartRateChart: View {
     private let onTouch: (Bool) -> Void
 
     @State private var isDrawn = false
-    @State private var isTouched = false
-    /// How wide three digits are, and how high one is with a little room.
-    @ScaledMetric(relativeTo: .caption) private var digits: CGFloat = 24
-    @ScaledMetric(relativeTo: .caption) private var digit: CGFloat = 12
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// `lit` is the exercise picked out, else the one of the set `picked`. `onPick` hears each set
@@ -57,32 +51,36 @@ public struct HeartRateChart: View {
     private static let drawing = 0.9
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.sm) {
-            HeartRateHeading(
+        HeartRatePicker(
+            heading: HeartRateHeading(
                 figures: trace.figures,
                 marks: trace.marks,
                 exercises: trace.exercises,
                 picked: picked,
-                lit: lit.flatMap { id in trace.exercises.first { $0.id == id } },
-            )
-            plot
-        }
-        .sensoryFeedback(.picked, trigger: picked?.id) { $1 != nil && isTouched }
+                lit: litExercise,
+            ),
+            spoken: trace.spoken,
+            // The exercise lit, or how many sets there are.
+            restingValue: litExercise.map { "\($0.name), \($0.spoken)" }
+                ?? trace.marks.spokenCount,
+            onPick: onPick,
+            onTouch: onTouch,
+            plot: plot,
+        )
         .onAppear { isDrawn = true }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(trace.spoken)
-        .accessibilityValue(picked?.spoken ?? restingValue)
-        .accessibilityHint(trace.marks.isEmpty ? "" : "Swipe up or down to go through the sets.")
-        .accessibilityAdjustableAction(step)
     }
 
-    private var plot: some View {
+    private var litExercise: HeartRateTrace.Exercise? {
+        trace.exercises.first { $0.id == lit }
+    }
+
+    private func plot(_ drawn: HeartRatePickerDrawn) -> some View {
         HeartRatePlot(
             trace: trace,
             lit: lit,
             picked: picked?.id,
-            isTouched: isTouched,
-            insets: insets,
+            isTouched: drawn.isTouched,
+            insets: drawn.insets,
         )
         .mask(alignment: .leading) {
             // Past the edges, so no round end is cut.
@@ -91,61 +89,14 @@ public struct HeartRateChart: View {
                 .scaleEffect(x: isDrawn || reduceMotion ? 1 : 0, anchor: .leading)
         }
         .animation(Animation.easeInOut(duration: Self.drawing), value: isDrawn)
-        .background { HeartRateGrid(lines: trace.lines, insets: insets, digit: digit) }
+        .background {
+            HeartRateGrid(lines: trace.lines, insets: drawn.insets, digit: drawn.digit)
+        }
         .frame(
             height: HeartRateMetrics.height
                 + (HeartRateMetrics.compact - HeartRateMetrics.height) * shrink
-                + insets.top + insets.bottom,
+                + drawn.insets.top + drawn.insets.bottom,
         )
-        .contentShape(.rect)
-        .modifier(HeartRateTouch(
-            trailing: insets.trailing,
-            pick: pick,
-            lift: { touch(false) },
-            forget: {
-                onPick(nil)
-                touch(false)
-            },
-        ))
-    }
-
-    private var insets: EdgeInsets {
-        // For a number, or a dot, at the very top or bottom.
-        let room = max(Spacing.sm, digit / 2)
-        return EdgeInsets(top: room, leading: 0, bottom: room, trailing: digits + Spacing.sm)
-    }
-
-    /// What VoiceOver reads until it steps to a set: the exercise lit, or how many sets there are.
-    private var restingValue: String {
-        if let exercise = trace.exercises.first(where: { $0.id == lit }) {
-            return "\(exercise.name), \(exercise.spoken)"
-        }
-        return trace.marks.spokenCount
-    }
-
-    private func pick(_ x: Double) {
-        guard let mark = trace.marks.mark(nearest: x) else { return }
-        touch(true)
-        if picked != mark {
-            onPick(mark)
-        }
-    }
-
-    private func touch(_ isOn: Bool) {
-        guard isTouched != isOn else { return }
-        isTouched = isOn
-        onTouch(isOn)
-    }
-
-    private func step(_ direction: AccessibilityAdjustmentDirection) {
-        let steps = switch direction {
-        case .increment: 1
-        case .decrement: -1
-        @unknown default: 0
-        }
-        if let mark = trace.marks.step(steps, from: picked) {
-            onPick(mark)
-        }
     }
 }
 

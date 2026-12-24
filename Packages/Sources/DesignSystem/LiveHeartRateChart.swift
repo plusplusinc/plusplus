@@ -71,7 +71,7 @@ public nonisolated struct LiveHeartRateTrace: Equatable, Sendable {
 /// Where readings stopped, a gray dot stays, with a dotted line on to now.
 ///
 /// The heading over it is its title and the workout's figures; a finger on the chart picks the
-/// set nearest it, which it then names, as in the after-workout chart.
+/// set nearest it, which it then names, as in the after-workout chart (`HeartRatePicker`).
 public struct LiveHeartRateChart: View {
     private let trace: LiveHeartRateTrace
     private let title: String
@@ -81,10 +81,6 @@ public struct LiveHeartRateChart: View {
     private let onPick: (HeartRateTrace.Mark?) -> Void
     private let onTouch: (Bool) -> Void
 
-    @State private var isTouched = false
-    /// How wide three digits are, and how high one is with a little room.
-    @ScaledMetric(relativeTo: .caption) private var digits: CGFloat = 24
-    @ScaledMetric(relativeTo: .caption) private var digit: CGFloat = 12
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The line's height, low enough to leave a rest's count in view under the card.
@@ -111,8 +107,8 @@ public struct LiveHeartRateChart: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.sm) {
-            HeartRateHeading(
+        HeartRatePicker(
+            heading: HeartRateHeading(
                 title: title,
                 figures: figures,
                 room: Self.room,
@@ -120,13 +116,18 @@ public struct LiveHeartRateChart: View {
                 exercises: [],
                 picked: picked,
                 lit: nil,
-            )
+            ),
+            spoken: title,
+            restingValue: restingValue,
+            onPick: onPick,
+            onTouch: onTouch,
+        ) { drawn in
             LiveHeartRatePlot(
                 trace: trace,
                 picked: picked?.id,
-                isTouched: isTouched,
-                insets: insets,
-                digit: digit,
+                isTouched: drawn.isTouched,
+                insets: drawn.insets,
+                digit: drawn.digit,
                 low: trace.range.lowerBound,
                 high: trace.range.upperBound,
                 head: trace.head,
@@ -135,32 +136,7 @@ public struct LiveHeartRateChart: View {
                 reduceMotion ? nil : .roll,
                 value: Ease(head: trace.head, range: trace.range),
             )
-            .frame(height: Self.height + insets.top + insets.bottom)
-            .contentShape(.rect)
-            .modifier(HeartRateTouch(
-                trailing: insets.trailing,
-                pick: pick,
-                lift: { touch(false) },
-                forget: {
-                    onPick(nil)
-                    touch(false)
-                },
-            ))
-        }
-        .sensoryFeedback(.picked, trigger: picked?.id) { $1 != nil && isTouched }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title)
-        .accessibilityValue(picked?.spoken ?? restingValue)
-        .accessibilityHint(trace.marks.isEmpty ? "" : "Swipe up or down to go through the sets.")
-        .accessibilityAdjustableAction { direction in
-            let steps = switch direction {
-            case .increment: 1
-            case .decrement: -1
-            @unknown default: 0
-            }
-            if let mark = trace.marks.step(steps, from: picked) {
-                onPick(mark)
-            }
+            .frame(height: Self.height + drawn.insets.top + drawn.insets.bottom)
         }
     }
 
@@ -169,29 +145,10 @@ public struct LiveHeartRateChart: View {
         let range: ClosedRange<Double>
     }
 
-    private var insets: EdgeInsets {
-        let room = max(Spacing.sm, digit / 2)
-        return EdgeInsets(top: room, leading: 0, bottom: room, trailing: digits + Spacing.sm)
-    }
-
     private var restingValue: String {
         [spokenFigures, trace.marks.isEmpty ? "" : trace.marks.spokenCount]
             .filter { !$0.isEmpty }
             .joined(separator: ", ")
-    }
-
-    private func pick(_ x: Double) {
-        guard let mark = trace.marks.mark(nearest: x) else { return }
-        touch(true)
-        if picked != mark {
-            onPick(mark)
-        }
-    }
-
-    private func touch(_ isOn: Bool) {
-        guard isTouched != isOn else { return }
-        isTouched = isOn
-        onTouch(isOn)
     }
 }
 
