@@ -117,8 +117,8 @@ extension WorkoutFinishUITests {
         dialogFinishGoesToLog(named: name, in: app)
     }
 
-    /// The words and the count's filter are `GroupDetailTests`' and `WorkoutFilterTests`', and the
-    /// moves `AppSessionScreenTests`'; this is the wire through the running app's stack and drawer.
+    /// The moves are `AppSessionScreenTests`'; this is the wire through the running app's stack
+    /// and drawer.
     private func balanceGoesToWorkouts(named name: String, in app: XCUIApplication) {
         XCTContext
             .runActivity(named: "A Balance row opens its group, whose row goes to Workouts") { _ in

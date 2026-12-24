@@ -50,15 +50,4 @@ struct GroupDetailTests {
         #expect(core.weeks[2].spokenText(locale: Fixture.locale, calendar: Fixture.calendar)
             == "Week of November 8, 1 set")
     }
-
-    @Test("The words fit each group: an arm workout, one workout for core")
-    func words() {
-        #expect(MuscleGroup.core.seeWorkoutsText(3, locale: Fixture.locale)
-            == "See 3 workouts for core")
-        #expect(MuscleGroup.back.seeWorkoutsText(1, locale: Fixture.locale)
-            == "See 1 workout for back")
-        #expect(MuscleGroup.shoulders.noWorkoutsText == "No workouts for shoulders yet.")
-        #expect(MuscleGroup.arms.createWorkoutTitle == "Create an arm workout")
-        #expect(MuscleGroup.legs.createWorkoutTitle == "Create a leg workout")
-    }
 }

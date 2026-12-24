@@ -4,26 +4,18 @@ import SwiftUI
 import WorkoutStore
 
 /// A muscle group's own screen, pushed onto Log from its Balance row: how it has been going, then
-/// what can be done about it. The group is the bar's inline title, with Log's period trailing.
+/// the way to its workouts. The group is the bar's inline title, with Log's period trailing.
 ///
 /// At the top, its sets in the period, the number purple, and when it was last trained; then the
-/// same sets as a bar for each week (`WeekBars`). Under them, a row says how many saved workouts
-/// Workouts' Muscle filter shows for the group, and goes there with it chosen (`onSeeWorkouts`),
-/// the way Log's Go to Workouts does; a green row makes a new workout, pushed over this, Add
-/// exercise coming up on the group. With no workout for it, a line says so in the first row's
-/// place.
+/// same sets as a bar for each week (`WeekBars`). Under them, one button, "Leg workouts" with the
+/// drawer's Workouts icon, goes to Workouts with the group chosen in its Muscle filter, the way
+/// Log's Go to Workouts does. It is the same with no workout for the group.
 struct MuscleGroupScreen: View {
     let group: MuscleGroup
     let session: AppSession
-    let namer: WorkoutNamer
-    @Binding var finishBeats: FinishBeats
-    /// End asked on the workout pushed over this, whose dialog Log shows outside the stack.
-    @Binding var pushedEnd: EndChoices?
-    /// Goes to Workouts, narrowed by the filter given.
-    let onSeeWorkouts: (WorkoutFilter) -> Void
+    /// Goes to Workouts, narrowed to the group.
+    let onSeeWorkouts: () -> Void
 
-    /// The saved workouts as a push left them (`AppSession.listed(heldWhilePushed:)`).
-    @State private var held: [Workout]?
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -37,7 +29,12 @@ struct MuscleGroupScreen: View {
                         calendar: calendar,
                     )
                     progress(detail)
-                    workoutsPart
+                    Button(action: onSeeWorkouts) {
+                        LinkRow(group.workoutsTitle, systemImage: "checklist")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("group.workouts")
+                    .padding(.top, Spacing.xl)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -46,20 +43,6 @@ struct MuscleGroupScreen: View {
             .padding(.bottom, Spacing.xl)
         }
         .background { Color.pp(.background).ignoresSafeArea() }
-        .navigationDestination(isPresented: isWorkoutPushed) {
-            OpenWorkoutScreen(
-                session: session,
-                namer: namer,
-                finishBeats: $finishBeats,
-                pushedEnd: $pushedEnd,
-            )
-        }
-        .onAppear { held = nil }
-        .onDisappear {
-            if session.screen == .groupWorkout(group) {
-                held = session.listed
-            }
-        }
         .navigationTitle(group.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -72,16 +55,6 @@ struct MuscleGroupScreen: View {
 
     private var calendar: Calendar {
         .current
-    }
-
-    private var isWorkoutPushed: Binding<Bool> {
-        Binding {
-            session.screen == .groupWorkout(group)
-        } set: { isPushed in
-            if !isPushed {
-                session.popWorkout()
-            }
-        }
     }
 
     @ViewBuilder
@@ -112,46 +85,5 @@ struct MuscleGroupScreen: View {
             text[range].foregroundColor = .pp(.done)
         }
         return text
-    }
-
-    /// The Workouts filter the row goes to, so its count is of what shows there.
-    private var filter: WorkoutFilter {
-        WorkoutFilter(muscleGroups: [group])
-    }
-
-    private var workoutsPart: some View {
-        let count = session.listed(heldWhilePushed: held).count { filter.passes($0.summary) }
-        return Card(group.workoutsTitle) {
-            if count > 0 {
-                Button { onSeeWorkouts(filter) } label: {
-                    LinkRow(
-                        group.seeWorkoutsText(count, locale: locale),
-                        detail: "In Workouts, filtered to \(group.name)",
-                    )
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("group.workouts")
-            } else {
-                Text(group.noWorkoutsText)
-                    .font(.ppRowDetail)
-                    .foregroundStyle(.pp(.textSecondary))
-                    .padding(.vertical, Spacing.md)
-            }
-            RowLine()
-            Button {
-                Task {
-                    await session.startNew(from: filter, pushing: .groupWorkout(group))
-                }
-            } label: {
-                CreateLabel(title: group.createWorkoutTitle, detail: nil)
-                    .padding(.vertical, Spacing.sm)
-                    .frame(maxWidth: .infinity, minHeight: Touch.minimum, alignment: .leading)
-                    .contentShape(.rect)
-                    .accessibilityElement(children: .combine)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("group.create")
-        }
-        .padding(.top, Spacing.xl)
     }
 }

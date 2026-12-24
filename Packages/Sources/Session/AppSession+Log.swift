@@ -5,18 +5,8 @@ extension AppSession {
     /// Shows Log and closes the drawer.
     public func showLog() {
         endTrip(showing: .log)
-        arriveOnLog()
-        closeDrawer()
-    }
-
-    /// Puts Log up. With a workout just finished to bring in, a Log of its own (`logArrivals`),
-    /// open on History: one finished from Log's own Balance would otherwise come back to the Log
-    /// it was pushed from, on Balance, with nothing to bring the workout in.
-    func arriveOnLog() {
         screen = .log
-        if justFinished != nil {
-            logArrivals += 1
-        }
+        closeDrawer()
     }
 
     /// Pushes a muscle group's own screen onto Log, from its Balance row.
@@ -24,10 +14,8 @@ extension AppSession {
         screen = .muscleGroup(group)
     }
 
-    /// Pops the muscle group's screen, as its back button and back swipe do, and with it a workout
-    /// pushed over it, as the back button's own menu does.
+    /// Pops the muscle group's screen, as its back button and back swipe do.
     public func popMuscleGroup() {
-        popWorkout()
         if case .muscleGroup = screen {
             screen = .log
         }

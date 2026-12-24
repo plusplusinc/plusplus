@@ -28,7 +28,6 @@ extension AppSessionDrawerTripTests {
             clock.advance(by: .seconds(10))
             await beats.value
             #expect(session.screen == .log)
-            #expect(session.logArrivals == 1, "a fresh Log, open on History, brings it in")
         }
         #expect(session.trip?.step == step)
         return session
