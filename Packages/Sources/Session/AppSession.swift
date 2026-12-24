@@ -277,7 +277,7 @@ public final class AppSession {
     }
 
     /// A workout cleared to nothing while in progress was kept; once it ends, it is deleted, as
-    /// any cleared workout is.
+    /// any cleared workout is. Called once `workoutSession` is nil, or the save keeps it.
     func deleteIfCleared() {
         if current.isEmpty {
             saves.yield(currentSave)

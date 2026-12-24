@@ -2,8 +2,8 @@ import Foundation
 
 // Where an exercise added to a workout starts: at the numbers last set for it in any workout, or
 // last logged for it, whichever is later; at its defaults if it was never used. The numbers are
-// its sets, its reps or time, and its weight; its rest starts Auto. What was set is kept as it is
-// set (`LastNumbers`), since a stored workout says only when it was edited; what was logged is read
+// its sets, its reps or time, and its weight; its rest is the one the exercise comes with. What
+// was set is kept as it is set (`LastNumbers`), since a stored workout says only when it was edited; what was logged is read
 // from the log (`LoggedRow`), so deleting a workout from Log takes its numbers with it.
 
 /// An exercise's numbers as last set in any workout, and when.
