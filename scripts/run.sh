@@ -28,7 +28,7 @@ STRESS=(
     #    the sides).
     # 3. Romanian deadlift: three sets with a two-minute rest after each.
     # 4. Side plank: timed, three sets, one side at a time, for 18m 20s (a time past ten minutes,
-    #    too long for a control that fit 30s and 1m).
+    #    too long for a control that fit 30s and 1m), which makes its automatic rest 10m.
     -seedExercises dumbbell-bench-press,bulgarian-split-squat,romanian-deadlift,side-plank
     -seedSuperset 0,1
     -seedTime 1100
