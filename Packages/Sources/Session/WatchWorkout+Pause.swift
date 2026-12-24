@@ -28,10 +28,9 @@ extension WatchWorkout {
         askSession(SessionPause(paused: after))
     }
 
-    /// Continue began a new workout session, which runs: the last one's unanswered ask is over,
-    /// and a workout paused before then pauses it.
-    func pauseContinuedSession() {
-        asked = nil
+    /// The workout session has just run, which only then takes a pause: a workout paused by
+    /// then, as one paused before Continue began the session, pauses it.
+    func pauseSessionIfPaused() {
         if live?.workoutSession.isPaused == true {
             askSession(.paused)
         }

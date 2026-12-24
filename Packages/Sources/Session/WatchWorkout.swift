@@ -42,7 +42,12 @@ public final class WatchWorkout {
     var resending: Task<Void, Never>?
     /// Whether a workout session runs to send on: one begun or recovered here, or one the phone
     /// is heard over; not since one ended. Held actions go out only while one does.
-    var hasSession = false
+    var hasSession = false {
+        didSet { sessionWaits = sessionWaits && hasSession }
+    }
+
+    /// Whether that session has yet to be run (`runSession(for:at:)`).
+    var sessionWaits = false
     /// The last recovery or hand-over to a launched phone (`inTurn(_:)`): the next waits for it.
     var recovering: Task<Void, Never>?
     /// Ends the workout session held for actions the phone has yet to hear or join, once the
@@ -153,16 +158,16 @@ public final class WatchWorkout {
             await endSession()
             return
         }
-        hasSession = true
         // The end of the session this one replaced, heard as it began, stops nothing.
         stop = nil
-        asked = nil // The last session's, if it never answered.
+        sessionBegan()
         // What the wrist held with no session to send on goes at once.
         sendHeld()
         try? await timer.sleep(for: .seconds(Self.startWait))
         guard !Task.isCancelled, awaitedStart == start else { return }
         awaitedStart = nil
-        guard !isInProgress else { return } // One held from before goes on, as before the Start.
+        // One held from before goes on, as before the Start.
+        guard !isInProgress else { return reschedule() }
         planAsked = nil
         Logger.watch.error("No word from the phone after Start; ending")
         await endSession()
@@ -246,10 +251,11 @@ public final class WatchWorkout {
             return
         }
         let date = now()
+        let run = runSession(for: live, at: date)
         let zero = live.countZero(at: date).flatMap { zero in
             isChimed(zero.clock, in: live) ? nil : live.workoutSession.date(ofClock: zero.clock)
         }
-        wake = [live.nextChange(after: date), zero].compactMap(\.self).min()
+        wake = [live.nextChange(after: date), zero, run].compactMap(\.self).min()
         guard let wake else { return }
         let wait = max(0, wake.timeIntervalSince(date))
         clock = Task { [weak self] in
@@ -281,6 +287,7 @@ public final class WatchWorkout {
         // Taken over, a timed set run out is not logged here: it would have no way to the phone.
         guard stopped == nil, let live else { return }
         let date = now()
+        _ = runSession(for: live, at: date)
         if chime(live, at: date) {
             reschedule()
             return

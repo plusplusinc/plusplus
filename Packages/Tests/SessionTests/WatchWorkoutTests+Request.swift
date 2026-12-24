@@ -82,6 +82,8 @@ extension WatchWorkoutTests {
         #expect(await eventually { fake.isPaused.withLock { $0 } })
         #expect(await caughtUp(watch, fake))
         #expect(watch.live?.workoutSession.isPaused == true)
+        // A session takes a pause only once it runs.
+        #expect(fake.calls.withLock { $0 } == ["pause", "run", "pause"])
         fake.system.yield(.pauseOrResumeRequested(at: .now + 5))
         #expect(await eventually { !fake.isPaused.withLock { $0 } })
         #expect(watch.live?.workoutSession.isPaused == false)
