@@ -60,8 +60,7 @@ struct WorkoutNext {
     }
 
     /// The day `id` comes up, for listing workouts soonest first: the one up before any day, and
-    /// nil
-    /// for one the schedule never reaches or with no routine set.
+    /// nil for one the schedule never reaches or with no routine set.
     func day(of id: Workout.ID) -> Date? {
         if let upNext, upNext.workoutID == id, upNext.isUp {
             return .distantPast

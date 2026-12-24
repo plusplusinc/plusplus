@@ -23,15 +23,14 @@ extension AppSession {
     }
 
     /// Opens Add exercise if it was asked for as the workout showing was put up
-    /// (`askToAdd(from:)`),
-    /// once, `hold` after the workout screen has finished arriving. The ask is spent however the
-    /// wait ends: nothing opens if the wait is cancelled, as when the screen goes and its task
-    /// with it, if the app has left that screen or workout (`stays(after:)`),
-    /// if the workout has changed since, if Add exercise was
-    /// opened by hand meanwhile, if the drawer, a row's sheet, or an exercise came first, if the
-    /// screen began to leave (`leaveBeforeAddExercise()`), or if a finger is down as the wait
-    /// ends (`isTouched()`): a press of Back under way pops only as the finger lifts, so until
-    /// then the screen reads as staying, and the sheet would rise and come up over the list.
+    /// (`askToAdd(from:)`), once, `hold` after the workout screen has finished arriving. The ask is
+    /// spent however the wait ends: nothing opens if the wait is cancelled, as when the screen goes
+    /// and its task with it, if the app has left that screen or workout (`stays(after:)`), if the
+    /// workout has changed since, if Add exercise was opened by hand meanwhile, if the drawer or a
+    /// row's sheet came first, if the screen began to leave (`leaveBeforeAddExercise()`), or if a
+    /// finger is down as the wait ends (`isTouched()`): a press of Back under way pops only as the
+    /// finger lifts, so until then the screen reads as staying, and the sheet would rise and come
+    /// up over the list.
     public func takeAddExerciseOnShow(after hold: Duration, isTouched: () -> Bool) async {
         guard addExerciseOnShow != nil else { return }
         let stays = await stays(after: hold)
