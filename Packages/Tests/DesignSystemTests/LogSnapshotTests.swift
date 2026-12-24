@@ -201,13 +201,13 @@ struct LogSnapshotTests {
                 SetsRow(
                     "Plank",
                     sets: 12,
-                    countText: "12",
+                    setsText: "12 sets",
                     figure: "0:45",
                     detail: "Tue, Dec 8",
                     spoken: "",
                 )
                 RowLine()
-                SetsRow("Dead bug", sets: 0, countText: "0", detail: "Not done yet", spoken: "")
+                SetsRow("Dead bug", sets: 0, setsText: "0 sets", detail: "Not done yet", spoken: "")
             }
         }
         assertThemedSnapshots(of: view, width: Self.screenWidth, includingLight: true)
