@@ -72,6 +72,7 @@ struct LogScreen: View {
     /// The scroll view's height inside its bars, for the empty History to fill.
     @State private var visibleHeight: CGFloat = 0
     @Environment(\.locale) var locale
+    @Environment(\.weightUnit) var weightUnit
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
@@ -301,10 +302,6 @@ struct LogScreen: View {
                 session.popWorkout()
             }
         }
-    }
-
-    var weightUnit: WeightUnit {
-        WeightUnit(region: locale)
     }
 
     func openWorkoutSession(_ id: WorkoutSession.ID) {
