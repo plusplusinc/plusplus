@@ -63,12 +63,10 @@ public struct NoteSheet: View {
                             .accessibilityIdentifier("noteSheet.discard")
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(role: .confirm) {
+                        SaveButton {
                             onSave(draft)
                             dismiss()
                         }
-                        // The app's green, not iOS's blue, which nothing else here wears.
-                        .tint(.pp(.accent))
                         .accessibilityIdentifier("noteSheet.save")
                     }
                 }
