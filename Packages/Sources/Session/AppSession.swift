@@ -91,9 +91,6 @@ public final class AppSession {
     /// Every reading of the workout in progress the phone has heard, in order, for its graph.
     /// Never stored, and gone as the workout ends.
     public internal(set) var heartRates: [HeartRate] = []
-    /// The workout session whose heart rate graph is open, so each workout begins with it closed.
-    /// Never stored.
-    public internal(set) var graphOpenIn: WorkoutSession.ID?
     /// Every exercise there is to pick, the ones created this session included.
     public internal(set) var exercises: ExerciseList
     /// The exercises whose delete is confirmed and not yet stored
