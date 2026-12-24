@@ -69,7 +69,13 @@ public final class AppSession {
     @ObservationIgnored var logRead: Task<Void, Never>?
     /// The workout session in progress on the open workout, from Start until Finish or Discard.
     public private(set) var workoutSession: WorkoutSession? {
-        didSet { isInProgress = workoutSession != nil }
+        didSet {
+            isInProgress = workoutSession != nil
+            if oldValue?.id != workoutSession?.id {
+                heartRates = []
+                heartRate = nil
+            }
+        }
     }
 
     /// End's dialog, waiting for its answer (`askToEnd(at:)`).
@@ -81,8 +87,18 @@ public final class AppSession {
     /// Whether a workout is in progress: unlike `workoutSession`, no set logged changes it.
     public private(set) var isInProgress = false
     /// The Watch's newest heart rate in the workout, as `PhoneLink` heard it; shown while fresh
-    /// (`HeartRate.shown(_:startedAt:at:)`). Never stored.
+    /// (`HeartRate.shown(_:startedAt:at:)`). Never stored, and gone as the workout ends: the next
+    /// one's readings count from before its time starts (`LiveWorkout.heartRateStart`), where this
+    /// one's last could still fall.
     public internal(set) var heartRate: HeartRate?
+    /// What stands between the Watch and this phone's heart rate, as `PhoneLink` hears of it.
+    var heartRateSource = HeartRateSource()
+    /// Called as the person asks to look for the heart rate again, with whether Apple Health was
+    /// just allowed: how `PhoneLink` hears of it.
+    @ObservationIgnored var onHeartRateSought: ((Bool) -> Void)?
+    /// Every reading of the workout in progress the phone has heard, in order, for its graph.
+    /// Never stored, and gone as the workout ends.
+    public internal(set) var heartRates: [HeartRate] = []
     /// Every exercise there is to pick, the ones created this session included.
     public internal(set) var exercises: ExerciseList
     /// The exercises whose delete is confirmed and not yet stored

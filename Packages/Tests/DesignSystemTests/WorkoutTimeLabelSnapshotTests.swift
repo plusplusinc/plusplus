@@ -1,12 +1,13 @@
 // Runs only where UIKit exists, so `swift test` on macOS compiles it away and stays fast.
 #if canImport(UIKit) && !os(watchOS)
 
-import DesignSystem
 import SwiftUI
 import Testing
+@testable import DesignSystem
 
 /// What a workout's bar shows at its trailing end: the heart rate, and the time key's label.
-/// The glass key around the time is the system's bar item, seen on the simulator.
+/// The glass around each is seen on the simulator: a picture can't draw it, and turns what is
+/// red in it white.
 @Suite("Workout time and heart rate labels")
 struct WorkoutTimeLabelSnapshotTests {
     private static let width: CGFloat = 400
@@ -41,15 +42,33 @@ struct WorkoutTimeLabelSnapshotTests {
         )
     }
 
-    @Test("Heart rate: three digits, two, and none, all one width, the heart in one place")
+    /// Each face, as the button shows it.
+    private static let faces: [HeartRateFace] = [
+        .reading("124", rate: 124), .reading("68", rate: 68), .looking, .stopped, .missing,
+        .notSetUp,
+    ]
+
+    @Test("Heart rate: three digits, two, and what stands for them, each centered in one width")
     func heartRate() {
         assertThemedSnapshots(
             of: list {
-                HeartRateLabel("124")
-                HeartRateLabel("68")
-                HeartRateLabel(nil)
+                ForEach(Self.faces.indices, id: \.self) { HeartRateLabel(Self.faces[$0]) }
             },
             width: Self.width,
+            includingLight: true,
+        )
+    }
+
+    @Test("Stopped is crossed out where color or motion can't tell it from looking")
+    func stoppedWithoutColor() {
+        assertThemedSnapshots(
+            of: list {
+                HeartRateLabel(.looking)
+                HeartRateLabel(.stopped)
+            }
+            .environment(\._accessibilityDifferentiateWithoutColor, true),
+            width: Self.width,
+            atLargestSize: false,
         )
     }
 }

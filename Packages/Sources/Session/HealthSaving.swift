@@ -4,7 +4,8 @@ import Observation
 import OSLog
 import WorkoutStore
 
-/// Saving finished workouts to Apple Health: whether the system lets the app, which Settings
+/// Saving finished workouts to Apple Health, and reading heart rate from it
+/// (`heartRate(over:)`): whether the system lets the app save, which Settings
 /// shows, and the ask, removals, and saves the session makes (`AppSession.askToSaveToHealth()`,
 /// `AppSession.catchUpHealth()`). Nothing here reads HealthKit until it is first used, so none
 /// of it runs on the way to the app's first frame.
@@ -12,9 +13,12 @@ import WorkoutStore
 public final class HealthSaving {
     /// As of the last read; nil until the first.
     public private(set) var access: HealthAccess?
+    /// Whether asking to read heart rate would bring Apple's sheet up, as of the last read
+    /// (`refreshAsksForHeartRate()`).
+    public internal(set) var asksForHeartRate = false
     /// Told each change to `access`, for the Watch (`PhoneLink.tellHealth(_:)`).
     @ObservationIgnored var onAccess: ((HealthAccess) -> Void)?
-    @ObservationIgnored private let client: HealthClient
+    @ObservationIgnored let client: HealthClient
     /// Counts the reads begun, so a read that comes back after a later one began is dropped.
     @ObservationIgnored private var readsBegun = 0
     @ObservationIgnored private var isAsking = false
@@ -26,7 +30,7 @@ public final class HealthSaving {
     /// delete may land after that read's settle looks, so it never drops them. In memory only,
     /// as nothing is mid-settle across a relaunch.
     @ObservationIgnored private var owedSinceRead: Set<WorkoutSession.ID> = []
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored let defaults: UserDefaults
 
     /// Where the prompt on Log that asks to sync to Apple Health stands on this device: nil
     /// until the first finish since the prompt came to the app, whatever Health's access was
@@ -54,8 +58,10 @@ public final class HealthSaving {
     public static let removalsKey = "healthRemovalsOwed"
     /// The key Log's prompt's offer is kept under.
     static let offerKey = "healthOffer"
+    /// Whether the Watch app has ever sent this phone a heart rate (`noteWatchHeartRate()`).
+    public static let watchHeartRateKey = "watchSentHeartRate"
     /// Every key this keeps on the device, for a reset.
-    public static let keys = [removalsKey, offerKey]
+    public static let keys = [removalsKey, offerKey, watchHeartRateKey]
 
     public init(client: HealthClient, defaults: UserDefaults = .standard) {
         self.client = client
@@ -120,7 +126,7 @@ public final class HealthSaving {
     }
 
     @concurrent
-    private nonisolated static func read(_ client: HealthClient) async -> HealthAccess {
+    nonisolated static func read(_ client: HealthClient) async -> HealthAccess {
         client.access()
     }
 

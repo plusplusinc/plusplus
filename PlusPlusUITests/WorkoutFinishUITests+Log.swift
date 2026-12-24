@@ -6,17 +6,19 @@ import XCTest
 /// is `StoreLaunchTests`'; what Log reads from the store and how each row reads are the
 /// package's (`StoreWorkoutSessionTests`, `WorkoutLogTextTests`);
 /// this is what a relaunch brings back to Log, the system push and back of an opened
-/// workout, the period in the bar, and a row's swipe to Delete, which ends it on an empty Log.
+/// workout, the calendar's days in the bar, and a row's swipe to Delete, which ends it on an empty
+/// Log.
 @MainActor
 extension WorkoutFinishUITests {
     /// When each beat comes is `AppSessionDrawerTripTests`', and Log's leaving the workout out
-    /// until it comes in is `LogPeriodTests`'; this is the key's wire through the session to
+    /// until it comes in is `LogWeeksTests`'; this is the key's wire through the session to
     /// the drawer and Log, which only the running app composes.
     func keyFinishGoesToLog(named name: String, in app: XCUIApplication) {
         XCTContext
             .runActivity(named: "Finish workout, then Done, goes to Log, no dialog") { _ in
                 app.tapWorkoutKey(reading: "Finish workout")
                 XCTAssertFalse(app.buttons["Discard workout"].exists, "Finish workout asked first")
+                setsNextTime(in: app)
                 leaveFinishedScreen(named: name, in: app)
                 XCTAssertTrue(app.drawerTitle.appears(within: 4), "The drawer never opened")
                 XCTAssertTrue(app.drawerTitle.disappears(within: 4), "The drawer never closed")
@@ -51,6 +53,34 @@ extension WorkoutFinishUITests {
             }
     }
 
+    /// The one exercise, done as planned, asks for more next time, and its row says so once shut.
+    /// What that stores is `AppSessionFinishedScreenTests`'.
+    private func setsNextTime(in app: XCUIApplication) {
+        // The workout's own row of the same name goes before Done comes.
+        XCTAssertTrue(
+            app.buttons["Done"].appears(within: 4),
+            "The screen after the workout never came",
+        )
+        let plank = app.buttons
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Plank"))
+            .firstMatch
+        XCTAssertTrue(plank.appears(), "Its exercise isn't there")
+        XCTAssertTrue(plank.settles(), "Its exercise kept moving")
+        XCTAssertFalse(plank.label.contains("Next time"), "It reads \(plank.label)")
+        plank.tap()
+        let time = app.buttons["Time"]
+        XCTAssertTrue(time.appears(), "Done as planned, it has no next time to set")
+        XCTAssertTrue(time.settles(), "Next time's numbers kept moving")
+        time.tap()
+        let more = app.buttons["Increase"].firstMatch
+        XCTAssertTrue(more.appears(), "The number opened no stepper")
+        XCTAssertTrue(more.settles(), "The stepper kept moving")
+        more.tap()
+        plank.tap()
+        XCTAssertTrue(more.disappears(), "A second tap left the exercise open")
+        XCTAssertTrue(plank.label.contains("Next time"), "It reads \(plank.label)")
+    }
+
     /// The "++" and the rest after it, then the screen after a workout, with no tap; Done leaves
     /// it by the drawer. What the screen shows and stores are `FinishedWorkoutTests`' and
     /// `AppSessionFinishedScreenTests`'.
@@ -81,17 +111,42 @@ extension WorkoutFinishUITests {
                 .matching(NSPredicate(format: "label BEGINSWITH %@", "Plank"))
                 .firstMatch
             XCTAssertTrue(plank.appears(), "The opened workout shows no Plank")
+            fixesItsSet(of: plank, in: app)
             app.tapBack()
             XCTAssertTrue(logged.appears(), "Back did not return to Log")
-            // The period shows once, in the bar, read as words.
-            let period = app.navigationBars.staticTexts
+            // The calendar's days show once, in the bar, read as words.
+            let range = app.navigationBars.staticTexts
                 .matching(NSPredicate(format: "label CONTAINS %@", " to "))
-            XCTAssertEqual(period.count, 1, "The bar reads no period, or more than one")
+            XCTAssertEqual(range.count, 1, "The bar reads no range of days, or more than one")
             // Log slides back in under the popped workout.
             XCTAssertTrue(logged.settles(), "Log kept moving")
         }
         deleteFromLog(named: name, in: app)
         dialogFinishGoesToLog(named: name, in: app)
+    }
+
+    /// In the opened workout, its exercise opens in place on its sets, and a set on its numbers,
+    /// which change it there; a second tap shuts it. What a fix stores is
+    /// `AppSessionFinishedScreenTests`', and how the page moves, `HeartRateLinkTests`'.
+    private func fixesItsSet(of exercise: XCUIElement, in app: XCUIApplication) {
+        XCTAssertEqual(exercise.value as? String, "Collapsed")
+        exercise.tap()
+        let set = app.buttons
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Set 1"))
+            .firstMatch
+        XCTAssertTrue(set.appears(), "Tapping the exercise shows no sets")
+        XCTAssertTrue(set.settles(), "The set kept moving")
+        XCTAssertEqual(exercise.value as? String, "Expanded")
+        let before = set.label
+        set.tap()
+        let more = app.buttons["Increase"].firstMatch
+        XCTAssertTrue(more.appears(), "The set opened no numbers")
+        XCTAssertTrue(more.settles(), "The numbers kept moving")
+        more.tap()
+        XCTAssertNotEqual(set.label, before, "The set reads as it did")
+        XCTAssertFalse(app.staticTexts["Next time"].exists, "Log offers a next time")
+        exercise.tap()
+        XCTAssertTrue(set.disappears(), "A second tap left the exercise open")
     }
 
     /// The system's swipe actions and alert, composed on Log's scroll view, show only in the

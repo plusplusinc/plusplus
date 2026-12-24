@@ -9,34 +9,10 @@ let noBreakSpace = "\u{00A0}"
 /// "/side", its word joiners keeping "lb/side" whole where a line breaks: it broke after the slash.
 let wholeSide = "\u{2060}/\u{2060}side"
 
-extension WorkoutExercise {
-    /// The row's detail line in parts: the plan, then the weight if it holds one.
-    /// "3 × 10 reps per side", "50 lb"; where its sets differ, each set's number, which count the
-    /// sets themselves, "12, 10, 8 reps", "30, 35, 40 lb", or for more than `mostListed` sets
-    /// their range after the count, "6 × 6–12 reps".
-    public func detailParts(locale: Locale = .current) -> [String] {
-        let sets = "\(plan.sets.localized(locale))\(noBreakSpace)×\(noBreakSpace)"
-        let first = plannedNumbers(round: 1)
-        // A time carries its unit in each number, and a distance in its last.
-        let unit = plan.target.measure == .reps ? noBreakSpace + "reps" : ""
-        let amount = variedText(of: .target, locale: locale).map {
-            (isListed ? "" : sets) + $0 + unit
-        } ?? (plan.sets > 1 ? sets : "") + first.target.text(locale: locale)
-        let weight = variedText(of: .weight, locale: locale)
-            ?? first.weight?.text(locale: locale)
-        return [qualified(amount, .target)] + (weight.map { [qualified($0, .weight)] } ?? [])
-    }
-
-    /// The detail line in words, for VoiceOver: "3 sets of 10 reps per side, 50 pounds"; where
-    /// its sets differ, "3 sets: 12, 10, and 8 reps; 30, 35, and 40 pounds".
-    public func spokenDetail(locale: Locale = .current) -> String {
-        let varies = variedAmounts(of: .target) != nil
-        let sets = plan.sets.localized(locale) + (varies ? " sets: " : " sets of ")
-        let amount = (plan.sets > 1 ? sets : "") + spokenValue(of: .target, locale: locale)
-        guard shownWeight != nil else { return amount }
-        let isListOfLists = varies || variedAmounts(of: .weight) != nil
-        return amount + (isListOfLists ? "; " : ", ") + spokenValue(of: .weight, locale: locale)
-    }
+/// What a line of sets says of the exercise beside its numbers.
+struct SetsQualifier {
+    var isPerSide: Bool
+    var load: Load?
 
     /// `text` followed by what a part's number is for, if anything: "per side" after reps or a
     /// time done one side at a time, "/side" after a pair's weight ("20 lb/side"), spoken
@@ -44,10 +20,82 @@ extension WorkoutExercise {
     func qualified(_ text: String, _ part: PlanPart, spoken: Bool = false) -> String {
         switch part {
         case .sets, .rest: text
-        case .target: exercise.isPerSide ? text + " per side" : text
-        case .weight:
-            exercise.load == .pair ? text + (spoken ? " per side" : "/side") : text
+        case .target: isPerSide ? text + " per side" : text
+        case .weight: load == .pair ? text + (spoken ? " per side" : "/side") : text
         }
+    }
+}
+
+extension [SetNumbers] {
+    /// Sets in a line's parts: how many and the reps, time, or distance, then the weight if they
+    /// have one. "3 × 10 reps per side", "50 lb"; where they differ, each set's number, which
+    /// count the sets themselves, "12, 10, 8 reps", "30, 35, 40 lb", or for more than
+    /// `mostListed` sets their range after the count, "6 × 6–12 reps". Not `counted`, the numbers
+    /// alone, "10 reps per side", "50 lb".
+    func lineParts(
+        _ qualifier: SetsQualifier,
+        counted: Bool = true,
+        locale: Locale,
+    ) -> [String] {
+        guard let first else { return [] }
+        let sets = counted ? "\(count.localized(locale))\(noBreakSpace)×\(noBreakSpace)" : ""
+        // A time carries its unit in each number, and a distance in its last.
+        let unit = first.target.measure == .reps ? noBreakSpace + "reps" : ""
+        let amount = variedText(of: .target, locale: locale).map {
+            (isListed ? "" : sets) + $0 + unit
+        } ?? (count > 1 ? sets : "") + first.target.text(locale: locale)
+        let weight = variedText(of: .weight, locale: locale)
+            ?? first.weight?.text(locale: locale)
+        return [qualifier.qualified(amount, .target)]
+            + (weight.map { [qualifier.qualified($0, .weight)] } ?? [])
+    }
+
+    /// The same in words, for VoiceOver: "3 sets of 10 reps per side, 50 pounds"; where the sets
+    /// differ, "3 sets: 12, 10, and 8 reps; 30, 35, and 40 pounds".
+    func spokenLine(_ qualifier: SetsQualifier, locale: Locale) -> String {
+        let varies = variedAmounts(of: .target) != nil
+        let sets = count.localized(locale) + (varies ? " sets: " : " sets of ")
+        let amount = (count > 1 ? sets : "")
+            + qualifier.qualified(spokenText(of: .target, locale: locale), .target)
+        guard first?.weight != nil else { return amount }
+        let isListOfLists = varies || variedAmounts(of: .weight) != nil
+        return amount + (isListOfLists ? "; " : ", ")
+            + qualifier.qualified(spokenText(of: .weight, locale: locale), .weight, spoken: true)
+    }
+}
+
+extension WorkoutExercise {
+    private var qualifier: SetsQualifier {
+        SetsQualifier(isPerSide: exercise.isPerSide, load: exercise.load)
+    }
+
+    /// The row's detail line in parts, its sets as planned (`[SetNumbers].lineParts`): "3 × 10
+    /// reps per side", "50 lb".
+    public func detailParts(locale: Locale = .current) -> [String] {
+        plannedSets.lineParts(qualifier, locale: locale)
+    }
+
+    /// Its reps, time, or distance, then its weight where it has one, without its sets: "10 reps
+    /// per side", "50 lb".
+    func numberParts(locale: Locale) -> [NextText] {
+        let sets = plannedSets
+        let spoken = [
+            qualified(sets.spokenText(of: .target, locale: locale), .target),
+            qualified(sets.spokenText(of: .weight, locale: locale), .weight, spoken: true),
+        ]
+        return zip(sets.lineParts(qualifier, counted: false, locale: locale), spoken)
+            .map { NextText(text: $0, spoken: $1) }
+    }
+
+    /// The detail line in words, for VoiceOver: "3 sets of 10 reps per side, 50 pounds"; where
+    /// its sets differ, "3 sets: 12, 10, and 8 reps; 30, 35, and 40 pounds".
+    public func spokenDetail(locale: Locale = .current) -> String {
+        plannedSets.spokenLine(qualifier, locale: locale)
+    }
+
+    /// `SetsQualifier.qualified(_:_:spoken:)` for this row's exercise.
+    func qualified(_ text: String, _ part: PlanPart, spoken: Bool = false) -> String {
+        qualifier.qualified(text, part, spoken: spoken)
     }
 
     /// A weight shows only on an exercise that holds one, in the exercise's unit

@@ -3,27 +3,20 @@ import Foundation
 // How the screen after a workout reads.
 
 extension WorkoutSession {
-    /// How long it took, as large figures, each a number and its unit: "42" "min", "1" "hr" "5"
-    /// "min", and under a minute "48" "sec". Rounded to the minute as Log's own length is
-    /// (`logLine(sets:locale:calendar:)`), so the two never read a minute apart.
-    public func lengthFigures(locale: Locale = .current) -> [(number: String, unit: String)] {
+    /// How long it took, as a large figure and what it counts: "42" "minutes", "1:05" "hours",
+    /// and under a minute "48" "seconds". Rounded to the minute as Log's own length is
+    /// (`logLine(locale:calendar:)`), so the two never read a minute apart.
+    public func lengthFigure(locale: Locale = .current) -> (number: String, unit: String) {
         let seconds = Int(elapsed(at: endedAt ?? startedAt).components.seconds)
-        guard seconds >= 60 else { return [(seconds.localized(locale), "sec")] }
-        let (hours, minutes) = Int((Double(seconds) / 60).rounded(.toNearestOrEven))
-            .quotientAndRemainder(dividingBy: 60)
-        let inHours = hours > 0 ? [(number: hours.localized(locale), unit: "hr")] : []
-        let inMinutes = hours == 0 || minutes > 0
-            ? [(number: minutes.localized(locale), unit: "min")] : []
-        return inHours + inMinutes
-    }
-
-    /// The time of day it was started and finished, "6:12 AM" and "6:54 AM".
-    public func timesOfDay(
-        locale: Locale = .current,
-        calendar: Calendar = .current,
-    ) -> (start: String, finish: String) {
-        let style = dateStyle(locale: locale, calendar: calendar).hour().minute()
-        return (startedAt.formatted(style), (endedAt ?? startedAt).formatted(style))
+        guard seconds >= 60 else {
+            return (seconds.localized(locale), seconds == 1 ? "second" : "seconds")
+        }
+        let minutes = Int((Double(seconds) / 60).rounded(.toNearestOrEven))
+        guard minutes >= 60 else {
+            return (minutes.localized(locale), minutes == 1 ? "minute" : "minutes")
+        }
+        let length = Duration.seconds(minutes * 60)
+        return (length.formatted(.time(pattern: .hourMinute).locale(locale)), "hours")
     }
 
     /// "42 minutes", for VoiceOver.
@@ -33,24 +26,26 @@ extension WorkoutSession {
             ? [.seconds] : [.hours, .minutes]
         return length.formatted(.units(allowed: units, width: .wide).locale(locale))
     }
+
+    /// The large figures in a sentence, for VoiceOver: "42 minutes, 9 sets".
+    public func spokenFigures(locale: Locale = .current) -> String {
+        "\(spokenLength(locale: locale)), "
+            + counted(setsDone, "set", "sets", locale: locale)
+    }
+
+    /// "3 exercises", over the list of them.
+    public func exercisesText(locale: Locale = .current) -> String {
+        counted(Set(sets.map(\.exerciseID)).count, "exercise", "exercises", locale: locale)
+    }
 }
 
 extension FinishedWorkout {
-    /// What was done, its numbers apart from its words so they can be drawn as done: "5"
-    /// " exercises, " "16" " sets", and, with nothing different from the plan, ", all as planned".
-    public func doneText(locale: Locale = .current) -> [(text: String, isNumber: Bool)] {
-        let exercises = Set(workoutSession.sets.map(\.exerciseID)).count
-        let sets = workoutSession.setsDone
-        // Its sets too: a plan edited mid-workout to what was done differs in nothing now, while
+    /// Whether every set of the workout was done, each at its plan's numbers.
+    public var isAsPlanned: Bool {
+        // The sets too: a plan edited mid-workout to what was done differs in nothing now, while
         // the sets before the edit still show over or under theirs.
-        let isAsPlanned = differences(locale: locale).isEmpty && notDone.isEmpty
-            && !doneSets.contains { $0.isMore || $0.isLess }
-        return [
-            (exercises.localized(locale), true),
-            (exercises == 1 ? " exercise, " : " exercises, ", false),
-            (sets.localized(locale), true),
-            ((sets == 1 ? " set" : " sets") + (isAsPlanned ? ", all as planned" : ""), false),
-        ]
+        differences().isEmpty && notDone.isEmpty
+            && workoutSession.sets.allSatisfy { $0.againstPlan.allSatisfy { $0 == .same } }
     }
 
     /// "Not done: Face pull, Plank"; nil with every exercise done.
@@ -59,26 +54,63 @@ extension FinishedWorkout {
         guard !names.isEmpty else { return nil }
         return "Not done: " + names.formatted(.list(type: .and, width: .narrow).locale(locale))
     }
+
+    /// What the exercise `id` asks for next time where that isn't its plan's, naming only what
+    /// changed: "6 reps · 70 lb"; nil where nothing did. One in the workout twice has each row's.
+    public func nextText(of id: Exercise.ID, locale: Locale = .current) -> NextText? {
+        let next = next
+        let changes = rowsToSet(of: id).compactMap { id -> NextText? in
+            guard let before = workout.exercises.first(where: { $0.id == id }),
+                  let after = next.exercises.first(where: { $0.id == id })
+            else { return nil }
+            return after.changes(
+                since: before,
+                countingSetsAs: !workout.speaksForRounds(before) ? nil
+                    : workout.goesInRounds(id) ? "round" : "set",
+                locale: locale,
+            )
+        }
+        guard !changes.isEmpty else { return nil }
+        return NextText(
+            text: changes.map(\.text).joined(separator: ", "),
+            spoken: changes.map(\.spoken).joined(separator: ", "),
+        )
+    }
 }
 
-extension FinishedWorkout {
-    /// "42 minutes. Heart rate: average 124, highest 161.", for VoiceOver.
-    public func spokenLength(locale: Locale = .current) -> String {
-        let length = workoutSession.spokenLength(locale: locale)
-        guard let line = heartRateLine else { return length }
-        let (average, highest) = (line.average.localized(locale), line.highest.localized(locale))
-        return "\(length). Heart rate: average \(average), highest \(highest)."
-    }
+/// Next time's changed numbers in a line, and as VoiceOver says them: "70 lb", "70 pounds".
+public struct NextText: Equatable, Sendable {
+    public let text: String
+    public let spoken: String
+}
 
-    /// What the line of time shows, for VoiceOver: "16 sets, 3 over plan, 2 under plan".
-    public func spokenTimeline(locale: Locale = .current) -> String {
-        let sets = doneSets
-        let ways = [
-            (sets.count(where: \.isMore), "over plan"),
-            (sets.count(where: \.isLess), "under plan"),
-        ]
-        let differing = ways.filter { $0.0 > 0 }.map { "\($0.0.localized(locale)) \($0.1)" }
-        return ([counted(sets.count, "set", "sets", locale: locale)] + differing)
-            .joined(separator: ", ")
+extension WorkoutExercise {
+    /// The numbers of its plan that aren't those of `before`, the same row earlier; its sets,
+    /// called a `countingSetsAs`, left out for nil.
+    fileprivate func changes(
+        since before: WorkoutExercise,
+        countingSetsAs word: String?,
+        locale: Locale,
+    ) -> NextText? {
+        let rounds = rounds.map {
+            (now: plannedNumbers(round: $0), then: before.plannedNumbers(round: $0))
+        }
+        var parts: [NextText] = []
+        if let word, plan.sets != before.plan.sets {
+            let sets = counted(plan.sets, word, word + "s", locale: locale)
+            parts.append(.init(text: sets.replacing(" ", with: noBreakSpace), spoken: sets))
+        }
+        let line = numberParts(locale: locale)
+        if rounds.contains(where: { !$0.now.target.isSame(as: $0.then.target) }) {
+            parts += line.prefix(1)
+        }
+        if rounds.contains(where: { !$0.now.hasSameWeight(as: $0.then) }) {
+            parts += line.dropFirst()
+        }
+        guard !parts.isEmpty else { return nil }
+        return NextText(
+            text: parts.map(\.text).joined(separator: " · "),
+            spoken: parts.map(\.spoken).joined(separator: ", "),
+        )
     }
 }

@@ -52,6 +52,30 @@ struct NextMenuSnapshotTests {
         assertThemedSnapshots(of: lines, width: 390, includingLight: true)
     }
 
+    /// Wider than its room, the capsule widened the whole workout screen, whose key and + then
+    /// ran past both edges.
+    @Test(
+        "At the largest text the capsule keeps to the narrowest iPhone's width",
+        arguments: [WorkoutRow.Next.notScheduled, .coming("Wednesday, Dec 16")],
+    )
+    func fitsNarrowPhone(next: WorkoutRow.Next) {
+        let room: CGFloat = 375 - 2 * Spacing.md
+        let menu = UIHostingController(
+            rootView: NextMenu(next, spoken: "", item: .viewRoutine) { }
+                .dynamicTypeSize(.accessibility5),
+        )
+        #expect(menu.sizeThatFits(in: CGSize(width: room, height: 1000)).width <= room)
+    }
+
+    @Test("The longest day, on the narrowest iPhone: whole, shrunk only at the largest text")
+    func longestDay() {
+        let menu = NextMenu(.coming("Wednesday, Dec 16"), spoken: "", item: .viewRoutine) { }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Spacing.md)
+            .background(Color.pp(.background))
+        assertThemedSnapshots(of: menu, width: 375)
+    }
+
     @Test("The touch room around the capsule takes no room in the layout")
     func touchRoomOutOfLayout() {
         let menu = UIHostingController(

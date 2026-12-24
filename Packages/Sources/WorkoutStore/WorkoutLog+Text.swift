@@ -127,94 +127,55 @@ extension Gain {
     }
 }
 
-extension Distance {
-    fileprivate func text(isSpoken: Bool, locale: Locale) -> String {
-        isSpoken ? spokenText(locale: locale) : text(locale: locale)
-    }
-}
-
-extension LoggedExercise {
-    /// Its rounds' figures, joined: "10 × 50 lb · 10 × 50 lb".
-    public func figures(locale: Locale = .current) -> String {
-        rounds.map { $0.figure(load: exercise?.load, locale: locale) }.joined(separator: " · ")
-    }
-
-    /// The quiet line under its figures: "Per side." for one done a side at a time, then a note
-    /// for each round short of its plan, "Set 2 planned at 1:00.", "Last set planned at 8.",
-    /// "Last set planned at 2 mi."; nil for none.
-    public func detail(locale: Locale = .current) -> String? {
-        detail(locale: locale, isSpoken: false)
-    }
-
-    /// `detail(locale:)`, or as VoiceOver reads it, a time in words: "Last set planned at 1
-    /// minute."
-    private func detail(locale: Locale, isSpoken: Bool) -> String? {
-        var parts: [String] = isPerSide ? ["Per side."] : []
-        for (index, round) in rounds.enumerated() where round.isShort {
-            let planned = round.sides.map(\.plannedLength).max() ?? 0
-            let counted = round.counted
-            let length = switch counted.plannedNumbers.target {
-            case .reps: planned.localized(locale)
-            case .time where isSpoken: TimeText.spoken(seconds: planned, locale: locale)
-            case .time: SetTarget.clock(planned, locale: locale)
-            case let .distance(distance):
-                distance.shown(in: counted.numbers.target.distanceUnit)
-                    .text(isSpoken: isSpoken, locale: locale)
-            }
-            let which = index == rounds.count - 1
-                ? "Last set"
-                : "Set \((index + 1).localized(locale))"
-            parts.append("\(which) planned at \(length).")
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " ")
-    }
-
-    /// "Dumbbell row. Up 5 pounds. 3 sets: 10 reps at 25 pounds, …. Per side."
-    public func spoken(change: Change, locale: Locale = .current) -> String {
-        let count = counted(rounds.count, "set", "sets", locale: locale)
-        let sets = rounds.map { $0.spokenFigure(load: exercise?.load, locale: locale) }
-            .joined(separator: ", ")
-        return [
-            name,
-            change.spokenText(locale: locale),
-            "\(count): \(sets)",
-            detail(locale: locale, isSpoken: true),
-        ]
-        .compactMap(\.self)
-        .joined(separator: ". ")
-    }
-}
-
 extension WorkoutSession {
-    /// "Thu, Nov 19 · 51 min", and with `sets`, "Thu, Nov 19 · 51 min · 21 sets".
+    /// "Thu, Nov 19 · 51 min".
     public func logLine(
-        sets: Int? = nil,
         locale: Locale = .current,
         calendar: Calendar = .current,
     ) -> String {
-        var parts = [dayText(locale: locale, calendar: calendar), lengthText(locale: locale)]
-        if let sets {
-            parts.append(counted(sets, "set", "sets", locale: locale))
-        }
-        return parts.joined(separator: " · ")
+        "\(dayText(locale: locale, calendar: calendar)) · \(lengthText(locale: locale))"
     }
 
     /// "Thursday, November 19, 51 minutes", for VoiceOver.
     public func spokenLogLine(
-        sets: Int? = nil,
         locale: Locale = .current,
         calendar: Calendar = .current,
     ) -> String {
-        let style = dateStyle(locale: locale, calendar: calendar).weekday(.wide).month(.wide).day()
-        var parts = [
-            startedAt.formatted(style),
-            elapsed(at: endedAt ?? startedAt)
-                .formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(locale)),
-        ]
-        if let sets {
-            parts.append(counted(sets, "set", "sets", locale: locale))
-        }
-        return parts.joined(separator: ", ")
+        let length = elapsed(at: endedAt ?? startedAt)
+            .formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(locale))
+        return "\(spokenDay(locale: locale, calendar: calendar)), \(length)"
+    }
+
+    private func spokenDay(locale: Locale, calendar: Calendar) -> String {
+        startedAt.formatted(
+            dateStyle(locale: locale, calendar: calendar).weekday(.wide).month(.wide).day(),
+        )
+    }
+
+    /// "Thu, Dec 24 · 8:34 to 9:16 AM", when it was, from start to finish; with `isSpoken`,
+    /// "Thursday, December 24, 8:34 to 9:16 AM".
+    public func whenText(
+        isSpoken: Bool = false,
+        locale: Locale = .current,
+        calendar: Calendar = .current,
+    ) -> String {
+        let end = endedAt ?? startedAt
+        let time = dateStyle(locale: locale, calendar: calendar).hour().minute()
+        // The system writes the interval in the locale's own way, "8:34 – 9:16 AM", but adds the
+        // days to one past midnight, which the day before it makes plain enough.
+        let times = calendar.isDate(startedAt, inSameDayAs: end)
+            ? (startedAt ..< end).formatted(
+                Date.IntervalFormatStyle(
+                    locale: locale,
+                    calendar: calendar,
+                    timeZone: calendar.timeZone,
+                )
+                .hour().minute(),
+            )
+            .replacing(/\s*–\s*/, with: " to ")
+            : "\(startedAt.formatted(time)) to \(end.formatted(time))"
+        return isSpoken ? "\(spokenDay(locale: locale, calendar: calendar)), \(times)"
+            : "\(dayText(locale: locale, calendar: calendar)) · \(times)"
     }
 
     /// "Sun, Nov 22", the day it was started: what tells one time through a workout from another.
@@ -233,46 +194,73 @@ extension WorkoutSession {
     }
 }
 
-extension LogPeriod {
-    /// The period from its first day to today, as the system writes a range of days: "Oct 25 –
-    /// Nov 21", "Nov 1 – 21" within one month, a year on each side across one.
-    public func rangeText(locale: Locale = .current, calendar: Calendar = .current) -> String {
-        (firstDay ..< today).formatted(
-            Date.IntervalFormatStyle(
-                locale: locale,
-                calendar: calendar,
-                timeZone: calendar.timeZone,
-            )
-            .month(.abbreviated).day(),
+extension WorkoutLog {
+    /// "9 workouts", "1 workout": all there are.
+    public func countText(locale: Locale = .current) -> String {
+        counted(workoutSessions.count, "workout", "workouts", locale: locale)
+    }
+}
+
+extension LogWeeks {
+    /// The days `count` weeks from `start` cover, as the system writes a range: "Oct 25 –
+    /// Nov 21", "Nov 1 – 21" within one month. Only days that end in a year other than today's
+    /// say it, once: across the last New Year, "Dec 6 – Jan 2" is short enough for the bar.
+    public func rangeText(
+        from start: Date?,
+        count: Int,
+        locale: Locale = .current,
+    ) -> String {
+        let (first, last) = days(from: start, count: count)
+        let isThisYear = calendar.isDate(last, equalTo: today, toGranularity: .year)
+        guard calendar.isDate(first, equalTo: last, toGranularity: .year) else {
+            let style = dateStyle(locale: locale, calendar: calendar).month(.abbreviated).day()
+            let end = last.formatted(isThisYear ? style : style.year())
+            return "\(first.formatted(style))\u{2009}\u{2013}\u{2009}\(end)"
+        }
+        let style = Date.IntervalFormatStyle(
+            locale: locale,
+            calendar: calendar,
+            timeZone: calendar.timeZone,
         )
+        .month(.abbreviated).day()
+        return (first ..< last).formatted(isThisYear ? style : style.year())
     }
 
     /// "October 25 to November 21", for VoiceOver: the range in words, not a dash.
-    public func spokenRange(locale: Locale = .current, calendar: Calendar = .current) -> String {
+    public func spokenRange(
+        from start: Date?,
+        count: Int,
+        locale: Locale = .current,
+    ) -> String {
+        let (first, last) = days(from: start, count: count)
+        let isThisYear = calendar.isDate(last, equalTo: today, toGranularity: .year)
         let style = dateStyle(locale: locale, calendar: calendar).month(.wide).day()
-        return "\(firstDay.formatted(style)) to \(today.formatted(style))"
+        let end = last.formatted(isThisYear ? style : style.year())
+        return "\(first.formatted(style)) to \(end)"
+    }
+
+    /// The month `count` weeks from `start` are in, "December", or the two they cross, "November –
+    /// December", with the year they end in where it isn't today's: "October 2025".
+    public func monthText(
+        from start: Date?,
+        count: Int,
+        locale: Locale = .current,
+    ) -> String {
+        let (first, last) = days(from: start, count: count)
+        let style = dateStyle(locale: locale, calendar: calendar).month(.wide)
+        let isThisYear = calendar.isDate(last, equalTo: today, toGranularity: .year)
+        let end = last.formatted(isThisYear ? style : style.year())
+        guard !calendar.isDate(first, equalTo: last, toGranularity: .month) else { return end }
+        return "\(first.formatted(style))\u{2009}\u{2013}\u{2009}\(end)"
     }
 
     /// The day of the month, "25", as its calendar square shows it.
-    public static func dayNumber(
-        _ day: Day,
-        locale: Locale = .current,
-        calendar: Calendar = .current,
-    ) -> String {
+    public func dayNumber(_ day: Day, locale: Locale = .current) -> String {
         day.date.formatted(dateStyle(locale: locale, calendar: calendar).day())
     }
 
-    /// "9 workouts", "1 workout".
-    public func workoutSessionCountText(locale: Locale = .current) -> String {
-        counted(workoutSessionCount, "workout", "workouts", locale: locale)
-    }
-
     /// "Saturday, November 21, workout", "Friday, November 20, no workout", for VoiceOver.
-    public static func spokenDay(
-        _ day: Day,
-        locale: Locale = .current,
-        calendar: Calendar = .current,
-    ) -> String {
+    public func spokenDay(_ day: Day, locale: Locale = .current) -> String {
         let date = day.date.formatted(
             dateStyle(locale: locale, calendar: calendar).weekday(.wide).month(.wide).day(),
         )

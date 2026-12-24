@@ -51,6 +51,7 @@ extension WorkoutScreen {
     /// Moves a row one place with VoiceOver's Move up or Move down, and says which row it
     /// passed.
     func step(_ id: WorkoutExercise.ID, to slot: WorkoutSlot, wentUp: Bool) {
+        closeHeartRate()
         withAnimation(.railChange) {
             _ = workout.move(id, to: slot)
         }
@@ -62,6 +63,7 @@ extension WorkoutScreen {
     /// Removes a row. The last one takes Start down and the + with it after `footDelay`: at once
     /// from a swipe, and from the exercise sheet's Remove once the sheet has gone.
     func delete(_ id: WorkoutExercise.ID, footDelay: Duration = .zero) {
+        closeHeartRate()
         withAnimation(.railChange) {
             workout.remove(id)
         }

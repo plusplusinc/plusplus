@@ -52,6 +52,9 @@ extension AppSession {
 
     enum WorkoutSessionQueueEntry {
         case write(WorkoutSessionWrite)
+        /// A finished workout session with a set put right from Log (`correct(_:to:inLog:)`),
+        /// which may be while another is under way: `landed` still tells of that one's writes.
+        case fix(WorkoutSession)
         /// A finished workout session deleted from Log, after any write of it still on its way.
         case delete(WorkoutSession.ID)
         /// A finished workout session with the Watch's late actions joined (`join(_:to:)`),
@@ -94,6 +97,7 @@ extension AppSession {
                     case let .discard(id): id
                     }
                     await writes.land(write.storeWrite)
+                case let .fix(corrected): await writes.land(.workoutSession(corrected))
                 case let .delete(id): await writes.land(.deleteWorkoutSession(id))
                 case let .late(joined, owesHealth, done):
                     // Refused, it isn't made again here: the Watch sends its actions again.

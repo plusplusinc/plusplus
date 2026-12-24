@@ -3,11 +3,10 @@ import SwiftUI
 /// A count's keys at the bottom, in the key's place, a timed set's and a rest's alike: a wide
 /// key, gray as a secondary key, filling with the done purple from its leading edge as the count
 /// runs (`KeyFill`, `PrimaryKeyButtonStyle.countKey(filling:)`), and +15 s beside it in the same
-/// quieter look, 8 pt apart. On a timed set the wide key is "Log early"; in a rest, "Skip rest".
-/// To the bar they are one more key, so they swap with the others as any two keys do; while the
-/// bar has them out in a swap, a tap does nothing. They stand on a plate of the screen's color in
-/// the one key's shape, so no row shows between them. VoiceOver reads the wide key with the
-/// count as its value (`Spoken`), updated as each second goes, and +15 s as "Plus 15 seconds".
+/// quieter look, laid out as one key to the bar (`KeyPair`). On a timed set the wide key is "Log
+/// early"; in a rest, "Skip rest". While the bar has them out in a swap, a tap does nothing.
+/// VoiceOver reads the wide key with the count as its value (`Spoken`), updated as each second
+/// goes, and +15 s as "Plus 15 seconds".
 public struct CountKeys: View {
     /// What VoiceOver reads as the wide key's value.
     public enum Spoken: Sendable {
@@ -24,9 +23,6 @@ public struct CountKeys: View {
     let onKey: () -> Void
     let onExtend: () -> Void
 
-    /// +15 s's width at the default text size, as drawn.
-    @ScaledMetric(relativeTo: .title3) private var extendWidth: CGFloat = 112
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
 
     public init(
@@ -46,7 +42,16 @@ public struct CountKeys: View {
     }
 
     public var body: some View {
-        HStack(spacing: Spacing.sm) {
+        KeyPair(narrowEdge: .trailing) {
+            Button {
+                if !isOut {
+                    onExtend()
+                }
+            } label: {
+                Text(AttributedString.monoNumbers("+15 s", font: .ppPrimaryKeyNumber))
+            }
+            .accessibilityLabel("Plus 15 seconds")
+        } wide: {
             // Its value follows the count, on the count's own schedule, for every reader.
             // Redrawn only while VoiceOver ran, it stood at the reading the key came in with for
             // any other, such as Switch Control's speech or automation.
@@ -56,24 +61,7 @@ public struct CountKeys: View {
             )) { context in
                 wideKey(at: context.date)
             }
-            Button {
-                if !isOut {
-                    onExtend()
-                }
-            } label: {
-                Text(AttributedString.monoNumbers("+15 s", font: .ppPrimaryKeyNumber))
-            }
-            .buttonStyle(.secondaryKey)
-            // At the accessibility sizes its scaled width left the wide key a letter wide, its
-            // words stacked: there it takes only its own words' room.
-            .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : extendWidth)
-            .fixedSize(horizontal: dynamicTypeSize.isAccessibilitySize, vertical: false)
-            .accessibilityLabel("Plus 15 seconds")
         }
-        // On a plate of the screen's own color, the one key's footprint, so the rows running on
-        // under the bar show no more between the two keys than around the one: through the gap,
-        // a row's words were readable.
-        .background(Capsule().fill(.pp(.background)))
     }
 
     /// The wide key, its value the count at `date`.

@@ -214,10 +214,9 @@ private actor MirrorLink {
     /// once: Apple's sheet shows only while it is undecided. Not waited on, so a workout starts
     /// at once; without it, no reading comes and the pages show none.
     private static func askForHeartRate() {
-        let heartRate = HKQuantityType(.heartRate)
         Task {
             do {
-                try await HealthClient.store.requestAuthorization(toShare: [], read: [heartRate])
+                try await HealthClient.live.askForHeartRate()
             } catch {
                 Logger.mirror.error("Asking to read heart rate failed: \(error)")
             }

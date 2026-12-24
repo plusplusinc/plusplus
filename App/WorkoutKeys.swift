@@ -3,22 +3,10 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// End, in the bar while a workout is in progress, and held there, asking nothing, while a
-/// finish holds the screen still; it only asks: the workout pauses and the screen presents its
-/// dialog, whose choices are to finish the workout session or discard it (`EndAsk`).
-struct EndButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button("End", action: action)
-            .accessibilityLabel("End workout")
-            .hiddenBehindDrawer()
-    }
-}
-
 /// What a workout screen's dialog asks about ending its workout.
 enum EndQuestion: Equatable {
-    /// End was tapped: how to end it.
+    /// End was tapped, beside Continue or Finish workout on a paused workout: how to end it,
+    /// finished or discarded (`EndAsk`).
     case end
     /// Nothing has been logged for two hours: whether it is done (`WorkoutScreen.askIfDone()`).
     case leftOpen(LeftOpen)
@@ -114,58 +102,85 @@ private struct EndWorkoutDialog: ViewModifier {
     }
 }
 
-/// The heart rate from the Watch, left of the workout's time in the bar, not a button: the
-/// newest reading of this workout's, by the rule the Watch's pages follow
-/// (`HeartRate.shown(_:startedAt:at:)`), so it goes once one is too old. Its room is kept from
-/// the workout's first reading on, so one coming or going moves nothing; before it, and all
-/// through a workout with no Watch, it takes none, and the bar centers the workout's name.
+/// The heart rate from the Watch, leading in the bar from Start's first frame, a button that shows
+/// or hides what is known of it (`HeartRateCard`): the newest reading, or that one is being
+/// looked for, has stopped, isn't coming, or takes setting up (`HeartRateStatus`). With no Watch
+/// to read one, or Apple Health off, there is nothing there.
 struct WorkoutHeartRate: View {
     let session: AppSession
-    /// From when a reading is this workout's (`LiveWorkout.heartRateStart`).
-    let start: Date
+    let live: LiveWorkout
     /// Whether the bar shows it, without which its heart keeps still.
     let isShown: Bool
+    /// The card's, and this button's.
+    let touches: TouchRegions
+    /// Each of VoiceOver's escapes from the card comes back here.
+    let escapes: Int
+    @Binding var isCardOpen: Bool
 
     @Environment(\.locale) private var locale
-    /// When the last reading went stale, which draws again without it.
+    @Environment(\.scenePhase) private var scenePhase
+    /// When the status last changed by itself, which draws it again.
     @State private var shownAt = Date.distantPast
+    @State private var last = KeptStatus()
+    @AccessibilityFocusState private var isFocused: Bool
 
     var body: some View {
-        let shown = shown
+        let now = max(shownAt, .now)
+        let status = status(at: now)
         ZStack {
-            if let reading, reading.at >= start {
-                HeartRateLabel(shown?.text, rate: isShown ? shown?.rate : nil)
-                    .transition(.opacity)
+            if let face = status.face(locale: locale) {
+                HeartRateButton(
+                    face,
+                    spoken: status.spoken(at: now, locale: locale),
+                    isOn: isCardOpen,
+                    action: { isCardOpen.toggle() },
+                )
+                .touchRegion(touches)
+                .environment(\.heartsBeat, isShown)
+                .accessibilityIdentifier("workout.heartRate")
+                .accessibilityFocused($isFocused)
+                .transition(.opacity)
             }
         }
+        .animation(.fade, value: status == .none)
         .hiddenBehindDrawer()
-        .task(id: reading) {
-            guard let reading else { return }
-            let wait = reading.stale.timeIntervalSinceNow
-            guard await (try? Task.sleep(for: .seconds(wait), tolerance: .zero)) != nil
+        .onChange(of: escapes) { isFocused = true }
+        .task(id: Wait(signals: session.shownHeartRateSignals, from: shownAt)) {
+            guard let next = session.shownHeartRateSignals?.nextChange(after: max(shownAt, .now)),
+                  await (try? Task.sleep(
+                      for: .seconds(next.timeIntervalSinceNow),
+                      tolerance: .zero,
+                  )) != nil
             else { return }
-            shownAt = max(.now, reading.stale)
+            shownAt = max(.now, next)
+        }
+        // Answered since, perhaps, in the Health app or the system's settings.
+        .task(id: scenePhase) {
+            if scenePhase == .active {
+                await session.health.refreshAsksForHeartRate()
+            }
         }
     }
 
-    private var shown: (text: String, rate: Int)? {
-        guard case let .reading(text, rate) = HeartRate.shown(
-            reading,
-            startedAt: start,
-            // Now too, so a screen built again never draws an old one for a frame.
-            at: max(shownAt, .now),
-            locale: locale,
-        ) else { return nil }
-        return (text, rate)
+    /// The workout's own session is gone as it ends, so the last status holds while the bar fades.
+    private func status(at now: Date) -> HeartRateStatus {
+        if session.workoutSession?.id == live.workoutSession.id,
+           let signals = session.shownHeartRateSignals
+        {
+            last.status = signals.status(at: now)
+        }
+        return last.status
     }
 
-    private var reading: HeartRate? {
-        #if DEBUG
-        LaunchOptions.heartRate ?? session.heartRate
-        #else
-        session.heartRate
-        #endif
+    private struct Wait: Equatable {
+        let signals: HeartRateSignals?
+        let from: Date
     }
+}
+
+/// The status last drawn, read, not observed, so keeping it redraws nothing.
+final class KeptStatus {
+    var status = HeartRateStatus.none
 }
 
 /// The workout's time, in the bar, which a tap pauses or resumes, flashing the icon of what it

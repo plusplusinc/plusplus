@@ -6,9 +6,9 @@ import SwiftUI
 import Testing
 @testable import DesignSystem
 
-/// Log and an opened workout session, built from the components `LogScreen` and
-/// `WorkoutSessionScreen` compose them from. The screens live in the app, which has no test
-/// target; their bars are system chrome, checked on the simulator.
+/// Log, built from the components `LogScreen` composes it from; an opened workout is
+/// `FinishedSnapshotTests`'. The screen lives in the app, which has no test target; its bar is
+/// system chrome, checked on the simulator.
 @Suite("Log")
 struct LogSnapshotTests {
     private static let screenWidth: CGFloat = 390
@@ -51,7 +51,34 @@ struct LogSnapshotTests {
             .background(Color.pp(.background))
     }
 
-    /// Log's top, as `LogScreen.content` lays it out: the count, its number purple.
+    /// The last four weeks of `weeks(done:)`, after two older ones scrolled out above them.
+    private func calendar(done: Set<Int>) -> some View {
+        let shown = Self.weeks(done: done)
+        let week: TimeInterval = 7 * 86400
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        return DayCalendar(
+            initials: Self.initials,
+            weeks: (-2 ..< 4).map { start.addingTimeInterval(Double($0) * week) },
+            count: 4,
+            first: .constant(nil),
+        ) { first in
+            let index = Int(first.timeIntervalSince(start) / week)
+            guard index < 0 else { return shown[index] }
+            return (0 ..< 7).map { day in
+                DayGrid.Square(
+                    id: first.addingTimeInterval(Double(day) * 86400),
+                    number: "0",
+                    isDone: true,
+                    isToday: false,
+                    isShown: true,
+                    spoken: "Older",
+                )
+            }
+        }
+    }
+
+    /// Log's top, less the month across from the count: the count, its number purple, and the
+    /// calendar.
     private func logTop(count: Int, done: Set<Int>) -> some View {
         var text = AttributedString.monoNumbers("\(count) workouts", font: .ppRowDetailNumber)
         if let range = text.range(of: "\(count)") {
@@ -60,12 +87,12 @@ struct LogSnapshotTests {
         return VStack(alignment: .leading, spacing: 0) {
             line(text)
                 .padding(.bottom, Spacing.md)
-            DayGrid(initials: Self.initials, weeks: Self.weeks(done: done))
+            calendar(done: done)
                 .padding(.bottom, Spacing.lg)
         }
     }
 
-    @Test("The period's calendar, today outlined, then each workout, a long name wrapping")
+    @Test("The calendar, today outlined, then each workout, a long name wrapping")
     func log() {
         let view = screen {
             logTop(count: 5, done: [5, 12, 19, 24, 26])

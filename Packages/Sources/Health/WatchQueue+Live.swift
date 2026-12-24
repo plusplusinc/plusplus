@@ -12,11 +12,17 @@ extension WatchQueue {
         guard WCSession.isSupported() else { return .unavailable }
         let (received, continuation) = AsyncStream.makeStream(of: Data.self)
         let (health, healthTold) = AsyncStream.makeStream(of: HealthAccess.self)
-        let relay = QueueRelay(continuation: continuation, healthTold: healthTold)
+        let (hasWatch, watchTold) = AsyncStream.makeStream(of: Bool.self)
+        let relay = QueueRelay(
+            continuation: continuation,
+            healthTold: healthTold,
+            watchTold: watchTold,
+        )
         WCSession.default.delegate = relay
         return Self(
             received: received,
             health: health,
+            hasWatch: hasWatch,
             tellHealth: { relay.tellHealth($0) },
             open: { relay.open() },
             send: { relay.send($0) },
@@ -51,14 +57,17 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
 
     private let continuation: AsyncStream<Data>.Continuation
     private let healthTold: AsyncStream<HealthAccess>.Continuation
+    private let watchTold: AsyncStream<Bool>.Continuation
     private let state = Mutex(State())
 
     init(
         continuation: AsyncStream<Data>.Continuation,
         healthTold: AsyncStream<HealthAccess>.Continuation,
+        watchTold: AsyncStream<Bool>.Continuation,
     ) {
         self.continuation = continuation
         self.healthTold = healthTold
+        self.watchTold = watchTold
     }
 
     func open() {
@@ -200,6 +209,9 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
             state.isActivated = activationState == .activated
             state.hasAnswered = true
         }
+        #if os(iOS)
+        tellWatch(of: session)
+        #endif
         // As last told, however long ago; a change since comes to the call below.
         takeHealth(from: session.receivedApplicationContext)
         transferWaitingSoon()
@@ -230,8 +242,15 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
     }
 
     /// The Watch paired, or its app installed: what waited for it goes.
-    func sessionWatchStateDidChange(_: WCSession) {
+    func sessionWatchStateDidChange(_ session: WCSession) {
+        tellWatch(of: session)
         transferWaitingSoon()
+    }
+
+    /// Only once active: before that the session doesn't know.
+    private func tellWatch(of session: WCSession) {
+        guard session.activationState == .activated else { return }
+        watchTold.yield(session.isPaired && session.isWatchAppInstalled)
     }
     #else
     /// The phone's app installed: what waited for it goes.

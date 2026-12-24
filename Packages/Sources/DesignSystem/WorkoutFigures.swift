@@ -1,10 +1,9 @@
 import SwiftUI
 
-/// A finished workout's length, large, with its heart rate beside it where there is any: the
-/// length's numbers as large as the current exercise's (`CurrentFigure`), each with its unit
-/// after it on the baseline, "42 min", "1 hr 5 min"; and trailing, each small figure over what
-/// it is, "124" over "avg bpm". Where the two don't fit side by side, the small ones go under.
-/// VoiceOver reads it all as one element, `spoken`.
+/// A finished workout in large figures, each over what it counts: how long it took, and the
+/// sets done, its number in done's purple, a third of the way across. A number too wide for its
+/// third is set smaller; at the accessibility sizes the figures stack, each with its words after
+/// it. VoiceOver reads them as one element, `spoken`.
 public struct WorkoutFigures: View {
     public struct Figure: Hashable {
         let number: String
@@ -16,32 +15,28 @@ public struct WorkoutFigures: View {
         }
     }
 
-    private let length: [Figure]
-    private let small: [Figure]
+    private let length: Figure
+    private let sets: Figure
     private let spoken: String
 
-    @ScaledMetric(relativeTo: CurrentFigure.textStyle) private var size = CurrentFigure.size
+    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 34
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    public init(length: [Figure], small: [Figure] = [], spoken: String) {
+    public init(length: Figure, sets: Figure, spoken: String) {
         self.length = length
-        self.small = small
+        self.sets = sets
         self.spoken = spoken
     }
 
     public var body: some View {
-        LineOrStack(spacing: Spacing.md) {
-            large
-            HStack(alignment: .top, spacing: Spacing.md) {
-                ForEach(small, id: \.self) { figure in
-                    VStack(alignment: smallAlignment, spacing: Spacing.xxs) {
-                        Text(figure.number)
-                            .font(.ppRowTitleNumber)
-                            .foregroundStyle(.pp(.textPrimary))
-                        Text(figure.unit)
-                            .font(.ppCaption)
-                            .foregroundStyle(.pp(.textSecondary))
-                    }
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                FigureRows(gap: Spacing.sm, spacing: Spacing.md) { figures }
+            } else {
+                HStack(alignment: .top, spacing: Spacing.md) {
+                    column(length)
+                    column(sets, color: .done)
+                    Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
                 }
             }
         }
@@ -50,49 +45,41 @@ public struct WorkoutFigures: View {
         .accessibilityLabel(spoken)
     }
 
-    /// Trailing at the screen's edge, leading once the text is large enough to put them under.
-    private var smallAlignment: HorizontalAlignment {
-        dynamicTypeSize.isAccessibilitySize ? .leading : .trailing
+    @ViewBuilder private var figures: some View {
+        number(length)
+        unit(length)
+        number(sets, color: .done)
+        unit(sets)
     }
 
-    @ViewBuilder private var large: some View {
-        if dynamicTypeSize.isAccessibilitySize {
-            FigureRows(gap: Spacing.sm, spacing: Spacing.md) { figures }
-        } else {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.lg) {
-                ForEach(length, id: \.self) { figure in
-                    HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) { pair(figure) }
-                }
-            }
+    private func column(_ figure: Figure, color: ColorToken = .textPrimary) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            number(figure, color: color)
+            unit(figure)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var figures: some View {
-        ForEach(length, id: \.self) { pair($0) }
-    }
-
-    @ViewBuilder
-    private func pair(_ figure: Figure) -> some View {
+    private func number(_ figure: Figure, color: ColorToken = .textPrimary) -> some View {
         Text(figure.number)
             .font(.system(size: size, weight: .bold, design: .monospaced))
-            .foregroundStyle(.pp(.textPrimary))
+            .foregroundStyle(.pp(color))
             .lineLimit(1)
-            .minimumScaleFactor(CurrentFigures.leastScaleOverOther)
+            .minimumScaleFactor(0.6)
             .figureBox(size: size)
+    }
+
+    private func unit(_ figure: Figure) -> some View {
         Text(figure.unit)
-            .font(.ppFigureCaption)
+            .font(.ppCaption)
             .foregroundStyle(.pp(.textSecondary))
     }
 }
 
 #Preview {
     VStack(alignment: .leading, spacing: Spacing.xl) {
-        WorkoutFigures(
-            length: [.init("42", "min")],
-            small: [.init("124", "avg bpm"), .init("161", "highest")],
-            spoken: "42 minutes",
-        )
-        WorkoutFigures(length: [.init("1", "hr"), .init("5", "min")], spoken: "1 hour, 5 minutes")
+        WorkoutFigures(length: .init("42", "minutes"), sets: .init("9", "sets"), spoken: "42")
+        WorkoutFigures(length: .init("1:05", "hours"), sets: .init("24", "sets"), spoken: "1 hour")
     }
     .padding(Spacing.md)
     .background(Color.pp(.background))

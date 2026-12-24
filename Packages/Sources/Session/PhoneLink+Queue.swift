@@ -61,6 +61,47 @@ extension PhoneLink {
         askQueued(about: id)
     }
 
+    /// A mirrored session came up, for the running workout, or went. The first for a workout gives
+    /// its first heart rate as long to come as at Start.
+    func noteLink(isUp: Bool, in session: AppSession?) {
+        session?.heartRateSource.isConnected = isUp
+        guard isUp else { return }
+        if bringUp.connected != running?.id {
+            session?.heartRateSource.soughtAt = now()
+        }
+        bringUp.asked = nil
+        bringUp.connected = running?.id
+    }
+
+    /// Tells the Watch of Health's access, and `session` whether there is a Watch to read a heart
+    /// rate, and looks for one again as it asks. A workout running at launch has its heart rate
+    /// looked for from now.
+    func follow(_ session: AppSession) {
+        tellHealth(session.health)
+        if running != nil {
+            session.heartRateSource.soughtAt = now()
+        }
+        session.onHeartRateSought = { [weak self] in self?.lookAgain(isJustAllowed: $0) }
+        let hasWatch = queue.hasWatch
+        Task { [weak session] in
+            for await hasWatch in hasWatch {
+                session?.heartRateSource.hasWatch = hasWatch
+            }
+        }
+    }
+
+    /// The person wants the Watch in the running workout, by a tap: asks it as `askAgain()` does,
+    /// which opens the Watch app only for a workout the Watch says it never had, so nothing it is
+    /// running is replaced. Asked though it connected before, as the system hasn't reconnected it;
+    /// and, with Apple Health `isJustAllowed`, at once, as an open before that came to nothing.
+    private func lookAgain(isJustAllowed: Bool) {
+        bringUp.connected = nil
+        if isJustAllowed {
+            bringUp.openedAt = nil
+        }
+        askAgain()
+    }
+
     /// The Watch never had workout session `id`, as one out of reach at Start: opens the Watch app
     /// for it, whatever has been logged since. Once, for the answer to the last `ask`, and only
     /// while `id` runs with no mirrored session come: an answer can arrive late, and a Start

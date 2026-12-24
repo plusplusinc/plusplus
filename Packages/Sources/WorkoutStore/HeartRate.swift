@@ -37,6 +37,10 @@ public struct HeartRate: Equatable, Sendable {
     /// they show none.
     public static let waitsFor: TimeInterval = 15
 
+    /// How far from the phone's own readings one from Apple Health fills in what it missed: past
+    /// how long the Watch goes without sending one, half of `shownFor`.
+    static let gapFilled: TimeInterval = shownFor / 2
+
     /// What the pages show of the heart rate.
     public enum Shown: Equatable, Sendable {
         /// A fresh reading's number as it reads, "124", and the beats a minute it is.

@@ -9,7 +9,7 @@ public struct LoggedRound: Equatable, Sendable {
     /// What the round's set is: the set logged with no side where there is one, so a side logged
     /// before Per side was turned off, then the set done whole, reads as the whole; else its
     /// sides.
-    private var kept: [LoggedSet] {
+    var kept: [LoggedSet] {
         let whole = sides.filter { $0.side == nil }
         return whole.isEmpty ? sides : whole
     }
@@ -23,11 +23,6 @@ public struct LoggedRound: Equatable, Sendable {
     /// The round's top set.
     public var topSet: TopSet {
         TopSet(counted.numbers)
-    }
-
-    /// Whether a side was done short of its plan: fewer reps, or a count stopped before its time.
-    public var isShort: Bool {
-        kept.contains { $0.numbers.target.amount < $0.plannedLength }
     }
 }
 
