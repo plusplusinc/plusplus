@@ -13,6 +13,8 @@ struct ExerciseSetsScreen: View {
     let id: WorkoutSession.ID
     let exerciseID: Exercise.ID
     let place: FinishedWorkoutView.Place
+    /// The workout with its heart rate, as its page has it.
+    let heartRate: FinishedWorkout?
 
     @State private var fixing: ReviewedSet?
     @Environment(\.locale) private var locale
@@ -57,9 +59,7 @@ struct ExerciseSetsScreen: View {
     }
 
     private var trace: HeartRateTrace? {
-        guard let workoutSession = session.finishedWorkoutSession(id),
-              let heartRate = session.heartRate(of: workoutSession)
-        else { return nil }
+        guard let heartRate else { return nil }
         return HeartRateTrace(
             heartRate,
             exercises: exercises,

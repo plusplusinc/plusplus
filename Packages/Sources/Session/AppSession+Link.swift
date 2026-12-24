@@ -21,6 +21,7 @@ extension AppSession {
               reading.at >= heartRate?.at ?? .distantPast
         else { return }
         heartRate = reading
+        health.noteWatchHeartRate()
     }
 
     /// An action from the Watch applied whole (`LiveWorkout.isAppliedWhole(_:)`), with nothing

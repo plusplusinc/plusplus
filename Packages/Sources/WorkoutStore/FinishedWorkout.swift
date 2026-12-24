@@ -25,7 +25,8 @@ public struct FinishedWorkout: Equatable, Sendable {
     public let workout: Workout
     /// What each row's plan becomes; a row not in it keeps its own.
     public private(set) var choices: [WorkoutExercise.ID: NextPlan] = [:]
-    /// The Watch's heart rate through it, once it has come over; empty until then, and with none.
+    /// The heart rate through it, from the Watch once it has come over, or from Apple Health;
+    /// empty until then, and with none.
     public private(set) var heartRates: [HeartRate] = []
 
     public init(workoutSession: WorkoutSession, workout: Workout) {
@@ -104,12 +105,15 @@ public struct FinishedWorkout: Equatable, Sendable {
         return before.exercise.planParts.filter { $0 != .sets || setsDiffer }
     }
 
-    /// Takes the Watch's readings, those from before the workout's time started or after its end
-    /// left out.
+    /// Takes its readings, those from before the workout's time started, after its end, or in a
+    /// pause left out: a pause has no length to draw them along.
     public mutating func take(_ readings: [HeartRate]) {
         guard let end = workoutSession.endedAt else { return }
+        let isPaused = { [pauses = workoutSession.pauses] (date: Date) in
+            pauses.contains { $0.start < date && date < $0.end }
+        }
         heartRates = readings
-            .filter { $0.at >= workoutSession.startedAt && $0.at <= end }
+            .filter { $0.at >= workoutSession.startedAt && $0.at <= end && !isPaused($0.at) }
             .sorted { $0.at < $1.at }
     }
 

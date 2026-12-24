@@ -115,4 +115,31 @@ struct HeartRateStretchesTests {
         #expect(sets.map(\.place)
             == ["set 1 of 3", "set 1 of 3", "set 2 of 3", "set 3 of 3"])
     }
+
+    @Test("Readings through a pause are left out, and the line picks up where it stopped")
+    func paused() throws {
+        let pause = DateInterval(start: start.addingTimeInterval(100), duration: 120)
+        let session = WorkoutSession(
+            workoutID: UUID(),
+            workoutName: "",
+            startedAt: start,
+            pausedSeconds: pause.duration,
+            pauses: [pause],
+        )
+        var finished = FinishedWorkout(
+            workoutSession: session.finishing(at: start.addingTimeInterval(320)),
+            workout: Workout(),
+        )
+        finished.take(stride(from: 0.0, through: 320, by: 5).map { second in
+            let date = start.addingTimeInterval(second)
+            let isPaused = pause.start < date && date < pause.end
+            return HeartRate(beatsPerMinute: isPaused ? 60 : 120, at: date)
+        })
+        let line = try #require(finished.heartRateLine)
+        #expect(line.average == 120)
+        #expect(line.lowest == 120)
+        #expect(line.runs.count == 2)
+        #expect(line.runs[0].last?.at == 0.5)
+        #expect(line.runs[1].first?.at == 0.5)
+    }
 }

@@ -87,10 +87,11 @@ extension AppSession {
     }
 
     /// Takes the Watch's heart rate through workout session `id`; dropped for any but the one just
-    /// finished. Kept in memory alone: it draws this screen, and nothing stores it.
+    /// finished. Kept in memory alone: it draws the workout's page, and nothing stores it.
     public func take(_ readings: [HeartRate], of id: WorkoutSession.ID) {
         guard finished?.workoutSession.id == id else { return }
         finished?.take(readings)
+        health.noteWatchHeartRate()
     }
 
     /// Changes the workout just finished, and saves what that changes of the plans chosen onto

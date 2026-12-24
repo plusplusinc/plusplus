@@ -8,8 +8,9 @@ import WorkoutStore
 /// Log, where the plan is only told.
 ///
 /// From the top: its name and when it was; its length, sets, and average heart rate, large; its
-/// heart rate, where the Watch read any and it is still in memory, tied to the list under it
-/// (`HeartRateScroll`); and each exercise once, in the order done, with the change since the last
+/// heart rate, where there is any, tied to the list under it (`HeartRateScroll`): the Watch's own
+/// right after Finish, else what Apple Health has of it, or in Log a line that offers to ask; and
+/// each exercise once, in the order done, with the change since the last
 /// time it was done, what was done in purple, and a tap to its sets (`ExerciseSetsScreen`).
 ///
 /// Under an exercise done off its plan, after Finish, are next time's numbers (`NextTime`); in
@@ -30,6 +31,9 @@ struct FinishedWorkoutView: View {
 
     @State private var opened: OpenedExercise?
     @State private var openNumber: NextNumber?
+    /// What Apple Health has, read as the page shows and gone with it.
+    @State private var fromHealth = HealthHeartRate.nothing
+    @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var isNameFocused: Bool
     @Environment(\.locale) private var locale
 
@@ -48,13 +52,47 @@ struct FinishedWorkoutView: View {
                         id: id,
                         exerciseID: exercise.id,
                         place: place,
+                        heartRate: heartRate(of: workoutSession),
                     )
+                }
+                // Again on coming back to the app, as from allowing it in the Health app.
+                .task(id: scenePhase == .active) {
+                    guard scenePhase == .active else { return }
+                    await readHealth(workoutSession)
                 }
         }
     }
 
+    private func readHealth(_ workoutSession: WorkoutSession) async {
+        let read = await session.healthHeartRate(of: workoutSession)
+        guard !Task.isCancelled else { return }
+        fromHealth = read
+    }
+
+    /// The Watch's readings right after its finish, else Apple Health's.
+    private func heartRate(of workoutSession: WorkoutSession) -> FinishedWorkout? {
+        if let finished = session.heartRate(of: workoutSession) {
+            return finished
+        }
+        guard case let .readings(readings) = fromHealth else { return nil }
+        // Only its heart rate is read, and that needs no plan.
+        var finished = FinishedWorkout(workoutSession: workoutSession, workout: Workout())
+        finished.take(readings)
+        return finished
+    }
+
+    /// In Log alone: right after Finish the page has its own things to ask.
+    private func offer(_ workoutSession: WorkoutSession) -> some View {
+        QuietOffer("Show heart rate from Apple Health", symbol: "heart") {
+            Task {
+                await session.askForHeartRate()
+                await readHealth(workoutSession)
+            }
+        }
+    }
+
     private func content(_ workoutSession: WorkoutSession) -> some View {
-        let heartRate = session.heartRate(of: workoutSession)
+        let heartRate = heartRate(of: workoutSession)
         let logged = workoutSession.loggedExercises(in: session.exercises)
         let changes = session.log.map { log in
             Dictionary(
@@ -70,6 +108,9 @@ struct FinishedWorkoutView: View {
                 title(workoutSession)
                 figures(workoutSession, averageBeats: heartRate?.heartRateLine?.average)
                     .opacity(hasArrived ? 1 : 0)
+                if place == .log, heartRate == nil, fromHealth == .offers {
+                    offer(workoutSession)
+                }
             }
             // Where the workout's own title sits.
             .padding(.top, RailRowMetrics.verticalInset)
@@ -193,7 +234,7 @@ struct FinishedWorkoutView: View {
 extension AppSession {
     /// The workout just finished with its heart rate, where `workoutSession` is it: the Watch's
     /// readings are only kept in memory, until the next finish.
-    func heartRate(of workoutSession: WorkoutSession) -> FinishedWorkout? {
+    fileprivate func heartRate(of workoutSession: WorkoutSession) -> FinishedWorkout? {
         guard var finished, finished.workoutSession.id == workoutSession.id,
               !finished.heartRates.isEmpty
         else { return nil }
