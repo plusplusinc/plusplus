@@ -77,8 +77,8 @@ public struct Checklist<Item: Hashable>: View {
         Button(action: create.action) {
             HStack(spacing: Spacing.md) {
                 Image(systemName: "plus")
-                    .fontWeight(.light)
-                    .foregroundStyle(Color.pp(.accent))
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Color.pp(.accentThin))
                     .accessibilityHidden(true)
                 Text(create.title)
                     .foregroundStyle(Color.pp(.textPrimary))

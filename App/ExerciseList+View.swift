@@ -242,7 +242,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         }
         // The index takes the tint: green, as in the design, rather than the system's blue,
         // which in this app marks something arriving.
-        .tint(.pp(.accent))
+        .tint(.pp(.accentThin))
         .scrollContentBackground(.hidden)
         // Behind the whole screen, not the list's frame: the list gives the keyboard its room
         // and takes it back more slowly than the keyboard leaves, and the window's black showed

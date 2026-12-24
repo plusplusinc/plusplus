@@ -78,7 +78,7 @@ public struct LogRow: View {
         case let .gain(text), let .quiet(text): text
         }
         let weight: Font.Weight = isGain ? .semibold : .regular
-        let color: ColorToken = isGain ? .accent : .textSecondary
+        let color: ColorToken = isGain ? .accentThin : .textSecondary
         return Text(AttributedString.monoNumbers(text, font: .ppRowDetailNumber.weight(weight)))
             .font(.ppRowDetail.weight(weight))
             .foregroundStyle(.pp(color))
