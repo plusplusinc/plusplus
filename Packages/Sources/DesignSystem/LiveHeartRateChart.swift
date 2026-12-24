@@ -87,7 +87,7 @@ public struct LiveHeartRateChart: View {
     @ScaledMetric(relativeTo: .caption) private var digit: CGFloat = 12
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// The line's height, low enough to leave a rest's count in view under the popover.
+    /// The line's height, low enough to leave a rest's count in view under the card.
     private static let height: CGFloat = 60
     /// The most room the figures take.
     private static let room = ["low 000", "avg 000", "high 000"]

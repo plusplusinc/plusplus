@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// What the heart rate button's popover says in place of the chart when there is no heart rate to
-/// draw: a title, a line on what to do, and a key where the app can do it, beside the words, and
-/// under them at the accessibility text sizes.
+/// What the heart rate button's card says in place of the chart when there is no heart rate to
+/// draw: a title, a line on what to do, and a key where the app can do it, beside that line, and
+/// under it at the accessibility text sizes.
 public struct HeartRateNotice: View {
     private let title: String
     private let detail: String
@@ -27,22 +27,23 @@ public struct HeartRateNotice: View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.md))
             : AnyLayout(HStackLayout(spacing: Spacing.md))
-        layout {
-            VStack(alignment: .leading, spacing: Spacing.xs) {
-                Text(title)
-                    .font(.ppPrimaryKey)
-                    .foregroundStyle(.pp(.textPrimary))
-                    .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            Text(title)
+                .font(.ppPrimaryKey)
+                .foregroundStyle(.pp(.textPrimary))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            layout {
                 Text(detail)
                     .font(.ppRowDetail)
                     .foregroundStyle(.pp(.textSecondary))
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let key {
-                Button(key, action: action)
-                    .buttonStyle(.pill)
-                    .fixedSize()
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let key {
+                    Button(key, action: action)
+                        .buttonStyle(.pill)
+                        .fixedSize()
+                }
             }
         }
     }

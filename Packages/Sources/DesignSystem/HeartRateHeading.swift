@@ -6,7 +6,7 @@ import SwiftUI
 /// beside its figures takes two lines, and where any of the workout's would, the heading always
 /// has room for two, so it is one height whatever it says.
 struct HeartRateHeading: View {
-    var title = "Heart rate"
+    var title = Self.usualTitle
     let figures: [String]
     /// The widest the figures get, whose room is there before they are.
     var room: [String] = []
@@ -21,7 +21,8 @@ struct HeartRateHeading: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             // Unseen, for the tallest one's height.
-            resting(room.isEmpty ? figures : room)
+            // A longer title comes with no figures, so it needs no room beside them.
+            resting(room.isEmpty ? figures : room, under: Self.usualTitle)
                 .hidden()
             // With no exercises, as in a workout still running, any set's.
             if exercises.isEmpty, let mark = marks.first {
@@ -48,7 +49,7 @@ struct HeartRateHeading: View {
                     .id(lit.id)
                     .transition(.opacity)
             } else {
-                resting(figures)
+                resting(figures, under: title)
                     .transition(.opacity)
             }
         }
@@ -58,7 +59,9 @@ struct HeartRateHeading: View {
         .transaction(value: picked?.id) { $0.animation = nil }
     }
 
-    private func resting(_ figures: [String]) -> some View {
+    static let usualTitle = "Heart rate"
+
+    private func resting(_ figures: [String], under title: String) -> some View {
         let isStacked = dynamicTypeSize.isAccessibilitySize
         return HeadingLayout(isStacked: isStacked) {
             Text(title)
@@ -122,7 +125,7 @@ private struct HeadingLayout: Layout {
                 height: heights.max() ?? 0,
             )
         }
-        let height = sizes.map(\.height).reduce(0, +) + (sizes[1].width > 0 ? Spacing.xxs : 0)
+        let height = sizes.map(\.height).reduce(Spacing.xxs, +)
         return CGSize(width: proposal.width ?? widths.max() ?? 0, height: height)
     }
 
@@ -158,7 +161,7 @@ private struct HeadingLayout: Layout {
     }
 
     private func isUnder(_ width: CGFloat?, _ subviews: Subviews) -> Bool {
-        let whole = subviews.map { $0.sizeThatFits(.unspecified).width }.reduce(Spacing.sm, +)
-        return isStacked || whole > width ?? .infinity
+        let widths = subviews.map { $0.sizeThatFits(.unspecified).width }
+        return widths[1] > 0 && (isStacked || widths.reduce(Spacing.sm, +) > width ?? .infinity)
     }
 }
