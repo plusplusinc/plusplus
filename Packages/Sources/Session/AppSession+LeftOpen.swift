@@ -18,9 +18,8 @@ extension AppSession {
     /// The person keeps going with a workout left open: not asked again until another two hours
     /// with nothing logged, its time running on as it was. Nothing for one not left open.
     func keepOpen(at now: Date) {
-        guard leftOpen(at: now) != nil, var workoutSession else { return }
-        leftOpenMemory.keptGoing(workoutSession.id, at: now)
-        workoutSession.keptGoingAt = now
-        change(.save(workoutSession))
+        guard let workoutSession, var live else { return }
+        live.workoutSession = live.keepingGoing(workoutSession, at: now)
+        store(live, over: workoutSession)
     }
 }

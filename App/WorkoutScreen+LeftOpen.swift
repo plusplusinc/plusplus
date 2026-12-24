@@ -18,38 +18,30 @@ extension WorkoutScreen {
         return true
     }
 
-    /// Asks `question` in the dialog: this screen's own at the root, and for a workout pushed on
-    /// the Workouts screen, that screen's, outside its navigation stack. Inside the stack, as this
+    /// What the dialog asks: this screen's own at the root, and for a workout pushed on the
+    /// Workouts screen, that screen's, outside its navigation stack. Inside the stack, as this
     /// screen's own would be there, iOS showed a popover with an arrow.
+    private var endChoices: Binding<EndChoices?> {
+        pushedEnd ?? $ownEnd
+    }
+
     func ask(_ question: EndQuestion) {
-        if let pushedEnd {
-            pushedEnd.wrappedValue = EndChoices(
-                question: question,
-                finish: finish,
-                discard: { _ = end(session.discard) },
-                keepGoing: keepGoing,
-            )
-        } else {
-            endQuestion = question
-        }
+        endChoices.wrappedValue = EndChoices(
+            question: question,
+            finish: finish,
+            discard: { _ = end(session.discard) },
+            keepGoing: keepGoing,
+        )
     }
 
-    /// The question showing, this screen's own or its pushed one's.
-    private var asked: EndQuestion? {
-        pushedEnd.map { $0.wrappedValue?.question } ?? endQuestion
-    }
-
-    /// What the wait for the two hours runs on: a set logged, a pause, a count, or an answer
-    /// starts it again, as does a sheet or End's dialog going, which it waits for.
+    /// What the wait for the two hours runs on: any change to the workout starts it again, as
+    /// does a sheet or End's dialog going, which it waits for.
     var leftOpenWatch: LeftOpenWatch? {
         guard let workoutSession = session.workoutSession else { return nil }
         return LeftOpenWatch(
-            session: workoutSession.id,
-            sets: workoutSession.sets.count,
-            count: workoutSession.count,
-            pausedAt: workoutSession.pausedAt,
-            keptGoingAt: workoutSession.keptGoingAt,
-            canAsk: editing == nil && session.addExercise == nil && asked != .end,
+            workoutSession: workoutSession,
+            canAsk: editing == nil && session.addExercise == nil
+                && endChoices.wrappedValue == nil,
         )
     }
 
@@ -59,7 +51,7 @@ extension WorkoutScreen {
         while let due = session.leftOpenDate() {
             let wait = due.timeIntervalSinceNow
             guard wait > 0 else {
-                if leftOpenWatch?.canAsk == true, asked == nil {
+                if leftOpenWatch?.canAsk == true {
                     _ = askIfDone()
                 }
                 return
@@ -71,18 +63,13 @@ extension WorkoutScreen {
     }
 
     private func withdrawQuestion() {
-        guard asked?.isLeftOpen == true else { return }
-        endQuestion = nil
-        pushedEnd?.wrappedValue = nil
+        guard endChoices.wrappedValue?.question.isLeftOpen == true else { return }
+        endChoices.wrappedValue = nil
     }
 }
 
 struct LeftOpenWatch: Equatable {
-    let session: WorkoutSession.ID
-    let sets: Int
-    let count: SetCount?
-    let pausedAt: Date?
-    let keptGoingAt: Date?
+    let workoutSession: WorkoutSession
     /// Whether nothing else is up that the question would have to cover.
     let canAsk: Bool
 }

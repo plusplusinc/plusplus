@@ -38,7 +38,10 @@ extension AppSession {
                 saveHeld()
             }
             if event == .did(.finish), live.leftOpen(at: now) != nil {
-                leftOpenMemory.finished(workoutSession.id, at: now)
+                leftOpenMemory.finished(
+                    workoutSession.id,
+                    LeftOpenFinish(of: workoutSession, at: now),
+                )
             }
             store(live.handling(event, at: now), over: workoutSession)
         }
@@ -55,6 +58,9 @@ extension AppSession {
         if !handled.isInProgress {
             keep(finished: handled)
         } else if handled != workoutSession {
+            if let kept = handled.keptGoingAt, kept != workoutSession.keptGoingAt {
+                leftOpenMemory.keptGoing(handled.id, at: kept)
+            }
             change(.save(handled))
         }
     }

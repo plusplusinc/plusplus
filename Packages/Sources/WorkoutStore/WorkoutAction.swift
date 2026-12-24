@@ -44,7 +44,7 @@ extension LiveWorkout {
         case let .extendCount(seconds): return extendingCount(by: seconds, at: date)
         case let .beginCount(count): return adopting(count)
         case .pause: return workoutSession.pausing(at: date)
-        case .resume: return workoutSession.resuming(at: date)
+        case .resume: return keepingGoing(workoutSession.resuming(at: date), at: date)
         case .finish: return finishing(at: date)
         case .discard: return nil
         }

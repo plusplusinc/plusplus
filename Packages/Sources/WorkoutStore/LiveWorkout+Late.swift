@@ -33,7 +33,8 @@ extension LiveWorkout {
     public func applying(_ action: LinkAction) -> WorkoutSession? {
         guard let wanted = action.action.action else { return workoutSession }
         if isOwnPause(action) {
-            return workoutSession.resuming(at: action.at, since: action.action.since)
+            let resumed = workoutSession.resuming(at: action.at, since: action.action.since)
+            return keepingGoing(resumed, at: action.at)
         }
         if let logged = loggedInRowGone(action) {
             return keepingLogged(logged)
@@ -51,16 +52,23 @@ extension LiveWorkout {
     /// phone's Finish came first, nor does a rest's Skip or +15 s, which a finished workout no
     /// longer runs. Unchanged while in progress.
     ///
-    /// `finishedAt`, for a workout finished left open (`LeftOpen`), when that Finish came, after
-    /// the last set it ended at: what the other device did up to then joins too, and the workout
-    /// finishes again as if it had been heard, at that device's own Finish where it made one.
-    public func joining(_ late: [LinkAction], finishedAt: Date? = nil) -> WorkoutSession {
+    /// `leftOpen`, for a workout finished left open (`LeftOpen`), is that Finish, which came after
+    /// the last set it ended at: what the other device did up to then joins too, the pauses
+    /// that end dropped are back, and the workout finishes again as if all had been heard, at
+    /// that device's own Finish where it made one.
+    public func joining(
+        _ late: [LinkAction],
+        leftOpen: LeftOpenFinish? = nil,
+    ) -> WorkoutSession {
         guard let endedAt = workoutSession.endedAt else { return workoutSession }
-        let end = finishedAt.map { finishedAt in
-            late.last { $0.action.action == .finish && $0.at <= finishedAt }?.at ?? finishedAt
+        let end = leftOpen.map { finish in
+            late.last { $0.action.action == .finish && $0.at <= finish.at }?.at ?? finish.at
         } ?? endedAt
         var open = self
         open.workoutSession = workoutSession.reopening()
+        if let leftOpen {
+            open.workoutSession = open.workoutSession.restoringPauses(of: leftOpen)
+        }
         let (before, ended) = LinkAction.pairingPauses(in: late.filter { $0.at <= end })
         for action in before where !ended.contains(action.seq) {
             switch action.action.action {
@@ -76,7 +84,7 @@ extension LiveWorkout {
             }
         }
         // Not by the rule for one left open, which its Finish already went by.
-        return finishedAt == nil
+        return leftOpen == nil
             ? open.loggingCount(at: end).finishing(at: end) : open.finishing(at: end)
     }
 }
