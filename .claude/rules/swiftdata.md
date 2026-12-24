@@ -15,7 +15,7 @@ time. Every `@Model` follows these from the start:
 - Store enums as raw strings, and decode unknown values to a fallback, so a newer version's row
   degrades instead of crashing. A save leaves such a value as stored until that field changes
   here: write it only where the stored one reads differently (`update(_:to:unreadAs:)`,
-  `Set.stored(over:)`, `PlanNumbers.reads`), with a test in `StoreLaterValuesTests`.
+  `Set.stored(over:)`, `PlanNumbers.reads`).
 
 `Store` is the one `@ModelActor`, opened by `Store.open` with its own schema, versioned: every
 stored shape shipped so far is a `VersionedSchema` (`RoutineSchemaV1` to `V14`, then

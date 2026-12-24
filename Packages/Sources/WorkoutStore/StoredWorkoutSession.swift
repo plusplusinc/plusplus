@@ -22,23 +22,7 @@ extension StoredWorkoutSession {
         update(\.countSide, to: workoutSession.count?.set.side?.rawValue)
         update(\.countStartClock, to: workoutSession.count?.startClock)
         update(\.countAdded, to: workoutSession.count?.added ?? 0)
-        // Ones it can't read, as in a newer version's unit, stay until this set or another has its
-        // own here; they name their set, so they count for no other.
-        if ownNumbers != workoutSession.ownNumbers {
-            write(workoutSession.ownNumbers)
-        }
-        // A stored pause list it couldn't read, as from a newer version, read as none and is left
-        // as it is, unless the workout now has its own.
-        if !workoutSession.pauses.isEmpty || pauses != nil {
-            let pauseTimes = workoutSession.pauses.flatMap { [$0.start, $0.end] }
-            update(\.pauseTimes, to: pauseTimes.isEmpty ? nil : pauseTimes)
-        }
-        update(\.healthActivity, to: workoutSession.healthActivity)
-        // Not `healthWorkoutID`: only `Store.markInHealth` sets it, so a save from a copy read
-        // before it was kept never clears it; only a save asked to owe Health again does.
-    }
-
-    private func write(_ own: SetOwnNumbers?) {
+        let own = workoutSession.ownNumbers
         update(\.ownRowID, to: own?.set.row)
         update(\.ownRound, to: own?.set.round)
         update(\.ownSide, to: own?.set.side?.rawValue)
@@ -51,6 +35,15 @@ extension StoredWorkoutSession {
         update(\.ownDistanceUnit, to: ownTarget?.distance?.unit.rawValue)
         update(\.ownWeight, to: own?.weight?.amount)
         update(\.ownWeightUnit, to: own?.weight?.unit.rawValue)
+        // A stored pause list or type it couldn't read, as from a newer version, read as none
+        // and is left as it is, as `healthWorkoutID` is, unless the workout now has its own.
+        if !workoutSession.pauses.isEmpty || pauses != nil {
+            let pauseTimes = workoutSession.pauses.flatMap { [$0.start, $0.end] }
+            update(\.pauseTimes, to: pauseTimes.isEmpty ? nil : pauseTimes)
+        }
+        update(\.healthActivity, to: workoutSession.healthActivity)
+        // Not `healthWorkoutID`: only `Store.markInHealth` sets it, so a save from a copy read
+        // before it was kept never clears it; only a save asked to owe Health again does.
     }
 
     /// Each kept pause, none when nothing is stored; nil when the stored times don't pair

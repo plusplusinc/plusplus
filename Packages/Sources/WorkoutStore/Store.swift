@@ -232,12 +232,12 @@ public actor Store {
         let stored = try stored(id: workout.id)
         if stored == nil, workout.holdsNothing, !keepsEmpty {
             if !lastNumbers.isEmpty {
-                try saveOrRollback { try write(lastNumbers, setIn: workout) }
+                try saveOrRollback { try write(lastNumbers) }
             }
             return
         }
         try saveOrRollback {
-            try write(lastNumbers, setIn: workout)
+            try write(lastNumbers)
             let target = stored ?? {
                 let new = StoredWorkout(id: workout.id)
                 modelContext.insert(new)

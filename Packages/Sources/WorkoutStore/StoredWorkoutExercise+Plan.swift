@@ -7,11 +7,14 @@ extension StoredWorkoutExercise {
     /// follows the target. Another measure's number, and a weight while its exercise holds
     /// none, are kept rather than cleared: an exercise someone changes from reps to time and
     /// back, or to bodyweight and back, comes back with the numbers it had. Its sets' own numbers
-    /// are kept so too, and while their value is Constant. A weight, a distance, or a rest this
-    /// build can't read, as in a newer version's unit, stays while the plan has what it reads as.
+    /// are kept so too, and while their value is Constant. A weight or a distance in a unit
+    /// this build doesn't know stays while the plan has what it reads as; replaced, its amounts by
+    /// set go with it, since they were in that unit.
     func write(_ plan: ExercisePlan, for exercise: Exercise) {
         let new = PlanNumbers(plan)
         let reads = numbers.reads(new, for: exercise)
+        let isDistanceUnread = distance != nil && numbers.distance == nil
+        let isWeightUnread = weight != nil && numbers.weight == nil
         update(\.sets, to: plan.sets)
         if let count = new.reps {
             update(\.reps, to: count)
@@ -21,24 +24,28 @@ extension StoredWorkoutExercise {
         }
         write(plan.repsBySet, \.setReps, isVariable: \.isRepsVariable)
         write(plan.secondsBySet, \.setSeconds, isVariable: \.isSecondsVariable)
-        if distance == nil || !reads.distance {
+        if !isDistanceUnread || !reads.distance {
             if let far = new.distance {
+                if isDistanceUnread {
+                    setDistances = nil
+                }
                 update(\.distance, to: far.amount)
                 update(\.distanceUnit, to: far.unit.rawValue)
             }
             write(plan.distanceBySet, \.setDistances, isVariable: \.isDistanceVariable)
         }
-        if weight == nil || !reads.weight {
+        if !isWeightUnread || !reads.weight {
             if let weight = new.weight {
+                if isWeightUnread {
+                    setWeights = nil
+                }
                 update(\.weight, to: weight.amount)
                 update(\.weightUnit, to: weight.unit.rawValue)
             }
             write(plan.weightBySet, \.setWeights, isVariable: \.isWeightVariable)
         }
-        if Self.rest(seconds: rest, isAuto: isRestAuto) != plan.rest {
-            update(\.rest, to: plan.rest.lastByHand)
-            update(\.isRestAuto, to: plan.rest.isAuto)
-        }
+        update(\.rest, to: plan.rest.lastByHand)
+        update(\.isRestAuto, to: plan.rest.isAuto)
     }
 
     /// Writes a value's numbers by set, none leaving what is stored.
@@ -53,9 +60,8 @@ extension StoredWorkoutExercise {
         update(isVariable, to: bySet.isVariable)
     }
 
-    /// Writes a superset's rest as it is, nil for one never set; one that reads so already stays.
+    /// Writes a superset's rest as it is, nil for one never set.
     func write(roundRest: Rest) {
-        guard storedRoundRest != roundRest else { return }
         update(\.roundRest, to: roundRest.lastByHand)
         update(\.isRoundRestAuto, to: roundRest.isAuto)
     }

@@ -21,9 +21,8 @@ extension Store {
         )
     }
 
-    /// Writes each exercise's numbers over any stored, in its caller's save, as last set on a row
-    /// of `workout`.
-    func write(_ lastNumbers: [Exercise.ID: LastNumbers], setIn workout: Workout) throws {
+    /// Writes each exercise's numbers over any stored, in its caller's save.
+    func write(_ lastNumbers: [Exercise.ID: LastNumbers]) throws {
         guard !lastNumbers.isEmpty else { return }
         let ids = Array(lastNumbers.keys)
         let stored = try storedLastNumbers(#Predicate { ids.contains($0.exerciseID) })
@@ -33,8 +32,7 @@ extension Store {
                 modelContext.insert(new)
                 return new
             }()
-            let row = workout.exercises.first { $0.exercise.id == id }
-            target.write(last, for: row?.exercise)
+            target.write(last)
         }
     }
 
@@ -67,11 +65,9 @@ extension StoredLastNumbers {
     }
 
     /// Sets only the fields that changed. A measure's numbers, or a weight, that `last` has none
-    /// of stay as stored, as do a weight and a distance this build can't read while `last` has
-    /// what they read as for `exercise`.
-    func write(_ last: LastNumbers, for exercise: Exercise?) {
+    /// of stay as stored.
+    func write(_ last: LastNumbers) {
         let numbers = last.numbers
-        let reads = exercise.map { lastNumbers.numbers.reads(numbers, for: $0) }
         update(\.setAt, to: last.setAt)
         update(\.sets, to: numbers.sets)
         if let reps = numbers.reps {
@@ -82,12 +78,12 @@ extension StoredLastNumbers {
             update(\.seconds, to: seconds)
             update(\.setSeconds, to: Self.stored(numbers.secondsBySet))
         }
-        if let distance = numbers.distance, self.distance == nil || reads?.distance != true {
+        if let distance = numbers.distance {
             update(\.distance, to: distance.amount)
             update(\.distanceUnit, to: distance.unit.rawValue)
             update(\.setDistances, to: Self.stored(numbers.distanceBySet))
         }
-        if let weight = numbers.weight, self.weight == nil || reads?.weight != true {
+        if let weight = numbers.weight {
             update(\.weight, to: weight.amount)
             update(\.weightUnit, to: weight.unit.rawValue)
             update(\.setWeights, to: Self.stored(numbers.weightBySet))
