@@ -5,8 +5,9 @@ import WorkoutStore
 
 /// The heart rate of the workout in progress, from its start to its newest reading, under the bar
 /// while the heart rate button has it open: the after-workout chart, low, a red dot at the newest
-/// reading. A finger on the line picks the nearest set, as there, and lifting puts the heading
-/// back at once. Until there are readings enough for a line it is the heading alone.
+/// reading. A finger on it picks the nearest set, as there, which stays named a moment after the
+/// finger lifts (`namedFor`), or until the next log. Until there are readings enough for a line it
+/// is the heading alone, over two lines at round heart rates.
 ///
 /// Its text stops growing where the bar's does, so it leaves the list its room.
 struct LiveHeartRateGraph: View {
@@ -16,14 +17,34 @@ struct LiveHeartRateGraph: View {
 
     @Environment(\.locale) private var locale
     @State private var kept = KeptTrace()
+    /// The set picked, and how many were logged then.
+    @State private var picked: (mark: HeartRateTrace.Mark, sets: Int)?
+    @State private var isTouched = false
+
+    /// The line's height, low enough to leave a rest's count in view under it.
+    private static let height: CGFloat = 60
+    /// How long a set stays named once the finger lifts.
+    private static let namedFor: Duration = .seconds(2)
 
     var body: some View {
-        HeartRateChart(trace, shrink: 1)
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            .padding(.horizontal, Spacing.md)
-            .padding(.vertical, Spacing.xs)
-            .hiddenBehindDrawer()
-            .accessibilityIdentifier("workout.heartRateGraph")
+        let sets = live.workoutSession.sets.count
+        HeartRateChart(
+            trace,
+            picked: picked.flatMap { $0.sets == sets ? $0.mark : nil },
+            height: Self.height,
+            onPick: { mark in picked = mark.map { ($0, sets) } },
+            onTouch: { isTouched = $0 },
+        )
+        .task(id: isTouched) {
+            guard !isTouched, picked != nil,
+                  await (try? Task.sleep(for: Self.namedFor)) != nil else { return }
+            picked = nil
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .padding(.horizontal, Spacing.md)
+        .padding(.vertical, Spacing.xs)
+        .hiddenBehindDrawer()
+        .accessibilityIdentifier("workout.heartRateGraph")
     }
 
     /// The readings go as the workout ends (`AppSession.heartRates`), so the last trace holds
@@ -63,12 +84,11 @@ extension HeartRateTrace {
     /// With no line yet.
     fileprivate static let waiting = Self(
         runs: [],
-        highest: "",
-        lowest: nil,
+        lines: [.init("100", at: 0.25), .init("120", at: 0.75)],
+        detail: "",
         marks: [],
         exercises: [],
         spoken: "Heart rate",
-        atRest: "",
     )
 
     /// A workout's heart rate `soFar`, each set out of how many are `planned`; nil with too
@@ -81,11 +101,12 @@ extension HeartRateTrace {
     ) {
         guard let line = soFar.heartRateLine else { return nil }
         let runs = line.runs.map { $0.map { CGPoint(x: $0.at, y: $0.level) } }
-        let highest = line.highest.formatted(.number.locale(locale))
         self.init(
             runs: runs,
-            highest: highest,
-            lowest: nil,
+            lines: line.marks.map {
+                .init($0.beats.formatted(.number.locale(locale)), at: $0.level)
+            },
+            detail: line.detail(locale: locale),
             marks: soFar.heartRateSets(of: exercises, on: line, planned: planned, locale: locale)
                 .enumerated().map { index, set in
                     .init(
@@ -99,7 +120,6 @@ extension HeartRateTrace {
                 },
             exercises: [],
             spoken: line.spoken(locale: locale),
-            atRest: "high \(highest) bpm",
             newest: runs.last?.last,
         )
     }

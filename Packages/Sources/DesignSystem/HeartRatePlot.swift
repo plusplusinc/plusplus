@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// The line, its dots, and its highest and lowest, in the room `insets` leave.
+/// The line and its dots, in the room `insets` leave.
 struct HeartRatePlot: View {
     let trace: HeartRateTrace
     let lit: String?
     let picked: HeartRateTrace.Mark.ID?
-    /// How much its highest and lowest show, from 0 to 1.
-    let extremes: Double
+    /// Whether a finger is on it, with a line up and down through the set picked.
+    let isTouched: Bool
     let insets: EdgeInsets
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -14,7 +14,7 @@ struct HeartRatePlot: View {
 
     /// At once under a finger, to keep up with it.
     private var fade: Animation? {
-        reduceMotion || picked != nil ? nil : .fade
+        reduceMotion || isTouched ? nil : .fade
     }
 
     /// What isn't lit, while something is.
@@ -39,8 +39,8 @@ struct HeartRatePlot: View {
                 let room = CGRect(origin: .zero, size: proxy.size)
                     .inset(by: insets)
                 let radius = HeartRateMetrics.dot(of: trace.marks.count)
-                let drawn = HeartRateDrawn(trace, width: proxy.size.width)
-                if let mark = trace.marks.first(where: { $0.id == picked }),
+                let drawn = HeartRateDrawn(trace, width: room.width)
+                if isTouched, let mark = trace.marks.first(where: { $0.id == picked }),
                    let place = drawn.dots[mark.id]
                 {
                     Rectangle()
@@ -59,35 +59,15 @@ struct HeartRatePlot: View {
                     .zIndex(isPicked ? 2 : lit == mark.exercise ? 1 : 0)
                 }
                 if let newest = trace.newest {
+                    let size = 2 * HeartRateMetrics.newest
                     Circle()
                         .fill(.red)
-                        .frame(
-                            width: 2 * HeartRateMetrics.newest,
-                            height: 2 * HeartRateMetrics.newest,
-                        )
+                        .frame(width: size, height: size)
                         .position(room.point(newest))
                         .zIndex(1)
                 }
-                HeartRateExtremes(insets: insets) {
-                    extreme(trace.highest, at: drawn.highest, isOver: true)
-                    if let lowest = trace.lowest {
-                        extreme(lowest, at: drawn.lowest, isOver: false)
-                    }
-                }
-                .opacity(extremes)
             }
         }
-    }
-
-    private func extreme(_ text: String, at place: CGPoint, isOver: Bool) -> some View {
-        Text(text)
-            .font(.ppCaptionNumber)
-            .foregroundStyle(.pp(.textSecondary))
-            .fixedSize()
-            .layoutValue(
-                key: HeartRateExtremes.Place.self,
-                value: .init(place: place, isOver: isOver),
-            )
     }
 
     private static func stroke(_ width: CGFloat) -> StrokeStyle {
@@ -110,52 +90,6 @@ private struct HeartRateDot: View {
                 .animation(fade) { $0.opacity(opacity) }
         }
         .frame(width: 2 * (radius + ring), height: 2 * (radius + ring))
-    }
-}
-
-/// Puts the highest reading over its point on the line (`HeartRateDrawn`) and the lowest under
-/// its own, clear of a dot there, each kept within the sides.
-nonisolated struct HeartRateExtremes: Layout {
-    struct Place: LayoutValueKey {
-        static let defaultValue = Self(place: .zero, isOver: true)
-        var place: CGPoint
-        var isOver: Bool
-    }
-
-    let insets: EdgeInsets
-    static let gap: CGFloat = 8
-
-    func sizeThatFits(
-        proposal: ProposedViewSize,
-        subviews _: Subviews,
-        cache _: inout (),
-    ) -> CGSize {
-        proposal.replacingUnspecifiedDimensions()
-    }
-
-    func placeSubviews(
-        in bounds: CGRect,
-        proposal _: ProposedViewSize,
-        subviews: Subviews,
-        cache _: inout (),
-    ) {
-        for subview in subviews {
-            let value = subview[Place.self]
-            let size = subview.sizeThatFits(.unspecified)
-            let point = bounds.inset(by: insets).point(value.place)
-            subview.place(
-                at: CGPoint(
-                    x: Self.leading(point.x, width: size.width, in: bounds.minX ... bounds.maxX),
-                    y: value.isOver ? point.y - Self.gap - size.height : point.y + Self.gap,
-                ),
-                proposal: .unspecified,
-            )
-        }
-    }
-
-    /// Where a label `width` wide starts to be centered on `x`, or as near as `sides` allow.
-    static func leading(_ x: CGFloat, width: CGFloat, in sides: ClosedRange<CGFloat>) -> CGFloat {
-        max(min(x - width / 2, sides.upperBound - width), sides.lowerBound)
     }
 }
 
@@ -182,7 +116,7 @@ extension CGRect {
         )
     }
 
-    fileprivate nonisolated func inset(by insets: EdgeInsets) -> CGRect {
+    nonisolated func inset(by insets: EdgeInsets) -> CGRect {
         CGRect(
             x: minX + insets.leading,
             y: minY + insets.top,

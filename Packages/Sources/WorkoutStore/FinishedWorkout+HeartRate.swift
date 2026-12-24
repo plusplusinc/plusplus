@@ -7,22 +7,36 @@ import Foundation
 public struct HeartRateLine: Equatable, Sendable {
     public struct Point: Equatable, Sendable {
         public let at: Double
-        /// From the lowest drawn, 0, to the highest, 1.
+        /// How far up what is drawn, from 0 to 1 (`HeartRateScale`).
         public let level: Double
         let beats: Double
     }
 
+    /// A round heart rate, lined across.
+    public struct Mark: Equatable, Sendable {
+        public let beats: Int
+        public let level: Double
+    }
+
     /// Beats a minute, whole.
     public let average: Int
+    /// The line reaches it.
     public let highest: Int
-    public let lowest: Int
+    /// Two or three, lowest first.
+    public let marks: [Mark]
     /// The line, broken where the Watch stopped reading for a while.
     public let runs: [[Point]]
 
-    /// "Heart rate over the workout, from 94 to 161 beats per minute", for VoiceOver.
+    /// "high 160 bpm".
+    public func detail(locale: Locale = .current) -> String {
+        "high \(highest.localized(locale)) bpm"
+    }
+
+    /// What the chart is, with its average and highest, for VoiceOver.
     public func spoken(locale: Locale = .current) -> String {
-        let (low, high) = (lowest.localized(locale), highest.localized(locale))
-        return "Heart rate over the workout, from \(low) to \(high) beats per minute"
+        "Heart rate during the workout, with a mark for each set. "
+            + "\(average.localized(locale)) beats per minute on average, "
+            + "\(highest.localized(locale)) at its highest"
     }
 }
 
@@ -93,7 +107,9 @@ extension FinishedWorkout {
         guard heartRates.count >= Self.fewestReadings else { return nil }
         let beats = heartRates.map(\.beatsPerMinute)
         let size = max(1, (heartRates.count + Self.linePoints - 1) / Self.linePoints)
-        // Runs apart by a gap, each thinned to the mean of `size` readings at a time.
+        guard let highest = beats.max() else { return nil }
+        // Runs apart by a gap, each thinned to the mean of `size` readings at a time, but for the
+        // highest reading, drawn itself, so the line reaches what is said to be its highest.
         let runs = heartRates.reduce(into: [[HeartRate]]()) { runs, reading in
             if let last = runs.last?.last,
                reading.at.timeIntervalSince(last.at) <= Self.longestGap
@@ -106,25 +122,25 @@ extension FinishedWorkout {
         .map { run in
             stride(from: 0, to: run.count, by: size).map { start in
                 let part = run[start ..< min(start + size, run.count)]
+                if let peak = part.first(where: { $0.beatsPerMinute == highest }) {
+                    return (at: place(of: peak.at), beats: highest)
+                }
                 let mean = part.map(\.beatsPerMinute).reduce(0, +) / Double(part.count)
                 return (at: place(of: part[part.startIndex + part.count / 2].at), beats: mean)
             }
         }
         let drawn = runs.joined().map(\.beats)
-        guard let low = drawn.min(), let high = drawn.max(),
-              let lowest = beats.min(), let highest = beats.max()
-        else { return nil }
-        // A heart rate that hardly moved draws nearly flat, not stretched to the full height.
-        let range = max(high - low, 20)
+        guard let low = drawn.min() else { return nil }
+        let scale = HeartRateScale(low ... highest)
         return HeartRateLine(
             average: Self.average(beats),
             highest: Int(highest.rounded()),
-            lowest: Int(lowest.rounded()),
+            marks: scale.lines.map { .init(beats: $0, level: scale.level(Double($0))) },
             runs: runs.map { run in
                 run.map { point in
                     HeartRateLine.Point(
                         at: point.at,
-                        level: (point.beats - low) / range,
+                        level: scale.level(point.beats),
                         beats: point.beats,
                     )
                 }

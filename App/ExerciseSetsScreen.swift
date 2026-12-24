@@ -17,6 +17,7 @@ struct ExerciseSetsScreen: View {
     let heartRate: FinishedWorkout?
 
     @State private var fixing: ReviewedSet?
+    @State private var picked: HeartRateTrace.Mark?
     @Environment(\.locale) private var locale
 
     private var exercises: [LoggedExercise] {
@@ -32,7 +33,12 @@ struct ExerciseSetsScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 if let trace {
-                    HeartRateChart(trace, lit: exerciseID, picksOnly: exerciseID)
+                    HeartRateChart(
+                        trace,
+                        lit: exerciseID,
+                        picked: picked,
+                        picksOnly: exerciseID,
+                    ) { picked = $0 }
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     if sets.contains(where: { $0.row != nil }) {
