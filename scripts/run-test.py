@@ -37,7 +37,7 @@ class Arguments(unittest.TestCase):
         root = Path(self.dir.name)
         (root / "scripts").mkdir()
         subprocess.run(["git", "init", "--quiet", str(root)], check=True)
-        for name in ("run.sh", "common.sh", "build.sh", "sim.sh", "shared-simulators.py"):
+        for name in ("run.sh", "common.sh", "build.sh", "sim.sh", "shared-simulators.py", "build-slots.py"):
             shutil.copy2(SCRIPTS / name, root / "scripts" / name)
         app = root / ".build/DerivedData/Build/Products/Debug-iphonesimulator/PlusPlus.app"
         app.mkdir(parents=True)
