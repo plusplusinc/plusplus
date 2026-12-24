@@ -13,7 +13,8 @@ struct HeartRateCard: View {
     let session: AppSession
     /// The workout as drawn, which the bar still holds as it ends.
     let live: LiveWorkout
-    let close: () -> Void
+    /// VoiceOver's escape.
+    let escape: () -> Void
 
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
@@ -54,7 +55,7 @@ struct HeartRateCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("workout.heartRateCard")
         .accessibilityFocused($isFocused)
-        .accessibilityAction(.escape, close)
+        .accessibilityAction(.escape, escape)
         .onAppear { isFocused = true }
     }
 
@@ -283,10 +284,13 @@ extension HeartRate {
     }
 }
 
-/// The heart rate button's card, over the screen just under the bar while it is open. It takes no
-/// tap but its own: the bar, the keys, and the list work beside it as they do without it. It goes
-/// with a tap on the button or in the list (`WorkoutScreen.tappedList(at:)`), and with the button;
-/// a scroll or a set logged leaves it. A sheet covers it, as part of the screen.
+/// The heart rate button's card, over the screen just under the bar while it is open. A touch
+/// anywhere outside it closes it as it comes down, and still does its own work: a tap on a key
+/// logs its set, a drag scrolls the list. One that comes down on the card leaves it, wherever it
+/// goes, and so does all that happens by itself: a rest's end, a set logged on the Watch, the list
+/// moving on. The button closes it on its own tap, and it goes with the button. VoiceOver, which
+/// activates without a touch, closes it from what it activates (`WorkoutScreen.closeHeartRate()`),
+/// and by its escape, which goes back to the button.
 ///
 /// It grows out of the button's corner as it fades in, and goes the same way; with Reduce Motion it
 /// fades. It is as tall as what it says, and no taller than the room above the keys, which it
@@ -296,6 +300,10 @@ extension HeartRate {
 struct HeartRateCardHost: View {
     let session: AppSession
     let live: LiveWorkout?
+    /// The card's, and the button's.
+    let touches: TouchRegions
+    /// VoiceOver's escape.
+    let escape: () -> Void
     @Binding var isOpen: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -309,7 +317,8 @@ struct HeartRateCardHost: View {
         let isShown = isOpen && hasButton
         ZStack(alignment: .top) {
             if isShown, let live {
-                HeartRateCard(session: session, live: live, close: { isOpen = false })
+                HeartRateCard(session: session, live: live, escape: escape)
+                    .onTouchDownOutside(touches) { isOpen = false }
                     .transition(
                         reduceMotion ? .opacity
                             : .scale(scale: Self.grownFrom, anchor: .topLeading)
@@ -357,7 +366,19 @@ extension WorkoutScreen {
             // The workout the bar draws, as it ends too.
             live: (session.workoutSession ?? phase.endingWorkoutSession)
                 .map { LiveWorkout(workout: workout, workoutSession: $0) },
+            touches: heartRateTouches,
+            escape: {
+                closeHeartRate()
+                heartRateEscapes += 1
+            },
             isOpen: isHeartRateOpen,
         )
+    }
+
+    /// Closes the heart rate's card, from an action VoiceOver can run without a touch.
+    func closeHeartRate() {
+        if heartRateOpenIn != nil {
+            heartRateOpenIn = nil
+        }
     }
 }

@@ -10,6 +10,7 @@ extension WorkoutScreen {
     /// Half up, however it opens, which puts Search within a thumb's reach; pulled up, it stays
     /// up until it closes.
     func openPicker() {
+        closeHeartRate()
         pickerDetent = .medium
         session.openAddExercise()
     }

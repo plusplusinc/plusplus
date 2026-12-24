@@ -124,7 +124,7 @@ extension WorkoutScreen {
             filling: keyFill,
             isOut: isOut,
             onKey: { tapKey() },
-            onExtend: { perform(liveKey.countTap(by: 15)) },
+            onExtend: { press(liveKey.countTap(by: 15)) },
         )
     }
 
