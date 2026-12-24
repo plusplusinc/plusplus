@@ -250,17 +250,16 @@ extension HeartRateStatus {
     }
 }
 
-/// The heart rate button's card, over the screen just under the bar while it is open. A touch
-/// anywhere outside it closes it as it comes down, and still does its own work: a tap on a key
-/// logs its set, a drag scrolls the list. One that comes down on the card leaves it, wherever it
-/// goes, and so does all that happens by itself: a rest's end, a set logged on the Watch, the list
-/// moving on. The button closes it on its own tap, and it goes with the button. VoiceOver, which
-/// activates without a touch, closes it from what it activates (`WorkoutScreen.closeHeartRate()`),
-/// and by its escape, which goes back to the button.
+/// The heart rate button's card, over the screen just under the bar while it is open
+/// (`CardUnderButton`). A touch anywhere outside it closes it: a tap on a key logs its set too, a
+/// drag scrolls the list. One that comes down on the card leaves it, wherever it goes, and so does
+/// all that happens by itself: a rest's end, a set logged on the Watch, the list moving on. The
+/// button closes it on its own tap. VoiceOver, which activates without a touch, closes it from what
+/// it activates (`WorkoutScreen.closeHeartRate()`), and by its escape, which goes back to the
+/// button.
 ///
-/// It grows out of the button's corner as it fades in, and goes the same way; with Reduce Motion it
-/// fades. It is as tall as what it says, and no taller than the room above the keys, which it
-/// then scrolls in. Not a system popover, which takes the first tap anywhere to close itself.
+/// It is as tall as what it says, and no taller than the room above the keys, which it then
+/// scrolls in.
 ///
 /// A view of its own, so a reading draws it again and not the whole workout screen.
 struct HeartRateCardHost: View {
@@ -272,33 +271,12 @@ struct HeartRateCardHost: View {
     let escape: () -> Void
     @Binding var isOpen: Bool
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// How small it starts, out of the button's corner.
-    private static let grownFrom = 0.9
-
     var body: some View {
         // The same at any time: only what can change a status by itself does with it.
         let hasButton = session.shownHeartRateSignals.map { $0.status(at: .now) != .none } ?? false
-        let isShown = isOpen && hasButton
-        ZStack(alignment: .top) {
-            if isShown, let live {
+        CardUnderButton(hasButton: hasButton, touches: touches, isOpen: $isOpen) {
+            if let live {
                 HeartRateCard(session: session, live: live, escape: escape)
-                    .onTouchDownOutside(touches) { isOpen = false }
-                    .transition(
-                        reduceMotion ? .opacity
-                            : .scale(scale: Self.grownFrom, anchor: .topLeading)
-                            .combined(with: .opacity),
-                    )
-            }
-        }
-        .padding(.horizontal, Spacing.md)
-        .padding(.vertical, Spacing.xs)
-        .animation(reduceMotion ? .fade : .tapChange, value: isShown)
-        // The button gone, the card stays closed when it comes back.
-        .onChange(of: hasButton) {
-            if !hasButton {
-                isOpen = false
             }
         }
     }
