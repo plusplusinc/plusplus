@@ -7,7 +7,7 @@ import Testing
 
 @Suite("Heart rate status")
 struct HeartRateStatusTests {
-    private static let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+    private nonisolated static let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
 
     /// A Watch that can read one, in a workout just started.
     private static func signals(
@@ -23,7 +23,7 @@ struct HeartRateStatusTests {
         return signals
     }
 
-    private static func reading(_ second: Double) -> HeartRate {
+    private nonisolated static func reading(_ second: Double) -> HeartRate {
         HeartRate(beatsPerMinute: 120, at: start + second)
     }
 
@@ -86,6 +86,26 @@ struct HeartRateStatusTests {
         #expect(signals.nextChange(after: Self.start + 70) == Self.start + 130)
         let next = Self.reading(200)
         #expect(status(200) { $0.reading = next } == .live(next))
+    }
+
+    @Test(
+        "What VoiceOver reads of the button, and the card's title",
+        arguments: [
+            (HeartRateStatus.none, "", "Heart rate"),
+            (.looking(isConnected: false), "connecting", "Connecting to your Watch"),
+            (.looking(isConnected: true), "connecting", "Waiting for your heart rate"),
+            (.live(reading(0)), "120 beats per minute", "Heart rate"),
+            (.stopped(reading(61)), "no reading for under a minute", "Heart rate"),
+            (.stopped(reading(1)), "no reading for 1 minute", "Heart rate"),
+            (.stopped(reading(0)), "no reading for 2 minutes", "Heart rate"),
+            (.missing(isConnected: true), "not available", "Heart rate"),
+            (.notSetUp, "set up", "Heart rate"),
+        ],
+    )
+    func text(status: HeartRateStatus, spoken: String, title: String) {
+        let locale = Locale(identifier: "en_US")
+        #expect(status.spoken(at: Self.start + 120, locale: locale) == spoken)
+        #expect(status.title == title)
     }
 
     @Test("A reading of this workout beats everything; one from before it counts for nothing")

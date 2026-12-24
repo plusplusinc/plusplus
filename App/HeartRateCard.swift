@@ -235,33 +235,6 @@ extension HeartRateStatus {
         }
     }
 
-    /// How VoiceOver reads the button, after "Heart rate, ".
-    func spoken(at now: Date, locale: Locale) -> String {
-        switch self {
-        case .none: ""
-        case .looking: "connecting"
-        case let .live(reading):
-            "\(reading.beats.formatted(.number.locale(locale))) beats per minute"
-        case let .stopped(reading):
-            switch reading.minutes(at: now) {
-            case 0: "no reading for under a minute"
-            case 1: "no reading for 1 minute"
-            case let minutes:
-                "no reading for \(minutes.formatted(.number.locale(locale))) minutes"
-            }
-        case .missing: "not available"
-        case .notSetUp: "set up"
-        }
-    }
-
-    fileprivate var title: String {
-        switch self {
-        case .looking(isConnected: false): "Connecting to your Watch"
-        case .looking(isConnected: true): "Waiting for your heart rate"
-        case .none, .live, .stopped, .missing, .notSetUp: "Heart rate"
-        }
-    }
-
     fileprivate var isLive: Bool {
         if case .live = self {
             return true
@@ -274,17 +247,6 @@ extension HeartRateStatus {
         case .none, .looking, .live, .stopped: true
         case .missing, .notSetUp: false
         }
-    }
-}
-
-extension HeartRate {
-    /// "last reading 2 min ago", or "last reading 40s ago" under a minute.
-    fileprivate func agoText(at now: Date, locale: Locale) -> String {
-        let minutes = minutes(at: now)
-        let seconds = max(Int(now.timeIntervalSince(at)), 0)
-        return minutes == 0
-            ? "last reading \(seconds.formatted(.number.locale(locale)))s ago"
-            : "last reading \(minutes.formatted(.number.locale(locale))) min ago"
     }
 }
 

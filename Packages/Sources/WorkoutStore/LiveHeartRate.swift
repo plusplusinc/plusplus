@@ -59,6 +59,22 @@ public struct HeartRateSummary: Equatable, Sendable {
     }
 }
 
+extension HeartRate {
+    /// Whole minutes since it was read.
+    public func minutes(at now: Date) -> Int {
+        Int(now.timeIntervalSince(at) / 60)
+    }
+
+    /// "last reading 2 min ago", or "last reading 40s ago" under a minute.
+    public func agoText(at now: Date, locale: Locale = .current) -> String {
+        let minutes = minutes(at: now)
+        let seconds = max(Int(now.timeIntervalSince(at)), 0)
+        return minutes == 0
+            ? "last reading \(seconds.localized(locale))s ago"
+            : "last reading \(minutes.localized(locale)) min ago"
+    }
+}
+
 extension LiveWorkout {
     /// Its heart rate at `now` from `readings`, with the sets of `exercises`, each out of how many
     /// are planned. While the newest reading `isFresh` the line runs level on to now; once it
