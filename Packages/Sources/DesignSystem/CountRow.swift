@@ -1,14 +1,13 @@
 import SwiftUI
 
 /// A row that counts what was done: a title at the leading edge, its count at the trailing edge
-/// in purple with SF Mono numbers, gray for none, and under them a bar the row's width whose purple
-/// fill is
-/// `fraction` of it, on a `toDo` track. A stressed row's title reads in primary text at the row
-/// title's weight, the others' in secondary text. After the count a small forward chevron says a
-/// tap goes to what it counts; the caller makes the row a button. VoiceOver reads the row as one
-/// element, `spoken`. At the accessibility sizes the count moves under the title. It has no room
-/// of its own above or below: a list of them spaces them, with no line between, as the bars part
-/// them.
+/// in purple with SF Mono numbers, gray for none, and under them a bar the row's width whose
+/// purple fill is `fraction` of it, on a `toDo` track. A stressed row's title reads in primary
+/// text at the row title's weight, the others' in secondary text. After the count a small
+/// forward chevron says a tap goes to what it counts; the caller makes the row a button.
+/// VoiceOver reads the row as one element, `spoken`. At the accessibility sizes the count moves
+/// under the title. It has no room of its own above or below: a list of them spaces them, with no
+/// line between, as the bars part them.
 public struct CountRow: View {
     private let title: String
     private let count: String
