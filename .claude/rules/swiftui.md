@@ -62,7 +62,7 @@ with the feature.
   `RowLabel.swift` (`RowFocus`, `SetLine`, `CaptionLine`), `GrowingName`, `RailStack`, `RailEntry` (joining a rail).
   Their beats are `WorkoutPhase`'s `starting` and `ending`, on a log's `SequenceTask`; Start's scroll to the top waits on `ScrollBeat.settled(after:orWhen:)`.
 - The key at the bottom: `WorkoutKey`, `WorkoutScreen+Key.swift`,
-  `PrimaryKeyButtonStyle.swift`, `PrimaryKeyBar.swift`. A finish: `WorkoutScreen+Ending.swift`, `FinishBurst`; left open, `WorkoutScreen+LeftOpen.swift`. The key's swap as its kind changes:
+  `PrimaryKeyButtonStyle.swift`, `PrimaryKeyBar.swift`. A finish: `WorkoutScreen+Ending.swift`, `+LeftOpen.swift`, `FinishBurst`. The key's swap as its kind changes:
   `KeyTray`, drawn by `KeyTravel`, the + riding on it.
 - Logging a set and moving on to the next exercise: `WorkoutScreen+Logging.swift` (`play(_:leadingTo:)`,
   the one entry that shows a stored log), `SetMotion`, `RailPulse`, `SetBeat` in `RailRow.swift`.
