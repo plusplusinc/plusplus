@@ -1,0 +1,84 @@
+import Foundation
+import Testing
+@testable import Session
+@testable import WorkoutStore
+
+/// The Watch's heart rate on its way to the phone. What either then shows of a reading, and for
+/// how long, is `HeartRateTests`'.
+extension WatchWorkoutTests {
+    @Test("A heart rate goes to the phone as its number changes, and again before it goes stale")
+    func sendsHeartRateAsItChanges() async throws {
+        let wire = Wire()
+        let watch = wire.watch()
+        let (live, at) = WatchFixture.set.live
+        let id = try wire.phoneSendsState(of: live)
+        let resend = WatchWorkout.heartRateResend
+        let first = HeartRate(beatsPerMinute: 124, at: at)
+        let same = HeartRate(beatsPerMinute: 124.4, at: at + 5)
+        let changed = HeartRate(beatsPerMinute: 125, at: at + 10)
+        let steady = HeartRate(beatsPerMinute: 125, at: at + 10 + resend - 1)
+        let ageing = HeartRate(beatsPerMinute: 125, at: at + 10 + resend)
+        for reading in [first, same, changed, steady, ageing] {
+            wire.beat(reading)
+        }
+        #expect(await eventually {
+            [first, changed, ageing].allSatisfy {
+                wire.sent(.heartRate(WireHeartRate($0)), session: id) == 1
+            }
+        })
+        #expect(try await wire.handledAll(session: id))
+        for reading in [same, steady] {
+            #expect(wire.sent(.heartRate(WireHeartRate(reading)), session: id) == 0)
+        }
+        #expect(watch.heartRate == ageing)
+        // The phone could never drop one it holds while the Watch still reads the same number.
+        #expect(resend < HeartRate.shownFor)
+    }
+}
+
+extension LinkBothEndsTests {
+    @Test("The Watch's heart rate reaches the phone, and a phone app launched since")
+    func heartRateReachesPhone() async throws {
+        let link = try await start()
+        let reading = HeartRate(beatsPerMinute: 124, at: .now)
+        wire.beat(reading)
+        #expect(await eventually { session.heartRate == reading })
+
+        // As in a new launch's session, which has none until the Watch says it again.
+        session.heartRate = nil
+        wire.connect()
+        let next = HeartRate(beatsPerMinute: 124, at: reading.at + 1)
+        wire.beat(next)
+        #expect(await eventually { session.heartRate == next })
+        _ = link
+    }
+}
+
+extension PhoneLinkTests {
+    @Test("Another workout's heart rate is dropped, and is no answer to the phone's hello")
+    func strayHeartRate() async throws {
+        let workout = WatchFixture.benchWorkout
+        let session = AppSession(workout: workout, store: nil, namer: .muscleGroupsOnly)
+        let fake = FakeMirror()
+        let link = PhoneLink(session: session, mirror: fake.mirror, defaults: defaults)
+        session.start(on: workout.id, at: .now)
+        let id = try #require(session.workoutSession?.id)
+        fake.watch.yield(.connected)
+        let (stray, own) = (
+            HeartRate(beatsPerMinute: 99, at: .now),
+            HeartRate(beatsPerMinute: 124, at: .now),
+        )
+        for (session, reading) in [(id, own), (UUID(), stray)] {
+            try fake.watch.yield(.received(
+                LinkMessage(session: session, body: .heartRate(WireHeartRate(reading))).encoded(),
+            ))
+        }
+        // The second hello, a second on, comes only while the Watch has yet to answer.
+        #expect(await eventually {
+            fake.sent.withLock { $0 }.count { $0.body == .hello } >= 2
+        })
+        #expect(session.heartRate == own)
+        #expect(fake.ends().isEmpty)
+        _ = link
+    }
+}

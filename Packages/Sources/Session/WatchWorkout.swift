@@ -24,7 +24,9 @@ public final class WatchWorkout {
     /// `stopped`, kept until a Continue, a Leave, or a Start clears it.
     var stop: WatchStop?
     /// The workout session's newest heart rate, shown while fresh (`HeartRate.shown(at:)`).
-    public private(set) var heartRate: HeartRate?
+    public internal(set) var heartRate: HeartRate?
+    /// The reading the phone was last sent, and for which workout session (`take(_:)`).
+    @ObservationIgnored var sentHeartRate: (session: UUID, reading: HeartRate)?
 
     let mirror: WorkoutMirror
     /// The second way to the phone, for what the wrist holds once no workout session links the
@@ -340,6 +342,7 @@ extension WatchWorkout {
         case .connected:
             isPhoneInReach = true
             hasSession = true
+            sentHeartRate = nil // A phone app launched since has none.
             sendHeld()
         case let .received(data):
             isPhoneInReach = true
@@ -363,7 +366,7 @@ extension WatchWorkout {
         case let .pauseOrResumeRequested(date):
             pauseOrResume(askedAt: date)
         case let .heartRate(reading):
-            heartRate = reading
+            take(reading)
         }
     }
 
@@ -387,14 +390,8 @@ extension WatchWorkout {
             // A queued end answers only what the wrist holds: a late copy never ends a Start.
             guard !queued || holds(message.session) else { return }
             take(end, for: message.session)
-        case .actions:
+        case .actions, .heartRate:
             break
         }
     }
-}
-
-/// A set whose count is due, in its workout session.
-private struct DueCount: Equatable {
-    let session: UUID
-    let set: PlannedSet
 }

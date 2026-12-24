@@ -28,4 +28,12 @@ extension AppSession {
         saved.removeAll { $0.id == id }
         dropFromWeek(id)
     }
+
+    /// A workout cleared to nothing while in progress was kept; once it ends, it is deleted, as
+    /// any cleared workout is.
+    func deleteIfCleared() {
+        if current.isEmpty {
+            saves.yield(WorkoutSave(workout: current, lastNumbers: numbersSet, keepsEmpty: false))
+        }
+    }
 }

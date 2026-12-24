@@ -20,6 +20,10 @@ public struct LinkMessage: Codable, Equatable, Sendable {
         /// The phone's workout is over, or it runs none: its answer to a message for a session
         /// it does not hold.
         case ended(LinkEnd)
+        /// The Watch's heart rate, for the phone to show, sent as the number the Watch shows
+        /// changes. It asks and confirms nothing. A phone build before it can't read the message
+        /// and drops it, and a Watch build before it sends none, so the wire's version stays.
+        case heartRate(WireHeartRate)
     }
 
     /// The session the phone's end goes under when it runs no workout: all zeros, which no

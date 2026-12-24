@@ -85,7 +85,7 @@ public final class PhoneLink {
         let received = queue.received
         Task { [weak self] in
             for await data in received {
-                self?.receive(data)
+                self?.receive(LinkMessage.decoded(from: data))
             }
         }
         if session.hasLog {
@@ -147,23 +147,32 @@ public final class PhoneLink {
             sendsPlan = true
             sayHello()
         case let .received(data):
+            let message = LinkMessage.decoded(from: data)
+            // Read on its own beat, it answers no hello.
+            if case let .heartRate(heartRate)? = message?.body {
+                take(heartRate.reading, for: message?.session)
+                return
+            }
             isAnswered = true
             hello?.cancel()
-            receive(data)
+            receive(message)
         case .disconnected:
             isConnected = false
             hello?.cancel()
         case .ended:
             isConnected = false
             hello?.cancel()
-        case .paused, .resumed, .pauseOrResumeRequested, .takenOver:
+        case .paused, .resumed, .pauseOrResumeRequested, .takenOver, .heartRate:
             // The Watch turns a pause of its session into the workout's own, which reaches
-            // the phone as the Watch's action.
-            break
-        case .heartRate:
-            // Only the Watch's builder reads heart rate; the phone shows none.
+            // the phone as the Watch's action, and sends its heart rate as a message.
             break
         }
+    }
+
+    /// The Watch's heart rate, for the workout screen to show; one for another workout is dropped.
+    private func take(_ reading: HeartRate, for id: UUID?) {
+        guard let running, id == running.id else { return }
+        session?.heartRate = reading
     }
 
     /// Hello once a second until the Watch answers or the workout ends: a send in the instant of
@@ -185,8 +194,8 @@ public final class PhoneLink {
         }
     }
 
-    private func receive(_ data: Data) {
-        guard let message = LinkMessage.decoded(from: data) else {
+    private func receive(_ message: LinkMessage?) {
+        guard let message else {
             Logger.link.error("A message from the Watch did not read")
             return
         }
@@ -231,7 +240,7 @@ public final class PhoneLink {
                 confirmOnceStored(highest, in: running.id)
             }
             sendStateSoon()
-        case .state, .ended:
+        case .state, .ended, .heartRate:
             break
         }
     }

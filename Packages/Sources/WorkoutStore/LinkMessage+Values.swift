@@ -281,6 +281,21 @@ public struct WireSession: Codable, Equatable, Sendable {
     }
 }
 
+/// A heart rate reading, at the Watch's own time for it.
+public struct WireHeartRate: Codable, Equatable, Sendable {
+    var beatsPerMinute: Double
+    var at: Date
+
+    public init(_ reading: HeartRate) {
+        beatsPerMinute = reading.beatsPerMinute
+        at = reading.at
+    }
+
+    public var reading: HeartRate {
+        HeartRate(beatsPerMinute: beatsPerMinute, at: at)
+    }
+}
+
 /// A set's own numbers, as the current set holds them: each value left out where the set
 /// follows its plan's.
 public struct WireOwn: Codable, Equatable, Sendable {

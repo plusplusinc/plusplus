@@ -76,6 +76,9 @@ public final class AppSession {
     @ObservationIgnored var endAsk: EndAsk?
     /// Whether a workout is in progress: unlike `workoutSession`, no set logged changes it.
     public private(set) var isInProgress = false
+    /// The Watch's newest heart rate in the workout, as `PhoneLink` heard it; shown while fresh
+    /// (`HeartRate.shown(_:startedAt:at:)`). Never stored.
+    public internal(set) var heartRate: HeartRate?
     /// Every exercise there is to pick, the ones created this session included.
     public internal(set) var exercises: ExerciseList
     /// The exercises whose delete is confirmed and not yet stored
@@ -274,14 +277,6 @@ public final class AppSession {
         }
         workoutSessionWrites.yield(.write(write))
         onWorkoutChange.forEach { $0(write) }
-    }
-
-    /// A workout cleared to nothing while in progress was kept; once it ends, it is deleted, as
-    /// any cleared workout is.
-    func deleteIfCleared() {
-        if current.isEmpty {
-            saves.yield(WorkoutSave(workout: current, lastNumbers: numbersSet, keepsEmpty: false))
-        }
     }
 
     /// Reads the saved workouts again, for the Workouts screen and the Customize form's Used in.
