@@ -73,7 +73,7 @@ struct StoreLaunchTests {
         try await store.save(other, at: Self.at(1))
         try await store.save(workout, at: Self.at(2))
         #expect(try await launch() == .workout(workout))
-        _ = try await store.openWorkout(other.id, weightUnit: .pounds, at: Self.at(3))
+        try await store.openWorkout(other.id, at: Self.at(3))
         #expect(try await launch() == .workout(other))
         workout.name = "Upper again"
         try await store.save(workout, at: Self.at(4))
@@ -110,7 +110,7 @@ struct StoreLaunchTests {
         try await store.save(workout, at: Self.at(1))
         try await store.save(other, at: Self.at(2))
         try await store.save(Self.finished(workout, from: 10, to: 20))
-        _ = try await store.openWorkout(other.id, weightUnit: .pounds, at: Self.at(30))
+        try await store.openWorkout(other.id, at: Self.at(30))
         #expect(try await launch() == .workout(other))
     }
 
@@ -134,7 +134,7 @@ struct StoreLaunchTests {
         let store = relaunch()
         try await store.save(workout, at: Self.at(1))
         try await store.save(Self.finished(workout, from: 10, to: 20))
-        _ = try await store.openWorkout(workout.id, weightUnit: .pounds, at: Self.at(30))
+        try await store.openWorkout(workout.id, at: Self.at(30))
         let latest = Self.finished(workout, from: 40, to: 50)
         try await store.save(latest)
         #expect(try await launch() == .workouts)

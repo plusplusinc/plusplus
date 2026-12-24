@@ -190,20 +190,11 @@ public actor Store {
         }
     }
 
-    /// Marks the workout opened at `now` and returns it, or nil, storing nothing, if there is
-    /// no such workout. Opening counts as using: a relaunch opens it.
-    public func openWorkout(
-        _ id: Workout.ID,
-        weightUnit: WeightUnit,
-        at now: Date = .now,
-    ) throws -> Workout? {
-        guard let stored = try stored(id: id) else { return nil }
+    /// Marks the workout opened at `now`, storing nothing if there is no such workout. Opening
+    /// counts as using: a relaunch opens it.
+    public func openWorkout(_ id: Workout.ID, at now: Date = .now) throws {
+        guard let stored = try stored(id: id) else { return }
         try saveOrRollback { stored.openedAt = now }
-        return try Self.workout(
-            from: stored,
-            exercises: exercises(weightUnit: weightUnit),
-            weightUnit: weightUnit,
-        )
     }
 
     /// Every saved workout, the latest opened or edited first; a tie by id, so the order is

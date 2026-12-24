@@ -97,7 +97,7 @@ struct AppSessionSwitchTests {
         hold.letGo()
         await switching.value
         #expect(session.current.id == lower.id)
-        #expect(try await relaunch().openWorkout(upper.id, weightUnit: .pounds) == second)
+        #expect(try await relaunch().workout(upper.id, weightUnit: .pounds) == second)
     }
 
     @Test("A list read a switch overtook leaves the list as the switch left it")
@@ -151,7 +151,7 @@ struct AppSessionSwitchTests {
         try #require(context.fetch(FetchDescriptor<StoredExercise>()).first).measure = "calories"
         try context.save()
 
-        let opened = try #require(try await relaunch().openWorkout(unnamed.id, weightUnit: .pounds))
+        let opened = try #require(try await relaunch().workout(unnamed.id, weightUnit: .pounds))
         #expect(opened.exercises.isEmpty)
         let session = AppSession(workout: opened, store: relaunch(), namer: .muscleGroupsOnly)
         await session.refreshRecent(weightUnit: .pounds)

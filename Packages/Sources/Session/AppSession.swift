@@ -291,12 +291,12 @@ public final class AppSession {
         guard !isSwitching else { return }
         guard id != current.id else {
             show(current, on: pushed)
-            await markOpened(id, weightUnit: weightUnit)
+            await markOpened(id)
             return
         }
         guard let store else { return }
         await switchTo(pushing: pushed) {
-            await markOpened(id, weightUnit: weightUnit)
+            await markOpened(id)
             let read: Workout?
             do {
                 read = try await writes.reading {
@@ -310,10 +310,8 @@ public final class AppSession {
         }
     }
 
-    private func markOpened(_ id: Workout.ID, weightUnit: WeightUnit, at now: Date = .now) async {
-        await writes.land(.save(.opened) {
-            _ = try await $0.openWorkout(id, weightUnit: weightUnit, at: now)
-        })
+    private func markOpened(_ id: Workout.ID, at now: Date = .now) async {
+        await writes.land(.save(.opened) { try await $0.openWorkout(id, at: now) })
     }
 
     /// Lets the last edit land, then pushes the workout `next` gives, if any. An edit made while

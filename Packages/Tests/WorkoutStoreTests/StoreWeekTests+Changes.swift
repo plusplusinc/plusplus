@@ -33,7 +33,7 @@ extension StoreWeekTests {
     func launchAfterShuffleOn() async throws {
         let store = try await seedDone()
         // Pull, just done, is never Shuffle's first pick.
-        _ = try await store.openWorkout(Week.pull, weightUnit: .pounds, at: Week.nov(26, 9))
+        try await store.openWorkout(Week.pull, at: Week.nov(26, 9))
         var plan = try await store.weekPlan()
         plan.choose(.shuffle, finishes: finishes, now: Week.nov(26, 10), calendar: Week.calendar)
         try await store.save(plan, at: Week.nov(26, 10))
@@ -57,7 +57,7 @@ extension StoreWeekTests {
         plan.shuffle = WeekPlan.Shuffle(seed: seed, round: round, roundStart: Week.nov(25, 19))
         try await store.save(plan, at: Week.nov(25, 19))
         let shuffled = try #require(Week.upNext(plan, finishes, on: 26)?.workoutID)
-        _ = try await store.openWorkout(shuffled, weightUnit: .pounds, at: Week.nov(26, 9))
+        try await store.openWorkout(shuffled, at: Week.nov(26, 9))
         plan.choose(.loop, finishes: finishes, now: Week.nov(26, 10), calendar: Week.calendar)
         try await store.save(plan, at: Week.nov(26, 10))
         #expect(try await launch(on: 26, hour: 11).workout?.id == Week.legs)
