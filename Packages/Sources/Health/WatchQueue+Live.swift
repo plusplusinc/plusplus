@@ -152,7 +152,7 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
     func session(
         _ session: WCSession,
         activationDidCompleteWith activationState: WCSessionActivationState,
-        error: (any Error)?,
+        error: any Error?,
     ) {
         if let error {
             Logger.queue.error("WatchConnectivity did not activate: \(error)")
