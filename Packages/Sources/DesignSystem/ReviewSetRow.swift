@@ -3,7 +3,8 @@ import SwiftUI
 /// A set in the review of a finished workout: "Set 1", and trailing, its numbers as done in
 /// purple, with an arrow where they went over or under the plan, and the plan's own under them in
 /// gray. Where the two don't fit side by side the numbers go under. With `open` a tap opens the
-/// set, to put it right; VoiceOver reads the row as one element, `spoken`.
+/// set, to put it right; VoiceOver reads the row as one element, `spoken`. It has the room above
+/// and below that a row in Log has (`LogRow`).
 public struct ReviewSetRow: View {
     private let title: String
     private let done: String
@@ -51,7 +52,7 @@ public struct ReviewSetRow: View {
             Text(AttributedString.monoNumbers(title, font: .ppRowDetailNumber))
                 .font(.ppRowDetail)
                 .foregroundStyle(.pp(.textSecondary))
-            VStack(alignment: figuresAlignment, spacing: Spacing.xxs) {
+            VStack(alignment: figuresAlignment, spacing: Spacing.xs) {
                 Text(figures)
                     .font(.ppRowDetail)
                 if let planned {
@@ -64,7 +65,7 @@ public struct ReviewSetRow: View {
                 }
             }
         }
-        .padding(.vertical, Spacing.xs)
+        .padding(.vertical, Spacing.md)
         .frame(maxWidth: .infinity, minHeight: Touch.minimum, alignment: .leading)
         .contentShape(.rect)
     }
