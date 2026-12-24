@@ -77,7 +77,8 @@ struct LogSnapshotTests {
         }
     }
 
-    /// Log's top, as `LogScreen.header` lays it out: the count, its number purple.
+    /// Log's top, less the month across from the count: the count, its number purple, and the
+    /// calendar.
     private func logTop(count: Int, done: Set<Int>) -> some View {
         var text = AttributedString.monoNumbers("\(count) workouts", font: .ppRowDetailNumber)
         if let range = text.range(of: "\(count)") {
@@ -91,7 +92,7 @@ struct LogSnapshotTests {
         }
     }
 
-    @Test("The period's calendar, today outlined, then each workout, a long name wrapping")
+    @Test("The calendar, today outlined, then each workout, a long name wrapping")
     func log() {
         let view = screen {
             logTop(count: 5, done: [5, 12, 19, 24, 26])

@@ -6,7 +6,7 @@ import Foundation
 /// started, in the calendar's time zone, as its row's date reads: one that runs past midnight
 /// marks the day it began.
 public struct LogWeeks: Equatable, Sendable {
-    /// The weeks there are with nothing older logged, and that Log shows at once.
+    /// The weeks there are with nothing older logged, and that Log shows at once at most.
     public static let leastCount = 4
 
     /// One day of a week.

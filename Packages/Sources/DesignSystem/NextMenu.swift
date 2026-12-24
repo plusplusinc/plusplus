@@ -93,10 +93,15 @@ public struct NextMenu: View {
 
 /// The menu's capsule: its words and a chevron. New words roll in whole as a row's day line
 /// does (`rollsWords(on:)`), inside the capsule, which resizes to them on the same beat: what
-/// shows that Add to routine took. With Reduce Motion they crossfade.
+/// shows that Add to routine took. With Reduce Motion they crossfade. At the accessibility sizes,
+/// where the words can be wider than the screen, they shrink to stay inside it.
 private struct NextCapsule: View {
     let next: WorkoutRow.Next
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Small enough for the longest words, "Wednesday, Dec 16", on the narrowest iPhone.
+    private static let smallestScale = 0.55
 
     var body: some View {
         HStack(spacing: Spacing.xs) {
@@ -104,7 +109,8 @@ private struct NextCapsule: View {
                 Text(next.words)
                     .fontWeight(next.weight)
                     .lineLimit(1)
-                    .fixedSize()
+                    .minimumScaleFactor(Self.smallestScale)
+                    .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
                     .rollsWords(on: next, reduceMotion: reduceMotion)
             }
             Image(systemName: "chevron.down")

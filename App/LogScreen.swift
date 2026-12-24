@@ -5,8 +5,8 @@ import WorkoutStore
 
 /// The record of finished workouts: how many there are, a calendar of them under its month's
 /// name, and the workouts themselves, newest first. The month, count, and calendar stay put, and
-/// the workouts scroll under
-/// them. The calendar shows four weeks and goes back to the first workout: it moves to the weeks
+/// the workouts scroll under them. The calendar shows four weeks, two at the accessibility sizes,
+/// and goes back to the first workout: it moves to the weeks
 /// of the workouts in view as they scroll, and scrolls by hand. "Log" is the bar's own inline
 /// title, centered, with ++ leading and the days the calendar shows trailing: "Oct 25 –
 /// Nov 21", plain secondary text, not a control.
@@ -45,6 +45,8 @@ struct LogScreen: View {
     /// The week at the top of the calendar, which a scroll of the calendar or the list moves
     /// (`follow(_:in:)`); nil until then, this week showing last.
     @State var firstWeek: Date?
+    /// The workouts in view as last told, for the calendar to follow again when its weeks change.
+    @State var inView: [WorkoutSession.ID] = []
     @Environment(\.locale) var locale
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) var reduceMotion
