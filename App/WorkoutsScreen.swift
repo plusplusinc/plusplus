@@ -41,10 +41,6 @@ struct WorkoutsScreen: View {
     @State private var scrollPosition = ScrollPosition()
     /// Whether the title has scrolled out of sight under the bar, for its small copy to show.
     @State private var isTitleUnderBar = false
-    /// Whether the title has been reported in sight. The first report, as the screen first lays
-    /// out, says the title is out of sight, and the next, 15 to 55 ms on, that it is in sight;
-    /// taken, the first showed the small title at launch, fading as the next came.
-    @State private var hasSeenTitle = false
     /// The workout Delete last asked about, kept as the alert goes, so its title keeps the name.
     @State private var deleting: Workout?
     @State private var isAskingToDelete = false
@@ -97,15 +93,7 @@ struct WorkoutsScreen: View {
                         .accessibilityAddTraits(.isHeader)
                         .padding(.horizontal, Spacing.md)
                         .padding(.bottom, Spacing.md)
-                        .onScrollVisibilityChange(threshold: 0.01) { isVisible in
-                            if isVisible {
-                                hasSeenTitle = true
-                            }
-                            guard hasSeenTitle else { return }
-                            withAnimation(.fade) {
-                                isTitleUnderBar = !isVisible
-                            }
-                        }
+                        .marksTitle(underBar: $isTitleUnderBar)
                     // Pinned under the bar once the title scrolls away, as Add exercise's: moved
                     // down by what has scrolled past, over the rows. "Also needs" headings are rows
                     // that scroll under it.
