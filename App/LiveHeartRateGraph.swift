@@ -155,7 +155,7 @@ extension WorkoutScreen {
     func toggleHeartRateGraph() {
         let isResting = phase.resting?.beat == .settled
         guard session.workoutSession != nil, phase.isAtRest || isResting, !rowHold.isHeld,
-              !isCrossfading, !opensOnCurrent
+              !isCrossfading, !opensOnCurrent || currentPlace == nil
         else { return }
         graphHold = max(scrollBeat.scrolledY, 0)
         withAnimation(reduceMotion ? nil : .scroll) {
