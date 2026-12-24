@@ -28,6 +28,8 @@ public struct HeartRateScroll<Header: View, Rows: View>: View {
     @State private var link = HeartRateLink()
     @State private var position = ScrollPosition()
     @State private var lift: CGFloat = 0
+    /// Counts the page's moves, so one that another has taken over from doesn't end it.
+    @State private var slides = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -90,6 +92,7 @@ public struct HeartRateScroll<Header: View, Rows: View>: View {
         .environment(\.pageScroll, PageScroll(
             open: toggle,
             makeGrow: grow,
+            makeStep: step,
             pick: { link.fix($0) },
         ))
     }
@@ -97,6 +100,7 @@ public struct HeartRateScroll<Header: View, Rows: View>: View {
     private func toggle(_ id: String) {
         let next = open == id ? nil : id
         let (y, lifted) = link.open(next, from: id)
+        slides += 1
         withTransaction(\.disablesAnimations, true) {
             lift = reduceMotion ? 0 : lifted
             if lifted != 0 {
@@ -119,6 +123,36 @@ public struct HeartRateScroll<Header: View, Rows: View>: View {
         }
     }
 
+    /// The page's height is reported as it will be from the first frame, though the scroll view
+    /// can't yet be scrolled that far: so the page is drawn where it is going as it grows there,
+    /// and scrolled to it once it has.
+    private func step(_ id: AnyHashable?, _ change: () -> Void) {
+        link.growing = nil
+        slides += 1
+        let slide = slides
+        withAnimation(reduceMotion ? nil : .unfold, change)
+        // On a later turn of the run loop, with that height in.
+        Task {
+            guard slide == slides else { return }
+            let now = link.scroll
+            let y = id.map { link.scroll(toShow: $0, lift: 0) ?? now.y }
+                ?? min(now.y - lift, now.endY)
+            guard !reduceMotion else {
+                position.scrollTo(y: y)
+                return
+            }
+            withAnimation(.unfold, completionCriteria: .removed) {
+                lift = now.y - y
+            } completion: {
+                guard slide == slides, lift != 0 else { return }
+                withTransaction(\.disablesAnimations, true) {
+                    position.scrollTo(y: link.scroll.y - lift)
+                    lift = 0
+                }
+            }
+        }
+    }
+
     private func chart(_ trace: HeartRateTrace) -> some View {
         PinnedHeartRate(trace: trace, link: link) { mark in
             link.pick(mark)
@@ -136,7 +170,7 @@ public struct HeartRateScroll<Header: View, Rows: View>: View {
 
     private func show(_ id: AnyHashable) {
         link.growing = nil
-        guard let y = link.scroll(toShow: id) else { return }
+        guard let y = link.scroll(toShow: id, lift: link.lift) else { return }
         withAnimation(reduceMotion ? nil : .scroll) {
             position.scrollTo(y: y)
         }
@@ -214,6 +248,7 @@ private struct PinnedHeartRate: View {
 public struct PageScroll {
     fileprivate let open: @MainActor (String) -> Void
     fileprivate let makeGrow: @MainActor (AnyHashable?, () -> Void) -> Void
+    fileprivate let makeStep: @MainActor (AnyHashable?, () -> Void) -> Void
     fileprivate let pick: @MainActor (Int?) -> Void
 
     /// Opens the exercise `id`, shutting the one open, or shuts it.
@@ -221,10 +256,15 @@ public struct PageScroll {
         open(id)
     }
 
-    /// Makes `change`, which makes the part marked `id` taller, in the page's own motion, and
-    /// scrolls only as far as it takes to show all of it; with nil, scrolls nowhere.
+    /// Makes `change`, which opens a `Fold` in the part marked `id`, in the page's own motion, and
+    /// scrolls along only as far as it takes to show all of it; with nil, scrolls nowhere.
     public func grow(_ id: AnyHashable?, _ change: () -> Void) {
         makeGrow(id, change)
+    }
+
+    /// The same for a `ValueRow`'s stepper, whose row is where it ends up from the first frame.
+    public func step(_ id: AnyHashable?, _ change: () -> Void) {
+        makeStep(id, change)
     }
 
     /// Picks out the set being put right in the chart, by its mark's id, or none.
@@ -237,6 +277,7 @@ extension EnvironmentValues {
     @Entry public var pageScroll = PageScroll(
         open: { _ in },
         makeGrow: { _, change in change() },
+        makeStep: { _, change in change() },
         pick: { _ in },
     )
     /// The exercise whose row this is in.

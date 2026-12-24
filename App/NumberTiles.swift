@@ -50,11 +50,11 @@ struct NumberTiles: View {
             isOpen: open == part,
             onToggle: {
                 let next = open == part ? nil : part
-                pageScroll.grow(next.map(id)) { onOpen(next) }
+                pageScroll.step(next.map(id)) { onOpen(next) }
             },
             onRulerMotion: rulerMoved,
             bySet: word.map { word in
-                .init(word: word) { change in pageScroll.grow(id(part), change) }
+                .init(word: word) { change in pageScroll.step(id(part), change) }
             },
         )
     }

@@ -80,6 +80,17 @@ struct HeartRateLinkTests {
         #expect(link.lit == nil)
     }
 
+    @Test("Shutting the one open lights no other, until the page is scrolled by hand")
+    func shut() {
+        let link = link(endY: 30)
+        _ = link.open("Bench press", from: "Bench press")
+        _ = link.open(nil, from: "Bench press")
+        scroll(link, to: 30, of: 30)
+        #expect(link.lit == nil)
+        link.scrolledByHand()
+        #expect(link.lit == "Plank")
+    }
+
     /// Bench press open 200 points taller, less the 20 of the lines it shows shut.
     private func opened(at y: CGFloat, of endY: CGFloat) -> HeartRateLink {
         let link = link(endY: endY)

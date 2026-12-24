@@ -47,9 +47,11 @@ final class HeartRateLink {
     @ObservationIgnored private var opened: [String: CGFloat] = [:]
     @ObservationIgnored private var shutLines: [String: CGFloat] = [:]
     @ObservationIgnored private var read: String?
+    /// Whether one was shut and the page not scrolled since: none is being read for that.
+    @ObservationIgnored private var isAtRest = false
     @ObservationIgnored private var places: [Place: ClosedRange<CGFloat>] = [:]
     @ObservationIgnored private var exercises: Set<String> = []
-    @ObservationIgnored private var scroll = ReadingLine.Scroll(y: 0, endY: 0, height: 0)
+    @ObservationIgnored private(set) var scroll = ReadingLine.Scroll(y: 0, endY: 0, height: 0)
     @ObservationIgnored private var leastHeight: CGFloat = 0
 
     func scrolled(to extent: ScrollExtent, leastHeight: CGFloat) {
@@ -62,8 +64,10 @@ final class HeartRateLink {
     /// A finger scrolling the list takes over from what one picked in the chart.
     func scrolledByHand() {
         growing = nil
+        isAtRest = false
         guard !isTouched else { return }
         pick(nil)
+        follow()
     }
 
     /// Picks a set, or none.
@@ -100,6 +104,7 @@ final class HeartRateLink {
         fixing = nil
         mark = nil
         growing = id
+        isAtRest = id == nil
         follow()
         var y = scroll.y - lift - (isAbove ? shuts : 0)
         if id == nil {
@@ -129,7 +134,7 @@ final class HeartRateLink {
     }
 
     private func keepUp() {
-        guard let growing, let y = scroll(toShow: growing) else { return }
+        guard let growing, let y = scroll(toShow: growing, lift: lift) else { return }
         scrollTo(y)
     }
 
@@ -141,8 +146,8 @@ final class HeartRateLink {
     }
 
     /// Where to scroll to show the row or the part of one known as `id`, clear of the chart as it
-    /// is once pinned; nil where it shows.
-    func scroll(toShow id: AnyHashable) -> CGFloat? {
+    /// is once pinned, the page drawn `lift` down from there; nil where it shows.
+    func scroll(toShow id: AnyHashable, lift: CGFloat) -> CGFloat? {
         let parts = places.filter { $0.key.id == id && $0.value.lowerBound < $0.value.upperBound }
             .values
         guard let top = parts.map(\.lowerBound).min(), let foot = parts.map(\.upperBound).max()
@@ -169,7 +174,8 @@ final class HeartRateLink {
         }
         let rows = exercises.compactMap { id in places[Place(id: id)].map { (id: id, place: $0) } }
             .sorted { $0.place.lowerBound < $1.place.lowerBound }
-        read = pins && hasChart ? ReadingLine.row(in: rows, at: scroll, current: read) : nil
+        read = pins && hasChart && !isAtRest ? ReadingLine
+            .row(in: rows, at: scroll, current: read) : nil
         let now = mark?.exercise ?? (isOpenShowing ? open : read)
         if lit != now {
             lit = now
