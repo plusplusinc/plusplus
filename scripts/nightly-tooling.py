@@ -190,7 +190,8 @@ PROTECTED = [
     # .claude/ (agents, skills, rules, hooks, permissions), the instructions every session loads,
     # and the tools.
     "scripts/nightly-tooling.py", "scripts/nightly-tooling-test.py", "scripts/nightly-retro.sh",
-    "scripts/xcresult.py", "scripts/tidy.sh", "scripts/shared-simulators.py", "scripts/board.sh",
+    "scripts/xcresult.py", "scripts/tidy.sh", "scripts/shared-simulators.py", "scripts/build-slots.py",
+    "scripts/board.sh",
     "scripts/models.py", "scripts/models-test.py", "scripts/board-test.py", ".claude/*", "CLAUDE.md",
     "AGENTS.md", ".mcp.json",
 ]

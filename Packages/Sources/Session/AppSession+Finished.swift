@@ -27,22 +27,24 @@ extension AppSession {
     /// Has the plan of `row` take what was done, or keep what it was: saved at once, and a choice
     /// taken back puts the plan back.
     public func adopt(_ row: WorkoutExercise.ID, _ takesDone: Bool) {
-        finished?.adopt(row, takesDone)
-        saveNext()
+        changeFinished { $0.adopt(row, takesDone) }
     }
 
     /// Puts right a set of the workout just finished: stored, and in Log. A plan that took what
     /// was done follows it. Apple Health holds no sets, so nothing of it changes.
     public func correct(_ set: PlannedSet, to numbers: SetNumbers) {
-        guard let before = finished?.workoutSession else { return }
+        guard let finished = finished?.workoutSession else { return }
+        // As Log holds it, where it does: a read since the finish may have brought more of it.
+        let before = log?.workoutSession(id: finished.id) ?? finished
         let corrected = before.correcting(set, to: numbers)
         guard corrected != before else { return }
-        finished?.workoutSession = corrected
+        changeFinished { $0.workoutSession = corrected }
         showInLog(corrected, over: before)
         // A read of the log under way, begun before this write, reads again after it.
         finishes += 1
         workoutSessionWrites.yield(.write(.save(corrected)))
-        saveNext()
+        // The link joins the Watch's late sets to this one, not to the one before it.
+        onWorkoutChange.forEach { $0(.save(corrected)) }
     }
 
     /// Takes the Watch's heart rate through workout session `id`; dropped for any but the one just
@@ -52,11 +54,22 @@ extension AppSession {
         finished?.take(readings)
     }
 
-    /// The open workout with the plans chosen, if it is still the one finished.
-    private func saveNext() {
-        guard let finished, workoutSession == nil, current.id == finished.workout.id,
-              finished.next != current
-        else { return }
-        save(finished.next)
+    /// Changes the workout just finished, and saves what that changes of the plans chosen onto
+    /// the open workout, if it is still the one finished. Only that, so a plan edited since the
+    /// finish keeps the edit.
+    func changeFinished(_ change: (inout FinishedWorkout) -> Void) {
+        guard var changed = finished else { return }
+        let before = changed.next
+        change(&changed)
+        finished = changed
+        guard workoutSession == nil, current.id == changed.workout.id else { return }
+        var workout = current
+        for (old, new) in zip(before.exercises, changed.next.exercises) where old.plan != new.plan {
+            guard var row = workout.exercises.first(where: { $0.id == old.id }) else { continue }
+            row.plan = row.plan.merging(new.plan, since: old.plan)
+            workout.update(row)
+        }
+        guard workout != current else { return }
+        save(workout)
     }
 }

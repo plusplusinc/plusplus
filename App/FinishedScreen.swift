@@ -86,7 +86,10 @@ struct FinishedScreen: View {
             Button("Done", action: done)
         }
         .onAppear {
-            isNameFocused = true
+            // Once: back from Review, VoiceOver stays where it was.
+            if !hasArrived {
+                isNameFocused = true
+            }
             withAnimation(.fade) { hasArrived = true }
             #if DEBUG
             if LaunchOptions.seedsHeartRate {

@@ -57,9 +57,9 @@ extension AppSession {
     }
 
     /// Shows `place` by way of the drawer, so the eye sees where it went. From a closed drawer,
-    /// as Log's Go to Workouts and a finish go, the drawer first opens with its own motion,
-    /// marking the place showing, and is held open longer: the mark waits until the slide has
-    /// visibly arrived plus a hold (`opening.arrival` + `opening.holdBefore`), and stays on
+    /// as Log's Go to Workouts and Done after a workout go, the drawer first opens with its own
+    /// motion, marking the place showing, and is held open longer: the mark waits until the slide
+    /// has visibly arrived plus a hold (`opening.arrival` + `opening.holdBefore`), and stays on
     /// `place` for `opening.holdAfter` more once it has landed. From an open one, as a drawer
     /// row is tapped, the mark sets off at once. The mark moves to `place` (`drawerMark`); once
     /// `markWait` has passed, the caller's wait for the mark to land and rest there, plus any
@@ -70,9 +70,9 @@ extension AppSession {
     /// drawer mid-trip, a tap beside it or a swipe, ends it on `place` (`closeDrawer()`). Where
     /// the drawer is kept shut it goes straight there.
     ///
-    /// With a `lead`, as after a finish's "++", the trip waits that long before the drawer
-    /// opens, `place` pending from the call, so whatever ends a trip ends the wait too. Through
-    /// the lead the screen holds still (`isHeldStill`), so only the trip opens the drawer.
+    /// With a `lead` the trip waits that long before the drawer opens, `place` pending from the
+    /// call, so whatever ends a trip ends the wait too. Through the lead the screen holds still
+    /// (`isHeldStill`), so only the trip opens the drawer.
     ///
     /// The lead, the opening, the mark, and the close are one task on `beatClock`, the trip's
     /// step moving on with it (`DrawerTrip`). A trip to Log leaves a finish's workout waiting for
