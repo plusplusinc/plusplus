@@ -27,7 +27,8 @@ extension TopSet {
 
     static func figure(amount: String, weight: Weight?, load: Load?, locale: Locale) -> String {
         guard let weight else { return amount }
-        let side = load == .pair ? "/side" : ""
+        // Word joiners keep "lb/side" whole where a line breaks: it broke after the slash.
+        let side = load == .pair ? "\u{2060}/\u{2060}side" : ""
         return "\(amount)\(noBreakSpace)×\(noBreakSpace)\(weight.text(locale: locale))\(side)"
     }
 }
@@ -137,12 +138,19 @@ extension LoggedExercise {
     /// for each round short of its plan, "Set 2 planned at 1:00.", "Last set planned at 8.",
     /// "Last set planned at 2 mi."; nil for none.
     public func detail(locale: Locale = .current) -> String? {
+        detail(locale: locale, isSpoken: false)
+    }
+
+    /// `detail(locale:)`, or as VoiceOver reads it, a time in words: "Last set planned at 1
+    /// minute."
+    private func detail(locale: Locale, isSpoken: Bool) -> String? {
         var parts: [String] = isPerSide ? ["Per side."] : []
         for (index, round) in rounds.enumerated() where round.isShort {
             let planned = round.sides.map(\.plannedLength).max() ?? 0
             let counted = round.counted
             let length = switch counted.plannedNumbers.target {
             case .reps: planned.localized(locale)
+            case .time where isSpoken: TimeText.spoken(seconds: planned, locale: locale)
             case .time: SetTarget.clock(planned, locale: locale)
             case let .distance(distance):
                 distance.shown(in: counted.numbers.target.distanceUnit).text(locale: locale)
@@ -164,7 +172,7 @@ extension LoggedExercise {
             name,
             change.spokenText(locale: locale),
             "\(count): \(sets)",
-            detail(locale: locale),
+            detail(locale: locale, isSpoken: true),
         ]
         .compactMap(\.self)
         .joined(separator: ". ")
