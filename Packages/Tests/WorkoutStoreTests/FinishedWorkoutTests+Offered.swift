@@ -225,22 +225,22 @@ extension FinishedWorkoutTests {
 
     @Test("Heart rate: outside the workout left out, broken at a gap, and nil with too little")
     func heartRate() throws {
-        var finished = try finished(Workout(name: "", exercises: [plank()]))
+        let finished = try finished(Workout(name: "", exercises: [plank()]))
         let reading = { (second: Double, beats: Double) in
             HeartRate(beatsPerMinute: beats, at: start.addingTimeInterval(second))
         }
-        finished.take([reading(10, 100), reading(15, 110)])
-        #expect(finished.heartRateLine == nil)
+        let few = [reading(10, 100), reading(15, 110)]
+        #expect(HeartRateReadings(few, of: finished.workoutSession).line == nil)
 
         // Before the start and after the end, then two stretches ten minutes apart.
-        finished.take(
+        let heartRate = HeartRateReadings(
             [reading(-5, 200), reading(42 * 60 + 5, 200)]
                 + (0 ..< 10).map { reading(Double($0) * 5, 100) }
                 + (0 ..< 10).map { reading(600 + Double($0) * 5, 140) },
+            of: finished.workoutSession,
         )
-        let line = try #require(finished.heartRateLine)
-        #expect(HeartRateSummary(of: finished.heartRates)?.figures(locale: locale)
-            == ["low 100", "avg 120", "high 140"])
+        let line = try #require(heartRate.line)
+        #expect(heartRate.summary?.figures(locale: locale) == ["low 100", "avg 120", "high 140"])
         #expect(line.runs.count == 2)
         #expect(line.runs[0].allSatisfy { $0.level == 0 })
         #expect(line.runs[1].allSatisfy { $0.level == 1 })

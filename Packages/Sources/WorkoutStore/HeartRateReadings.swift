@@ -1,8 +1,5 @@
 import Foundation
 
-// A finished workout's heart rate, drawn from its start, 0, to its end, 1, pauses left out, with
-// where on it each set was logged and which stretch of it each exercise drove.
-
 /// A workout's heart rate over it.
 public struct HeartRateLine: Equatable, Sendable {
     public struct Point: Equatable, Sendable {
@@ -73,7 +70,44 @@ public struct ExerciseHeartRate: Equatable, Sendable {
     }
 }
 
-extension FinishedWorkout {
+/// The heart rate read through a workout session, placed over it from its start, 0, to its end, 1,
+/// pauses left out: the line, and where on it each set and exercise stands. One still running is
+/// placed as if it had ended now (`LiveHeartRate`).
+public struct HeartRateReadings: Equatable, Sendable {
+    /// In order, those from before the workout's time started, after its end, or in a pause left
+    /// out: a pause has no length to draw them along. None of a session with no end.
+    public let readings: [HeartRate]
+    private let workoutSession: WorkoutSession
+    /// The least seconds they are drawn over: more than it lasted, for one still running; never
+    /// zero, to divide by.
+    private let leastLength: TimeInterval
+
+    public init(_ readings: [HeartRate], of workoutSession: WorkoutSession) {
+        self.init(readings, of: workoutSession, leastLength: 1)
+    }
+
+    init(
+        _ readings: [HeartRate],
+        of workoutSession: WorkoutSession,
+        leastLength: TimeInterval,
+    ) {
+        self.workoutSession = workoutSession
+        self.leastLength = leastLength
+        let isPaused = { (date: Date) in
+            workoutSession.pauses.contains { $0.start < date && date < $0.end }
+        }
+        self.readings = workoutSession.endedAt.map { end in
+            readings
+                .filter { $0.at >= workoutSession.startedAt && $0.at <= end && !isPaused($0.at) }
+                .sorted { $0.at < $1.at }
+        } ?? []
+    }
+
+    /// Nil with no readings.
+    public var summary: HeartRateSummary? {
+        HeartRateSummary(of: readings)
+    }
+
     /// How many points the line is drawn from, at most: finer than that, it reads as noise.
     private static let linePoints = 120
     /// The Watch reads about every five seconds; a gap longer than this breaks the line.
@@ -95,10 +129,10 @@ extension FinishedWorkout {
         (workoutSession.clock(at: date) / length).clamped(to: 0 ... 1)
     }
 
-    /// Its heart rate, or nil with too little of it to draw.
-    public var heartRateLine: HeartRateLine? {
-        guard heartRates.count >= Self.fewestReadings else { return nil }
-        let beats = heartRates.map(\.beatsPerMinute)
+    /// Them drawn, or nil with too few.
+    public var line: HeartRateLine? {
+        guard readings.count >= Self.fewestReadings else { return nil }
+        let beats = readings.map(\.beatsPerMinute)
         guard let highest = beats.max() else { return nil }
         let runs = thinnedRuns(peak: highest)
         let drawn = runs.joined().map(\.beats)
@@ -118,11 +152,11 @@ extension FinishedWorkout {
         )
     }
 
-    /// Its readings in runs apart by a gap, each thinned to the mean of a few at a time, but for
-    /// the highest, `peak`, drawn itself, so the line reaches what is said to be its highest.
+    /// In runs apart by a gap, each thinned to the mean of a few at a time, but for the highest,
+    /// `peak`, drawn itself, so the line reaches what is said to be its highest.
     func thinnedRuns(peak: Double) -> [[(at: Double, beats: Double)]] {
-        let size = max(1, (heartRates.count + Self.linePoints - 1) / Self.linePoints)
-        return heartRates.reduce(into: [[HeartRate]]()) { runs, reading in
+        let size = max(1, (readings.count + Self.linePoints - 1) / Self.linePoints)
+        return readings.reduce(into: [[HeartRate]]()) { runs, reading in
             if let last = runs.last?.last,
                reading.at.timeIntervalSince(last.at) <= Self.longestGap
             {
@@ -150,7 +184,7 @@ extension FinishedWorkout {
     /// Each set of `exercises` on `line`, in the order done, a set done a side at a time at its
     /// last side. One logged while the Watch wasn't reading isn't on the line, and is left out.
     /// Each is out of the sets done, or of those `planned` in a workout still running.
-    public func heartRateSets(
+    public func sets(
         of exercises: [LoggedExercise],
         on line: HeartRateLine,
         planned: [Exercise.ID: Int] = [:],
@@ -187,13 +221,13 @@ extension FinishedWorkout {
 
     /// What each exercise drove of the heart rate (`HeartRateStretches`), with its average and
     /// highest over it; none for one with no reading in it.
-    public func exerciseHeartRates() -> [Exercise.ID: ExerciseHeartRate] {
+    public func byExercise() -> [Exercise.ID: ExerciseHeartRate] {
         let logs = workoutSession.sets.map {
             (exercise: $0.exerciseID, at: workoutSession.clock(at: $0.loggedAt))
         }
         let length = length
         return HeartRateStretches.of(logs, length: length).compactMapValues { stretches in
-            let beats = heartRates.compactMap { reading in
+            let beats = readings.compactMap { reading in
                 let at = workoutSession.clock(at: reading.at)
                 // One right where two meet is the earlier's.
                 let isOwn = stretches.contains {
