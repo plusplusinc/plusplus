@@ -16,9 +16,14 @@ import WorkoutStore
 /// dismisses it for good.
 /// Purple marks every logged number and green only a gain; nothing else on it is green. A
 /// workout session's row pushes it, read-only, with the system push, as a saved workout is
-/// pushed on Workouts, and swiped left offers Delete, as a saved workout's row does there.
+/// pushed on Workouts, and swiped left offers Delete, as a saved workout's row does there. A
+/// Balance row opens in place, and a workout named in it is pushed here too, back returning to
+/// Balance as it was left (`LogScreen+Balance.swift`).
 struct LogScreen: View {
     @Bindable var session: AppSession
+    let namer: WorkoutNamer
+    /// A pushed workout's finishes, whose impacts play above this screen.
+    @Binding var finishBeats: FinishBeats
 
     enum Tab: Hashable, CaseIterable {
         case history
@@ -37,6 +42,15 @@ struct LogScreen: View {
     /// View state: it starts on History each time Log opens from the drawer, and holds across a
     /// push and pop, since the stack keeps its root.
     @State var tab = Tab.history
+    /// Balance's rows open in place, any number at once, so opening one never moves another from
+    /// under the finger; and those listing every workout, not the first few.
+    @State var openGroups: Set<MuscleGroup> = []
+    @State var fullGroups: Set<MuscleGroup> = []
+    /// The saved workouts as a push left them, for Balance (`AppSession.listed(heldWhilePushed:)`).
+    @State var held: [Workout]?
+    /// End asked on the pushed workout in progress: its dialog shows from here, outside the
+    /// stack, with that screen's finish and discard.
+    @State private var pushedEnd: EndChoices?
     /// The workout session Delete last asked about, kept as the alert goes, so its line keeps the
     /// name and day.
     @State var deleting: WorkoutSession?
@@ -68,8 +82,10 @@ struct LogScreen: View {
     static let leaveTime = Duration.milliseconds(350)
 
     /// Seeded from the session, so the first frame already leaves a workout just finished out.
-    init(session: AppSession) {
+    init(session: AppSession, namer: WorkoutNamer, finishBeats: Binding<FinishBeats>) {
         self.session = session
+        self.namer = namer
+        _finishBeats = finishBeats
         _arriving = State(initialValue: session.justFinished)
     }
 
@@ -114,6 +130,20 @@ struct LogScreen: View {
                     )
                 }
             }
+            .navigationDestination(isPresented: isWorkoutPushed) {
+                OpenWorkoutScreen(
+                    session: session,
+                    namer: namer,
+                    finishBeats: $finishBeats,
+                    pushedEnd: $pushedEnd,
+                )
+            }
+            .onAppear { held = nil }
+            .onDisappear {
+                if session.screen.isPushed {
+                    held = session.listed
+                }
+            }
             .navigationTitle("Log")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -140,7 +170,9 @@ struct LogScreen: View {
             let day = workoutSession.dayText(locale: locale, calendar: calendar)
             Text("\(Self.name(of: workoutSession)), \(day)")
         }
+        .endWorkoutDialog(choosing: $pushedEnd, session: session)
         .task { await bringIn() }
+        .task { await session.refreshRecent(weightUnit: weightUnit) }
     }
 
     /// Reads the log, and brings a workout just finished into History once the drawer has
@@ -260,6 +292,21 @@ struct LogScreen: View {
         }
     }
 
+    /// The stack's other push: a workout opened or made from Balance.
+    private var isWorkoutPushed: Binding<Bool> {
+        Binding {
+            session.screen == .logWorkout
+        } set: { isPushed in
+            if !isPushed {
+                session.popWorkout()
+            }
+        }
+    }
+
+    var weightUnit: WeightUnit {
+        WeightUnit(region: locale)
+    }
+
     func openWorkoutSession(_ id: WorkoutSession.ID) {
         session.openWorkoutSession(id)
     }
@@ -295,5 +342,7 @@ struct LogScreen: View {
             store: nil,
             namer: .muscleGroupsOnly,
         ),
+        namer: .muscleGroupsOnly,
+        finishBeats: .constant(FinishBeats()),
     )
 }
