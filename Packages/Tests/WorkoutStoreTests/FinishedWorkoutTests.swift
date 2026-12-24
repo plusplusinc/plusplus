@@ -238,6 +238,18 @@ struct FinishedWorkoutTests {
         #expect(figures(3595) == [["1", "hr"]])
     }
 
+    @Test("Its start and finish read as times of day")
+    func timesOfDay() throws {
+        let finished = try finished(Workout(name: "", exercises: [plank()]))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+        let times = finished.workoutSession.timesOfDay(locale: locale, calendar: calendar)
+        // 800,000,000 seconds past 2001 is 6:13:20 AM; the workout takes 42 minutes.
+        #expect([times.start, times.finish] == ["6:13\u{202F}AM", "6:55\u{202F}AM"])
+    }
+}
+
+extension FinishedWorkoutTests {
     @Test("Heart rate: outside the workout left out, broken at a gap, and nil with too little")
     func heartRate() throws {
         var finished = try finished(Workout(name: "", exercises: [plank()]))

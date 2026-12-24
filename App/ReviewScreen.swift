@@ -25,7 +25,7 @@ struct ReviewScreen: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Spacing.lg) {
+            VStack(alignment: .leading, spacing: Spacing.xl) {
                 let exercises = session.finished?.review(locale: locale) ?? []
                 if exercises.contains(where: { $0.sets.contains { !$0.parts.isEmpty } }) {
                     Text("Tap a set to fix it.")
