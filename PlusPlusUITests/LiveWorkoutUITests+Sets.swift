@@ -2,6 +2,15 @@ import XCTest
 
 @MainActor
 extension LiveWorkoutUITests {
+    /// No ++, and no swipe from the edge, in a workout.
+    func theDrawerIsLocked(in app: XCUIApplication) {
+        XCTContext.runActivity(named: "The drawer is locked") { _ in
+            XCTAssertFalse(app.buttons["Menu"].exists, "++ shows in a workout")
+            app.edgeSwipe()
+            XCTAssertTrue(app.drawerTitle.staysAway(), "The edge swipe opened the drawer")
+        }
+    }
+
     /// On Pull-up, set 1 logged and set 2 current: a tap on the logged set opens its own sheet; a
     /// tap on the reps opens set 2's, whose − steps that set alone; a tap on the name still
     /// opens the exercise's, its plan unchanged, where a note written shows under the name. What

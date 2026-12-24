@@ -34,7 +34,7 @@ public nonisolated struct HeartRateSignals: Equatable, Sendable {
     /// When looking for the heart rate last began: at Start, at launch, as the Watch joined, or
     /// at a tap.
     var soughtAt: Date
-    /// The newest reading the Watch sent, this workout's or not.
+    /// The newest reading the Watch sent for this workout, perhaps read before it started.
     public var reading: HeartRate?
     /// The newest of this workout's, whether the Watch sent it or Apple Health had it
     /// (`AppSession.fillHeartRates(at:)`).

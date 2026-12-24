@@ -38,11 +38,6 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
         let renamed = try editsStayOn(in: app, title: title)
         aNoteKeepsItsLines(in: app)
         anEditAtRestReachesThePhase(in: app)
-        XCTContext.runActivity(named: "The drawer is locked") { _ in
-            XCTAssertFalse(app.buttons["Menu"].exists, "++ shows in a workout")
-            app.edgeSwipe()
-            XCTAssertTrue(app.drawerTitle.staysAway(), "The edge swipe opened the drawer")
-        }
         // What launch opens after Discard is `StoreWorkoutSessionTests`'.
         XCTContext
             .runActivity(named: "Finish is offered; Discard leaves the workout") { _ in
@@ -152,6 +147,11 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
                     app.workoutKey.disappears(within: 3),
                     "The key stayed up through Pull-up's \"Start in\"",
                 )
+                // While "Start in" counts, which has to be waited out.
+                theDrawerIsLocked(in: app)
+                // For the scroll away, next, to close.
+                app.heartRate.tapAtCenter()
+                XCTAssertTrue(app.heartRateCard.appears(), "The heart rate opened no card")
                 XCTAssertTrue(
                     app.workoutKey.appears(within: XCUIApplication.startInWait),
                     "Pull-up's key never came up after its \"Start in\"",
@@ -172,6 +172,7 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
                 app.swipeUp()
                 _ = reading(key.label, until: { $0.hasPrefix(wayBack) }, within: 1.5)
             }
+            XCTAssertFalse(app.heartRateCard.exists, "A scroll left the heart rate's card open")
             attach(named: "workout-scrolled-away")
             app.tapWorkoutKey(reading: wayBack)
             // Read once the scroll back has landed.
@@ -213,12 +214,8 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
             XCTAssertTrue(app.endKey.disappears(), "Continue left End up")
             // Returns at the first tick, so a longer window costs nothing when the time runs.
             XCTAssertGreaterThan(reading(key.seconds, until: { $0 > held }, within: 2.5), held)
-            // Waited out in full when nothing was logged, after the tick's wait above.
-            XCTAssertEqual(
-                reading(current.label, until: { $0 != before }, within: 1),
-                before,
-                "Continue logged a set",
-            )
+            // By the tick's wait above, a set logged would read.
+            XCTAssertEqual(current.label, before, "Continue logged a set")
         }
     }
 

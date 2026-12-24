@@ -58,6 +58,19 @@ struct WorkoutTimeLabelSnapshotTests {
             includingLight: true,
         )
     }
+
+    @Test("Stopped is crossed out where color or motion can't tell it from looking")
+    func stoppedWithoutColor() {
+        assertThemedSnapshots(
+            of: list {
+                HeartRateLabel(.looking)
+                HeartRateLabel(.stopped)
+            }
+            .environment(\._accessibilityDifferentiateWithoutColor, true),
+            width: Self.width,
+            atLargestSize: false,
+        )
+    }
 }
 
 #endif

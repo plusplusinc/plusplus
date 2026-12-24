@@ -132,8 +132,12 @@ struct HeartRateCard: View {
                 locale: locale,
             )
         }
-        let nothing = live.heartRate(with: [], isFresh: false, exercises: [], at: now)
-        return kept.drawing ?? Drawing(.none, of: nothing, at: now, locale: locale)
+        return kept.drawing ?? Drawing(
+            .none,
+            of: live.heartRate(with: [], isFresh: false, exercises: [], at: now),
+            at: now,
+            locale: locale,
+        )
     }
 
     private func readings(at now: Date) -> [HeartRate] {
@@ -329,6 +333,12 @@ struct HeartRateCardHost: View {
         .padding(.horizontal, Spacing.md)
         .padding(.vertical, Spacing.xs)
         .animation(reduceMotion ? .fade : .tapChange, value: isShown)
+        // The button gone, the card stays closed when it comes back.
+        .onChange(of: hasButton) {
+            if !hasButton {
+                isOpen = false
+            }
+        }
     }
 }
 

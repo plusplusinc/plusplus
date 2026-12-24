@@ -73,6 +73,7 @@ public final class AppSession {
             isInProgress = workoutSession != nil
             if oldValue?.id != workoutSession?.id {
                 heartRates = []
+                heartRate = nil
             }
         }
     }
@@ -86,7 +87,9 @@ public final class AppSession {
     /// Whether a workout is in progress: unlike `workoutSession`, no set logged changes it.
     public private(set) var isInProgress = false
     /// The Watch's newest heart rate in the workout, as `PhoneLink` heard it; shown while fresh
-    /// (`HeartRate.shown(_:startedAt:at:)`). Never stored.
+    /// (`HeartRate.shown(_:startedAt:at:)`). Never stored, and gone as the workout ends: the next
+    /// one's readings count from before its time starts (`LiveWorkout.heartRateStart`), where this
+    /// one's last could still fall.
     public internal(set) var heartRate: HeartRate?
     /// What stands between the Watch and this phone's heart rate, as `PhoneLink` hears of it.
     var heartRateSource = HeartRateSource()
