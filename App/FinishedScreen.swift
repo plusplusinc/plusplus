@@ -15,6 +15,10 @@ import WorkoutStore
 /// it back. An exercise with no set done is named, with nothing to choose. A workout done as
 /// planned says so and shows none of it.
 ///
+/// It takes the workout's place at once, its name and key where the workout's were, and the rest
+/// fades in: fading the two screens into each other dimmed everything behind them and showed
+/// each one's text through the other's.
+///
 /// Purple is what was done; green, more than planned; yellow, less. Done goes to Log through the
 /// drawer, where the workout comes in, and is the one way off this screen: the drawer keeps shut
 /// (`AppSession.isDrawerLocked`), so ++ isn't here. With VoiceOver, Done goes straight there.
@@ -22,6 +26,7 @@ struct FinishedScreen: View {
     let session: AppSession
 
     @State private var isReviewing = false
+    @State private var hasArrived = false
     @AccessibilityFocusState private var isNameFocused: Bool
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -43,23 +48,26 @@ struct FinishedScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 title(finished.workoutSession)
-                length(finished)
-                SetTimeline(
-                    marks: finished.doneSets.map {
-                        .init(at: $0.at, isMore: $0.isMore, isLess: $0.isLess)
-                    },
-                    heartRate: finished.heartRateLine?.runs.map { run in
-                        run.map { CGPoint(x: $0.at, y: $0.level) }
-                    } ?? [],
-                    spoken: finished.spokenTimeline(locale: locale),
-                )
-                InfoRow(
-                    doneText(finished),
-                    value: "Review",
-                    destination: .screen { isReviewing = true },
-                )
-                .overlay(alignment: .bottom) { RowLine() }
-                nextTime(finished)
+                Group {
+                    length(finished)
+                    SetTimeline(
+                        marks: finished.doneSets.map {
+                            .init(at: $0.at, isMore: $0.isMore, isLess: $0.isLess)
+                        },
+                        heartRate: finished.heartRateLine?.runs.map { run in
+                            run.map { CGPoint(x: $0.at, y: $0.level) }
+                        } ?? [],
+                        spoken: finished.spokenTimeline(locale: locale),
+                    )
+                    InfoRow(
+                        doneText(finished),
+                        value: "Review",
+                        destination: .screen { isReviewing = true },
+                    )
+                    .overlay(alignment: .bottom) { RowLine() }
+                    nextTime(finished)
+                }
+                .opacity(hasArrived ? 1 : 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Spacing.md)
@@ -70,7 +78,7 @@ struct FinishedScreen: View {
         .scrollBounceBehavior(.basedOnSize)
         .background { Color.pp(.background).ignoresSafeArea() }
         // Named for the back button's menu, its place in the bar empty: the bar keeps its room,
-        // so the name doesn't move as this screen fades in.
+        // so the name doesn't move as this screen takes the workout's place.
         .navigationTitle(LogScreen.name(of: finished.workoutSession))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(removing: .title)
@@ -79,6 +87,7 @@ struct FinishedScreen: View {
         }
         .onAppear {
             isNameFocused = true
+            withAnimation(.fade) { hasArrived = true }
             #if DEBUG
             if LaunchOptions.seedsHeartRate {
                 let workoutSession = finished.workoutSession
@@ -101,6 +110,7 @@ struct FinishedScreen: View {
             ))
             .font(.ppRowDetail)
             .foregroundStyle(.pp(.textSecondary))
+            .opacity(hasArrived ? 1 : 0)
         }
     }
 

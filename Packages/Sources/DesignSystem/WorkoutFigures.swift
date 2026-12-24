@@ -34,7 +34,7 @@ public struct WorkoutFigures: View {
             large
             HStack(alignment: .top, spacing: Spacing.md) {
                 ForEach(small, id: \.self) { figure in
-                    VStack(alignment: .trailing, spacing: Spacing.xxs) {
+                    VStack(alignment: smallAlignment, spacing: Spacing.xxs) {
                         Text(figure.number)
                             .font(.ppRowTitleNumber)
                             .foregroundStyle(.pp(.textPrimary))
@@ -50,26 +50,38 @@ public struct WorkoutFigures: View {
         .accessibilityLabel(spoken)
     }
 
+    /// Trailing at the screen's edge, leading once the text is large enough to put them under.
+    private var smallAlignment: HorizontalAlignment {
+        dynamicTypeSize.isAccessibilitySize ? .leading : .trailing
+    }
+
     @ViewBuilder private var large: some View {
         if dynamicTypeSize.isAccessibilitySize {
             FigureRows(gap: Spacing.sm, spacing: Spacing.md) { figures }
         } else {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) { figures }
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.lg) {
+                ForEach(length, id: \.self) { figure in
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) { pair(figure) }
+                }
+            }
         }
     }
 
     private var figures: some View {
-        ForEach(length, id: \.self) { figure in
-            Text(figure.number)
-                .font(.system(size: size, weight: .bold, design: .monospaced))
-                .foregroundStyle(.pp(.textPrimary))
-                .lineLimit(1)
-                .minimumScaleFactor(CurrentFigures.leastScaleOverOther)
-                .figureBox(size: size)
-            Text(figure.unit)
-                .font(.ppFigureCaption)
-                .foregroundStyle(.pp(.textSecondary))
-        }
+        ForEach(length, id: \.self) { pair($0) }
+    }
+
+    @ViewBuilder
+    private func pair(_ figure: Figure) -> some View {
+        Text(figure.number)
+            .font(.system(size: size, weight: .bold, design: .monospaced))
+            .foregroundStyle(.pp(.textPrimary))
+            .lineLimit(1)
+            .minimumScaleFactor(CurrentFigures.leastScaleOverOther)
+            .figureBox(size: size)
+        Text(figure.unit)
+            .font(.ppFigureCaption)
+            .foregroundStyle(.pp(.textSecondary))
     }
 }
 

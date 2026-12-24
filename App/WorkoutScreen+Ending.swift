@@ -19,7 +19,7 @@ struct FinishBeats {
 extension WorkoutScreen {
     /// Finishes the workout, from the key with no dialog, or from End's Finish: two "+"s pop
     /// off the key a beat apart, each with an impact, and meet as "++" over a still screen
-    /// (`end(holdingStill:_:)`); once they have gone the screen after a workout fades in over it
+    /// (`end(holdingStill:_:)`); once they have gone the screen after a workout takes its place
     /// (`FinishedScreen`), whose Done goes on to Log. Until then no touch reaches the app
     /// (`windowTouchesOff(_:)`, `AppSession.isHeldStill`). With VoiceOver, straight to that
     /// screen, with no burst, the two impacts still playing a beat apart.
