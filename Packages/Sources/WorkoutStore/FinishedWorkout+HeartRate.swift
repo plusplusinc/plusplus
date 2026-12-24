@@ -9,7 +9,7 @@ public struct HeartRateLine: Equatable, Sendable {
         public let at: Double
         /// How far up what is drawn, from 0 to 1 (`HeartRateScale`).
         public let level: Double
-        let beats: Double
+        public let beats: Double
     }
 
     /// A round heart rate, lined across.
@@ -52,17 +52,21 @@ public struct HeartRateSet: Equatable, Sendable {
     let spokenAmount: String
     public let at: Double
     public let level: Double
-    /// Beats a minute as it was logged, whole.
-    public let beats: Int
+    /// Beats a minute as it was logged, whole; nil for one in a running workout with no reading
+    /// then.
+    public internal(set) var beats: Int?
+    /// How high the line is there, in beats a minute.
+    public let lineBeats: Double
 
     /// "Set 2 of 3 · 148 bpm".
     public func detail(locale: Locale = .current) -> String {
-        "\(place) · \(beats.localized(locale)) bpm"
+        place + (beats.map { " · \($0.localized(locale)) bpm" } ?? "")
     }
 
     /// "Pull-up, set 2 of 3, 5 reps, 148 beats per minute", for VoiceOver.
     public func spoken(locale: Locale = .current) -> String {
-        "\(name), \(spokenPlace), \(spokenAmount), \(beats.localized(locale)) beats per minute"
+        "\(name), \(spokenPlace), \(spokenAmount)"
+            + (beats.map { ", \($0.localized(locale)) beats per minute" } ?? "")
     }
 }
 
@@ -97,10 +101,13 @@ extension FinishedWorkout {
 
     /// The seconds it lasted, pauses left out; never zero, to divide by.
     private var length: Double {
-        max(workoutSession.clock(at: workoutSession.endedAt ?? workoutSession.startedAt), 1)
+        max(
+            workoutSession.clock(at: workoutSession.endedAt ?? workoutSession.startedAt),
+            leastLength,
+        )
     }
 
-    private func place(of date: Date) -> Double {
+    func place(of date: Date) -> Double {
         (workoutSession.clock(at: date) / length).clamped(to: 0 ... 1)
     }
 
@@ -108,29 +115,8 @@ extension FinishedWorkout {
     public var heartRateLine: HeartRateLine? {
         guard heartRates.count >= Self.fewestReadings else { return nil }
         let beats = heartRates.map(\.beatsPerMinute)
-        let size = max(1, (heartRates.count + Self.linePoints - 1) / Self.linePoints)
         guard let highest = beats.max() else { return nil }
-        // Runs apart by a gap, each thinned to the mean of `size` readings at a time, but for the
-        // highest reading, drawn itself, so the line reaches what is said to be its highest.
-        let runs = heartRates.reduce(into: [[HeartRate]]()) { runs, reading in
-            if let last = runs.last?.last,
-               reading.at.timeIntervalSince(last.at) <= Self.longestGap
-            {
-                runs[runs.count - 1].append(reading)
-            } else {
-                runs.append([reading])
-            }
-        }
-        .map { run in
-            stride(from: 0, to: run.count, by: size).map { start in
-                let part = run[start ..< min(start + size, run.count)]
-                if let peak = part.first(where: { $0.beatsPerMinute == highest }) {
-                    return (at: place(of: peak.at), beats: highest)
-                }
-                let mean = part.map(\.beatsPerMinute).reduce(0, +) / Double(part.count)
-                return (at: place(of: part[part.startIndex + part.count / 2].at), beats: mean)
-            }
-        }
+        let runs = thinnedRuns(peak: highest)
         let drawn = runs.joined().map(\.beats)
         guard let low = drawn.min() else { return nil }
         let scale = HeartRateScale(low ... highest)
@@ -150,7 +136,32 @@ extension FinishedWorkout {
         )
     }
 
-    private static func average(_ beats: [Double]) -> Int {
+    /// Its readings in runs apart by a gap, each thinned to the mean of a few at a time, but for
+    /// the highest, `peak`, drawn itself, so the line reaches what is said to be its highest.
+    func thinnedRuns(peak: Double) -> [[(at: Double, beats: Double)]] {
+        let size = max(1, (heartRates.count + Self.linePoints - 1) / Self.linePoints)
+        return heartRates.reduce(into: [[HeartRate]]()) { runs, reading in
+            if let last = runs.last?.last,
+               reading.at.timeIntervalSince(last.at) <= Self.longestGap
+            {
+                runs[runs.count - 1].append(reading)
+            } else {
+                runs.append([reading])
+            }
+        }
+        .map { run in
+            stride(from: 0, to: run.count, by: size).map { start in
+                let part = run[start ..< min(start + size, run.count)]
+                if let highest = part.first(where: { $0.beatsPerMinute == peak }) {
+                    return (at: place(of: highest.at), beats: peak)
+                }
+                let mean = part.map(\.beatsPerMinute).reduce(0, +) / Double(part.count)
+                return (at: place(of: part[part.startIndex + part.count / 2].at), beats: mean)
+            }
+        }
+    }
+
+    static func average(_ beats: [Double]) -> Int {
         Int((beats.reduce(0, +) / Double(beats.count)).rounded())
     }
 
@@ -183,6 +194,7 @@ extension FinishedWorkout {
                     at: point.at,
                     level: point.level,
                     beats: Int(point.beats.rounded()),
+                    lineBeats: point.beats,
                 )
             }
         }

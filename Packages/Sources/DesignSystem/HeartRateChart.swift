@@ -61,7 +61,9 @@ public struct HeartRateChart: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             HeartRateHeading(
-                trace: trace,
+                figures: trace.figures,
+                marks: trace.marks,
+                exercises: trace.exercises,
                 picked: picked,
                 lit: lit.flatMap { id in trace.exercises.first { $0.id == id } },
             )
@@ -119,7 +121,7 @@ public struct HeartRateChart: View {
         if let exercise = trace.exercises.first(where: { $0.id == lit }) {
             return "\(exercise.name), \(exercise.spoken)"
         }
-        return trace.marks.count == 1 ? "1 set" : "\(trace.marks.count) sets"
+        return trace.marks.spokenCount
     }
 
     private func pick(_ x: Double) {
@@ -137,15 +139,13 @@ public struct HeartRateChart: View {
     }
 
     private func step(_ direction: AccessibilityAdjustmentDirection) {
-        let marks = trace.marks
-        let place = picked.flatMap { mark in marks.firstIndex { $0.id == mark.id } }
-        let next = switch direction {
-        case .increment: place.map { $0 + 1 } ?? 0
-        case .decrement: place.map { $0 - 1 } ?? marks.count - 1
-        @unknown default: marks.count
+        let steps = switch direction {
+        case .increment: 1
+        case .decrement: -1
+        @unknown default: 0
         }
-        if marks.indices.contains(next) {
-            onPick(marks[next])
+        if let mark = trace.marks.step(steps, from: picked) {
+            onPick(mark)
         }
     }
 }
@@ -156,8 +156,8 @@ nonisolated enum HeartRateMetrics {
     static let compact: CGFloat = 56
 
     static let ring: CGFloat = 2
-    /// The newest reading's dot's radius.
-    static let newest: CGFloat = 3
+    /// A running workout's newest reading's dot's radius.
+    static let newest: CGFloat = 4
 
     /// A dot's radius, smaller where there are many.
     static func dot(of count: Int) -> CGFloat {
@@ -173,7 +173,7 @@ nonisolated enum HeartRateMetrics {
     let trace = HeartRateTrace(
         runs: runs,
         lines: [.init("100", at: 0.1), .init("130", at: 0.5), .init("160", at: 0.95)],
-        detail: "high 161 bpm",
+        figures: ["high 161 bpm"],
         marks: (0 ..< 6).map {
             .init(
                 id: $0,

@@ -28,6 +28,17 @@ struct HeartRateScale: Equatable {
         .first { $0.count <= Self.mostLines } ?? []
     }
 
+    /// A running workout's, which widens as readings leave it: `usual`, and out to the next ten
+    /// past the lowest and highest of `drawn`.
+    init(widening usual: ClosedRange<Double>, over drawn: [Double]) {
+        let low = min(
+            ((drawn.min() ?? usual.lowerBound) / 10).rounded(.down) * 10,
+            usual.lowerBound,
+        )
+        let high = max(((drawn.max() ?? usual.upperBound) / 10).rounded(.up) * 10, usual.upperBound)
+        self.init(low ... high)
+    }
+
     /// How far up it `beats` is, from 0 to 1.
     func level(_ beats: Double) -> Double {
         (beats - range.lowerBound) / (range.upperBound - range.lowerBound)

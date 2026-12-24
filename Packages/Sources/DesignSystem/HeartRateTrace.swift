@@ -70,30 +70,27 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
     let runs: [[CGPoint]]
     /// Lowest first.
     let lines: [Line]
-    let detail: String
+    /// The workout's own figures, as they read, on one line where they fit it.
+    let figures: [String]
     let marks: [Mark]
     let exercises: [Exercise]
     let spoken: String
-    /// The newest reading of a workout still running, a red dot.
-    let newest: CGPoint?
 
-    /// `detail` is "high 160 bpm".
+    /// `figures` are as "high 160 bpm", or "low 106", "avg 123", "high 151".
     public init(
         runs: [[CGPoint]],
         lines: [Line],
-        detail: String,
+        figures: [String],
         marks: [Mark],
         exercises: [Exercise],
         spoken: String,
-        newest: CGPoint? = nil,
     ) {
         self.runs = runs
         self.lines = lines
-        self.detail = detail
+        self.figures = figures
         self.marks = marks
         self.exercises = exercises
         self.spoken = spoken
-        self.newest = newest
     }
 
     /// The line over `stretches` alone, cut at their ends.
@@ -121,6 +118,24 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
 
     /// The mark nearest `x` across; of two as near, the earlier.
     func mark(nearest x: Double) -> Mark? {
-        marks.min { abs($0.place.x - x) < abs($1.place.x - x) }
+        marks.mark(nearest: x)
+    }
+}
+
+extension [HeartRateTrace.Mark] {
+    nonisolated func mark(nearest x: Double) -> Element? {
+        self.min { abs($0.place.x - x) < abs($1.place.x - x) }
+    }
+
+    /// The one VoiceOver steps to from `picked`, or nil past either end.
+    nonisolated func step(_ steps: Int, from picked: Element?) -> Element? {
+        let place = picked.flatMap { mark in firstIndex { $0.id == mark.id } }
+        let next = place.map { $0 + steps } ?? (steps > 0 ? 0 : count - 1)
+        return indices.contains(next) ? self[next] : nil
+    }
+
+    /// "3 sets", for VoiceOver.
+    nonisolated var spokenCount: String {
+        count == 1 ? "1 set" : "\(count) sets"
     }
 }

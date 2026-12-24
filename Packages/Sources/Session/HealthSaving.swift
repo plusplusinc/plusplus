@@ -13,6 +13,9 @@ import WorkoutStore
 public final class HealthSaving {
     /// As of the last read; nil until the first.
     public private(set) var access: HealthAccess?
+    /// Whether asking to read heart rate would bring Apple's sheet up, as of the last read
+    /// (`refreshAsksForHeartRate()`).
+    public internal(set) var asksForHeartRate = false
     /// Told each change to `access`, for the Watch (`PhoneLink.tellHealth(_:)`).
     @ObservationIgnored var onAccess: ((HealthAccess) -> Void)?
     @ObservationIgnored let client: HealthClient

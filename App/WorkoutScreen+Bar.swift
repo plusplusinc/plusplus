@@ -33,7 +33,7 @@ extension WorkoutScreen {
                         session: session,
                         live: LiveWorkout(workout: workout, workoutSession: timed),
                         isShown: barIsLive,
-                        isGraphOpen: isHeartRateOpen,
+                        isPopoverOpen: isHeartRateOpen,
                     )
                     .opacity(barIsLive ? 1 : 0)
                     // Under a finish's "++" it holds as the time does.

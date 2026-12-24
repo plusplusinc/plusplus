@@ -13,6 +13,7 @@ struct HeartBeat: ViewModifier {
     let rate: Int?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.heartsBeat) private var heartsBeat
     @Environment(\.scenePhase) private var scenePhase
     @State private var isBright = true
     @State private var lastBeat: ContinuousClock.Instant?
@@ -21,7 +22,7 @@ struct HeartBeat: ViewModifier {
     private static let dark = 0.72
 
     func body(content: Content) -> some View {
-        let rate = reduceMotion || scenePhase == .background ? nil : rate
+        let rate = reduceMotion || !heartsBeat || scenePhase == .background ? nil : rate
         let pace = rate.map(HeartPace.init)
         content
             .animation(isBright ? pace?.brightening : pace?.darkening) {
@@ -87,6 +88,11 @@ struct HeartPace: Equatable {
         guard let last else { return now }
         return max(last + period, now)
     }
+}
+
+extension EnvironmentValues {
+    /// Whether the hearts within beat; false for ones out of sight.
+    @Entry public var heartsBeat = true
 }
 
 extension View {

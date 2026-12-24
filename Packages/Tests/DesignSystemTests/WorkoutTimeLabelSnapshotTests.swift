@@ -41,39 +41,36 @@ struct WorkoutTimeLabelSnapshotTests {
         )
     }
 
-    @Test("Heart rate: three digits, two, and none, each centered in one width")
+    /// Each face, as the button shows it.
+    private static let faces: [HeartRateFace] = [
+        .reading("124", rate: 124), .reading("68", rate: 68), .looking, .stopped, .missing,
+        .notSetUp,
+    ]
+
+    /// Each face, as the button shows it.
+    private static let faces: [HeartRateFace] = [
+        .reading("124", rate: 124), .reading("68", rate: 68), .looking, .stopped, .missing,
+        .notSetUp,
+    ]
+
+    @Test("Heart rate: three digits, two, and what stands for them, each centered in one width")
     func heartRate() {
         assertThemedSnapshots(
             of: list {
-                HeartRateLabel("124")
-                HeartRateLabel("68")
-                HeartRateLabel(nil)
+                ForEach(Self.faces.indices, id: \.self) { HeartRateLabel(Self.faces[$0]) }
             },
             width: Self.width,
         )
     }
 
-    @Test("The heart rate's button: its graph closed, open, and with no reading now")
+    @Test("The heart rate's button: its popover open, and closed with each face")
     func heartRateButton() {
         assertThemedSnapshots(
             of: list {
-                HeartRateButton("124", isOn: false) { }
-                HeartRateButton("124", isOn: true) { }
-                HeartRateButton("68", isOn: false) { }
-                HeartRateButton(nil, isOn: false) { }
-            },
-            width: Self.width,
-            includingLight: true,
-        )
-    }
-
-    @Test("A running workout's graph: the newest reading marked, and a set picked")
-    func runningGraph() {
-        let trace = HeartRateTrace.sample(["Bench press", "Pull-up"], isRunning: true)
-        assertThemedSnapshots(
-            of: list {
-                HeartRateChart(trace, height: 60)
-                HeartRateChart(trace, picked: trace.marks[4], height: 60)
+                HeartRateButton(Self.faces[0], spoken: "", isOn: true) { }
+                ForEach(Self.faces.indices, id: \.self) {
+                    HeartRateButton(Self.faces[$0], spoken: "", isOn: false) { }
+                }
             },
             width: Self.width,
             includingLight: true,

@@ -139,7 +139,7 @@ struct WorkoutLauncher: View {
                     // A timed set that ran out while the app was away is logged, before the
                     // screen opens on the workout.
                     session.catchUp()
-                    link = PhoneLink(session: session, mirror: .live, queue: .live)
+                    link = link(to: session)
                     activity = WorkoutActivityKeeper(session: session)
                     // On the Workouts list, after a finish, the list is read before the first
                     // frame, so it never shows empty and then fills.
@@ -179,6 +179,15 @@ struct WorkoutLauncher: View {
     private func tryAgain() {
         guard failedTry == tries else { return }
         tries += 1
+    }
+
+    private func link(to session: AppSession) -> PhoneLink {
+        #if DEBUG
+        if let watch = LaunchOptions.watch(for: session) {
+            return PhoneLink(session: session, mirror: watch.mirror, queue: watch.queue)
+        }
+        #endif
+        return PhoneLink(session: session, mirror: .live, queue: .live)
     }
 
     private var healthClient: HealthClient {

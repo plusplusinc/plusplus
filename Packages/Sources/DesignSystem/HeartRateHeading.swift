@@ -1,10 +1,17 @@
 import SwiftUI
 
-/// The words over the chart: what is picked out in it, else its highest. A name too long to sit
+/// The words over the chart: what is picked out in it, else its title and `figures`, on one line
+/// where they fit, else under the title, one to a line at the accessibility sizes. A name too long
+/// to sit
 /// beside its figures takes two lines, and where any of the workout's would, the heading always
 /// has room for two, so it is one height whatever it says.
 struct HeartRateHeading: View {
-    let trace: HeartRateTrace
+    var title = "Heart rate"
+    let figures: [String]
+    /// The widest the figures get, whose room is there before they are.
+    var room: [String] = []
+    let marks: [HeartRateTrace.Mark]
+    let exercises: [HeartRateTrace.Exercise]
     let picked: HeartRateTrace.Mark?
     let lit: HeartRateTrace.Exercise?
 
@@ -14,13 +21,18 @@ struct HeartRateHeading: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             // Unseen, for the tallest one's height.
-            line(Self.title, detail: trace.detail)
+            resting(room.isEmpty ? figures : room)
                 .hidden()
-            ForEach(trace.exercises) { exercise in
+            // With no exercises, as in a workout still running, any set's.
+            if exercises.isEmpty, let mark = marks.first {
+                line(name(mark.name), detail: mark.detail)
+                    .hidden()
+            }
+            ForEach(exercises) { exercise in
                 line(name(exercise.name), detail: exercise.detail)
                     .hidden()
                 // A set's figures are narrower, and leave the name wider.
-                if let mark = trace.marks.first(where: { $0.exercise == exercise.id }) {
+                if let mark = marks.first(where: { $0.exercise == exercise.id }) {
                     line(name(mark.name), detail: mark.detail)
                         .hidden()
                 }
@@ -36,7 +48,7 @@ struct HeartRateHeading: View {
                     .id(lit.id)
                     .transition(.opacity)
             } else {
-                line(Self.title, detail: trace.detail)
+                resting(figures)
                     .transition(.opacity)
             }
         }
@@ -46,8 +58,24 @@ struct HeartRateHeading: View {
         .transaction(value: picked?.id) { $0.animation = nil }
     }
 
-    private static var title: Text {
-        Text("Heart rate").font(.ppPrimaryKey)
+    private func resting(_ figures: [String]) -> some View {
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        return HeadingLayout(isStacked: isStacked) {
+            Text(title)
+                .font(.ppPrimaryKey)
+                .fixedSize(horizontal: false, vertical: true)
+                .contentTransition(.opacity)
+            Text(AttributedString.monoNumbers(
+                figures.joined(separator: isStacked ? "\n" : " · "),
+                font: .ppCaptionNumber,
+            ))
+            .font(.ppCaption)
+            .foregroundStyle(.pp(.textSecondary))
+            .contentTransition(.opacity)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .animation(.fade, value: title)
+        .animation(.fade, value: figures)
     }
 
     private func name(_ name: String) -> Text {
@@ -63,7 +91,7 @@ struct HeartRateHeading: View {
             title
                 // At the accessibility sizes the chart scrolls away with the page, which has room.
                 // With no exercises to make room for, as in a workout still running, one line.
-                .lineLimit(isStacked ? nil : trace.exercises.isEmpty ? 1 : 2)
+                .lineLimit(isStacked ? nil : exercises.isEmpty ? 1 : 2)
                 // One longer than two lines, a little smaller rather than cut.
                 .minimumScaleFactor(0.75)
             if !isStacked {
@@ -76,5 +104,61 @@ struct HeartRateHeading: View {
                 .minimumScaleFactor(0.6)
                 .layoutPriority(1)
         }
+    }
+}
+
+/// The title, and its figures trailing on its first baseline where both fit the width, else under
+/// it.
+private struct HeadingLayout: Layout {
+    let isStacked: Bool
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        let sizes = sizes(proposal.width, subviews)
+        let widths = sizes.map(\.width)
+        guard isUnder(proposal.width, subviews) else {
+            let heights = sizes.map(\.height)
+            return CGSize(
+                width: proposal.width ?? widths.reduce(Spacing.sm, +),
+                height: heights.max() ?? 0,
+            )
+        }
+        let height = sizes.map(\.height).reduce(0, +) + (sizes[1].width > 0 ? Spacing.xxs : 0)
+        return CGSize(width: proposal.width ?? widths.max() ?? 0, height: height)
+    }
+
+    func placeSubviews(
+        in bounds: CGRect,
+        proposal _: ProposedViewSize,
+        subviews: Subviews,
+        cache _: inout (),
+    ) {
+        let (title, figures) = (subviews[0], subviews[1])
+        let offer = ProposedViewSize(width: bounds.width, height: nil)
+        let titleSize = title.dimensions(in: offer)
+        title.place(at: bounds.origin, proposal: offer)
+        guard isUnder(bounds.width, subviews) else {
+            let size = figures.dimensions(in: .unspecified)
+            figures.place(
+                at: CGPoint(
+                    x: bounds.maxX - size.width,
+                    y: bounds.minY + titleSize[.firstTextBaseline] - size[.firstTextBaseline],
+                ),
+                proposal: .unspecified,
+            )
+            return
+        }
+        figures.place(
+            at: CGPoint(x: bounds.minX, y: bounds.minY + titleSize.height + Spacing.xxs),
+            proposal: offer,
+        )
+    }
+
+    private func sizes(_ width: CGFloat?, _ subviews: Subviews) -> [CGSize] {
+        subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+    }
+
+    private func isUnder(_ width: CGFloat?, _ subviews: Subviews) -> Bool {
+        let whole = subviews.map { $0.sizeThatFits(.unspecified).width }.reduce(Spacing.sm, +)
+        return isStacked || whole > width ?? .infinity
     }
 }
