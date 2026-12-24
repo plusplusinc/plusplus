@@ -1,14 +1,21 @@
 import Foundation
 import WorkoutStore
 
-/// Whether the app may save workouts to Apple Health, as the system answers it.
-public enum HealthAccess: Equatable, Sendable {
+/// Whether the app may save workouts to Apple Health, as the system answers it. Its names go to
+/// the Watch (`WatchQueue.tellHealth`).
+public enum HealthAccess: String, Equatable, Sendable {
     /// Health isn't on this device, or isn't allowed on it.
     case unavailable
     /// Never asked: Apple's sheet hasn't been shown.
     case notAsked
     case on
     case off
+
+    /// Whether Health is there and hasn't let the app save workouts: it then refuses the Watch's
+    /// workout session too, so no workout reaches the Watch.
+    public var refusesWorkouts: Bool {
+        self == .off || self == .notAsked
+    }
 }
 
 /// The app's one way to Apple Health: closures, so everything above it is tested with a fake

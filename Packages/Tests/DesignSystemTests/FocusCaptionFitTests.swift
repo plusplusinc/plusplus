@@ -22,7 +22,7 @@ struct FocusCaptionFitTests {
             side: side,
             figures: [.init(number: "10", unit: "reps")],
             spokenFigures: "10 reps",
-            after: "then rest 0:05",
+            after: .init(label: "next", "rest 0:05"),
         )
     }
 
@@ -39,18 +39,18 @@ struct FocusCaptionFitTests {
 
     /// The end words as `CaptionEndWords` draws them.
     private static var endWords: some View {
-        Text(AttributedString.monoNumbers("then rest 0:05", font: .ppCurrentProgress))
+        Text(AttributedString.monoNumbers("next rest 0:05", font: .ppCurrentProgress))
             .font(.ppCurrentProgress)
     }
 
-    /// The narrowest width "then rest 0:05" fits beside the lead at, as it fit before "done".
+    /// The narrowest width "next rest 0:05" fits beside the lead at, as it fit before "done".
     private static func tightWidth(_ focus: RowFocus) -> CGFloat {
         let lead = size(ProgressLine(focus: focus, keepsDoneRoom: false)).width
         let end = size(endWords).width
         return ceil(lead + Spacing.md + end) + 1
     }
 
-    @Test("Round 1 of 3: one line beside then rest, with a set current and while resting")
+    @Test("Round 1 of 3: one line beside next rest, with a set current and while resting")
     func round() {
         let current = Self.focus(word: "Round", isDone: false)
         let lineHeight = Self.size(ProgressLine(focus: current)).height
@@ -68,7 +68,7 @@ struct FocusCaptionFitTests {
         }
     }
 
-    @Test("At AX5, the caption is the lead alone, no done and no then rest, with a set and resting")
+    @Test("At AX5, the caption is the lead alone, no done and no next rest, with a set and resting")
     func largestSize() {
         let current = Self.focus(word: "Set", isDone: false)
         let bare = ProgressLine(focus: current, keepsDoneRoom: false)
@@ -87,7 +87,7 @@ struct FocusCaptionFitTests {
     /// Not only at the accessibility sizes: "done" on a row of its own shares it with the end
     /// words wherever the column is too narrow for it beside "of 3", so it fades as it does
     /// beside a side, by where the flow put it, not by the text size (`ProgressLine`).
-    @Test("At the largest standard size, in a narrow column, done's own row is then rest's first")
+    @Test("At the largest standard size, in a narrow column, done's own row is next rest's first")
     func narrowColumn() {
         let type = DynamicTypeSize.xxxLarge
         let current = Self.focus(word: "Set", isDone: false)
@@ -109,7 +109,7 @@ struct FocusCaptionFitTests {
         }
     }
 
-    @Test("Set 1 of 3 · Right: one line beside then rest, as before done")
+    @Test("Set 1 of 3 · Right: one line beside next rest, as before done")
     func sided() {
         let current = Self.focus(word: "Set", isDone: false, side: "Right")
         let lineHeight = Self.size(ProgressLine(focus: current)).height

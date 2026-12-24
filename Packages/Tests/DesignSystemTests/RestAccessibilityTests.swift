@@ -16,7 +16,7 @@ import UIKit
 struct RestAccessibilityTests {
     @Test("A running rest is one element, Rest, its value the time left in words")
     func runningRestReadsItsTimeLeft() throws {
-        let rest = RestBlock(stage: .open, length: 90, pausedLeft: 35)
+        let rest = RestBlock(stage: .open, length: 90, state: .held(left: 35))
         #expect(try spokenRests(in: rest) == ["35 seconds"])
     }
 
@@ -31,7 +31,7 @@ struct RestAccessibilityTests {
     func keysAreNamedButtons() throws {
         let keys = CountKeys(
             text: "Skip rest",
-            filling: KeyFill(length: 90, ends: .now, pausedLeft: 35),
+            filling: KeyFill(length: 90, state: .held(left: 35)),
             spoken: .left,
             onKey: { },
             onExtend: { },

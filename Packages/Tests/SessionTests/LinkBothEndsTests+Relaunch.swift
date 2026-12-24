@@ -34,6 +34,23 @@ extension LinkBothEndsTests {
         #expect(await eventually { agree() })
     }
 
+    @Test("A phone app relaunched before the first set doesn't start the Watch's workout again")
+    func relaunchBeforeFirstSetOpensNothing() async throws {
+        var link = try await start()
+        #expect(await eventually { wire.watchAppOpens.withLock { $0 } == 1 })
+        wire.quitPhoneWithSession()
+
+        link = launchLink()
+        wire.deliverToWatch()
+        #expect(await eventually { link.isConnected })
+        session.togglePause(at: .now)
+        #expect(await eventually { watch.live?.workoutSession.isPaused == true })
+        #expect(await eventually { agree() })
+        #expect(session.workoutSession?.sets.isEmpty == true)
+        #expect(wire.watchAppOpens.withLock { $0 } == 1)
+        #expect(wire.mirrorsAgain.withLock { $0 } == 1, "It is handed the workout over instead")
+    }
+
     @Test("A launch asking about a workout the Watch isn't running hands nothing over")
     func otherWorkoutNotHanded() async throws {
         let link = try await start()

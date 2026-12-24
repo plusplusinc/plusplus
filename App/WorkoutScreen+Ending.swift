@@ -48,19 +48,10 @@ extension WorkoutScreen {
 }
 
 extension View {
-    /// End's dialog on `screen`.
+    /// End's dialog on `screen`, and the wait to ask in it about a workout left open.
     func finishing(_ screen: WorkoutScreen) -> some View {
-        endWorkoutDialog(
-            isPresented: Binding { screen.isConfirmingEnd } set: { isPresented in
-                screen.isConfirmingEnd = isPresented
-                if !isPresented {
-                    screen.keepGoing()
-                }
-            },
-            session: screen.session,
-            finish: screen.finish,
-            discard: { _ = screen.end(screen.session.discard) },
-        )
+        endWorkoutDialog(choosing: screen.$ownEnd, session: screen.session)
+            .task(id: screen.leftOpenWatch) { await screen.watchLeftOpen() }
     }
 
     /// A finish's two impacts, the second `PrimaryKeyButtonStyle.finishBeat` after the first.

@@ -182,7 +182,7 @@ public actor Store {
     /// two writes.
     private func deleteIfCleared(workoutID: UUID) throws {
         guard let workout = try stored(id: workoutID),
-              workout.name.isEmpty, workout.exercises?.isEmpty ?? true
+              Workout.holdsNothing(name: workout.name, rowCount: workout.exercises?.count ?? 0)
         else { return }
         try dropFromWeekPlan(workoutID)
         modelContext.delete(workout)
@@ -233,7 +233,7 @@ public actor Store {
         keepsEmpty: Bool = false,
     ) throws {
         let stored = try stored(id: workout.id)
-        if stored == nil, workout.isEmpty, !keepsEmpty {
+        if stored == nil, workout.holdsNothing, !keepsEmpty {
             if !lastNumbers.isEmpty {
                 try saveOrRollback { try write(lastNumbers) }
             }
@@ -251,7 +251,7 @@ public actor Store {
             let rowCount = try writeRows(workout.exercises, of: target)
             // Left in the week plan's order, which reads back only saved workouts: one cleared
             // while open and built again keeps its place.
-            if workout.name.isEmpty, rowCount == 0, !keepsEmpty {
+            if Workout.holdsNothing(name: workout.name, rowCount: rowCount), !keepsEmpty {
                 modelContext.delete(target)
             }
         }
@@ -341,7 +341,8 @@ public actor Store {
         }
         // A row left out, or a store written elsewhere, can leave a superset broken or of one.
         exercises.normalizeSupersets()
-        return Workout(id: stored.id, name: stored.name, exercises: exercises)
+        let (id, name, unreadable) = (stored.id, stored.name, rows.count - exercises.count)
+        return Workout(id: id, name: name, exercises: exercises, unreadableCount: unreadable)
     }
 }
 

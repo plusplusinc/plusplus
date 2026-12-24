@@ -70,8 +70,9 @@ struct WorkoutScreen: View {
     /// The workout's finishes, each popping a "++" off the key on two beats, an impact on each,
     /// held above the screen, which plays the impacts (`finishHaptics(_:)`).
     @Binding var finishBeats: FinishBeats
-    /// Whether the dialog asking how to end the workout shows, and the alert asking to delete it.
-    @State var isConfirmingEnd = false
+    /// What this screen's own dialog about ending the workout asks (`endChoices`), and whether
+    /// the alert asking to delete it shows.
+    @State var ownEnd: EndChoices?
     @State var isAskingToDeleteWorkout = false
     /// The scroll in Start's sequence, and how far the list is scrolled.
     @State var scrollBeat = ScrollBeat()
@@ -233,17 +234,7 @@ struct WorkoutScreen: View {
                         accessibilityLabel: "Workout name",
                         accessibilityHint: "Renames the workout.",
                     )
-                    .onScrollVisibilityChange(threshold: 0.01) { isVisible in
-                        // Not while the list is 0 high, as for a pass of its first layout: the
-                        // title is out of sight there, and taking it ran the screen again in that
-                        // frame, which SwiftUI logged as a fault per row (`rowSwipe`).
-                        guard listHeight > 0 else { return }
-                        // A short fade, so the small title has gone by the time the large one
-                        // is out from under the bar.
-                        withAnimation(.fade) {
-                            isTitleUnderBar = !isVisible
-                        }
-                    }
+                    .marksTitle(underBar: $isTitleUnderBar)
                     nextAndEquipment
                     Rail(
                         workout.exercises,

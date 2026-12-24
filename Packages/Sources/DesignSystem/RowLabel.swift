@@ -8,7 +8,7 @@ import SwiftUI
 /// any, shows whole under it, a tap on it opening the exercise's sheet with the note being
 /// written, and the detail gives way to, top to bottom, its sets as a bar of segments, each
 /// labeled under it (`SetLine`), the set's own figures, large, side by side, with chevrons
-/// (`CurrentFigures`, in `SetRoom`), and what follows the set under them, "then rest 1:00" or
+/// (`CurrentFigures`, in `SetRoom`), and what follows the set under them, "next rest 1:00" or
 /// "last set", the label growing to their height. For an exercise done a side at a time, the
 /// segments go unlabeled (`SetSegments`) over a caption line, "Set 1 of 3 · Left"
 /// (`ProgressLine`) with what follows at its end (`CaptionLine`), and the figures stand alone.
@@ -32,7 +32,7 @@ public struct RowLabel: View {
     /// end of its detail line, or as segments on the current exercise.
     private let bars: SetProgress?
     /// On the current exercise, the rest between its sets, which takes the figures' slot.
-    private let setRest: SetRest?
+    private let setRest: SlotCount?
     private let isDone: Bool
     /// Whether it is the exercise next after the rest running, which grows a step.
     private let isNextUp: Bool
@@ -58,7 +58,7 @@ public struct RowLabel: View {
         spokenDetail: String? = nil,
         focus: RowFocus? = nil,
         bars: SetProgress? = nil,
-        setRest: SetRest? = nil,
+        setRest: SlotCount? = nil,
         isDone: Bool = false,
         isNextUp: Bool = false,
     ) {
@@ -255,7 +255,7 @@ public struct RowLabel: View {
     private var spokenLabel: String {
         let isResting = setRest?.isResting == true
         // A rest's or a set's own count reads as its own element after the label
-        // (`SetRest.spoken`), in the figures' place. Landing on "Start in", the label says the
+        // (`SlotCount.spoken`), in the figures' place. Landing on "Start in", the label says the
         // set's figures and "start in 5 seconds".
         let startIn = setRest?.spokenStartIn
         let hidesFigures = isResting || setRest?.kind == .count
@@ -270,7 +270,7 @@ public struct RowLabel: View {
                 .compactMap(\.self).joined(separator: ", "),
                 hidesFigures ? "" : focus.spokenFigures,
                 isResting || startIn != nil || !focus.showsAfter
-                    ? "" : focus.spokenAfter ?? focus.after ?? "",
+                    ? "" : focus.spokenAfter ?? focus.after?.line ?? "",
                 startIn ?? "",
             ]
         } else {
@@ -313,7 +313,7 @@ let noBreakSpace = "\u{00A0}"
                     .init(number: "50", unit: "lb"),
                 ],
                 spokenFigures: "",
-                after: "then rest 1:00",
+                after: .init(label: "next", "rest 1:00"),
             ),
             bars: SetProgress(done: 1, total: 3, spoken: ""),
         )

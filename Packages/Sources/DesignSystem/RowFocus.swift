@@ -9,10 +9,10 @@ public struct RowFocus: Equatable {
     public var figures: [Figure]
     /// The figures in words, for VoiceOver.
     public var spokenFigures: String
-    /// What follows the set, at the caption line's end: "then rest 1:00", "last set"; nil for
+    /// What follows the set, at the caption line's end: "next rest 1:00", "last set"; nil for
     /// nothing.
-    public var after: String?
-    /// `after` in words, for VoiceOver, "then rest 1 minute": a clock time read as one.
+    public var after: After?
+    /// `after` in words, for VoiceOver, "next rest 1 minute": a clock time read as one.
     public var spokenAfter: String?
     /// The exercise's note, the person's own cues, shown whole under the name; nil for none.
     public var note: String?
@@ -33,8 +33,8 @@ public struct RowFocus: Equatable {
     /// other side follows, so the line holds the height the second side's rest gives it.
     public var showsAfter = true
     /// Words the line's end keeps room for, unseen, in every state of the set: a timed set's
-    /// time and its "then rest", so the line, and the figures under it, never move between them.
-    public var afterRoom: [String] = []
+    /// time and its "next rest", so the line, and the figures under it, never move between them.
+    public var afterRoom: [After] = []
     /// Each of its sets as its line labels them (`SetLine`), where `showsSetLine` says the line
     /// shows; none draws the caption line in its place.
     public var sets: [SetMark] = []
@@ -54,13 +54,31 @@ public struct RowFocus: Equatable {
         side: String? = nil,
         figures: [Figure],
         spokenFigures: String,
-        after: String? = nil,
+        after: After? = nil,
     ) {
         self.place = place
         self.after = after
         self.side = side
         self.figures = figures
         self.spokenFigures = spokenFigures
+    }
+
+    /// The words at the caption line's end: what comes next, brighter, after a dimmer "next", as
+    /// on the Lock Screen card; or, with no label, words of the set itself, "last set", "30
+    /// seconds".
+    public struct After: Hashable {
+        public var label: String?
+        public var text: String
+
+        public init(label: String? = nil, _ text: String) {
+            self.label = label
+            self.text = text
+        }
+
+        /// Read as one line, "next rest 1:00".
+        public var line: String {
+            [label, text].compactMap(\.self).joined(separator: " ")
+        }
     }
 
     /// A number shown large, with what it counts: "10" "reps".
