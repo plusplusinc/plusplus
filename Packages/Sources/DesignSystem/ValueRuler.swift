@@ -82,7 +82,14 @@ public struct ValueRuler: View {
                 // the one it shows, and its scroll state goes with it as the row shuts, mid-flick
                 // too.
                 if isShown {
-                    Track(ruler: self, scale: scale)
+                    // Its room at either end comes from its own width, read in the same layout
+                    // pass as the ticks. A `containerRelativeFrame`'s was 32 points wide of it for
+                    // a pass as the row opened, which put the offset past the value; the lazy
+                    // stack then put that one back, a whole tick or more off the further along the
+                    // value sat (45m 5s for 45m on iOS 27).
+                    GeometryReader { proxy in
+                        Track(ruler: self, scale: scale, width: proxy.size.width)
+                    }
                 }
             }
             // Its tick labels are decoration; the row steps the same value for VoiceOver.
@@ -126,6 +133,7 @@ public struct ValueRuler: View {
     private struct Track: View {
         let ruler: ValueRuler
         let scale: RulerScale
+        let width: CGFloat
 
         @State private var position = ScrollPosition()
         @State private var motion = RulerMotion.resting
@@ -146,27 +154,25 @@ public struct ValueRuler: View {
 
         var body: some View {
             ScrollView(.horizontal) {
-                HStack(spacing: 0) {
-                    leadRoom
-                    LazyHStack(spacing: 0) {
-                        ForEach(0 ..< scale.count, id: \.self) { index in
-                            ruler.tickCell(
-                                ruler.range.lowerBound + Double(index) * ruler.tick,
-                                width: scale.spacing,
-                            )
-                        }
+                LazyHStack(spacing: 0) {
+                    ForEach(0 ..< scale.count, id: \.self) { index in
+                        ruler.tickCell(
+                            ruler.range.lowerBound + Double(index) * ruler.tick,
+                            width: scale.spacing,
+                        )
                     }
-                    // Not a `scrollTargetLayout`: `TickSnap` does the snapping, and with one, the
-                    // first layout after a finger's scroll put the tick's own edge at the ruler's,
-                    // 1m 30s past the time, as Constant turned Variable (iOS 27).
-                    // Laid out again at a new spacing, as the text size changes live, a lazy stack
-                    // puts back the scroll offset it had, which overrides the scroll anchor below:
-                    // the line sat 30 under a 60 s time at AX5, and the further off the larger the
-                    // size. A stack of its own for each spacing has no offset to put back, so the
-                    // anchor places the value.
-                    .id(scale.spacing)
-                    leadRoom
                 }
+                // Not a `scrollTargetLayout`: `TickSnap` does the snapping, and with one, the
+                // first layout after a finger's scroll put the tick's own edge at the ruler's,
+                // 1m 30s past the time, as Constant turned Variable (iOS 27).
+                // Laid out again at a new spacing, as the text size changes live, a lazy stack
+                // puts back the scroll offset it had, which overrides the scroll anchor below:
+                // the line sat 30 under a 60 s time at AX5, and the further off the larger the
+                // size. A stack of its own for each spacing has no offset to put back, so the
+                // anchor places the value.
+                .id(scale.spacing)
+                // So either end can come under the line.
+                .padding(.horizontal, max(0, width / 2 - scale.spacing / 2))
             }
             .scrollIndicators(.hidden)
             .scrollPosition($position)
@@ -263,19 +269,6 @@ public struct ValueRuler: View {
             withAnimation(ValueRuler.slide(reduceMotion: reduceMotion)) {
                 position.scrollTo(x: scale.offset(of: value))
             }
-        }
-
-        /// Room before the first tick and after the last, half the ruler's width less half a tick,
-        /// so either end can come under the line. Sized from the scroll view's own width in the
-        /// same layout pass as the ticks: from a width kept in state, the first layout had none,
-        /// and the scroll view kept the offset's content in place as the room arrived, so the line
-        /// sat half a ruler's width of ticks past the value, and stayed there.
-        private var leadRoom: some View {
-            Color.clear
-                .frame(height: 0)
-                .containerRelativeFrame(.horizontal) { width, _ in
-                    max(0, width / 2 - scale.spacing / 2)
-                }
         }
     }
 
