@@ -185,4 +185,27 @@ struct StoreLaterValuesTests {
         try await relaunch().save(plan)
         #expect(try stored(StoredWeekPlan.self).ordering == "shuffle")
     }
+
+    @Test("A time out of range reads as none, and stays as stored until that time is changed")
+    func weekTimes() async throws {
+        try await relaunch().save(WeekPlan(trainingDays: [2]))
+        try stored(StoredWeekPlan.self) {
+            $0.usualTime = 5000
+            $0.dayTimes = "2:540,3:-1,4,9:60"
+            $0.isTimeByDay = true
+        }
+        var plan = try await relaunch().weekPlan()
+        #expect(plan.times == WorkoutTimes(byDay: [2: 540], isByDay: true))
+        plan.trainingDays = [2, 4]
+        try await relaunch().save(plan)
+        let kept = try stored(StoredWeekPlan.self)
+        #expect(kept.usualTime == 5000)
+        #expect(kept.dayTimes == "2:540,3:-1,4,9:60")
+        plan.times.setUsual(1080)
+        plan.times.set(1140, on: 4)
+        try await relaunch().save(plan)
+        let set = try stored(StoredWeekPlan.self)
+        #expect(set.usualTime == 1080)
+        #expect(set.dayTimes == "2:540,4:1140")
+    }
 }

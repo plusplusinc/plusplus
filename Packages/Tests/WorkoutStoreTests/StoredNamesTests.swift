@@ -136,8 +136,10 @@ struct StoredNamesTests {
         ],
         // A session up to 15, and from 16 the workout: `id` is in both.
         "StoredWeekPlan": [
+            "dayTimes": 31,
             "editedAt": 18,
             "id": 18,
+            "isTimeByDay": 31,
             "ordering": 19,
             "shuffleCarried": 27,
             "shuffleRound": 19,
@@ -145,6 +147,7 @@ struct StoredNamesTests {
             "shuffleSeed": 19,
             "startedAt": 18,
             "trainingDays": 18,
+            "usualTime": 31,
             "workoutOrder": 18,
         ],
         "StoredWorkout": [
@@ -281,6 +284,7 @@ extension StoredNamesTests {
         28: StoreSchemaV28.self,
         29: StoreSchemaV29.self,
         30: StoreSchemaV30.self,
+        31: StoreSchemaV31.self,
     ]
 
     /// Every property a version stopped storing, and the last version that stored it.

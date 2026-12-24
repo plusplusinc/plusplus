@@ -2,8 +2,8 @@ import Foundation
 
 /// The week planned on Routine: the days you train, the workouts, and how their order comes
 /// around, Loop or Shuffle (`Ordering`). On each day you train, the next workout is up, and a
-/// missed one stays up until it is done (`upNext(finishes:now:calendar:)`). Only these and
-/// Shuffle's draw are stored; what comes next is worked out each time from them
+/// missed one stays up until it is done (`upNext(finishes:now:calendar:)`). Only these, their
+/// times, and Shuffle's draw are stored; what comes next is worked out each time from them
 /// and the finished workouts, through one function (`coming(after:count:)`).
 public struct WeekPlan: Equatable, Sendable {
     /// How the workouts' order comes around.
@@ -33,12 +33,16 @@ public struct WeekPlan: Equatable, Sendable {
     /// next until a workout is finished (`heldFirst(after:)`). Nil before.
     public internal(set) var shuffle: Shuffle?
 
+    /// When in the day the workouts start; none until set.
+    public var times: WorkoutTimes
+
     public init(
         trainingDays: Set<Int> = [],
         order: [Workout.ID] = [],
         ordering: Ordering = .loop,
         seed: UInt64? = nil,
         shuffle: Shuffle? = nil,
+        times: WorkoutTimes = WorkoutTimes(),
     ) {
         self.trainingDays = trainingDays.filter { (1 ... 7).contains($0) }
         self.order = []
@@ -48,6 +52,7 @@ public struct WeekPlan: Equatable, Sendable {
         self.ordering = ordering
         self.seed = seed ?? shuffle?.seed
         self.shuffle = shuffle
+        self.times = times
     }
 
     /// Gives the plan Shuffle's seed, unless it has one.
@@ -86,6 +91,7 @@ public struct WeekPlan: Equatable, Sendable {
             ordering: ordering,
             seed: seed,
             shuffle: shuffle,
+            times: times,
         )
     }
 
