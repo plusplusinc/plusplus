@@ -65,11 +65,14 @@ struct LogScreen: View {
     }
 
     var body: some View {
-        NavigationStack {
+        let log = session.log?.leavingOut(arriving)
+        // Every workout's day is read for these, so once a pass.
+        let weeks = log?.weeks(now: now, calendar: calendar)
+        return NavigationStack {
             ZStack {
                 Color.pp(.background).ignoresSafeArea()
-                if let log = session.log {
-                    content(log.leavingOut(arriving))
+                if let log, let weeks {
+                    content(log, weeks: weeks)
                 }
             }
             .navigationDestination(item: pushedWorkoutSession) { id in
@@ -87,7 +90,7 @@ struct LogScreen: View {
                     MenuButton(session: session)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    rangeText
+                    rangeText(weeks)
                 }
                 .sharedBackgroundVisibility(.hidden)
             }
