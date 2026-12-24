@@ -36,10 +36,11 @@ public final class AppSession {
     /// Where `show(_:after:throughDrawer:markWait:)` moved the drawer's mark, kept through the
     /// close until the drawer next shows; nil otherwise, when it marks what showed as it opened.
     public internal(set) var drawerMark: Showing?
-    /// A trip through the drawer under way, or a finish's workout awaiting Log (`DrawerTrip`).
-    /// Unobserved: what is drawn reads `isHeldStill`, told of a change only as a lead starts
-    /// or ends, since observed, Log taking a finish's workout redrew the drawer's content as it
-    /// closed.
+    /// The workout a finish ended, from Finish until Log takes it into History
+    /// (`takeJustFinished()`) or the app goes to show another place (`endTrip(showing:)`).
+    /// Unobserved: observed, Log taking it redrew the drawer's content as it closed.
+    @ObservationIgnored public internal(set) var justFinished: WorkoutSession.ID?
+    /// The trip through the drawer under way. Unobserved: what is drawn reads `isHeldStill`.
     @ObservationIgnored var trip: DrawerTrip? {
         didSet {
             if (oldValue?.step == .lead) != (trip?.step == .lead) {
@@ -220,11 +221,11 @@ public final class AppSession {
         rowSheet = nil
     }
 
-    /// Closes the drawer. Mid-way through a trip (`show(_:after:throughDrawer:markWait:)`), its
-    /// lead included, as at its end or as a tap beside the drawer or a swipe closes it, the place
-    /// it was going to swaps in first.
+    /// Closes the drawer. During a trip (`show(_:after:throughDrawer:markWait:)`), its lead
+    /// included, as at its end or as a tap beside the drawer or a swipe closes it, the place it
+    /// was going to swaps in first.
     public func closeDrawer() {
-        if let trip, trip.isUnderWay {
+        if let trip {
             endTrip(showing: trip.place)
             land(on: trip.place)
         }
@@ -382,7 +383,7 @@ public final class AppSession {
     func show(_ workout: Workout, on shown: Screen = .pushedWorkout) {
         // The workout left stays in the list at its place, before its last save reads back.
         saved = saved.withOpen(current)
-        // A workout put up mid-way ends the trip, or its late close would land over it.
+        // A workout put up during a trip ends it, or its late close would land over the workout.
         endTrip(showing: .workout)
         switches += 1
         launchPick = nil

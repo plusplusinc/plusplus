@@ -119,6 +119,20 @@ struct WorkoutSessionTests {
         #expect(logged.clock(at: at(8)) == 0)
     }
 
+    @Test("A device clock set back before the first log leaves the time not started, until it")
+    func clockSetBackBeforeTheFirstLog() throws {
+        let row = try WorkoutExercise.builtIn("Push-up")
+        let set = PlannedSet(row: row.id, round: 1, side: nil)
+        #expect(workoutSession.isTimeStarted(at: at(0)))
+        #expect(!workoutSession.isTimeStarted(at: at(-60)))
+        let logged = workoutSession.logging(set, of: row, at: at(-60))
+        #expect(logged.startedAt == at(-60))
+        #expect(logged.isTimeStarted(at: at(-60)))
+        // Set back again once a set is logged, the time holds at zero, started.
+        #expect(logged.isTimeStarted(at: at(-120)))
+        #expect(logged.clock(at: at(-120)) == 0)
+    }
+
     @Test("Pausing a paused workout and resuming a running one change nothing")
     func noOps() {
         let paused = workoutSession.pausing(at: at(10))

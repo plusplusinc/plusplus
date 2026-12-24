@@ -40,34 +40,27 @@ extension AppSession {
         await refreshLog()
     }
 
-    /// What Log shows above its calendar about Apple Health: a note while one shows
-    /// (`HealthSaving.note`); else the prompt to sync while offered (`HealthSaving.isOffered`),
-    /// and only while Log holds a finished workout, as it asks to sync the workouts there. With
-    /// the last one deleted the prompt goes, and comes back with the next finish unless
-    /// dismissed; the offer itself is kept.
-    public var healthPrompt: HealthPrompt? {
-        if let note = health.note {
-            return .note(note)
-        }
-        guard health.isOffered, log?.workoutSessions.isEmpty == false else { return nil }
-        return .ask
+    /// What Log shows above its calendar about Apple Health
+    /// (`HealthSaving.prompt(logHoldsWorkout:)`). With Log's last workout deleted the prompt goes,
+    /// and comes back with the next finish unless dismissed; the offer itself is kept.
+    public var healthPrompt: HealthPrompt {
+        health.prompt(logHoldsWorkout: log?.workoutSessions.isEmpty == false)
     }
 
     /// The prompt's green button: Apple's sheet, then the catch-up as any ask
     /// (`askToSaveToHealth()`). Answered Don't Allow, the prompt's note for it takes its place;
     /// allowed, the prompt goes as the access is read; left unanswered, it stays.
     public func syncFromPrompt() async {
-        await askToSaveToHealth()
-        if health.access == .off {
+        guard let answer = await health.ask() else { return }
+        if answer == .off {
             health.noteDenied()
         }
+        catchUpHealth()
     }
 
     /// Log has taken the workout just finished, to bring it into History itself.
     public func takeJustFinished() {
-        if trip?.step == .awaitingLog {
-            trip = nil
-        }
+        justFinished = nil
     }
 
     /// Reads the finished workout sessions again, for Log, once the workout session's writes have
@@ -136,12 +129,4 @@ extension AppSession {
             Logger.session.error("The finishes didn't load: \(error)")
         }
     }
-}
-
-/// Log's Apple Health line above its calendar (`AppSession.healthPrompt`).
-public enum HealthPrompt: Equatable, Sendable {
-    /// "Sync to Apple Health", with its ×.
-    case ask
-    /// Where syncing can be turned on later, until OK.
-    case note(HealthSaving.Note)
 }

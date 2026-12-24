@@ -36,7 +36,7 @@ struct WorkoutLauncher: View {
     var body: some View {
         if let session {
             // A workout pushed onto the Workouts screen takes the edge swipe back, and one in
-            // progress, a finish's hold before its way to Log, or a row's sheet asked for, keeps
+            // progress, a finish's hold before its trip to Log, or a row's sheet asked for, keeps
             // the drawer shut: the swipe never begins,
             // and the session refuses any other open. A swipe under way keeps a row's sheet out.
             SideDrawer(
@@ -72,7 +72,7 @@ struct WorkoutLauncher: View {
             .keepsScreenOn(session.isInProgress)
             // A binding, so a finish redraws only the haptics, not this whole view.
             .finishHaptics($finishBeats)
-            // A way through the drawer that the app leaves mid-way lands where it was going,
+            // A trip through the drawer that the app leaves partway lands where it was going,
             // closed. Back at the front, Apple Health gets what it is owed, for saving turned
             // on in the Health app or the system's settings meanwhile, the Watch is asked for
             // what it holds, and what is up in the week is drawn for today, as it is at midnight

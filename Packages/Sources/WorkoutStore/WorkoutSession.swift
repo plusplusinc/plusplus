@@ -97,6 +97,21 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
         return sets.isEmpty ? clock : max(0, clock)
     }
 
+    /// Whether the workout's time has started at `now`: the clock is below zero until it has
+    /// (`clock(at:)`), through the first set's "Start in", or, with nothing logged, where the
+    /// device's clock was set back past the start. Always for a finished workout, whose start
+    /// never moves.
+    func isTimeStarted(at now: Date) -> Bool {
+        !isInProgress || clock(at: now) >= 0
+    }
+
+    /// Whether the time has shown only 0:00 at `now`, so moving its start on loses none of it:
+    /// nothing logged, never paused, no count begun, and under a second on the clock.
+    func hasShownOnlyZero(at now: Date) -> Bool {
+        isInProgress && sets.isEmpty && count == nil && pausedAt == nil && pausedSeconds == 0
+            && clock(at: now) < 1
+    }
+
     /// The time paused the clock and `clockStart` leave out: all of it, but while paused, only
     /// what came before the pause began. A pause heard late, as from the other device out of
     /// reach, can be open from before pauses already kept, whose time it takes in once it ends
@@ -112,7 +127,7 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     /// before the clock reaches zero. The key takes no log through "Start in", so only a log a
     /// moment ahead of the clock gets here. Unchanged once the time runs.
     public func startingClock(at now: Date) -> Self {
-        guard isInProgress, clock(at: now) < 0 else { return self }
+        guard !isTimeStarted(at: now) else { return self }
         var started = self
         started.startedAt = (pausedAt ?? now).addingTimeInterval(-pausedSecondsOnClock)
         return started
@@ -184,7 +199,7 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     private func keeping(_ pause: DateInterval) -> Self {
         guard isInProgress, pause.duration > 0 else { return self }
         var kept = self
-        if sets.isEmpty, clock(before: pause.start) < 0 {
+        if !isTimeStarted(at: pause.start) {
             kept.startedAt += pause.duration
         } else {
             kept.pauses = Self.merging(pause, into: pauses)

@@ -5,9 +5,9 @@ import Testing
 @testable import WorkoutStore
 
 /// Deleting a finished workout session from Log through `AppSession`: it leaves the log and the
-/// store, after any write of it still queued, never the one in progress (the store refuses it,
-/// `StoreDeleteTests`), and a delete the store
-/// refuses leaves it in the log. A relaunch is a second store over the same container.
+/// store, after any write of it still queued, and a delete the store refuses leaves it in the log.
+/// That the store refuses the one in progress is `StoreDeleteTests`', and that the refused one
+/// goes on to finish `HealthDeleteTests`'. A relaunch is a second store over the same container.
 @Suite("Workout session Log delete")
 struct AppSessionLogDeleteTests {
     private let container: ModelContainer
@@ -63,18 +63,6 @@ struct AppSessionLogDeleteTests {
         #expect(session.log?.workoutSessions == [])
         let stored = try ModelContext(container).fetch(FetchDescriptor<StoredWorkoutSession>())
         #expect(stored.isEmpty)
-    }
-
-    @Test("Delete is refused for the workout in progress, which stays in the store")
-    func inProgressRefused() async throws {
-        let session = AppSession(workout: workout, store: relaunch(), namer: .muscleGroupsOnly)
-        session.start(on: workout.id, at: Self.at(10))
-        let workoutSession = try #require(session.workoutSession)
-        await session.deleteWorkoutSession(workoutSession.id)
-        await session.writesLanded()
-        #expect(session.workoutSession == workoutSession)
-        let launch = try await relaunch().launch(weightUnit: .pounds)
-        #expect(launch.workoutSession == workoutSession)
     }
 
     @Test("A delete the store refuses leaves the workout in the log")

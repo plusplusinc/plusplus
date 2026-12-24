@@ -192,14 +192,11 @@ extension LiveWorkout {
     /// in" begins there, and the workout's time starts as it ends, where the set begins
     /// (decided 2026-11-23), so the time reads 0:00 through "Start in" and the two turn over
     /// together. The clock stands below zero until then (`WorkoutSession.clock(at:)`).
-    /// Only a workout with nothing logged, never paused, no count yet, and under a second on
-    /// its clock, so its time has shown only 0:00 and none of it is lost: any other, as one
-    /// whose landing waited on the phone being unlocked, only begins its count.
+    /// Only a workout whose time has shown only 0:00 (`WorkoutSession.hasShownOnlyZero(at:)`), so
+    /// none of it is lost: any other, as one whose landing waited on the phone being unlocked,
+    /// only begins its count.
     func landingStart(at now: Date) -> WorkoutSession {
-        guard workoutSession.isInProgress, workoutSession.sets.isEmpty, workoutSession.count == nil,
-              workoutSession.pausedAt == nil, workoutSession.pausedSeconds == 0,
-              workoutSession.clock(at: now) < 1
-        else { return beginningCount(at: now) }
+        guard workoutSession.hasShownOnlyZero(at: now) else { return beginningCount(at: now) }
         var landed = workoutSession
         landed.startedAt = now
         let begun = LiveWorkout(workout: workout, workoutSession: landed).beginningCount(at: now)
@@ -245,7 +242,7 @@ extension LiveWorkout {
         guard isCountDue else { return begun }
         let held = lead > 0 ? Double(lead) + Self.startInHold : 0
         begun.count = SetCount(set: set, startClock: base + held)
-        return clock < 0 ? Self.timeStartingAtCount(begun) : begun
+        return workoutSession.isTimeStarted(at: now) ? begun : Self.timeStartingAtCount(begun)
     }
 
     /// The workout with `set`, a set of `row`, logged at `now`. A set with a count logs the time

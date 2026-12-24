@@ -1,12 +1,11 @@
-import WorkoutStore
-
 /// A trip to a place by way of the drawer (`AppSession.show(_:after:throughDrawer:markWait:)`),
 /// a finish's end to Log among them, as one sequence on the session's clock, one step at a
-/// time: a lead, as a finish's "++" and the rest after it; the drawer open, its mark moving to
-/// the place, then closing over it; and, after a finish, Log yet to bring the workout into
-/// History. The app reads the step, never a flag of its own: through the lead the screen holds
-/// still, no touch reaching the app and the drawer locked (`AppSession.isHeldStill`), and a
-/// finish's workout is the one Log brings in (`AppSession.justFinished`).
+/// time: a lead, as a finish's "++" and the rest after it; then the drawer open, its mark moving
+/// to the place, then closing over it. The session holds one only while it is under way. The app
+/// reads the step, never a flag of its own: through the lead the screen holds still, no touch
+/// reaching the app and the drawer locked (`AppSession.isHeldStill`). The workout a finish leaves
+/// for Log to bring in is no part of the trip: it waits beside it, and after it
+/// (`AppSession.justFinished`).
 ///
 /// What comes meanwhile, at each step:
 /// - ++ or an edge swipe: refused through the lead; the drawer is open after it.
@@ -20,11 +19,8 @@ import WorkoutStore
 struct DrawerTrip {
     /// Where the trip goes.
     let place: AppSession.Showing
-    /// The workout a finish ended, which Log brings into History as it shows; nil for a trip
-    /// anywhere else.
-    var finished: WorkoutSession.ID?
     var step: Step
-    /// The beats under way, one task on the session's clock; nil while Log is awaited.
+    /// The trip's beats, one task on the session's clock; nil only as the trip starts.
     var beats: Task<Void, Never>?
 
     enum Step: CaseIterable {
@@ -33,13 +29,5 @@ struct DrawerTrip {
         /// The drawer opening, or open already, its mark moving to the place, then closing over
         /// it.
         case drawer
-        /// A finish's workout, Log yet to bring it into History: the trip has landed on Log, or
-        /// none played, as with VoiceOver or a finish from the Watch.
-        case awaitingLog
-    }
-
-    /// Whether the drawer's beats are still to play: through the lead or the drawer.
-    var isUnderWay: Bool {
-        step != .awaitingLog
     }
 }

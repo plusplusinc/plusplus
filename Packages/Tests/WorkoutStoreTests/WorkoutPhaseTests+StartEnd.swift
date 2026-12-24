@@ -245,7 +245,7 @@ extension WorkoutPhaseTests {
         #expect(phase == .idle)
     }
 
-    /// A finish holds the screen at the ending's first beat, under its "++" and the way to Log:
+    /// A finish holds the screen at the ending's first beat, under its "++" and the trip to Log:
     /// the key up, the workout drawn as it was, until the key leaves.
     @Test("An ending begun holds the key up and the workout drawn, until the key leaves")
     func endBegunHolds() {

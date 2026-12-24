@@ -28,7 +28,7 @@ extension AppSession {
     /// already in Log goes, each with its own dates. One asked while another is out, as from a
     /// double tap on Log's prompt or Settings' button, does nothing.
     public func askToSaveToHealth() async {
-        guard await health.ask() else { return }
+        guard await health.ask() != nil else { return }
         catchUpHealth()
     }
 

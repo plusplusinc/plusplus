@@ -16,9 +16,9 @@ extension LogScreen {
     func historyTab(_ log: WorkoutLog) -> some View {
         let period = log.period(now: now, calendar: calendar)
         let healthPrompt = session.healthPrompt
-        let showsHealthPrompt = healthPrompt != nil
+        let showsHealthPrompt = healthPrompt != .nothing
         return VStack(alignment: .leading, spacing: 0) {
-            if let healthPrompt {
+            if showsHealthPrompt {
                 healthPromptSlot(healthPrompt)
                     .padding(.bottom, Spacing.lg)
                     .transition(
@@ -89,7 +89,8 @@ extension LogScreen {
         let health = session.health
         return ZStack {
             switch prompt {
-            case .ask:
+            case .nothing: EmptyView()
+            case .offered:
                 PromptRow(
                     "Sync to Apple Health",
                     take: { Task { await session.syncFromPrompt() } },
@@ -106,7 +107,7 @@ extension LogScreen {
         .animation(reduceMotion ? .fade : .snappy, value: prompt)
     }
 
-    static func healthNoteText(_ note: HealthSaving.Note) -> String {
+    static func healthNoteText(_ note: HealthPrompt.Note) -> String {
         switch note {
         // The app's own Settings, named so it isn't read as the phone's, which has no entry
         // for this; its stops joined by no-break spaces so no line ends on the arrow.

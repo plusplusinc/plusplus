@@ -273,7 +273,7 @@ private final class MirrorRelay: NSObject, HKWorkoutSessionDelegate, Sendable {
 
     func workoutSession(
         _ workoutSession: HKWorkoutSession,
-        didDisconnectFromRemoteDeviceWithError error: (any Error)?,
+        didDisconnectFromRemoteDeviceWithError error: any Error?,
     ) {
         guard isCurrent(workoutSession) else { return }
         continuation.yield(.disconnected)
