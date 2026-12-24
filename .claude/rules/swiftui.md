@@ -70,7 +70,7 @@ of the types that draw it, with its timings in named constants. Change them with
   Where a workout is and what a log leads to are `LiveWorkout`'s, and where the screen is in
   showing a log `WorkoutPhase`'s, both in `WorkoutStore`; its timed beats run on the screen's
   `SequenceTask`.
-- A workout's heart rate: `HeartRateButton`, `LiveHeartRateGraph`.
+- Heart rate: `HeartRateButton`, `LiveHeartRateGraph`.
 - Rests: `WorkoutScreen+Resting.swift`, `+RestDrawn.swift`, `RestBlock`, `SlotCount`, `WorkoutRest`. "Start in"
   and a timed set's count: `WorkoutScreen+Timing.swift`, `TimedSet`; keys, `CountKeys`.
 - Dragging a row, and supersets: `RailDrag`, `RailLiftGesture`, `RailAutoscroll`, `LoopPen`
