@@ -17,3 +17,25 @@ extension View {
         background(Color.pp(.surface), in: .rect(cornerRadius: ValueRowFill.cornerRadius))
     }
 }
+
+/// A row's note under its fill: inset to the label, in a grouped list's footer type, and shown
+/// only while the row is open.
+struct ValueRowFooter<Content: View>: View {
+    let isShown: Bool
+    let inset: CGFloat
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content
+            .font(.ppRowDetail)
+            .foregroundStyle(.pp(.textSecondary))
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, inset)
+            .padding(.vertical, Spacing.sm)
+            .opacity(isShown ? 1 : 0)
+            .accessibilityShown(isShown)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: isShown ? nil : 0, alignment: .top)
+            .clipped()
+    }
+}

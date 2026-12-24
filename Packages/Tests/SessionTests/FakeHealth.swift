@@ -41,6 +41,12 @@ final class FakeHealth: Sendable {
     private let heldRead: AsyncStream<Void>.Continuation
     /// Whether saves hand back no id, as Health does with the phone locked.
     let returnsNoID = Mutex(false)
+    /// Whether reading heart rate was never asked for; an ask clears it.
+    let asksForHeartRate = Mutex(false)
+    /// What it holds, or nil to throw at a read.
+    let heartRates = Mutex<[HeartRate]?>([])
+    /// The stretch of each read.
+    let heartRateReads = Mutex<[DateInterval]>([])
     /// Whether the next save waits for `release()`.
     let holdsNext = Mutex(false)
     private let held = Mutex<CheckedContinuation<Void, Never>?>(nil)
@@ -164,6 +170,13 @@ final class FakeHealth: Sendable {
                 self.saves.withLock { $0.append((workout, stored.map(\.id))) }
                 self.inHealth.withLock { _ = $0.insert(workout.id) }
                 return self.returnsNoID.withLock { $0 } ? nil : UUID()
+            },
+            asksForHeartRate: { self.asksForHeartRate.withLock { $0 } },
+            askForHeartRate: { self.asksForHeartRate.withLock { $0 = false } },
+            heartRates: { window in
+                self.heartRateReads.withLock { $0.append(window) }
+                guard let heartRates = self.heartRates.withLock({ $0 }) else { throw SaveFailed() }
+                return heartRates
             },
         )
     }

@@ -80,13 +80,12 @@ struct LogScreen: View {
             .swipeActionsContainer()
             .background { Color.pp(.background).ignoresSafeArea() }
             .navigationDestination(item: pushedWorkoutSession) { id in
-                if let log = session.log, let workoutSession = log.workoutSession(id: id) {
-                    WorkoutSessionScreen(
-                        workoutSession: workoutSession,
-                        log: log,
-                        exercises: session.exercises,
-                    )
-                }
+                FinishedWorkoutView(
+                    session: session,
+                    id: id,
+                    place: .log,
+                    finished: session.finished,
+                )
             }
             .navigationTitle("Log")
             .navigationBarTitleDisplayMode(.inline)

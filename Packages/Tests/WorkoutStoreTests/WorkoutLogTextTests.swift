@@ -39,25 +39,13 @@ struct WorkoutLogTextTests {
         #expect(Change.changed.text(locale: locale) == nil)
     }
 
-    @Test("Per side, and a set short of its plan")
-    func detail() {
-        let workoutSession = Fixture.workoutSession(daysAgo: 0, [
-            Fixture.set("plank", round: 1, .time(seconds: 60)),
-            Fixture.set("plank", round: 2, .time(seconds: 48), planned: .time(seconds: 60)),
-            Fixture.set("plank", round: 3, .time(seconds: 50), planned: .time(seconds: 60)),
-        ])
-        let plank = workoutSession.loggedExercises(in: .builtIn)[0]
-        #expect(plank.detail(locale: locale)
-            == "Set 2 planned at 1:00. Last set planned at 1:00.")
-        // VoiceOver hears a length, not a time of day.
-        #expect(plank.spoken(change: .same, locale: locale)
-            .hasSuffix("Set 2 planned at 1 minute. Last set planned at 1 minute."))
+    @Test("A set done a side at a time reads both, and both spoken")
+    func sides() {
         let sides = Fixture.workoutSession(daysAgo: 0, [
             Fixture.set("side-plank", .time(seconds: 48), planned: .time(seconds: 60), side: .left),
             Fixture.set("side-plank", .time(seconds: 60), side: .right),
         ]).loggedExercises(in: .builtIn)[0]
-        #expect(sides.detail(locale: locale) == "Per side. Last set planned at 1:00.")
-        #expect(sides.figures(locale: locale) == "0:48/1:00")
+        #expect(sides.rounds[0].figure(load: nil, locale: locale) == "0:48/1:00")
         #expect(sides.rounds[0].spokenFigure(load: nil, locale: locale)
             == "left 48 seconds, right 1 minute")
     }
@@ -71,25 +59,24 @@ struct WorkoutLogTextTests {
         ])
         #expect(workoutSession.spokenLogLine(locale: locale, calendar: calendar)
             == "Thursday, November 19, 51 minutes")
-        #expect(workoutSession.spokenLogLine(sets: 2, locale: locale, calendar: calendar)
-            == "Thursday, November 19, 51 minutes, 2 sets")
         let pullUp = workoutSession.loggedExercises(in: .builtIn)[0]
-        #expect(pullUp.spoken(change: .up(.reps(2, withWeight: false)), locale: locale)
-            == "Name. Up 2 reps. 2 sets: 8 reps, 6 reps")
+        #expect(pullUp.spoken(
+            change: .up(.reps(2, withWeight: false)),
+            showsPlan: true,
+            locale: locale,
+        ) == "Name. Up 2 reps. 2 sets: 8 and 6 reps")
         #expect(Change.same.spokenText(locale: locale) == "Same as last time")
         let period = LogPeriod(workoutSessions: [], calendar: calendar, now: Fixture.now)
         #expect(period.spokenRange(locale: locale, calendar: calendar)
             == "October 25 to November 21")
     }
 
-    @Test("A workout's line: its day and length, and its sets; its day alone, for Delete's alert")
+    @Test("A workout's line: its day and length; its day alone, for Delete's alert")
     func workoutSessionLine() {
         let workoutSession = Fixture.workoutSession(daysAgo: 2, [])
         let calendar = Fixture.calendar
         #expect(workoutSession.dayText(locale: locale, calendar: calendar) == "Thu, Nov 19")
         #expect(workoutSession.logLine(locale: locale, calendar: calendar)
             == "Thu, Nov 19 · 51 min")
-        #expect(workoutSession.logLine(sets: 21, locale: locale, calendar: calendar)
-            == "Thu, Nov 19 · 51 min · 21 sets")
     }
 }

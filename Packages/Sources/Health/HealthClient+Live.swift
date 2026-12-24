@@ -4,8 +4,8 @@ import WorkoutStore
 
 extension HealthClient {
     /// Apple Health on this device, through one store ("You need only a single HealthKit store
-    /// per app"), made at the first call rather than at launch. Asks only to write workouts;
-    /// reads nothing.
+    /// per app"), made at the first call rather than at launch. Writes workouts and
+    /// reads heart rate, nothing else.
     public static let live = HealthClient(
         access: {
             guard HKHealthStore.isHealthDataAvailable() else { return .unavailable }
@@ -17,7 +17,10 @@ extension HealthClient {
             }
         },
         ask: {
-            try await store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: [])
+            try await store.requestAuthorization(
+                toShare: [HKObjectType.workoutType()],
+                read: [heartRateType],
+            )
         },
         remove: { ids in
             // Removing takes only the write permission, and reads nothing: shown on the
@@ -26,6 +29,19 @@ extension HealthClient {
         },
         save: { workout in
             try await save(workout, to: store)
+        },
+        asksForHeartRate: {
+            let status = try? await store.statusForAuthorizationRequest(
+                toShare: [],
+                read: [heartRateType],
+            )
+            return status == .shouldRequest
+        },
+        askForHeartRate: {
+            try await store.requestAuthorization(toShare: [], read: [heartRateType])
+        },
+        heartRates: { window in
+            try await readHeartRates(over: window, from: store)
         },
     )
 

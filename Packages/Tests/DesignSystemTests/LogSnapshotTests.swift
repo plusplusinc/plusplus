@@ -6,9 +6,9 @@ import SwiftUI
 import Testing
 @testable import DesignSystem
 
-/// Log and an opened workout session, built from the components `LogScreen` and
-/// `WorkoutSessionScreen` compose them from. The screens live in the app, which has no test
-/// target; their bars are system chrome, checked on the simulator.
+/// Log, built from the components `LogScreen` composes it from; an opened workout is
+/// `FinishedSnapshotTests`'. The screen lives in the app, which has no test target; its bar is
+/// system chrome, checked on the simulator.
 @Suite("Log")
 struct LogSnapshotTests {
     private static let screenWidth: CGFloat = 390

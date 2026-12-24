@@ -45,8 +45,9 @@ extension FinishedWorkoutTests {
         #expect(part.doneText == "1, 1.5, 0.8\u{00A0}mi")
         #expect(part.done.map(\.against) == [.same, .more, .less])
         #expect(part.direction == nil)
-        #expect(finished.doneSets.map(\.isMore) == [false, true, false])
-        #expect(finished.doneSets.map(\.isLess) == [false, false, true])
+        let sets = try Self.sets(finished, in: .pounds)
+        #expect(sets.map(\.isMore) == [false, true, false])
+        #expect(sets.map(\.isLess) == [false, false, true])
 
         finished.adopt(difference.id, true)
         let next = finished.next.exercises[0]
@@ -74,7 +75,7 @@ extension FinishedWorkoutTests {
         #expect(next.plannedNumbers(round: 1).target.isSame(as: stored.plan.target))
         #expect(next.plannedNumbers(round: 3) == went(2, .kilometers))
 
-        let sets = finished.review(locale: locale)[0].sets
+        let sets = try Self.sets(finished, in: .kilograms)
         #expect(sets.map(\.done) == ["1.61\u{00A0}km", "3.22\u{00A0}km", "2\u{00A0}km"])
         #expect(sets.map(\.planned) == [nil, "1.61\u{00A0}km", "1.61\u{00A0}km"])
     }
@@ -113,25 +114,35 @@ extension FinishedWorkoutTests {
         #expect(finished.differences(locale: locale).isEmpty)
     }
 
-    @Test("Review reads a distance beside its plan, and its sheet steps it")
+    @Test("A set reads a distance beside its plan, and its sheet steps it")
     func reviewDistance() throws {
         var finished = try finished(Workout(name: "", exercises: [run(1)])) { _, round, _ in
             round == 2 ? went(1.5, .miles) : nil
         }
-        let sets = finished.review(locale: locale)[0].sets
+        let sets = try Self.sets(finished, in: .pounds)
         #expect(sets.map(\.done) == ["1\u{00A0}mi", "1.5\u{00A0}mi", "1\u{00A0}mi"])
         #expect(sets.map(\.planned) == [nil, "1\u{00A0}mi", nil])
         #expect(sets[1].isMore)
         #expect(sets[1].spoken == "Set 2, 1.5 miles, planned 1 mile")
         #expect(sets.allSatisfy { $0.parts == [.target] })
 
-        // As its sheet does: the set's row at its numbers, stepped, and put back in the workout.
+        // As its sheet does: a row at the set's numbers, stepped, and put back in the workout.
         let set = sets[1].id
-        var item = try finished.workout.exercises[0].at(#require(finished.numbers(of: set)))
+        var item = try #require(sets[1].row)
         #expect(item.label(of: .target) == "Distance")
         item.step(.target, by: .up)
         finished.workoutSession = finished.workoutSession
-            .correcting(set, to: item.plannedNumbers(round: set.round))
-        #expect(finished.numbers(of: set) == went(1.6, .miles))
+            .correcting(set, to: item.plannedNumbers(round: 1))
+        #expect(finished.workoutSession.sets[1].numbers == went(1.6, .miles))
+    }
+
+    private static func sets(
+        _ finished: FinishedWorkout,
+        in unit: WeightUnit,
+    ) throws -> [ReviewedSet] {
+        try #require(
+            finished.workoutSession.loggedExercises(in: DistanceTests.list(unit)).first,
+        )
+        .sets(locale: Locale(identifier: "en_US"))
     }
 }
