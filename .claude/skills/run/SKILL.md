@@ -4,8 +4,7 @@ description: Build, install, launch, and drive the app on the iOS simulator. Use
 allowed-tools: Bash(scripts/run.sh:*), Bash(scripts/sim.sh:*), Bash(xcrun simctl:*), Read, mcp__xcode__XcodeOpenWorkspace, mcp__xcode__RenderPreview
 ---
 
-Two scripts, run from the repo root. `scripts/run.sh` gets the app on screen; `scripts/sim.sh`
-drives it once it is there.
+From the repo root, `scripts/run.sh` gets the app on screen and `scripts/sim.sh` drives it.
 
 ## Launch
 
@@ -43,13 +42,12 @@ the old state.
 
 ## One view, no simulator
 
-While iterating on a single view that has a `#Preview`, the `xcode` MCP server's RenderPreview
+For a single view with a `#Preview`, the `xcode` MCP server's RenderPreview
 renders it to a PNG without a simulator, in about a second once warm, with Xcode closed. Get a
 workspace identifier from XcodeOpenWorkspace on `PlusPlus.xcodeproj`, pass the file's path
 relative to the repo (`App/PlusPlusApp.swift`), and set `previewVariantOverrides` to
 `{"Color Scheme": "Dark Appearance", "Dynamic Type": "AX 5"}` for the dark and largest-type
-checks; the result lists every supported variant. Setup is in `docs/agent-tooling.md`. The
-scripts above remain the check for the app as a whole.
+checks; the result lists every supported variant. Setup is in `docs/agent-tooling.md`.
 
 What to check in the dark and XXXL images before declaring UI work done (on Dark, the app's
 default, `<name>.light.png` matches `<name>.dark.png`):

@@ -121,7 +121,8 @@ struct SeededWorkout {
     let sets: Int?
     /// With a workout in progress, how many of its sets are logged.
     let loggedSets: Int?
-    /// `-seedTime <seconds>`: every timed row's time, so a timed set runs out in seconds.
+    /// `-seedTime <seconds>`: every timed row's time. Few, and a timed set runs out while a test
+    /// waits; many, and a long time shows where it might not fit.
     let time: Int?
     /// `-seedVaried YES`: every row's reps or time, and its weight, Variable, each set stepped
     /// away from the row's own number, reps down and time and weight up: 10 reps at 35 lb over

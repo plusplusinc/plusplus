@@ -21,6 +21,7 @@ ROOT = SCRIPTS.parent
 STAND_IN = """#!/bin/bash
 printf '%q ' "$(basename "$0")" "$@" >> "$CALLS"
 echo >> "$CALLS"
+echo "${PLUSPLUS_SIM_WAIT_SECONDS:-}" > "$CALLS.wait"
 [ "${3:-}" != devices ] || echo '{"devices": {"ios": [{"name": "Test", "udid": "Test", "state": "Booted"}]}}'
 """
 # Reads one key, as `plutil -extract <key> raw -o - <plist>` does.
@@ -95,6 +96,7 @@ class Arguments(unittest.TestCase):
         self.assertEqual(options["-seedExercises"],
                          "dumbbell-bench-press,bulgarian-split-squat,romanian-deadlift,side-plank")
         self.assertEqual(options["-seedSuperset"], "0,1")
+        self.assertEqual(options["-seedTime"], "1100")
         self.assertNotIn("-seedWorkout", options)
         self.assertEqual(sizes, ["extra-extra-large"])
         self.assertTrue(shot.endswith("/.build/screenshots/stress.png"), shot)
@@ -108,6 +110,16 @@ class Arguments(unittest.TestCase):
         self.assertTrue(shot.endswith("/.build/screenshots/stress-started.png"), shot)
         self.calls.write_text("")
         _, _, shot = self.launch("--stress-started", "first")
+        self.assertTrue(shot.endswith("/.build/screenshots/first.png"), shot)
+
+    def test_soon_shortens_the_wait_for_a_simulator_and_changes_nothing_else(self):
+        plain, _, _ = self.launch("--stress")
+        self.assertEqual(Path(f"{self.calls}.wait").read_text(), "\n")
+        self.calls.write_text("")
+        soon, sizes, shot = self.launch("--soon", "--stress", "first")
+        self.assertEqual(Path(f"{self.calls}.wait").read_text(), "30\n")
+        self.assertEqual(soon, plain)
+        self.assertEqual(sizes, ["extra-extra-large"])
         self.assertTrue(shot.endswith("/.build/screenshots/first.png"), shot)
 
     def test_with_no_build_slot_free_it_says_so_past_the_build_log_and_builds_nothing(self):
@@ -128,7 +140,7 @@ class Arguments(unittest.TestCase):
 
     def test_an_unknown_flag_or_a_stray_argument_prints_usage_and_builds_nothing(self):
         for args in (["--stres"], ["shot", "--stress"], ["--stress", "a", "b"],
-                     ["--stress", "--stress-started"]):
+                     ["--stress", "--stress-started"], ["--stress", "--soon"]):
             result = self.run_script(*args)
             self.assertEqual(result.returncode, 64, args)
             self.assertIn("scripts/run.sh --stress [name]", result.stderr, args)
