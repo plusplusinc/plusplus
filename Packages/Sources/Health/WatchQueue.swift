@@ -25,8 +25,9 @@ public struct WatchQueue: Sendable {
     public var send: @Sendable (Data) -> Void
     /// Watch: called as each message `received` is applied and written, for `drained()`.
     public var handled: @Sendable () -> Void
-    /// Watch: returns once what the phone queued is taken and each `handled`, or the queue
-    /// can't open, so a background wake for it ends.
+    /// Watch: returns once what the phone queued is taken and each `handled`, and what the app
+    /// sent meanwhile has gone to the system, or the queue can't open, so a background wake for it
+    /// ends.
     public var drained: @Sendable () async -> Void
 
     public init(
