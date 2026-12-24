@@ -71,13 +71,16 @@ public struct WorkoutTimeLabel: View {
 
     /// The time, and while paused the word under it, the two centered where the time alone was.
     private var time: some View {
-        VStack(spacing: 0) {
+        // Closer than their lines stand, so the two fit the bar's height at its largest text.
+        VStack(spacing: -Spacing.xxs) {
             Text(text)
                 .font(.ppWorkoutTime)
                 .foregroundStyle(.pp(.textPrimary))
             if isPaused {
                 Text("Paused")
                     .font(.ppCaption)
+                    // The bar grows its text but not its height, and the time needs the room.
+                    .dynamicTypeSize(...DynamicTypeSize.large)
                     .foregroundStyle(.pp(.textSecondary))
                     // No wider than the time: the key holds its width through a pause.
                     .fixedSize()
