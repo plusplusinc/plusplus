@@ -106,7 +106,7 @@ nonisolated struct TokenColor: ShapeStyle, Hashable {
 
     func resolve(in environment: EnvironmentValues) -> Color.Resolved {
         #if os(watchOS)
-        return WatchPalette[token]
+        return WatchPalette[token, environment.colorSchemeContrast]
         #else
         guard environment.drawsVoid else {
             return Color(token.rawValue, bundle: .module).resolve(in: environment)

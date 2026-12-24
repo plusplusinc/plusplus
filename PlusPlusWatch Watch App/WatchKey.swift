@@ -158,9 +158,9 @@ struct KeyFace: View {
             .ppWatchFont(isSmall ? .pairKey : .key)
             .dimForeground(color, dimmed: .pp(.textSecondary))
             .lineLimit(1)
-            // Down to 0.6, read whole rather than cut: "Continue" beside an × on the 40 mm SE at
-            // the largest text size.
-            .minimumScaleFactor(0.6)
+            // Down to half, read whole rather than cut: "Discard" beside Finish on the 40 mm SE at
+            // the largest text size with Bold Text on.
+            .minimumScaleFactor(0.5)
             .padding(.horizontal, 8)
             .watchSwap(on: title, alignment: .center, rises: false)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
