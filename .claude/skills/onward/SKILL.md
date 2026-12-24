@@ -67,11 +67,11 @@ fails on CI is diagnosed, never just rerun.
   planner and builder, each given the card id. A small task with no UI skips the planner; one that
   gives the live workout new state or a new situation never does.
 - **Rounds.** After the first build, make a round's small changes yourself in the slice's worktree
-  while no builder runs there: edit, `PLUSPLUS_SIM_WAIT_SECONDS=30 scripts/run.sh` (`--stress` on
-  the workout screen), look at what changed, open, at its longest values, commit,
-  `scripts/device.sh`. With no simulator free, send it and say so. The build reaches them within
-  minutes, called untested, and their reply interrupts anything running behind it. A new view, new
-  state, or more than a few files goes to a builder.
+  while no builder runs there: edit, `scripts/run.sh --soon` (`--stress` on the workout
+  screen), look at what changed, open, at its longest values, commit, `scripts/device.sh`. With no
+  simulator free, send it and say so. The build reaches them within minutes, called untested, and
+  their reply interrupts anything running behind it. A new view, new state, or more than a few
+  files goes to a builder.
 - **After their word that it's right**, a builder does the full pass. A verifier follows when the
   card changes stored data or gives the live workout new state or a new situation; otherwise check
   the full pass's screenshots against each criterion yourself. Aim to merge within 40 minutes of their word.

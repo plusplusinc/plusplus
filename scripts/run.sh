@@ -5,6 +5,7 @@
 #   scripts/run.sh set-logging        # ...to .build/screenshots/set-logging.png
 #   scripts/run.sh --stress [name]    # into the stress workout below; ...stress.png by default
 #   scripts/run.sh --stress-started [name]  # the same workout started, on its first exercise
+#   scripts/run.sh --soon ...         # any of these, giving up after 30 s with no simulator free
 #   PLUSPLUS_SIMULATOR="iPhone 17 Pro" scripts/run.sh
 #
 # It borrows a shared simulator, waiting while all are in use, and holds it until
@@ -44,6 +45,12 @@ usage() {
 
 ARGS=()
 TEXT_SIZE=
+# A flag, since an agent's allowed commands match by how they start, which a variable set in front
+# of the command would change.
+if [ "${1:-}" = --soon ]; then
+    export PLUSPLUS_SIM_WAIT_SECONDS=30
+    shift
+fi
 case "${1:-}" in
     --stress | --stress-started)
         [ $# -le 2 ] && [[ "${2:-}" != -* ]] || usage
