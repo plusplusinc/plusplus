@@ -41,9 +41,8 @@ they count (`SetValues`). Every save stores every row's plan, setting only
 the fields that changed. A row's `supersetID`, optional,
 joins it to adjacent rows sharing it; a workout is normalized as it loads
 (`normalizeSupersets()`). Writes save through `saveOrRollback(_:)`, which undoes a failed
-one; an actor's context never autosaves. An empty workout is deleted; every save
-marks it edited (`editedAt`), since a workout saves only when its name or
-rows changed. Opening a workout (`openWorkout`) marks it opened (`openedAt`), never edited.
+one; an actor's context never autosaves. An empty workout is deleted; a save
+marks it edited (`editedAt`) unless told it isn't an edit. Opening a workout (`openWorkout`) marks it opened (`openedAt`), never edited.
 
 `WorkoutSession`, stored as `StoredWorkoutSession`, holds its workout's id, not a relationship, and
 the workout's name as it was, so renaming or deleting the workout leaves it. It has no status:

@@ -32,7 +32,10 @@ extension FinishedWorkout {
     public func doneText(locale: Locale = .current) -> [(text: String, isNumber: Bool)] {
         let exercises = Set(workoutSession.sets.map(\.exerciseID)).count
         let sets = workoutSession.setsDone
+        // Its sets too: a plan edited mid-workout to what was done differs in nothing now, while
+        // the sets before the edit still show over or under theirs.
         let isAsPlanned = differences(locale: locale).isEmpty && notDone.isEmpty
+            && !doneSets.contains { $0.isMore || $0.isLess }
         return [
             (exercises.localized(locale), true),
             (exercises == 1 ? " exercise, " : " exercises, ", false),

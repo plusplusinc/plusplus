@@ -22,6 +22,25 @@ extension WatchWorkoutTests {
         #expect(ends.withLock { $0 } == 1)
     }
 
+    @Test("Heart rate that never gets to the phone holds the workout session only a moment")
+    func hungHeartRatesEnd() async throws {
+        let wire = Wire(heartRatesHang: true)
+        let watch = wire.watch()
+        let (live, _) = WatchFixture.resting.live
+        let id = try wire.phoneSendsState(of: live)
+        #expect(await eventually { watch.live != nil })
+        wire.beat(HeartRate(beatsPerMinute: 120, at: .now))
+        let finished = live.workoutSession.finishing(at: .now)
+        try wire.phoneSends(.ended(LinkEnd(finished, at: .now)), session: id)
+        try #require(await eventually {
+            wire.timer.isAsleep(until: .seconds(WatchWorkout.heartRatesLimit))
+        })
+        #expect(await eventually { wire.slow.sleepers == 1 }, "the send is under way")
+        #expect(wire.ends.withLock { $0 } == 0)
+        wire.timer.advance(by: .seconds(WatchWorkout.heartRatesLimit))
+        #expect(await eventually { wire.ends.withLock { $0 } == 1 })
+    }
+
     @Test("A Continue the workout session skipped while it paused is asked for again")
     func skippedContinueAskedAgain() async throws {
         let fake = FakeSession(holdsReports: true, skipsWhileChanging: true)
