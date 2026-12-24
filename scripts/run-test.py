@@ -110,6 +110,14 @@ class Arguments(unittest.TestCase):
         _, _, shot = self.launch("--stress-started", "first")
         self.assertTrue(shot.endswith("/.build/screenshots/first.png"), shot)
 
+    def test_with_no_build_slot_free_it_says_so_past_the_build_log_and_builds_nothing(self):
+        self.env.update(PLUSPLUS_MAX_BUILDS="0", PLUSPLUS_BUILD_WAIT_SECONDS="0.1")
+        result = self.run_script()
+        self.assertEqual(result.returncode, 75)
+        self.assertIn("waiting for a build slot", result.stderr)
+        self.assertIn("so nothing ran", result.stderr)
+        self.assertNotIn("xcodebuild", self.calls.read_text())
+
     def test_every_seeded_exercise_is_built_in(self):
         arguments, _, _ = self.launch("--stress")
         ids = arguments[arguments.index("-seedExercises") + 1].split(",")

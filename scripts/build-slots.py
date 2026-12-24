@@ -11,7 +11,8 @@ what this script says stays apart from them; its exit status is the command's.
 
 scripts/common.sh's build_slot and scripts/test.sh call it. A slot is a lock on a file in
 "<git common dir>/plusplus-build-slots", which the kernel drops with this process, so a killed
-build leaves none taken. A command already in a slot (PLUSPLUS_BUILD_SLOT) runs in the same one.
+build leaves none taken. A command already in a slot (PLUSPLUS_BUILD_SLOT) runs in the same one,
+and one that needs none sets it to "none".
 """
 import fcntl
 import os

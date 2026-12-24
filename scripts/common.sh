@@ -173,9 +173,11 @@ run_xcodebuild() {
     local bundle="$RESULTS/$1.xcresult"
     shift
     rm -rf "$bundle"
-    local status=0 slot=build_slot
-    [ "$1" != test-without-building ] || slot=
-    $slot xcodebuild "$@" \
+    local status=0 slot="${PLUSPLUS_BUILD_SLOT:-}"
+    [ "$1" != test-without-building ] || slot=none
+    # No 2>&1: build_slot already joins xcodebuild's errors to its output, and what is left is the
+    # wait for a slot, which beautify would drop.
+    PLUSPLUS_BUILD_SLOT="$slot" build_slot xcodebuild "$@" \
         -project "$PROJECT" \
         -scheme "$SCHEME" \
         -destination "${DESTINATION:-platform=iOS Simulator,name=$SIMULATOR_NAME}" \
@@ -184,8 +186,8 @@ run_xcodebuild() {
         -skipPackagePluginValidation \
         -skipMacroValidation \
         -disableAutomaticPackageResolution \
-        -onlyUsePackageVersionsFromResolvedFile \
-        2>&1 | beautify || status=$?
+        -onlyUsePackageVersionsFromResolvedFile |
+        beautify || status=$?
     [ "$status" -ne 75 ] || return 75
     if [ "$status" -ne 0 ]; then
         echo "--- xcodebuild $1 failed (exit $status) ---"
