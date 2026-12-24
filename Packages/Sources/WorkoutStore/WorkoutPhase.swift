@@ -204,21 +204,7 @@ public enum WorkoutPhase: Equatable, Sendable {
     @discardableResult
     public mutating func end(_ workoutSession: WorkoutSession, at date: Date = .now) -> Bool {
         guard canEnd else { return false }
-        let hidden: PlannedSet? = switch self {
-        case .idle, .starting, .running, .countingIn, .closing(_, true), .fadingOn(_, true, _),
-             .ending:
-            nil
-        case let .loggingEarly(set), let .held(set), let .closing(set, false),
-             let .fadingOn(set, false, _):
-            set
-        case let .marking(marking):
-            marking.set
-        case let .movingOn(move):
-            move.beat < .shifting ? move.set : nil
-        case let .resting(rest):
-            rest.beat == .logged ? rest.set : nil
-        }
-        var ending = Ending(workoutSession: workoutSession, date: date, hidden: hidden)
+        var ending = Ending(workoutSession: workoutSession, date: date, hidden: hiddenByEnd)
         ending.rest = resting.flatMap { $0.beat >= .shown ? $0 : nil }
         ending.tookOver = atRestStatus(on: workoutSession, at: date)
         self = .ending(ending)
@@ -358,20 +344,6 @@ public enum WorkoutPhase: Equatable, Sendable {
     }
 
     // MARK: What the screen reads
-
-    /// The sets logged and stored but not yet drawn: the screen draws the workout without them.
-    public var hidden: [PlannedSet] {
-        switch self {
-        case let .loggingEarly(set), let .held(set): [set]
-        case let .marking(marking): [marking.set]
-        case let .movingOn(move) where move.beat == .logged: [move.set]
-        case let .closing(set, false), let .fadingOn(set, false, _): [set]
-        case let .resting(rest) where rest.beat == .logged: [rest.set]
-        case let .ending(ending): ending.hidden.map { [$0] } ?? []
-        case .idle, .starting, .running, .countingIn, .movingOn, .closing, .fadingOn,
-             .resting: []
-        }
-    }
 
     /// Whether the workout moves on from a set logged: to another exercise, or past its last.
     public var isMovingOn: Bool {

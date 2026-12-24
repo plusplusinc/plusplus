@@ -102,18 +102,4 @@ extension WorkoutPhase {
         }
         return resting?.beat == .returning || move?.isFromRest == true
     }
-
-    /// The set just logged, still drawn: its "Log early" key filling, held, moving on until the
-    /// rows shift, closing, fading on, or before its rest shows. A timed one keeps its count
-    /// where the log stopped it.
-    public var loggedAndDrawn: PlannedSet? {
-        switch self {
-        case let .loggingEarly(set), let .held(set): set
-        case let .closing(set, _), let .fadingOn(set, _, false): set
-        case let .marking(marking): marking.set
-        case let .movingOn(move) where move.beat < .shifting && !move.isFromRest: move.set
-        case let .resting(rest) where rest.beat == .logged: rest.set
-        default: nil
-        }
-    }
 }

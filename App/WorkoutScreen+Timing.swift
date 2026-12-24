@@ -341,14 +341,6 @@ struct CountWatch: Equatable {
     let isPaused: Bool
 }
 
-extension WorkoutPhase {
-    /// The set logged and not yet drawn when End came, which it keeps hidden.
-    var endingHidden: PlannedSet? {
-        guard case let .ending(ending) = self else { return nil }
-        return ending.hidden
-    }
-}
-
 extension View {
     /// The taps a timed set plays, and its watch, on `screen`.
     func timedSets(_ screen: WorkoutScreen) -> some View {
