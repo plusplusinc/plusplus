@@ -139,6 +139,7 @@ extension WorkoutScreen {
                 inRounds: workout.goesInRounds(item.id),
                 locale: locale,
             )
+            let plan = item.plannedNumbers(round: opening.set.round).planText(locale: locale)
             SetSheet(
                 item: Binding {
                     item.at(opening.set, in: live)
@@ -150,7 +151,7 @@ extension WorkoutScreen {
                 },
                 title: place.text,
                 parts: live?.sheetParts(of: opening.set) ?? [],
-                plan: item.plannedNumbers(round: opening.set.round).planText(locale: locale),
+                footnote: "Changes this set. The plan stays \(plan).",
                 opensOn: opening.part,
             )
         }

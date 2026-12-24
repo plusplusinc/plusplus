@@ -105,13 +105,17 @@ struct FinishedSnapshotTests {
         )
     }
 
-    @Test("Next time: what was done picked, the plan kept, and two values in one")
+    @Test("Next time: what was done picked, the plan kept, and other numbers set")
     func choices() {
         assertThemedSnapshots(
             of: screen {
-                PlanChoice("Bench press", parts: [Self.more], takesDone: true) { _ in }
-                PlanChoice("Pull-up", parts: [Self.less], takesDone: false) { _ in }
-                PlanChoice("Row", parts: [Self.less, Self.more], takesDone: false) { _ in }
+                PlanChoice("Bench press", parts: [Self.more], pick: .done) { _ in } setOwn: { }
+                PlanChoice("Pull-up", parts: [Self.less], pick: .planned) { _ in } setOwn: { }
+                PlanChoice(
+                    "Row",
+                    parts: [Self.less, Self.more],
+                    pick: .own("3 × 8 reps · 140 lb", spoken: "3 sets of 8 reps, 140 pounds"),
+                ) { _ in } setOwn: { }
             },
             width: Self.screenWidth,
             includingLight: true,

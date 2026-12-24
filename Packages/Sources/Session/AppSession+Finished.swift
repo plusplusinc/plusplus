@@ -30,6 +30,11 @@ extension AppSession {
         changeFinished { $0.adopt(row, takesDone) }
     }
 
+    /// Has `row` ask for the numbers of `plan` next time, set by hand: saved at once.
+    public func setNext(_ row: WorkoutExercise.ID, _ plan: ExercisePlan) {
+        changeFinished { $0.setNext(row, plan) }
+    }
+
     /// Puts right a set of the workout just finished: stored, and in Log. A plan that took what
     /// was done follows it. Apple Health holds no sets, so nothing of it changes.
     public func correct(_ set: PlannedSet, to numbers: SetNumbers) {

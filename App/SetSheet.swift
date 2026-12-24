@@ -7,8 +7,9 @@ import WorkoutStore
 /// exercise holds one, its weight, at the set's own numbers, and under them one fixed sentence,
 /// "Changes this set. The plan stays 10 × 35 lb.", whatever the set's state; on the screen after
 /// a workout, whose own cards say what the plan becomes, "Changes this set in Log." instead. A
-/// change applies
-/// as it is made, to that set alone; the row's plan stays. A ruler's drag sends its value at the
+/// change applies as it is made, to that set alone; the row's plan stays. That screen's "Something
+/// else…" opens it too, over a whole plan: its sets as well, and each number Constant or Variable
+/// (`sets`), as in the exercise's own sheet. A ruler's drag sends its value at the
 /// lift and as it comes to rest, not on every tick. The sheet is as tall as what it holds, and
 /// grows and shrinks with a row as it opens and closes, in the row's own motion.
 struct SetSheet: View {
@@ -17,9 +18,19 @@ struct SetSheet: View {
     let title: String
     /// What it steps, in order: reps or time, and weight.
     let parts: [PlanPart]
-    /// The row's plan, as the last line states it: "10 × 35 lb"; nil after the workout.
-    let plan: String?
-    let opensOn: PlanPart
+    /// The sentence under the rows: what a change here changes.
+    let footnote: String
+    /// Nil opens it with every row closed.
+    let opensOn: PlanPart?
+    /// How a whole plan's sets read; nil for one set.
+    var sets: Sets?
+
+    struct Sets {
+        /// What a set is called: "Set", or "Round" in a superset of more than one.
+        let word: String
+        /// The names of the exercises that share its rounds, or nil.
+        let partners: String?
+    }
 
     @State private var open: PlanPart?
     /// The row as a ruler's drag has it, until the drag lifts: each change is a store write and
@@ -28,6 +39,7 @@ struct SetSheet: View {
     @State private var fitted = SheetFit()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack {
@@ -60,11 +72,7 @@ struct SetSheet: View {
             ForEach(parts, id: \.self) { part in
                 valueRow(part)
             }
-            Text(AttributedString.monoNumbers(
-                plan.map { "Changes this set. The plan stays \($0)." }
-                    ?? "Changes this set in Log.",
-                font: .ppCaptionNumber,
-            ))
+            Text(AttributedString.monoNumbers(footnote, font: .ppCaptionNumber))
             .font(.ppCaption)
             .foregroundStyle(.pp(.textSecondary))
             .multilineTextAlignment(.center)
@@ -94,9 +102,14 @@ struct SetSheet: View {
     }
 
     private func valueRow(_ part: PlanPart) -> some View {
-        PlanValueRow(
+        // In a superset, sets are rounds, shared with its partners, as in the exercise's sheet.
+        let partners = part == .sets ? sets?.partners : nil
+        return PlanValueRow(
             item: held,
             part: part,
+            label: partners == nil ? nil : "Rounds",
+            note: partners.map { "Shared with \($0)" },
+            spokenValue: partners.map { _ in item.value(of: part, locale: locale) },
             isOpen: open == part,
             onToggle: {
                 withAnimation(.tapChange) {
@@ -104,6 +117,11 @@ struct SetSheet: View {
                 }
             },
             onRulerMotion: rulerMoved,
+            bySet: sets.map { sets in
+                .init(word: sets.word) { change in
+                    withAnimation(reduceMotion ? nil : .tapChange, change)
+                }
+            },
         )
     }
 

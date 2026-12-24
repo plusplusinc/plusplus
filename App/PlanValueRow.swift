@@ -23,8 +23,7 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
     let onToggle: () -> Void
     /// Told as a ruler starts moving, as the finger lifts, and as it comes to rest.
     var onRulerMotion: (RulerMotion) -> Void = { _ in }
-    /// What it takes to give each set its own number; nil in a set's own sheet, which has the
-    /// one set.
+    /// What it takes to give each set its own number; nil for one set's numbers.
     var bySet: BySet?
     var accessory: Accessory?
     var footer: Footer?
@@ -153,16 +152,24 @@ extension PlanValueRow where Accessory == EmptyView, Footer == EmptyView {
     init(
         item: Binding<WorkoutExercise>,
         part: PlanPart,
+        label: String? = nil,
+        note: String? = nil,
+        spokenValue: String? = nil,
         isOpen: Bool,
         onToggle: @escaping () -> Void,
         onRulerMotion: @escaping (RulerMotion) -> Void = { _ in },
+        bySet: BySet? = nil,
     ) {
         self.init(
             item: item,
             part: part,
+            label: label,
+            note: note,
+            spokenValue: spokenValue,
             isOpen: isOpen,
             onToggle: onToggle,
             onRulerMotion: onRulerMotion,
+            bySet: bySet,
             accessory: nil,
             footer: nil,
         )

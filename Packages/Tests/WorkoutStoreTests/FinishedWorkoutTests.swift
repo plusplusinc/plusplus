@@ -183,6 +183,54 @@ struct FinishedWorkoutTests {
         #expect(finished.next.exercises.map(\.plan.sets) == [2, 2])
     }
 
+    @Test("Numbers set by hand start at what was done, and are what next time asks for")
+    func ownNumbers() throws {
+        var finished = try finished(Workout(name: "", exercises: [bench()])) { _, _, _ in
+            SetNumbers(target: .reps(6), weight: Weight(155, .pounds))
+        }
+        let row = finished.workout.exercises[0]
+        #expect(finished.partsToSet(of: row) == [.sets, .target, .weight])
+        var plan = try #require(finished.rowToSet(row.id)).plan
+        #expect(plan.target == .reps(6))
+        #expect(plan.weight == Weight(155, .pounds))
+        #expect(finished.next == finished.workout, "opening them changes nothing")
+
+        plan.sets = 4
+        plan.weight = Weight(145, .pounds)
+        finished.setNext(row.id, plan)
+        #expect(finished.next.exercises[0].plan == plan)
+        #expect(finished.rowToSet(row.id)?.plan == plan, "opened again, they are as set")
+
+        finished.adopt(row.id, false)
+        #expect(finished.next == finished.workout)
+    }
+
+    @Test("In a superset, only the exercise that asks about its rounds sets them")
+    func ownRounds() throws {
+        var workout = try Workout(name: "", exercises: [bench(), pullUp()])
+        workout.join(workout.exercises[0].id, .below)
+        var finished = finished(workout) { row, _, planned in
+            row == 0 ? SetNumbers(target: planned.target, weight: Weight(145, .pounds))
+                : SetNumbers(target: .reps(6), weight: nil)
+        }
+        let rows = finished.workout.exercises
+        #expect(finished.partsToSet(of: rows[0]) == [.sets, .target, .weight])
+        #expect(finished.partsToSet(of: rows[1]) == [.target])
+
+        var first = try #require(finished.rowToSet(rows[0].id)).plan
+        first.sets = 4
+        finished.setNext(rows[0].id, first)
+        var second = try #require(finished.rowToSet(rows[1].id)).plan
+        #expect(second.sets == 4)
+        second.target = .reps(7)
+        finished.setNext(rows[1].id, second)
+        #expect(finished.next.exercises.map(\.plan.sets) == [4, 4])
+
+        finished.adopt(rows[0].id, false)
+        #expect(finished.next.exercises.map(\.plan.sets) == [3, 3])
+        #expect(finished.next.exercises[1].plan.target == .reps(7))
+    }
+
     @Test("A set put right after its plan took it: the plan follows")
     func correctedAfterAdopting() throws {
         var finished = try finished(Workout(name: "", exercises: [bench()])) { _, _, planned in

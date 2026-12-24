@@ -88,7 +88,7 @@ struct ReviewScreen: View {
                 },
                 title: fixing.reviewed.title,
                 parts: fixing.reviewed.parts,
-                plan: nil,
+                footnote: "Changes this set in Log.",
                 opensOn: part,
             )
         }

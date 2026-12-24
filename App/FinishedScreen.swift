@@ -26,11 +26,21 @@ struct FinishedScreen: View {
     let session: AppSession
 
     @State private var isReviewing = false
+    @State private var setting: Setting?
     @State private var hasArrived = false
     @AccessibilityFocusState private var isNameFocused: Bool
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    /// An exercise whose numbers for next time are being set.
+    private struct Setting: Identifiable {
+        let row: WorkoutExercise
+
+        var id: WorkoutExercise.ID {
+            row.id
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -40,6 +50,7 @@ struct FinishedScreen: View {
                     .navigationDestination(isPresented: $isReviewing) {
                         ReviewScreen(session: session)
                     }
+                    .sheet(item: $setting) { nextTimeSheet($0, finished) }
             }
         }
     }
@@ -158,7 +169,7 @@ struct FinishedScreen: View {
                         .font(.ppPrimaryKey)
                         .foregroundStyle(.pp(.textPrimary))
                         .accessibilityAddTraits(.isHeader)
-                    Text("Keep the plan, or use what you did.")
+                    Text("Keep the plan, use what you did, or set something else.")
                         .font(.ppRowDetail)
                         .foregroundStyle(.pp(.textSecondary))
                 }
@@ -166,8 +177,12 @@ struct FinishedScreen: View {
                     PlanChoice(
                         difference.name,
                         parts: difference.parts.map(PlanChoice.Part.init),
-                        takesDone: finished.adopted.contains(difference.id),
-                    ) { session.adopt(difference.id, $0) }
+                        pick: pick(difference.id, finished),
+                    ) {
+                        session.adopt(difference.id, $0)
+                    } setOwn: {
+                        setting = finished.rowToSet(difference.id).map(Setting.init)
+                    }
                 }
             }
         }
@@ -176,6 +191,45 @@ struct FinishedScreen: View {
                 .font(.ppRowDetail)
                 .foregroundStyle(.pp(.textSecondary))
         }
+    }
+
+    private func pick(
+        _ row: WorkoutExercise.ID,
+        _ finished: FinishedWorkout,
+    ) -> PlanChoice.Pick {
+        switch finished.choices[row] {
+        case nil: .planned
+        case .done: .done
+        case .own:
+            finished.rowToSet(row).map { row in
+                .own(
+                    row.detailParts(locale: locale).joined(separator: " · "),
+                    spoken: row.spokenDetail(locale: locale),
+                )
+            } ?? .planned
+        }
+    }
+
+    /// Any numbers for next time, from what was done. Nothing is picked until one changes.
+    private func nextTimeSheet(_ setting: Setting, _ finished: FinishedWorkout) -> some View {
+        SetSheet(
+            item: Binding {
+                session.finished?.rowToSet(setting.id) ?? setting.row
+            } set: { changed in
+                session.setNext(setting.id, changed.plan)
+            },
+            title: "Next time",
+            parts: finished.partsToSet(of: setting.row),
+            footnote: "\(setting.row.exercise.name) asks for this next time. "
+                + "What you did stays in Log.",
+            opensOn: nil,
+            sets: .init(
+                word: WorkoutExercise.progressWord(
+                    inRounds: finished.workout.goesInRounds(setting.id),
+                ),
+                partners: finished.workout.partnerNames(of: setting.id),
+            ),
+        )
     }
 
     private func done() {
