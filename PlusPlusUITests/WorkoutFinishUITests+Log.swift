@@ -126,6 +126,10 @@ extension WorkoutFinishUITests {
                 core.tap()
                 let see = app.buttons["group.workouts"]
                 XCTAssertTrue(see.settles(), "Core opened with no way to its workouts")
+                app.buttons["group.workout"].tap()
+                XCTAssertTrue(see.disappears(), "The workout Core was in did not open")
+                app.tapBack()
+                XCTAssertTrue(see.settles(), "Back from the workout did not return to Core")
                 app.tapBack()
                 XCTAssertTrue(core.settles(), "Back did not return to Balance")
                 core.tap()

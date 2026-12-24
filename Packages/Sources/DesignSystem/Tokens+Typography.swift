@@ -17,6 +17,8 @@ extension Font {
     public static let ppPrimaryKey = Font.system(.title3, weight: .semibold)
     /// A row's name, such as an exercise's.
     public static let ppRowTitle = Font.system(.body, weight: .semibold)
+    /// An exercise listed under the workout it was done in (`DoneWorkout`).
+    public static let ppDoneExercise = Font.system(.body)
     /// The line under a row's name.
     public static let ppRowDetail = Font.system(.subheadline)
     /// A screen's title collapsed into its bar: SF Mono, as the screen title is, at the weight

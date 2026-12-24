@@ -235,7 +235,7 @@ struct LogScreen: View {
     /// The pushed workout session, which the back button and the back swipe pop.
     private var pushedWorkoutSession: Binding<WorkoutSession.ID?> {
         Binding {
-            if case let .workoutSession(id) = session.screen {
+            if case let .workoutSession(id, from: nil) = session.screen {
                 id
             } else {
                 nil
@@ -249,10 +249,15 @@ struct LogScreen: View {
         }
     }
 
-    /// The stack's other push: a muscle group's screen.
+    /// The stack's other push: a muscle group's screen, there under a workout session pushed over
+    /// it.
     private var pushedGroup: Binding<MuscleGroup?> {
         Binding {
-            if case let .muscleGroup(group) = session.screen { group } else { nil }
+            switch session.screen {
+            case let .muscleGroup(group): group
+            case let .workoutSession(_, group): group
+            default: nil
+            }
         } set: { group in
             if group == nil {
                 session.popMuscleGroup()

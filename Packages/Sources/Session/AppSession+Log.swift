@@ -14,22 +14,25 @@ extension AppSession {
         screen = .muscleGroup(group)
     }
 
-    /// Pops the muscle group's screen, as its back button and back swipe do.
+    /// Pops the muscle group's screen, as its back button and back swipe do, and with it a workout
+    /// session pushed over it, as the back button's own menu does.
     public func popMuscleGroup() {
-        if case .muscleGroup = screen {
-            screen = .log
+        switch screen {
+        case .muscleGroup, .workoutSession(_, from: .some): screen = .log
+        default: break
         }
     }
 
-    /// Pushes a finished workout session onto Log, read-only.
-    public func openWorkoutSession(_ id: WorkoutSession.ID) {
-        screen = .workoutSession(id)
+    /// Pushes a finished workout session, read-only, onto Log, or onto `group`'s screen.
+    public func openWorkoutSession(_ id: WorkoutSession.ID, from group: MuscleGroup? = nil) {
+        screen = .workoutSession(id, from: group)
     }
 
-    /// Pops the workout session pushed onto Log, as its back button and back swipe do.
+    /// Pops the workout session pushed onto Log or a muscle group's screen, showing that again, as
+    /// its back button and back swipe do.
     public func popWorkoutSession() {
-        if case .workoutSession = screen {
-            screen = .log
+        if case let .workoutSession(_, group) = screen {
+            screen = group.map(Screen.muscleGroup) ?? .log
         }
     }
 

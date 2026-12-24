@@ -17,8 +17,9 @@ extension AppSession {
         case log
         /// A muscle group's own screen, pushed onto Log from its Balance row.
         case muscleGroup(MuscleGroup)
-        /// A finished workout session, pushed onto Log from its History tab.
-        case workoutSession(WorkoutSession.ID)
+        /// A finished workout session, pushed onto Log from its History tab, or from a muscle
+        /// group's screen, onto that.
+        case workoutSession(WorkoutSession.ID, from: MuscleGroup? = nil)
 
         /// Whether something is pushed, so the edge swipe goes back rather than opening the
         /// drawer.

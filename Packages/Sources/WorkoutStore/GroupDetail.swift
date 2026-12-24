@@ -1,49 +1,47 @@
 import Foundation
 
-/// How a muscle group has been going, as its own screen shows: its sets, by week too, and when it
-/// was last trained.
+/// What was done for a muscle group in the period, as its own screen shows: its sets, when it was
+/// last trained, and the workouts that worked it.
 public struct GroupDetail: Equatable, Sendable {
     public let recency: GroupRecency
-    /// The period's weeks, oldest first.
-    public let weeks: [GroupWeek]
+    /// The period's workout sessions with a set for the group, newest first.
+    public let workouts: [GroupWorkout]
 }
 
-/// A muscle group's sets in one calendar week of the period.
-public struct GroupWeek: Equatable, Sendable {
-    public let firstDay: Date
-    public let isThisWeek: Bool
-    public internal(set) var sets = 0
+/// A finished workout session, with only its exercises that work a muscle group, in the order done.
+public struct GroupWorkout: Identifiable, Equatable, Sendable {
+    public let workoutSession: WorkoutSession
+    public let exercises: [LoggedExercise]
+
+    public var id: WorkoutSession.ID {
+        workoutSession.id
+    }
 }
 
 extension WorkoutLog {
-    /// `group` at `now`. Its sets are Balance's, so the weeks add up to the count on its row.
+    /// `group` at `now`. Its sets are Balance's, so its exercises' add up to the count on its row.
     public func detail(
         of group: MuscleGroup,
         in list: ExerciseList,
         now: Date,
         calendar: Calendar,
     ) -> GroupDetail {
-        let period = period(now: now, calendar: calendar)
-        var weeks = period.weeks.compactMap { days in
-            days.first.map { first in
-                GroupWeek(firstDay: first.date, isThisWeek: days.contains(where: \.isToday))
-            }
-        }
-        for workoutSession in inPeriod(now: now, calendar: calendar) {
-            guard let week = weeks.lastIndex(where: {
-                $0.firstDay <= workoutSession.startedAt
-            }) else { continue }
-            weeks[week].sets += workoutSession.loggedExercises(in: list).sets(for: group)
+        let recent = inPeriod(now: now, calendar: calendar)
+        let workouts = recent.compactMap { workoutSession -> GroupWorkout? in
+            let exercises = workoutSession.loggedExercises(in: list).working(group)
+            return exercises.isEmpty
+                ? nil
+                : GroupWorkout(workoutSession: workoutSession, exercises: exercises)
         }
         return GroupDetail(
             recency: recency(
                 of: group,
-                sets: weeks.reduce(0) { $0 + $1.sets },
+                sets: workouts.flatMap(\.exercises).sets(for: group),
                 in: list,
                 now: now,
                 calendar: calendar,
             ),
-            weeks: weeks,
+            workouts: workouts,
         )
     }
 }

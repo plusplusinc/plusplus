@@ -18,6 +18,23 @@ extension AppSessionScreenTests {
         #expect(session.screen == .log)
     }
 
+    @Test("A workout session opened from a group's screen goes back to it, or past it to Log")
+    func workoutSessionOverGroup() {
+        let session = session()
+        session.showLog()
+        session.openMuscleGroup(.core)
+        let id = UUID()
+        session.openWorkoutSession(id, from: .core)
+        #expect(session.screen == .workoutSession(id, from: .core))
+        #expect(session.screen.isPushed)
+        #expect(session.showing == .log)
+        session.popWorkoutSession()
+        #expect(session.screen == .muscleGroup(.core))
+        session.openWorkoutSession(id, from: .core)
+        session.popMuscleGroup()
+        #expect(session.screen == .log)
+    }
+
     @Test("From a group's screen Workouts opens narrowed to it, once")
     func workoutsNarrowed() {
         let session = session()

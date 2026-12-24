@@ -23,21 +23,24 @@ extension GroupRecency {
     }
 }
 
-extension GroupWeek {
-    /// "Dec 6", its first day, or "This week".
-    public func labelText(locale: Locale = .current, calendar: Calendar = .current) -> String {
-        guard !isThisWeek else { return "This week" }
-        return firstDay.formatted(
-            dateStyle(locale: locale, calendar: calendar).month(.abbreviated).day(),
-        )
+extension LoggedExercise {
+    /// "3 sets", a round done one side at a time counted once.
+    public func setsText(locale: Locale = .current) -> String {
+        counted(rounds.count, "set", "sets", locale: locale)
     }
+}
 
-    /// "Week of December 6, 3 sets", "This week, 0 sets".
-    public func spokenText(locale: Locale = .current, calendar: Calendar = .current) -> String {
-        let day = firstDay.formatted(
-            dateStyle(locale: locale, calendar: calendar).month(.wide).day(),
+extension GroupWorkout {
+    /// "Leg day, Tuesday, December 22. Goblet squat, 3 sets. Calf raise, 1 set", under `name`.
+    public func spokenText(
+        name: String,
+        locale: Locale = .current,
+        calendar: Calendar = .current,
+    ) -> String {
+        let day = workoutSession.startedAt.formatted(
+            dateStyle(locale: locale, calendar: calendar).weekday(.wide).month(.wide).day(),
         )
-        let week = isThisWeek ? "This week" : "Week of \(day)"
-        return "\(week), \(counted(sets, "set", "sets", locale: locale))"
+        let done = exercises.map { "\($0.name), \($0.setsText(locale: locale))" }
+        return (["\(name), \(day)"] + done).joined(separator: ". ")
     }
 }

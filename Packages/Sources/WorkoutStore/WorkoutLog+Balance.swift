@@ -30,10 +30,14 @@ public struct Balance: Equatable, Sendable {
 }
 
 extension [LoggedExercise] {
+    /// Those that work `group`.
+    func working(_ group: MuscleGroup) -> Self {
+        filter { $0.exercise?.muscleGroups.contains(group) ?? false }
+    }
+
     /// The sets that count toward `group`: those of the exercises that work it.
     func sets(for group: MuscleGroup) -> Int {
-        filter { $0.exercise?.muscleGroups.contains(group) ?? false }
-            .reduce(0) { $0 + $1.rounds.count }
+        working(group).reduce(0) { $0 + $1.rounds.count }
     }
 }
 

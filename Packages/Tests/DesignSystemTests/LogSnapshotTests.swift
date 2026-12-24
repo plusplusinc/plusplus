@@ -163,23 +163,31 @@ struct LogSnapshotTests {
         assertThemedSnapshots(of: view, width: Self.screenWidth)
     }
 
-    @Test("A muscle group's screen: its weeks, then the way to its workouts")
+    @Test("A muscle group's screen: the way to its workouts, then what was done in each")
     func muscleGroup() {
         let view = screen {
-            WeekBars(
-                weeks: [("Nov 29", 0), ("Dec 6", 9), ("Dec 13", 3), ("This week", 0)]
-                    .enumerated().map { index, week in
-                        WeekBars.Week(
-                            id: Date(timeIntervalSinceReferenceDate: Double(index)),
-                            sets: week.1,
-                            countText: "\(week.1)",
-                            label: week.0,
-                            spoken: week.0,
-                        )
-                    },
-            )
-            .padding(.bottom, Spacing.xl)
             LinkRow("Core workouts", systemImage: "checklist")
+            DoneWorkout(
+                "Legs and core",
+                day: "Tue, Dec 22",
+                exercises: [
+                    .init(id: "plank", name: "Plank", sets: "3 sets"),
+                    .init(
+                        id: "raise",
+                        name: "Hanging knee raise with a slow lower on every rep",
+                        sets: "1 set",
+                    ),
+                ],
+                spoken: "Legs and core",
+            )
+            .padding(.top, Spacing.lg)
+            DoneWorkout(
+                "Full body",
+                day: "Tue, Dec 8",
+                exercises: [.init(id: "bug", name: "Dead bug", sets: "12 sets")],
+                spoken: "Full body",
+            )
+            .padding(.top, Spacing.lg)
         }
         assertThemedSnapshots(of: view, width: Self.screenWidth, includingLight: true)
     }
