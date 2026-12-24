@@ -77,6 +77,9 @@ public final class AppSession {
     @ObservationIgnored let leftOpenMemory: LeftOpenMemory
     /// Whether a workout is in progress: unlike `workoutSession`, no set logged changes it.
     public private(set) var isInProgress = false
+    /// The Watch's newest heart rate in the workout, as `PhoneLink` heard it; shown while fresh
+    /// (`HeartRate.shown(_:startedAt:at:)`). Never stored.
+    public internal(set) var heartRate: HeartRate?
     /// Every exercise there is to pick, the ones created this session included.
     public internal(set) var exercises: ExerciseList
     /// The exercises whose delete is confirmed and not yet stored

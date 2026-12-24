@@ -40,6 +40,17 @@ enum LaunchOptions {
         }
     }
 
+    /// `-heartRate <bpm>`: a workout's bar shows this heart rate, always fresh, as a simulator
+    /// has no Watch reading one.
+    static var heartRate: HeartRate? {
+        UserDefaults.standard.object(forKey: "heartRate").flatMap { _ in
+            HeartRate(
+                beatsPerMinute: UserDefaults.standard.double(forKey: "heartRate"),
+                at: .distantFuture,
+            )
+        }
+    }
+
     /// With `resetsStore`, a workout to launch into in place of a new one: `-seedExercises`
     /// lists built-in exercise ids, comma-separated, and `-seedName` names it. A test that needs
     /// rows but doesn't check adding them starts with them, rather than spending seconds an add

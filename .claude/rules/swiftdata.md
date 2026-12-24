@@ -63,4 +63,4 @@ A row's `exerciseID` resolves through `ExerciseList`, the customized built-ins (
 with a `note` (V22) that Clear keeps and a `kind` (V23); a row
 it can't resolve is left out, and kept by saves. `deleteExercise` removes its rows too.
 V28's `StoredLastNumbers` holds what an exercise was last set at, for its next add (`LastNumbers`).
-V24's `StoredEquipment`: the person's pieces, with (V25) a `property`, and (V29) any piece's own `weightUnit`: a built-in's row holds only that.
+V24's `StoredEquipment`: the person's pieces, with (V25) a `property`, and (V29) any piece's own `weightUnit`.

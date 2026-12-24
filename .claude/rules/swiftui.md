@@ -84,7 +84,7 @@ with the feature.
 - Log: `LogScreen`, `LogScreen+Tabs.swift`, `WorkoutSessionScreen`, `DayGrid`, `LogRow`,
   `CountRow`, `PillButtonStyle`, `WorkoutLog`, `LogPeriod`, `PromptRow`, `CutAway`. Add exercise, Customize: `ExercisePicker`, `ExerciseListView`, `CustomizeScreen`,
   `ExerciseForm`, `EquipmentChecklist`, `EquipmentEditor`, `BarSearchField` (`BarSearchPhase`), `FilterBar`, `ChipSheet`, `FilterButtonRow`, `CreateLabel` (both lists').
-- The title and a generated name typing in: `TitleTextView`, `EditableTitle+Typing.swift`,
+- The title, its length (`NameAndLength`), and a generated name typing in: `TitleTextView`, `EditableTitle+Typing.swift`,
   `SuggestionTiming`. The exercise sheet: `ValueRow`, `ValueRuler` (`RulerScale`), `TimePiece`,
   `PlanValueRow`, each set's own `SetSteps`, `SegmentedChoice`, `PiecedValue`, `ExerciseSheet.swift`, its note `NoteCard` and `NoteSheet`; a set's own, `SetSheet` (`SheetFit`). The current exercise's
   numbers: `CurrentFigures`, sized by `CurrentFigure`; `LoggedSets`.
