@@ -103,7 +103,7 @@ private struct EndWorkoutDialog: ViewModifier {
 }
 
 /// The heart rate from the Watch, leading in the bar from Start's first frame, a button that shows
-/// or hides what is known of it (`HeartRatePopover`): the newest reading, or that one is being
+/// or hides what is known of it (`HeartRateCard`): the newest reading, or that one is being
 /// looked for, has stopped, isn't coming, or takes setting up (`HeartRateStatus`). With no Watch
 /// to read one, or Apple Health off, there is nothing there.
 struct WorkoutHeartRate: View {
@@ -111,13 +111,14 @@ struct WorkoutHeartRate: View {
     let live: LiveWorkout
     /// Whether the bar shows it, without which its heart keeps still.
     let isShown: Bool
-    @Binding var isPopoverOpen: Bool
+    @Binding var isCardOpen: Bool
 
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
     /// When the status last changed by itself, which draws it again.
     @State private var shownAt = Date.distantPast
     @State private var last = KeptStatus()
+    @AccessibilityFocusState private var isFocused: Bool
 
     var body: some View {
         let now = max(shownAt, .now)
@@ -127,16 +128,23 @@ struct WorkoutHeartRate: View {
                 HeartRateButton(
                     face,
                     spoken: status.spoken(at: now, locale: locale),
-                    isOn: isPopoverOpen,
-                    action: { isPopoverOpen.toggle() },
+                    isOn: isCardOpen,
+                    action: { isCardOpen.toggle() },
                 )
                 .environment(\.heartsBeat, isShown)
                 .accessibilityIdentifier("workout.heartRate")
+                .accessibilityFocused($isFocused)
                 .transition(.opacity)
             }
         }
         .animation(.fade, value: status == .none)
         .hiddenBehindDrawer()
+        // VoiceOver comes back to where it opened the card from.
+        .onChange(of: isCardOpen) {
+            if !isCardOpen {
+                isFocused = true
+            }
+        }
         .task(id: Wait(signals: session.shownHeartRateSignals, from: shownAt)) {
             guard let next = session.shownHeartRateSignals?.nextChange(after: max(shownAt, .now)),
                   await (try? Task.sleep(

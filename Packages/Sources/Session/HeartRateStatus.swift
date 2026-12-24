@@ -3,7 +3,7 @@ import Health
 import WorkoutStore
 
 /// Where the heart rate of the workout in progress stands on the phone, for the button in its bar
-/// and the popover from it. `HeartRateSignals.status(at:)` is the one rule for it.
+/// and the card it brings up. `HeartRateSignals.status(at:)` is the one rule for it.
 public nonisolated enum HeartRateStatus: Equatable, Sendable {
     /// No button: no Watch with the app to read one, or Apple Health off or not on the phone,
     /// which Settings is the way back from.

@@ -63,7 +63,7 @@ struct WorkoutTimeLabelSnapshotTests {
         )
     }
 
-    @Test("The heart rate's button: its popover open, and closed with each face")
+    @Test("The heart rate's button: its card open, and closed with each face")
     func heartRateButton() {
         assertThemedSnapshots(
             of: list {

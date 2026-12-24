@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The heart rate in a workout's bar, in glass of its own as tall as the time key's: the heart
 /// and the number, or what stands for them (`HeartRateLabel`). A tap shows or hides what is known
-/// of it in a popover under the button; while that shows, the button is filled brighter.
+/// of it in a card under the bar; while that shows, the button is filled brighter.
 public struct HeartRateButton: View {
     private let face: HeartRateFace
     private let spoken: String

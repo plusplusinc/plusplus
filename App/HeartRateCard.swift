@@ -3,16 +3,17 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// What the heart rate button's popover shows: the workout's heart rate from its start to now,
+/// What the heart rate button brings up: the workout's heart rate from its start to now,
 /// moving with the time from the first second, with its low, average, and high
 /// (`LiveHeartRateChart`); or, with none coming, why, and what to do (`HeartRateNotice`).
 ///
 /// A finger on the chart picks the nearest set, which stays named a moment after the finger lifts
 /// (`namedFor`), or until the next log.
-struct HeartRatePopover: View {
+struct HeartRateCard: View {
     let session: AppSession
     /// The workout as drawn, which the bar still holds as it ends.
     let live: LiveWorkout
+    let close: () -> Void
 
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
@@ -20,23 +21,25 @@ struct HeartRatePopover: View {
     /// The set picked, and how many were logged then.
     @State private var picked: (mark: HeartRateTrace.Mark, sets: Int)?
     @State private var isTouched = false
+    @AccessibilityFocusState private var isFocused: Bool
 
-    /// How wide it is, where the screen has the room.
-    private static let width: CGFloat = 370
     /// How long a set stays named once the finger lifts.
     private static let namedFor: Duration = .seconds(2)
 
     var body: some View {
-        ScrollView {
-            // On the workout's own seconds, so the dot moves with the time in the bar.
-            TimelineView(.periodic(from: live.workoutSession.clockStart, by: 1)) { context in
-                content(drawing(at: max(context.date, .now)))
+        FittingLayout {
+            ScrollView {
+                // On the workout's own seconds, so the dot moves with the time in the bar.
+                TimelineView(.periodic(from: live.workoutSession.clockStart, by: 1)) { context in
+                    content(drawing(at: max(context.date, .now)))
+                }
+                .padding(Spacing.md)
             }
-            .padding(Spacing.md)
+            // It scrolls only at a text size too large for the screen.
+            .scrollBounceBehavior(.basedOnSize)
         }
-        // It scrolls only at a text size too large for the screen.
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(idealWidth: Self.width, maxWidth: Self.width)
+        .clipShape(.rect(cornerRadius: Radius.card))
+        .glassEffect(.regular, in: .rect(cornerRadius: Radius.card))
         // Opened, or looked at again: Apple Health may have more by now.
         .task(id: scenePhase) {
             if scenePhase == .active {
@@ -48,7 +51,11 @@ struct HeartRatePopover: View {
                   await (try? Task.sleep(for: Self.namedFor)) != nil else { return }
             picked = nil
         }
-        .accessibilityIdentifier("workout.heartRateGraph")
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("workout.heartRateCard")
+        .accessibilityFocused($isFocused)
+        .accessibilityAction(.escape, close)
+        .onAppear { isFocused = true }
     }
 
     private func content(_ drawing: Drawing) -> some View {
@@ -106,7 +113,7 @@ struct HeartRatePopover: View {
     }
 
     /// The readings go as the workout ends (`AppSession.heartRates`), so the last drawing holds
-    /// while the popover goes.
+    /// while the card goes.
     private func drawing(at now: Date) -> Drawing {
         if session.workoutSession?.id == live.workoutSession.id,
            let status = session.shownHeartRateSignals?.status(at: now)
@@ -145,7 +152,7 @@ private final class KeptDrawing {
     var drawing: Drawing?
 }
 
-/// What the popover's chart shows at a moment.
+/// What the card's chart shows at a moment.
 private struct Drawing {
     let status: HeartRateStatus
     let trace: LiveHeartRateTrace
@@ -276,36 +283,63 @@ extension HeartRate {
     }
 }
 
-/// Where the popover points: nothing to see, under the heart rate button at the bar's bottom edge.
-/// From the button itself, iOS 27 grew it out of the button's glass and over the button. While it
-/// shows, the system takes a tap anywhere outside it, the button and the keys too, to close it,
-/// and nothing else. It goes with the button. A view of its own, so a reading draws it again and
-/// not the whole workout screen.
-struct HeartRatePopoverAnchor: View {
+/// The heart rate button's card, over the screen just under the bar while it is open. It takes no
+/// tap but its own: the bar, the keys, and the list work beside it as they do without it. It goes
+/// with a tap on the button or in the list (`WorkoutScreen.tappedList(at:)`), and with the button;
+/// a scroll or a set logged leaves it. A sheet covers it, as part of the screen.
+///
+/// It grows out of the button's corner as it fades in, and goes the same way; with Reduce Motion it
+/// fades. It is as tall as what it says, and no taller than the room above the keys, which it
+/// then scrolls in. Not a system popover, which takes the first tap anywhere to close itself.
+///
+/// A view of its own, so a reading draws it again and not the whole workout screen.
+struct HeartRateCardHost: View {
     let session: AppSession
     let live: LiveWorkout?
     @Binding var isOpen: Bool
 
-    /// How far in the arrow is: under the button, right of its middle, as nearer the popover's
-    /// corner than this the arrow squared the corner off.
-    private static let arrowInset: CGFloat = 78
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// How small it starts, out of the button's corner.
+    private static let grownFrom = 0.9
 
     var body: some View {
         // The same at any time: only what can change a status by itself does with it.
         let hasButton = session.shownHeartRateSignals.map { $0.status(at: .now) != .none } ?? false
-        Color.clear
-            .frame(width: 1, height: 1)
-            .popover(
-                isPresented: Binding { isOpen && hasButton } set: { isOpen = $0 },
-                arrowEdge: .top,
-            ) {
-                if let live {
-                    HeartRatePopover(session: session, live: live)
-                        .presentationCompactAdaptation(.popover)
-                }
+        let isShown = isOpen && hasButton
+        ZStack(alignment: .top) {
+            if isShown, let live {
+                HeartRateCard(session: session, live: live, close: { isOpen = false })
+                    .transition(
+                        reduceMotion ? .opacity
+                            : .scale(scale: Self.grownFrom, anchor: .topLeading)
+                            .combined(with: .opacity),
+                    )
             }
-            .accessibilityHidden(true)
-            .padding(.leading, Self.arrowInset)
+        }
+        .padding(.horizontal, Spacing.md)
+        .padding(.vertical, Spacing.xs)
+        .animation(reduceMotion ? .fade : .tapChange, value: isShown)
+    }
+}
+
+/// As tall as its one view's content, or as the room offered where that is less.
+private struct FittingLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        let whole = subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(
+            width: proposal.width ?? whole.width,
+            height: min(whole.height, proposal.height ?? .infinity),
+        )
+    }
+
+    func placeSubviews(
+        in bounds: CGRect,
+        proposal _: ProposedViewSize,
+        subviews: Subviews,
+        cache _: inout (),
+    ) {
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 
@@ -317,8 +351,8 @@ extension WorkoutScreen {
         }
     }
 
-    var heartRatePopover: some View {
-        HeartRatePopoverAnchor(
+    var heartRateCard: some View {
+        HeartRateCardHost(
             session: session,
             // The workout the bar draws, as it ends too.
             live: (session.workoutSession ?? phase.endingWorkoutSession)
