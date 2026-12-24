@@ -128,7 +128,8 @@ struct WorkoutHeartRate: View {
     @State private var shownAt = Date.distantPast
 
     var body: some View {
-        HeartRateLabel(beats)
+        let shown = shown
+        HeartRateLabel(shown?.text, rate: shown?.rate)
             .hiddenBehindDrawer()
             .task(id: reading) {
                 guard let reading else { return }
@@ -139,15 +140,15 @@ struct WorkoutHeartRate: View {
             }
     }
 
-    private var beats: String? {
-        guard case let .reading(beats) = HeartRate.shown(
+    private var shown: (text: String, rate: Int)? {
+        guard case let .reading(text, rate) = HeartRate.shown(
             reading,
             startedAt: start,
             // Now too, so a screen built again never draws an old one for a frame.
             at: max(shownAt, .now),
             locale: locale,
         ) else { return nil }
-        return beats
+        return (text, rate)
     }
 
     private var reading: HeartRate? {

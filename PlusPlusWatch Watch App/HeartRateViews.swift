@@ -77,17 +77,22 @@ extension HeartRate.Shown {
     /// How many digits wide the number shows: its own, the waiting dots' room, or none.
     var digits: Int {
         switch self {
-        case let .reading(beats): beats.count
+        case let .reading(beats, _): beats.count
         case .waiting: WaitingDots.room.count
         case .noReading: 0
         }
     }
 
     var isReading: Bool {
-        if case .reading = self {
-            true
+        rate != nil
+    }
+
+    /// The beats a minute the heart beats at; nil with no reading.
+    var rate: Int? {
+        if case let .reading(_, beats) = self {
+            beats
         } else {
-            false
+            nil
         }
     }
 }
@@ -111,7 +116,7 @@ private struct HeartRateNumber: View {
 
     var body: some View {
         switch shown {
-        case let .reading(beats):
+        case let .reading(beats, _):
             Text(verbatim: beats)
                 .dimForeground(.pp(.textPrimary), dimmed: .pp(.textSecondary))
                 .contentTransition(reduceMotion ? .identity : .numericText())
@@ -176,12 +181,15 @@ private struct WaitingDots: View {
     private static let onBaseline = Alignment(horizontal: .center, vertical: .lastTextBaseline)
 }
 
-/// The heart: filled red with a fresh reading, a gray outline without one, read as "nothing
-/// yet"; wrist down either dims to half. One heart, the fill fading over the outline in its
+/// The heart: filled red with a fresh reading, beating at it (`beats(at:)`), a gray outline
+/// without one, read as "nothing yet"; wrist down either dims to half, and it doesn't beat. One
+/// heart, the fill fading over the outline in its
 /// place, so a heart that moves as the number comes moves as one: the symbol's replace draws
 /// the old symbol where it was and the new where it goes, two hearts for a frame.
 private struct HeartMark: View {
     let shown: HeartRate.Shown
+    @Environment(\.isLuminanceReduced) private var isWristDown
+    @Environment(\.forcesDim) private var forcesDim
 
     var body: some View {
         ZStack {
@@ -190,6 +198,7 @@ private struct HeartMark: View {
                 .opacity(shown.isReading ? 0 : 1)
             Image(systemName: "heart.fill")
                 .foregroundStyle(Color.red)
+                .beats(at: isWristDown || forcesDim ? nil : shown.rate)
                 .opacity(shown.isReading ? 1 : 0)
         }
         .dimOpacity(up: 1, down: 0.5)
@@ -197,7 +206,7 @@ private struct HeartMark: View {
 
     static func spoken(_ shown: HeartRate.Shown) -> String {
         switch shown {
-        case let .reading(beats): String(localized: "Heart rate, \(beats) beats per minute")
+        case let .reading(beats, _): String(localized: "Heart rate, \(beats) beats per minute")
         case .waiting: String(localized: "Heart rate, measuring")
         case .noReading: String(localized: "Heart rate, no reading")
         }

@@ -39,8 +39,8 @@ public struct HeartRate: Equatable, Sendable {
 
     /// What the pages show of the heart rate.
     public enum Shown: Equatable, Sendable {
-        /// A fresh reading's number, "124".
-        case reading(String)
+        /// A fresh reading's number as it reads, "124", and the beats a minute it is.
+        case reading(String, beats: Int)
         /// No reading yet in a workout started under `waitsFor` ago.
         case waiting
         /// No fresh reading: none after the wait, one gone stale, or reading denied, which
@@ -59,7 +59,8 @@ public struct HeartRate: Equatable, Sendable {
         locale: Locale = .current,
     ) -> Shown {
         if let reading, reading.at >= start {
-            return reading.shown(at: now, locale: locale).map(Shown.reading) ?? .noReading
+            return reading.shown(at: now, locale: locale)
+                .map { .reading($0, beats: reading.beats) } ?? .noReading
         }
         return now.timeIntervalSince(start) < waitsFor ? .waiting : .noReading
     }
