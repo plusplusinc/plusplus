@@ -239,13 +239,12 @@ extension FinishedWorkoutTests {
                 + (0 ..< 10).map { reading(600 + Double($0) * 5, 140) },
         )
         let line = try #require(finished.heartRateLine)
-        #expect(line.average == 120)
-        #expect(line.highest == 140)
+        #expect(HeartRateSummary(of: finished.heartRates)?.figures(locale: locale)
+            == ["low 100", "avg 120", "high 140"])
         #expect(line.runs.count == 2)
         #expect(line.runs[0].allSatisfy { $0.level == 0 })
         #expect(line.runs[1].allSatisfy { $0.level == 1 })
-        #expect(finished.workoutSession.spokenFigures(averageBeats: 120, locale: locale)
-            == "42 minutes, 1 set, average heart rate 120")
+        #expect(finished.workoutSession.spokenFigures(locale: locale) == "42 minutes, 1 set")
     }
 
     @Test("Heart rate over the link: thinned to fit, and back as it was to the second and beat")

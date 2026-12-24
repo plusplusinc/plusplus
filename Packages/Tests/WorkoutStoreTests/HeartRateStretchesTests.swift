@@ -85,7 +85,6 @@ struct HeartRateStretchesTests {
     func sets() throws {
         let finished = try finished()
         let line = try #require(finished.heartRateLine)
-        #expect(line.detail(locale: locale) == "high 150 bpm")
         #expect(line.marks.map(\.beats) == [100, 120, 140])
         let sets = finished.heartRateSets(
             of: finished.workoutSession.loggedExercises(in: .builtIn),
@@ -136,8 +135,8 @@ struct HeartRateStretchesTests {
             return HeartRate(beatsPerMinute: isPaused ? 60 : 120, at: date)
         })
         let line = try #require(finished.heartRateLine)
-        #expect(line.average == 120)
-        #expect(line.highest == 120)
+        #expect(HeartRateSummary(of: finished.heartRates)?.figures(locale: locale)
+            == ["low 120", "avg 120", "high 120"])
         #expect(line.runs.count == 2)
         #expect(line.runs[0].last?.at == 0.5)
         #expect(line.runs[1].first?.at == 0.5)

@@ -45,7 +45,6 @@ struct FinishedSnapshotTests {
     private static let figures = WorkoutFigures(
         length: .init("42", "minutes"),
         sets: .init("9", "sets"),
-        heartRate: .init("132", "avg bpm"),
         spoken: "42 minutes",
     )
 

@@ -18,26 +18,10 @@ public struct HeartRateLine: Equatable, Sendable {
         public let level: Double
     }
 
-    /// Beats a minute, whole.
-    public let average: Int
-    /// The line reaches it.
-    public let highest: Int
     /// Two or three, lowest first.
     public let marks: [Mark]
     /// The line, broken where the Watch stopped reading for a while.
     public let runs: [[Point]]
-
-    /// "high 160 bpm".
-    public func detail(locale: Locale = .current) -> String {
-        "high \(highest.localized(locale)) bpm"
-    }
-
-    /// What the chart is, with its average and highest, for VoiceOver.
-    public func spoken(locale: Locale = .current) -> String {
-        "Heart rate during the workout, with a mark for each set. "
-            + "\(average.localized(locale)) beats per minute on average, "
-            + "\(highest.localized(locale)) at its highest"
-    }
 }
 
 /// A set done, where it stands on the heart rate line.
@@ -121,8 +105,6 @@ extension FinishedWorkout {
         guard let low = drawn.min() else { return nil }
         let scale = HeartRateScale(low ... highest)
         return HeartRateLine(
-            average: Self.average(beats),
-            highest: Int(highest.rounded()),
             marks: scale.lines.map { .init(beats: $0, level: scale.level(Double($0))) },
             runs: runs.map { run in
                 run.map { point in
