@@ -27,7 +27,7 @@ scripts/test.sh          # package and script tests on macOS, no simulator, seco
 scripts/build.sh         # app for the simulator, compact diagnostics
 scripts/test.sh sim      # everything on the simulator, including snapshots
 scripts/run.sh           # build, install, launch, screenshot
-scripts/device.sh        # the same on the iPhone, else an install link
+scripts/device.sh "<what's new>"  # the same on the iPhone, else an install link
 scripts/sim.sh shots     # light, dark, and XXXL screenshots of the running app
 scripts/lint.sh --fix    # SwiftFormat, SwiftLint, US English
 ```

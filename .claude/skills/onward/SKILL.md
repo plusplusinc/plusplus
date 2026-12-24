@@ -37,7 +37,8 @@ Their time goes to product calls and trying builds.
   it and say so in a line. A tooling design that needs a step from them is redone until it
   doesn't, if it can be.
 - **Show early.** What they can see goes on their phone the moment it builds
-  (`scripts/device.sh` from the slice's worktree), before tests, cleanup, or review. They read
+  (`scripts/device.sh "<how it differs from main>" "<what to try>"` from the slice's worktree;
+  the app shows them those lines), before tests, cleanup, or review. They read
   on a phone, so a file on the Mac never reaches them.
 - **Draw a choice of look or behavior before asking or building it**: phone-size frames on a
   Design canvas (Artifact `quickstart`, intent "design"), from real screenshots with the longest
