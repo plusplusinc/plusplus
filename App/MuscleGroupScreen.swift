@@ -130,7 +130,7 @@ struct MuscleGroupScreen: View {
                     .padding(.vertical, Spacing.md)
                 RowLine()
             }
-            ForEach(soonestFirst(workouts, next: next)) { item in
+            ForEach(workouts.soonestFirst(day: next.day)) { item in
                 workoutRow(item, next: next)
                 RowLine()
             }
@@ -151,15 +151,6 @@ struct MuscleGroupScreen: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("group.create")
         }
-    }
-
-    /// The soonest up first, then those on no day, a tie in the list's order.
-    private func soonestFirst(_ workouts: [GroupWorkout], next: WorkoutNext) -> [GroupWorkout] {
-        workouts
-            .map { (workout: $0, day: next.day(of: $0.id) ?? .distantFuture) }
-            .enumerated()
-            .sorted { ($0.element.day, $0.offset) < ($1.element.day, $1.offset) }
-            .map(\.element.workout)
     }
 
     private func workoutRow(_ item: GroupWorkout, next: WorkoutNext) -> some View {

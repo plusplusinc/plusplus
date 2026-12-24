@@ -73,6 +73,19 @@ struct GroupDetailTests {
         #expect(core.workouts.first?.exercisesText(locale: Fixture.locale) == "Plank, Side plank")
     }
 
+    @Test("The soonest up comes first, then those on no day, a tie in the list's order")
+    func soonestFirst() throws {
+        let workouts = try detail(workouts: ["A", "B", "C", "D", "E"].map {
+            try workout($0, ["plank"])
+        }).workouts
+        let days = [
+            workouts[1].id: Fixture.now,
+            workouts[2].id: Date.distantPast,
+            workouts[4].id: Fixture.now,
+        ]
+        #expect(workouts.soonestFirst { days[$0] }.map(\.workout.name) == ["C", "B", "E", "A", "D"])
+    }
+
     @Test("The words fit each group: an arm workout, a leg exercise, and \"back exercises\"")
     func words() {
         #expect(MuscleGroup.core.workoutsTitle == "Workouts with core")

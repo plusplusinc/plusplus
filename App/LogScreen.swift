@@ -272,9 +272,7 @@ struct LogScreen: View {
             default: nil
             }
         } set: { group in
-            if let group {
-                session.openMuscleGroup(group)
-            } else {
+            if group == nil {
                 session.popMuscleGroup()
             }
         }

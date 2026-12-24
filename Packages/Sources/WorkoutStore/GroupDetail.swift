@@ -42,6 +42,17 @@ extension [Workout] {
     }
 }
 
+extension [GroupWorkout] {
+    /// The soonest up first, by the `day` each comes up on, then those on none, a tie in this
+    /// list's order.
+    public func soonestFirst(day: (Workout.ID) -> Date?) -> [GroupWorkout] {
+        map { (workout: $0, day: day($0.id) ?? .distantFuture) }
+            .enumerated()
+            .sorted { ($0.element.day, $0.offset) < ($1.element.day, $1.offset) }
+            .map(\.element.workout)
+    }
+}
+
 extension WorkoutLog {
     /// `group` at `now`, with the saved `workouts`. Its sets are Balance's, so the weeks add up to
     /// the count on its row.
