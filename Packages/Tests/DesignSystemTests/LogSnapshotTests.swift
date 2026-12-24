@@ -178,7 +178,7 @@ struct LogSnapshotTests {
                         )
                     },
             )
-            .padding(.bottom, Spacing.lg)
+            .padding(.bottom, Spacing.xl)
             LinkRow("Core workouts", systemImage: "checklist")
         }
         assertThemedSnapshots(of: view, width: Self.screenWidth, includingLight: true)

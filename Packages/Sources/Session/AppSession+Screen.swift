@@ -194,7 +194,7 @@ extension AppSession {
     /// Stops the trip under way, leaving the drawer to the caller, and the mark where it got to
     /// until the drawer next starts to show, as the app goes to show `place`. A finish's workout
     /// waits for Log only where that is Log: left for a Log shown days later, it was left out of
-    /// History, then brought in.
+    /// History, then brought in. Workouts' filter likewise goes unless that is Workouts.
     func endTrip(showing place: Showing) {
         trip?.beats?.cancel()
         trip = nil
