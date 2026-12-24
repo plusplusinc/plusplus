@@ -18,38 +18,6 @@ public struct GroupRecency: Identifiable, Equatable, Sendable {
     }
 }
 
-/// A saved workout that trains a muscle group, and the sets it gives it.
-public struct GroupWorkout: Identifiable, Equatable, Sendable {
-    public let workout: Workout
-    /// The sets planned for it, one done a side at a time counted once, as Balance will count
-    /// them once logged.
-    public let sets: Int
-
-    public var id: Workout.ID {
-        workout.id
-    }
-}
-
-extension [Workout] {
-    /// The workouts with sets that Balance counts toward `group`, most sets first, a tie in this
-    /// list's order. Counted by the groups Balance counts (`Exercise.muscleGroups`), so doing one
-    /// raises the group's count by what is shown here.
-    public func training(_ group: MuscleGroup) -> [GroupWorkout] {
-        map { workout in
-            GroupWorkout(
-                workout: workout,
-                sets: workout.exercises
-                    .filter { $0.exercise.muscleGroups.contains(group) }
-                    .reduce(0) { $0 + $1.rounds.count },
-            )
-        }
-        .filter { $0.sets > 0 }
-        .enumerated()
-        .sorted { ($1.element.sets, $0.offset) < ($0.element.sets, $1.offset) }
-        .map(\.element)
-    }
-}
-
 /// How the work is spread: the muscle groups by their sets, and which were not worked lately.
 public struct Balance: Equatable, Sendable {
     /// All six groups, fewest sets first, ties in declaration order.

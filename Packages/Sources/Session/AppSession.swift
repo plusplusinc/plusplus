@@ -53,8 +53,6 @@ public final class AppSession {
     @ObservationIgnored var beatClock: any Clock<Duration> = ContinuousClock()
     /// Where the app is, under the drawer (`Screen`).
     public internal(set) var screen = Screen.workout
-    /// Counts the arrivals on Log with a workout to bring in, each a fresh Log (`arriveOnLog()`).
-    public internal(set) var logArrivals = 0
     /// The finished workout sessions as of the last read (`refreshLog()`), with any finished since
     /// (`finish(at:)`); nil until the first read.
     public internal(set) var log: WorkoutLog?
@@ -278,8 +276,8 @@ public final class AppSession {
         onWorkoutChange.forEach { $0(write) }
     }
 
-    /// Pushes a saved workout onto the Workouts screen, onto Week from its order, or onto Log from
-    /// a Balance row, where back returns, marked opened, so a relaunch opens it. The open one shows
+    /// Pushes a saved workout onto the Workouts screen, or onto Week from its order, where back
+    /// returns, marked opened, so a relaunch opens it. The open one shows
     /// as it is now, edits included, and is marked opened too: after a finish it is still the one
     /// held. One the store can't read, as with the phone's storage full, opens as it is listed.
     public func open(
@@ -287,7 +285,7 @@ public final class AppSession {
         weightUnit: WeightUnit,
         from place: Showing = .workouts,
     ) async {
-        let pushed = pushedScreen(on: place)
+        let pushed: Screen = place == .week ? .weekWorkout : .pushedWorkout
         guard !isSwitching else { return }
         guard id != current.id else {
             show(current, on: pushed)

@@ -15,8 +15,6 @@ extension AppSession {
         case weekWorkout
         /// Log, its tabs showing.
         case log
-        /// The open workout, pushed onto Log from a Balance row, or made from one.
-        case logWorkout
         /// A finished workout session, pushed onto Log from its History tab.
         case workoutSession(WorkoutSession.ID)
         /// The workout just finished, until Done goes on to Log.
@@ -26,7 +24,7 @@ extension AppSession {
         /// drawer.
         public var isPushed: Bool {
             switch self {
-            case .pushedWorkout, .weekWorkout, .logWorkout, .workoutSession: true
+            case .pushedWorkout, .weekWorkout, .workoutSession: true
             case .workout, .workouts, .week, .log, .finished: false
             }
         }
@@ -190,13 +188,13 @@ extension AppSession {
         switch place {
         case .workouts: screen = .workouts
         case .week: screen = .week
-        case .log: arriveOnLog()
+        case .log: screen = .log
         case .finished: screen = .finished
         case .workout: break
         }
     }
 
-    /// Pops the workout pushed onto the Workouts screen, Week, or Log, showing that screen again,
+    /// Pops the workout pushed onto the Workouts screen or Week, showing that screen again,
     /// as its back button and back swipe do. A push goes through `open`, `startNew`, or
     /// `startNewInWeek`. Add exercise goes with the workout, and so does New's ask to open it: a
     /// sheet set as a back swipe ends, with nothing left to show it, would otherwise come up over
@@ -211,56 +209,43 @@ extension AppSession {
         case .weekWorkout:
             screen = .week
             leaveWeekIfEmpty()
-        case .logWorkout: screen = .log
         default: return
         }
         opensAddExerciseOnShow = false
         addExercise = nil
     }
 
-    /// Pushes a new, empty workout onto `place`, the Workouts screen or Log; an empty one open
-    /// already is shown as it is. Nothing is saved for the new workout until it changes. Either
+    /// Pushes a new, empty workout onto the Workouts screen; an empty one open already is shown
+    /// as it is. Nothing is saved for the new workout until it changes. Either
     /// way Add exercise starts with no filter: to the person, New is a different workout.
-    public func startNew(on place: Showing = .workouts) async {
+    public func startNew() async {
         guard !isSwitching else { return }
         addExerciseFilter = ExerciseFilter()
         guard !current.holdsNothing else {
-            return show(current, on: pushedScreen(on: place))
+            return show(current)
         }
-        await switchTo(pushing: pushedScreen(on: place)) { Workout() }
+        await switchTo { Workout() }
     }
 
-    /// New from the Workouts list's Create workout row, shown while any of its filters is on, or
-    /// from Balance's, on Log, for a muscle group no workout trains: `startNew()`, then Add
+    /// New from the Workouts list's Create workout row, shown while any of its filters is on:
+    /// `startNew()`, then Add
     /// exercise starts on the list's Muscle and Equipment filters, its Length carrying nothing,
     /// and comes up by itself once the workout screen has arrived and the new workout has rested
     /// (`takeAddExerciseOnShow(after:isTouched:)`), with no filter if none carried.
-    public func startNew(
-        from listFilter: WorkoutFilter,
-        on place: Showing = .workouts,
-    ) async {
+    public func startNew(from listFilter: WorkoutFilter) async {
         guard !isSwitching else { return }
-        await startNew(on: place)
+        await startNew()
         guard current.holdsNothing else { return }
         // After the show, whose reset on a new workout's id would wipe it.
         addExerciseFilter = listFilter.carried
         opensAddExerciseOnShow = true
     }
 
-    /// The list a screen a workout is pushed onto draws, Workouts, Routine, or Log: `held`, the
+    /// The list a screen a workout is pushed onto draws, Workouts or Routine: `held`, the
     /// list as the push left it, while something is pushed, so an edit to the workout redraws
     /// nothing hidden; the list as it is now once nothing is, whatever popped it.
     public func listed(heldWhilePushed held: [Workout]?) -> [Workout] {
         if screen.isPushed, let held { held } else { listed }
-    }
-
-    /// The screen a workout opened from `place` is pushed onto it as.
-    func pushedScreen(on place: Showing) -> Screen {
-        switch place {
-        case .week: .weekWorkout
-        case .log: .logWorkout
-        case .workouts, .workout, .finished: .pushedWorkout
-        }
     }
 
     /// The place showing: the Workouts screen, Log, or a workout, which the drawer marks as
@@ -270,7 +255,7 @@ extension AppSession {
         case .workouts: .workouts
         case .week: .week
         case .log, .workoutSession: .log
-        case .workout, .pushedWorkout, .weekWorkout, .logWorkout: .workout
+        case .workout, .pushedWorkout, .weekWorkout: .workout
         case .finished: .finished
         }
     }

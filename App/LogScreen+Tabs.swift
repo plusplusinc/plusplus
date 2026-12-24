@@ -3,9 +3,8 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-// Two of Log's three tabs: History's count, calendar, and list, and Diff's rows and rule
-// (Balance is `LogScreen+Balance.swift`'s). The period they read over is named once, in the bar
-// (`LogScreen.periodText`).
+// Log's three tabs: History's count, calendar, and list; Diff's rows and rule; Balance's caption
+// and groups. The period they read over is named once, in the bar (`LogScreen.periodText`).
 
 extension LogScreen {
     /// History with nothing logged, under the empty calendar.
@@ -233,6 +232,32 @@ extension LogScreen {
             ].compactMap(\.self).joined(separator: ", "),
         )
         .overlay(alignment: .bottom) { RowLine() }
+    }
+
+    /// Balance: its "Sets" caption, a heading for VoiceOver's rotor, over the muscle groups.
+    @ViewBuilder
+    func balanceTab(_ log: WorkoutLog) -> some View {
+        let balance = log.balance(in: session.exercises, now: now, calendar: calendar)
+        let most = balance.mostSets
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Sets")
+                .font(.ppRowDetail)
+                .foregroundStyle(.pp(.textSecondary))
+                .accessibilityAddTraits(.isHeader)
+                .padding(.bottom, Spacing.md)
+            // No line between the groups: their bars part them, a section's room apart.
+            VStack(alignment: .leading, spacing: Spacing.lg) {
+                ForEach(balance.groups) { group in
+                    CountRow(
+                        group.group.name,
+                        count: group.sets.localized(locale),
+                        fraction: most > 0 ? Double(group.sets) / Double(most) : 0,
+                        isStressed: group.isMissed,
+                        spoken: group.spokenText(locale: locale),
+                    )
+                }
+            }
+        }
     }
 
     /// A workout session's name as it was, New workout for an empty one.

@@ -5,18 +5,8 @@ extension AppSession {
     /// Shows Log and closes the drawer.
     public func showLog() {
         endTrip(showing: .log)
-        arriveOnLog()
-        closeDrawer()
-    }
-
-    /// Puts Log up. With a workout just finished to bring in, a Log of its own (`logArrivals`),
-    /// open on History: one finished from Log's own Balance would otherwise come back to the Log
-    /// it was pushed from, on Balance, with nothing to bring the workout in.
-    func arriveOnLog() {
         screen = .log
-        if justFinished != nil {
-            logArrivals += 1
-        }
+        closeDrawer()
     }
 
     /// Pushes a finished workout session onto Log, read-only.
