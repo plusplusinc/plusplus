@@ -40,7 +40,11 @@ public struct PausedKeys: View {
                     onKey()
                 }
             } label: {
+                // A word alone shrinks at the largest text sizes, where beside End it broke
+                // within itself, "Contin-ue"; two still wrap.
                 Text(verbatim: text)
+                    .lineLimit(text.contains(" ") ? nil : 1)
+                    .minimumScaleFactor(0.5)
             }
             .buttonStyle(.primaryKey)
             .accessibilityLabel(spoken)
