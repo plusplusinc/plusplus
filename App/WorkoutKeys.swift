@@ -111,6 +111,10 @@ struct WorkoutHeartRate: View {
     let live: LiveWorkout
     /// Whether the bar shows it, without which its heart keeps still.
     let isShown: Bool
+    /// The card's, and this button's.
+    let touches: TouchRegions
+    /// Each of VoiceOver's escapes from the card comes back here.
+    let escapes: Int
     @Binding var isCardOpen: Bool
 
     @Environment(\.locale) private var locale
@@ -131,6 +135,7 @@ struct WorkoutHeartRate: View {
                     isOn: isCardOpen,
                     action: { isCardOpen.toggle() },
                 )
+                .touchRegion(touches)
                 .environment(\.heartsBeat, isShown)
                 .accessibilityIdentifier("workout.heartRate")
                 .accessibilityFocused($isFocused)
@@ -139,12 +144,7 @@ struct WorkoutHeartRate: View {
         }
         .animation(.fade, value: status == .none)
         .hiddenBehindDrawer()
-        // VoiceOver comes back to where it opened the card from.
-        .onChange(of: isCardOpen) {
-            if !isCardOpen {
-                isFocused = true
-            }
-        }
+        .onChange(of: escapes) { isFocused = true }
         .task(id: Wait(signals: session.shownHeartRateSignals, from: shownAt)) {
             guard let next = session.shownHeartRateSignals?.nextChange(after: max(shownAt, .now)),
                   await (try? Task.sleep(
