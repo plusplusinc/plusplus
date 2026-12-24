@@ -59,15 +59,6 @@ struct WorkoutNext {
         )
     }
 
-    /// The day `id` comes up, for listing workouts soonest first: the one up before any day, and
-    /// nil for one the schedule never reaches or with no routine set.
-    func day(of id: Workout.ID) -> Date? {
-        if let upNext, upNext.workoutID == id, upNext.isUp {
-            return .distantPast
-        }
-        return days[id]
-    }
-
     /// The workout screen's line for `id`: `line(of:)`, or "Not scheduled" while no day is
     /// chosen or no workout is in the order, since nothing schedules it then. Nil only while a
     /// routine waits for the log, so the line never says "Not scheduled" and then "Today".

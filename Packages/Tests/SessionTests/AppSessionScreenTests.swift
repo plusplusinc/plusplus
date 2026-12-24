@@ -9,7 +9,7 @@ import Testing
 @Suite("Workout session screen")
 struct AppSessionScreenTests {
     private let store: Store
-    let saved = Workout(name: "Lower")
+    private let saved = Workout(name: "Lower")
 
     init() async throws {
         let container = try WorkoutStoreContainer.make(
@@ -25,7 +25,7 @@ struct AppSessionScreenTests {
     }
 
     /// A session on a workout of one bench press row, and the row, whose sheet can open.
-    func sessionWithRow() throws -> (AppSession, row: WorkoutExercise.ID) {
+    private func sessionWithRow() throws -> (AppSession, row: WorkoutExercise.ID) {
         let exercise = try #require(Exercise.builtIn(id: "barbell-bench-press"))
         let row = WorkoutExercise(exercise: exercise, weightUnit: .pounds)
         return (session(Workout(name: "Upper", exercises: [row])), row.id)

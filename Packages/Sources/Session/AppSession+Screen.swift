@@ -33,7 +33,7 @@ extension AppSession {
         }
 
         /// Whether the open workout is pushed over a screen that lists it.
-        public var isWorkoutPushed: Bool {
+        var isWorkoutPushed: Bool {
             underWorkout != nil
         }
 
@@ -71,6 +71,17 @@ extension AppSession {
         closeDrawer()
     }
 
+    /// `showWorkouts()`, the list opening narrowed by `filter`.
+    public func showWorkouts(narrowedBy filter: WorkoutFilter) {
+        showWorkouts()
+        workoutsFilter = filter
+    }
+
+    /// The filter Workouts was asked to open narrowed by, spent: its next opening starts with none.
+    public func takeWorkoutsFilter() {
+        workoutsFilter = nil
+    }
+
     /// Shows `place` by way of the drawer, so the eye sees where it went. From a closed drawer,
     /// as Log's Go to Workouts and a finish go, the drawer first opens with its own motion,
     /// marking the place showing, and is held open longer: the mark waits until the slide has
@@ -94,6 +105,7 @@ extension AppSession {
     /// it (`justFinished`); one anywhere else leaves none.
     public func show(
         _ place: Showing,
+        narrowedBy filter: WorkoutFilter? = nil,
         after lead: Duration = .zero,
         throughDrawer opening: DrawerOpening,
         markWait: Duration,
@@ -107,6 +119,7 @@ extension AppSession {
         if place != .log {
             justFinished = nil
         }
+        workoutsFilter = filter
         let hasLead = lead > .zero
         trip = DrawerTrip(place: place, step: hasLead ? .lead : .drawer)
         let timing = TripTiming(opening: opening, markWait: markWait)
@@ -196,6 +209,9 @@ extension AppSession {
         trip = nil
         if place != .log {
             justFinished = nil
+        }
+        if place != .workouts {
+            workoutsFilter = nil
         }
     }
 

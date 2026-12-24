@@ -53,6 +53,10 @@ public final class AppSession {
     @ObservationIgnored var beatClock: any Clock<Duration> = ContinuousClock()
     /// Where the app is, under the drawer (`Screen`).
     public internal(set) var screen = Screen.workout
+    /// What the Workouts screen opens narrowed by, asked for on the way there from a muscle
+    /// group's screen, until it shows (`takeWorkoutsFilter()`) or the app goes to show another
+    /// place (`endTrip(showing:)`).
+    @ObservationIgnored public internal(set) var workoutsFilter: WorkoutFilter?
     /// Counts the arrivals on Log with a workout to bring in, each a fresh Log (`arriveOnLog()`).
     public internal(set) var logArrivals = 0
     /// The finished workout sessions as of the last read (`refreshLog()`), with any finished since
@@ -296,15 +300,15 @@ public final class AppSession {
         }
     }
 
-    /// Pushes a saved workout onto the Workouts screen, onto Week from its order, or onto Log from
-    /// a muscle group's screen, where back returns, marked opened, so a relaunch opens it. The open
-    /// one shows as it is now, edits included, and is marked opened too: after a finish it is still
-    /// the one held.
+    /// Pushes a saved workout onto the Workouts screen, or onto Week from its order, where back
+    /// returns, marked opened, so a relaunch opens it. The open one shows as it is now, edits
+    /// included, and is marked opened too: after a finish it is still the one held.
     public func open(
         _ id: Workout.ID,
         weightUnit: WeightUnit,
-        pushing pushed: Screen = .pushedWorkout,
+        from place: Showing = .workouts,
     ) async {
+        let pushed: Screen = place == .week ? .weekWorkout : .pushedWorkout
         guard !isSwitching else { return }
         guard id != current.id else {
             show(current, on: pushed)

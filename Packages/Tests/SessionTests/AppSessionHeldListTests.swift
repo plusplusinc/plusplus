@@ -22,18 +22,13 @@ struct AppSessionHeldListTests {
     /// A session with Lower pushed onto `place`'s list, and the list as the push left it.
     private func pushed(onto place: AppSession.Showing) async -> (AppSession, held: [Workout]) {
         let session = AppSession(workout: Workout(), store: store, namer: .muscleGroupsOnly)
-        let isWeek = place == .week
-        if isWeek {
+        if place == .week {
             session.showWeek()
         } else {
             session.showWorkouts()
         }
         await session.refreshRecent(weightUnit: .pounds)
-        await session.open(
-            lower.id,
-            weightUnit: .pounds,
-            pushing: isWeek ? .weekWorkout : .pushedWorkout,
-        )
+        await session.open(lower.id, weightUnit: .pounds, from: place)
         return (session, session.listed)
     }
 

@@ -130,6 +130,7 @@ struct LogScreen: View {
                     namer: namer,
                     finishBeats: $finishBeats,
                     pushedEnd: $pushedEnd,
+                    onSeeWorkouts: { goToWorkouts(narrowedBy: $0) },
                 )
             }
             .navigationTitle("Log")
@@ -160,7 +161,7 @@ struct LogScreen: View {
         }
         .endWorkoutDialog(choosing: $pushedEnd, session: session)
         .task { await bringIn() }
-        // A muscle group's screen lists the saved workouts, so they are read before one is pushed.
+        // A muscle group's screen counts the saved workouts, so they are read before one is pushed.
         .task { await session.refreshRecent(weightUnit: WeightUnit(region: locale)) }
     }
 
@@ -286,13 +287,14 @@ struct LogScreen: View {
     /// opening it and tapping Workouts (`AppSession.show(_:after:throughDrawer:markWait:)`): it
     /// opens at the ++ button's pace, holds a moment, its mark slides from Log to Workouts, it
     /// holds again, and it closes over Workouts (`DrawerTripMotion`). With VoiceOver it goes
-    /// straight there: a drawer passing by unasked reads as noise.
-    func goToWorkouts() {
+    /// straight there: a drawer passing by unasked reads as noise. From a muscle group's screen
+    /// the list opens narrowed by `filter`.
+    func goToWorkouts(narrowedBy filter: WorkoutFilter = WorkoutFilter()) {
         guard !voiceOver else {
-            session.showWorkouts()
+            session.showWorkouts(narrowedBy: filter)
             return
         }
-        session.showThroughDrawer(.workouts, reduceMotion: reduceMotion)
+        session.showThroughDrawer(.workouts, narrowedBy: filter, reduceMotion: reduceMotion)
     }
 
     /// Today as the session reads it, so a new day redraws Log as it does Routine

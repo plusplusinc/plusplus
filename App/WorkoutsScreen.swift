@@ -18,7 +18,8 @@ import WorkoutStore
 /// new count. Under the
 /// matches, a workout one piece of equipment short is listed under "Also needs" and a button
 /// that adds the piece (`NeedsHeader`). The filters hold through opening a workout and coming
-/// back, and clear as the screen leaves for another place.
+/// back, and clear as the screen leaves for another place. From a muscle group's screen in Log the
+/// list opens with that group chosen in Muscle (`AppSession.workoutsFilter`).
 ///
 /// A row swiped left shows the system's red Delete, and a row held opens the system's context
 /// menu with Delete, red with a trash, the held row lifted on a rounded platter in the screen's
@@ -48,7 +49,7 @@ struct WorkoutsScreen: View {
     /// animation, before the store has taken the delete.
     @State private var leaving: Set<Workout.ID> = []
     /// What the list is narrowed by; it clears as the screen leaves for another place.
-    @State private var chosenFilter = WorkoutFilter()
+    @State private var chosenFilter: WorkoutFilter
     /// The filter as chosen, less a piece of equipment deleted since: one no chip shows could
     /// never be turned off.
     private var filter: WorkoutFilter {
@@ -66,6 +67,14 @@ struct WorkoutsScreen: View {
     @State private var pushedEnd: EndChoices?
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Seeded from the session, so the first frame is already narrowed.
+    init(session: AppSession, namer: WorkoutNamer, finishBeats: Binding<FinishBeats>) {
+        self.session = session
+        self.namer = namer
+        _finishBeats = finishBeats
+        _chosenFilter = State(initialValue: session.workoutsFilter ?? WorkoutFilter())
+    }
 
     var body: some View {
         // Each workout summarized once per pass, for its row and the filter alike.
@@ -142,11 +151,12 @@ struct WorkoutsScreen: View {
             .onAppear {
                 held = nil
                 takeOrder()
+                session.takeWorkoutsFilter()
             }
             .onDisappear {
                 let listed = session.listed
                 order = listed.map(\.id)
-                if session.screen.isWorkoutPushed {
+                if session.screen.isPushed {
                     held = listed
                 }
             }

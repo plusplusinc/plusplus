@@ -242,7 +242,7 @@ struct WeekScreen: View {
             }
             .onAppear { held = nil }
             .onDisappear {
-                if session.screen.isWorkoutPushed {
+                if session.screen.isPushed {
                     held = session.listed
                 }
             }
@@ -354,9 +354,7 @@ struct WeekScreen: View {
 
 extension WeekScreen {
     private func open(_ id: Workout.ID) {
-        Task {
-            await session.open(id, weightUnit: WeightUnit(region: locale), pushing: .weekWorkout)
-        }
+        Task { await session.open(id, weightUnit: WeightUnit(region: locale), from: .week) }
     }
 }
 

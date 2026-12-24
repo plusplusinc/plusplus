@@ -3,15 +3,19 @@ import Foundation
 // How a muscle group's own screen reads, and what VoiceOver reads for it.
 
 extension MuscleGroup {
-    /// "Workouts with core", but "Workouts with back exercises": "with back" doesn't read as the
-    /// muscle.
+    /// "Workouts for core".
     public var workoutsTitle: String {
-        "Workouts with \(self == .back ? "back exercises" : name.lowercased())"
+        "Workouts for \(name.lowercased())"
     }
 
-    /// "None of your workouts have a shoulder exercise."
+    /// "See 3 workouts for core", "See 1 workout for core".
+    public func seeWorkoutsText(_ count: Int, locale: Locale = .current) -> String {
+        "See \(counted(count, "workout", "workouts", locale: locale)) for \(name.lowercased())"
+    }
+
+    /// "No workouts for core yet."
     public var noWorkoutsText: String {
-        "None of your workouts have \(article) \(singular) exercise."
+        "No workouts for \(name.lowercased()) yet."
     }
 
     /// "Create a core workout", "Create an arm workout".
@@ -57,13 +61,5 @@ extension GroupWeek {
         )
         let week = isThisWeek ? "This week" : "Week of \(day)"
         return "\(week), \(counted(sets, "set", "sets", locale: locale))"
-    }
-}
-
-extension GroupWorkout {
-    /// "Plank, Dead bug".
-    public func exercisesText(locale: Locale = .current) -> String {
-        exercises.map(\.name)
-            .formatted(.list(type: .and, width: .narrow).locale(locale))
     }
 }

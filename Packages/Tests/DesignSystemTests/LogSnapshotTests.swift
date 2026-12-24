@@ -163,7 +163,7 @@ struct LogSnapshotTests {
         assertThemedSnapshots(of: view, width: Self.screenWidth)
     }
 
-    @Test("A muscle group's screen: its weeks, then the workouts with it")
+    @Test("A muscle group's screen: its weeks, then the way to its workouts and a new one")
     func muscleGroup() {
         let view = screen {
             WeekBars(
@@ -179,22 +179,12 @@ struct LogSnapshotTests {
                     },
             )
             .padding(.bottom, Spacing.lg)
-            Card("Workouts with core") {
-                TrainedByRow(
-                    "Full body",
-                    exercises: "Plank, Dead bug",
-                    next: .up("Today"),
-                    spoken: "",
-                )
+            Card("Workouts for core") {
+                LinkRow("See 3 workouts for core", detail: "In Workouts, filtered to Core")
                 RowLine()
-                TrainedByRow(
-                    "Legs, core, and a long finisher of carries and sled pushes",
-                    exercises: "Hanging knee raise, Side plank, Plank, Dead bug, Bicycle crunch",
-                    next: .coming("Wednesday, Dec 16"),
-                    spoken: "",
-                )
-                RowLine()
-                TrainedByRow("Morning stretch", exercises: "Side plank", spoken: "")
+                CreateLabel(title: "Create a core workout", detail: nil)
+                    .padding(.vertical, Spacing.sm)
+                    .frame(maxWidth: .infinity, minHeight: Touch.minimum, alignment: .leading)
             }
         }
         assertThemedSnapshots(of: view, width: Self.screenWidth, includingLight: true)

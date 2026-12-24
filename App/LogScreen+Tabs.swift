@@ -138,7 +138,7 @@ extension LogScreen {
                 .font(.ppRowDetail)
                 .foregroundStyle(.pp(.textSecondary))
                 .multilineTextAlignment(.center)
-            Button(Self.goToWorkoutsLabel, action: goToWorkouts)
+            Button(Self.goToWorkoutsLabel) { goToWorkouts() }
                 .buttonStyle(.pill)
                 .accessibilityIdentifier("log.goToWorkouts")
         }

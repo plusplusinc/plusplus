@@ -116,9 +116,15 @@ struct DrawerMenu: View {
 extension AppSession {
     /// `show(_:after:throughDrawer:markWait:)` on the drawer's own beats (`DrawerTripMotion`): the
     /// mark's wait is its slide and its rest on the new place.
-    func showThroughDrawer(_ place: Showing, after lead: Duration = .zero, reduceMotion: Bool) {
+    func showThroughDrawer(
+        _ place: Showing,
+        narrowedBy filter: WorkoutFilter? = nil,
+        after lead: Duration = .zero,
+        reduceMotion: Bool,
+    ) {
         show(
             place,
+            narrowedBy: filter,
             after: lead,
             throughDrawer: DrawerOpening(
                 arrival: DrawerTripMotion.arrival(reduceMotion: reduceMotion),

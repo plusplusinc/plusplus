@@ -2,32 +2,21 @@ import Foundation
 import Testing
 @testable import WorkoutStore
 
-@Suite("A muscle group's own screen: its weeks and its workouts")
+@Suite("A muscle group's own screen: its weeks and its words")
 struct GroupDetailTests {
     private typealias Fixture = LogFixture
 
     private func detail(
         of group: MuscleGroup = .core,
         _ workoutSessions: [WorkoutSession] = [],
-        workouts: [Workout] = [],
         in list: ExerciseList = .builtIn,
     ) -> GroupDetail {
         WorkoutLog(workoutSessions: workoutSessions).detail(
             of: group,
-            workouts: workouts,
             in: list,
             now: Fixture.now,
             calendar: Fixture.calendar,
         )
-    }
-
-    private func workout(_ name: String, _ ids: [String]) throws -> Workout {
-        try Workout(name: name, exercises: ids.map { id in
-            try WorkoutExercise(
-                exercise: #require(Exercise.builtIn(id: id)),
-                weightUnit: .pounds,
-            )
-        })
     }
 
     @Test("Each week counts its own sets, a per-side round once, and they add up to Balance's")
@@ -62,37 +51,14 @@ struct GroupDetailTests {
             == "Week of November 8, 1 set")
     }
 
-    @Test("A workout is listed with its exercises for the group, each once; others are left out")
-    func workoutsTraining() throws {
-        let core = try detail(workouts: [
-            workout("A", ["pull-up"]),
-            workout("B", ["plank", "pull-up", "side-plank", "plank"]),
-            workout("C", ["plank"]),
-        ])
-        #expect(core.workouts.map(\.workout.name) == ["B", "C"])
-        #expect(core.workouts.first?.exercisesText(locale: Fixture.locale) == "Plank, Side plank")
-    }
-
-    @Test("The soonest up comes first, then those on no day, a tie in the list's order")
-    func soonestFirst() throws {
-        let workouts = try detail(workouts: ["A", "B", "C", "D", "E"].map {
-            try workout($0, ["plank"])
-        }).workouts
-        let days = [
-            workouts[1].id: Fixture.now,
-            workouts[2].id: Date.distantPast,
-            workouts[4].id: Fixture.now,
-        ]
-        #expect(workouts.soonestFirst { days[$0] }.map(\.workout.name) == ["C", "B", "E", "A", "D"])
-    }
-
-    @Test("The words fit each group: an arm workout, a leg exercise, and \"back exercises\"")
+    @Test("The words fit each group: an arm workout, one workout for core")
     func words() {
-        #expect(MuscleGroup.core.workoutsTitle == "Workouts with core")
-        #expect(MuscleGroup.back.workoutsTitle == "Workouts with back exercises")
+        #expect(MuscleGroup.core.seeWorkoutsText(3, locale: Fixture.locale)
+            == "See 3 workouts for core")
+        #expect(MuscleGroup.back.seeWorkoutsText(1, locale: Fixture.locale)
+            == "See 1 workout for back")
+        #expect(MuscleGroup.shoulders.noWorkoutsText == "No workouts for shoulders yet.")
         #expect(MuscleGroup.arms.createWorkoutTitle == "Create an arm workout")
-        #expect(MuscleGroup.shoulders.noWorkoutsText
-            == "None of your workouts have a shoulder exercise.")
         #expect(MuscleGroup.legs.createWorkoutTitle == "Create a leg workout")
     }
 }

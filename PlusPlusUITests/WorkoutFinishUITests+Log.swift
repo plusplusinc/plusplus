@@ -112,31 +112,32 @@ extension WorkoutFinishUITests {
                 XCTAssertEqual(groups.count, 6, "Balance shows \(groups.count) muscle groups")
                 XCTAssertFalse(line.exists, "Balance still shows Diff's line")
             }
-        balanceOpensItsWorkout(named: name, title: title, in: app)
+        balanceGoesToWorkouts(named: name, in: app)
         deleteFromHistory(named: name, in: app)
         dialogFinishGoesToLog(named: name, in: app)
     }
 
-    /// What a group's screen lists is `GroupDetailTests`', and the pushes `AppSessionScreenTests`';
-    /// this is the wire through the running app's stack, two deep.
-    private func balanceOpensItsWorkout(
-        named name: String,
-        title: XCUIElement,
-        in app: XCUIApplication,
-    ) {
+    /// The words and the count's filter are `GroupDetailTests`' and `WorkoutFilterTests`', and the
+    /// moves `AppSessionScreenTests`'; this is the wire through the running app's stack and drawer.
+    private func balanceGoesToWorkouts(named name: String, in app: XCUIApplication) {
         XCTContext
-            .runActivity(named: "A Balance row opens its group; a workout opens, and back") { _ in
+            .runActivity(named: "A Balance row opens its group, whose row goes to Workouts") { _ in
                 let core = app.buttons["Core, 1 set"]
                 core.tap()
-                let workout = app.buttons["group.workout"]
-                XCTAssertTrue(workout.settles(), "Core opened onto no workout")
+                let see = app.buttons["group.workouts"]
+                XCTAssertTrue(see.settles(), "Core opened with no way to its workouts")
+                app.tapBack()
+                XCTAssertTrue(core.settles(), "Back did not return to Balance")
+                core.tap()
+                XCTAssertTrue(see.settles(), "Core did not open again")
+                see.tap()
+                XCTAssertTrue(app.drawerTitle.appears(), "The row opened no drawer")
+                XCTAssertTrue(app.drawerTitle.disappears(within: 3), "The drawer stayed open")
+                // There only while a filter is on.
+                XCTAssertTrue(app.buttons["workouts.create"].appears(), "No filter is on")
+                let workout = app.buttons["workouts.row"].firstMatch
                 XCTAssertTrue(workout.label.hasPrefix(name), "It lists \(workout.label)")
-                workout.tap()
-                XCTAssertTrue(title.appears(), "The workout did not open")
-                app.tapBack()
-                XCTAssertTrue(workout.settles(), "Back did not return to Core's screen")
-                app.tapBack()
-                XCTAssertTrue(core.appears(), "Back did not return to Balance")
+                app.openDrawer(andTap: "Log")
             }
     }
 
