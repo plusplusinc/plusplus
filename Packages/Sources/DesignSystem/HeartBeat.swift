@@ -66,7 +66,8 @@ struct HeartPace: Equatable {
     }
 
     var brightening: Animation {
-        .easeInOut(duration: untilDarkening / .seconds(1))
+        let time = untilDarkening / .seconds(1)
+        return .easeInOut(duration: time)
     }
 
     /// From a beat to where it is brightest, and darkens from.

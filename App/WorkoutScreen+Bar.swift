@@ -40,7 +40,7 @@ extension WorkoutScreen {
         }
         let timed = session.workoutSession ?? endingTime
         // Its own item, left of the time's and off the glass: it is no button. There all along,
-        // as the title is, its room coming and going with the time's.
+        // as the title is, its room coming with the first reading and going with the time's.
         ToolbarItem(placement: .topBarTrailing) {
             ZStack {
                 if let timed {
