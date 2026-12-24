@@ -148,7 +148,7 @@ struct AppSessionSwitchTests {
         try await store.save(unnamed)
         // A measure this build doesn't know, as a later version could store.
         let context = ModelContext(container)
-        try #require(context.fetch(FetchDescriptor<StoredExercise>()).first).measure = "distance"
+        try #require(context.fetch(FetchDescriptor<StoredExercise>()).first).measure = "calories"
         try context.save()
 
         let opened = try #require(try await relaunch().openWorkout(unnamed.id, weightUnit: .pounds))
