@@ -163,39 +163,54 @@ struct LogSnapshotTests {
         assertThemedSnapshots(of: view, width: Self.screenWidth)
     }
 
-    @Test("Balance, a group open: when it was last trained, then the workouts that train it")
-    func balanceOpen() {
+    @Test("A muscle group's screen: its weeks, the workouts with it, and its exercises")
+    func muscleGroup() {
         let view = screen {
-            CountRow(
-                "Core",
-                count: "3",
-                fraction: 0.15,
-                isStressed: true,
-                isOpen: true,
-                spoken: "Core",
+            WeekBars(
+                weeks: [("Nov 29", 0), ("Dec 6", 9), ("Dec 13", 3), ("This week", 0)]
+                    .enumerated().map { index, week in
+                        WeekBars.Week(
+                            id: Date(timeIntervalSinceReferenceDate: Double(index)),
+                            sets: week.1,
+                            countText: "\(week.1)",
+                            label: week.0,
+                            spoken: week.0,
+                        )
+                    },
             )
-            .padding(.bottom, Spacing.lg / 2)
-            Card("Core") {
-                line(AttributedString.monoNumbers(
-                    "Last trained 16 days ago",
-                    font: .ppRowDetailNumber,
-                ))
-                .padding(.top, Spacing.md)
-                .padding(.bottom, Spacing.sm)
-                RowLine()
-                TrainedByRow("Full body", sets: "9 sets", next: .up("Today"), spoken: "")
-                RowLine()
+            .padding(.bottom, Spacing.lg)
+            Card("Workouts with core") {
                 TrainedByRow(
-                    "Legs, core, and a long finisher of carries and sled pushes",
-                    sets: "6 sets",
-                    next: .coming("Thursday"),
+                    "Full body",
+                    exercises: "Plank, Dead bug",
+                    next: .up("Today"),
                     spoken: "",
                 )
                 RowLine()
-                TrainedByRow("Morning stretch", sets: "2 sets", spoken: "")
+                TrainedByRow(
+                    "Legs, core, and a long finisher of carries and sled pushes",
+                    exercises: "Hanging knee raise, Side plank, Plank, Dead bug, Bicycle crunch",
+                    next: .coming("Wednesday, Dec 16"),
+                    spoken: "",
+                )
+                RowLine()
+                TrainedByRow("Morning stretch", exercises: "Side plank", spoken: "")
+            }
+            .padding(.bottom, Spacing.lg)
+            Card("Your core exercises") {
+                SetsRow(
+                    "Plank",
+                    sets: 12,
+                    countText: "12",
+                    figure: "0:45",
+                    detail: "Tue, Dec 8",
+                    spoken: "",
+                )
+                RowLine()
+                SetsRow("Dead bug", sets: 0, countText: "0", detail: "Not done yet", spoken: "")
             }
         }
-        assertThemedSnapshots(of: view, width: Self.screenWidth)
+        assertThemedSnapshots(of: view, width: Self.screenWidth, includingLight: true)
     }
 }
 

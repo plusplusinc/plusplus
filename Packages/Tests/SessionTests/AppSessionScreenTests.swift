@@ -9,7 +9,7 @@ import Testing
 @Suite("Workout session screen")
 struct AppSessionScreenTests {
     private let store: Store
-    private let saved = Workout(name: "Lower")
+    let saved = Workout(name: "Lower")
 
     init() async throws {
         let container = try WorkoutStoreContainer.make(
@@ -20,12 +20,12 @@ struct AppSessionScreenTests {
         try await store.save(saved, at: Date(timeIntervalSinceReferenceDate: 1))
     }
 
-    private func session(_ workout: Workout = Workout(name: "Upper")) -> AppSession {
+    func session(_ workout: Workout = Workout(name: "Upper")) -> AppSession {
         AppSession(workout: workout, store: store, namer: .muscleGroupsOnly)
     }
 
     /// A session on a workout of one bench press row, and the row, whose sheet can open.
-    private func sessionWithRow() throws -> (AppSession, row: WorkoutExercise.ID) {
+    func sessionWithRow() throws -> (AppSession, row: WorkoutExercise.ID) {
         let exercise = try #require(Exercise.builtIn(id: "barbell-bench-press"))
         let row = WorkoutExercise(exercise: exercise, weightUnit: .pounds)
         return (session(Workout(name: "Upper", exercises: [row])), row.id)
@@ -258,54 +258,6 @@ struct AppSessionScreenTests {
         #expect(session.screen == .workouts)
         #expect(session.showing == .workouts)
         #expect(session.current == saved)
-    }
-}
-
-/// A workout pushed on Log from a Balance row.
-extension AppSessionScreenTests {
-    @Test("A workout opened from Balance is pushed on Log, and back or its delete returns to Log")
-    func openFromLog() async {
-        let session = session()
-        session.showLog()
-        await session.open(saved.id, weightUnit: .pounds, from: .log)
-        #expect(session.screen == .logWorkout)
-        #expect(session.screen.isPushed)
-        #expect(session.current.id == saved.id)
-        session.popWorkout()
-        #expect(session.screen == .log)
-        await session.open(saved.id, weightUnit: .pounds, from: .log)
-        await session.delete(saved.id)
-        #expect(session.screen == .log)
-    }
-
-    @Test("Create workout from Balance pushes a new one on Log, Add exercise on its group")
-    func createFromLog() async {
-        let session = session()
-        session.showLog()
-        await session.startNew(from: WorkoutFilter(muscleGroups: [.core]), on: .log)
-        #expect(session.screen == .logWorkout)
-        #expect(session.current.isEmpty)
-        #expect(session.addExerciseFilter.muscleGroups == [.core])
-        session.popWorkout()
-        #expect(session.screen == .log)
-    }
-
-    @Test(
-        "A workout finished on Log comes back to a fresh Log to bring it in; a plain back keeps it",
-    )
-    func finishOnLog() async throws {
-        let (session, _) = try sessionWithRow()
-        session.showLog()
-        await session.open(session.current.id, weightUnit: .pounds, from: .log)
-        session.popWorkout()
-        #expect(session.logArrivals == 0)
-        await session.open(session.current.id, weightUnit: .pounds, from: .log)
-        session.start(on: session.current.id)
-        session.finish()
-        session.showLog()
-        #expect(session.screen == .log)
-        #expect(session.justFinished != nil)
-        #expect(session.logArrivals == 1)
     }
 }
 

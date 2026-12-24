@@ -3,9 +3,9 @@ import SwiftUI
 /// A row that counts what was done: a title at the leading edge, its count at the trailing edge
 /// in purple with SF Mono numbers, and under them a bar the row's width whose purple fill is
 /// `fraction` of it, on a `toDo` track. A stressed row's title reads in primary text at the row
-/// title's weight, the others' in secondary text. After the count a small chevron says a tap
-/// opens the row in place, turning up while `isOpen`, at once with Reduce Motion; the caller makes
-/// the row a button and draws what it opens. VoiceOver reads the row as one element, `spoken`. At
+/// title's weight, the others' in secondary text. After the count a small forward chevron
+/// says a tap goes to what it counts; the caller makes the row a button. VoiceOver reads the row as
+/// one element, `spoken`. At
 /// the accessibility sizes the count moves under the title. It has no room of its own above or
 /// below: a list of them spaces them, with no line between, as the bars part them.
 public struct CountRow: View {
@@ -13,25 +13,21 @@ public struct CountRow: View {
     private let count: String
     private let fraction: Double
     private let isStressed: Bool
-    private let isOpen: Bool
     private let spoken: String
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
         _ title: String,
         count: String,
         fraction: Double,
         isStressed: Bool,
-        isOpen: Bool = false,
         spoken: String,
     ) {
         self.title = title
         self.count = count
         self.fraction = fraction
         self.isStressed = isStressed
-        self.isOpen = isOpen
         self.spoken = spoken
     }
 
@@ -39,14 +35,9 @@ public struct CountRow: View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
                 titleAndCount
-                Image(systemName: "chevron.down")
+                Image(systemName: "chevron.forward")
                     .font(.ppCaption.weight(.semibold))
                     .foregroundStyle(.pp(.textSecondary))
-                    // Its own animation, for the turn alone: the button's release animation turned
-                    // it with Reduce Motion on, and it has to move with its row.
-                    .animation(reduceMotion ? nil : .tapChange) {
-                        $0.rotationEffect(.degrees(isOpen ? -180 : 0))
-                    }
                     .accessibilityHidden(true)
             }
             FillBar(fraction: fraction)
@@ -105,7 +96,7 @@ public struct FillBar: View {
 #Preview {
     VStack(spacing: Spacing.lg) {
         CountRow("Core", count: "0", fraction: 0, isStressed: true, spoken: "Core")
-        CountRow("Arms", count: "4", fraction: 0.25, isStressed: true, isOpen: true, spoken: "Arms")
+        CountRow("Arms", count: "4", fraction: 0.25, isStressed: true, spoken: "Arms")
         CountRow("Legs", count: "16", fraction: 1, isStressed: false, spoken: "Legs")
     }
     .padding(.horizontal, Spacing.md)

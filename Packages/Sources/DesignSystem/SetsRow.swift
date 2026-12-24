@@ -1,0 +1,87 @@
+import SwiftUI
+
+/// An exercise on a muscle group's screen: its name, and at the trailing edge its count of sets,
+/// purple, or gray at 0; under the name, how it went last time, the figure purple and the rest
+/// gray, "0:45 · Tue, Dec 8", or the gray words alone. Not a control. VoiceOver reads it as one
+/// element, `spoken`. At the accessibility sizes the count moves under the name.
+public struct SetsRow: View {
+    private let name: String
+    private let sets: Int
+    private let countText: String
+    private let figure: String?
+    private let detail: String
+    private let spoken: String
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    public init(
+        _ name: String,
+        sets: Int,
+        countText: String,
+        figure: String? = nil,
+        detail: String,
+        spoken: String,
+    ) {
+        self.name = name
+        self.sets = sets
+        self.countText = countText
+        self.figure = figure
+        self.detail = detail
+        self.spoken = spoken
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xxs) {
+            nameAndCount
+            Text(line)
+                .font(.ppRowDetail)
+                .foregroundStyle(.pp(.textSecondary))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, Spacing.sm + Spacing.xs)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+    }
+
+    private var nameAndCount: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xxs))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.sm))
+        return layout {
+            Text(name)
+                .font(.ppWorkoutName)
+                .foregroundStyle(.pp(.textPrimary))
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(countText)
+                .font(.ppRowDetailNumber)
+                .foregroundStyle(.pp(sets > 0 ? .done : .textSecondary))
+                .fixedSize()
+        }
+    }
+
+    private var line: AttributedString {
+        let words = AttributedString.monoNumbers(detail, font: .ppRowDetailNumber)
+        guard let figure else { return words }
+        var done = AttributedString.monoNumbers(figure, font: .ppRowDetailNumber)
+        done.foregroundColor = .pp(.done)
+        return done + AttributedString(" · ") + words
+    }
+}
+
+#Preview {
+    Card("Your core exercises") {
+        SetsRow(
+            "Plank",
+            sets: 3,
+            countText: "3",
+            figure: "0:45",
+            detail: "Tue, Dec 8",
+            spoken: "Plank",
+        )
+        RowLine()
+        SetsRow("Dead bug", sets: 0, countText: "0", detail: "Not done yet", spoken: "Dead bug")
+    }
+    .padding(Spacing.md)
+    .background(Color.pp(.background))
+}

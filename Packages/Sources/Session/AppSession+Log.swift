@@ -19,6 +19,20 @@ extension AppSession {
         }
     }
 
+    /// Pushes a muscle group's own screen onto Log, from its Balance row.
+    public func openMuscleGroup(_ group: MuscleGroup) {
+        screen = .muscleGroup(group)
+    }
+
+    /// Pops the muscle group's screen, as its back button and back swipe do, and with it a workout
+    /// pushed over it, as the back button's own menu does.
+    public func popMuscleGroup() {
+        popWorkout()
+        if case .muscleGroup = screen {
+            screen = .log
+        }
+    }
+
     /// Pushes a finished workout session onto Log, read-only.
     public func openWorkoutSession(_ id: WorkoutSession.ID) {
         screen = .workoutSession(id)

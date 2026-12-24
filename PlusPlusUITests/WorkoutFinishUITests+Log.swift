@@ -117,23 +117,38 @@ extension WorkoutFinishUITests {
         dialogFinishGoesToLog(named: name, in: app)
     }
 
-    /// Which workouts a group lists is `WorkoutBalanceTests`', and the pushes
-    /// `AppSessionScreenTests`'; this is the wire through the running app's stack and back.
+    /// What a group's screen lists is `GroupDetailTests`', and the pushes `AppSessionScreenTests`';
+    /// this is the wire through the running app's stack, two deep, and the system menu to Add
+    /// exercise.
     private func balanceOpensItsWorkout(
         named name: String,
         title: XCUIElement,
         in app: XCUIApplication,
     ) {
         XCTContext
-            .runActivity(named: "A Balance row opens in place; its workout opens, and back") { _ in
-                app.buttons["Core, 1 set"].tap()
-                let trainedBy = app.buttons["log.trainedBy"]
-                XCTAssertTrue(trainedBy.settles(), "Core opened onto no workout")
-                XCTAssertTrue(trainedBy.label.hasPrefix(name), "It lists \(trainedBy.label)")
-                trainedBy.tap()
+            .runActivity(named: "A Balance row opens its group; a workout opens, and back") { _ in
+                let core = app.buttons["Core, 1 set"]
+                core.tap()
+                let workout = app.buttons["group.workout"]
+                XCTAssertTrue(workout.settles(), "Core opened onto no workout")
+                XCTAssertTrue(workout.label.hasPrefix(name), "It lists \(workout.label)")
+                workout.tap()
                 XCTAssertTrue(title.appears(), "The workout did not open")
                 app.tapBack()
-                XCTAssertTrue(trainedBy.appears(), "Back did not return to Core, still open")
+                XCTAssertTrue(workout.settles(), "Back did not return to Core's screen")
+                app.buttons["group.add"].tap()
+                let picked = app.buttons[name]
+                XCTAssertTrue(picked.settles(), "The menu does not list the workout")
+                picked.tap()
+                let close = app.buttons["Close"]
+                XCTAssertTrue(close.appears(), "Add exercise never came up over the workout")
+                XCTAssertTrue(close.settles(), "Add exercise kept moving")
+                close.tap()
+                XCTAssertTrue(close.disappears(), "Close left Add exercise up")
+                app.tapBack()
+                XCTAssertTrue(workout.settles(), "Back did not return to Core's screen")
+                app.tapBack()
+                XCTAssertTrue(core.appears(), "Back did not return to Balance")
             }
     }
 

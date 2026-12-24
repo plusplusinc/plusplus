@@ -61,32 +61,6 @@ struct WorkoutBalanceTests {
             == "Not trained yet")
     }
 
-    @Test("The workouts that train a group run most sets first, ties in list order, others out")
-    func workoutsTraining() throws {
-        func workout(_ name: String, _ rows: [(String, Int)]) throws -> Workout {
-            try Workout(name: name, exercises: rows.map { id, sets in
-                var row = try WorkoutExercise(
-                    exercise: #require(Exercise.builtIn(id: id)),
-                    weightUnit: .pounds,
-                )
-                row.plan.sets = sets
-                return row
-            })
-        }
-        let workouts = try [
-            workout("A", [("plank", 2)]),
-            workout("B", [("pull-up", 4)]),
-            // A side at a time, a round counts once, as Balance counts it.
-            workout("C", [("side-plank", 3), ("plank", 2), ("pull-up", 1)]),
-            workout("D", [("plank", 2)]),
-        ]
-        let core = workouts.training(.core)
-        #expect(core.map(\.workout.name) == ["C", "A", "D"])
-        #expect(core.map(\.sets) == [5, 2, 2])
-        #expect(core.first?.setsText(locale: Fixture.locale) == "5 sets")
-        #expect(workouts.training(.chest).isEmpty)
-    }
-
     @Test("Groups run fewest sets first, ties in declaration order")
     func order() {
         let workoutSession = Fixture.workoutSession(daysAgo: 1, [

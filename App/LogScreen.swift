@@ -17,8 +17,7 @@ import WorkoutStore
 /// Purple marks every logged number and green only a gain; nothing else on it is green. A
 /// workout session's row pushes it, read-only, with the system push, as a saved workout is
 /// pushed on Workouts, and swiped left offers Delete, as a saved workout's row does there. A
-/// Balance row opens in place, and a workout named in it is pushed here too, back returning to
-/// Balance as it was left (`LogScreen+Balance.swift`).
+/// Balance row pushes that muscle group's own screen (`MuscleGroupScreen`).
 struct LogScreen: View {
     @Bindable var session: AppSession
     let namer: WorkoutNamer
@@ -42,12 +41,6 @@ struct LogScreen: View {
     /// View state: it starts on History each time Log opens from the drawer, and holds across a
     /// push and pop, since the stack keeps its root.
     @State var tab = Tab.history
-    /// Balance's rows open in place, any number at once, so opening one never moves another from
-    /// under the finger; and those listing every workout, not the first few.
-    @State var openGroups: Set<MuscleGroup> = []
-    @State var fullGroups: Set<MuscleGroup> = []
-    /// The saved workouts as a push left them, for Balance (`AppSession.listed(heldWhilePushed:)`).
-    @State var held: [Workout]?
     /// End asked on the pushed workout in progress: its dialog shows from here, outside the
     /// stack, with that screen's finish and discard.
     @State private var pushedEnd: EndChoices?
@@ -130,19 +123,14 @@ struct LogScreen: View {
                     )
                 }
             }
-            .navigationDestination(isPresented: isWorkoutPushed) {
-                OpenWorkoutScreen(
+            .navigationDestination(item: pushedGroup) { group in
+                MuscleGroupScreen(
+                    group: group,
                     session: session,
                     namer: namer,
                     finishBeats: $finishBeats,
                     pushedEnd: $pushedEnd,
                 )
-            }
-            .onAppear { held = nil }
-            .onDisappear {
-                if session.screen.isPushed {
-                    held = session.listed
-                }
             }
             .navigationTitle("Log")
             .navigationBarTitleDisplayMode(.inline)
@@ -151,7 +139,7 @@ struct LogScreen: View {
                     MenuButton(session: session)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    periodText
+                    LogPeriodText(session: session)
                 }
                 .sharedBackgroundVisibility(.hidden)
             }
@@ -240,23 +228,6 @@ struct LogScreen: View {
         }
     }
 
-    /// The period, trailing in the bar. Always there, empty until the log is read, so the bar
-    /// never puts the item in or takes it out. Its numbers are set in SF Mono, but the bar draws
-    /// a system font's monospaced design in the default one, in a run, a text of its own, or a
-    /// `UIFont`, so they show in SF Pro; only a named font kept its face.
-    private var periodText: some View {
-        let period = session.log?.period(now: now, calendar: calendar)
-        let text = period?.rangeText(locale: locale, calendar: calendar) ?? ""
-        return Text(AttributedString.monoNumbers(text, font: .ppRowDetailNumber))
-            .font(.ppRowDetail)
-            .foregroundStyle(.pp(.textSecondary))
-            .lineLimit(1)
-            .fixedSize()
-            .accessibilityLabel(period?.spokenRange(locale: locale, calendar: calendar) ?? "")
-            .accessibilityShown(period != nil)
-            .hiddenBehindDrawer()
-    }
-
     @ViewBuilder
     private func tabContent(_ log: WorkoutLog) -> some View {
         switch tab {
@@ -292,13 +263,18 @@ struct LogScreen: View {
         }
     }
 
-    /// The stack's other push: a workout opened or made from Balance.
-    private var isWorkoutPushed: Binding<Bool> {
+    /// The stack's other push: a muscle group's screen, there under a workout pushed over it.
+    private var pushedGroup: Binding<MuscleGroup?> {
         Binding {
-            session.screen == .logWorkout
-        } set: { isPushed in
-            if !isPushed {
-                session.popWorkout()
+            switch session.screen {
+            case let .muscleGroup(group), let .groupWorkout(group): group
+            default: nil
+            }
+        } set: { group in
+            if let group {
+                session.openMuscleGroup(group)
+            } else {
+                session.popMuscleGroup()
             }
         }
     }

@@ -101,7 +101,7 @@ struct AppSessionWeekTests {
     func openFromWeek() async {
         let session = session()
         session.showWeek()
-        await session.open(pull.id, weightUnit: .pounds, from: .week)
+        await session.open(pull.id, weightUnit: .pounds, pushing: .weekWorkout)
         #expect(session.screen == .weekWorkout)
         #expect(session.current.id == pull.id)
         session.popWorkout()

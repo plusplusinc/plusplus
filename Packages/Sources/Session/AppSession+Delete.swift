@@ -4,8 +4,10 @@ import WorkoutStore
 extension AppSession {
     /// Deletes a saved workout, its workout sessions staying stored. For the open one, its last
     /// edit lands and the session takes a new, empty workout and shows Workouts, whether the
-    /// deleted one was pushed or at the root, or Week or Log, where one pushed from there goes back
-    /// and one deleted from Week's Add workout stays, before the store deletes it, so no save can
+    /// deleted one was pushed or at the root, or Week or a muscle group's screen, where one pushed
+    /// from
+    /// there goes back and one deleted from Week's Add workout stays, before the store deletes it,
+    /// so no save can
     /// bring it back. Refused for a workout in progress, and while a switch is under way. A delete
     /// that fails leaves the workout listed.
     public func delete(_ id: Workout.ID) async {
@@ -16,7 +18,7 @@ extension AppSession {
             await finishSaving()
             let place: Screen = switch screen {
             case .week, .weekWorkout: .week
-            case .logWorkout: .log
+            case let .groupWorkout(group): .muscleGroup(group)
             default: .workouts
             }
             show(Workout(), on: place)

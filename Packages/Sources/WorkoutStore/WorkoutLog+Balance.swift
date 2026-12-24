@@ -18,38 +18,6 @@ public struct GroupRecency: Identifiable, Equatable, Sendable {
     }
 }
 
-/// A saved workout that trains a muscle group, and the sets it gives it.
-public struct GroupWorkout: Identifiable, Equatable, Sendable {
-    public let workout: Workout
-    /// The sets planned for it, one done a side at a time counted once, as Balance will count
-    /// them once logged.
-    public let sets: Int
-
-    public var id: Workout.ID {
-        workout.id
-    }
-}
-
-extension [Workout] {
-    /// The workouts with sets that Balance counts toward `group`, most sets first, a tie in this
-    /// list's order. Counted by the groups Balance counts (`Exercise.muscleGroups`), so doing one
-    /// raises the group's count by what is shown here.
-    public func training(_ group: MuscleGroup) -> [GroupWorkout] {
-        map { workout in
-            GroupWorkout(
-                workout: workout,
-                sets: workout.exercises
-                    .filter { $0.exercise.muscleGroups.contains(group) }
-                    .reduce(0) { $0 + $1.rounds.count },
-            )
-        }
-        .filter { $0.sets > 0 }
-        .enumerated()
-        .sorted { ($1.element.sets, $0.offset) < ($0.element.sets, $1.offset) }
-        .map(\.element)
-    }
-}
-
 /// How the work is spread: the muscle groups by their sets, and which were not worked lately.
 public struct Balance: Equatable, Sendable {
     /// All six groups, fewest sets first, ties in declaration order.
@@ -72,22 +40,33 @@ extension WorkoutLog {
         let recent = inPeriod(now: now, calendar: calendar)
         let recentExercises = recent.flatMap { $0.loggedExercises(in: list) }
         let groups = MuscleGroup.allCases.enumerated().map { index, group in
-            let newest = workoutSessions.first { workoutSession in
-                workoutSession.sets.contains {
-                    list.exercise(id: $0.exerciseID)?.muscleGroups.contains(group) ?? false
-                }
-            }
             let sets = recentExercises
                 .filter { $0.exercise?.muscleGroups.contains(group) ?? false }
                 .reduce(0) { $0 + $1.rounds.count }
-            return (index, GroupRecency(
-                group: group,
-                daysAgo: newest.map { Self.daysAgo($0, now: now, calendar: calendar) },
-                sets: sets,
-            ))
+            return (index, recency(of: group, sets: sets, in: list, now: now, calendar: calendar))
         }
         .sorted { ($0.1.sets, $0.0) < ($1.1.sets, $1.0) }
         .map(\.1)
         return Balance(groups: groups)
+    }
+
+    /// `group` with its `sets` in the period, and when it was last worked, before the period too.
+    func recency(
+        of group: MuscleGroup,
+        sets: Int,
+        in list: ExerciseList,
+        now: Date,
+        calendar: Calendar,
+    ) -> GroupRecency {
+        let newest = workoutSessions.first { workoutSession in
+            workoutSession.sets.contains {
+                list.exercise(id: $0.exerciseID)?.muscleGroups.contains(group) ?? false
+            }
+        }
+        return GroupRecency(
+            group: group,
+            daysAgo: newest.map { Self.daysAgo($0, now: now, calendar: calendar) },
+            sets: sets,
+        )
     }
 }

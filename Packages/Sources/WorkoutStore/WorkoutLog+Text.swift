@@ -213,13 +213,6 @@ extension WorkoutSession {
     }
 }
 
-extension GroupWorkout {
-    /// "9 sets".
-    public func setsText(locale: Locale = .current) -> String {
-        counted(sets, "set", "sets", locale: locale)
-    }
-}
-
 extension GroupRecency {
     /// "Core, 0 sets", read after Balance's "Sets" caption.
     public func spokenText(locale: Locale = .current) -> String {
