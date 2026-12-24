@@ -11,7 +11,9 @@
 #
 # It borrows a shared simulator, waiting while all are in use, and holds it until
 # `scripts/sim.sh shutdown` (see scripts/shared-simulators.py).
-# The screenshot path is printed last so an agent can Read it. Once the app is up,
+# The screenshot path is printed last so an agent can Read it. It exits 1 saying why, with no path
+# last, when the app isn't running with the arguments it was launched with or the screenshot shows
+# no app, as can happen just after a boot: the picture isn't of what was asked for. Once the app is up,
 # scripts/sim.sh drives it (appearance, Dynamic Type, more screenshots, log) without rebuilding.
 # The stress workout leaves the simulator's text size at XXL; `scripts/sim.sh reset` puts it back.
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -42,6 +44,43 @@ STRESS_TEXT_SIZE=extra-extra-large
 usage() {
     sed -n '2,/^[^#]/{/^#/p;}' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 64
+}
+
+# Whether the process is the app, with exactly ARGS. A simulator's processes are the Mac's own, so
+# `ps` sees them; the app launched by anything but this script has no arguments.
+runs_as_launched() {
+    [[ "$(ps -ww -o args= -p "$1")" == *"/$SCHEME${ARGS[*]+ ${ARGS[*]}}" ]]
+}
+
+# Whether a screenshot shows no app: one flat color, or that and a spinner. Between the status bar
+# and the home indicator, whatever differs from the commonest color fits a box under a third of the
+# screen each way. The box and not the color, since Void's true black is a real screen, whose bar
+# and text reach across it.
+shows_no_app() {
+    local bitmap="$ROOT/.build/screenshots/.checked.bmp" status=0
+    sips -s format bmp "$1" --out "$bitmap" > /dev/null
+    python3 -I -c '
+import collections, struct, sys
+data = open(sys.argv[1], "rb").read()
+start, = struct.unpack_from("<I", data, 10)
+width, height, _, bits = struct.unpack_from("<iiHH", data, 18)
+# sips writes the rows from the top, which a negative height says; each fills whole 4-byte words.
+row, pixel, tall = (width * bits + 31) // 32 * 4, bits // 8, -height
+colors = {}
+for y in range(tall * 7 // 100, tall * 96 // 100, 3):
+    at = start + y * row
+    for x in range(0, width, 3):
+        colors[x, y] = data[at + x * pixel:at + x * pixel + 3]
+common = collections.Counter(colors.values()).most_common(1)[0][0]
+other = {c for c in set(colors.values()) if max(abs(a - b) for a, b in zip(c, common)) > 16}
+drawn = [at for at, color in colors.items() if color in other]
+spans = [max(axis) - min(axis) for axis in zip(*drawn)] or [0, 0]
+sys.exit(0 if spans[0] < width / 3 and spans[1] < tall / 3 else 3)
+' "$bitmap" || status=$?
+    rm -f "$bitmap"
+    # 3 is a screen with an app on it; anything else is a picture that could not be read.
+    [ "$status" = 0 ] || [ "$status" = 3 ] || echo "could not check $1" >&2
+    [ "$status" != 3 ]
 }
 
 ARGS=()
@@ -88,8 +127,19 @@ if [ -n "$TEXT_SIZE" ]; then
 fi
 xcrun simctl install "$SIMULATOR_UDID" "$APP"
 xcrun simctl terminate "$SIMULATOR_UDID" "$BUNDLE_ID" 2> /dev/null || true
-xcrun simctl launch "$SIMULATOR_UDID" "$BUNDLE_ID" ${ARGS[@]+"${ARGS[@]}"} > /dev/null
+LAUNCHED=$(xcrun simctl launch "$SIMULATOR_UDID" "$BUNDLE_ID" ${ARGS[@]+"${ARGS[@]}"})
+PID=${LAUNCHED##* }
 
 # Give the first frame a moment to settle before capturing.
 sleep 2
-"$ROOT/scripts/sim.sh" screenshot "$NAME"
+SHOT=$("$ROOT/scripts/sim.sh" screenshot "$NAME")
+# After the capture, so an app that quit or was relaunched before it is caught too.
+if ! runs_as_launched "$PID"; then
+    echo "the app isn't running with the arguments it was launched with, so $SHOT isn't what was asked for; process $PID is: $(ps -ww -o args= -p "$PID" || echo gone)" >&2
+    exit 1
+fi
+if shows_no_app "$SHOT"; then
+    echo "$SHOT is blank or only a spinner, not the app" >&2
+    exit 1
+fi
+echo "$SHOT"
