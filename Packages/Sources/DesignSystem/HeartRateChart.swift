@@ -24,7 +24,6 @@ public struct HeartRateChart: View {
     private let trace: HeartRateTrace
     private let lit: String?
     private let picked: HeartRateTrace.Mark?
-    private let height: CGFloat
     private let shrink: CGFloat
     private let onPick: (HeartRateTrace.Mark?) -> Void
     private let onTouch: (Bool) -> Void
@@ -36,14 +35,13 @@ public struct HeartRateChart: View {
     @ScaledMetric(relativeTo: .caption) private var digit: CGFloat = 12
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// `lit` is the exercise picked out, else the one of the set `picked`. `height` is the
-    /// line's. `onPick` hears each set a finger or VoiceOver comes to, and nil where a touch
+    /// `lit` is the exercise picked out, else the one of the set `picked`. `onPick` hears each set
+    /// a finger or VoiceOver comes to, and nil where a touch
     /// turned out to be a scroll; `onTouch`, a finger coming down on the chart, and lifting.
     public init(
         _ trace: HeartRateTrace,
         lit: String? = nil,
         picked: HeartRateTrace.Mark? = nil,
-        height: CGFloat = 112,
         shrink: CGFloat = 0,
         onPick: @escaping (HeartRateTrace.Mark?) -> Void = { _ in },
         onTouch: @escaping (Bool) -> Void = { _ in },
@@ -51,7 +49,6 @@ public struct HeartRateChart: View {
         self.trace = trace
         self.lit = lit ?? picked?.exercise
         self.picked = picked
-        self.height = height
         self.shrink = shrink
         self.onPick = onPick
         self.onTouch = onTouch
@@ -97,7 +94,8 @@ public struct HeartRateChart: View {
         .animation(Animation.easeInOut(duration: Self.drawing), value: isDrawn)
         .background { HeartRateGrid(lines: trace.lines, insets: insets, digit: digit) }
         .frame(
-            height: height + (HeartRateMetrics.compact - height) * shrink
+            height: HeartRateMetrics.height
+                + (HeartRateMetrics.compact - HeartRateMetrics.height) * shrink
                 + insets.top + insets.bottom,
         )
         .contentShape(.rect)
@@ -127,7 +125,7 @@ public struct HeartRateChart: View {
     }
 
     private func pick(_ x: Double) {
-        guard let mark = trace.mark(nearest: x) else { return }
+        guard let mark = trace.marks.mark(nearest: x) else { return }
         touch(true)
         if picked != mark {
             onPick(mark)
@@ -154,7 +152,9 @@ public struct HeartRateChart: View {
 
 /// The chart's measures, in points: fixed, as a picture's are, whatever the text size.
 nonisolated enum HeartRateMetrics {
-    /// The line's height in its compact form.
+    /// The line's height.
+    static let height: CGFloat = 112
+    /// The same in its compact form.
     static let compact: CGFloat = 56
 
     static let ring: CGFloat = 2

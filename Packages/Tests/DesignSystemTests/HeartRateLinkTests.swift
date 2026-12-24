@@ -31,7 +31,7 @@ struct HeartRateLinkTests {
     func tap() throws {
         let link = link()
         #expect(link.lit == nil)
-        let mark = try #require(trace.mark(nearest: 0.5))
+        let mark = try #require(trace.marks.mark(nearest: 0.5))
         link.isTouched = true
         link.pick(mark)
         #expect(link.lit == mark.exercise)
@@ -43,7 +43,7 @@ struct HeartRateLinkTests {
     @Test("Scrolling by hand takes over from a set picked, but not while a finger is on the chart")
     func scrolling() {
         let link = link(endY: 500)
-        link.pick(trace.mark(nearest: 1))
+        link.pick(trace.marks.mark(nearest: 1))
         scroll(link, to: 20, of: 500)
         #expect(link.lit == "Plank")
         link.isTouched = true
@@ -62,7 +62,7 @@ struct HeartRateLinkTests {
         link.fix(4)
         #expect(link.picked(in: trace)?.id == 4)
 
-        link.pick(trace.mark(nearest: 0))
+        link.pick(trace.marks.mark(nearest: 0))
         #expect(link.lit == "Bench press")
         #expect(link.picked(in: trace)?.id == 0)
         link.scrolledByHand()
@@ -142,5 +142,21 @@ struct HeartRateLinkTests {
         link.scrolledByHand()
         link.put(.init(id: "Plank"), isExercise: true, at: 580 ... 800)
         #expect(asked == [60], "A finger takes over")
+    }
+
+    @Test("What opened is kept in view as the page's end moves, but not from VoiceOver's scroll")
+    func grown() {
+        let link = link(endY: 0)
+        var asked: [CGFloat] = []
+        link.scrollTo = { asked.append($0) }
+        _ = link.open("Plank", from: "Plank")
+        link.put(.init(id: "Plank"), isExercise: true, at: 580 ... 760)
+        asked = []
+        // The page's end came in after the row.
+        scroll(link, to: 0, of: 200)
+        #expect(asked == [60])
+        scroll(link, to: 60, of: 200)
+        scroll(link, to: 0, of: 200)
+        #expect(asked == [60], "Not pulled back")
     }
 }

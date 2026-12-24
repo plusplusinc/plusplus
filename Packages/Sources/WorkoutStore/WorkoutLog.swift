@@ -36,17 +36,21 @@ public struct WorkoutLog: Equatable, Sendable {
         of workoutSession: WorkoutSession,
         in list: ExerciseList,
     ) -> [(exercise: LoggedExercise, change: Change)] {
-        let before = workoutSessions.filter {
-            ($0.endedAt ?? .distantFuture) < workoutSession.startedAt
-        }
+        let exercises = workoutSession.loggedExercises(in: list)
         var earlier: [String: TopSet] = [:]
-        // Oldest first, so the newest before wins.
-        for previous in before.reversed() {
-            for exercise in previous.loggedExercises(in: list) {
+        // Newest first, only until each is found: this runs as an opened workout is drawn.
+        var missing = Set(exercises.map(\.id))
+        for previous in workoutSessions where !missing.isEmpty {
+            guard (previous.endedAt ?? .distantFuture) < workoutSession.startedAt,
+                  previous.sets.contains(where: { missing.contains($0.exerciseID) })
+            else { continue }
+            for exercise in previous.loggedExercises(in: list)
+                where missing.remove(exercise.id) != nil
+            {
                 earlier[exercise.id] = exercise.topSet
             }
         }
-        return workoutSession.loggedExercises(in: list).map { exercise in
+        return exercises.map { exercise in
             (exercise, exercise.topSet.change(from: earlier[exercise.id]))
         }
     }

@@ -29,12 +29,12 @@ struct HeartRateTraceTests {
     @Test("A finger picks the nearest set, off either end too, or the nearest of one exercise's")
     func nearest() {
         let trace = trace([("a", 0.1), ("b", 0.4), ("a", 0.8)])
-        #expect(trace.mark(nearest: 0.2)?.id == 0)
-        #expect(trace.mark(nearest: 0.3)?.id == 1)
-        #expect(trace.mark(nearest: -1)?.id == 0)
-        #expect(trace.mark(nearest: 2)?.id == 2)
-        #expect(trace.mark(nearest: 0.25)?.id == 0, "The earlier of two as near")
-        #expect(self.trace([]).mark(nearest: 0.5) == nil)
+        #expect(trace.marks.mark(nearest: 0.2)?.id == 0)
+        #expect(trace.marks.mark(nearest: 0.3)?.id == 1)
+        #expect(trace.marks.mark(nearest: -1)?.id == 0)
+        #expect(trace.marks.mark(nearest: 2)?.id == 2)
+        #expect(trace.marks.mark(nearest: 0.25)?.id == 0, "The earlier of two as near")
+        #expect(self.trace([]).marks.mark(nearest: 0.5) == nil)
     }
 
     @Test("A stretch of the line is cut where it starts and ends, and skips its breaks")

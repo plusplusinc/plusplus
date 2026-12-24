@@ -38,7 +38,8 @@ final class HeartRateLink {
     @ObservationIgnored var pinnedHeight: CGFloat = 0
     /// How far down the page is drawn from where it is scrolled to (`PageLift`).
     @ObservationIgnored var lift: CGFloat = 0
-    /// What is kept in view as it grows, and the scroll that does it.
+    /// What is kept in view as it grows, until something else moves the page, and the scroll that
+    /// does it.
     @ObservationIgnored var growing: AnyHashable?
     @ObservationIgnored var scrollTo: (CGFloat) -> Void = { _ in }
     /// The exercise open.
@@ -55,10 +56,14 @@ final class HeartRateLink {
     @ObservationIgnored private var leastHeight: CGFloat = 0
 
     func scrolled(to extent: ScrollExtent, leastHeight: CGFloat) {
+        let last = scroll
         scroll = .init(y: extent.scrolledY, endY: extent.endY, height: extent.containerHeight)
         self.leastHeight = leastHeight
         follow()
-        keepUp()
+        // Not for where the page is alone, which VoiceOver moves too: that would pull it back.
+        if scroll.endY != last.endY || scroll.height != last.height {
+            keepUp()
+        }
     }
 
     /// A finger scrolling the list takes over from what one picked in the chart.

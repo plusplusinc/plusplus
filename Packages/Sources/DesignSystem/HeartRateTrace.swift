@@ -115,14 +115,10 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
         let share = other.x > one.x ? (x - one.x) / (other.x - one.x) : 1
         return CGPoint(x: x, y: one.y + (other.y - one.y) * share)
     }
-
-    /// The mark nearest `x` across; of two as near, the earlier.
-    func mark(nearest x: Double) -> Mark? {
-        marks.mark(nearest: x)
-    }
 }
 
 extension [HeartRateTrace.Mark] {
+    /// The mark nearest `x` across; of two as near, the earlier.
     nonisolated func mark(nearest x: Double) -> Element? {
         self.min { abs($0.place.x - x) < abs($1.place.x - x) }
     }

@@ -73,8 +73,11 @@ public struct HeartRateScroll<Header: View, Rows: View>: View {
             link.scrolled(to: $1, leastHeight: Self.leastHeight)
         }
         .onScrollPhaseChange { _, phase in
-            if phase == .interacting {
-                link.scrolledByHand()
+            switch phase {
+            case .interacting: link.scrolledByHand()
+            // As by a tap on the status bar.
+            case .animating: link.growing = nil
+            default: break
             }
         }
         .onChange(of: dynamicTypeSize.isAccessibilitySize, initial: true) {
@@ -115,12 +118,7 @@ public struct HeartRateScroll<Header: View, Rows: View>: View {
 
     private func grow(_ id: AnyHashable?, _ change: () -> Void) {
         link.growing = id
-        withAnimation(reduceMotion ? nil : .unfold, change) {
-            // The next to grow may have started.
-            if link.growing == id {
-                link.growing = nil
-            }
-        }
+        withAnimation(reduceMotion ? nil : .unfold, change)
     }
 
     /// The page's height is reported as it will be from the first frame, though the scroll view
@@ -187,9 +185,8 @@ private struct PinnedHeartRate: View {
     /// How far under the bar the page has gone past the chart's place, no more than matters.
     @State private var past: CGFloat = 0
 
-    private static let height: CGFloat = 112
     /// How much lower it is in its compact form.
-    private static let drop = height - HeartRateMetrics.compact
+    private static let drop = HeartRateMetrics.height - HeartRateMetrics.compact
     /// How far on from its compact form rows are under it, for its foot's fade to be whole.
     private static let ramp = Spacing.md
 
@@ -201,7 +198,6 @@ private struct PinnedHeartRate: View {
                 trace,
                 lit: link.lit,
                 picked: link.picked(in: trace),
-                height: Self.height,
                 shrink: shrink,
                 onPick: onPick,
                 onTouch: onTouch,
