@@ -10,9 +10,9 @@ public enum NextPlan: Equatable, Sendable {
 
 /// A workout just finished, as the screen after it reads and changes it: what was done, beside
 /// the workout as it stood at the finish, and which exercises' plans take what was done, or
-/// numbers of their own (`NextPlan`). Keeping the plan is the default for each. What the plans become (`next`) is worked out from the
-/// workout at the finish every time, so a choice taken back, or a set corrected after one, leaves
-/// nothing behind.
+/// numbers of their own (`NextPlan`). Keeping the plan is the default for each. What the plans
+/// become (`next`) is worked out from the workout at the finish every time, so a choice taken
+/// back, or a set corrected after one, leaves nothing behind.
 public struct FinishedWorkout: Equatable, Sendable {
     public var workoutSession: WorkoutSession
     /// The workout as it stood at the finish.
