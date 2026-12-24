@@ -35,7 +35,9 @@ struct EquipmentEditor: View {
 
     @State private var name: String
     @State private var hasWeight: Bool
+    /// A unit of its own, or nil to follow the app's.
     @State private var weightUnit: WeightUnit?
+    @Environment(\.weightUnit) private var appUnit
     @State private var nameSelection: TextSelection?
     @State private var hasSaved = false
     @FocusState private var isNameFocused: Bool
@@ -56,6 +58,12 @@ struct EquipmentEditor: View {
         _name = State(initialValue: name)
         _hasWeight = State(initialValue: original?.property == .weight)
         _weightUnit = State(initialValue: original?.weightUnit)
+    }
+
+    /// The unit it weighs in now. The app's own, picked, is no unit of its own: it goes on
+    /// following the app's, so the menu needs no third choice that says so.
+    private var shownUnit: Binding<WeightUnit> {
+        Binding { weightUnit ?? appUnit } set: { weightUnit = $0 == appUnit ? nil : $0 }
     }
 
     private var createdName: String {
@@ -99,7 +107,7 @@ struct EquipmentEditor: View {
             }
             EquipmentProperties(
                 hasWeight: isBuiltIn ? nil : $hasWeight,
-                unit: $weightUnit,
+                unit: shownUnit,
                 of: WeightUnit.allCases,
                 unitName: \.name,
             )

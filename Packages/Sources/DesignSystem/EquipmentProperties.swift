@@ -3,22 +3,21 @@ import SwiftUI
 
 /// New equipment's Properties section, in a `Form`: Weight, with the system switch, tinted as the
 /// app's other switches (Per side, Settings') are, and, while it is on, Weight unit, a menu as
-/// Customize's Kind is: the app's unit or one of its own. No line under either. A built-in's holds
-/// Weight unit alone, as what a barbell holds is no choice. Its own view so another way of
-/// choosing a property swaps in without touching the screen around it.
+/// Customize's Kind is. No line under either. A built-in's holds Weight unit alone, as what a
+/// barbell holds is no choice. Its own view so another way of choosing a property swaps in
+/// without touching the screen around it.
 public struct EquipmentProperties<Unit: Hashable>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let hasWeight: Binding<Bool>?
-    @Binding private var unit: Unit?
+    @Binding private var unit: Unit
     private let units: [Unit]
     private let unitName: (Unit) -> String
 
-    /// `hasWeight` is nil for a built-in, which always holds one here; `unit` is nil to follow
-    /// the app's.
+    /// `hasWeight` is nil for a built-in, which always holds one here.
     public init(
         hasWeight: Binding<Bool>?,
-        unit: Binding<Unit?>,
+        unit: Binding<Unit>,
         of units: [Unit],
         unitName: @escaping (Unit) -> String,
     ) {
@@ -36,9 +35,8 @@ public struct EquipmentProperties<Unit: Hashable>: View {
             }
             if hasWeight?.wrappedValue ?? true {
                 Picker("Weight unit", selection: $unit) {
-                    Text("Same as app").tag(Unit?.none)
                     ForEach(units, id: \.self) { unit in
-                        Text(unitName(unit)).tag(Unit?.some(unit))
+                        Text(unitName(unit)).tag(unit)
                     }
                 }
                 .pickerStyle(.menu)
@@ -56,7 +54,7 @@ public struct EquipmentProperties<Unit: Hashable>: View {
 
 #Preview {
     @Previewable @State var hasWeight = true
-    @Previewable @State var unit: String?
+    @Previewable @State var unit = "Pounds"
     Form {
         EquipmentProperties(
             hasWeight: $hasWeight,

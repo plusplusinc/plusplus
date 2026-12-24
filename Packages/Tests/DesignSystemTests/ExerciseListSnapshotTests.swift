@@ -104,7 +104,7 @@ struct ExerciseListSnapshotTests {
         )
     }
 
-    private static func properties(hasWeight: Binding<Bool>?, unit: String?) -> some View {
+    private static func properties(hasWeight: Binding<Bool>?, unit: String) -> some View {
         Form {
             EquipmentProperties(
                 hasWeight: hasWeight,
@@ -117,10 +117,10 @@ struct ExerciseListSnapshotTests {
         .frame(height: 400)
     }
 
-    @Test("New equipment's Properties: Weight with its switch on, then Weight unit, as the app's")
+    @Test("New equipment's Properties: Weight with its switch on, then Weight unit")
     func equipmentProperties() {
         assertThemedSnapshots(
-            of: Self.properties(hasWeight: .constant(true), unit: nil),
+            of: Self.properties(hasWeight: .constant(true), unit: "Pounds"),
             width: Self.screenWidth,
             includingLight: true,
         )
