@@ -56,7 +56,13 @@ struct FinishedSnapshotTests {
                     small: [.init("124", "avg bpm"), .init("161", "highest")],
                     spoken: "42 minutes",
                 )
-                SetTimeline(marks: Self.marks, heartRate: [Self.line], spoken: "12 sets")
+                SetTimeline(
+                    marks: Self.marks,
+                    heartRate: [Self.line],
+                    start: "6:12 AM",
+                    finish: "6:54 AM",
+                    spoken: "12 sets",
+                )
             },
             width: Self.screenWidth,
             includingLight: true,
@@ -71,9 +77,31 @@ struct FinishedSnapshotTests {
                     length: [.init("1", "hr"), .init("5", "min")],
                     spoken: "1 hour, 5 minutes",
                 )
-                SetTimeline(marks: Self.marks, spoken: "12 sets")
+                SetTimeline(
+                    marks: Self.marks,
+                    start: "11:20 AM",
+                    finish: "12:25 PM",
+                    spoken: "12 sets",
+                )
             },
             width: Self.screenWidth,
+        )
+    }
+
+    @Test("A few sets in a few seconds, as planned, still read as sets over time")
+    func shortSummary() {
+        assertThemedSnapshots(
+            of: screen {
+                WorkoutFigures(length: [.init("13", "sec")], spoken: "13 seconds")
+                SetTimeline(
+                    marks: [0.1, 0.3, 0.6].map { SetTimeline.Mark(at: $0) },
+                    start: "7:54 AM",
+                    finish: "7:54 AM",
+                    spoken: "3 sets",
+                )
+            },
+            width: Self.screenWidth,
+            includingLight: true,
         )
     }
 

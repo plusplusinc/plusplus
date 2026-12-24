@@ -17,6 +17,15 @@ extension WorkoutSession {
         return inHours + inMinutes
     }
 
+    /// The time of day it was started and finished, "6:12 AM" and "6:54 AM".
+    public func timesOfDay(
+        locale: Locale = .current,
+        calendar: Calendar = .current,
+    ) -> (start: String, finish: String) {
+        let style = dateStyle(locale: locale, calendar: calendar).hour().minute()
+        return (startedAt.formatted(style), (endedAt ?? startedAt).formatted(style))
+    }
+
     /// "42 minutes", for VoiceOver.
     public func spokenLength(locale: Locale = .current) -> String {
         let length = elapsed(at: endedAt ?? startedAt)
