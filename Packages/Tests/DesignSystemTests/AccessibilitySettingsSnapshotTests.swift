@@ -6,8 +6,8 @@ import Testing
 @testable import DesignSystem
 
 /// What changes with a system display setting on, in one specimen: a workout mid-set (a finished
-/// exercise, the current one on its second set of three, and one with a set done), a Balance row,
-/// a choice, and the drawer's place. Every other snapshot holds how each looks with the settings
+/// exercise, the current one on its second set of three, and one with a set done), a choice, and
+/// the drawer's place. Every other snapshot holds how each looks with the settings
 /// off. Colors and marks only, so none at the largest text size.
 @Suite("Accessibility settings")
 struct AccessibilitySettingsSnapshotTests {
@@ -55,7 +55,6 @@ struct AccessibilitySettingsSnapshotTests {
             } end: {
                 EmptyView()
             }
-            CountRow("Arms", count: "4", fraction: 0.4, isStressed: true, spoken: "Arms")
             SegmentedChoice(
                 label: "Reps",
                 choices: [(false, "Constant"), (true, "Variable")],

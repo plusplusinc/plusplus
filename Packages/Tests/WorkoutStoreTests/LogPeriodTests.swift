@@ -98,7 +98,7 @@ struct LogPeriodTests {
         #expect(period.workoutSessionCount == 2)
     }
 
-    /// History leaves a workout just finished out until it comes in.
+    /// Log leaves a workout just finished out until it comes in.
     @Test("A log leaving a workout out counts and marks without it; nil or a stranger, unchanged")
     func leavingOut() {
         let earlier = Fixture.workoutSession(daysAgo: 2, [])

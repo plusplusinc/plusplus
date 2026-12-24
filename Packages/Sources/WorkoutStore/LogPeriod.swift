@@ -1,9 +1,10 @@
 import Foundation
 
-/// The days Log reads over: four full calendar weeks ending with this week, each starting on the
+/// The days Log's count and calendar read over: four full calendar weeks ending with this week,
+/// each starting on the
 /// calendar's first weekday, so the period's first day is the first day of the week three weeks
-/// before this one, and its last day is today. History, Diff, and Balance all read from the
-/// first day. A workout session belongs to the day it started, in the calendar's time zone, as
+/// before this one, and its last day is today. A workout session belongs to the day it started, in
+/// the calendar's time zone, as
 /// its row's date reads: one that runs past midnight marks the day it began.
 public struct LogPeriod: Equatable, Sendable {
     /// The weeks the period spans, this week's included.

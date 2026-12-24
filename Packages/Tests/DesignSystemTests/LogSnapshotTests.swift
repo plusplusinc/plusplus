@@ -6,9 +6,9 @@ import SwiftUI
 import Testing
 @testable import DesignSystem
 
-/// Log's tabs, built from the components `LogScreen` composes them from; an opened workout is
-/// `FinishedSnapshotTests`'. The screen lives in the app, which has no test target; its bar and
-/// segmented control are system chrome, checked on the simulator.
+/// Log, built from the components `LogScreen` composes it from; an opened workout is
+/// `FinishedSnapshotTests`'. The screen lives in the app, which has no test target; its bar is
+/// system chrome, checked on the simulator.
 @Suite("Log")
 struct LogSnapshotTests {
     private static let screenWidth: CGFloat = 390
@@ -33,7 +33,7 @@ struct LogSnapshotTests {
 
     private static let initials = ["S", "M", "T", "W", "T", "F", "S"]
 
-    /// A tab's first line, in secondary text.
+    /// A line of Log's, in secondary text.
     private func line(_ text: String) -> some View {
         line(AttributedString(text))
     }
@@ -51,8 +51,8 @@ struct LogSnapshotTests {
             .background(Color.pp(.background))
     }
 
-    /// History's top, as `LogScreen.historyTab` lays it out: the count, its number purple.
-    private func historyTop(count: Int, done: Set<Int>) -> some View {
+    /// Log's top, as `LogScreen.content` lays it out: the count, its number purple.
+    private func logTop(count: Int, done: Set<Int>) -> some View {
         var text = AttributedString.monoNumbers("\(count) workouts", font: .ppRowDetailNumber)
         if let range = text.range(of: "\(count)") {
             text[range].foregroundColor = .pp(.done)
@@ -65,10 +65,10 @@ struct LogSnapshotTests {
         }
     }
 
-    @Test("History: the period's calendar, today outlined, then each workout, a long name wrapping")
-    func history() {
+    @Test("The period's calendar, today outlined, then each workout, a long name wrapping")
+    func log() {
         let view = screen {
-            historyTop(count: 5, done: [5, 12, 19, 24, 26])
+            logTop(count: 5, done: [5, 12, 19, 24, 26])
             ForEach(
                 [
                     ("Upper body", "Sat, Nov 21 · 51 min"),
@@ -87,10 +87,10 @@ struct LogSnapshotTests {
         assertThemedSnapshots(of: view, width: Self.screenWidth)
     }
 
-    @Test("History with nothing logged: the empty calendar, its line, and Go to Workouts")
-    func emptyHistory() {
+    @Test("With nothing logged: the empty calendar, its line, and Go to Workouts")
+    func emptyLog() {
         let view = screen {
-            historyTop(count: 0, done: [])
+            logTop(count: 0, done: [])
             VStack(spacing: Spacing.md) {
                 line("Today is a good day to go from 0 to 1.")
                     .multilineTextAlignment(.center)
@@ -103,7 +103,7 @@ struct LogSnapshotTests {
         assertThemedSnapshots(of: view, width: Self.screenWidth)
     }
 
-    @Test("Diff: a gain in green, Same, First time, a drop, and a note")
+    @Test("A workout opened: a gain in green, Same, First time, a drop, and a note")
     func exercises() {
         let view = screen {
             LogRow(
@@ -116,7 +116,7 @@ struct LogSnapshotTests {
             LogRow(
                 "Barbell back squat",
                 tag: .quiet("Same"),
-                figures: "5 × 185 lb → 5 × 185 lb",
+                figures: "5 × 185 lb · 5 × 185 lb",
                 spoken: "Barbell back squat",
             )
             .overlay(alignment: .bottom) { RowLine() }
@@ -135,30 +135,6 @@ struct LogSnapshotTests {
                 spoken: "Side plank",
             )
             .overlay(alignment: .bottom) { RowLine() }
-        }
-        assertThemedSnapshots(of: view, width: Self.screenWidth)
-    }
-
-    @Test("Balance: six groups fewest first, a bar each, the missed ones at full strength")
-    func balance() {
-        // Core and Arms have had no set in two weeks.
-        let groups: KeyValuePairs = [
-            "Core": 0, "Arms": 3, "Shoulders": 6, "Back": 11, "Chest": 14, "Legs": 20,
-        ]
-        let view = screen {
-            line("Sets")
-                .padding(.bottom, Spacing.md)
-            VStack(alignment: .leading, spacing: Spacing.lg) {
-                ForEach(groups, id: \.key) { name, sets in
-                    CountRow(
-                        name,
-                        count: "\(sets)",
-                        fraction: Double(sets) / 20,
-                        isStressed: sets < 5,
-                        spoken: name,
-                    )
-                }
-            }
         }
         assertThemedSnapshots(of: view, width: Self.screenWidth)
     }

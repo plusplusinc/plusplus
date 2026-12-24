@@ -36,7 +36,7 @@ public final class AppSession {
     /// Where `show(_:after:throughDrawer:markWait:)` moved the drawer's mark, kept through the
     /// close until the drawer next shows; nil otherwise, when it marks what showed as it opened.
     public internal(set) var drawerMark: Showing?
-    /// The workout a finish ended, from Finish until Log takes it into History
+    /// The workout a finish ended, from Finish until Log takes it into its list
     /// (`takeJustFinished()`) or the app goes to show another place (`endTrip(showing:)`).
     /// Unobserved: observed, Log taking it redrew the drawer's content as it closed.
     @ObservationIgnored public internal(set) var justFinished: WorkoutSession.ID?
