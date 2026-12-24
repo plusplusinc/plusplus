@@ -7,7 +7,7 @@ import WorkoutStore
 /// (`FinishedScreen`), where what differed from the plan can change next time's, and opened from
 /// Log, where the plan is only told.
 ///
-/// From the top: its name and when it was; its length, sets, and average heart rate, large; its
+/// From the top: its name and when it was; its length and sets, large; its
 /// heart rate, where there is any, tied to the list under it (`HeartRateScroll`): the Watch's own
 /// right after Finish, else what Apple Health has of it, or in Log a line that offers to ask; and
 /// each exercise once, in the order done, with the change since the last time it was done, what
@@ -101,7 +101,7 @@ struct FinishedWorkoutView: View {
         return HeartRateScroll(chart?.trace, open: $open) {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 title(workoutSession)
-                figures(workoutSession, averageBeats: heartRate?.heartRateLine?.average)
+                figures(workoutSession)
                     .opacity(hasArrived ? 1 : 0)
                 if place == .log, heartRate == nil, fromHealth == .offers {
                     offer(workoutSession)
@@ -178,7 +178,7 @@ struct FinishedWorkoutView: View {
         }
     }
 
-    private func figures(_ workoutSession: WorkoutSession, averageBeats: Int?) -> some View {
+    private func figures(_ workoutSession: WorkoutSession) -> some View {
         let length = workoutSession.lengthFigure(locale: locale)
         let sets = workoutSession.setsDone
         return WorkoutFigures(
@@ -187,10 +187,7 @@ struct FinishedWorkoutView: View {
                 sets.formatted(.number.locale(locale)),
                 sets == 1 ? "set" : "sets",
             ),
-            heartRate: averageBeats.map {
-                .init($0.formatted(.number.locale(locale)), "avg bpm")
-            },
-            spoken: workoutSession.spokenFigures(averageBeats: averageBeats, locale: locale),
+            spoken: workoutSession.spokenFigures(locale: locale),
         )
     }
 

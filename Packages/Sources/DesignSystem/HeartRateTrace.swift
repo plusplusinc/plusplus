@@ -76,7 +76,7 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
     let exercises: [Exercise]
     let spoken: String
 
-    /// `figures` are as "high 160 bpm", or "low 106", "avg 123", "high 151".
+    /// `figures` are as "low 106", "avg 123", "high 151".
     public init(
         runs: [[CGPoint]],
         lines: [Line],

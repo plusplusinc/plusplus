@@ -16,7 +16,9 @@ struct FinishedChart {
         beats: [Exercise.ID: ExerciseHeartRate],
         locale: Locale,
     ) {
-        guard let line = finished.heartRateLine else { return nil }
+        guard let line = finished.heartRateLine,
+              let summary = HeartRateSummary(of: finished.heartRates)
+        else { return nil }
         let sets = finished.heartRateSets(of: exercises, on: line, locale: locale)
         marks = Dictionary(
             sets.enumerated().map { ($1.set, $0) },
@@ -26,7 +28,7 @@ struct FinishedChart {
             lines: line.marks.map {
                 .init($0.beats.formatted(.number.locale(locale)), at: $0.level)
             },
-            figures: [line.detail(locale: locale)],
+            figures: summary.figures(locale: locale),
             marks: sets.enumerated().map { index, set in
                 .init(
                     id: index,
@@ -48,7 +50,8 @@ struct FinishedChart {
                     )
                 }
             },
-            spoken: line.spoken(locale: locale),
+            spoken: "Heart rate during the workout, with a mark for each set. "
+                + summary.spoken(locale: locale),
         )
     }
 }

@@ -4,7 +4,9 @@ import SwiftUI
 /// purple dot on it where each set was logged, over faint lines at round heart rates with their
 /// numbers (`HeartRateGrid`).
 ///
-/// The heading over it says what is picked out. With nothing, "Heart rate" and its highest. With
+/// The heading over it says what is picked out. With nothing, "Heart rate" and its lowest, average,
+/// and
+/// highest. With
 /// an exercise lit, its name and its average and highest, and the stretches of the line it drove
 /// are drawn heavier in the text's color, the rest of the line and the other sets' dots dimmed: a
 /// superset's exercises, done by turns, each have several. What a dot is, touching it tells: a
@@ -173,7 +175,7 @@ nonisolated enum HeartRateMetrics {
     let trace = HeartRateTrace(
         runs: runs,
         lines: [.init("100", at: 0.1), .init("130", at: 0.5), .init("160", at: 0.95)],
-        figures: ["high 161 bpm"],
+        figures: ["low 96", "avg 132", "high 161"],
         marks: (0 ..< 6).map {
             .init(
                 id: $0,

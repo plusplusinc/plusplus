@@ -35,7 +35,7 @@ public struct HeartRateSummary: Equatable, Sendable {
     public let average: Int
     public let high: Int
 
-    init?(of readings: [HeartRate]) {
+    public init?(of readings: [HeartRate]) {
         let beats = readings.map(\.beatsPerMinute)
         guard let low = beats.min(), let high = beats.max() else { return nil }
         self.low = Int(low.rounded())
@@ -92,12 +92,7 @@ extension LiveWorkout {
         if !isFresh, let last = runs.last?.last {
             gaps.append(.init(from: last, to: place))
         }
-        let line = HeartRateLine(
-            average: 0,
-            highest: 0,
-            marks: [],
-            runs: Self.joined(runs, upTo: place),
-        )
+        let line = HeartRateLine(marks: [], runs: Self.joined(runs, upTo: place))
         let sets = soFar.heartRateSets(
             of: exercises,
             on: line,

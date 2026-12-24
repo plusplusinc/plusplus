@@ -56,10 +56,15 @@ extension WorkoutFinishUITests {
     /// The one exercise, done as planned, asks for more next time, and its row says so once shut.
     /// What that stores is `AppSessionFinishedScreenTests`'.
     private func setsNextTime(in app: XCUIApplication) {
+        // The workout's own row of the same name goes before Done comes.
+        XCTAssertTrue(
+            app.buttons["Done"].appears(within: 4),
+            "The screen after the workout never came",
+        )
         let plank = app.buttons
             .matching(NSPredicate(format: "label BEGINSWITH %@", "Plank"))
             .firstMatch
-        XCTAssertTrue(plank.appears(within: 4), "The screen after the workout never came")
+        XCTAssertTrue(plank.appears(), "Its exercise isn't there")
         XCTAssertTrue(plank.settles(), "Its exercise kept moving")
         XCTAssertFalse(plank.label.contains("Next time"), "It reads \(plank.label)")
         plank.tap()

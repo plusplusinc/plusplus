@@ -302,7 +302,7 @@ extension LinkBothEndsTests {
             session.finish(at: .now)
         }
         #expect(await eventually { session.finished?.heartRates.count == 8 })
-        #expect(session.finished?.heartRateLine?.highest == 128)
+        #expect(session.finished?.heartRates.map(\.beatsPerMinute).max() == 128)
         #expect(watch.heartRates.isEmpty)
         _ = link
     }
