@@ -1,14 +1,15 @@
 import SwiftUI
 
-/// An exercise on a muscle group's screen: its name, and at the trailing edge its count of sets,
-/// purple, or gray at 0; under the name, how it went last time, the figure purple and the rest
+/// An exercise on a muscle group's screen: its name, and at the trailing edge its sets, "9 sets",
+/// the number purple, or all gray at 0; under the name, how it went last time, the figure purple
+/// and the rest
 /// gray, "0:45 · Tue, Dec 8", or the gray words alone. A forward chevron after them says a tap
 /// goes to it, as `TrainedByRow`'s does; the caller makes it a button. VoiceOver reads it as one
 /// element, `spoken`. At the accessibility sizes the count moves under the name.
 public struct SetsRow: View {
     private let name: String
     private let sets: Int
-    private let countText: String
+    private let setsText: String
     private let figure: String?
     private let detail: String
     private let spoken: String
@@ -18,14 +19,14 @@ public struct SetsRow: View {
     public init(
         _ name: String,
         sets: Int,
-        countText: String,
+        setsText: String,
         figure: String? = nil,
         detail: String,
         spoken: String,
     ) {
         self.name = name
         self.sets = sets
-        self.countText = countText
+        self.setsText = setsText
         self.figure = figure
         self.detail = detail
         self.spoken = spoken
@@ -62,10 +63,14 @@ public struct SetsRow: View {
                 .foregroundStyle(.pp(.textPrimary))
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(countText)
-                .font(.ppRowDetailNumber)
-                .foregroundStyle(.pp(sets > 0 ? .done : .textSecondary))
-                .fixedSize()
+            Text(AttributedString.monoNumbers(
+                setsText,
+                font: .ppRowDetailNumber,
+                color: sets > 0 ? .done : .textSecondary,
+            ))
+            .font(.ppRowDetail)
+            .foregroundStyle(.pp(.textSecondary))
+            .fixedSize()
         }
     }
 
@@ -83,13 +88,13 @@ public struct SetsRow: View {
         SetsRow(
             "Plank",
             sets: 3,
-            countText: "3",
+            setsText: "3 sets",
             figure: "0:45",
             detail: "Tue, Dec 8",
             spoken: "Plank",
         )
         RowLine()
-        SetsRow("Dead bug", sets: 0, countText: "0", detail: "Not done yet", spoken: "Dead bug")
+        SetsRow("Dead bug", sets: 0, setsText: "0 sets", detail: "Not done yet", spoken: "Dead bug")
     }
     .padding(Spacing.md)
     .background(Color.pp(.background))

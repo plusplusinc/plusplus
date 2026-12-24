@@ -4,7 +4,8 @@ import SwiftUI
 /// both wrapping; at the trailing edge, given one, when it is next, in the words and color its
 /// Workouts row uses (`WorkoutRow.Next`). A forward chevron after it says a tap goes to it, as
 /// `InfoRow`'s does; the caller makes it a button. At least a tap target tall. VoiceOver reads it
-/// as one element, `spoken`. At the accessibility sizes the day moves under the exercises.
+/// as one element, `spoken`. Where the name and the day don't fit on one line, and at the
+/// accessibility sizes, the day goes under the exercises.
 public struct TrainedByRow: View {
     private let name: String
     private let exercises: String
@@ -22,21 +23,14 @@ public struct TrainedByRow: View {
 
     public var body: some View {
         HStack(spacing: Spacing.sm) {
-            VStack(alignment: .leading, spacing: Spacing.xxs) {
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
-                    Text(name)
-                        .font(.ppWorkoutName)
-                        .foregroundStyle(.pp(.textPrimary))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if !dynamicTypeSize.isAccessibilitySize {
-                        day
-                    }
-                }
-                Text(exercises)
-                    .font(.ppRowDetail)
-                    .foregroundStyle(.pp(.textSecondary))
+            Group {
                 if dynamicTypeSize.isAccessibilitySize {
-                    day
+                    stacked
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        beside
+                        stacked
+                    }
                 }
             }
             .multilineTextAlignment(.leading)
@@ -51,6 +45,40 @@ public struct TrainedByRow: View {
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
+    }
+
+    /// The day at the end of the name's line, where both fit on it whole.
+    private var beside: some View {
+        VStack(alignment: .leading, spacing: Spacing.xxs) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
+                nameText
+                Spacer(minLength: 0)
+                day
+            }
+            exercisesText
+                // Wraps under them, so it has no say in whether they fit.
+                .frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: Spacing.xxs) {
+            nameText
+            exercisesText
+            day
+        }
+    }
+
+    private var nameText: some View {
+        Text(name)
+            .font(.ppWorkoutName)
+            .foregroundStyle(.pp(.textPrimary))
+    }
+
+    private var exercisesText: some View {
+        Text(exercises)
+            .font(.ppRowDetail)
+            .foregroundStyle(.pp(.textSecondary))
     }
 
     private var day: some View {

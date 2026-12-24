@@ -224,7 +224,7 @@ struct MuscleGroupScreen: View {
                     SetsRow(
                         exercise.exercise.name,
                         sets: exercise.sets,
-                        countText: exercise.sets.localized(locale),
+                        setsText: exercise.setsText(locale: locale),
                         figure: exercise.lastFigure(locale: locale),
                         detail: exercise.lastDayText(locale: locale, calendar: calendar),
                         spoken: exercise.spokenText(locale: locale, calendar: calendar),
