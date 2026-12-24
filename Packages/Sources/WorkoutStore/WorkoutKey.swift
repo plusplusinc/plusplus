@@ -123,7 +123,8 @@ public struct WorkoutKey: Sendable {
 
     /// Whether the key is the next set's own, waiting on it: not shown, the + sitting low as with
     /// no key, and taking no tap (decided 2026-11-24). Through a set's "Start in" and its 0:00
-    /// hold, in as the set is up, and ended there, until the workout goes; through a skipped
+    /// hold, in as the set is up, and ended there or on the way to it, until the workout goes, as
+    /// under a finish's "++"; through a skipped
     /// rest's held time, and the move on from a
     /// rest to a set with a "Start in" due, until the screen comes to rest on it. A timed set's
     /// is "Log early" with +15 s; a reps set's, its log key. Only for the current set's key, not
@@ -143,6 +144,9 @@ public struct WorkoutKey: Sendable {
         default: return false
         }
         if let rest = phase.drawnRest, rest.beat < .returning {
+            return true
+        }
+        if case let .ending(ending) = phase, ending.isBetweenSets {
             return true
         }
         // In "Start in", running or held full, ended in one included: read from the stored
