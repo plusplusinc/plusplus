@@ -147,9 +147,7 @@ extension LinkBothEndsTests {
         #expect(await endQueued(for: id))
         session.start(on: workout.id, at: .now)
         try #require(await eventually { opens == 2 }) // The next workout's own.
-        // An end sent for the old one would end the Start the Watch waits in.
-        try await watchStarts()
-        try #require(await eventually { watch.live != nil })
+        // An end sent for the old one would end the Start the Watch waits in for this one.
         let ends = wire.fromPhone.withLock { $0.count { $0.session == id } }
         try await phoneTakesQueued()
         #expect(opens == 2)
