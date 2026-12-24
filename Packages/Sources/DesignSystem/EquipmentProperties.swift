@@ -3,26 +3,31 @@ import SwiftUI
 
 /// New equipment's Properties section, in a `Form`: Weight, with the system switch, tinted as the
 /// app's other switches (Per side, Settings') are, and, while it is on, Weight unit, a menu as
-/// Customize's Kind is. No line under either. A built-in's holds Weight unit alone, as what a
-/// barbell holds is no choice. Its own view so another way of choosing a property swaps in
-/// without touching the screen around it.
+/// Customize's Kind is: the app's unit, named, as "App default (Pounds)", or one of its own. No
+/// line under either. A built-in's holds Weight unit alone, as what a barbell holds is no choice.
+/// Its own view so another way of choosing a property swaps in without touching the screen
+/// around it.
 public struct EquipmentProperties<Unit: Hashable>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let hasWeight: Binding<Bool>?
-    @Binding private var unit: Unit
+    @Binding private var unit: Unit?
+    private let appUnit: Unit
     private let units: [Unit]
     private let unitName: (Unit) -> String
 
-    /// `hasWeight` is nil for a built-in, which always holds one here.
+    /// `hasWeight` is nil for a built-in, which always holds one here; `unit` is nil to follow
+    /// the app's, `appUnit`.
     public init(
         hasWeight: Binding<Bool>?,
-        unit: Binding<Unit>,
+        unit: Binding<Unit?>,
+        appUnit: Unit,
         of units: [Unit],
         unitName: @escaping (Unit) -> String,
     ) {
         self.hasWeight = hasWeight
         _unit = unit
+        self.appUnit = appUnit
         self.units = units
         self.unitName = unitName
     }
@@ -35,8 +40,9 @@ public struct EquipmentProperties<Unit: Hashable>: View {
             }
             if hasWeight?.wrappedValue ?? true {
                 Picker("Weight unit", selection: $unit) {
+                    Text("App default (\(unitName(appUnit)))").tag(Unit?.none)
                     ForEach(units, id: \.self) { unit in
-                        Text(unitName(unit)).tag(unit)
+                        Text(unitName(unit)).tag(Unit?.some(unit))
                     }
                 }
                 .pickerStyle(.menu)
@@ -54,11 +60,12 @@ public struct EquipmentProperties<Unit: Hashable>: View {
 
 #Preview {
     @Previewable @State var hasWeight = true
-    @Previewable @State var unit = "Pounds"
+    @Previewable @State var unit: String?
     Form {
         EquipmentProperties(
             hasWeight: $hasWeight,
             unit: $unit,
+            appUnit: "Pounds",
             of: ["Pounds", "Kilograms"],
         ) { $0 }
     }
