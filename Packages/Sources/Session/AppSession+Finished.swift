@@ -56,8 +56,16 @@ extension AppSession {
 
     /// Changes the workout just finished, and saves what that changes of the plans chosen onto
     /// the open workout, if it is still the one finished. Only that, so a plan edited since the
-    /// finish keeps the edit.
-    func changeFinished(_ change: (inout FinishedWorkout) -> Void) {
+    /// finish keeps the edit, and with `keepsEdits`, as for a set joined late rather than a tap
+    /// here, a row whose numbers were edited since keeps them all.
+    ///
+    /// No edit by hand: the workout is as recent as its finish left it, so the next launch goes
+    /// where it would have, and an added exercise starts at what was logged for it, as with no
+    /// choice made.
+    func changeFinished(
+        keepingEdits keepsEdits: Bool = false,
+        _ change: (inout FinishedWorkout) -> Void,
+    ) {
         guard var changed = finished else { return }
         let before = changed.next
         change(&changed)
@@ -66,10 +74,24 @@ extension AppSession {
         var workout = current
         for (old, new) in zip(before.exercises, changed.next.exercises) where old.plan != new.plan {
             guard var row = workout.exercises.first(where: { $0.id == old.id }) else { continue }
+            if keepsEdits {
+                // As the open workout has it: a superset's first row may have just changed this
+                // one's rounds in `workout`.
+                var plan = current.exercises.first { $0.id == old.id }?.plan
+                plan?.rest = old.plan.rest
+                guard plan == old.plan else { continue }
+            }
             row.plan = row.plan.merging(new.plan, since: old.plan)
             workout.update(row)
         }
         guard workout != current else { return }
-        save(workout)
+        current = workout
+        queueSave(WorkoutSave(
+            workout: workout,
+            lastNumbers: numbersSet,
+            keepsEmpty: false,
+            isEdit: false,
+        ))
+        onWorkoutChange.forEach { $0(nil) }
     }
 }

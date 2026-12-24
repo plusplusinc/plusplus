@@ -73,14 +73,31 @@ extension WatchWorkout {
     /// Sends the phone what the wrist read of workout session `id`, once, both ways: over the
     /// workout session, there within the second, and queued, for a phone out of its reach. The
     /// phone shows it on the screen after the workout, and taking it twice changes nothing.
+    /// Returns once the first way is through, or after `heartRatesLimit`: with the phone out of
+    /// reach that send may never return, and the sensor stays on until the session ends.
     private func sendHeartRates(of id: UUID) async {
         guard let rates = LinkHeartRates(heartRates),
               let data = try? LinkMessage(session: id, body: .heartRates(rates)).encoded()
         else { return }
         heartRates = []
         queue.send(data)
-        try? await mirror.send(data)
+        let (over, end) = AsyncStream.makeStream(of: Void.self)
+        let (mirror, timer) = (mirror, timer)
+        let sending = Task {
+            try? await mirror.send(data)
+            end.finish()
+        }
+        let limit = Task {
+            try? await timer.sleep(for: .seconds(Self.heartRatesLimit))
+            end.finish()
+        }
+        for await _ in over { }
+        sending.cancel()
+        limit.cancel()
     }
+
+    /// How long the workout session waits, once over, for its heart rate to go to the phone.
+    static let heartRatesLimit = 3.0
 
     /// The finished page for `end`. Finished on the wrist, then discarded on the phone, the
     /// workout held is kept nowhere, so its page goes.

@@ -6,15 +6,22 @@ import WorkoutStore
 /// queue, which follows the second's shape, is in `AppSession+Health.swift`.
 extension AppSession {
     /// A workout to save, the numbers edits have set for each exercise since launch
-    /// (`numbersSet`), and whether to keep it once it is empty, as while it is in progress.
+    /// (`numbersSet`), whether to keep it once it is empty, as while it is in progress, and
+    /// whether the person edited it, rather than chose on the screen after a workout.
     struct WorkoutSave {
         let workout: Workout
         let lastNumbers: [Exercise.ID: LastNumbers]
         let keepsEmpty: Bool
+        var isEdit = true
 
         func land(in store: Store?) async {
             do {
-                try await store?.save(workout, lastNumbers: lastNumbers, keepsEmpty: keepsEmpty)
+                try await store?.save(
+                    workout,
+                    lastNumbers: lastNumbers,
+                    keepsEmpty: keepsEmpty,
+                    isEdit: isEdit,
+                )
             } catch {
                 Logger.session.error("The workout didn't save: \(error)")
             }

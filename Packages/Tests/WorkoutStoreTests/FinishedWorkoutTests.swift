@@ -72,6 +72,18 @@ struct FinishedWorkoutTests {
             == "2 exercises, 6 sets, all as planned")
     }
 
+    @Test("Done over a plan then edited to match: nothing to choose, and not all as planned")
+    func planEditedToMatch() throws {
+        let before = try finished(Workout(name: "", exercises: [bench()])) { _, _, planned in
+            SetNumbers(target: planned.target, weight: Weight(145, .pounds))
+        }
+        var edited = before.workout
+        edited.exercises[0].plan.weight = Weight(145, .pounds)
+        let finished = FinishedWorkout(workoutSession: before.workoutSession, workout: edited)
+        #expect(finished.differences(locale: locale).isEmpty)
+        #expect(finished.doneText(locale: locale).map(\.text).joined() == "1 exercise, 3 sets")
+    }
+
     @Test("More weight on every set reads as one number, and the plan takes it")
     func moreWeight() throws {
         var finished = try finished(Workout(name: "", exercises: [bench()])) { _, _, planned in

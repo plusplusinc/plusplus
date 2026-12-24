@@ -230,11 +230,13 @@ public actor Store {
     /// next save without it. Empty is judged on what is stored: a workout still holding a row this
     /// build can't read is kept (`writeRows`). `lastNumbers`, the numbers edits last set for each
     /// exercise, go in the same save, even with a workout emptied before it was ever stored.
+    /// Without `isEdit`, a workout already stored stays as recent as it was.
     public func save(
         _ workout: Workout,
         lastNumbers: [Exercise.ID: LastNumbers] = [:],
         at now: Date = .now,
         keepsEmpty: Bool = false,
+        isEdit: Bool = true,
     ) throws {
         let stored = try stored(id: workout.id)
         if stored == nil, workout.isEmpty, !keepsEmpty {
@@ -251,7 +253,9 @@ public actor Store {
                 return new
             }()
             target.name = workout.name
-            target.editedAt = now
+            if isEdit || stored == nil {
+                target.editedAt = now
+            }
             let rowCount = try writeRows(workout.exercises, of: target)
             // Left in the week plan's order, which reads back only saved workouts: one cleared
             // while open and built again keeps its place.
@@ -307,13 +311,6 @@ public actor Store {
         return oneRecency != otherRecency ? oneRecency > otherRecency : one.id < other.id
     }
 
-    func storedWorkoutSession(id: UUID) throws -> StoredWorkoutSession? {
-        var descriptor =
-            FetchDescriptor<StoredWorkoutSession>(predicate: #Predicate { $0.id == id })
-        descriptor.fetchLimit = 1
-        return try modelContext.fetch(descriptor).first
-    }
-
     private func stored(id: UUID) throws -> StoredWorkout? {
         var descriptor = FetchDescriptor<StoredWorkout>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
@@ -351,6 +348,13 @@ public actor Store {
 
 #if DEBUG
 extension Store {
+    func storedWorkoutSession(id: UUID) throws -> StoredWorkoutSession? {
+        var descriptor =
+            FetchDescriptor<StoredWorkoutSession>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return try modelContext.fetch(descriptor).first
+    }
+
     /// Empties the store, so a UI test starts from a new workout, no workout session, and no
     /// exercise anyone created or customized.
     public func deleteAll() throws {

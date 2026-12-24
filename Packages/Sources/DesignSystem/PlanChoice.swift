@@ -56,8 +56,15 @@ public struct PlanChoice: View {
             self.standing = standing
         }
 
+        /// "145 lb, over plan": the way the color and the arrow show.
         var spokenDone: String {
-            done.map(\.text).joined(separator: ", ") + unit
+            let way = switch standing {
+            case .same: ""
+            case .more: ", over plan"
+            case .less: ", under plan"
+            case nil: ", over and under plan"
+            }
+            return done.map(\.text).joined(separator: ", ") + unit + way
         }
     }
 
