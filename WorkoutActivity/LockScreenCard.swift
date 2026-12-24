@@ -5,7 +5,7 @@ import WidgetKit
 /// exercise's name with the workout's time at the line's end, the set bars, the caption line
 /// saying where the set stands, then what matters now, large, always in the same place and at
 /// one size: the set's numbers, each with its unit beside it, or a count, a rest's with "rest"
-/// beside it; and at that row's end, small, what's next, "then rest 2:30". Resting, the name is
+/// beside it; and at that row's end, small, what's next, "next rest 2:30". Resting, the name is
 /// already the next set's and what's next says what it asks for, so a rest run out to 0:00
 /// with the app asleep still reads right. Resting before another exercise, the title is
 /// "Rest", one bar fills over the rest in place of the set bars, and what's next names the

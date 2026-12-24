@@ -30,6 +30,10 @@ extension Store {
                 modelContext.delete(row)
             }
         }
+        let pairedUnread = Self.pairedOnlyWithUnread(
+            readable: old.filter { kept.contains($0.id) },
+            unreadable: unreadable.values.flatMap(\.self),
+        )
         var ordered = unreadable[nil] ?? []
         var pending: [StoredWorkoutExercise] = []
         var lastSuperset: UUID?
@@ -51,8 +55,10 @@ extension Store {
                 return new
             }()
             row.write(item.plan)
-            row.write(roundRest: item.roundRest)
-            row.update(\.supersetID, to: item.supersetID)
+            if item.supersetID != nil || !pairedUnread.contains(item.id) {
+                row.write(roundRest: item.roundRest)
+                row.update(\.supersetID, to: item.supersetID)
+            }
             ordered.append(row)
             pending += unreadable[item.id] ?? []
             lastSuperset = item.supersetID
@@ -62,5 +68,19 @@ extension Store {
             row.update(\.position, to: position)
         }
         return ordered.count
+    }
+
+    /// The rows whose superset has no other row this build can read. Each loads as a plain row,
+    /// so saved as one it keeps its superset stored, for a build that reads the rest. With two
+    /// it can read, plain means the person took them apart.
+    private static func pairedOnlyWithUnread(
+        readable: [StoredWorkoutExercise],
+        unreadable: [StoredWorkoutExercise],
+    ) -> Set<UUID> {
+        let supersets = Set(unreadable.compactMap(\.supersetID))
+        let members = Dictionary(grouping: readable, by: \.supersetID)
+        return Set(supersets.compactMap { superset in
+            members[superset].flatMap { $0.count == 1 ? $0[0].id : nil }
+        })
     }
 }

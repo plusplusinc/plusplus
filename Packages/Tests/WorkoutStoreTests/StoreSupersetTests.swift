@@ -116,4 +116,56 @@ struct StoreSupersetTests {
         #expect(reopened.joinedToNext == [rows[2].id])
         #expect(!reopened.isInSuperset(rows[0].id))
     }
+
+    /// Two built-ins and an exercise someone created, one superset resting 90 s, stored.
+    private func savedWithCreated() async throws -> (workout: Workout, created: CreatedExercise) {
+        let created = CreatedExercise(name: "Sled push", muscleGroups: [.back])
+        try await relaunch().save(created)
+        let row = WorkoutExercise(exercise: Exercise(created: created), weightUnit: .pounds)
+        var workout = Workout(name: "Supersets", exercises: [rows[0], rows[1], row])
+        workout = try #require(workout.regrouped(holding: rows[0].id, reaching: row.id)).workout
+        workout.setRestAfterRound(90, of: row.id)
+        try await relaunch().save(workout)
+        return (workout, created)
+    }
+
+    /// Stores the created exercise's measure as one this build doesn't know, as a later version
+    /// could, or as it was.
+    private func setReadable(_ isReadable: Bool) throws {
+        let context = ModelContext(container)
+        let stored = try #require(context.fetch(FetchDescriptor<StoredExercise>()).first)
+        stored.measure = isReadable ? "reps" : "distance"
+        try context.save()
+    }
+
+    @Test("A superset's one readable exercise, saved alone, is still in it for a build reading all")
+    func pairingKeptThroughUnreadable() async throws {
+        let (workout, created) = try await savedWithCreated()
+        try setReadable(false)
+        var loaded = try #require(try await relaunch().workout(workout.id, weightUnit: .pounds))
+        loaded.remove(rows[1].id)
+        #expect(loaded.joinedToNext.isEmpty, "Alone, it reads as a plain row")
+        try await relaunch().save(loaded)
+        // And again, from the row as it was just stored.
+        loaded.name = "Renamed"
+        try await relaunch().save(loaded)
+
+        try setReadable(true)
+        let whole = try #require(try await relaunch().workout(workout.id, weightUnit: .pounds))
+        #expect(whole.exercises.map(\.exercise.id) == [rows[0].exercise.id, created.id])
+        #expect(whole.joinedToNext == [rows[0].id])
+        #expect(whole.restAfterRound(of: rows[0].id) == 90)
+    }
+
+    @Test("Two exercises taken apart stay apart, though a third of their superset can't be read")
+    func takenApartBesideUnreadable() async throws {
+        let (workout, _) = try await savedWithCreated()
+        try setReadable(false)
+        var loaded = try #require(try await relaunch().workout(workout.id, weightUnit: .pounds))
+        #expect(loaded.joinedToNext == [rows[0].id])
+        loaded.leaveSuperset(rows[0].id)
+        try await relaunch().save(loaded)
+        let reopened = try await relaunch().workout(workout.id, weightUnit: .pounds)
+        #expect(reopened?.joinedToNext.isEmpty == true)
+    }
 }

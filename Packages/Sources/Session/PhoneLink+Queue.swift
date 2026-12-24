@@ -2,8 +2,17 @@ import Foundation
 import WorkoutStore
 
 /// The phone's side of the queued way (`WatchQueue`), for what the Watch may not hear on a
-/// mirrored session: each workout's end, and one hello a launch.
+/// mirrored session: each workout's end, one hello a launch, and whether Health is off.
 extension PhoneLink {
+    /// Tells the Watch the phone's Health access as it is read, and at each change: at launch, as
+    /// the app comes back to the front, and once Apple's sheet is answered.
+    func tellHealth(_ health: HealthSaving) {
+        health.onAccess = queue.tellHealth
+        if let access = health.access {
+            queue.tellHealth(access)
+        }
+    }
+
     /// What a workout session's end last queued said: a copy saying the same is not queued.
     struct QueuedEnd: Equatable {
         let finished: Bool

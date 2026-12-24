@@ -21,8 +21,14 @@ struct AppSessionCountTests {
     /// From a count's "Start in" to its set's start: its length and its hold at 0:00.
     private static let lead = Double(LiveWorkout.startIn) + LiveWorkout.startInHold
 
+    /// Ten minutes ago, on a whole second: an edit is stored at the clock's now, and a workout
+    /// from long before it would be left open (`LeftOpen`).
+    private static let start = Date(
+        timeIntervalSinceReferenceDate: (Date.now.timeIntervalSinceReferenceDate - 600).rounded(),
+    )
+
     private static func at(_ seconds: Double) -> Date {
-        Date(timeIntervalSinceReferenceDate: seconds)
+        start.addingTimeInterval(seconds)
     }
 
     private static func planks() throws -> Workout {

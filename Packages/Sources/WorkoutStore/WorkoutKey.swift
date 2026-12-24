@@ -209,9 +209,11 @@ public struct WorkoutKey: Sendable {
     /// last set, Finish workout. Paused, Continue, which resumes it, nothing logged. Otherwise,
     /// where the current exercise is scrolled away when the tap lands, back to it, nothing
     /// logged. Nothing while the workout moves on, and nothing while a set just logged is held,
-    /// as a double tap's second tap would land.
+    /// or while "Log early" fills its key, paused or scrolled away then or not, as a double tap's
+    /// second tap would land.
     public var tap: Tap {
         guard let stored, !phase.isStarting else { return .start }
+        guard phase.loggedEarly == nil else { return .nothing }
         if continues {
             return .continueWorkout
         }

@@ -2361,11 +2361,12 @@ class PushReminder(unittest.TestCase):
         return subprocess.run(["git", *args], cwd=self.root / "w", env={**day, **env}, check=True,
                               capture_output=True, text=True)
 
-    def test_an_agents_branch_push_goes_and_names_the_watch_for_that_commit(self):
+    def test_an_agents_branch_push_goes_and_names_auto_fix_and_the_watch_for_that_commit(self):
         sha = self.git("rev-parse", "HEAD").stdout.strip()
         said = self.git("push", "origin", "HEAD:refs/heads/fix", CLAUDECODE="1").stderr
         self.assertIn(f"gh run list --commit {sha} ", said)
         self.assertIn("gh pr checks fix --watch", said)
+        self.assertIn("mcp__ccd_pr__set_monitor", said)
         self.assertIn(sha, self.git("ls-remote", "origin", "refs/heads/fix").stdout)
 
     def test_a_push_with_no_checks_to_watch_or_no_agent_says_nothing(self):
