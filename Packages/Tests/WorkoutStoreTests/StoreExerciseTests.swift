@@ -108,7 +108,7 @@ struct StoreExerciseTests {
     @Test("An exercise this build can't read is left out of the list and kept in the store")
     func unreadable() async throws {
         let context = ModelContext(container)
-        for (group, measure) in [("neck", "reps"), ("back", "distance")] {
+        for (group, measure) in [("neck", "reps"), ("back", "calories")] {
             let stored = StoredExercise(id: CreatedExercise.newID())
             stored.name = "From later"
             stored.muscleGroups = group
@@ -135,7 +135,7 @@ struct StoreExerciseTests {
         let stored = try #require(context.fetch(FetchDescriptor<StoredExercise>(
             predicate: #Predicate { $0.id == id },
         )).first)
-        stored.measure = "distance"
+        stored.measure = "calories"
         try context.save()
     }
 

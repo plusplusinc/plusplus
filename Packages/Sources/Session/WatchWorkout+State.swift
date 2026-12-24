@@ -43,6 +43,9 @@ extension WatchWorkout {
         }
         if live != nil { // No plan leaves none and Start waiting; a held Discard stays.
             awaitedStart = nil
+            if lastTaken != session {
+                lastTaken = session
+            }
         }
         if let before {
             // A pause or Continue on the phone reaches the workout session too.

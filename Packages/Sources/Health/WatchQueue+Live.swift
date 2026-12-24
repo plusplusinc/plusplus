@@ -43,9 +43,7 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
         var waiting: [Data] = []
         /// The phone's Health access, waiting as `waiting` does.
         var health: HealthAccess?
-        /// Messages yielded to `received`, and those the app has said it handled.
-        var delivered = 0
-        var handled = 0
+        var wake = QueueWake()
         var drainedWaiters: [CheckedContinuation<Void, Never>] = []
         /// Follows `hasContentPending`, as Apple's sample does, to end a background wake.
         var pending: NSKeyValueObservation?
@@ -91,7 +89,12 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
     private let transfers = DispatchQueue(label: "com.plusplusinc.plusplus.queue.transfers")
 
     private func transferWaitingSoon() {
-        transfers.async { [self] in transferWaiting() }
+        state.withLock { $0.wake.transfersAsked += 1 }
+        transfers.async { [self] in
+            transferWaiting()
+            state.withLock { $0.wake.transfersRun += 1 }
+            releaseIfDrained()
+        }
     }
 
     /// Transfers what waits, in order and once, if the session is active as it goes and the
@@ -142,12 +145,13 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
     }
 
     func handled() {
-        state.withLock { $0.handled += 1 }
+        state.withLock { $0.wake.handled += 1 }
         releaseIfDrained()
     }
 
-    /// Returns once the session is active with nothing left to deliver and all delivered
-    /// handled, or once activation failed, or at once if it was never opened: nothing more
+    /// Returns once the session is active with nothing left to deliver, all delivered handled,
+    /// and all sent by then handed to the system, or once activation failed, or at once if it was
+    /// never opened: nothing more
     /// would come.
     func drained() async {
         await withCheckedContinuation { continuation in
@@ -165,7 +169,7 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
 
     /// `isPending`, `hasContentPending` as read just before, outside the lock.
     private func isDrained(_ state: State, isPending: Bool) -> Bool {
-        state.hasAnswered && state.handled >= state.delivered
+        state.hasAnswered && state.wake.isSettled
             && (!state.isActivated || !isPending)
     }
 
@@ -208,7 +212,7 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
 
     func session(_: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
         if let data = userInfo[Self.key] as? Data {
-            state.withLock { $0.delivered += 1 }
+            state.withLock { $0.wake.delivered += 1 }
             continuation.yield(data)
         }
         releaseIfDrained()

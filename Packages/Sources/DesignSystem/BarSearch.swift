@@ -125,6 +125,24 @@ public struct BarSearch<Leading: View>: ViewModifier {
     }
 }
 
+extension Binding<String> {
+    /// A bar search's text over the scroll view at `position`: each change to it, typed or
+    /// cleared, also puts the rows at their top, on the first match, since a list keeps its scroll
+    /// as its rows change. At the write, not from a change of the text, which can be skipped, and
+    /// only for new text: the field also writes back what it holds.
+    ///
+    /// For the host to give `BarSearch`, whose own `scrollPosition` outside the filters' bar
+    /// would scroll that bar back too. No position moves a `List`: Add exercise's
+    /// takes a new identity when scrolled.
+    public func showingTop(of position: Binding<ScrollPosition>) -> Self {
+        Self { wrappedValue } set: { changed in
+            guard changed != wrappedValue else { return }
+            wrappedValue = changed
+            position.wrappedValue.scrollTo(edge: .top)
+        }
+    }
+}
+
 extension UIApplication {
     /// Ends a bar search's editing at a tap that pushes a screen or raises a sheet, so the
     /// keyboard goes down with it, as the system's search does; back on the list, search stays

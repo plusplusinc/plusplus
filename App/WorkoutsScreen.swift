@@ -26,7 +26,7 @@ import WorkoutStore
 /// the list, within the filters, to the workouts whose names hold them
 /// (`WorkoutNamer.workouts(_:matching:)`), and end the matches in Create workout, the only row
 /// when nothing matches, so there is no no-results view. A tap that leaves the list drops the
-/// keyboard; the words hold and clear as the filters do.
+/// keyboard; the words hold and clear as the filters do, and a new workout ends the search.
 ///
 /// A row swiped left shows the system's red Delete, and a row held opens the system's context
 /// menu with Delete, red with a trash, the held row lifted on a rounded platter in the screen's
@@ -69,6 +69,11 @@ struct WorkoutsScreen: View {
 
     /// The words typed in search, as typed.
     @State private var query = ""
+    @State private var searchPhase = BarSearchPhase.closed
+
+    private var search: Binding<String> {
+        $query.showingTop(of: $scrollPosition)
+    }
 
     /// The filter's sheet showing, if any.
     @State private var choosing: WorkoutsSheet?
@@ -162,6 +167,12 @@ struct WorkoutsScreen: View {
                 order = listed.map(\.id)
                 if session.screen.isPushed {
                     held = listed
+                    // A new workout's name need not match the words, which would hide it on the
+                    // way back.
+                    if session.current.holdsNothing {
+                        search.wrappedValue = ""
+                        searchPhase = .closed
+                    }
                 }
             }
             .navigationDestination(isPresented: isWorkoutPushed) {
@@ -185,13 +196,14 @@ struct WorkoutsScreen: View {
             // The small title as the workout screen's: faded until the large one is under the
             // bar, and a tap on it scrolls to the top.
             .modifier(BarSearch(
-                text: $query,
+                text: search,
                 title: "Workouts",
                 isTitleShown: isTitleUnderBar,
                 onScrollToTop: {
                     withAnimation(.snappy) { scrollPosition.scrollTo(edge: .top) }
                 },
                 leading: MenuButton(session: session, drawsGlass: true),
+                phaseByHost: $searchPhase,
             ))
             .sheet(item: $choosing) { sheet in
                 WorkoutsFilterSheet(
