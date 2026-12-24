@@ -33,12 +33,6 @@ struct WorkoutLauncher: View {
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
 
-    /// Whether the screen after a workout shows: it fades in, where every other change of screen
-    /// happens under the drawer, at once.
-    private var isFinished: Bool {
-        session?.screen == .finished
-    }
-
     var body: some View {
         if let session {
             // A workout pushed onto the Workouts screen takes the edge swipe back, and one in
@@ -57,9 +51,7 @@ struct WorkoutLauncher: View {
             ) {
                 DrawerMenu(session: session)
             } content: {
-                // One stack, so the screen after a workout can fade in over the workout's.
-                ZStack { screen(session) }
-                    .animation(isFinished ? .fade : nil, value: isFinished)
+                screen(session)
             }
             // A finish's hold before the screen after it is still: no touch reaches the workout's
             // screen, its bar, or the drawer.

@@ -11,16 +11,18 @@ import Testing
 struct FinishedSnapshotTests {
     private static let screenWidth: CGFloat = 390
 
-    private static let marks = (0 ..< 12).map { index in
-        SetTimeline.Mark(
-            at: 0.06 + Double(index) * 0.085,
+    private static let marks: [SetTimeline.Mark] = (0 ..< 12).map { (index: Int) in
+        let share = 0.06 + Double(index) * 0.085
+        return SetTimeline.Mark(
+            at: share,
             isMore: index < 3 || index == 7,
             isLess: (4 ... 5).contains(index) || index == 7,
         )
     }
 
-    private static let line = (0 ..< 80).map { index in
-        CGPoint(x: Double(index) / 79, y: 0.5 + 0.5 * sin(Double(index) / 4))
+    private static let line: [CGPoint] = (0 ..< 80).map { (index: Int) in
+        let place = Double(index)
+        return CGPoint(x: place / 79, y: 0.5 + 0.5 * sin(place / 4))
     }
 
     private static let more = PlanChoice.Part(
