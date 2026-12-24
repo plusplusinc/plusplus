@@ -6,7 +6,8 @@ import Testing
 @testable import DesignSystem
 
 /// What a workout's bar shows at its trailing end: the heart rate, and the time key's label.
-/// The glass key around the time is the system's bar item, seen on the simulator.
+/// The glass around each is seen on the simulator: a picture can't draw it, and turns what is
+/// red in it white.
 @Suite("Workout time and heart rate labels")
 struct WorkoutTimeLabelSnapshotTests {
     private static let width: CGFloat = 400
@@ -52,19 +53,6 @@ struct WorkoutTimeLabelSnapshotTests {
         assertThemedSnapshots(
             of: list {
                 ForEach(Self.faces.indices, id: \.self) { HeartRateLabel(Self.faces[$0]) }
-            },
-            width: Self.width,
-        )
-    }
-
-    @Test("The heart rate's button: its card open, and closed with each face")
-    func heartRateButton() {
-        assertThemedSnapshots(
-            of: list {
-                HeartRateButton(Self.faces[0], spoken: "", isOn: true) { }
-                ForEach(Self.faces.indices, id: \.self) {
-                    HeartRateButton(Self.faces[$0], spoken: "", isOn: false) { }
-                }
             },
             width: Self.width,
             includingLight: true,

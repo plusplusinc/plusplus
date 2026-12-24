@@ -43,8 +43,7 @@ public struct HeartRateButton: View {
                 .padding(.horizontal, Spacing.md)
                 .frame(height: height)
                 // The color's own opacity changes, not the capsule's: glass drew a capsule fading
-                // in
-                // it solid white until the fade was over.
+                // in it solid white until the fade was over.
                 .background(Color.pp(.textPrimary).opacity(isOn ? Self.fill : 0), in: .capsule)
                 .animation(.fade, value: isOn)
                 .contentShape(.capsule)
