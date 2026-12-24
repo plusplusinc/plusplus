@@ -24,16 +24,17 @@ public enum HealthActivity: String, Equatable, Sendable {
     /// by the share of its strength exercises alone that hold a weight (`Exercise.load`), so a
     /// pull-up's bar, a band, or a bench alone is bodyweight. Half or more is traditional, as
     /// are no exercises at all. For conditioning, by the equipment its conditioning exercises
-    /// alone all use, so one someone created on the bike is cycling too, and a stretch after a
-    /// ride leaves it cycling; a run uses none, so it goes by its id.
+    /// alone all use now, so one someone created on the bike, or moved to it, is cycling too, and
+    /// a stretch after a ride leaves it cycling; a run uses none, so it goes by its id.
     init(exercises: [Exercise]) {
         switch exercises.kind {
         case .mobility: self = .flexibility
         case .conditioning:
             let conditioning = exercises.filter { $0.kind == .conditioning }
-            self = if conditioning.allSatisfy({ $0.course == .bike }) {
+            let courses = Set(conditioning.map { Course(equipment: $0.equipment) })
+            self = if courses == [.bike] {
                 .cycling
-            } else if conditioning.allSatisfy({ $0.course == .rower }) {
+            } else if courses == [.rower] {
                 .rowing
             } else if conditioning.allSatisfy({ $0.id == Exercise.runningID }) {
                 .running

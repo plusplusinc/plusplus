@@ -65,15 +65,16 @@ extension Exercise {
     /// The built-in run's id: with no equipment, nothing else tells it from a jumping jack.
     static let runningID = "running"
 
-    /// A built-in's is the one it shipped with, so a row on a machine of one's own is still one.
+    /// What its distances go by. A built-in's is the one it shipped with, so a row on a machine of
+    /// one's own still reads in meters; Apple Health goes by the equipment it has now instead.
     var course: Course {
         Course(equipment: (Self.builtIn(id: id) ?? self).equipment)
     }
 
     /// Whether it may be done outdoors, which the app doesn't ask: a run, a ride on a bicycle,
-    /// and anything else that covers ground on no machine.
+    /// and anything else that covers ground on no machine. By the equipment it has now.
     var mayBeOutdoors: Bool {
-        equipment.contains(.bicycle) || course == .foot
+        equipment.contains(.bicycle) || Course(equipment: equipment) == .foot
             && (id == Self.runningID || settings.measure == .distance)
     }
 
