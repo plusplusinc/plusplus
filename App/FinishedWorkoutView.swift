@@ -7,7 +7,7 @@ import WorkoutStore
 /// (`FinishedScreen`), where what differed from the plan can change next time's, and opened from
 /// Log, where the plan is only told.
 ///
-/// From the top: its name and when it was; its length, sets, and average heart rate, large; its
+/// From the top: its name and when it was; its length and sets, large; its
 /// heart rate, where there is any, tied to the list under it (`HeartRateScroll`): the Watch's own
 /// right after Finish, else what Apple Health has of it, or in Log a line that offers to ask; and
 /// each exercise once, in the order done, with the change since the last time it was done, what
