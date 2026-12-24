@@ -17,7 +17,9 @@ Leaf views take plain values and closures so they preview and snapshot without a
   Blue (`railJoin`) marks something arriving: a row joining a rail, a superset a node's drag
   just made, and a generated name typing into the title, for the moment it arrives; nothing
   rests in it. Whatever the rail draws keeps at least 3:1 on
-  `background` and on `well`, where a held superset shows.
+  `background` and on `well`, where a held superset shows. With Increase Contrast on, words keep
+  4.5:1 and marks 3:1 (`IncreaseContrastTests`); with Differentiate Without Color on, what color
+  says has a shape (`SolidOrOutline`). Off, neither changes a pixel.
 - Numbers on a row's detail line and in a sheet's values are SF Mono, set with
   `AttributedString.monoNumbers(_:font:)`; the words around them stay in the system font.
 - Every font token scales with Dynamic Type: built on a `Font.TextStyle`, or sized with
@@ -30,7 +32,7 @@ Leaf views take plain values and closures so they preview and snapshot without a
   placing its `_` (other fields: the system caret).
 - Prefer stock components for navigation, toolbars, and sheets; the system applies Liquid Glass
   there. Do not set `UIDesignRequiresCompatibility`.
-- Anything that shows and hides beside or above other content (a tag, a line, a control) keeps
+- Anything that shows and hides beside or above other content keeps
   its room laid out and fades, so nothing near it moves or rewraps as it comes and goes. A card
   leaving for good closes its room by `CutAway`; with Reduce Motion, fades, then closes
   unanimated (`afterCardCrossfade`). Before "When it works", step through a slice's changes
@@ -107,7 +109,7 @@ The code at each named spot works around it.
   (`DrawerSlide`).
 - Stack views whose heights animate in a custom `Layout` (`RailStack`), not a `VStack`, which
   places the views below from stale heights and then jumps.
-- Time the next beat from the animation's start with `Task.sleep(for:tolerance: .zero)`, not from
+- Time a beat from the animation's start with `Task.sleep(for:tolerance: .zero)`, not from
   `withAnimation`'s completion, which fires a few frames after the motion stops. A logged set's
   beats sleep to deadlines from the sequence's start (`beat(until:)`).
 - Enter a logged set's `WorkoutPhase` in the tap's own transaction, never with animations
@@ -122,7 +124,7 @@ The code at each named spot works around it.
 - Never clear state that must hold for a motion from `withAnimation`'s completion: SwiftUI
   sometimes runs it before the first frame. Change a count on the motion's own animation
   and read the animated value against its target (`listResizes(_:)`).
-- Compare recordings frame by frame from the second run after an install: the first runs late.
+- Compare recordings from the second run after an install: the first runs late.
 - A `keyframeAnimator` whose initial value follows its trigger runs from the new value to the
   new value, and the view snaps. Animate a state that flips with its trigger with
   `.animation(_:body:)` on the view that draws it. A keyframe timeline ending on a
