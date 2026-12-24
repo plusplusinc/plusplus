@@ -132,8 +132,8 @@ extension Binding<String> {
     /// only for new text: the field also writes back what it holds.
     ///
     /// For the host to give `BarSearch`, whose own `scrollPosition` outside the filters' bar
-    /// would scroll that bar back too. No position moves a `List`: Add exercise's takes the
-    /// search as its identity.
+    /// would scroll that bar back too. No position moves a `List`: Add exercise's
+    /// takes a new identity when scrolled.
     public func showingTop(of position: Binding<ScrollPosition>) -> Self {
         Self { wrappedValue } set: { changed in
             guard changed != wrappedValue else { return }

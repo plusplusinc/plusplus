@@ -66,6 +66,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     /// The filter whose sheet of chips is up.
     @State private var choosing: FilterSheet?
     @State private var query = ""
+    @State private var top = ListTop()
     /// While a Create's store lands: a second tap meanwhile would make a second exercise.
     @State private var isCreating = false
     @State private var isKeyboardUp = false
@@ -96,10 +97,14 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
 
     var body: some View {
         let filtered = exercises.filtered(by: filter, matching: query)
-        // The list's identity is its filter and search (`list(_:)`); in a container of its own, so
+        // The list's identity is its filter and resets (`list(_:)`); in a container of its own, so
         // a new one replaces the list alone. Straight on the list, the bar was replaced with it,
         // and its buttons popped where they should slide.
         ZStack { list(filtered) }
+            .onScrollGeometryChange(for: Bool.self) {
+                // Past a pixel's rounding.
+                $0.contentOffset.y + $0.contentInsets.top > 1
+            } action: { top.isScrolled = $1 }
             // The system picked the hard edge while typing, a hairline under the bar over a
             // lighter band; the soft one, as with the keyboard down, either way.
             .scrollEdgeEffectStyle(.soft, for: .top)
@@ -136,11 +141,26 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
                 }
             }
             .modifier(BarSearch(
-                text: $query,
+                text: search,
                 title: barTitle,
                 leading: barLeading,
                 onOpen: onExpand,
             ))
+    }
+
+    /// The search's text, each change to it also showing the list from its top, on the first
+    /// match, since a list keeps its scroll as its rows change (`showingTop(of:)`, for a `List`).
+    /// At the write, not from a change of the text, which can be skipped. A list at its top
+    /// stays there and keeps its rows: a new one at every key doubled a key's work.
+    private var search: Binding<String> {
+        Binding { query } set: { changed in
+            guard changed != query else { return }
+            query = changed
+            if top.isScrolled {
+                top.isScrolled = false
+                top.resets += 1
+            }
+        }
     }
 
     /// A tap on a filter that opens a sheet of chips, Muscle or Equipment, takes Add exercise to
@@ -224,10 +244,11 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
             }
         }
         .listStyle(.plain)
-        // A new filter or search is a new list, from its top, with no scroll to watch: the
-        // results are new. The two are the list's identity, not a scroll asked from a change,
-        // which a `List` takes from no scroll position.
-        .id([filter, query] as [AnyHashable])
+        // A new filter is a new list, from its top: the results are new. So is a search changed
+        // with the list scrolled (`search`). The two are the list's identity, not a scroll asked
+        // from a change: a `List` takes none from a scroll position, and one through its proxy is
+        // lost as the index goes in the same update.
+        .id([filter, top.resets] as [AnyHashable])
         // From the keyboard's start up to the end of its way down: the index fits itself to the
         // list's room, which follows the keyboard, and shown meanwhile it squashed to a third of
         // its height and grew back.
@@ -308,6 +329,13 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         .listRowSeparator(.hidden, edges: isFirst ? .all : .bottom)
         .accessibilityIdentifier("picker.create")
     }
+}
+
+/// Whether the list is scrolled from its top, and how many searches have put it back there. Not
+/// observed: a scroll draws nothing from it, and a reset goes with the search's own change.
+private final class ListTop {
+    var isScrolled = false
+    var resets = 0
 }
 
 extension View {
