@@ -33,8 +33,23 @@ struct WatchRoot: View {
     @State private var beatDim = false
     /// `-watchHeartWait`'s wait over.
     @State private var heartWaitOver = false
+    /// Whether the app has been up long enough to say no workout runs (`OpeningPage`).
+    @State private var hasSettled = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        content
+            // In the background the words go, so the picture watchOS brings the app back on
+            // is the "++" alone too. A lowered wrist is not the background, and keeps them.
+            .task(id: scenePhase == .background) {
+                hasSettled = false
+                guard scenePhase != .background,
+                      await (try? Task.sleep(for: OpeningPage.wait)) != nil else { return }
+                hasSettled = true
+            }
+    }
+
+    private var content: some View {
         #if DEBUG
         Group {
             if let fixture = options.fixture {
@@ -111,7 +126,7 @@ struct WatchRoot: View {
                 act: workout.tap,
             )
         } else {
-            IdlePage()
+            OpeningPage(isStarting: workout.isStarting, hasSettled: $hasSettled)
         }
     }
 
