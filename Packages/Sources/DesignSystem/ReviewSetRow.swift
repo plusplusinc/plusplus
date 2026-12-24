@@ -38,12 +38,9 @@ public struct ReviewSetRow: View {
         if let open {
             Button(action: open) { row }
                 .buttonStyle(ReviewSetStyle())
-                .accessibilityElement(children: .ignore)
                 .accessibilityLabel(spoken)
                 .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
                 .accessibilityHint(isExpanded ? "Hides its numbers" : "Changes this set")
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction(.default, open)
         } else {
             row
                 .accessibilityElement(children: .ignore)
