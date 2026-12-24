@@ -67,9 +67,9 @@ nonisolated struct TextContrastTests {
 
     @Test("The faintest words read at 4.5:1 on their ground", arguments: looks)
     @MainActor func wordsRead(look: Look) {
-        // The brand green is one color in every look, the maintainer's choice, under the ratio on
-        // Light's grounds, where Increase Contrast takes a darker one (`ControlContrastTests`).
-        for pair in Self.pairs where !(pair.drawn == .accent && look.scheme == .light) {
+        // The green of thin things is under the ratio on Light's grounds, the maintainer's choice;
+        // `ControlContrastTests` holds it to that, and to more with Increase Contrast on.
+        for pair in Self.pairs where !(pair.drawn == .accentThin && look.scheme == .light) {
             let ratio = wcagContrast(look.color(pair.drawn), look.color(pair.ground))
             #expect(
                 ratio >= 4.5,
