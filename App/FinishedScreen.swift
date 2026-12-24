@@ -10,7 +10,7 @@ import WorkoutStore
 /// opens every set done (`ReviewScreen`).
 ///
 /// Under them, only where something was done at other numbers than planned, "Next time": each such
-/// exercise with its plan and what was done as two cards (`PlanChoice`). The plan is what next
+/// exercise with its plan and what was done to pick from (`PlanChoice`). The plan is what next
 /// time follows until the other is picked; a pick saves at once, and picking the plan again puts
 /// it back. An exercise with no set done is named, with nothing to choose. A workout done as
 /// planned says so and shows none of it.

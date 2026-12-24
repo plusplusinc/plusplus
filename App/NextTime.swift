@@ -16,6 +16,7 @@ struct NextTime: View {
     let show: (NextNumber) -> Void
 
     @State private var open: NextNumber?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {
@@ -35,7 +36,8 @@ struct NextTime: View {
                         parts: difference.parts.map(PlanChoice.Part.init),
                         lit: finished.preset(of: difference.id).map(PlanChoice.Preset.init),
                     ) { preset in
-                        withAnimation(.quickChange) {
+                        // With Reduce Motion the pill takes its place at once.
+                        withAnimation(reduceMotion ? nil : .quickChange) {
                             session.adopt(difference.id, preset == .done)
                         }
                     }
