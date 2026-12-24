@@ -29,16 +29,11 @@ extension AppSession {
         log = log.map { WorkoutLog(workoutSessions: $0.workoutSessions + [finished]) }
         finishesBeforeLog?.append(contentsOf: WorkoutLog(workoutSessions: [finished]).finishes)
         finishes += 1
-        // With no trip under way, it waits for Log at once, as the screen's own trip there takes
-        // it up (`show(_:after:throughDrawer:markWait:)`). A trip to Log under way carries it;
-        // one anywhere else leaves none for Log, which then lists it as it reads, with no
-        // arrival.
-        if let trip, trip.isUnderWay {
-            if trip.place == .log {
-                self.trip?.finished = finished.id
-            }
-        } else {
-            trip = DrawerTrip(place: .log, finished: finished.id, step: .awaitingLog)
+        // It waits for Log, whether a trip there is under way or the screen's own is yet to start
+        // (`show(_:after:throughDrawer:markWait:)`). A trip anywhere else leaves none for Log,
+        // which then lists it as it reads, with no arrival.
+        if trip == nil || trip?.place == .log {
+            justFinished = finished.id
         }
         deleteIfCleared()
         health.offerAtFinish()

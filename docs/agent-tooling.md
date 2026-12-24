@@ -8,7 +8,7 @@ repo. Everything here is committed and shared; per-developer overrides go in
 
 `scripts/` is the single source of truth for building, testing, linting, and running. The
 project skills in `.claude/skills/` wrap them with the judgment an agent needs (what to check in
-a screenshot, when `fast` is enough). Xcode Cloud runs `scripts/lint.sh` too, so the agent, a
+a screenshot). Xcode Cloud runs `scripts/lint.sh` too, so the agent, a
 human, and CI cannot disagree about what "clean" means.
 
 ## CLI, script, or MCP
@@ -64,13 +64,13 @@ quota is spent, `board.sh` prints the reset time and exits; a retry would spend 
 back.
 
 The `/pr` skill and `docs/xcode-cloud.md` wait on CI by polling once a minute: a run takes about
-twelve minutes, so polling faster spends quota and gains nothing.
+twenty minutes, so polling faster spends quota and gains nothing.
 
 ## Hooks
 
 One `PostToolUse` hook, `.claude/hooks/on-edit.sh`, runs `scripts/lint.sh --fix` on every file
-an agent edits and returns remaining findings to the agent. Because it is the same script CI
-runs, nothing the hook accepts can fail later.
+an agent changes with Edit or Write and returns remaining findings to the agent. Because it is
+the same script CI runs, nothing the hook accepts can fail later.
 
 A `SessionStart` hook runs `scripts/tidy.sh` in the background, logging
 to `.build/tidy.log`; from a worktree it runs the main checkout's copy. It removes worktrees and branches whose work has landed: their tip is
@@ -83,9 +83,10 @@ it is missing (the download runs on after the hook's two minutes, logging to
 `.build/runtime-download.log`) and, once it is installed, deletes the older ones and the
 simulators left on them, after moving the shared ones no one holds onto it.
 
-`.claude/hooks/night-guard.sh` is the night's guard (see "The nightly retro"), for
-`.claude/settings.json` to run, the main checkout's copy, as a `PreToolUse` and a `Stop` hook
-in every session; until it does, no night card or review runs.
+`.claude/hooks/night-guard.sh` is the night's guard (see "The nightly retro").
+`.claude/settings.json` runs the main checkout's copy, in every session, as a `PreToolUse` hook
+on Bash, Agent, file-editing, and MCP calls, and as a `Stop` hook; only a night session's calls
+are judged.
 
 `.claude/hooks/pre-push` is git's, not Claude Code's: it reminds an agent that pushes to watch the
 checks. `scripts/tidy.sh` turns it on.
@@ -148,17 +149,11 @@ is set. The definitions and scripts set theirs anyway, so they apply once it is 
 Which setting wins for a subagent's model, by
 [the subagents doc](https://code.claude.com/docs/en/sub-agents#choose-a-model): the Agent tool's
 `model`, then the definition's `model:`, then `CLAUDE_CODE_SUBAGENT_MODEL`, then the caller's
-model. Measured on 2026-11-11, while the maintainer's user settings set
-`CLAUDE_CODE_SUBAGENT_MODEL=opus`: a call passing `model: haiku` was served by
-`claude-haiku-5-5`, and a user-level agent whose definition says `model: fable`, called with no
-model, was served by `claude-fable-5-2`. Both a call's model and a definition's win over that
-setting.
+model.
 
-A session runs the agent definitions its own checkout had when it started. On 2026-11-12 a lead
-session started before #171 ran its planner and verifiers on Opus through five PRs, and starting
-`reviewer`, defined since, failed with "not found". So after a merge that changes
-`.claude/agents/`, the lead brings its checkout up to `main` and starts a fresh session before the
-next agent whose model matters.
+A session runs the agent definitions its own checkout had when it started, so after a merge that
+changes `.claude/agents/`, the lead brings its checkout up to `main` and starts a fresh session
+before the next agent whose model matters.
 
 A row on trial says so in its Set column, `2026-12-01, trial for 5 PRs`, and its Evidence names
 the model it replaced; `scripts/models.py check` takes either form. `/review-setup` runs the
@@ -318,11 +313,19 @@ minimized. On any other simulator it leaves the settings alone, since that one i
 
 ## Permissions
 
-`.claude/settings.json` pre-approves the scripts except `nightly-retro.sh`, which changes
-launchd, and `nightly-tooling.py`, which arms auto-merge on the night's PRs; read-only `xcodebuild`, `git`, `gh`, and `asc` commands (plus
-`asc xcode-cloud run`; see `docs/xcode-cloud.md`); and `simctl`, with `simctl erase` and
-`simctl delete`, uploads and notarization, and force pushes denied. Both take any device, or
-`all`, so a wrong argument would wipe a person's simulators; `scripts/sim.sh erase` erases only
-the one the worktree holds, and only `scripts/tidy.sh` deletes one. `simctl create` is
-denied: `scripts/sim.sh borrow` lends one. The scripts are the gate for building,
-testing, and linting, so raw `xcodebuild build`, `swiftlint`, and friends prompt.
+`.claude/settings.json` pre-approves these in `scripts/` and no other script there: `build.sh`,
+`test.sh`, `lint.sh`, `run.sh`, `device.sh`, `sim.sh`, `tidy.sh`, `board.sh`,
+`check-us-english.sh`, `xcresult.py`, `ci-times.py`, and `conversations.py`. It also
+pre-approves `xcodebuild -list`, `-showBuildSettings`, and `-version`; `xcrun xcresulttool` and
+`simctl`; `git status`, `diff`, `log`, `show`, `branch`, and `fetch`; `gh pr view`, `list`,
+`checks`, and `diff`; `gh issue list` and `view`; and `asc xcode-cloud`'s reads, artifact
+downloads, and `run` (see `docs/xcode-cloud.md`). It denies `simctl erase`, `delete`, and
+`create`; `altool` and `notarytool`, so no uploads or notarization; `git push --force` and `-f`;
+`gh api` calls that start with `-X` or `--method` and PUT, PATCH, or DELETE; `gh repo edit`;
+`asc xcode-cloud workflows update`; and edits to `.claude/settings*.json`.
+
+`simctl erase` and `delete` take any device, or `all`, so a wrong argument would wipe a
+person's simulators; `scripts/sim.sh erase` erases only the one the worktree holds, and only
+`scripts/tidy.sh` deletes one. `simctl create` is denied: `scripts/sim.sh borrow` lends one. The
+scripts are the gate for building, testing, and linting, so raw `xcodebuild build`, `swiftlint`,
+and friends prompt.

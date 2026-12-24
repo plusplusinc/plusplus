@@ -29,7 +29,7 @@ private struct PhoneSchemeProbe: UIViewRepresentable {
 
     final class ProbeView: UIView {
         var onChange: (ColorScheme) -> Void = { _ in }
-        private var registration: (any UITraitChangeRegistration)?
+        private var registration: any UITraitChangeRegistration?
         private weak var watched: UIWindowScene?
         private var reported: ColorScheme?
 

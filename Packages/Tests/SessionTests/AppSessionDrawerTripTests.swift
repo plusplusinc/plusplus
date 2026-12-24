@@ -3,11 +3,11 @@ import Testing
 @testable import Session
 @testable import WorkoutStore
 
-/// Going to a place by way of the drawer (`show(_:after:throughDrawer:markWait:)`): its beats in
-/// order
-/// on a stepped clock, and what ends it early. The durations are this test's own, not the app's.
-@Suite("Workout session: a place by way of the drawer")
-struct AppSessionDrawerWayTests {
+/// A trip to a place by way of the drawer (`show(_:after:throughDrawer:markWait:)`): its beats in
+/// order on a stepped clock, and what ends it early. The durations are this test's own, not the
+/// app's.
+@Suite("Workout session: a trip through the drawer")
+struct AppSessionDrawerTripTests {
     let clock = StepClock()
     let opening = AppSession.DrawerOpening(
         arrival: .seconds(1),
@@ -32,7 +32,7 @@ struct AppSessionDrawerWayTests {
     func fromClosedDrawer() async throws {
         let session = session()
         session.show(.workouts, throughDrawer: opening, markWait: markWait)
-        let way = try #require(session.trip?.beats)
+        let beats = try #require(session.trip?.beats)
         #expect(session.isDrawerOpen)
         #expect(session.drawerMark == nil)
         #expect(session.showing == .log)
@@ -50,7 +50,7 @@ struct AppSessionDrawerWayTests {
         clock.advance(by: .milliseconds(6999))
         #expect(clock.hasSleeper, "the drawer waits for the mark and the hold after it")
         clock.advance(by: .milliseconds(1))
-        await way.value
+        await beats.value
         #expect(session.screen == .workouts)
         #expect(!session.isDrawerOpen)
         #expect(session.drawerMark == .workouts, "the closing drawer keeps its mark")
@@ -64,53 +64,53 @@ struct AppSessionDrawerWayTests {
         let session = session()
         session.openDrawer()
         session.show(.workouts, throughDrawer: opening, markWait: markWait)
-        let way = try #require(session.trip?.beats)
+        let beats = try #require(session.trip?.beats)
 
         await clock.sleeper()
         #expect(session.drawerMark == .workouts)
         #expect(session.isDrawerOpen)
 
         clock.advance(by: markWait)
-        await way.value
+        await beats.value
         #expect(session.screen == .workouts)
         #expect(!session.isDrawerOpen)
     }
 
-    @Test("A second way asked for while one plays is ignored")
+    @Test("A second trip asked for while one plays is ignored")
     func secondAskIgnored() async throws {
         let session = session()
         session.openDrawer()
         session.show(.workouts, throughDrawer: opening, markWait: markWait)
-        let way = try #require(session.trip?.beats)
+        let beats = try #require(session.trip?.beats)
         session.show(.log, throughDrawer: opening, markWait: markWait)
-        #expect(session.trip?.beats == way)
+        #expect(session.trip?.beats == beats)
 
         await clock.sleeper()
         clock.advance(by: markWait)
-        await way.value
+        await beats.value
         #expect(session.screen == .workouts)
     }
 
-    @Test("A close mid-way, a tap beside the drawer or a swipe, lands on the place at once")
-    func closeMidWay() async throws {
+    @Test("A close mid-trip, a tap beside the drawer or a swipe, lands on the place at once")
+    func closeMidTrip() async throws {
         let session = session()
         session.show(.workouts, throughDrawer: opening, markWait: markWait)
-        let way = try #require(session.trip?.beats)
+        let beats = try #require(session.trip?.beats)
         await clock.sleeper()
 
         session.closeDrawer()
-        await way.value
+        await beats.value
         #expect(session.screen == .workouts)
         #expect(!session.isDrawerOpen)
         #expect(session.drawerMark == nil)
         #expect(!clock.hasSleeper, "no beat is left to run")
 
-        // The way is over, so a new one plays.
+        // The trip is over, so a new one plays.
         session.show(.log, throughDrawer: opening, markWait: markWait)
         #expect(session.trip?.beats != nil)
     }
 
-    @Test("Leaving the app mid-way lands on the place, closed; with no way under way, nothing")
+    @Test("Leaving the app mid-trip lands on the place, closed; with no trip under way, nothing")
     func finishThroughDrawer() async throws {
         let session = session()
         session.openDrawer()
@@ -119,30 +119,30 @@ struct AppSessionDrawerWayTests {
         session.closeDrawer()
 
         session.show(.workouts, throughDrawer: opening, markWait: markWait)
-        let way = try #require(session.trip?.beats)
+        let beats = try #require(session.trip?.beats)
         await clock.sleeper()
         clock.advance(by: .seconds(3))
         await clock.sleeper()
         session.finishThroughDrawer()
-        await way.value
+        await beats.value
         #expect(session.screen == .workouts)
         #expect(!session.isDrawerOpen)
     }
 
-    @Test("A workout pushed mid-way ends the way, so no late close pops it")
-    func workoutPushedMidWay() async throws {
+    @Test("A workout pushed mid-trip ends the trip, so no late close pops it")
+    func workoutPushedMidTrip() async throws {
         let session = session()
         session.show(.workouts, throughDrawer: opening, markWait: markWait)
-        let way = try #require(session.trip?.beats)
+        let beats = try #require(session.trip?.beats)
         await clock.sleeper()
 
         await session.startNew()
         let lingering = clock.hasSleeper
         #expect(!lingering, "no beat is left to land on Workouts")
         if lingering {
-            way.cancel()
+            beats.cancel()
         }
-        await way.value
+        await beats.value
         #expect(session.screen == .pushedWorkout)
         #expect(session.trip?.beats == nil)
     }
@@ -188,12 +188,12 @@ struct AppSessionDrawerWayTests {
         await clock.sleeper()
         #expect(session.isDrawerOpen)
         #expect(session.drawerMark == nil, "the drawer marks the workout showing, on Workouts")
-        let way = try #require(session.trip?.beats)
+        let beats = try #require(session.trip?.beats)
         clock.advance(by: .seconds(3))
         await clock.sleeper()
         #expect(session.drawerMark == .log)
         clock.advance(by: .seconds(7))
-        await way.value
+        await beats.value
         #expect(session.screen == .log)
         #expect(!session.screen.isPushed, "Log shows no back button")
         #expect(!session.isDrawerOpen)

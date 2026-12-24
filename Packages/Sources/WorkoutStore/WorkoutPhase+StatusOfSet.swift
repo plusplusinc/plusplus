@@ -1,8 +1,9 @@
 import Foundation
 
 /// The status of the set the workout screen draws as current: the shown workout's situation
-/// (`WorkoutSituation`), as far as the phase has drawn it. The key, the figures' slot, the
-/// key's fill, and the count's watch read it, so they never disagree on it.
+/// (`WorkoutSituation`), as far as the phase has drawn it. The key, the figures' slot, and
+/// the key's fill read it, so they never disagree on it. The count's watch reads the phase, whose
+/// "Start in" it ends (`startCount()`).
 public enum StatusOfSet: Equatable, Sendable {
     /// Just logged and still drawn: a timed one's count held where its log stopped it, nil for
     /// a reps set.
@@ -11,7 +12,8 @@ public enum StatusOfSet: Equatable, Sendable {
     case comingUp
     /// "Start in" runs, or holds where a pause or End found it.
     case countingIn(SetCount)
-    /// Up: a timed set counts, nil for a reps set, which takes its log.
+    /// Up: a timed set counts, nil for a reps set, which takes its log. Nil for a timed set too
+    /// out of a rest with no count begun, or whose rest an edit took away.
     case doing(TimedSet?)
 }
 
@@ -34,7 +36,7 @@ extension WorkoutPhase {
             return shown.setCount.map(StatusOfSet.countingIn) ?? .comingUp
         case .running:
             if let count = shown.setCount,
-               count.startClock > shown.workoutSession.clock(at: moment)
+               atRestStatus(on: shown.workoutSession, at: moment) == .countingIn
             {
                 return .countingIn(count)
             }
@@ -46,6 +48,20 @@ extension WorkoutPhase {
             return Self.up(on: shown)
         default:
             return onTheWay(to: shown, stored: stored)
+        }
+    }
+
+    /// At rest on a set, as it is drawn at `moment` and as End then finds it: in its "Start in"
+    /// where the phase says so or `workoutSession`'s count has its start still ahead, else up.
+    /// Nil off rest. The count may be another set's: the status reads only the current set's.
+    func atRestStatus(on workoutSession: WorkoutSession, at moment: Date) -> Ending.AtRest? {
+        switch self {
+        case .countingIn: return .countingIn
+        case .running:
+            guard let count = workoutSession.count else { return .up }
+            return count.startClock > workoutSession.clock(at: moment) ? .countingIn : .up
+        case .idle, .starting, .held, .marking, .movingOn, .closing, .fadingOn, .resting, .ending:
+            return nil
         }
     }
 

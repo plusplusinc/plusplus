@@ -82,6 +82,17 @@ struct AppSessionAddExerciseTests {
         #expect(!session.addExerciseFilter.isOn)
     }
 
+    @Test("New from Routine over an empty open workout starts with no filter")
+    func newInWeekOverEmptyStartsClear() async {
+        let session = AppSession(workout: Workout(), store: store, namer: .muscleGroupsOnly)
+        let empty = session.current.id
+        session.addExerciseFilter = legs
+        session.showWeek()
+        await session.startNewInWeek()
+        #expect(session.current.id == empty)
+        #expect(!session.addExerciseFilter.isOn)
+    }
+
     /// The Workouts list's filters: Legs, Dumbbells, and 40 minutes or more.
     private let listFilter = WorkoutFilter(
         muscleGroups: [.legs],

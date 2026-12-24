@@ -79,6 +79,7 @@ Cheapest first. The tests' display names are the inventory of what each tier hol
 | How a component looks at a moment, in dark: at rest, editing, mid-drag, at AX5 | Snapshot, through `assertThemedSnapshots` |
 | What layout does over time: a live text size change, every layout pass, focus, the frame clock | Hosted view, in a `UIWindow.sceneless` |
 | What a script in `scripts/` decides: the night's gates, parsing CI's output | Its `unittest` file or doctest, run by `scripts/test.sh` and CI |
+| That the app logs no SwiftUI fault | No test: `scripts/test.sh sim` prints each logged during its own run (not Xcode Cloud's), with its count, failing on none |
 | What only the running app shows: the real keyboard and text system, gesture arbitration with the scroll view, system chrome composed in the app (sheets, search, swipe actions, bars, dialogs), VoiceOver frames, the accessibility audit at AX5, and what a relaunch brings back | UI test |
 
 - **A UI check proves the wire, once per gesture.** Where a gesture's variants differ only in
@@ -139,6 +140,9 @@ placed, nor a height kept from the text size before, which is why those are host
 moment of motion is drawn through an internal initializer, as a held row is through `Rail`'s
 and the drawer through `SideDrawer`'s `progress:`; a suggestion's arrival comes from
 `typingFrame(of:at:)`'s values.
+
+A failed snapshot's images are attachments in the result bundle: `xcrun xcresulttool export
+attachments --path .build/results/test.xcresult --output-path <folder>`.
 
 ## UI tests
 

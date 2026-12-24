@@ -122,8 +122,8 @@ deleting what isn't the lead's.
 
 ## Commands
 
-The scripts are the single source of truth; the `/build`, `/test`, `/lint`, `/run`, `/brief`,
-`/onward`, `/pr`, and `/retro` skills wrap them, and Xcode Cloud runs the same lint script.
+The scripts are the single source of truth; the `/run`, `/brief`, `/onward`, `/pr`,
+and `/retro` skills wrap them, and Xcode Cloud runs the same lint script.
 
 ```sh
 scripts/test.sh              # package and script tests on macOS, in seconds
