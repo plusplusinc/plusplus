@@ -5,10 +5,8 @@ import WorkoutStore
 /// One set's own sheet, opened from its label on the current exercise's line or from the large
 /// figures: its title "Set 2 of 3", the exercise sheet's rows for its reps and, where the
 /// exercise holds one, its weight, at the set's own numbers, and under them one fixed sentence,
-/// "Changes this set. The plan stays 10 × 35 lb.", whatever the set's state; on the screen after
-/// a workout, whose own choice says what the plan becomes, "Changes this set in Log." instead. A
-/// change applies
-/// as it is made, to that set alone; the row's plan stays. A ruler's drag sends its value at the
+/// "Changes this set. The plan stays 10 × 35 lb.", whatever the set's state. A change applies as
+/// it is made, to that set alone; the row's plan stays. A ruler's drag sends its value at the
 /// lift and as it comes to rest, not on every tick. The sheet is as tall as what it holds, and
 /// grows and shrinks with a row as it opens and closes, in the row's own motion.
 struct SetSheet: View {
@@ -17,8 +15,8 @@ struct SetSheet: View {
     let title: String
     /// What it steps, in order: reps, time, or distance, and weight.
     let parts: [PlanPart]
-    /// The row's plan, as the last line states it: "10 × 35 lb"; nil after the workout.
-    let plan: String?
+    /// The row's plan, as the last line states it: "10 × 35 lb".
+    let plan: String
     let opensOn: PlanPart
 
     @State private var open: PlanPart?
@@ -62,8 +60,7 @@ struct SetSheet: View {
                 valueRow(part)
             }
             Text(AttributedString.monoNumbers(
-                plan.map { "Changes this set. The plan stays \($0)." }
-                    ?? "Changes this set in Log.",
+                "Changes this set. The plan stays \(plan).",
                 font: .ppCaptionNumber,
             ))
             .font(.ppCaption)

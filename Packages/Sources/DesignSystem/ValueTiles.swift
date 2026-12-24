@@ -31,7 +31,7 @@ public struct ValueTiles<Rows: View>: View {
 extension EnvironmentValues {
     /// Whether a `ValueRow` is a tile, its stepper apart from it (`ValueTiles`).
     @Entry var valueRowIsTile = false
-    /// What a tile and its stepper are known as to the page they are in (`ShowInScroll`).
+    /// What a tile and its stepper are known as to the page they are in (`PageScroll`).
     @Entry public var valueTileID: AnyHashable?
 }
 

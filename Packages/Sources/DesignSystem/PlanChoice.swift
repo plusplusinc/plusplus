@@ -104,7 +104,7 @@ public struct PlanChoice: View {
             label: name,
             values: Preset.allCases,
             selection: lit,
-            track: .well,
+            isInRow: false,
             isStacked: dynamicTypeSize.isAccessibilitySize,
             pick: choose,
         ) { preset, isPicked in

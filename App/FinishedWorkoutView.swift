@@ -10,12 +10,14 @@ import WorkoutStore
 /// From the top: its name and when it was; its length, sets, and average heart rate, large; its
 /// heart rate, where there is any, tied to the list under it (`HeartRateScroll`): the Watch's own
 /// right after Finish, else what Apple Health has of it, or in Log a line that offers to ask; and
-/// each exercise once, in the order done, with the change since the last
-/// time it was done, what was done in purple, and a tap to its sets (`ExerciseSetsScreen`).
+/// each exercise once, in the order done, with the change since the last time it was done, what
+/// was done in purple, and where that isn't what was planned, a gray line that says so, an arrow
+/// which way it went: green is over; yellow, under.
 ///
-/// Under an exercise done off its plan, after Finish, are next time's numbers (`NextTime`); in
-/// Log, a gray line says what was planned, an arrow which way it went. Green is over; yellow,
-/// under. After Finish, an exercise with no set done is named at the end; Log can't know of one.
+/// A tap on an exercise opens it in place, one at a time, on its sets to put right and, after
+/// Finish, next time's numbers (`OpenedExercise`). Shut again, its row says what next time asks
+/// for that the plan didn't. After Finish, an exercise with no set done is named at the end; Log
+/// can't know of one.
 struct FinishedWorkoutView: View {
     /// Where it shows.
     enum Place {
@@ -33,8 +35,7 @@ struct FinishedWorkoutView: View {
     /// Whether all but the name has come in.
     var hasArrived = true
 
-    @State private var opened: OpenedExercise?
-    @State private var openNumber: NextNumber?
+    @State private var open: Exercise.ID?
     /// What Apple Health has, read as the page shows and gone with it.
     @State private var fromHealth = HealthHeartRate.nothing
     @Environment(\.scenePhase) private var scenePhase
@@ -50,24 +51,10 @@ struct FinishedWorkoutView: View {
     /// The room of the bar that isn't there, which keeps the name where it is with one.
     private static let barHeight: CGFloat = 54
 
-    /// The exercise whose sets are pushed.
-    private struct OpenedExercise: Hashable, Identifiable {
-        let id: Exercise.ID
-    }
-
     var body: some View {
         // Kept by the session through the trip to Log, so what shows never blanks as it goes.
         if let workoutSession = session.finishedWorkoutSession(id) {
             content(workoutSession)
-                .navigationDestination(item: $opened) { exercise in
-                    ExerciseSetsScreen(
-                        session: session,
-                        id: id,
-                        exerciseID: exercise.id,
-                        place: place,
-                        heartRate: heartRate(of: workoutSession),
-                    )
-                }
                 // Again on coming back to the app, as from allowing it in the Health app.
                 .task(id: scenePhase == .active) {
                     guard scenePhase == .active else { return }
@@ -107,16 +94,11 @@ struct FinishedWorkoutView: View {
     private func content(_ workoutSession: WorkoutSession) -> some View {
         let heartRate = heartRate(of: workoutSession)
         let logged = workoutSession.loggedExercises(in: session.exercises)
-        let changes = session.log.map { log in
-            Dictionary(
-                log.exercises(of: workoutSession, in: session.exercises)
-                    .map { ($0.exercise.id, $0.change) },
-            ) { first, _ in first }
-        } ?? [:]
         let beats = heartRate?.exerciseHeartRates() ?? [:]
-        return HeartRateScroll(heartRate.flatMap {
-            HeartRateTrace($0, exercises: logged, beats: beats, locale: locale)
-        }) {
+        let chart = heartRate.flatMap {
+            FinishedChart($0, exercises: logged, beats: beats, locale: locale)
+        }
+        return HeartRateScroll(chart?.trace, open: $open) {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 title(workoutSession)
                 figures(workoutSession, averageBeats: heartRate?.heartRateLine?.average)
@@ -128,22 +110,9 @@ struct FinishedWorkoutView: View {
             // Where the workout's own title sits.
             .padding(.top, RailRowMetrics.verticalInset + (hasBar ? 0 : Self.barHeight))
         } rows: {
-            VStack(alignment: .leading, spacing: 0) {
-                heading(workoutSession, tells: tellsChange(changes))
-                ForEach(logged) { exercise in
-                    row(exercise, change: changes[exercise.id], beats: beats[exercise.id])
-                }
-                if place == .afterFinish,
-                   let notDone = finished?.notDoneText(locale: locale)
-                {
-                    Text(notDone)
-                        .font(.ppRowDetail)
-                        .foregroundStyle(.pp(.textSecondary))
-                        .padding(.top, Spacing.md)
-                }
-            }
-            .padding(.bottom, Spacing.lg)
-            .opacity(hasArrived ? 1 : 0)
+            exercises(logged, of: workoutSession, beats: beats, marks: chart?.marks ?? [:])
+                .padding(.bottom, Spacing.lg)
+                .opacity(hasArrived ? 1 : 0)
         }
         .background { Color.pp(.background).ignoresSafeArea() }
         // Named for the back button's menu, its place in the bar empty: the name is the page's.
@@ -152,9 +121,41 @@ struct FinishedWorkoutView: View {
         .toolbar(removing: .title)
         .toolbarVisibility(hasBar ? .automatic : .hidden, for: .navigationBar)
         .onAppear {
-            // Once: back from an exercise's sets, VoiceOver stays where it was.
             if place == .afterFinish, !hasArrived {
                 isNameFocused = true
+            }
+        }
+    }
+
+    private func exercises(
+        _ logged: [LoggedExercise],
+        of workoutSession: WorkoutSession,
+        beats: [Exercise.ID: ExerciseHeartRate],
+        marks: [PlannedSet: Int],
+    ) -> some View {
+        let changes = session.log.map { log in
+            Dictionary(
+                log.exercises(of: workoutSession, in: session.exercises)
+                    .map { ($0.exercise.id, $0.change) },
+            ) { first, _ in first }
+        } ?? [:]
+        return FoldStack {
+            heading(workoutSession, tells: tellsChange(changes))
+                .overlay(alignment: .bottom) {
+                    ExerciseLine(above: nil, below: logged.first?.id, open: open)
+                }
+            ForEach(logged) { exercise in
+                let id = exercise.id
+                row(exercise, change: changes[id], beats: beats[id], marks: marks)
+                    .overlay(alignment: .bottom) {
+                        ExerciseLine(above: id, below: logged.id(after: id), open: open)
+                    }
+            }
+            if place == .afterFinish, let notDone = finished?.notDoneText(locale: locale) {
+                Text(notDone)
+                    .font(.ppRowDetail)
+                    .foregroundStyle(.pp(.textSecondary))
+                    .padding(.top, Spacing.md)
             }
         }
     }
@@ -206,21 +207,27 @@ struct FinishedWorkoutView: View {
             trailing: tells ? "Since last time" : nil,
         )
         .padding(.bottom, Spacing.sm)
-        .overlay(alignment: .bottom) { RowLine() }
     }
 
     private func row(
         _ exercise: LoggedExercise,
         change: Change?,
         beats: ExerciseHeartRate?,
+        marks: [PlannedSet: Int],
     ) -> some View {
+        let isOpen = open == exercise.id
+        let offPlan = exercise.offPlan(locale: locale)
         let next = place == .afterFinish
-            ? finished?.differences(of: exercise.id, locale: locale) ?? [] : []
-        // Told even after Finish where there is no next time to set, as for an exercise since
-        // taken out of the workout.
-        let offPlan = next.isEmpty ? exercise.offPlan(locale: locale) : nil
-        let spoken = exercise.spoken(change: change, showsPlan: offPlan != nil, locale: locale)
-        return VStack(alignment: .leading, spacing: 0) {
+            ? finished?.nextText(of: exercise.id, locale: locale) : nil
+        let spoken = [
+            // Open, its sets say how they went.
+            exercise.spoken(change: change, showsPlan: !isOpen, locale: locale),
+            isOpen ? nil : next.map { "Next time \($0.spoken)" },
+            beats?.spoken(locale: locale),
+        ]
+        .compactMap(\.self)
+        .joined(separator: ". ")
+        return ExerciseRow(exercise.id, isOpen: isOpen) { toggle in
             LogRow(
                 exercise.name,
                 tag: change.flatMap { LogScreen.tag($0, locale: locale) },
@@ -228,23 +235,21 @@ struct FinishedWorkoutView: View {
                 detail: offPlan?.text,
                 standings: (offPlan?.isMore == true ? [.more] : [])
                     + (offPlan?.isLess == true ? [.less] : []),
-                spoken: beats.map { "\(spoken). \($0.spoken(locale: locale))" } ?? spoken,
-            ) { opened = OpenedExercise(id: exercise.id) }
-                .heartRateMark(exercise.id)
-            if let finished, !next.isEmpty {
-                NextTime(
-                    session: session,
-                    finished: finished,
-                    differences: next,
-                    open: $openNumber,
-                )
-                // Clear of the mark on the row over it.
-                .padding(.top, Spacing.sm)
-                .padding(.bottom, Spacing.md)
-            }
+                next: next?.text,
+                spoken: spoken,
+                opening: .inPlace(isOpen: isOpen),
+                open: toggle,
+            )
+        } opened: {
+            OpenedExercise(
+                session: session,
+                id: id,
+                place: place,
+                exercise: exercise,
+                finished: place == .afterFinish ? finished : nil,
+                marks: marks,
+            )
         }
-        .overlay(alignment: .bottom) { RowLine() }
-        .heartRateRow(exercise.id)
     }
 }
 
@@ -259,52 +264,9 @@ extension FinishedWorkout {
     }
 }
 
-extension HeartRateTrace {
-    /// `finished`'s heart rate with the sets of `exercises` on it, and what each drove, `beats`;
-    /// nil with too little of it to draw.
-    init?(
-        _ finished: FinishedWorkout,
-        exercises: [LoggedExercise],
-        beats: [Exercise.ID: ExerciseHeartRate],
-        locale: Locale,
-    ) {
-        guard let line = finished.heartRateLine else { return nil }
-        self.init(
-            runs: line.runs.map { $0.map(CGPoint.init) },
-            lines: line.marks.map {
-                .init($0.beats.formatted(.number.locale(locale)), at: $0.level)
-            },
-            detail: line.detail(locale: locale),
-            marks: finished.heartRateSets(of: exercises, on: line, locale: locale)
-                .enumerated().map { index, set in
-                    .init(
-                        id: index,
-                        exercise: set.exercise,
-                        name: set.name,
-                        detail: set.detail(locale: locale),
-                        spoken: set.spoken(locale: locale),
-                        at: CGPoint(x: set.at, y: set.level),
-                    )
-                },
-            exercises: exercises.compactMap { exercise in
-                beats[exercise.id].map {
-                    .init(
-                        id: exercise.id,
-                        name: exercise.name,
-                        detail: $0.detail(locale: locale),
-                        spoken: $0.spoken(locale: locale),
-                        stretches: $0.stretches,
-                    )
-                }
-            },
-            spoken: line.spoken(locale: locale),
-        )
-    }
-}
-
-extension CGPoint {
-    fileprivate init(_ point: HeartRateLine.Point) {
-        self.init(x: point.at, y: point.level)
+extension [LoggedExercise] {
+    fileprivate func id(after id: Exercise.ID) -> Exercise.ID? {
+        firstIndex { $0.id == id }.flatMap { dropFirst($0 + 1).first?.id }
     }
 }
 

@@ -75,6 +75,18 @@ extension WorkoutExercise {
         plannedSets.lineParts(qualifier, locale: locale)
     }
 
+    /// Its reps, time, or distance, then its weight where it has one, without its sets: "10 reps
+    /// per side", "50 lb".
+    func numberParts(locale: Locale) -> [NextText] {
+        let sets = plannedSets
+        let spoken = [
+            qualified(sets.spokenText(of: .target, locale: locale), .target),
+            qualified(sets.spokenText(of: .weight, locale: locale), .weight, spoken: true),
+        ]
+        return zip(sets.lineParts(qualifier, counted: false, locale: locale), spoken)
+            .map { NextText(text: $0, spoken: $1) }
+    }
+
     /// The detail line in words, for VoiceOver: "3 sets of 10 reps per side, 50 pounds"; where
     /// its sets differ, "3 sets: 12, 10, and 8 reps; 30, 35, and 40 pounds".
     public func spokenDetail(locale: Locale = .current) -> String {

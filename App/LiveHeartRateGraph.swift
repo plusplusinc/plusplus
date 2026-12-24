@@ -14,8 +14,10 @@ struct LiveHeartRateGraph: View {
     let session: AppSession
     /// The workout as drawn, which the screen still holds as it ends.
     let live: LiveWorkout
+    let isOpen: Bool
 
     @Environment(\.locale) private var locale
+    @Environment(\.scenePhase) private var scenePhase
     @State private var kept = KeptTrace()
     /// The set picked, and how many were logged then.
     @State private var picked: (mark: HeartRateTrace.Mark, sets: Int)?
@@ -39,6 +41,12 @@ struct LiveHeartRateGraph: View {
             guard !isTouched, picked != nil,
                   await (try? Task.sleep(for: Self.namedFor)) != nil else { return }
             picked = nil
+        }
+        // Opened, or looked at again: Apple Health may have more by now.
+        .task(id: isOpen && scenePhase == .active) {
+            if isOpen, scenePhase == .active {
+                await session.fillHeartRates(at: .now)
+            }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .padding(.horizontal, Spacing.md)
@@ -138,12 +146,31 @@ extension WorkoutScreen {
         barShowsWorkout && drawnLive.map { session.graphOpenIn == $0.workoutSession.id } == true
     }
 
-    /// The graph's room, under the bar and above the list.
+    /// The graph's room under the bar, which the list moves down by, the graph drawn over it
+    /// (`heartRateGraph`). The bar's blur reaches as far as the text and shapes drawn in here,
+    /// clipped or not: with the graph itself, it reached the graph's end at the first frame, and
+    /// with nothing, or only a fill, not at all. So a character too faint to see rides on the
+    /// room's bottom edge, and takes the blur along.
+    var heartRateGraphRoom: some View {
+        let isOpen = showsHeartRateGraph
+        return Color.clear
+            .frame(height: isOpen ? graphHeight : 0)
+            .overlay(alignment: .bottom) {
+                Text(verbatim: ".")
+                    .foregroundStyle(Color.pp(.background))
+                    .opacity(0.02)
+                    .accessibilityHidden(true)
+            }
+            .animation(reduceMotion ? nil : .scroll, value: isOpen)
+    }
+
+    /// The graph, over its room.
     var heartRateGraph: some View {
         let isOpen = showsHeartRateGraph
         return OpeningRoom(isOpen: isOpen) {
             if let drawnLive {
-                LiveHeartRateGraph(session: session, live: drawnLive)
+                LiveHeartRateGraph(session: session, live: drawnLive, isOpen: isOpen)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { graphHeight = $0 }
             }
         }
         .animation(reduceMotion ? nil : .scroll, value: isOpen)

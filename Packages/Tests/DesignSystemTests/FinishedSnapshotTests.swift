@@ -6,24 +6,24 @@ import Testing
 @testable import DesignSystem
 
 /// A finished workout, right after it and in Log, built from the components the app's
-/// `FinishedWorkoutView` and `ExerciseSetsScreen` compose it from.
+/// `FinishedWorkoutView` composes it from.
 @Suite("A finished workout")
 struct FinishedSnapshotTests {
-    private static let screenWidth: CGFloat = 390
+    static let screenWidth: CGFloat = 390
 
-    private static let more = PlanChoice.Part(
+    static let more = PlanChoice.Part(
         planned: "135\u{00A0}lb",
         done: [.init("145", .more)],
         unit: "\u{00A0}lb",
         standing: .more,
     )
-    private static let less = PlanChoice.Part(
+    static let less = PlanChoice.Part(
         planned: "8\u{00A0}reps",
         done: [.init("8", .same), .init("7", .less), .init("6", .less)],
         unit: "\u{00A0}reps",
         standing: .less,
     )
-    private static let fiveSets = PlanChoice.Part(
+    static let fiveSets = PlanChoice.Part(
         planned: "12\u{00A0}reps",
         done: [
             .init("12", .same), .init("10", .less), .init("8", .less),
@@ -33,7 +33,7 @@ struct FinishedSnapshotTests {
         standing: .less,
     )
 
-    private func screen(@ViewBuilder _ content: () -> some View) -> some View {
+    func screen(@ViewBuilder _ content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: Spacing.lg, content: content)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Spacing.md)
@@ -55,6 +55,8 @@ struct FinishedSnapshotTests {
         _ figures: String,
         planned: String? = nil,
         _ standings: [PlanStanding] = [],
+        next: String? = nil,
+        isOpen: Bool = false,
         isLined: Bool = true,
     ) -> some View {
         LogRow(
@@ -63,17 +65,59 @@ struct FinishedSnapshotTests {
             figures: figures,
             detail: planned,
             standings: standings,
+            next: next,
             spoken: name,
+            opening: .inPlace(isOpen: isOpen),
         ) { }
             .overlay(alignment: .bottom) { RowLine().opacity(isLined ? 1 : 0) }
     }
 
-    /// As if the chart had it lit.
-    private func marked(_ row: some View) -> some View {
-        row.background { HeartRateMarkFill() }
+    /// On its card, as if it was open or the chart had it lit.
+    private func onCard(_ row: some View) -> some View {
+        row
+            .environment(\.isOnCard, true)
+            .background { ExerciseCardFill() }
     }
 
-    private func tiles(open: Int?) -> some View {
+    /// Open: its sets, the second open on its numbers, and next time's.
+    private var opened: some View {
+        onCard(VStack(alignment: .leading, spacing: 0) {
+            row(
+                "Barbell bench press",
+                .gain("+10 lb"),
+                "3 × 5 reps · 145 lb",
+                planned: "Planned 135 lb",
+                [.more],
+                isOpen: true,
+                isLined: false,
+            )
+            ForEach(1 ..< 4) { set in
+                ReviewSetRow(
+                    "Set \(set)",
+                    done: "5 × 145 lb",
+                    planned: "5 × 135 lb",
+                    standings: [.more],
+                    spoken: "Set \(set)",
+                    isExpanded: set == 2,
+                ) { }
+                    .overlay(alignment: .top) { RowLine() }
+                if set == 2 {
+                    tiles(open: 1)
+                        .padding(.bottom, Spacing.sm)
+                }
+            }
+            VStack(alignment: .leading, spacing: Spacing.sm) {
+                Text("Next time")
+                    .font(.ppRowDetail)
+                    .foregroundStyle(.pp(.textSecondary))
+                PlanChoice("Bench press", parts: [Self.more], lit: .planned) { _ in }
+                tiles(open: nil)
+            }
+            .padding(.vertical, Spacing.md)
+        })
+    }
+
+    func tiles(open: Int?) -> some View {
         ValueTiles(count: 2) {
             ForEach(0 ..< 2) { index in
                 ValueRow(
@@ -90,7 +134,7 @@ struct FinishedSnapshotTests {
         }
     }
 
-    /// Right after Finish: one exercise over its plan, with next time's numbers under it.
+    /// Right after Finish: one exercise open, one lit, and one asking for more next time.
     private var after: some View {
         screen {
             Self.figures
@@ -98,20 +142,14 @@ struct FinishedSnapshotTests {
             VStack(alignment: .leading, spacing: 0) {
                 ExercisesHeading("3 exercises", trailing: "Since last time")
                     .padding(.bottom, Spacing.sm)
-                    .overlay(alignment: .bottom) { RowLine() }
-                row("Barbell bench press", .gain("+10 lb"), "3 × 5 reps · 145 lb", isLined: false)
-                PlanChoice("Bench press", parts: [Self.more], lit: .planned) { _ in }
-                    .padding(.bottom, Spacing.sm)
-                tiles(open: nil)
-                    .padding(.bottom, Spacing.md)
-                    .overlay(alignment: .bottom) { RowLine() }
-                marked(row("Pull-up", .quiet("Same"), "3 × 6 reps"))
-                row("Plank", .quiet("First time"), "3 × 45s")
+                opened
+                row("Pull-up", .quiet("Same"), "3 × 6 reps", next: "8 reps")
+                onCard(row("Plank", .quiet("First time"), "3 × 45s", isLined: false))
             }
         }
     }
 
-    @Test("Right after Finish, with next time's numbers under the one off its plan")
+    @Test("Right after Finish: one open on its sets and next time, one lit, one with a next time")
     func afterFinish() {
         assertThemedSnapshots(of: after, width: Self.screenWidth, includingLight: true)
     }
@@ -178,97 +216,6 @@ struct FinishedSnapshotTests {
                     row("Plank", .quiet("First time"), "45s")
                 }
             },
-            width: Self.screenWidth,
-            includingLight: true,
-        )
-    }
-
-    @Test("The heart rate: whole, one of a superset lit, and lit in its compact form")
-    func heartRate() {
-        let superset = HeartRateTrace.sample(
-            ["Pull-up", "Dumbbell bench press", "Kettlebell swing"],
-            sets: 5,
-            takesTurns: true,
-        )
-        assertThemedSnapshots(
-            of: screen {
-                HeartRateChart(superset)
-                HeartRateChart(superset, lit: "Dumbbell bench press")
-                HeartRateChart(superset, lit: "Dumbbell bench press", shrink: 1)
-                HeartRateChart(HeartRateTrace.sample(["Plank"]), lit: "Plank")
-                HeartRateChart(
-                    HeartRateTrace.sample(["Half-kneeling landmine press with rotation"]),
-                    lit: "Half-kneeling landmine press with rotation",
-                )
-            },
-            width: Self.screenWidth,
-            includingLight: true,
-        )
-    }
-
-    @Test("Next time's tiles: shut, one open on its stepper, and too wide to sit side by side")
-    func nextTimeTiles() {
-        assertThemedSnapshots(
-            of: screen {
-                tiles(open: nil)
-                tiles(open: 1)
-                ValueTiles(count: 2) {
-                    ForEach(0 ..< 2) { index in
-                        ValueRow(
-                            label: ["Reps", "Weight"][index],
-                            value: ["12, 10, 8, 8, 6", "102.5, 105, 107.5, 110, 112.5 lb"][index],
-                            spokenValue: "",
-                            isOpen: index == 0,
-                            canDecrease: true,
-                            canIncrease: true,
-                            onToggle: { },
-                            onStep: { _ in },
-                        )
-                    }
-                }
-            },
-            width: Self.screenWidth,
-            includingLight: true,
-        )
-    }
-
-    @Test("Next time: each preset picked, neither, two values, and five sets")
-    func choices() {
-        assertThemedSnapshots(
-            of: screen {
-                PlanChoice("Bench press", parts: [Self.more], lit: .done) { _ in }
-                PlanChoice("Pull-up", parts: [Self.less], lit: .planned) { _ in }
-                PlanChoice("Row", parts: [Self.less, Self.more], lit: nil) { _ in }
-                PlanChoice("Press", parts: [Self.less, Self.more], lit: .done) { _ in }
-                PlanChoice("Curl", parts: [Self.fiveSets], lit: nil) { _ in }
-            },
-            width: Self.screenWidth,
-            includingLight: true,
-        )
-    }
-
-    @Test("An exercise's sets: one as planned, one under, and one over and under")
-    func sets() {
-        assertThemedSnapshots(
-            of: VStack(spacing: 0) {
-                ReviewSetRow("Set 1", done: "8 × 135 lb", spoken: "Set 1") { }
-                ReviewSetRow(
-                    "Set 2",
-                    done: "6 × 135 lb",
-                    planned: "8 × 135 lb",
-                    standings: [.less],
-                    spoken: "Set 2",
-                ) { }
-                ReviewSetRow(
-                    "Set 3",
-                    done: "6 × 145 lb",
-                    planned: "8 × 135 lb",
-                    standings: [.more, .less],
-                    spoken: "Set 3",
-                )
-            }
-            .padding(Spacing.md)
-            .background(Color.pp(.background)),
             width: Self.screenWidth,
             includingLight: true,
         )
