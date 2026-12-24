@@ -54,7 +54,7 @@ class StandIns(unittest.TestCase):
         self.env = {"PATH": f"{tools}:/usr/bin:/bin", "HOME": os.environ["HOME"],
                     "CALLS": str(self.calls), "PLUSPLUS_OLDER_SCHEMA": "1",
                     # Its stand-in builds are in no real build's way.
-                    "PLUSPLUS_BUILD_SLOT": "none",
+                    "PLUSPLUS_NO_BUILD_SLOT": "1",
                     "NO_DEVICES": '{"result": {"devices": []}}',
                     "PLUSPLUS_BUILDS_WORKER": "builds", "PLUSPLUS_BUILDS_HOST": "builds.example"}
 

@@ -165,19 +165,18 @@ xcresult() {
 
 # Runs xcodebuild with the shared flags and a result bundle at .build/results/<name>.xcresult.
 # On failure, prints one line per diagnostic from the bundle and returns xcodebuild's status.
-# Every action but test-without-building, which compiles nothing, waits for a build slot; when none
-# comes free, nothing ran and it returns 75.
+# It waits for a build slot, and returns 75 with nothing run when none comes free.
+# PLUSPLUS_NO_BUILD_SLOT=1 before a call that compiles nothing skips the wait.
 #
 #   run_xcodebuild <name> <action> [xcodebuild args...]
 run_xcodebuild() {
     local bundle="$RESULTS/$1.xcresult"
     shift
     rm -rf "$bundle"
-    local status=0 slot="${PLUSPLUS_BUILD_SLOT:-}"
-    [ "$1" != test-without-building ] || slot=none
+    local status=0
     # No 2>&1: build_slot already joins xcodebuild's errors to its output, and what is left is the
     # wait for a slot, which beautify would drop.
-    PLUSPLUS_BUILD_SLOT="$slot" build_slot xcodebuild "$@" \
+    build_slot xcodebuild "$@" \
         -project "$PROJECT" \
         -scheme "$SCHEME" \
         -destination "${DESTINATION:-platform=iOS Simulator,name=$SIMULATOR_NAME}" \

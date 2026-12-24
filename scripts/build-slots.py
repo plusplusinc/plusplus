@@ -11,8 +11,8 @@ what this script says stays apart from them; its exit status is the command's.
 
 scripts/common.sh's build_slot and scripts/test.sh call it. A slot is a lock on a file in
 "<git common dir>/plusplus-build-slots", which the kernel drops with this process, so a killed
-build leaves none taken. A command already in a slot (PLUSPLUS_BUILD_SLOT) runs in the same one,
-and one that needs none sets it to "none".
+build leaves none taken. PLUSPLUS_NO_BUILD_SLOT=1 runs a command at once: one that needs no
+slot, and everything started inside one, which has it set.
 """
 import fcntl
 import os
@@ -53,8 +53,7 @@ def take(folder):
     # Only the head of the line looks for a slot. The rest wait on the line's lock, which the
     # kernel hands on in the order they asked.
     with open(folder / "line", "w") as line:
-        first = lock(line)
-        if first and (slot := free_slot(slots)):
+        if lock(line) and (slot := free_slot(slots)):
             return slot
         print(f"waiting for a build slot, all {SLOTS} in use:\n{holders(slots)}", file=sys.stderr, flush=True)
         started = time.monotonic()
@@ -66,8 +65,7 @@ def take(folder):
 
         signal.signal(signal.SIGALRM, give_up)
         signal.setitimer(signal.ITIMER_REAL, WAIT_SECONDS)
-        if not first:
-            fcntl.flock(line, fcntl.LOCK_EX)
+        fcntl.flock(line, fcntl.LOCK_EX)  # at once for the head of the line, which has it
         while not (slot := free_slot(slots)):
             time.sleep(0.2)
         signal.setitimer(signal.ITIMER_REAL, 0)
@@ -87,7 +85,7 @@ def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     checkout, *command = sys.argv[1:]
-    if os.environ.get("PLUSPLUS_BUILD_SLOT"):
+    if os.environ.get("PLUSPLUS_NO_BUILD_SLOT"):
         return run(command, os.environ)
     common = subprocess.run(["git", "-C", checkout, "rev-parse", "--path-format=absolute", "--git-common-dir"],
                             check=True, capture_output=True, text=True).stdout.strip()
@@ -97,7 +95,7 @@ def main():
         slot.truncate(0)
         slot.write(f"{checkout}, since {time.strftime('%H:%M:%S')}")
         slot.flush()
-        return run(command, {**os.environ, "PLUSPLUS_BUILD_SLOT": slot.name})
+        return run(command, {**os.environ, "PLUSPLUS_NO_BUILD_SLOT": "1"})
 
 
 if __name__ == "__main__":
