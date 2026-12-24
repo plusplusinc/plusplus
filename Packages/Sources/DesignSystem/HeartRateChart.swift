@@ -9,9 +9,9 @@ import SwiftUI
 /// stretches of the line it drove are drawn heavier in the text's color, the rest of the line and
 /// the other sets' dots dimmed: a superset's exercises, done by turns, each have several. What a
 /// dot is, touching it tells: a finger on the chart picks the set nearest it as it comes down and
-/// as it moves sideways, with a
-/// tick from one to the next; the set's dot grows and the heading names it, with its beats. It
-/// stays picked once the finger lifts. A move more up or down than across is the scroll view's.
+/// as it moves sideways, with a tick from one to the next; the set's dot grows and the heading
+/// names it, with its beats. It stays picked once the finger lifts. A move more up or down than
+/// across is the scroll view's.
 ///
 /// It knows nothing of what is around it: the caller keeps what is `picked`, says how high the
 /// line goes, and with `shrink`, from 0 to 1, takes it to its compact form. The heading keeps
