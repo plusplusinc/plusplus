@@ -31,7 +31,7 @@ struct HeartRateLinkTests {
     func tap() throws {
         let link = link()
         #expect(link.lit == nil)
-        let mark = try #require(trace.mark(nearest: 0.5, of: nil))
+        let mark = try #require(trace.mark(nearest: 0.5))
         link.isTouched = true
         link.pick(mark)
         #expect(link.lit == mark.exercise)
@@ -41,9 +41,9 @@ struct HeartRateLinkTests {
     }
 
     @Test("Scrolling by hand takes over from a set picked, but not while a finger is on the chart")
-    func scrolling() throws {
+    func scrolling() {
         let link = link(endY: 500)
-        try link.pick(#require(trace.mark(nearest: 1, of: nil)))
+        link.pick(trace.mark(nearest: 1))
         scroll(link, to: 20, of: 500)
         #expect(link.lit == "Plank")
         link.isTouched = true
@@ -52,5 +52,84 @@ struct HeartRateLinkTests {
         link.isTouched = false
         link.scrolledByHand()
         #expect(link.lit == "Bench press")
+    }
+
+    @Test("The one open stays lit while any of it shows, but for a finger on the chart")
+    func open() {
+        let link = link(endY: 900)
+        _ = link.open("Pull-up", from: "Pull-up")
+        #expect(link.lit == "Pull-up")
+        link.fix(4)
+        #expect(link.picked(in: trace)?.id == 4)
+
+        link.pick(trace.mark(nearest: 0))
+        #expect(link.lit == "Bench press")
+        #expect(link.picked(in: trace)?.id == 0)
+        link.scrolledByHand()
+        #expect(link.lit == "Pull-up")
+        #expect(link.picked(in: trace)?.id == 4, "The set being put right again")
+
+        // Its foot, at 580, goes under the bar, and the end lights the last.
+        scroll(link, to: 570, of: 900)
+        #expect(link.lit == "Pull-up")
+        scroll(link, to: 900, of: 900)
+        #expect(link.lit == "Plank")
+        #expect(link.picked(in: trace) == nil)
+        scroll(link, to: 0, of: 900)
+        _ = link.open(nil, from: "Pull-up")
+        #expect(link.lit == nil)
+    }
+
+    /// Bench press open 200 points taller, less the 20 of the lines it shows shut.
+    private func opened(at y: CGFloat, of endY: CGFloat) -> HeartRateLink {
+        let link = link(endY: endY)
+        scroll(link, to: y, of: endY)
+        link.put(200, of: .opened, in: "Bench press")
+        link.put(20, of: .shutLines, in: "Bench press")
+        _ = link.open("Bench press", from: "Bench press")
+        return link
+    }
+
+    @Test("The row tapped holds still while the one open above it shuts")
+    func holds() {
+        // Scrolled up by what shuts, and drawn as far up as that, so nothing has moved yet.
+        let link = opened(at: 300, of: 900)
+        let (y, lift) = link.open("Plank", from: "Plank")
+        #expect(y == 120)
+        #expect(lift == -180)
+
+        // One below it that shuts moves nothing above.
+        let below = opened(at: 300, of: 900)
+        _ = below.open("Plank", from: "Plank")
+        below.put(200, of: .opened, in: "Plank")
+        #expect(below.open("Bench press", from: "Bench press") == (300, 0))
+    }
+
+    @Test("Near the top the page goes only as far as it can; near its end, only as far as it has")
+    func holdsAtTheEnds() {
+        #expect(opened(at: 100, of: 900).open("Plank", from: "Plank") == (0, -100))
+        #expect(opened(at: 880, of: 900).open(nil, from: "Bench press") == (720, -160))
+    }
+
+    @Test("A second tap before the first has settled goes on from where the page is drawn")
+    func holdsMidway() {
+        let link = opened(at: 300, of: 900)
+        link.lift = -60
+        #expect(link.open("Plank", from: "Plank") == (180, -180))
+    }
+
+    @Test("What opens past the foot scrolls into view as it grows, and no farther")
+    func growing() {
+        let link = link(endY: 900)
+        var asked: [CGFloat] = []
+        link.scrollTo = { asked.append($0) }
+        _ = link.open("Plank", from: "Plank")
+        link.put(.init(id: "Plank"), isExercise: true, at: 580 ... 690)
+        #expect(asked.isEmpty)
+        link.put(.init(id: "Plank"), isExercise: true, at: 580 ... 760)
+        #expect(asked == [60])
+        link.scrolledByHand()
+        link.put(.init(id: "Plank"), isExercise: true, at: 580 ... 800)
+        #expect(asked == [60], "A finger takes over")
     }
 }

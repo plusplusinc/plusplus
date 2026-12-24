@@ -1,15 +1,12 @@
 import SwiftUI
 
 /// The words over the chart: what is picked out in it, else its highest. A name too long to sit
-/// beside its figures
-/// takes two lines, and where any of the workout's would, the heading always has room for two, so
-/// it is one height whatever it says.
+/// beside its figures takes two lines, and where any of the workout's would, the heading always
+/// has room for two, so it is one height whatever it says.
 struct HeartRateHeading: View {
     let trace: HeartRateTrace
     let picked: HeartRateTrace.Mark?
     let lit: HeartRateTrace.Exercise?
-    /// Whether the screen is one exercise's, named in its title and not again here.
-    let isOneExercise: Bool
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -19,25 +16,23 @@ struct HeartRateHeading: View {
             // Unseen, for the tallest one's height.
             line(Self.title, detail: trace.detail)
                 .hidden()
-            if !isOneExercise {
-                ForEach(trace.exercises) { exercise in
-                    line(name(exercise.name), detail: exercise.detail)
+            ForEach(trace.exercises) { exercise in
+                line(name(exercise.name), detail: exercise.detail)
+                    .hidden()
+                // A set's figures are narrower, and leave the name wider.
+                if let mark = trace.marks.first(where: { $0.exercise == exercise.id }) {
+                    line(name(mark.name), detail: mark.detail)
                         .hidden()
-                    // A set's figures are narrower, and leave the name wider.
-                    if let mark = trace.marks.first(where: { $0.exercise == exercise.id }) {
-                        line(name(mark.name), detail: mark.detail)
-                            .hidden()
-                    }
                 }
             }
             if let picked {
                 // A new view for each set, at once, to keep up with the finger: one kept showed
                 // the next one's words in the last one's places for a frame.
-                line(isOneExercise ? Self.title : name(picked.name), detail: picked.detail)
+                line(name(picked.name), detail: picked.detail)
                     .id(picked.id)
                     .transition(.identity)
             } else if let lit {
-                line(isOneExercise ? Self.title : name(lit.name), detail: lit.detail)
+                line(name(lit.name), detail: lit.detail)
                     .id(lit.id)
                     .transition(.opacity)
             } else {

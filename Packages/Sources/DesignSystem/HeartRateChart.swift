@@ -22,7 +22,6 @@ public struct HeartRateChart: View {
     private let trace: HeartRateTrace
     private let lit: String?
     private let picked: HeartRateTrace.Mark?
-    private let picksOnly: String?
     private let height: CGFloat
     private let shrink: CGFloat
     private let onPick: (HeartRateTrace.Mark?) -> Void
@@ -35,15 +34,13 @@ public struct HeartRateChart: View {
     @ScaledMetric(relativeTo: .caption) private var digit: CGFloat = 12
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// `lit` is the exercise picked out, else the one of the set `picked`; `picksOnly`, on a
-    /// screen of one exercise's, that one, whose sets alone a finger picks. `height` is the
+    /// `lit` is the exercise picked out, else the one of the set `picked`. `height` is the
     /// line's. `onPick` hears each set a finger or VoiceOver comes to, and nil where a touch
     /// turned out to be a scroll; `onTouch`, a finger coming down on the chart, and lifting.
     public init(
         _ trace: HeartRateTrace,
         lit: String? = nil,
         picked: HeartRateTrace.Mark? = nil,
-        picksOnly: String? = nil,
         height: CGFloat = 112,
         shrink: CGFloat = 0,
         onPick: @escaping (HeartRateTrace.Mark?) -> Void = { _ in },
@@ -52,7 +49,6 @@ public struct HeartRateChart: View {
         self.trace = trace
         self.lit = lit ?? picked?.exercise
         self.picked = picked
-        self.picksOnly = picksOnly
         self.height = height
         self.shrink = shrink
         self.onPick = onPick
@@ -68,7 +64,6 @@ public struct HeartRateChart: View {
                 trace: trace,
                 picked: picked,
                 lit: lit.flatMap { id in trace.exercises.first { $0.id == id } },
-                isOneExercise: picksOnly != nil,
             )
             plot
         }
@@ -128,7 +123,7 @@ public struct HeartRateChart: View {
     }
 
     private func pick(_ x: Double) {
-        guard let mark = trace.mark(nearest: x, of: picksOnly) else { return }
+        guard let mark = trace.mark(nearest: x) else { return }
         touch(true)
         if picked != mark {
             onPick(mark)
@@ -142,7 +137,7 @@ public struct HeartRateChart: View {
     }
 
     private func step(_ direction: AccessibilityAdjustmentDirection) {
-        let marks = trace.marks.filter { picksOnly == nil || $0.exercise == picksOnly }
+        let marks = trace.marks
         let place = picked.flatMap { mark in marks.firstIndex { $0.id == mark.id } }
         let next = switch direction {
         case .increment: place.map { $0 + 1 } ?? 0

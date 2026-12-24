@@ -95,13 +95,13 @@ struct ReadingLineTests {
                 current: current,
             )
         }
-        // The line is at 800, the edge, halfway through the scroll's 400 to 1200.
-        for y: CGFloat in [249, 250, 251] {
+        // The line is at 800, the edge, halfway from 400 to 1200, which it goes from 8 to 500.
+        for y: CGFloat in [253, 254, 255] {
             #expect(row(y, current: 0) == 0)
             #expect(row(y, current: 1) == 1)
         }
-        #expect(row(260, current: 0) == 1)
-        #expect(row(240, current: 1) == 0)
+        #expect(row(264, current: 0) == 1)
+        #expect(row(244, current: 1) == 0)
     }
 
     @Test("A row is scrolled to only as far as it takes, clear of what is pinned")

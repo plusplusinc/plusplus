@@ -44,7 +44,7 @@ struct HeartRateSnapshotTests {
     @Test("The heart rate, hardly moving, and in a small room with a set picked")
     func flatAndSmall() throws {
         let trace = HeartRateTrace.sample(["Pull-up", "Dumbbell bench press"])
-        let picked = try #require(trace.mark(nearest: 0.6, of: nil))
+        let picked = try #require(trace.mark(nearest: 0.6))
         assertThemedSnapshots(
             of: screen {
                 HeartRateChart(.flatSample)

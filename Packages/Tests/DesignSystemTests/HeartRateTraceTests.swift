@@ -34,7 +34,6 @@ struct HeartRateTraceTests {
         #expect(trace.mark(nearest: -1)?.id == 0)
         #expect(trace.mark(nearest: 2)?.id == 2)
         #expect(trace.mark(nearest: 0.25)?.id == 0, "The earlier of two as near")
-        #expect(trace.mark(nearest: 0.4, of: "a")?.id == 0)
         #expect(self.trace([]).mark(nearest: 0.5) == nil)
     }
 

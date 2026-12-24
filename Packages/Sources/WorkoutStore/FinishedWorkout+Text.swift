@@ -56,4 +56,63 @@ extension FinishedWorkout {
         guard !names.isEmpty else { return nil }
         return "Not done: " + names.formatted(.list(type: .and, width: .narrow).locale(locale))
     }
+
+    /// What the exercise `id` asks for next time where that isn't its plan's, naming only what
+    /// changed: "6 reps · 70 lb"; nil where nothing did. One in the workout twice has each row's.
+    public func nextText(of id: Exercise.ID, locale: Locale = .current) -> NextText? {
+        let next = next
+        let changes = rowsToSet(of: id).compactMap { id -> NextText? in
+            guard let before = workout.exercises.first(where: { $0.id == id }),
+                  let after = next.exercises.first(where: { $0.id == id })
+            else { return nil }
+            return after.changes(
+                since: before,
+                countingSetsAs: !workout.speaksForRounds(before) ? nil
+                    : workout.goesInRounds(id) ? "round" : "set",
+                locale: locale,
+            )
+        }
+        guard !changes.isEmpty else { return nil }
+        return NextText(
+            text: changes.map(\.text).joined(separator: ", "),
+            spoken: changes.map(\.spoken).joined(separator: ", "),
+        )
+    }
+}
+
+/// Next time's changed numbers in a line, and as VoiceOver says them: "70 lb", "70 pounds".
+public struct NextText: Equatable, Sendable {
+    public let text: String
+    public let spoken: String
+}
+
+extension WorkoutExercise {
+    /// The numbers of its plan that aren't those of `before`, the same row earlier; its sets,
+    /// called a `countingSetsAs`, left out for nil.
+    fileprivate func changes(
+        since before: WorkoutExercise,
+        countingSetsAs word: String?,
+        locale: Locale,
+    ) -> NextText? {
+        let rounds = rounds.map {
+            (now: plannedNumbers(round: $0), then: before.plannedNumbers(round: $0))
+        }
+        var parts: [NextText] = []
+        if let word, plan.sets != before.plan.sets {
+            let sets = counted(plan.sets, word, word + "s", locale: locale)
+            parts.append(.init(text: sets.replacing(" ", with: noBreakSpace), spoken: sets))
+        }
+        let line = numberParts(locale: locale)
+        if rounds.contains(where: { !$0.now.target.isSame(as: $0.then.target) }) {
+            parts += line.prefix(1)
+        }
+        if rounds.contains(where: { !$0.now.hasSameWeight(as: $0.then) }) {
+            parts += line.dropFirst()
+        }
+        guard !parts.isEmpty else { return nil }
+        return NextText(
+            text: parts.map(\.text).joined(separator: " · "),
+            spoken: parts.map(\.spoken).joined(separator: ", "),
+        )
+    }
 }
