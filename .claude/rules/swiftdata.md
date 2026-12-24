@@ -28,7 +28,7 @@ shape, written on disk, under it (`StoreUpgradeTests`). Its `Stored…` models a
 replacing them, so a row's identity is stable. A row carries its
 `position`, since a relationship is unordered, and its plan: `sets`, `reps` or `seconds` (apart,
 so a number keeps its meaning if the measure changes), and `weight` with
-`weightUnit`, the unit's raw string. Each is optional; nil is never stored: a row saved
+`weightUnit`. Each is optional; nil is never stored: a row saved
 before plans existed reads as its exercise's default, field by field, as does a value out of
 range or for the other measure; a weight never stored, or in an unknown unit, reads as the
 exercise's starting weight in the app's unit, which `launch` is given. A
@@ -39,7 +39,7 @@ same on every member, nil and true on a plain row. A rest out of range reads as 
 Since V26 it also holds each set's own reps, seconds, and weights, each with a flag for whether
 they count (`SetValues`). Every save stores every row's plan, setting only
 the fields that changed. A row's `supersetID`, optional,
-joins it to the rows next to it with the same id; a workout is normalized as it loads
+joins it to adjacent rows sharing it; a workout is normalized as it loads
 (`normalizeSupersets()`). Writes save through `saveOrRollback(_:)`, which undoes a failed
 one; an actor's context never autosaves. An empty workout is deleted; every save
 marks it edited (`editedAt`), since a workout saves only when its name or

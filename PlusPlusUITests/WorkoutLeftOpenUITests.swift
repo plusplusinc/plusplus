@@ -1,7 +1,8 @@
 import XCTest
 
 /// A workout left open hours ago asks, as the app opens on it, whether it is done; kept going, it
-/// runs on, and is not asked about at the next launch; asked again, Finish goes to Log. When
+/// runs on, and is not asked about at the next launch; asked again, Finish then Done goes to Log.
+/// When
 /// it is left open and where its Finish ends it are `LeftOpenTests`' and
 /// `AppSessionLeftOpenTests`'; this is the system dialog coming up with the screen, in a launch,
 /// and its buttons' wires, which only the running app gives.
@@ -26,11 +27,14 @@ final nonisolated class WorkoutLeftOpenUITests: XCTestCase {
             XCTAssertTrue(app.workoutTime.appears(), "The relaunch lost the workout")
             XCTAssertTrue(app.staticTexts[Self.question].staysAway(), "The relaunch asked again")
         }
-        XCTContext.runActivity(named: "Finish goes to Log") { _ in
+        XCTContext.runActivity(named: "Finish, then Done, goes to Log") { _ in
             app.launchSeeding(["dumbbell-bench-press"], arguments: Self.leftOpen)
             let finish = app.buttons["Finish workout"].firstMatch
             XCTAssertTrue(finish.appears(), "The question offered no Finish")
             finish.tap()
+            let done = app.buttons["Done"]
+            XCTAssertTrue(done.appears(within: 8), "The screen after the workout never came")
+            done.tap()
             let logged = app.buttons.matching(identifier: "log.workout").firstMatch
             XCTAssertTrue(logged.appears(within: 8), "The workout never came into Log")
         }
