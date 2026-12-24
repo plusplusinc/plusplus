@@ -39,18 +39,17 @@ extension WatchWorkout {
             ended = LinkEnd(live.workoutSession, at: now())
             var over = linked
             over.end(LinkEnd(phone, at: now(), watchSeq: state.watchSeq))
+            self.linked = over
             if over.pending.isEmpty {
                 endedSession = session
-                self.linked = over
                 letGo()
                 Task { await endSession() }
             } else {
-                self.linked = over
                 sendHeld()
                 holdSession()
             }
         }
-        write(self.linked.flatMap { try? JSONEncoder().encode($0) })
+        save()
         reschedule()
     }
 }

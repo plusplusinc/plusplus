@@ -17,10 +17,10 @@ extension WatchWorkout {
                 // All it held, as after Close: nothing is left, and a later copy changes nothing.
                 endedSession = session
                 linked = nil
-                write(nil)
+                save()
             } else if kept != linked {
                 linked = kept
-                write(try? JSONEncoder().encode(kept))
+                save()
             }
             return
         }
@@ -67,6 +67,11 @@ extension WatchWorkout {
         if linked?.earlier.isEmpty != false {
             linked = nil
         }
+        save()
+    }
+
+    /// Writes the wrist's copy, for a relaunch to come back to; nil with none.
+    func save() {
         write(linked.flatMap { try? JSONEncoder().encode($0) })
     }
 
@@ -77,7 +82,7 @@ extension WatchWorkout {
         if let end {
             ended = end
         }
-        write(try? JSONEncoder().encode(kept))
+        save()
         clock?.cancel()
         sendHeld()
         holdSession()
