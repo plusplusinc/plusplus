@@ -7,6 +7,18 @@ extension WorkoutPhase {
         return ending.beat == .began
     }
 
+    /// Whether the line under the workout's name reads the sets done, rather than the day it is
+    /// next: past Start's beats and short of End's, a finish's hold under its "++" included, so
+    /// the line keeps still until the screen after it shows.
+    public var showsSetsDone: Bool {
+        switch self {
+        case .idle, .starting: false
+        case .ending: isEndBegun
+        case .running, .loggingEarly, .countingIn, .held, .marking, .movingOn, .closing,
+             .fadingOn, .resting: true
+        }
+    }
+
     /// The workout session End took from the store, while the list still draws it.
     public var drawnWorkoutSession: WorkoutSession? {
         guard case let .ending(ending) = self, ending.drawsLiveWorkout else { return nil }
@@ -27,16 +39,11 @@ extension WorkoutPhase {
         drawnEnd ?? .now
     }
 
-    /// The clock the count drawn at rest on a set stands still at, nil while it runs:
-    /// `loggedEarly`, the "Log early" tap that stopped it, while the log has yet to show; ended,
+    /// The clock the count drawn at rest on a set stands still at, nil while it runs: ended,
     /// where End found it (`drawnMoment`), as the workout's time holds; or paused.
-    public func heldClock(
-        on workoutSession: WorkoutSession,
-        loggedEarly: Date? = nil,
-    ) -> Double? {
-        guard workoutSession.isPaused || endingTookOver != nil || loggedEarly != nil
-        else { return nil }
-        return workoutSession.clock(at: loggedEarly ?? drawnMoment)
+    public func heldClock(on workoutSession: WorkoutSession) -> Double? {
+        guard workoutSession.isPaused || endingTookOver != nil else { return nil }
+        return workoutSession.clock(at: drawnMoment)
     }
 
     /// The rest the screen draws: the one under way, or the one End came in, while the list still

@@ -95,7 +95,7 @@ public struct PromptNote: View {
                 return
             }
             let ends = Date.now.addingTimeInterval(Self.fillDelay + Self.fillLength)
-            fill = KeyFill(length: Self.fillLength, ends: ends)
+            fill = KeyFill(length: Self.fillLength, state: .running(ends: ends))
             do {
                 try await Task.sleep(for: .seconds(ends.timeIntervalSinceNow), tolerance: .zero)
             } catch {

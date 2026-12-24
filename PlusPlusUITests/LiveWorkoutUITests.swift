@@ -251,7 +251,7 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
                 key.tap()
                 XCTAssertEqual(reading(key.label, becoming: "Resume", within: 2), "Resume")
                 let held = key.seconds
-                relaunchThroughFailedReads(in: app)
+                relaunchThroughFailedOpens(in: app)
                 XCTAssertTrue(key.appears(), "The workout did not come back")
                 XCTAssertEqual(key.label, "Resume")
                 XCTAssertEqual(key.seconds, held)

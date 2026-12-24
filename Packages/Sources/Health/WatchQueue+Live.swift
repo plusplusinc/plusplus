@@ -11,10 +11,13 @@ extension WatchQueue {
     public static let live: Self = {
         guard WCSession.isSupported() else { return .unavailable }
         let (received, continuation) = AsyncStream.makeStream(of: Data.self)
-        let relay = QueueRelay(continuation: continuation)
+        let (health, healthTold) = AsyncStream.makeStream(of: HealthAccess.self)
+        let relay = QueueRelay(continuation: continuation, healthTold: healthTold)
         WCSession.default.delegate = relay
         return Self(
             received: received,
+            health: health,
+            tellHealth: { relay.tellHealth($0) },
             open: { relay.open() },
             send: { relay.send($0) },
             handled: { relay.handled() },
@@ -28,6 +31,8 @@ extension WatchQueue {
 private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
     /// The key a message travels under in a transfer's dictionary.
     private static let key = "m"
+    /// The key the phone's Health access is told under, in the application context.
+    private static let healthKey = "health"
 
     private struct State {
         var isOpen = false
@@ -36,6 +41,8 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
         var hasAnswered = false
         /// Sent, and waiting for activation or for the other app to be installed.
         var waiting: [Data] = []
+        /// The phone's Health access, waiting as `waiting` does.
+        var health: HealthAccess?
         /// Messages yielded to `received`, and those the app has said it handled.
         var delivered = 0
         var handled = 0
@@ -45,10 +52,15 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
     }
 
     private let continuation: AsyncStream<Data>.Continuation
+    private let healthTold: AsyncStream<HealthAccess>.Continuation
     private let state = Mutex(State())
 
-    init(continuation: AsyncStream<Data>.Continuation) {
+    init(
+        continuation: AsyncStream<Data>.Continuation,
+        healthTold: AsyncStream<HealthAccess>.Continuation,
+    ) {
         self.continuation = continuation
+        self.healthTold = healthTold
     }
 
     func open() {
@@ -66,6 +78,11 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
 
     func send(_ data: Data) {
         state.withLock { $0.waiting.append(data) }
+        transferWaitingSoon()
+    }
+
+    func tellHealth(_ access: HealthAccess) {
+        state.withLock { $0.health = access }
         transferWaitingSoon()
     }
 
@@ -97,12 +114,30 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
             }
             return
         }
-        let waiting = state.withLock { state in
+        let (waiting, health) = state.withLock { state in
             defer { state.waiting = [] }
-            return state.waiting
+            return (state.waiting, state.health)
         }
         for data in waiting {
             session.transferUserInfo([Self.key: data])
+        }
+        // Kept and told again each time, as to a Watch paired since, which was told nothing;
+        // told the same, the system sends nothing.
+        if let health {
+            do {
+                try session.updateApplicationContext([Self.healthKey: health.rawValue])
+            } catch {
+                Logger.queue.error("Telling the Watch of Health's access failed: \(error)")
+            }
+        }
+    }
+
+    /// Watch: the Health access in the phone's application context, if it told one.
+    private func takeHealth(from context: [String: Any]) {
+        if let told = context[Self.healthKey] as? String,
+           let access = HealthAccess(rawValue: told)
+        {
+            healthTold.yield(access)
         }
     }
 
@@ -161,8 +196,14 @@ private final class QueueRelay: NSObject, WCSessionDelegate, Sendable {
             state.isActivated = activationState == .activated
             state.hasAnswered = true
         }
+        // As last told, however long ago; a change since comes to the call below.
+        takeHealth(from: session.receivedApplicationContext)
         transferWaitingSoon()
         releaseIfDrained()
+    }
+
+    func session(_: WCSession, didReceiveApplicationContext context: [String: Any]) {
+        takeHealth(from: context)
     }
 
     func session(_: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {

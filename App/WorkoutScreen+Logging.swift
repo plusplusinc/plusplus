@@ -200,7 +200,8 @@ extension WorkoutScreen {
         // In the tap's own transaction, as the stored log is: entered with animations disabled,
         // the last set's room went at once, the list jumping to its top. A mark too: entered on
         // a rest's swap, the move after it jumped.
-        // Only from rest: the key takes a log only then, so a refused one has nothing to show.
+        // Only from rest or its "Log early": the key takes a log only then, so a refused one has
+        // nothing to show.
         guard phase.log(set, leadingTo: step, rests: rests, moves: !reduceMotion) else { return }
         guard phase.marked != nil else { return playLogged(set, leadingTo: step) }
         // The bar and the label turn on a rest's swap, as a set's with a rest after it do. Told
