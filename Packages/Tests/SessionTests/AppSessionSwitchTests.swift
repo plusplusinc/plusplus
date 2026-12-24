@@ -127,4 +127,43 @@ struct AppSessionSwitchTests {
         await reading.value
         #expect(session.listed.map(\.name) == ["Upper"])
     }
+
+    /// The stored rows of the workout `id`, as their exercises' ids.
+    private func storedRows(of id: Workout.ID) throws -> [String] {
+        try ModelContext(container).fetch(FetchDescriptor<StoredWorkoutExercise>(
+            predicate: #Predicate { $0.workout?.id == id },
+        )).map(\.exerciseID)
+    }
+
+    @Test(
+        "New leaves an unnamed workout of only exercises this build can't read, and opens another",
+        arguments: [false, true],
+    )
+    func newLeavesUnreadable(inWeek: Bool) async throws {
+        let store = relaunch()
+        let later = CreatedExercise(name: "Sled push", muscleGroups: [.back])
+        try await store.save(later)
+        let row = WorkoutExercise(exercise: Exercise(created: later), weightUnit: .pounds)
+        let unnamed = Workout(exercises: [row])
+        try await store.save(unnamed)
+        // A measure this build doesn't know, as a later version could store.
+        let context = ModelContext(container)
+        try #require(context.fetch(FetchDescriptor<StoredExercise>()).first).measure = "distance"
+        try context.save()
+
+        let opened = try #require(try await relaunch().openWorkout(unnamed.id, weightUnit: .pounds))
+        #expect(opened.exercises.isEmpty)
+        let session = AppSession(workout: opened, store: relaunch(), namer: .muscleGroupsOnly)
+        await session.refreshRecent(weightUnit: .pounds)
+        if inWeek {
+            await session.startNewInWeek()
+        } else {
+            await session.startNew()
+        }
+        #expect(session.current.id != unnamed.id)
+        #expect(session.current.isEmpty)
+        #expect(session.listed.map(\.id).contains(unnamed.id), "It stays in the list")
+        await session.writesLanded()
+        #expect(try storedRows(of: unnamed.id) == [later.id])
+    }
 }
