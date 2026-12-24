@@ -156,10 +156,7 @@ public final class PhoneLink {
             isAnswered = true
             hello?.cancel()
             receive(message)
-        case .disconnected:
-            isConnected = false
-            hello?.cancel()
-        case .ended:
+        case .disconnected, .ended:
             isConnected = false
             hello?.cancel()
         case .paused, .resumed, .pauseOrResumeRequested, .takenOver, .heartRate:
@@ -169,10 +166,12 @@ public final class PhoneLink {
         }
     }
 
-    /// The Watch's heart rate, for the workout screen to show; one for another workout is dropped.
+    /// The Watch's heart rate, for the workout screen to show; not another workout's, nor one
+    /// a later reading overtook on the way.
     private func take(_ reading: HeartRate, for id: UUID?) {
-        guard let running, id == running.id else { return }
-        session?.heartRate = reading
+        guard let session, id == running?.id, reading.at >= session.heartRate?.at ?? .distantPast
+        else { return }
+        session.heartRate = reading
     }
 
     /// Hello once a second until the Watch answers or the workout ends: a send in the instant of

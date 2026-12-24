@@ -55,7 +55,7 @@ extension LinkBothEndsTests {
 }
 
 extension PhoneLinkTests {
-    @Test("Another workout's heart rate is dropped, and is no answer to the phone's hello")
+    @Test("A stray or overtaken heart rate is dropped, and none answers the phone's hello")
     func strayHeartRate() async throws {
         let workout = WatchFixture.benchWorkout
         let session = AppSession(workout: workout, store: nil, namer: .muscleGroupsOnly)
@@ -64,11 +64,10 @@ extension PhoneLinkTests {
         session.start(on: workout.id, at: .now)
         let id = try #require(session.workoutSession?.id)
         fake.watch.yield(.connected)
-        let (stray, own) = (
-            HeartRate(beatsPerMinute: 99, at: .now),
-            HeartRate(beatsPerMinute: 124, at: .now),
-        )
-        for (session, reading) in [(id, own), (UUID(), stray)] {
+        let own = HeartRate(beatsPerMinute: 124, at: .now)
+        let overtaken = HeartRate(beatsPerMinute: 131, at: own.at - 5)
+        let stray = HeartRate(beatsPerMinute: 99, at: own.at + 1)
+        for (session, reading) in [(id, own), (id, overtaken), (UUID(), stray)] {
             try fake.watch.yield(.received(
                 LinkMessage(session: session, body: .heartRate(WireHeartRate(reading))).encoded(),
             ))

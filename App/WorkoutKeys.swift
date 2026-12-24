@@ -110,15 +110,14 @@ struct WorkoutHeartRate: View {
     let start: Date
 
     @Environment(\.locale) private var locale
-    /// The moment the reading is judged at: as it came, and once it goes stale.
+    /// When the last reading went stale, which draws again without it.
     @State private var shownAt = Date.distantPast
 
     var body: some View {
         HeartRateLabel(beats)
             .hiddenBehindDrawer()
             .task(id: reading) {
-                shownAt = .now
-                guard let reading, reading.stale > shownAt else { return }
+                guard let reading else { return }
                 let wait = reading.stale.timeIntervalSinceNow
                 guard await (try? Task.sleep(for: .seconds(wait), tolerance: .zero)) != nil
                 else { return }
@@ -130,7 +129,8 @@ struct WorkoutHeartRate: View {
         guard case let .reading(beats) = HeartRate.shown(
             reading,
             startedAt: start,
-            at: shownAt,
+            // Now too, so a screen built again never draws an old one for a frame.
+            at: max(shownAt, .now),
             locale: locale,
         ) else { return nil }
         return beats
@@ -156,20 +156,18 @@ struct WorkoutTimeKey: View {
     @Environment(\.locale) private var locale
     /// The moment the time is drawn for: now, as each whole second of it comes (`tick()`).
     @State private var shownAt = Date.now
-    /// The icon the last tap is flashing, and how many taps there have been, each starting its
-    /// flash's time again.
+    /// The icon the last tap is flashing.
     @State private var flash: WorkoutTimeLabel.Flash?
-    @State private var taps = 0
 
     var body: some View {
         Button {
             flash = workoutSession.isPaused ? .resumed : .paused
-            taps += 1
             togglePause()
         } label: {
             label(at: workoutSession.pausedAt ?? shownAt)
         }
-        .task(id: taps) {
+        // A tap mid-flash changes the icon, which starts the time again.
+        .task(id: flash) {
             guard flash != nil,
                   await (try? Task.sleep(for: .seconds(WorkoutTimeLabel.Flash.length))) != nil
             else { return }
