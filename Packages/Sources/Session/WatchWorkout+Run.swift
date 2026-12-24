@@ -5,6 +5,11 @@ import WorkoutStore
 /// runs as the workout's own time starts, at the end of the first set's "Start in"
 /// (`LiveWorkout.landingStart(at:)`), so the system's workout card counts the time the app does.
 extension WatchWorkout {
+    /// Whether Start on the phone brought the app up and its workout has yet to come.
+    public var isStarting: Bool {
+        awaitedStart != nil
+    }
+
     /// How long a workout with no count yet holds its session: the phone sends it as Start is
     /// pressed, its time running, and again as its screen lands on the first set, which moves
     /// the time's start on. With no landing, as with the phone locked, the time ran from Start.

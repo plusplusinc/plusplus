@@ -52,6 +52,20 @@ extension WatchWorkoutTests {
         await start.value
     }
 
+    @Test("The Watch is starting from Start until the phone's workout comes")
+    func startingUntilWorkout() async throws {
+        let wire = Wire()
+        let (watch, start) = try await started(wire)
+        #expect(watch.isStarting)
+        #expect(watch.live == nil)
+        let id = try wire.phoneSendsState(of: Self.landed)
+        #expect(try await wire.handledAll(session: id))
+        #expect(!watch.isStarting)
+        #expect(watch.live != nil)
+        start.cancel()
+        await start.value
+    }
+
     @Test("Start's first state, sent before the phone lands on the set, runs no session early")
     func waitsForLanding() async throws {
         let wire = Wire()
