@@ -102,17 +102,19 @@ private struct EndWorkoutDialog: ViewModifier {
     }
 }
 
-/// The heart rate from the Watch, left of the workout's time in the bar, not a button: the
-/// newest reading of this workout's, by the rule the Watch's pages follow
-/// (`HeartRate.shown(_:startedAt:at:)`), so it goes once one is too old. Its room is kept from
-/// the workout's first reading on, so one coming or going moves nothing; before it, and all
-/// through a workout with no Watch, it takes none, and the bar centers the workout's name.
+/// The heart rate from the Watch, leading in the bar, a button that shows or hides the graph
+/// under it: the newest reading of this workout's, by the rule the Watch's pages follow
+/// (`HeartRate.shown(_:startedAt:at:)`), so its number goes once one is too old. It comes with
+/// the workout's first reading and stays, so a later one coming or going moves nothing; before
+/// it, and all through a workout with no Watch, there is nothing there.
 struct WorkoutHeartRate: View {
     let session: AppSession
     /// From when a reading is this workout's (`LiveWorkout.heartRateStart`).
     let start: Date
     /// Whether the bar shows it, without which its heart keeps still.
     let isShown: Bool
+    let isGraphOpen: Bool
+    let toggleGraph: () -> Void
 
     @Environment(\.locale) private var locale
     /// When the last reading went stale, which draws again without it.
@@ -122,10 +124,17 @@ struct WorkoutHeartRate: View {
         let shown = shown
         ZStack {
             if let reading, reading.at >= start {
-                HeartRateLabel(shown?.text, rate: isShown ? shown?.rate : nil)
-                    .transition(.opacity)
+                HeartRateButton(
+                    shown?.text,
+                    rate: isShown ? shown?.rate : nil,
+                    isOn: isGraphOpen,
+                    action: toggleGraph,
+                )
+                .accessibilityIdentifier("workout.heartRate")
+                .transition(.opacity)
             }
         }
+        .animation(.fade, value: reading.map { $0.at >= start } ?? false)
         .hiddenBehindDrawer()
         .task(id: reading) {
             guard let reading else { return }

@@ -150,6 +150,8 @@ nonisolated enum HeartRateMetrics {
     }
 
     static let ring: CGFloat = 2
+    /// The newest reading's dot's radius.
+    static let newest: CGFloat = 3
 
     /// A dot's radius, smaller where there are many.
     static func dot(of count: Int) -> CGFloat {

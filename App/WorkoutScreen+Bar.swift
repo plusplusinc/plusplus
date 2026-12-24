@@ -2,8 +2,8 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// The screen's bar: ++ outside a workout, the title once it is under the bar, and ••• or a
-/// workout's time.
+/// The screen's bar: ++ or a workout's heart rate, the title once it is under the bar, and ••• or
+/// a workout's time.
 extension WorkoutScreen {
     @ToolbarContentBuilder
     var barItems: some ToolbarContent {
@@ -17,35 +17,29 @@ extension WorkoutScreen {
                 .allowsHitTesting(isTitleUnderBar)
                 .accessibilityShown(isTitleUnderBar)
         }
-        // Always there, ++ fading out for a workout and back in after it: the bar put the item in
-        // or took it out on the frame. ++ draws its own glass, which fades with it: the bar's own
-        // stayed as an empty circle, or went on the frame.
+        // Always there, ++ fading out for a workout and the heart rate in with its first reading,
+        // then back after it: the bar put an item in or took it out on the frame. Each draws its
+        // own glass, which fades with it: the bar's own stayed as an empty circle.
         let barIsLive = barShowsWorkout
-        if !isPushed {
-            ToolbarItem(placement: .topBarLeading) {
-                ZStack {
-                    if !barIsLive {
-                        MenuButton(session: session, drawsGlass: true)
-                            .transition(.opacity)
-                    }
-                }
-                .animation(.fade, value: barIsLive)
-            }
-            .sharedBackgroundVisibility(.hidden)
-        }
         let timed = session.workoutSession ?? endingTime
-        // Its own item, left of the time's and off the glass: it is no button. There all along,
-        // as the title is, its room coming with the first reading and going with the time's.
-        ToolbarItem(placement: .topBarTrailing) {
-            ZStack {
+        ToolbarItem(placement: .topBarLeading) {
+            ZStack(alignment: .leading) {
+                if !barIsLive, !isPushed {
+                    MenuButton(session: session, drawsGlass: true)
+                        .transition(.opacity)
+                }
                 if let timed {
                     WorkoutHeartRate(
                         session: session,
                         start: LiveWorkout(workout: workout, workoutSession: timed)
                             .heartRateStart,
                         isShown: barIsLive,
+                        isGraphOpen: showsHeartRateGraph,
+                        toggleGraph: toggleHeartRateGraph,
                     )
                     .opacity(barIsLive ? 1 : 0)
+                    // Under a finish's "++" it holds as the time does.
+                    .allowsHitTesting(session.workoutSession != nil)
                     .transition(.opacity)
                 }
             }
@@ -95,7 +89,8 @@ extension WorkoutScreen {
         }
     }
 
-    /// Whether the bar draws the workout in progress: its time, and no ++. Held under a finish's
+    /// Whether the bar draws the workout in progress: its heart rate and
+    /// time, and no ++. Held under a finish's
     /// "++", where the store has already ended it, so the bar changes only as the ending plays.
     var barShowsWorkout: Bool {
         session.workoutSession != nil || phase.isEndBegun

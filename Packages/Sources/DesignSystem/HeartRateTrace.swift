@@ -64,6 +64,10 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
     let marks: [Mark]
     let exercises: [Exercise]
     let spoken: String
+    /// What the heading says beside "Heart rate" with nothing picked, in place of what a dot is.
+    let atRest: String?
+    /// The newest reading of a workout still running, a red dot.
+    let newest: CGPoint?
 
     public init(
         runs: [[CGPoint]],
@@ -72,6 +76,8 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
         marks: [Mark],
         exercises: [Exercise],
         spoken: String,
+        atRest: String? = nil,
+        newest: CGPoint? = nil,
     ) {
         self.runs = runs
         self.highest = highest
@@ -79,6 +85,8 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
         self.marks = marks
         self.exercises = exercises
         self.spoken = spoken
+        self.atRest = atRest
+        self.newest = newest
     }
 
     /// The line over `stretches` alone, cut at their ends.

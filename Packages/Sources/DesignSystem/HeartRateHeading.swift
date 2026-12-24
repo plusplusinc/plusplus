@@ -42,8 +42,12 @@ struct HeartRateHeading: View {
                     .id(lit.id)
                     .transition(.opacity)
             } else {
-                line(Self.title, detail: "Set done", isKey: true)
-                    .transition(.opacity)
+                line(
+                    Self.title,
+                    detail: trace.atRest ?? "Set done",
+                    isKey: trace.atRest == nil,
+                )
+                .transition(.opacity)
             }
         }
         .foregroundStyle(.pp(.textPrimary))

@@ -69,7 +69,12 @@ public final class AppSession {
     @ObservationIgnored var logRead: Task<Void, Never>?
     /// The workout session in progress on the open workout, from Start until Finish or Discard.
     public private(set) var workoutSession: WorkoutSession? {
-        didSet { isInProgress = workoutSession != nil }
+        didSet {
+            isInProgress = workoutSession != nil
+            if oldValue?.id != workoutSession?.id {
+                heartRates = []
+            }
+        }
     }
 
     /// End's dialog, waiting for its answer (`askToEnd(at:)`).
@@ -83,6 +88,12 @@ public final class AppSession {
     /// The Watch's newest heart rate in the workout, as `PhoneLink` heard it; shown while fresh
     /// (`HeartRate.shown(_:startedAt:at:)`). Never stored.
     public internal(set) var heartRate: HeartRate?
+    /// Every reading of the workout in progress the phone has heard, in order, for its graph.
+    /// Never stored, and gone as the workout ends.
+    public internal(set) var heartRates: [HeartRate] = []
+    /// The workout session whose heart rate graph is open, so each workout begins with it closed.
+    /// Never stored.
+    public internal(set) var graphOpenIn: WorkoutSession.ID?
     /// Every exercise there is to pick, the ones created this session included.
     public internal(set) var exercises: ExerciseList
     /// The exercises whose delete is confirmed and not yet stored

@@ -53,10 +53,9 @@ extension Font {
         design: .monospaced,
         weight: .semibold,
     )
-    /// A workout's time on its key in the bar: SF Mono, so the digits hold still as they tick.
+    /// A workout's time and heart rate on their buttons in the bar: SF Mono, so the digits hold
+    /// still as they tick.
     public static let ppWorkoutTime = ppRowTitleNumber
-    /// The heart rate beside it, a step under it in size and weight, so the time leads.
-    public static let ppHeartRate = ppCurrentProgress
     /// A place in the drawer, Workouts or a workout under it: one font for all, so none reads as
     /// a heading over the others.
     public static let ppDrawerItem = Font.system(.body, weight: .medium)

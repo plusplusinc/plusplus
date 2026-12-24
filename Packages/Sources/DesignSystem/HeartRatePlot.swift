@@ -58,6 +58,16 @@ struct HeartRatePlot: View {
                     .position(room.point(drawn.dots[mark.id] ?? mark.place))
                     .zIndex(isPicked ? 2 : lit == mark.exercise ? 1 : 0)
                 }
+                if let newest = trace.newest {
+                    Circle()
+                        .fill(.red)
+                        .frame(
+                            width: 2 * HeartRateMetrics.newest,
+                            height: 2 * HeartRateMetrics.newest,
+                        )
+                        .position(room.point(newest))
+                        .zIndex(1)
+                }
                 HeartRateExtremes(insets: insets) {
                     extreme(trace.highest, at: drawn.highest, isOver: true)
                     if let lowest = trace.lowest {
