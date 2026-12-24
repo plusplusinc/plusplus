@@ -71,7 +71,7 @@ public struct NoteSheet: View {
                     }
                 }
         }
-        // Outside the stack, or iOS shows it as a popover with an arrow.
+        // Outside the stack: iOS draws a popover pointing at the view this is on.
         .confirmationDialog(
             "Discard changes to this note?",
             isPresented: $asksToDiscard,
