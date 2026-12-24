@@ -249,6 +249,9 @@ public struct WireSession: Codable, Equatable, Sendable {
     /// session with none encodes as before. A build without the field ignores it: its page shows
     /// the plan's numbers, and its log, sent with no numbers, the phone logs at the set's own.
     var own: WireOwn?
+    /// When the person last kept going with it left open (`WorkoutSession.keptGoingAt`), so the
+    /// wrist's Finish ends it where the phone's would.
+    var keptGoingAt: Date?
 
     init(_ session: WorkoutSession) {
         id = session.id
@@ -262,10 +265,11 @@ public struct WireSession: Codable, Equatable, Sendable {
         sets = session.sets.map(WireLogged.init)
         count = session.count.map(WireCount.init)
         own = session.ownNumbers.map(WireOwn.init)
+        keptGoingAt = session.keptGoingAt
     }
 
     public var session: WorkoutSession {
-        WorkoutSession(
+        var session = WorkoutSession(
             id: id,
             workoutID: workoutID,
             workoutName: workoutName,
@@ -278,6 +282,8 @@ public struct WireSession: Codable, Equatable, Sendable {
             count: count?.count,
             ownNumbers: own?.own,
         )
+        session.keptGoingAt = keptGoingAt
+        return session
     }
 }
 

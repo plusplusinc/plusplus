@@ -46,6 +46,14 @@ extension AppSession {
         send(.did(.discard))
     }
 
+    /// A workout cleared to nothing while in progress was kept; once it ends, it is deleted, as
+    /// any cleared workout is.
+    func deleteIfCleared() {
+        if current.isEmpty {
+            saves.yield(WorkoutSave(workout: current, lastNumbers: numbersSet, keepsEmpty: false))
+        }
+    }
+
     /// Pauses the workout, or resumes it if paused.
     public func togglePause(at now: Date = .now) {
         guard let workoutSession else { return }
