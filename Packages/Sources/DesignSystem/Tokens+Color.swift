@@ -14,8 +14,9 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// 4.5:1 or more, only while Increase Contrast is on. At least 4.5:1 on `background` in dark.
     case accent = "ppAccent"
     /// `accent` for something thin: a small +, words, the letters down the side of a list. In light
-    /// it is darker, 4.5:1 on white, where the brand green reads only as a filled shape or a bold
-    /// mark; in dark, the same green.
+    /// it is a darker green, 2.9:1 on white, picked by eye on a phone, since the brand green there
+    /// reads only as a filled shape or a bold mark; Increase Contrast takes `accent`'s dark green.
+    /// In dark, the same green.
     case accentThin = "ppAccentThin"
     case background = "ppBackground"
     /// The navigation bar's own inline title, the system's label: black in light, white in

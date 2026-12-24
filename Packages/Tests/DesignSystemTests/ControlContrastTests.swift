@@ -48,10 +48,14 @@ struct ControlContrastTests {
         dark.colorScheme = .dark
         if scheme == .light, contrast == .standard {
             #expect(color(.accent) == Color.pp(.accent).resolve(in: dark))
+            // Under the usual 4.5:1 for words, the maintainer's choice by eye on a phone.
+            #expect(wcagContrast(color(.accentThin), color(.background)) >= 2.8)
+            #expect(wcagContrast(color(.accentThin), color(.pill)) >= 2.1)
+        } else {
+            #expect(wcagContrast(color(.accentThin), color(.background)) >= 4.5)
+            // On an offer's small capsule it is a mark, held to the 3:1 for graphics.
+            #expect(wcagContrast(color(.accentThin), color(.pill)) >= 3)
         }
-        #expect(wcagContrast(color(.accentThin), color(.background)) >= 4.5)
-        // On an offer's small capsule it is a mark, held to the 3:1 for graphics.
-        #expect(wcagContrast(color(.accentThin), color(.pill)) >= 3)
         #expect(wcagContrast(color(.onAccent), color(.accent)) >= 4.5)
     }
 }
