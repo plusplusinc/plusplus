@@ -12,7 +12,7 @@ import UIKit
 ///
 /// From its hold on the press is this one's alone: it ends the button's own, which outside a bar
 /// lives on, as on a chip sheet's ×, and would act on the lift too.
-private struct LargeLabelLift: UIGestureRecognizerRepresentable {
+struct LargeLabelLift: UIGestureRecognizerRepresentable {
     /// Only while the system shows enlarged labels: at the other sizes the button's own press
     /// lasts as long as it is held.
     let isEnabled: Bool
@@ -54,19 +54,37 @@ private struct LargeLabelLift: UIGestureRecognizerRepresentable {
     }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        /// The finger on the button.
+        private weak var touch: UITouch?
         /// SwiftUI's recognizer, holding the button's press since the touch came down.
         private weak var buttonPress: UIGestureRecognizer?
 
-        /// Beside the label's recognizer, a long press too, and SwiftUI's, which has begun by now
-        /// and would keep this one from beginning.
         func gestureRecognizer(
-            _: UIGestureRecognizer,
+            _ recognizer: UIGestureRecognizer,
+            shouldReceive touch: UITouch,
+        ) -> Bool {
+            if recognizer.numberOfTouches == 0 {
+                self.touch = touch
+                buttonPress = nil
+            }
+            return true
+        }
+
+        /// Beside the label's recognizer, a long press too, and SwiftUI's, which has begun by now
+        /// and would keep this one from beginning. SwiftUI's is on the view this one is on and
+        /// holds the same touch: not a parent's, as a scroll's, nor another finger's, which in a
+        /// sheet is on that view too.
+        func gestureRecognizer(
+            _ recognizer: UIGestureRecognizer,
             shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer,
         ) -> Bool {
             if other is UILongPressGestureRecognizer {
                 return true
             }
-            guard other.state == .began || other.state == .changed else { return false }
+            guard other.state == .began || other.state == .changed,
+                  other.view === recognizer.view,
+                  touch?.gestureRecognizers?.contains(other) == true
+            else { return false }
             buttonPress = other
             return true
         }
