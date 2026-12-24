@@ -274,6 +274,18 @@ class Push(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("Keep the dot in place (#134)", result.stderr)
 
+    def test_start_pushes_an_empty_commit_to_a_branch_that_is_not_checked_out(self):
+        tip = self.git("rev-parse", "origin/tooling")
+        self.git("checkout", "-q", "--detach", "origin/main")
+        result = subprocess.run(["bash", str(CHECK), "start", "tooling"], cwd=self.repo,
+                                env={**os.environ, **GIT_ENV}, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.git("fetch", "-q", "origin")
+        pushed = self.git("rev-parse", "origin/tooling")
+        self.assertEqual(self.git("rev-parse", f"{pushed}^"), tip)
+        self.assertEqual(self.git("rev-parse", f"{pushed}^{{tree}}"), self.git("rev-parse", f"{tip}^{{tree}}"))
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "origin/main"))
+
 
 class Body(unittest.TestCase):
     """`scripts/pr-check.sh body`: the Card, Verified, and Friction lines the retro reads."""
