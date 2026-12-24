@@ -273,8 +273,7 @@ struct WorkoutsScreen: View {
         }
         Task {
             await session.delete(id)
-            // Gone from the session's list once stored; back in the list if the delete failed,
-            // or was refused as a switch was under way.
+            // Gone from the session's list by now; back in it if a switch was under way.
             withAnimation(.snappy) {
                 _ = leaving.remove(id)
             }
