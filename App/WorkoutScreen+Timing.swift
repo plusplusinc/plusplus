@@ -21,7 +21,7 @@ import WorkoutStore
 /// left, "0 seconds" through its hold, finds no key, and hears "Go" as the set begins. The set's
 /// count then runs in the
 /// figures' slot, with no word over
-/// it, "then rest 0:30" at the caption line's end, the set's segment green, and the key is
+/// it, "next rest 0:30" at the caption line's end, the set's segment green, and the key is
 /// "Log early", gray, filling with the done purple from its leading edge,
 /// with +15 s beside it (`CountKeys`). At 0 the set logs itself at its full time, with the
 /// heavy tap, and whatever follows begins: a rest, or the next set's "Start in". A
@@ -102,15 +102,18 @@ extension WorkoutScreen {
     /// A timed set's caption line: it keeps room for both the set's time and what follows it,
     /// so it is as tall through "Start in" and the count, on either side, and the figures
     /// under it never move. During "Start in", the set's time in words, "30 seconds", stands
-    /// at the line's trailing end where it fits beside the counter, else under it, as "then rest
+    /// at the line's trailing end where it fits beside the counter, else under it, as "next rest
     /// 0:30" will once it counts; the change comes in the same update as the slot's, so the line
     /// changes once, with it.
     func timedCaption(_ focus: inout RowFocus, of item: WorkoutExercise, on set: PlannedSet) {
         guard case let .time(seconds) = item.plannedNumbers(round: set.round).target else { return }
-        focus.afterRoom = [focus.after, RestBlock.spoken(Double(seconds), locale: locale)]
-            .compactMap(\.self)
+        focus.afterRoom = [
+            focus.after,
+            .init(RestBlock.spoken(Double(seconds), locale: locale)),
+        ]
+        .compactMap(\.self)
         if case let .startIn(time?) = setWait(of: item.id, current: item.id)?.kind {
-            focus.after = time
+            focus.after = .init(time)
             focus.spokenAfter = time
             focus.showsAfter = true
         }

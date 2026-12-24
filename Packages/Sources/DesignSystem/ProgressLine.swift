@@ -69,7 +69,7 @@ struct ProgressWords: Equatable {
 /// never show together. As the sets go by only the number changes, rolling as a count's digits
 /// do (`RestBlock.countdown`, Dave, 2026-11-20): "Set", "of 3" hold still, and "done" keeps its
 /// room and fades, so nothing beside it moves; that room may sit under the line's end words,
-/// which fade while it shows (`CaptionLine`), so "then rest 0:05" stays beside "Round 1 of 3"
+/// which fade while it shows (`CaptionLine`), so "next rest 0:05" stays beside "Round 1 of 3"
 /// at the default size, as before "done". Changed with no animation, as a relaunch or End's
 /// set-back does, every part changes at once. With Reduce Motion the number changes in place and
 /// "done" shows or goes at once. The words wrap between words, "done" with them; a side, or

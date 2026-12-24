@@ -17,12 +17,12 @@ struct TimedSetAccessibilityTests {
         place: SetPlace(word: "Set", number: 1, total: 3),
         figures: [.init(number: "30", unit: "sec")],
         spokenFigures: "30 seconds",
-        after: "30 seconds",
+        after: .init("30 seconds"),
     )
 
     /// The current exercise with `wait` in its figures' place, and the wait's own element after
     /// it, as the workout screen puts them.
-    private func exercise(_ wait: SetRest, after: String? = nil) -> some View {
+    private func exercise(_ wait: SetRest, after: RowFocus.After? = nil) -> some View {
         var focus = Self.focus
         focus.after = after ?? focus.after
         return VStack {
@@ -61,8 +61,8 @@ struct TimedSetAccessibilityTests {
     @Test("The set's own count reads as the time left, never as Rest")
     func counting() throws {
         let wait = SetRest(isRunning: true, length: 30, pausedLeft: 18, kind: .count)
-        let read = try read(exercise(wait, after: "then rest 0:30"))
-        #expect(read.first == "Plank, Set 1 of 3, then rest 0:30")
+        let read = try read(exercise(wait, after: .init(label: "next", "rest 0:30")))
+        #expect(read.first == "Plank, Set 1 of 3, next rest 0:30")
         #expect(read.last == "Time left: 18 seconds")
         #expect(!read.contains { $0.hasPrefix("Rest") }, "\(read)")
     }

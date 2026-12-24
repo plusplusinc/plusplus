@@ -100,7 +100,7 @@ struct RestSnapshotTests {
     private static func bench(
         set: Int,
         isDone: Bool = false,
-        after: String? = nil,
+        after: RowFocus.After? = nil,
     ) -> RowFocus {
         RowFocus(
             place: SetPlace(word: "Set", number: set, total: 3, isDone: isDone),
@@ -117,7 +117,7 @@ struct RestSnapshotTests {
         let current = Row(
             title: "Dumbbell bench press",
             detail: ["3 × 10 reps", "25 lb/side"],
-            focus: Self.bench(set: 2, after: "then rest 1:30"),
+            focus: Self.bench(set: 2, after: .init(label: "next", "rest 1:30")),
             bars: SetProgress(done: 1, total: 3, spoken: "1 of 3 sets done"),
         )
         assertThemedSnapshots(of: rail([current, next], current: current.id), width: Self.width)

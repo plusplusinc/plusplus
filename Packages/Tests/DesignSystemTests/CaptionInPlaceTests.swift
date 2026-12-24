@@ -23,7 +23,7 @@ struct CaptionInPlaceTests {
             side: "Right",
             figures: [.init(number: "10", unit: "reps")],
             spokenFigures: "10 reps",
-            after: "then rest 0:05",
+            after: .init(label: "next", "rest 0:05"),
         )
     }
 
@@ -41,7 +41,7 @@ struct CaptionInPlaceTests {
     func restStart() throws {
         let going = FocusCaption(focus: Self.focus(isDone: false), isResting: false)
         let coming = FocusCaption(focus: Self.focus(isDone: true), isResting: true)
-        // On their own the two differ, "· Right" over "then rest 0:05" against "done".
+        // On their own the two differ, "· Right" over "next rest 0:05" against "done".
         #expect(try Self.drawn(going, now: nil) != Self.drawn(coming, now: nil))
         var now = CaptionInPlace(focus: Self.focus(isDone: true), setRest: nil)
         now.isResting = true
