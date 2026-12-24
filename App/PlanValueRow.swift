@@ -31,7 +31,7 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
 
     /// How a row offers Constant and Variable (`SetSteps`).
     struct BySet {
-        /// What a set is called: "Set", or "Round" in a superset.
+        /// What a set is called: "Set", or "Round" in a superset of more than one.
         let word: String
         /// Makes the change it is handed, the part turning Constant or Variable, in the motion
         /// its sheet grows in.

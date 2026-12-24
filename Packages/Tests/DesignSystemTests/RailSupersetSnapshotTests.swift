@@ -35,9 +35,16 @@ struct RailSupersetSnapshotTests {
 
     private func rail(
         links: Set<UUID>,
+        doneOnce: Set<UUID> = [],
         regrouping: RailRegroupState<UUID>? = nil,
     ) -> some View {
-        Rail(Self.rows, links: links, drag: nil, regrouping: regrouping) { row in
+        Rail(
+            Self.rows,
+            links: links,
+            doneOnce: doneOnce,
+            drag: nil,
+            regrouping: regrouping,
+        ) { row in
             RowLabel(title: row.title, detail: row.detail)
                 .railRow()
         } end: {
@@ -54,6 +61,16 @@ struct RailSupersetSnapshotTests {
     func atRest() {
         assertThemedSnapshots(
             of: rail(links: [id(1), id(4), id(5)]),
+            width: Self.screenWidth,
+        )
+    }
+
+    /// The pair, of one round, is joined by its line alone, unbroken and with no heads; the triple
+    /// below it, of more, keeps its heads.
+    @Test("A pair of one round at rest, with no heads, and a triple that repeats")
+    func oneRoundAtRest() {
+        assertThemedSnapshots(
+            of: rail(links: [id(1), id(4), id(5)], doneOnce: [id(1), id(2)]),
             width: Self.screenWidth,
         )
     }

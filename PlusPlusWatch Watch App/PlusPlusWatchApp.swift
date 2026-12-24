@@ -1,3 +1,4 @@
+import Health
 import Session
 import SwiftUI
 import WorkoutStore
@@ -15,6 +16,11 @@ struct PlusPlusWatchApp: App {
                 .readsScreenCorners()
                 .preferredColorScheme(.dark)
         }
+        // The phone's queued end wakes the app in the background: the wake ends once it is
+        // taken, as one left open spends the app's background time until watchOS ends it.
+        .backgroundTask(.watchConnectivity) {
+            await WatchQueue.live.drained()
+        }
     }
 }
 
@@ -27,8 +33,23 @@ struct WatchRoot: View {
     @State private var beatDim = false
     /// `-watchHeartWait`'s wait over.
     @State private var heartWaitOver = false
+    /// Whether the app has been up long enough to say no workout runs (`OpeningPage`).
+    @State private var hasSettled = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        content
+            // In the background the idle page goes, so the picture watchOS brings the app back
+            // on is the large "++" too. A lowered wrist is not the background, and keeps it.
+            .task(id: scenePhase == .background) {
+                hasSettled = false
+                guard scenePhase != .background,
+                      await (try? Task.sleep(for: OpeningPage.wait)) != nil else { return }
+                hasSettled = true
+            }
+    }
+
+    private var content: some View {
         #if DEBUG
         Group {
             if let fixture = options.fixture {
@@ -89,16 +110,23 @@ struct WatchRoot: View {
     private var running: some View {
         if let ended = workout.ended {
             FinishedPage(end: ended) { workout.dismissEnded() }
+        } else if let stop = workout.stopped {
+            StoppedPage(stop: stop) {
+                Task { await workout.continueHere() }
+            } close: {
+                workout.leaveStopped()
+            }
         } else if let live = workout.live, live.workoutSession.isInProgress {
             WorkoutPages(
                 live: live,
                 heartRate: fedHeartRate ?? workout.heartRate,
                 heldHeartRate: heldHeartRate,
-            ) { action in
-                workout.tap(action)
-            }
+                askToEnd: workout.askToEnd,
+                keepGoing: workout.keepGoing,
+                act: workout.tap,
+            )
         } else {
-            IdlePage()
+            OpeningPage(isStarting: workout.isStarting, hasSettled: hasSettled)
         }
     }
 
@@ -109,6 +137,10 @@ struct WatchRoot: View {
         let (live, at) = fixture.live
         if fixture == .finished {
             FinishedPage(end: LinkEnd(live.finishing(at: at), at: at), plays: false) { }
+        } else if fixture == .takenOver {
+            StoppedPage(stop: .anotherApp) { } close: { }
+        } else if fixture == .stopped {
+            StoppedPage(stop: .unexplained) { } close: { }
         } else {
             WorkoutPages(
                 live: live,
@@ -149,6 +181,9 @@ struct WorkoutPages: View {
     var frozenAt: Date?
     @State var page = Page.set
     @State var isEnding = false
+    /// End was tapped, and its choice shows; then it was put away, unanswered (`EndAsk`).
+    var askToEnd: () -> Void = { }
+    var keepGoing: () -> Void = { }
     let act: (WorkoutAction) -> Void
     @Environment(\.forcesDim) private var forcesDim
     /// The last second of the workout's clock, wrist up.
@@ -192,7 +227,7 @@ struct WorkoutPages: View {
     }
 
     private func pages(at date: Date) -> some View {
-        TabView(selection: $page) {
+        TabView(selection: Binding { page } set: { turned(to: $0) }) {
             timePage(at: date)
                 .tag(Page.time)
             setPage(at: date)
@@ -201,7 +236,19 @@ struct WorkoutPages: View {
                 .tag(Page.list)
         }
         .tabViewStyle(.page)
-        .onChange(of: page) { isEnding = false }
+    }
+
+    /// A swipe to another page puts End's choice away, and the workout runs on.
+    private func turned(to page: Page) {
+        guard page != self.page else { return }
+        self.page = page
+        leaveEnding()
+    }
+
+    private func leaveEnding() {
+        guard isEnding else { return }
+        isEnding = false
+        keepGoing()
     }
 
     @ViewBuilder
@@ -210,6 +257,7 @@ struct WorkoutPages: View {
         if isEnding {
             EndChoicePage(
                 offersFinish: time.offersFinish,
+                keepGoing: leaveEnding,
                 finish: { act(.finish) },
                 discard: { act(.discard) },
             )
@@ -217,6 +265,7 @@ struct WorkoutPages: View {
             TimePage(page: time, heartRate: shownHeartRate(at: date)) {
                 act(time.isPaused ? .resume : .pause)
             } end: {
+                askToEnd()
                 isEnding = true
             }
         }
@@ -235,7 +284,7 @@ struct WorkoutPages: View {
 
     private func shownHeartRate(at date: Date) -> HeartRate.Shown {
         heldHeartRate
-            ?? HeartRate.shown(heartRate, startedAt: live.workoutSession.startedAt, at: date)
+            ?? HeartRate.shown(heartRate, startedAt: live.heartRateStart, at: date)
     }
 }
 

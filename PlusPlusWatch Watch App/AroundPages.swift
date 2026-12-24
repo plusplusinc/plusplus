@@ -1,4 +1,5 @@
 import DesignSystem
+import Session
 import SwiftUI
 import WorkoutStore
 
@@ -55,9 +56,12 @@ struct TimePage: View {
 }
 
 /// End's choice: Discard, a dark key with a red word, beside Finish; with nothing logged, Discard
-/// alone, as on the phone (`WorkoutSession.offersFinish`). Swiping to another page puts it away.
+/// alone, as on the phone (`WorkoutSession.offersFinish`). The workout is paused
+/// while it shows (`EndAsk`); swiping to another page puts it away, and the workout runs on, as
+/// VoiceOver's scrub and its "Keep going" action do.
 struct EndChoicePage: View {
     let offersFinish: Bool
+    let keepGoing: () -> Void
     let finish: () -> Void
     let discard: () -> Void
 
@@ -94,6 +98,8 @@ struct EndChoicePage: View {
                 }
             }
         }
+        .accessibilityAction(.escape, keepGoing)
+        .accessibilityAction(named: "Keep going", keepGoing)
     }
 }
 
@@ -148,6 +154,7 @@ private struct ListRows: View {
                                     .ppWatchFont(.rowDetail)
                                     .foregroundStyle(Color.pp(.textSecondary))
                                     .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityLabel(row.spokenDetail)
                             }
                         }
                         .modifier(LeavesTheBand(fadesOnly: reduceMotion))
@@ -193,6 +200,56 @@ private struct LeavesTheBand: ViewModifier {
                 .scaleEffect(fadesOnly ? 1 : 1 - 0.25 * out, anchor: .leading)
                 .opacity(1 - out)
         }
+    }
+}
+
+/// The Watch's workout session stopped while the workout ran (`WatchStop`): what happened, as
+/// far as the Watch was told, and nothing of the phone, which it no longer hears. Continue takes
+/// the Watch back, ending another app's workout where one took over; ×, read as Close, leaves
+/// it, ending none. No set is taken here until Continue.
+struct StoppedPage: View {
+    let stop: WatchStop
+    let continueHere: () -> Void
+    let close: () -> Void
+
+    var body: some View {
+        WatchScreen {
+            // Whole at the default size on the 40 mm SE; at larger sizes the words scroll with
+            // the crown and the keys stay put.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(stop == .anotherApp ? "Another app took over" : "Stopped on your Watch")
+                        .ppWatchFont(.title)
+                        .foregroundStyle(Color.pp(.textPrimary))
+                        .clearOfClock()
+                    Text(detail)
+                        .ppWatchFont(.body)
+                        .foregroundStyle(Color.pp(.textSecondary))
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } keys: {
+            KeyPair(snug: true) {
+                // An ×, as the app's other dismissals are, only as wide as it needs on every
+                // Watch, so Continue reads as the main key and has room at the largest size.
+                WatchKey("×", isSmall: true, part: .leading, action: close)
+                    .accessibilityLabel("Close")
+                WatchKey(
+                    "Continue",
+                    isPrimary: true,
+                    isSmall: true,
+                    part: .trailing,
+                    action: continueHere,
+                )
+            }
+        }
+    }
+
+    private var detail: LocalizedStringResource {
+        stop == .anotherApp
+            ? "Continue ends its workout."
+            : "Continue to follow your workout again."
     }
 }
 

@@ -47,8 +47,8 @@ struct WorkoutScreen: View {
     @State var endFollow: EndFollow?
     /// Whether the list is being scrolled by hand, which the in-step scroll leaves alone.
     @State var isScrollingByHand = false
-    /// Whether the title's field has focus. Any touch outside the title ends the edit.
-    @State var isEditingTitle = false
+    /// The title's edit. Any touch outside the title ends it.
+    @State var titleEdit = TitleEdit()
     /// Where the touch down last came, which tells a tap on the list what to do, and the
     /// keyboard a picker waits on (`tappedList(at:)`).
     @State var titleTap = TapPastTitle()
@@ -97,6 +97,9 @@ struct WorkoutScreen: View {
     /// `landingRoomTop` holds the landing. While it is on, the list's end is that room, so an
     /// added row's scroll to the end must not run.
     @State var isMakingRoom = false
+    /// Whether a rest before another exercise is over, at 0:00 or skipped, and holds its count
+    /// before the screen moves on (`watchRest()`).
+    @State var isRestUp = false
     /// Where the first exercise, the current one in a workout, is against the part showing.
     @State var currentPlace: CurrentPlace?
     /// The list's height between the bars, 0 until the list first has one. Read only in actions,
@@ -213,6 +216,7 @@ struct WorkoutScreen: View {
         let tracking = RowTracking(
             isOn: shown != nil || isStarting,
             growing: growingID(in: shown, current: currentID),
+            comingUp: comingUp,
         )
         let underBar = underBarCut
         let captionInPlace = captionInPlace(in: shown, current: currentID, rows: rows)
@@ -223,7 +227,7 @@ struct WorkoutScreen: View {
                 VStack(alignment: .leading, spacing: Spacing.md) {
                     EditableTitle(
                         text: Binding { workout.name } set: { workout.name = $0 },
-                        isEditing: $isEditingTitle,
+                        edit: $titleEdit,
                         placeholder: WorkoutNamer.unnamed,
                         suggestion: generatedName,
                         accessibilityLabel: "Workout name",
@@ -244,6 +248,7 @@ struct WorkoutScreen: View {
                     Rail(
                         workout.exercises,
                         links: workout.joinedToNext,
+                        doneOnce: workout.doneOnce,
                         arriving: arriving,
                         current: litID,
                         done: shown?.finishedRows ?? [],

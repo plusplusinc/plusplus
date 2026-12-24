@@ -24,8 +24,9 @@ extension WorkoutScreen {
     /// sequence from the "++" to Log bringing the workout in (`DrawerTrip`): until the drawer
     /// opens, no touch reaches the app (`windowTouchesOff(_:)`, `AppSession.isHeldStill`).
     /// With VoiceOver, straight to Log, with no burst, the two impacts still playing a beat apart.
+    /// From the dialog, the workout ends as of End's tap (`EndAsk`).
     func finish() {
-        finish(at: .now)
+        finish(at: session.finishDate())
     }
 
     /// The same, the workout finished at `date`: the Watch's Finish, at the wrist's tap, which
@@ -50,7 +51,12 @@ extension View {
     /// End's dialog on `screen`.
     func finishing(_ screen: WorkoutScreen) -> some View {
         endWorkoutDialog(
-            isPresented: screen.$isConfirmingEnd,
+            isPresented: Binding { screen.isConfirmingEnd } set: { isPresented in
+                screen.isConfirmingEnd = isPresented
+                if !isPresented {
+                    screen.keepGoing()
+                }
+            },
             session: screen.session,
             finish: screen.finish,
             discard: { _ = screen.end(screen.session.discard) },

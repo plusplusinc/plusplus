@@ -73,6 +73,15 @@ struct RestTests {
         }
     }
 
+    @Test("A bike ride starts with a minute's rest, not its own ten, and a longer ride keeps it")
+    func bikeRide() throws {
+        #expect(try WorkoutExercise.builtIn("Stationary bike ride").rest == 60)
+        let longer = try WorkoutExercise.builtIn("Stationary bike ride") {
+            $0.target = .time(seconds: 1800)
+        }
+        #expect(longer.rest == 60)
+    }
+
     @Test("The card's rows read their rest, each automatic")
     func cardExamples() throws {
         let rows = try [

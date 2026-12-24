@@ -101,24 +101,21 @@ extension AppSession {
                 if finishesRead == finishes {
                     log = read
                     finishesBeforeLog = nil
-                    hasLogFailed = false
                 }
             } catch {
                 Logger.session.error("The log didn't load: \(error)")
                 // One a call waits on for its own change is still owed: read again for it.
                 guard finishesRead == finishes else { continue }
-                hasLogFailed = true
-                onLogRead.forEach { $0() }
                 return
             }
         } while finishesRead != finishes
         onLogRead.forEach { $0() }
     }
 
-    /// Whether the log is still to come: not read yet, with a store to read it from and no read
-    /// failed. Until then a finished workout session can't be told from one discarded.
-    public var awaitsLog: Bool {
-        log == nil && store != nil && !hasLogFailed
+    /// Whether a finished workout session can be told from one discarded: the log read, or no
+    /// store to read it from. False until a read succeeds, however many failed.
+    public var hasLog: Bool {
+        log != nil || store == nil
     }
 
     /// Reads the finishes alone, each workout and its end, for what is up and its line before

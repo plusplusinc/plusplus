@@ -94,9 +94,7 @@ struct EquipmentEditor: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button(role: .confirm, action: save)
-                    // The app's green, not iOS's blue, as the note's checkmark.
-                    .tint(.pp(.accent))
+                SaveButton(action: save)
                     .disabled(!canSave)
                     .accessibilityIdentifier("equipment.save")
             }

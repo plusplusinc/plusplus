@@ -38,6 +38,9 @@ extension LinkedWorkoutTests {
         #expect(linked.live?.currentSet == second)
         #expect(linked.live?.numbers(of: second) == own)
         linked.act(.log(second), at: Date(timeIntervalSinceReferenceDate: 820_000_100))
+        // The log names them, so a phone that heard it late, its own numbers cleared by its
+        // Finish, logs them too.
+        #expect(linked.pending.last?.action.action == .log(second, done: own))
         let logged = try #require(linked.live?.workoutSession.sets.last)
         #expect(logged.planned == second)
         #expect(logged.numbers == own)

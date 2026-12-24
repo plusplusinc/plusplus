@@ -14,8 +14,9 @@ import UIKit
 /// Everything it draws arrives as plain values worked out in SwiftUI.
 struct TitleTextView: UIViewRepresentable {
     @Binding var draft: String
-    /// Nil where nothing takes focus, as in a snapshot.
-    var isFocused: Binding<Bool>?
+    /// The edit, which the field reports its focus to and takes requests from. Nil where nothing
+    /// takes focus, as in a snapshot.
+    var edit: Binding<TitleEdit>?
     /// How the title looks: editing, or at rest.
     let isEditing: Bool
     /// A selection to force, for a snapshot; nil leaves it to the text view.
@@ -48,6 +49,9 @@ struct TitleTextView: UIViewRepresentable {
         view.returnKeyType = .done
         view.autocapitalizationType = .sentences
         view.setContentHuggingPriority(.required, for: .vertical)
+        if edit?.wrappedValue.isEditing == true {
+            context.coordinator.takeOverFocus(of: view)
+        }
         return view
     }
 
@@ -102,8 +106,8 @@ struct TitleTextView: UIViewRepresentable {
         view.accessibilityHint = accessibilityHint
         view.accessibilityPlaceholder = accessibilityPlaceholder
 
-        if let isFocused, isFocused.wrappedValue != view.isFirstResponder {
-            context.coordinator.followFocus(of: view)
+        if edit?.wrappedValue.request != nil {
+            coordinator.moveFocus(of: view)
         }
         if let selection, view.selectedRange != selection {
             view.selectedRange = selection
@@ -175,25 +179,47 @@ struct TitleTextView: UIViewRepresentable {
             self.parent = parent
         }
 
-        /// Gives the field focus, or takes it away, as the binding says, once SwiftUI's update
+        /// Gives the field focus, or takes it away, as the edit asks, once SwiftUI's update
         /// has ended. Never inside it: on its way along the responder chain UIKit asks the
         /// hosting view whether it can take focus, SwiftUI answers from the graph it is still
         /// updating, and AttributeGraph logs a dependency cycle, as a tap below a short title
-        /// and a touch outside an edited one each did. Read when it runs, so a binding that
-        /// changes back meanwhile changes nothing; a field that can't take focus then, gone from
-        /// its window, sets the binding back, so the title doesn't keep its editing look.
-        func followFocus(of view: TitleFieldView) {
+        /// and a touch outside an edited one each did. Read when it runs, so a request taken
+        /// back meanwhile changes nothing; a field that can't take focus then says so, so nothing
+        /// stays asked for.
+        ///
+        /// While a list crossfades there are two copies of the title on one edit, and either can
+        /// be the one to act on its end, so it takes focus from whichever has it in the window. A
+        /// copy that has already left the window leaves the end to the other.
+        func moveFocus(of view: TitleFieldView) {
             DispatchQueue.main.async { [self, weak view] in
-                guard let view, let isFocused = parent.isFocused,
-                      isFocused.wrappedValue != view.isFirstResponder
+                guard let view, let edit = parent.edit,
+                      let request = edit.wrappedValue.request
                 else { return }
-                if isFocused.wrappedValue {
-                    if !view.becomeFirstResponder() {
-                        isFocused.wrappedValue = false
-                    }
-                } else {
+                switch request {
+                case .begin:
+                    _ = view.becomeFirstResponder()
+                case .end:
+                    guard view.window != nil else { return }
                     _ = view.resignFirstResponder()
+                    if edit.wrappedValue.request != nil {
+                        view.window?.endEditing(true)
+                    }
                 }
+                if edit.wrappedValue.request != nil {
+                    edit.wrappedValue.fieldFocus(is: view.isFirstResponder)
+                }
+            }
+        }
+
+        /// Gives focus to a field made while the title is being edited, as a list crossfading in
+        /// makes one, so the edit goes on in the copy that stays. After SwiftUI's update, as
+        /// `moveFocus(of:)` is, and not once the edit's end has been asked for.
+        func takeOverFocus(of view: TitleFieldView) {
+            DispatchQueue.main.async { [self, weak view] in
+                guard let view, let edit = parent.edit, edit.wrappedValue.isEditing,
+                      edit.wrappedValue.request == nil
+                else { return }
+                _ = view.becomeFirstResponder()
             }
         }
 
@@ -243,15 +269,11 @@ struct TitleTextView: UIViewRepresentable {
             // Editing starts at the end of the name.
             let end = textView.endOfDocument
             textView.selectedTextRange = textView.textRange(from: end, to: end)
-            if let isFocused = parent.isFocused, !isFocused.wrappedValue {
-                isFocused.wrappedValue = true
-            }
+            parent.edit?.wrappedValue.fieldFocus(is: true)
         }
 
         func textViewDidEndEditing(_: UITextView) {
-            if let isFocused = parent.isFocused, isFocused.wrappedValue {
-                isFocused.wrappedValue = false
-            }
+            parent.edit?.wrappedValue.fieldFocus(is: false)
         }
     }
 }

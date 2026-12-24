@@ -322,18 +322,27 @@ extension WorkoutScreen {
     }
 
     /// Sleeps to where the screen moves on (`WorkoutRest.leaveClock`), once 0:00 has held
-    /// a second, or a skip's time a quarter second, then ends the rest; never while paused. A rest
+    /// a second, or a skip's time a quarter second, then ends the rest; never while paused. Before
+    /// another exercise it wakes at 0:00 too, to note the hold (`isRestUp`). A rest
     /// gone while the screen rests, its row's rest set to 0 or the row deleted, ends at once. The
     /// rest's end is
     /// on the workout's clock, which runs on the wall clock, and the sleep on the device's: woken
     /// with time left, as after the wall clock stepped back, it sleeps on to the end.
     func watchRest() async {
+        isRestUp = false
         guard isResting else { return }
         while let resting {
             guard let workoutSession = session.workoutSession,
                   !workoutSession.isPaused else { return }
-            let left = resting.leaveClock - workoutSession.clock(at: .now)
+            let clock = workoutSession.clock(at: .now)
+            var left = resting.leaveClock - clock
             guard left > 0 else { break }
+            if resting.leadsToAnotherExercise {
+                isRestUp = resting.skippedAt != nil || clock >= resting.endClock
+                if !isRestUp {
+                    left = min(left, resting.endClock - clock)
+                }
+            }
             guard await (try? Task.sleep(for: .seconds(left), tolerance: .zero)) != nil
             else { return }
         }

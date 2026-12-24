@@ -20,9 +20,10 @@ extension AppSession {
             // Worked out against the workout before the edit, but stored after it is in place,
             // so what follows the change (the Watch, the Live Activity) reads the two together.
             let edited = live?.handling(event, at: now)?.workoutSession
+            keepNumbersSet(in: workout, at: now)
             current = workout
             launchPick = nil
-            queueSave(WorkoutSave(workout: workout, keepsEmpty: workoutSession != nil))
+            queueSave(currentSave)
             if let edited, edited != workoutSession {
                 // The workout session is stored at once, so its workout goes with it, held or not.
                 saveHeld()

@@ -1,6 +1,6 @@
 import Foundation
 
-/// A piece of kit an exercise uses: one of the nine that ship, or one someone created. An
+/// A piece of kit an exercise uses: one of those that ship, or one someone created. An
 /// exercise with none is bodyweight.
 ///
 /// Identity only: a piece's name and its place in the order are its list's (`EquipmentList`),
@@ -25,6 +25,8 @@ public struct Equipment: Hashable, Sendable, RawRepresentable {
     public static let pullUpBar = Self(rawValue: "pull-up-bar")
     public static let rings = Self(rawValue: "rings")
     public static let balanceBoard = Self(rawValue: "balance-board")
+    public static let exerciseBike = Self(rawValue: "exercise-bike")
+    public static let jumpRope = Self(rawValue: "jump-rope")
 
     /// The pieces that ship, in the order an exercise's equipment is stored in (`Set.stored`);
     /// lists show them by name (`EquipmentList`).
@@ -54,6 +56,8 @@ public struct Equipment: Hashable, Sendable, RawRepresentable {
         Shipped(.pullUpBar, "Pull-up bar", "a pull-up bar"),
         Shipped(.rings, "Rings", "rings"),
         Shipped(.balanceBoard, "Balance board", "a balance board"),
+        Shipped(.exerciseBike, "Exercise bike", "an exercise bike"),
+        Shipped(.jumpRope, "Jump rope", "a jump rope"),
     ]
 
     struct Shipped {

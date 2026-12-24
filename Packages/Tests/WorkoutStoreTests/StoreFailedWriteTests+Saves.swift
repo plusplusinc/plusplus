@@ -43,6 +43,31 @@ extension StoreFailedWriteTests {
         #expect(try await relaunched.workout(upper.id, weightUnit: .pounds) == upper)
     }
 
+    @Test("An edit that fails with numbers last set leaves the workout and the numbers kept")
+    func editWithLastNumbers() async throws {
+        var upper = try Workout(name: "Upper", exercises: [.builtIn("Barbell bench press")])
+        let bench = upper.exercises[0].exercise.id
+        let kept = [bench: LastNumbers(upper.exercises[0].plan, setAt: Self.at(1))]
+        let store = relaunch()
+        try await store.save(upper, lastNumbers: kept, at: Self.at(1))
+        let stored = upper
+        upper.exercises[0].plan.sets += 1
+        try upper.exercises.append(.builtIn("Push-up"))
+        let set = [
+            bench: LastNumbers(upper.exercises[0].plan, setAt: Self.at(2)),
+            upper.exercises[1].exercise.id: LastNumbers(upper.exercises[1].plan, setAt: Self.at(2)),
+        ]
+        try refuseSaves()
+        await #expect(throws: (any Error).self) {
+            try await store.save(upper, lastNumbers: set, at: Self.at(2))
+        }
+        #expect(try await store.workout(stored.id, weightUnit: .pounds) == stored)
+        #expect(try await store.lastNumbers() == kept)
+        let relaunched = try await saveSomethingElse(through: store, at: 3)
+        #expect(try await relaunched.workout(stored.id, weightUnit: .pounds) == stored)
+        #expect(try await relaunched.lastNumbers() == kept)
+    }
+
     @Test("A save of an emptied workout that fails leaves the workout, not deleted")
     func emptyWorkout() async throws {
         let upper = try Workout(name: "Upper", exercises: [.builtIn("Barbell bench press")])
@@ -126,7 +151,7 @@ extension StoreFailedWriteTests {
         try await store.save(finished)
         try refuseSaves()
         await #expect(throws: (any Error).self) {
-            try await store.markInHealth(finished.id, as: UUID())
+            try await store.markInHealth(finished, as: UUID())
         }
         #expect(try await store.owedToHealth().map(\.id) == [finished.id])
         let relaunched = try await saveSomethingElse(through: store, at: 30)

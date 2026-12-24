@@ -119,6 +119,8 @@ extension Rail {
         // A superset with a row swiped open shows no loop, as its rows' own strokes don't.
         let joined = shownJoined.subtracting(loopsHidden(ids))
         let flags = ids.dropLast().map(joined.contains)
+        let once = shownDoneOnce(ids)
+        let repeats = ids.dropLast().map { !once.contains($0) }
         // Out to a rest open above the first node or under the last, as each row's own line runs.
         let restY = { (id: RowID?) in
             id.flatMap { nodes[AnyHashable(RestStopKey(row: AnyHashable($0)))] }.map { proxy[$0].y }
@@ -130,8 +132,11 @@ extension Rail {
             nodeX: first.x,
             nodes: points.map(\.y),
             joined: flags,
+            repeats: repeats,
             spine: top ... max(top, last.y, restY(ids.last) ?? last.y),
-            shape: AnyHashable(ids.map { AnyHashable($0) } + flags.map(AnyHashable.init)),
+            shape: AnyHashable(
+                ids.map { AnyHashable($0) } + (flags + repeats).map(AnyHashable.init),
+            ),
         )
     }
 
@@ -181,23 +186,28 @@ extension Rail {
             $0 != drag.lifted && shown[$0] == heldGroup ? keys[$0] : nil
         })
         var order: [HeldGroupKey<RowID>] = []
-        var members: [HeldGroupKey<RowID>: [Int]] = [:]
+        var members: [HeldGroupKey<RowID>: [RowID]] = [:]
         for id in ids where id != drag.lifted && !hidden.contains(id) {
-            guard let node = keys[id] else { continue }
+            guard keys[id] != nil else { continue }
             let group = atRest[id].map(HeldGroupKey.superset) ?? .row(id)
             if members[group] == nil {
                 order.append(group)
             }
-            members[group, default: []].append(node)
+            members[group, default: []].append(id)
         }
         // Named by its first row as lifted, which stays the same through the drop, as the rows
         // change order and the supersets at rest are numbered anew.
         return order.compactMap { members[$0] }.compactMap { rows in
-            rows.min().map { first in
+            let nodes = rows.compactMap { keys[$0] }
+            return nodes.min().map { first in
                 HeldGroup(
                     id: first,
-                    members: rows,
-                    hasHeld: rows.contains(where: partners.contains),
+                    members: nodes,
+                    hasHeld: nodes.contains(where: partners.contains),
+                    // As it goes with the held row in it, whether or not it is now, so the loop
+                    // with it fades out as it was.
+                    repeats: !RailDrag
+                        .isDoneOnce(rows, joinedBy: drag.lifted, doneOnce: doneOnce),
                 )
             }
         }

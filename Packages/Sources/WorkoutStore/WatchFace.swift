@@ -294,13 +294,13 @@ extension LiveWorkout {
     }
 
     /// "2 of 3", its number in `bar`'s color (gray with none), heard as "Set 2 of 3", or "Round
-    /// 2 of 3" in a superset.
+    /// 2 of 3" in a superset of more than one.
     private func place(
         of set: PlannedSet,
         as bar: WatchFace.Bar?,
         locale: Locale,
     ) -> [WatchFace.CaptionRun] {
-        let word = WorkoutExercise.progressWord(inSuperset: workout.isInSuperset(set.row))
+        let word = WorkoutExercise.progressWord(inRounds: workout.goesInRounds(set.row))
         let total = row(of: set)?.plan.sets ?? 0
         return [
             .init("\(word) ", spokenOnly: true),

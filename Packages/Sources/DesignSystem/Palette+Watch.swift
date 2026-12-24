@@ -7,11 +7,13 @@ import SwiftUI
 nonisolated enum WatchPalette {
     static let hex: [ColorToken: (rgb: UInt32, opacity: Double)] = [
         .accent: (0x46D17C, 1),
+        .accentThin: (0x46D17C, 1),
         .background: (0x201F1D, 1),
         .barTitle: (0xFFFFFF, 1),
         .borderStrong: (0x4E4B43, 1),
         .dim: (0x000000, 0.5),
         .done: (0xB08CF0, 1),
+        .onAccent: (0x161616, 1),
         .onPrimaryKey: (0x161616, 1),
         .pill: (0x34322D, 1),
         .pillOnSurface: (0x45443F, 1),

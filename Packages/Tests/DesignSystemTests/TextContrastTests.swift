@@ -44,8 +44,14 @@ nonisolated struct TextContrastTests {
 
     @MainActor private static let pairs: [Pair] = {
         var pairs = [
+            Pair(words: "M, a day off", drawn: DayToggles.offInk, ground: .pill),
             Pair(words: "No exercises", drawn: EmptyNote.ink, ground: .background),
             Pair(words: "Add a note", drawn: NoteCard.ink, ground: .surface),
+            Pair(
+                words: "Not scheduled",
+                drawn: WorkoutRow.Next.notScheduled.color,
+                ground: .background,
+            ),
         ]
         // The workout's day capsule and the note's sheet are iOS's alone, so the simulator run
         // holds them.
@@ -61,7 +67,9 @@ nonisolated struct TextContrastTests {
 
     @Test("The faintest words read at 4.5:1 on their ground", arguments: looks)
     @MainActor func wordsRead(look: Look) {
-        for pair in Self.pairs {
+        // The green of thin things is under the ratio on Light's grounds, the maintainer's choice;
+        // `ControlContrastTests` holds it to that, and to more with Increase Contrast on.
+        for pair in Self.pairs where !(pair.drawn == .accentThin && look.scheme == .light) {
             let ratio = wcagContrast(look.color(pair.drawn), look.color(pair.ground))
             #expect(
                 ratio >= 4.5,

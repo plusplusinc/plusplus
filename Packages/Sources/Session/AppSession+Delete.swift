@@ -26,10 +26,6 @@ extension AppSession {
         // A read of the list the delete overtook still holds the workout: dropped.
         switches += 1
         saved.removeAll { $0.id == id }
-        weekPlan.remove(id)
-        // An add of it waiting for the plan to load is undone there too.
-        if isWeekPlanUnread {
-            unreadWeekEdits.append((current.id, { $0.remove(id) }))
-        }
+        dropFromWeek(id)
     }
 }

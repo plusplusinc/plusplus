@@ -5,10 +5,29 @@ import WorkoutStore
 /// open workout's saves, newest only, and a workout session's writes, every one. Apple Health's
 /// queue, which follows the second's shape, is in `AppSession+Health.swift`.
 extension AppSession {
-    /// A workout to save, and whether to keep it once it is empty, as while it is in progress.
+    /// A workout to save, the numbers edits have set for each exercise since launch
+    /// (`numbersSet`), and whether to keep it once it is empty, as while it is in progress.
     struct WorkoutSave {
         let workout: Workout
+        let lastNumbers: [Exercise.ID: LastNumbers]
         let keepsEmpty: Bool
+
+        func land(in store: Store?) async {
+            do {
+                try await store?.save(workout, lastNumbers: lastNumbers, keepsEmpty: keepsEmpty)
+            } catch {
+                Logger.session.error("The workout didn't save: \(error)")
+            }
+        }
+    }
+
+    /// The save of the open workout as it is now.
+    var currentSave: WorkoutSave {
+        WorkoutSave(
+            workout: current,
+            lastNumbers: numbersSet,
+            keepsEmpty: workoutSession != nil,
+        )
     }
 
     enum WorkoutSessionWrite {
@@ -20,6 +39,9 @@ extension AppSession {
         case write(WorkoutSessionWrite)
         /// A finished workout session deleted from Log, after any write of it still on its way.
         case delete(WorkoutSession.ID)
+        /// A finished workout session with the Watch's late actions joined (`join(_:to:)`),
+        /// owing Apple Health again where its times changed; `done` hears whether it landed.
+        case late(WorkoutSession, owesHealth: Bool, done: CheckedContinuation<Bool, Never>)
         /// Every write before it has landed, or failed: true when the last write landed, which
         /// holds the whole workout session, so everything sent of it is stored.
         case landed(CheckedContinuation<Bool, Never>)
@@ -34,11 +56,7 @@ extension AppSession {
         )
         let task = Task {
             for await version in stream {
-                do {
-                    try await store?.save(version.workout, keepsEmpty: version.keepsEmpty)
-                } catch {
-                    Logger.session.error("The workout didn't save: \(error)")
-                }
+                await version.land(in: store)
             }
         }
         return (continuation, task)
@@ -53,6 +71,9 @@ extension AppSession {
         )
         Task {
             var lastLanded = true
+            // Deleted from Log this run: Log lists one until the read after its delete, and a
+            // late join of it then, written, would make it again.
+            var deleted: Set<WorkoutSession.ID> = []
             for await entry in stream {
                 switch entry {
                 case let .write(write):
@@ -62,7 +83,21 @@ extension AppSession {
                         case let .discard(id): try await store?.discardWorkoutSession(id)
                         }
                     }
-                case let .delete(id): await Self.land { try await store?.deleteWorkoutSession(id) }
+                case let .delete(id):
+                    if await Self.land({ try await store?.deleteWorkoutSession(id) }) {
+                        deleted.insert(id)
+                    }
+                case let .late(joined, owesHealth, done):
+                    // Apart from `lastLanded`, which speaks for the workout in progress. One
+                    // deleted keeps nothing, as it would have had the actions come in time.
+                    guard !deleted.contains(joined.id) else {
+                        done.resume(returning: true)
+                        continue
+                    }
+                    let landed = await Self.land {
+                        try await store?.save(joined, owesHealth: owesHealth)
+                    }
+                    done.resume(returning: landed)
                 case let .landed(done): done.resume(returning: lastLanded)
                 }
             }
@@ -151,11 +186,7 @@ extension AppSession {
         await saving.value
         while current != landed {
             landed = current
-            do {
-                try await store?.save(landed, keepsEmpty: workoutSession != nil)
-            } catch {
-                Logger.session.error("The workout didn't save: \(error)")
-            }
+            await currentSave.land(in: store)
         }
         (saves, saving) = Self.startSaving(to: store)
     }

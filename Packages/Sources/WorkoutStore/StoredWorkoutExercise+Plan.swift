@@ -55,44 +55,32 @@ extension StoredWorkoutExercise {
         return isAuto ? .auto(kept: seconds) : seconds.map(Rest.byHand(seconds:)) ?? .neverSet
     }
 
-    /// The stored plan, field by field: a field never stored, out of range, or for another
-    /// measure reads as the exercise's default, a weight in `weightUnit`, the region's. A weight
-    /// shows only on an exercise that holds one, and in the unit it was saved in. The sets' own
-    /// numbers come as stored, one out of range read as the Constant number where it is asked for
-    /// (`SetValues.own(round:within:)`); weights by set are amounts in the row's unit, so with no
-    /// weight stored that this build can read there are none.
+    /// The stored plan, its numbers as `PlanNumbers` reads them for `exercise`.
     func plan(for exercise: Exercise, weightUnit: WeightUnit) -> ExercisePlan {
-        let fallback = exercise.defaultPlan(in: weightUnit)
-        let storedWeight = storedWeight
-        let target: SetTarget =
-            switch fallback.target {
-            case .reps:
-                reps.flatMap { PlanLimits.reps.contains($0) ? .reps($0) : nil } ?? fallback.target
-            case .time:
-                seconds.flatMap { PlanLimits.seconds.contains($0) ? .time(seconds: $0) : nil }
-                    ?? fallback.target
-            }
-        var plan = ExercisePlan(
-            sets: sets.flatMap { PlanLimits.sets.contains($0) ? $0 : nil } ?? fallback.sets,
-            target: target,
-            weight: exercise.load == nil ? nil : storedWeight ?? fallback.weight,
-            rest: Self.rest(seconds: rest, isAuto: isRestAuto),
+        let numbers = PlanNumbers(
+            sets: sets,
+            reps: reps,
+            seconds: seconds,
+            weight: Weight(stored: weight, unit: self.weightUnit),
+            repsBySet: SetValues(isVariable: isRepsVariable, values: setReps ?? []),
+            secondsBySet: SetValues(isVariable: isSecondsVariable, values: setSeconds ?? []),
+            weightBySet: SetValues(isVariable: isWeightVariable, values: setWeights ?? []),
         )
-        plan.repsBySet = SetValues(isVariable: isRepsVariable, values: setReps ?? [])
-        plan.secondsBySet = SetValues(isVariable: isSecondsVariable, values: setSeconds ?? [])
-        if storedWeight != nil {
-            plan.weightBySet = SetValues(isVariable: isWeightVariable, values: setWeights ?? [])
-        }
+        var plan = numbers.plan(for: exercise, weightUnit: weightUnit)
+        plan.rest = Self.rest(seconds: rest, isAuto: isRestAuto)
         return plan
     }
+}
 
-    private var storedWeight: Weight? {
-        guard let weight, PlanLimits.weight.contains(weight), let weightUnit else { return nil }
-        guard let unit = WeightUnit(rawValue: weightUnit) else {
+extension Weight {
+    /// A plan's stored weight; nil for none, or one in a unit this build doesn't know.
+    init?(stored amount: Double?, unit: String?) {
+        guard let amount, let unit else { return nil }
+        guard let known = WeightUnit(rawValue: unit) else {
             Logger.storage
-                .error("Read an unknown weight unit \(weightUnit, privacy: .public) as the default")
+                .error("Read an unknown weight unit \(unit, privacy: .public) as the default")
             return nil
         }
-        return Weight(weight, unit)
+        self.init(amount, known)
     }
 }

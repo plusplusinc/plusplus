@@ -28,9 +28,8 @@ import SwiftUI
 /// is laid out by a second text view set up as the field is, so it wraps as the field would.
 public struct EditableTitle: View {
     @Binding private var text: String
-    /// Whether the field has focus: set by a tap, by the field as it starts and ends editing,
-    /// and by the caller, which ends an edit by setting it false.
-    @Binding private var isEditing: Bool
+    /// Whether the title is being edited, as its field reports, and what is asked of the field.
+    @Binding private var edit: TitleEdit
     private let placeholder: String
     private let suggestion: String?
     private let label: LocalizedStringResource
@@ -51,20 +50,24 @@ public struct EditableTitle: View {
 
     public init(
         text: Binding<String>,
-        isEditing: Binding<Bool>,
+        edit: Binding<TitleEdit>,
         placeholder: String,
         suggestion: String? = nil,
         accessibilityLabel: LocalizedStringResource,
         accessibilityHint: LocalizedStringResource,
     ) {
         _text = text
-        _isEditing = isEditing
+        _edit = edit
         self.placeholder = placeholder
         self.suggestion = suggestion
         label = accessibilityLabel
         hint = accessibilityHint
         _draft = State(initialValue: text.wrappedValue)
         _shownTitle = State(initialValue: suggestion ?? placeholder)
+    }
+
+    private var isEditing: Bool {
+        edit.isEditing
     }
 
     /// What an unnamed title shows once nothing is typing in.
@@ -108,7 +111,7 @@ public struct EditableTitle: View {
             }
             EditableTitleContent(
                 draft: typing,
-                isFocused: $isEditing,
+                edit: $edit,
                 placeholder: restingTitle,
                 shownPlaceholder: frame?.shown ?? shownTitle,
                 isSuggested: shownIsSuggested,
@@ -151,7 +154,7 @@ public struct EditableTitle: View {
                     .onGeometryChange(for: CGSize.self, of: \.size) { targetSize = $0 }
                     .gesture(SpatialTapGesture().onEnded { tap in
                         if CGRect(origin: .zero, size: targetSize).contains(tap.location) {
-                            isEditing = true
+                            edit.begin()
                         }
                     })
             }
@@ -292,10 +295,10 @@ public struct EditableTitle: View {
 
 #Preview {
     @Previewable @State var name = ""
-    @Previewable @State var isEditing = false
+    @Previewable @State var edit = TitleEdit()
     EditableTitle(
         text: $name,
-        isEditing: $isEditing,
+        edit: $edit,
         placeholder: "New workout",
         accessibilityLabel: "Workout name",
         accessibilityHint: "Renames the workout.",

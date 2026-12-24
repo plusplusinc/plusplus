@@ -30,6 +30,7 @@ struct LinkBothEndsTests {
             write: { _ in },
             haptic: { _ in },
             timer: timer,
+            queue: wire.watchQueued,
         )
         watch.listen()
     }
@@ -37,7 +38,12 @@ struct LinkBothEndsTests {
     /// The phone's link as a launch makes it, over the wire as it stands and this test's own
     /// defaults, which a relaunch reads again.
     func launchLink() -> PhoneLink {
-        PhoneLink(session: session, mirror: wire.phoneMirror, defaults: fixture.defaults)
+        PhoneLink(
+            session: session,
+            mirror: wire.phoneMirror,
+            queue: wire.phoneQueued,
+            defaults: fixture.defaults,
+        )
     }
 
     /// Start on the phone, half a minute ago, and the link up: the Watch on the first set.

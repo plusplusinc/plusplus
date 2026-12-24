@@ -14,6 +14,60 @@ extension AppSession {
         }
     }
 
+    /// An action from the Watch applied whole (`LiveWorkout.isAppliedWhole(_:)`), with nothing
+    /// for the screen to play. A Continue that ends the wrist's own pause, not the one in
+    /// progress here: that pause is kept, and one in progress here goes on. A set logged in an
+    /// exercise since removed here: it is kept under the exercise's name.
+    func receiveWhole(_ action: LinkAction) {
+        guard let workoutSession, let live else { return }
+        var applied = live
+        applied.workoutSession = live.applying(action) ?? workoutSession
+        store(applied, over: workoutSession)
+    }
+
+    /// The Watch's `late` actions, heard after `finished` ended here, joined to it
+    /// (`LiveWorkout.joining(_:)`) on its workout as the phone holds it, its Health type from
+    /// all its sets as at Finish: Log shows it so at once, and the store and Apple Health
+    /// follow, Health only where its type or times changed. Written even unchanged: the Watch
+    /// sends again only what is not yet stored, as after a Finish whose write failed. A write
+    /// that failed puts `finished` back in Log, as the store holds it, so the Watch's next send
+    /// joins to it and owes Health again. Returns it as joined once its write has landed; nil
+    /// if the write failed.
+    func join(_ late: [LinkAction], to finished: WorkoutSession) async -> WorkoutSession? {
+        let plan = current.id == finished.workoutID ? current
+            : saved.first { $0.id == finished.workoutID } ?? Workout(id: finished.workoutID)
+        var joined = LiveWorkout(workout: plan, workoutSession: finished).joining(late)
+        if joined.sets != finished.sets {
+            joined.healthActivity = HealthActivity(logged: joined.sets, in: exercises)
+        }
+        let owesHealth = (try? HealthWorkout(joined, in: exercises))
+            != (try? HealthWorkout(finished, in: exercises))
+        showInLog(joined, over: finished)
+        // A read of the log under way, begun before this write, reads again after it.
+        finishes += 1
+        let landed = await withCheckedContinuation { done in
+            workoutSessionWrites.yield(.late(joined, owesHealth: owesHealth, done: done))
+        }
+        guard landed else {
+            showInLog(finished, over: joined)
+            return nil
+        }
+        if owesHealth {
+            catchUpHealth()
+        }
+        return joined
+    }
+
+    /// Puts `workoutSession` in Log in place of `shown`, if Log still shows that.
+    private func showInLog(_ workoutSession: WorkoutSession, over shown: WorkoutSession) {
+        log = log.map { log in
+            WorkoutLog(
+                workoutSessions: log.workoutSessions
+                    .map { $0 == shown ? workoutSession : $0 },
+            )
+        }
+    }
+
     /// Calls `follower` after every change to the workout or its session from now on, at the
     /// write rather than from a view's reaction, which SwiftUI can skip for a second change in
     /// one frame.

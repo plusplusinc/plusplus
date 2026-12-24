@@ -77,6 +77,16 @@ struct CurrentExerciseSnapshotTests {
         assertThemedSnapshots(of: rail([bench(), next]), width: Self.width)
     }
 
+    @Test("Long figures, 120 reps and 102.5 lb/side, show whole, at AX5 one over the other")
+    func longFigures() {
+        var row = bench()
+        row.focus?.figures = [
+            .init(number: "120", unit: "reps", opens: true),
+            .init(number: "102.5", unit: "lb/side", opens: true),
+        ]
+        assertThemedSnapshots(of: rail([row, next]), width: Self.width)
+    }
+
     @Test("A short note sits under the name, above the set line")
     func shortNote() {
         assertThemedSnapshots(

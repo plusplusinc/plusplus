@@ -133,6 +133,9 @@ struct WorkoutLauncher: View {
                         health: HealthSaving(client: healthClient),
                     )
                     session.now = now
+                    // Read before anything can be added or edited; it is one small row for each
+                    // exercise ever set.
+                    await session.readLastNumbers()
                     // With a plan, the finishes are read before the first frame, so the line
                     // under the workout up shows with it rather than after; the whole log, its
                     // sets with it, only after.
@@ -142,7 +145,7 @@ struct WorkoutLauncher: View {
                     // A timed set that ran out while the app was away is logged, before the
                     // screen opens on the workout.
                     session.catchUp()
-                    link = PhoneLink(session: session, mirror: .live)
+                    link = PhoneLink(session: session, mirror: .live, queue: .live)
                     activity = WorkoutActivityKeeper(session: session)
                     let weightUnit = WeightUnit(region: locale)
                     // On the Workouts list, after a finish, the list is read before the first

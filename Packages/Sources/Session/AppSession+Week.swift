@@ -68,10 +68,21 @@ extension AppSession {
     }
 
     /// Takes `workout` out of the order, as Routine's Remove does: with Loop, the rest stay as
-    /// they showed (`WeekPlan.remove(_:finishes:)`).
+    /// they showed, and with Shuffle, the rest of the pass keeps its order
+    /// (`WeekPlan.remove(_:finishes:now:)`).
     public func removeFromWeek(_ workout: Workout.ID) {
-        editWeekPlan { [finishes = logFinishes, now = now()] in
+        editWeekPlan { [finishes = readFinishes, now = now()] in
             $0.remove(workout, finishes: finishes, now: now)
+        }
+    }
+
+    /// Takes a workout just deleted out of the order, as the store has, and stores the rest of
+    /// Shuffle's pass as it stood, which the store's own drop doesn't know
+    /// (`WeekPlan.delete(_:finishes:now:)`). An add of it waiting for the plan to load is undone
+    /// there too.
+    func dropFromWeek(_ workout: Workout.ID) {
+        editWeekPlan { [finishes = readFinishes, now = now()] in
+            $0.delete(workout, finishes: finishes, now: now)
         }
     }
 
@@ -195,11 +206,12 @@ extension AppSession {
     }
 
     /// Puts `workout` at the end of the order, as Routine's Add workout and the workout screen's
-    /// Add to routine do: with Loop, the rest stay as they showed
-    /// (`WeekPlan.add(_:finishes:)`). One in the order already stays where it is.
+    /// Add to routine do: with Loop, the rest stay as they showed, and with Shuffle, it takes a
+    /// random place in the rest of the pass (`WeekPlan.add(_:finishes:now:)`). One in the order
+    /// already stays where it is.
     public func addToWeek(_ workout: Workout.ID) {
         guard !weekPlan.order.contains(workout) else { return }
-        editWeekPlan { [finishes = logFinishes, now = now()] in
+        editWeekPlan { [finishes = readFinishes, now = now()] in
             $0.add(workout, finishes: finishes, now: now)
         }
     }

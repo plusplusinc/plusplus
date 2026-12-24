@@ -93,7 +93,7 @@ extension ButtonStyle where Self == PillButtonStyle {
     public static func greenPill(height: CGFloat = 0) -> PillButtonStyle {
         var style = PillButtonStyle(height: height)
         style.fill = .accent
-        style.labelColor = .onPrimaryKey
+        style.labelColor = .onAccent
         style.widens = true
         return style
     }

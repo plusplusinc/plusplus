@@ -32,7 +32,7 @@ struct SetPage: View {
     @State private var countLabeled = false
 
     var body: some View {
-        WatchScreen(clipsUnderClock: true, keyGap: keyGap) {
+        WatchScreen(clipsUnderClock: true, topGap: WatchPage.captionGap, keyGap: keyGap) {
             VStack(alignment: .leading, spacing: 0) {
                 header
                     .watchShift(cameBy: face.cameBy, leavesBy: face.leavesBy)
@@ -44,6 +44,8 @@ struct SetPage: View {
                         .contentTransition(.opacity)
                         // On the runs, so Pause's gray fades in as the figures' does.
                         .watchAnimation(WatchMotion.change, value: shownRuns)
+                        // Its digits have no descenders, so the middle centers by its ink.
+                        .ppWatchCutBelowBaseline()
                         .padding(.top, 4)
                 }
                 .watchPart(.progress)
@@ -87,8 +89,8 @@ struct SetPage: View {
 
     /// The caption, wrapping whole, never cut short, and the heart rate at the page's trailing
     /// inset, never left off for room and never adding height: at the end of the caption's last
-    /// line where it fits there, one line or two ("3 × 8/side ×" over "30 lb ♥ 124" on the
-    /// 40 mm); else on the row under it, beside "Rest" or "Start in" (`CaptionFit`).
+    /// line where it fits there, one line or two (a side's caption at a larger text
+    /// size); else on the row under it, beside "Rest" or "Start in" (`CaptionFit`).
     private var captionLine: some View {
         caption
             .tracking(fit.place == .lineEnd(close: true) ? CaptionFit.closeTracking : 0)
@@ -209,14 +211,15 @@ struct SetPage: View {
         vertical: .firstTextBaseline,
     )
 
-    /// The least room between the middle and the key: `WatchPage.keyClearance` under figures or
-    /// a count; under all logged's words, cut at their baseline, the least room between two
-    /// parts' ink and half a point for a round digit's foot, "08:03".
+    /// The least room between the middle and the key: `WatchPage.keyClearance` under a count;
+    /// under figures, cut at their words' baseline, that and the 3 a "p" goes under it; under all
+    /// logged's words, cut there too, the least room between two parts' ink and half a point for
+    /// a round digit's foot, "08:03".
     private var keyGap: CGFloat {
-        if case .allLogged = face.middle {
-            WatchPage.leastInk + 0.5
-        } else {
-            WatchPage.keyClearance
+        switch face.middle {
+        case .allLogged: WatchPage.leastInk + 0.5
+        case .figures: WatchPage.keyClearance + 3
+        case .count, .timed: WatchPage.keyClearance
         }
     }
 

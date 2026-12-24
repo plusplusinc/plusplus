@@ -53,7 +53,7 @@ public enum WorkoutPhase: Equatable, Sendable {
         /// The grow has landed: Start has gone, its room kept, for one turn before the workout's
         /// key comes up.
         case landed
-        /// With no motion, the list crossfades into the workout, Start gone with its room.
+        /// With no motion, the list crossfades into the workout, Start gone, its room kept.
         case fadingIn
     }
 
@@ -99,10 +99,11 @@ public enum WorkoutPhase: Equatable, Sendable {
 
     /// How the key is gone from its bar.
     public enum KeyGone: Equatable, Sendable {
-        /// At Start, from the grow's end until the workout's key comes up: its room in the bar
-        /// stays, so the list's bottom inset doesn't change as Start goes and the next key comes.
+        /// At Start, from the grow's end, or through its crossfade with no motion, until the
+        /// workout's key comes up: its room in the bar stays, so the list's bottom inset doesn't
+        /// change as Start goes and the next key comes.
         case keepingRoom
-        /// At a workout's end, or Start's crossfade with no motion: its room goes with it.
+        /// At a workout's end: its room goes with it.
         case givingUpRoom
     }
 
@@ -376,14 +377,13 @@ public enum WorkoutPhase: Equatable, Sendable {
         }
     }
 
-    /// How the key is gone from its bar: as Start lands, with its room kept, until the workout's
-    /// key comes up; as Start fades in with no motion, and from the key's leaving at the end to
-    /// the end's rest, with its room. None while it shows. A rest's key is the screen's to take
+    /// How the key is gone from its bar: as Start lands, or fades in with no motion, with its room
+    /// kept, until the workout's key comes up; from the key's leaving at the end to the end's
+    /// rest, with its room. None while it shows. A rest's key is the screen's to take
     /// away: the bar swaps the key for Skip rest and +15 s (`WorkoutScreen.key(_:isOut:)`).
     public var keyGone: KeyGone? {
         switch self {
-        case .starting(.landed): .keepingRoom
-        case .starting(.fadingIn): .givingUpRoom
+        case .starting(.landed), .starting(.fadingIn): .keepingRoom
         case let .ending(ending) where ending.beat >= .keyLeaving: .givingUpRoom
         case .idle, .starting(.pressed), .starting(.growing), .running, .countingIn, .held,
              .marking, .movingOn, .closing, .fadingOn, .resting, .ending: nil

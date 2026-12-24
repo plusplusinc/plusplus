@@ -123,6 +123,8 @@ private struct PrimaryKeyBar<
     /// The swap whose key going is drawn all the way down, which the tray turns on as it follows
     /// (`KeySwapDown`).
     @State private var down: Int?
+    /// The floating button's leading edge, for the content it floats over.
+    @State private var floatingLeading: CGFloat?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -253,6 +255,7 @@ private struct PrimaryKeyBar<
                     inSight: inSight,
                 ),
                 isLow: !inSight,
+                leading: { floatingLeading = $0 },
             )
         }
     }
@@ -262,6 +265,7 @@ private struct PrimaryKeyBar<
         box.tray.follow(inputs, down: down)
         let drawn = box.tray.drawn(for: inputs)
         return content
+            .environment(\.floatingButtonLeading, floatingLeading)
             // No band behind the key: the list's rows run on under it.
             .scrollEdgeEffectHidden(true, for: .bottom)
             .safeAreaBar(edge: .bottom) {

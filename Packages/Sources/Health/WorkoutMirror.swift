@@ -10,10 +10,16 @@ public enum MirrorEvent: Equatable, Sendable {
     case disconnected
     /// The workout session ended.
     case ended
+    /// Watch: another app's workout session began, which ends this one
+    /// (`HKError.Code.errorAnotherWorkoutSessionStarted`). Its end comes too, before or after.
+    case takenOver
     /// The workout session paused, or ran again after a pause: by the app's own call, or from
-    /// outside it, as the Smart Stack's workout card does.
-    case paused
-    case resumed
+    /// outside it, as the Smart Stack's workout card may.
+    case paused(at: Date)
+    case resumed(at: Date)
+    /// The person asked the system to pause the workout, or to go on, and the app is to do it:
+    /// both of the Watch's buttons pressed, or, it may be, the Smart Stack's workout card.
+    case pauseOrResumeRequested(at: Date)
     /// Watch: the workout session's newest heart rate reading, as its builder collects it.
     case heartRate(HeartRate)
 }
@@ -26,15 +32,22 @@ public struct WorkoutMirror: Sendable {
     /// Phone: brings up the Watch app to start a workout session that mirrors here. Throws
     /// with no Watch, or none in reach.
     public var openWatchApp: @Sendable () async throws -> Void
-    /// Watch: starts a strength workout session and its mirroring to the phone, asking once to
-    /// read heart rate, which its builder then reports (`MirrorEvent.heartRate`).
+    /// Watch: prepares a strength workout session and starts its mirroring to the phone, asking
+    /// once to read heart rate. The app keeps running and the link is up, but the system's
+    /// workout card counts no time and no heart rate comes until `run`.
     public var begin: @Sendable () async throws -> Void
+    /// Watch: runs the prepared workout session, its time counted from the date given, and its
+    /// builder, which reports heart rate (`MirrorEvent.heartRate`); nothing where it already runs.
+    public var run: @Sendable (Date) async -> Void
     /// Watch: ends the workout session and discards what it collected, heart rate included: the
     /// phone saves the workout to Apple Health from its own times.
     public var end: @Sendable () async -> Void
     /// Watch: takes back a workout session the system kept through a relaunch, and mirrors it
     /// again; false with none.
     public var recover: @Sendable () async -> Bool
+    /// Watch: hands the running workout session to the phone's app again, which reports
+    /// `.connected` once it took: an app launched since it was last handed over has no session.
+    public var mirrorAgain: @Sendable () async -> Void
     /// Sends to the other device; throws at once when the link is down.
     public var send: @Sendable (Data) async throws -> Void
     /// Watch: pauses the workout session, or runs it again, so the system's workout card and
@@ -47,8 +60,10 @@ public struct WorkoutMirror: Sendable {
         events: AsyncStream<MirrorEvent>,
         openWatchApp: @escaping @Sendable () async throws -> Void = { },
         begin: @escaping @Sendable () async throws -> Void = { },
+        run: @escaping @Sendable (Date) async -> Void = { _ in },
         end: @escaping @Sendable () async -> Void = { },
         recover: @escaping @Sendable () async -> Bool = { false },
+        mirrorAgain: @escaping @Sendable () async -> Void = { },
         pause: @escaping @Sendable () async -> Bool = { false },
         resume: @escaping @Sendable () async -> Bool = { false },
         send: @escaping @Sendable (Data) async throws -> Void,
@@ -56,8 +71,10 @@ public struct WorkoutMirror: Sendable {
         self.events = events
         self.openWatchApp = openWatchApp
         self.begin = begin
+        self.run = run
         self.end = end
         self.recover = recover
+        self.mirrorAgain = mirrorAgain
         self.pause = pause
         self.resume = resume
         self.send = send

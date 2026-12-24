@@ -64,9 +64,19 @@ struct WorkoutSessionTests {
         let finished = twice.pausing(at: at(60)).finishing(at: at(100))
         #expect(finished.pauses.last == DateInterval(start: at(60), end: at(100)))
         #expect(finished.pauses.reduce(0) { $0 + $1.duration } == finished.pausedSeconds)
-        // A resume read off a clock set back keeps a pause of no length, not one reversed.
-        let setBack = workoutSession.pausing(at: at(50)).resuming(at: at(40))
-        #expect(setBack.pauses == [DateInterval(start: at(50), duration: 0)])
+    }
+
+    @Test("A pause of no length isn't kept: a finish as it began, or a resume off a clock set back")
+    func emptyPauseNotKept() {
+        let paused = workoutSession.pausing(at: at(50))
+        let finished = paused.finishing(at: at(50))
+        #expect(finished.pauses.isEmpty)
+        #expect(finished.pausedSeconds == 0)
+        #expect(finished.endedAt == at(50))
+        #expect(finished.healthWithheld == nil)
+        let setBack = paused.resuming(at: at(40))
+        #expect(setBack.pauses.isEmpty)
+        #expect(!setBack.isPaused)
     }
 
     /// Started at 0 with its time due at 10, as through the first set's "Start in".

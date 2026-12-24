@@ -24,7 +24,7 @@ extension LinkBothEndsTests {
             store: fixture.store(),
             namer: .muscleGroupsOnly,
         )
-        #expect(relaunched.awaitsLog)
+        #expect(!relaunched.hasLog)
         let second = PhoneLink(
             session: relaunched,
             mirror: wire.phoneMirror,
@@ -230,6 +230,23 @@ extension LinkBothEndsTests {
         #expect(sends.withLock { $0 } == 0)
         #expect(opens.withLock { $0 } == 1)
         #expect(health.saves.withLock { $0 }.map(\.workout.id) == [id])
+        _ = link
+    }
+
+    @Test("Discarded on the phone, a workout finished out of reach leaves no finished page")
+    func finishThenDiscard() async throws {
+        let link = try await start()
+        await session.refreshLog()
+        try logOnPhone()
+        #expect(await eventually { agree() })
+        wire.cut()
+        #expect(await eventually { !link.isConnected })
+        watch.tap(.finish)
+        #expect(watch.ended?.finished == true)
+        session.discard()
+        wire.connect()
+        #expect(await eventually { watch.linked == nil })
+        #expect(watch.ended == nil)
         _ = link
     }
 }

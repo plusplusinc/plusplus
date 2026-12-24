@@ -1,4 +1,3 @@
-import DesignSystem
 import Foundation
 import Health
 import HealthKit
@@ -15,11 +14,16 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
         mirror: .live,
         saved: try? Data(contentsOf: WatchAppDelegate.savedURL),
         write: WatchAppDelegate.save,
-        haptic: WatchAppDelegate.play,
+        haptic: { $0.play() },
+        queue: .live,
     )
 
     func applicationDidFinishLaunching() {
         workout.listen()
+        Task { await workout.recover() }
+    }
+
+    func handleActiveWorkoutRecovery() {
         Task { await workout.recover() }
     }
 
@@ -47,25 +51,6 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
             }
         } catch {
             Logger.watchApp.error("Saving the workout failed: \(error)")
-        }
-    }
-
-    /// First guesses at each one's feel, for the maintainer to tune on the wrist. A finish plays
-    /// one on each of its burst's two beats (`FinishBurst`), lighter then stronger, as the
-    /// phone's two impacts do.
-    private static func play(_ haptic: WatchHaptic) {
-        let device = WKInterfaceDevice.current()
-        switch haptic {
-        case .setLogged: device.play(.click)
-        case .restEnded: device.play(.notification)
-        case .startInEnded: device.play(.start)
-        case .setRanOut: device.play(.stop)
-        case .finished:
-            device.play(.click)
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(PrimaryKeyButtonStyle.finishBeat))
-                WKInterfaceDevice.current().play(.directionUp)
-            }
         }
     }
 }

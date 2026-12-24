@@ -10,7 +10,7 @@ import SwiftUI
 /// of 3" without the "done" that shows only while the ends are faded: the ends fit by its width,
 /// and the lead's room past it may sit under them, so "done" kept laid out never pushes "then
 /// rest 0:05" under the line, nor moves it as it comes and goes. Ends under the lead go under it
-/// as it reads beside them, so at the accessibility sizes "done"'s own line is the first line of
+/// as it reads beside them, so in a narrow column "done"'s own line is the first line of
 /// "then rest 0:05", not a blank line over it.
 struct CaptionLine: Layout {
     var spacing: CGFloat
@@ -59,8 +59,8 @@ struct CaptionLine: Layout {
             ?? full
         let leadHeight = lead.sizeThatFits(leadOffer).height
         // An end under the lead goes under the lead as it reads beside the ends: the rows the
-        // lead needs only while they are faded, "done" on a line of its own at the accessibility
-        // sizes, sit under the ends, which never show with it.
+        // lead needs only while they are faded, "done" on a line of its own in a narrow
+        // column, sit under the ends, which never show with it.
         let endsTop = besideEnds?.sizeThatFits(leadOffer).height ?? leadHeight
         var placed = [(CGPoint.zero, leadOffer)]
         var height = leadHeight
@@ -86,20 +86,44 @@ struct CaptionLine: Layout {
     }
 }
 
-/// The current exercise's caption line as `RowLabel` draws it at the accessibility sizes and for
-/// a set done a side at a time: "Set 1 of 3" (`ProgressLine`), and
-/// at its end "then rest 1:00" (`CaptionEndWords`), fitted by the lead without "done". While a
+/// The current exercise's caption line as `RowLabel` draws it for a set done a side at a time:
+/// "Set 1 of 3" (`ProgressLine`), and at its end "then rest 1:00" (`CaptionEndWords`), fitted
+/// by the lead without "done"; at the accessibility sizes, "1 of 3" alone. While a
 /// list crossfades by identity, the caption as the screen has it now (`CaptionInPlace`) in place
 /// of its own.
 struct FocusCaption: View {
     let focus: RowFocus
     let isResting: Bool
+    /// A timed set's time in words, "30 seconds", during its "Start in"; nil otherwise.
+    var startInTime: String?
 
     @Environment(\.captionInPlace) private var captionInPlace
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let focus = captionInPlace?.focus ?? focus
         let isResting = captionInPlace?.isResting ?? isResting
+        if dynamicTypeSize.isAccessibilitySize {
+            // "1 of 3" alone: what follows the set, kept laid out under it, held the figures
+            // up to four lines lower through every set (as drawn and picked 2026-12-23). A timed
+            // set's time, "30 seconds", stays under it through its "Start in", which says
+            // nothing else of the set, its line kept through the exercise so nothing moves.
+            VStack(alignment: .leading, spacing: 0) {
+                ProgressLine(focus: focus, keepsDoneRoom: false)
+                // `afterRoom` is kept for a timed set alone.
+                if !focus.afterRoom.isEmpty {
+                    ZStack(alignment: .topLeading) {
+                        ForEach(focus.afterRoom, id: \.self) { CaptionEndWords.text($0).hidden() }
+                        startInTime.map(CaptionEndWords.text)
+                    }
+                }
+            }
+        } else {
+            line(focus, isResting: isResting)
+        }
+    }
+
+    private func line(_ focus: RowFocus, isResting: Bool) -> some View {
         CaptionLine(spacing: Spacing.md) {
             // "done" follows only a set with a rest after it, which the end words say.
             ProgressLine(focus: focus, keepsDoneRoom: focus.after != nil || focus.place.isDone)
@@ -139,6 +163,14 @@ extension View {
     }
 }
 
+extension SetRest {
+    /// A timed set's time in words, "30 seconds", during its "Start in"; nil otherwise.
+    var startInTime: String? {
+        guard case let .startIn(time) = kind else { return nil }
+        return time
+    }
+}
+
 /// The words at the caption line's end, "then rest 1:00", "30 seconds", or "last set": laid out
 /// through a rest too, faded, so the line keeps its height, and with all the words it keeps room
 /// for (`RowFocus.afterRoom`) laid out unseen, so the line is as tall in each of a set's states:
@@ -153,11 +185,11 @@ struct CaptionEndWords: View {
 
     var body: some View {
         ForEach(focus.afterRoom, id: \.self) { words in
-            text(words).hidden()
+            Self.text(words).hidden()
         }
         // None with nothing after the set, so no empty line sits under the lead.
         focus.after.map { after in
-            text(after)
+            Self.text(after)
                 .opacity(focus.showsAfter ? 1 : 0)
                 .modifier(SetRoomGoing(isResting: isResting))
                 .id(after)
@@ -165,7 +197,7 @@ struct CaptionEndWords: View {
         }
     }
 
-    private func text(_ words: String) -> some View {
+    static func text(_ words: String) -> some View {
         Text(AttributedString.monoNumbers(words, font: .ppCurrentProgress))
             .font(.ppCurrentProgress)
             .foregroundStyle(.pp(.textSecondary))

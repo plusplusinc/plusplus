@@ -32,11 +32,95 @@ final nonisolated class LinkWire: Sendable {
     /// Whether the Watch's workout session is paused, and how often it was ended.
     let isSessionPaused = Mutex(false)
     let sessionEnds = Mutex(0)
+    let sessionBegins = Mutex(0)
+    /// How many sends the Watch made, arrived or not.
+    let watchSends = Mutex(0)
+    /// How often the Watch mirrored its running workout session again.
+    let mirrorsAgain = Mutex(0)
     let watchAppOpens = Mutex(0)
     /// What the phone sent that arrived.
     let fromPhone = Mutex<[LinkMessage]>([])
     /// What the phone sent that failed, so a test can wait for a loss to have happened.
     let lostFromPhone = Mutex<[LinkMessage]>([])
+
+    /// The queued way (`WatchQueue`): what each side queued and the other has yet to take,
+    /// delivered only when a test says, in order, however long after, and only to an app that
+    /// opened its end, as the system holds it until then.
+    private let phoneQueue = Mutex(QueueEnd())
+    private let watchQueue = Mutex(QueueEnd())
+
+    private struct QueueEnd {
+        var received: AsyncStream<Data>
+        var feed: AsyncStream<Data>.Continuation
+        var isOpen = false
+        /// What the other side queued for this one, not yet taken.
+        var waiting: [Data] = []
+
+        init() {
+            (received, feed) = AsyncStream.makeStream(of: Data.self)
+        }
+    }
+
+    var phoneQueued: WatchQueue {
+        queued(onPhone: true)
+    }
+
+    var watchQueued: WatchQueue {
+        queued(onPhone: false)
+    }
+
+    /// The phone's end of the queue, or the Watch's.
+    private func queueEnd<R>(onPhone: Bool, _ body: (inout QueueEnd) -> R) -> R {
+        onPhone ? phoneQueue.withLock { body(&$0) } : watchQueue.withLock { body(&$0) }
+    }
+
+    private func queued(onPhone: Bool) -> WatchQueue {
+        WatchQueue(
+            received: queueEnd(onPhone: onPhone) { $0.received },
+            open: { self.queueEnd(onPhone: onPhone) { $0.isOpen = true } },
+            send: { data in self.queueEnd(onPhone: !onPhone) { $0.waiting.append(data) } },
+        )
+    }
+
+    /// The messages each side queued that the other has yet to take.
+    var waitingForPhone: [LinkMessage] {
+        queueEnd(onPhone: true) { $0.waiting }.compactMap { LinkMessage.decoded(from: $0) }
+    }
+
+    var waitingForWatch: [LinkMessage] {
+        queueEnd(onPhone: false) { $0.waiting }.compactMap { LinkMessage.decoded(from: $0) }
+    }
+
+    /// `message` waits for the Watch as if the phone queued it: a copy queued long ago.
+    func queueToWatch(_ message: LinkMessage) throws {
+        let data = try message.encoded()
+        queueEnd(onPhone: false) { $0.waiting.append(data) }
+    }
+
+    /// Delivers what the Watch queued to the phone app running now, if it opened its end.
+    func deliverToPhone() {
+        deliver(onPhone: true)
+    }
+
+    func deliverToWatch() {
+        deliver(onPhone: false)
+    }
+
+    /// The phone app took what the Watch queued and quit before applying it: the system
+    /// counts it delivered, and the next launch never sees it.
+    func losePhoneQueued() {
+        queueEnd(onPhone: true) { $0.waiting = [] }
+    }
+
+    private func deliver(onPhone: Bool) {
+        queueEnd(onPhone: onPhone) { end in
+            guard end.isOpen else { return }
+            for data in end.waiting {
+                end.feed.yield(data)
+            }
+            end.waiting = []
+        }
+    }
 
     var phoneMirror: WorkoutMirror {
         WorkoutMirror(
@@ -63,10 +147,18 @@ final nonisolated class LinkWire: Sendable {
     var watchMirror: WorkoutMirror {
         WorkoutMirror(
             events: watch.withLock { $0.events },
+            begin: { self.sessionBegins.withLock { $0 += 1 } },
             end: { self.sessionEnds.withLock { $0 += 1 } },
+            mirrorAgain: {
+                self.mirrorsAgain.withLock { $0 += 1 }
+                self.dropsWatchSends.withLock { $0 = false }
+                self.losesPhoneSends.withLock { $0 = false }
+                self.connect()
+            },
             pause: { self.setSession(paused: true) },
             resume: { self.setSession(paused: false) },
             send: { data in
+                self.watchSends.withLock { $0 += 1 }
                 guard !self.isCut.withLock({ $0 }) else { throw MirrorError.unavailable }
                 guard !self.dropsWatchSends.withLock({ $0 }) else { return }
                 let isHeld = self.held.withLock { held in
@@ -109,6 +201,37 @@ final nonisolated class LinkWire: Sendable {
         _ = watch.withLock { $0.feed.yield(.disconnected) }
     }
 
+    /// Another app's workout begins on the Watch, which ends ours, and the link with it, as
+    /// Apple documents (`HKError.Code.errorAnotherWorkoutSessionStarted`): the session's
+    /// failure, then its end.
+    func takeOver() {
+        isCut.withLock { $0 = true }
+        _ = phone.withLock { $0.feed.yield(.disconnected) }
+        _ = watch.withLock { $0.feed.yield(.takenOver) }
+        _ = watch.withLock { $0.feed.yield(.ended) }
+    }
+
+    /// The Watch's workout session ends with no reason given, as any end the app did not ask
+    /// for.
+    func stopSession() {
+        isCut.withLock { $0 = true }
+        _ = phone.withLock { $0.feed.yield(.disconnected) }
+        _ = watch.withLock { $0.feed.yield(.ended) }
+    }
+
+    /// `message` reaches the Watch as if the phone sent it: one sent earlier and overtaken, or
+    /// one a test makes.
+    func toWatch(_ message: LinkMessage) throws {
+        let data = try message.encoded()
+        _ = watch.withLock { $0.feed.yield(.received(data)) }
+    }
+
+    /// A heart rate reading on the Watch: once the Watch shows it, it has handled every event
+    /// before it.
+    func beat(_ reading: HeartRate) {
+        _ = watch.withLock { $0.feed.yield(.heartRate(reading)) }
+    }
+
     /// The phone app goes to the background: what the Watch sends waits for `wakePhone()`.
     func sleepPhone() {
         held.withLock { $0 = [] }
@@ -130,6 +253,20 @@ final nonisolated class LinkWire: Sendable {
             end.feed.finish()
             end = End()
         }
+        phoneQueue.withLock { end in
+            end.feed.finish()
+            let waiting = end.waiting
+            end = QueueEnd()
+            end.waiting = waiting
+        }
+    }
+
+    /// The phone app is quit while the Watch's workout session runs on: the mirrored session goes
+    /// with it, so neither side's sends arrive until the Watch mirrors again.
+    func quitPhoneWithSession() {
+        quitPhone()
+        dropsWatchSends.withLock { $0 = true }
+        losesPhoneSends.withLock { $0 = true }
     }
 
     /// The Smart Stack's workout card: the system pauses or runs the session by itself.
@@ -144,7 +281,7 @@ final nonisolated class LinkWire: Sendable {
             return isPaused != paused
         }
         if changed {
-            _ = watch.withLock { $0.feed.yield(paused ? .paused : .resumed) }
+            _ = watch.withLock { $0.feed.yield(paused ? .paused(at: .now) : .resumed(at: .now)) }
         }
         return changed
     }

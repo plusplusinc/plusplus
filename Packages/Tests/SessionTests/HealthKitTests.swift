@@ -19,6 +19,8 @@ struct HealthKitTests {
         (HealthActivity.traditionalStrength, HKWorkoutActivityType.traditionalStrengthTraining),
         (.functionalStrength, .functionalStrengthTraining),
         (.highIntensityIntervals, .highIntensityIntervalTraining),
+        (.cycling, .cycling),
+        (.jumpRope, .jumpRope),
         (.flexibility, .flexibility),
     ])
     func indoorType(activity: HealthActivity, type: HKWorkoutActivityType) {
@@ -40,5 +42,17 @@ struct HealthKitTests {
         let metadata = HealthClient.metadata(for: workout)
         #expect(metadata[HKMetadataKeyExternalUUID] as? String == workout.id.uuidString)
         #expect(Set(metadata.keys) == [HKMetadataKeyIndoorWorkout, HKMetadataKeyExternalUUID])
+    }
+
+    @Test("HealthKit's calls say what they are: a request, a pause, a resume, an end, or nothing")
+    func eventsFromHealthKit() {
+        let date = Date.now
+        #expect(MirrorEvent(generated: .pauseOrResumeRequest, at: date)
+            == .pauseOrResumeRequested(at: date))
+        #expect(MirrorEvent(generated: .pause, at: date) == nil)
+        #expect(MirrorEvent(changeTo: .paused, from: .running, at: date) == .paused(at: date))
+        #expect(MirrorEvent(changeTo: .running, from: .paused, at: date) == .resumed(at: date))
+        #expect(MirrorEvent(changeTo: .running, from: .prepared, at: date) == nil)
+        #expect(MirrorEvent(changeTo: .ended, from: .running, at: date) == .ended)
     }
 }

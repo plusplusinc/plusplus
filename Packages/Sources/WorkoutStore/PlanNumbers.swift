@@ -1,0 +1,43 @@
+/// A plan's numbers as they are stored, on a workout's row or as an exercise's last: each nil if
+/// never stored, and reps and seconds apart, so a number keeps its meaning if the exercise's
+/// measure changes.
+struct PlanNumbers: Equatable {
+    var sets: Int?
+    var reps: Int?
+    var seconds: Int?
+    var weight: Weight?
+    var repsBySet = SetValues<Int>()
+    var secondsBySet = SetValues<Int>()
+    /// Amounts in `weight`'s unit.
+    var weightBySet = SetValues<Double>()
+
+    /// The plan these give `exercise`, its rest never set, field by field: a field never stored,
+    /// out of range, or for another measure reads as the exercise's default, a weight in
+    /// `weightUnit`, the region's. A weight shows only on an exercise that holds one, and in the
+    /// unit it was saved in. The sets' own numbers come as stored, one out of range read as the
+    /// Constant number where it is asked for (`SetValues.own(round:within:)`); weights by set are
+    /// amounts in the stored weight's unit, so with no weight stored there are none.
+    func plan(for exercise: Exercise, weightUnit: WeightUnit) -> ExercisePlan {
+        let fallback = exercise.defaultPlan(in: weightUnit)
+        let weight = weight.flatMap { PlanLimits.weight.contains($0.amount) ? $0 : nil }
+        let target: SetTarget =
+            switch fallback.target {
+            case .reps:
+                reps.flatMap { PlanLimits.reps.contains($0) ? .reps($0) : nil } ?? fallback.target
+            case .time:
+                seconds.flatMap { PlanLimits.seconds.contains($0) ? .time(seconds: $0) : nil }
+                    ?? fallback.target
+            }
+        var plan = ExercisePlan(
+            sets: sets.flatMap { PlanLimits.sets.contains($0) ? $0 : nil } ?? fallback.sets,
+            target: target,
+            weight: exercise.load == nil ? nil : weight ?? fallback.weight,
+        )
+        plan.repsBySet = repsBySet
+        plan.secondsBySet = secondsBySet
+        if weight != nil {
+            plan.weightBySet = weightBySet
+        }
+        return plan
+    }
+}

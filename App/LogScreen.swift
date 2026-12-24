@@ -48,8 +48,9 @@ struct LogScreen: View {
     /// drawer has closed over Log (`bringIn()`). Held here, not on the session, so it goes with
     /// the screen and no path can leave the workout missing from History.
     @State var arriving: WorkoutSession.ID?
-    /// History's empty line and Go to Workouts fading out ahead of the first workout ever, which
-    /// comes in only once they have gone, so its text never shows over theirs.
+    /// History's empty line and Go to Workouts, faded out: ahead of the first workout ever, which
+    /// comes in only once they have gone, and until a deleted last one has gone (`delete(_:)`), so
+    /// its text never shows over theirs.
     @State var emptyGivesWay = false
     /// With Reduce Motion, the workout just finished, in History at its place but not yet faded
     /// in: the rows take their new places at once, and only this one fades (`fadesIn(_:)`).
@@ -62,6 +63,9 @@ struct LogScreen: View {
 
     /// How long after the drawer has closed over Log a workout just finished comes into History.
     static let arrivalDelay = Duration.milliseconds(330)
+    /// How long what a delete takes out of History, on `.snappy`, takes to look gone and what
+    /// rises into its room to look still.
+    static let leaveTime = Duration.milliseconds(350)
 
     /// Seeded from the session, so the first frame already leaves a workout just finished out.
     init(session: AppSession) {
@@ -182,7 +186,12 @@ struct LogScreen: View {
 
     /// Takes the row out at once, the rows below closing the gap, then deletes the workout
     /// session; the log read after it moves the count, the calendar, Diff, and Balance.
+    ///
+    /// Log's only workout leaves History empty: its empty line and Go to Workouts fade in only
+    /// once the row has faded and, with the Apple Health card going too, the calendar has risen
+    /// into its room. Shown as the log was read, they were drawn over both.
     private func delete(_ id: WorkoutSession.ID) {
+        emptyGivesWay = true
         withAnimation(.snappy) {
             _ = leaving.insert(id)
         }
@@ -191,6 +200,10 @@ struct LogScreen: View {
             // Gone from the log once stored; back in History if the delete failed.
             withAnimation(.snappy) {
                 _ = leaving.remove(id)
+            }
+            try? await beat(until: .now + Self.leaveTime)
+            withAnimation(.fade) {
+                emptyGivesWay = false
             }
         }
     }
