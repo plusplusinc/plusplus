@@ -35,7 +35,9 @@ import SwiftUI
 ///
 /// With a leading button the item spans the bar always (`spansAlways`) and draws the
 /// title at rest too: the bar's own leading item beside a spanning one left no room, and the
-/// field reaching over it took no taps there.
+/// field reaching over it took no taps there. With `isTitleShown` false the title is faded out,
+/// as a large title's small copy is until the large one has gone under the bar; with `onTitleTap`
+/// it is a button, read to VoiceOver, in the app's own title color.
 ///
 /// The system's top bar search does not do this on iPhone. Its round button
 /// (`.searchable(placement: .toolbar)`, `.searchToolbarBehavior(.minimize)` and a top trailing
@@ -51,6 +53,10 @@ public struct BarSearchField<Leading: View>: View {
     /// The bar's inline title, drawn here for the field to cover while the item `spans` the bar;
     /// nil draws none.
     let title: LocalizedStringKey?
+    /// Whether the title shows while the field is closed.
+    let isTitleShown: Bool
+    /// What a tap on the title does; nil leaves it untappable.
+    let onTitleTap: (() -> Void)?
     /// Room the bar keeps left of the item for its back button; the title centers half of it left.
     let leadingRoom: CGFloat
     /// The bar's leading button, drawn at the item's leading edge for the field to take over, for
@@ -69,6 +75,8 @@ public struct BarSearchField<Leading: View>: View {
         prompt: LocalizedStringKey,
         width: CGFloat,
         title: LocalizedStringKey? = nil,
+        isTitleShown: Bool = true,
+        onTitleTap: (() -> Void)? = nil,
         leadingRoom: CGFloat = 0,
         onOpen: @escaping () -> Void = { },
         onSubmit: @escaping () -> Void = { },
@@ -79,6 +87,8 @@ public struct BarSearchField<Leading: View>: View {
         self.prompt = prompt
         self.width = width
         self.title = title
+        self.isTitleShown = isTitleShown
+        self.onTitleTap = onTitleTap
         self.leadingRoom = leadingRoom
         self.onOpen = onOpen
         self.onSubmit = onSubmit
@@ -167,18 +177,35 @@ public struct BarSearchField<Leading: View>: View {
     @ViewBuilder
     private var coveredTitle: some View {
         if let title {
-            Text(title)
-                .font(.ppBarTitle)
-                .foregroundStyle(.pp(.barTitle))
-                .lineLimit(1)
-                .fixedSize()
+            let isShown = spans && !phase.showsField && isTitleShown
+            titleWords(title)
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { titleWidth = $0 }
                 .offset(x: titleOffset)
-                .opacity(spans && !phase.showsField ? 1 : 0)
-                .allowsHitTesting(false)
-                // The bar's own title is the screen's, read out at rest; the copy shows only
-                // under the field or as it goes. The bar ignores `accessibilityHidden`.
-                .accessibilityShown(false)
+                .opacity(isShown ? 1 : 0)
+                .allowsHitTesting(isShown && onTitleTap != nil)
+                // Untappable, it copies the bar's own title, the screen's, read out at rest; the
+                // copy shows only under the field or as it goes. The bar ignores
+                // `accessibilityHidden`.
+                .accessibilityShown(isShown && onTitleTap != nil)
+        }
+    }
+
+    /// The title's words, a button when a tap on them does something.
+    @ViewBuilder
+    private func titleWords(_ title: LocalizedStringKey) -> some View {
+        let words = Text(title)
+            .font(.ppBarTitle)
+            .foregroundStyle(.pp(onTitleTap == nil ? .barTitle : .textPrimary))
+            .lineLimit(1)
+            .fixedSize()
+        if let onTitleTap {
+            Button(action: onTitleTap) { words }
+                .buttonStyle(.plain)
+                // A heading, as the system's own bar title is.
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityHint("Scrolls to the top.")
+        } else {
+            words
         }
     }
 

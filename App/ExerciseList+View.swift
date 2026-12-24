@@ -147,7 +147,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
     /// full height, as search does (decided 2026-11-22), so the chips sit over the list, which
     /// shows above them narrowing with each tap.
     private func open(_ sheet: FilterSheet) {
-        dropKeyboard()
+        UIApplication.shared.dropKeyboard()
         onExpand()
         choosing = sheet
     }
@@ -258,7 +258,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
 
     private func row(_ exercise: Exercise) -> some View {
         Button {
-            dropKeyboard()
+            UIApplication.shared.dropKeyboard()
             onTap(exercise)
         } label: {
             RowLabel(title: exercise.name, detail: exercises.equipment.line(of: exercise.equipment))
@@ -266,19 +266,6 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         .modifier(rowActions(exercise))
         .listRowBackground(Color.pp(.background))
         .accessibilityIdentifier("exercises.row")
-    }
-
-    /// Ends the search's editing at a tap that pushes a screen, so the keyboard goes down with
-    /// the push, as the system's search does; back on the list, search stays open with its text,
-    /// keyboard down. Through the responder chain: the field is in a bar item, hosted apart from
-    /// the list, and a `FocusState` of the list's bound to it never took focus as it opened.
-    private func dropKeyboard() {
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil,
-        )
     }
 
     /// Create: with something typed, Create "…" makes an exercise of that name; with nothing
@@ -291,7 +278,7 @@ struct ExerciseListView<BarLeading: View, RowActions: ViewModifier>: View {
         let needsName = typed.isEmpty
         return Button {
             guard !isCreating else { return }
-            dropKeyboard()
+            UIApplication.shared.dropKeyboard()
             isCreating = true
             let created = CreatedExercise(
                 name: needsName ? exercises.unusedName(ExerciseList.unnamedExerciseName) : typed,

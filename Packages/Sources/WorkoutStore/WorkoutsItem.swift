@@ -28,10 +28,14 @@ public enum WorkoutsItem: Identifiable, Sendable {
     }
 
     /// The matches, Create workout, then each section under its heading, as Add exercise lists
-    /// its Create row: while any filter is on, the last of the matches, and the only row when
-    /// nothing matches and nothing is a piece short.
-    public static func items(_ filtered: FilteredWorkouts, filter: WorkoutFilter) -> [Self] {
-        let create: [Self] = filter.isOn ? [.create] : []
+    /// its Create row: while any filter is on or a search is typed, the last of the matches, and
+    /// the only row when nothing matches and nothing is a piece short.
+    public static func items(
+        _ filtered: FilteredWorkouts,
+        filter: WorkoutFilter,
+        isSearching: Bool = false,
+    ) -> [Self] {
+        let create: [Self] = filter.isOn || isSearching ? [.create] : []
         return filtered.matches.map(workout) + create + filtered.alsoNeeds.flatMap { section in
             [.needs(section.piece)] + section.items.map(Self.workout)
         }

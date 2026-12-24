@@ -174,9 +174,7 @@ extension [Exercise] {
     /// and an apostrophe of either kind, or none, finds Farmer’s carry. A query with nothing
     /// left to match matches everything.
     public func matching(_ query: String) -> [Exercise] {
-        let query = lettersAndDigits(query)
-        guard !query.isEmpty else { return self }
-        return filter { lettersAndDigits($0.name).localizedStandardContains(query) }
+        matching(query, name: \.name)
     }
 
     /// Whether one of these is named `name`, by the one rule for a taken name

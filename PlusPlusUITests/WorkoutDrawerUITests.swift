@@ -175,6 +175,25 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
             clear.tap()
             XCTAssertEqual(reading(app.workoutRowLabels, becoming: all, within: 2), all)
         }
+        workoutsSearch(in: app, all: all)
+    }
+
+    /// The search's wire: the field in the bar takes ++'s place and narrows the list, leaving
+    /// Create workout under the match, and its X brings ++ and every workout back. What matches
+    /// is `WorkoutNamerTests`'; that the bar's field, hosted apart from the screen, reaches this
+    /// list, and gives ++ back to the bar, is the running app's.
+    @MainActor
+    private func workoutsSearch(in app: XCUIApplication, all: [String]) {
+        XCTContext.runActivity(named: "Search narrows Workouts, and its X undoes it") { _ in
+            app.search(for: "chestd")
+            let found = ["Chest day"]
+            XCTAssertEqual(reading(app.workoutRowLabels, becoming: found, within: 2), found)
+            XCTAssertTrue(app.buttons["workouts.create"].exists, "No Create workout in a search")
+            XCTAssertFalse(app.buttons["Menu"].exists, "++ stayed under the open field")
+            app.searchButton.tap()
+            XCTAssertEqual(reading(app.workoutRowLabels, becoming: all, within: 2), all)
+            XCTAssertTrue(app.buttons["Menu"].appears(), "The X gave no ++ back")
+        }
     }
 
     /// With Barbell and Bench on, Create workout is one button naming them, and pushes a new
@@ -187,10 +206,12 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
         let create = app.buttons["workouts.create"]
         XCTAssertEqual(create.label, "Create workout, \(kit)")
         create.tap()
-        XCTAssertTrue(app.searchButton.appears(), "Add exercise didn't rise on the new workout")
+        // Its Close, not its search button, which the Workouts bar has too.
+        let close = app.buttons["Close"]
+        XCTAssertTrue(close.appears(), "Add exercise didn't rise on the new workout")
         XCTAssertEqual(app.buttons["Equipment"].value as? String, kit, "The filter didn't carry")
-        app.buttons["Close"].tap()
-        XCTAssertTrue(app.searchButton.disappears(), "Close left Add exercise up")
+        close.tap()
+        XCTAssertTrue(close.disappears(), "Close left Add exercise up")
         app.tapBack()
         XCTAssertEqual(app.buttons["Equipment"].value(becoming: kit), kit)
     }
