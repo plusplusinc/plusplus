@@ -12,7 +12,8 @@ public final class PhoneLink {
     private weak var session: AppSession?
     private let mirror: WorkoutMirror
     private let now: () -> Date
-    /// The workout session the Watch was brought up for, so it is brought up once.
+    /// The workout session the Watch was brought up for, by a launch before this one too, so it is
+    /// brought up once: a second Start would replace the session the Watch is running.
     private var opened: UUID?
     /// The workout session running, as last seen: its end is sent once it goes.
     private var running: WorkoutSession?
@@ -72,6 +73,7 @@ public final class PhoneLink {
         self.now = now
         rev = Int(now().timeIntervalSince1970 * 1000)
         running = session.workoutSession
+        opened = running?.id
         session.onWorkoutChange.append { [weak self] write in self?.workoutChanged(write) }
         session.onLogRead.append { [weak self] in self?.answerAskedBeforeLog() }
         let events = mirror.events
@@ -132,9 +134,7 @@ public final class PhoneLink {
                 }
             }
         }
-        if planSent != session.current {
-            sendsPlan = true
-        }
+        sendsPlan = sendsPlan || planSent != session.current
         sendStateSoon()
     }
 
