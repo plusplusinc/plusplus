@@ -92,12 +92,14 @@ extension EnvironmentValues {
 
 /// A row's node, centered in the rail column on the row's first line, as the key's icon is: the
 /// icon, held invisibly in the column, gives it the key's width and baseline at every text size.
+/// With Differentiate Without Color on, a done row's node is larger, with a check in it.
 private struct RailNode: View {
     @ScaledMetric(relativeTo: .body) private var size = railNodeSize
     @ScaledMetric(relativeTo: .body) private var currentSize = currentNodeSize
     @ScaledMetric(relativeTo: .body) private var lineWidth = railLineWidth
     @Environment(\.railPlace) private var place
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiates
 
     var body: some View {
         let pop = RailEntry.pop(reduceMotion: reduceMotion)
@@ -105,7 +107,10 @@ private struct RailNode: View {
         // A raised card's node is in the color of the text, unless it is the current one.
         let (drawnSize, color): (CGFloat, ColorToken) = switch place.look {
         case .current, .setHeld: (currentSize, .accent)
-        case .done: (size, place.isRaised ? .textPrimary : .done)
+        case .done: (
+                differentiates ? currentSize : size,
+                place.isRaised ? .textPrimary : .done,
+            )
         case .resting: (size, place.isRaised ? .textPrimary : .rail)
         }
         let isHeld = place.look == .setHeld && !reduceMotion
@@ -118,6 +123,13 @@ private struct RailNode: View {
                 // blob landed re-laid the row out unanimated, and the node jumped to the row's
                 // end place while its name still waited on the move's delay.
                 .frame(width: currentSize, height: currentSize)
+                .overlay {
+                    if differentiates, place.look == .done {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: currentSize * 0.55, weight: .heavy))
+                            .foregroundStyle(.pp(.background))
+                    }
+                }
                 // A set done that stays on this exercise: the node shrinks and grays as the set
                 // logs, rests so while the key does, and pops back green as the line rolls.
                 // Animated from where the node is drawn, either way: a keyframe animator's

@@ -25,7 +25,7 @@ public struct SetProgress: Equatable {
 /// One short bar per set, side by side, at a row's detail line: the sets done filled `done`
 /// purple, the rest `toDo` gray. A set done one side at a time is a pair of half bars, left
 /// then right, a hair apart in the room of one bar, each purple once its side is done. Sized
-/// with the detail line's text.
+/// with the detail line's text. With Differentiate Without Color on, a set to do is an outline.
 public struct SetBars: View {
     private let progress: SetProgress
 
@@ -60,9 +60,12 @@ public struct SetBars: View {
     }
 
     private func bar(isDone: Bool, width: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: corner)
-            .fill(.pp(isDone ? .done : .toDo))
-            .frame(width: width, height: height)
+        SolidOrOutline(
+            shape: RoundedRectangle(cornerRadius: corner),
+            color: isDone ? .done : .toDo,
+            isSolid: isDone,
+        )
+        .frame(width: width, height: height)
     }
 }
 
@@ -76,6 +79,9 @@ public struct SetBars: View {
 ///
 /// A set done one side at a time is a pair of segments, left then right, a hair apart, with
 /// the pairs further apart than plain sets are: the side it is on green, a side done purple.
+///
+/// With Differentiate Without Color on, a segment to come is an outline, and the one it is on is
+/// thicker than those done, as the current exercise's node is larger than the others.
 struct SetSegments: View {
     let progress: SetProgress
     let isOnSet: Bool
@@ -85,6 +91,8 @@ struct SetSegments: View {
     /// Between the two sides of a set, and between two sets done a side at a time.
     @ScaledMetric(relativeTo: .subheadline) private var pairGap: CGFloat = 1.5
     @ScaledMetric(relativeTo: .subheadline) private var pairsGap: CGFloat = 6
+
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiates
 
     var body: some View {
         let isPerSide = progress.sidesDone != nil
@@ -105,8 +113,9 @@ struct SetSegments: View {
     }
 
     private func segment(_ color: ColorToken) -> some View {
-        Capsule()
-            .fill(.pp(color))
+        SolidOrOutline(shape: Capsule(), color: color, isSolid: color != .rail)
+            // Past its own room, so nothing around it moves.
+            .padding(.vertical, differentiates && color == .accent ? -height / 2 : 0)
             .frame(maxWidth: .infinity)
             .frame(height: height)
     }
@@ -117,6 +126,27 @@ struct SetSegments: View {
         }
         let isCurrent = index == progress.done && side == progress.sidesDone ?? 0
         return isOnSet && isCurrent ? .accent : .rail
+    }
+}
+
+/// A mark filled in its color. With Differentiate Without Color on, only an `isSolid` one is, and
+/// any other is its outline, so what is done and what is left read apart by shape.
+struct SolidOrOutline<S: InsettableShape>: View {
+    let shape: S
+    let color: ColorToken
+    let isSolid: Bool
+
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiates
+
+    var body: some View {
+        shape
+            .fill(.pp(color))
+            .opacity(differentiates && !isSolid ? 0 : 1)
+            .overlay {
+                if differentiates {
+                    shape.strokeBorder(.pp(color), lineWidth: 1)
+                }
+            }
     }
 }
 

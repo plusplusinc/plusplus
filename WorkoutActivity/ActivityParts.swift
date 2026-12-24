@@ -106,9 +106,12 @@ struct NextText: View {
     let next: WorkoutActivityState.Next
     var joins = false
     var nameRoom: CGFloat?
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        let label = next.label.map { Text($0).foregroundStyle(Ink.secondary.opacity(0.7)) }
+        // Dimmer than the gray only while it reads: 4.5:1 or more with Increase Contrast on.
+        let dimmer = Ink.secondary.opacity(contrast == .increased ? 1 : 0.7)
+        let label = next.label.map { Text($0).foregroundStyle(dimmer) }
         let text = Text(next.text).foregroundStyle(next.label == nil ? Ink.secondary : Ink.primary)
         Group {
             if let detail = next.detail {
