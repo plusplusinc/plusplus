@@ -28,8 +28,8 @@ struct WorkoutLauncher: View {
     /// The launch's tries: Try again raises it, which runs the launch again.
     @State private var tries = 0
     /// The try that last failed: while there is one, `UnreadScreen` shows in the workout's place,
-    /// and no session is made, so nothing writes, until one succeeds. Try again starts a try only
-    /// once the last has failed, one at a time.
+    /// and no session is made, so nothing writes, until one succeeds. Try again, or coming back
+    /// to the app, starts a try only once the last has failed, one at a time.
     @State private var failedTry: Int?
     /// Whether the store was saved by a newer version of the app: then only `UpdateScreen` shows,
     /// as updating opens it and trying again wouldn't.
@@ -109,10 +109,14 @@ struct WorkoutLauncher: View {
                 .ignoresSafeArea()
                 .overlay {
                     if failedTry != nil {
-                        UnreadScreen {
-                            guard failedTry == tries else { return }
-                            tries += 1
-                        }
+                        UnreadScreen(tryAgain: tryAgain)
+                    }
+                }
+                // Coming back to the app tries again too: what stopped it, such as full storage,
+                // or a phone not yet unlocked since it restarted, may be over.
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    if sceneReturn.comesBack(at: phase) {
+                        tryAgain()
                     }
                 }
                 .task(id: tries) {
@@ -168,6 +172,12 @@ struct WorkoutLauncher: View {
         case .finished:
             FinishedScreen(session: session)
         }
+    }
+
+    /// Runs the launch again, once the last try has failed.
+    private func tryAgain() {
+        guard failedTry == tries else { return }
+        tries += 1
     }
 
     private var healthClient: HealthClient {

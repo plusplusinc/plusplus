@@ -87,9 +87,7 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
             app.tapBack()
             XCTAssertTrue(title.disappears(), "The chevron did not pop")
             XCTAssertEqual(app.workoutRowLabels, ["Chest"], "The untouched new one was listed")
-            app.buttons["New workout"].tap()
-            XCTAssertEqual(title.value(becoming: "New workout"), "New workout")
-            app.addExercise("Pull-up, Pull-up bar", searching: "pullup")
+            createWorkoutFromSearch(in: app)
             XCTAssertEqual(title.value(becoming: "Back"), "Back")
             XCTAssertFalse(app.buttons["Menu"].exists, "++ shows on a pushed workout")
             attach(named: "pushed-workout")
@@ -126,6 +124,21 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
             attach(named: "chevron-renamed")
         }
         workoutsFilter(in: app)
+    }
+
+    /// Makes "Back" with Create workout from a search its name doesn't match, picking Pull-up as
+    /// Add exercise rises by itself. The search ends with it, so the caller finds ++ and every
+    /// workout, the new one included, on the way back.
+    @MainActor
+    private func createWorkoutFromSearch(in app: XCUIApplication) {
+        app.search(for: "legday")
+        XCTAssertEqual(reading(app.workoutRowLabels, becoming: [], within: 2), [])
+        app.buttons["workouts.create"].tap()
+        let close = app.buttons["Close"]
+        XCTAssertTrue(close.appears(), "Add exercise didn't rise on the new workout")
+        app.search(for: "pullup")
+        app.pickerRows["Pull-up, Pull-up bar"].tap()
+        XCTAssertTrue(app.buttons["BackButton"].appears(), "Picking left Add exercise open")
     }
 
     /// The filters' wire, on "Chest day" (a barbell and a bench) and "Back" (a pull-up bar):

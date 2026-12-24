@@ -39,6 +39,10 @@ extension WeekUITests {
             let pull = addable["Pull"]
             XCTAssertTrue(pull.appears(), "Add workout doesn't list Pull")
             XCTAssertTrue(pull.settles(), "Pull kept moving as the sheet rose")
+            // By the one rule every search has (`WorkoutNamerTests`): punctuation doesn't count.
+            app.search(for: "pu-ll")
+            XCTAssertTrue(pull.appears(), "\u{201C}pu-ll\u{201D} doesn't find Pull")
+            XCTAssertTrue(pull.settles(), "Pull kept moving as search opened")
             pull.tap()
             XCTAssertTrue(pull.disappears(), "The sheet stayed up after the add")
             let order = ["1, Legs", "2, Push", "3, Pull"]

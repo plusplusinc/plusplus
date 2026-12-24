@@ -7,6 +7,18 @@ extension WorkoutPhase {
         return ending.beat == .began
     }
 
+    /// Whether the line under the workout's name reads the sets done, rather than the day it is
+    /// next: past Start's beats and short of End's, a finish's hold under its "++" included, so
+    /// the line keeps still until the screen after it shows.
+    public var showsSetsDone: Bool {
+        switch self {
+        case .idle, .starting: false
+        case .ending: isEndBegun
+        case .running, .loggingEarly, .countingIn, .held, .marking, .movingOn, .closing,
+             .fadingOn, .resting: true
+        }
+    }
+
     /// The workout session End took from the store, while the list still draws it.
     public var drawnWorkoutSession: WorkoutSession? {
         guard case let .ending(ending) = self, ending.drawsLiveWorkout else { return nil }

@@ -259,4 +259,19 @@ extension WorkoutPhaseTests {
         _ = Self.applying([.keyLeaves], to: &phase)
         #expect(!phase.isEndBegun)
     }
+
+    @Test("The line under the name reads the sets done from Start's end until an ending's key goes")
+    func setsDoneThroughAFinish() {
+        for phase in Self.everyPhase {
+            #expect(phase.showsSetsDone == (phase != .idle), "\(phase)")
+            guard phase != .idle else { continue }
+            var ended = Self.ending(from: phase)
+            #expect(ended.showsSetsDone, "A finish holds here, under its \"++\": \(phase)")
+            _ = Self.applying([.keyLeaves], to: &ended)
+            #expect(!ended.showsSetsDone, "The day comes back with End's beats: \(phase)")
+        }
+        for phase in Self.startAndEnd where !Self.isEnding(phase) {
+            #expect(!phase.showsSetsDone, "\(phase)")
+        }
+    }
 }

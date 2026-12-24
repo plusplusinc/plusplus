@@ -224,7 +224,7 @@ extension AppSession {
     public func startNew(on place: Showing = .workouts) async {
         guard !isSwitching else { return }
         addExerciseFilter = ExerciseFilter()
-        guard !current.isEmpty else {
+        guard !current.holdsNothing else {
             return show(current, on: pushedScreen(on: place))
         }
         await switchTo(pushing: pushedScreen(on: place)) { Workout() }
@@ -241,7 +241,7 @@ extension AppSession {
     ) async {
         guard !isSwitching else { return }
         await startNew(on: place)
-        guard current.isEmpty else { return }
+        guard current.holdsNothing else { return }
         // After the show, whose reset on a new workout's id would wipe it.
         addExerciseFilter = listFilter.carried
         opensAddExerciseOnShow = true
@@ -303,7 +303,7 @@ extension AppSession {
     /// Whether the open workout has anything to delete, for the workout screen's Delete: one
     /// with nothing saved has none, and one in progress is not deleted (`delete(_:)`).
     public var canDeleteOpen: Bool {
-        !current.isEmpty && workoutSession == nil
+        !current.holdsNothing && workoutSession == nil
     }
 }
 
