@@ -25,6 +25,7 @@ extension WorkoutMirror {
                 #endif
             },
             begin: { try await link.begin() },
+            run: { await link.run(from: $0) },
             end: { await link.end() },
             recover: { await link.recover() },
             mirrorAgain: { await link.mirrorAgain() },
@@ -53,6 +54,8 @@ private actor MirrorLink {
     var session: HKWorkoutSession?
     #if os(watchOS)
     var builder: HKLiveWorkoutBuilder?
+    /// Whether the session was run here: its state says so only a moment later.
+    private var hasRun = false
     #endif
 
     init(relay: MirrorRelay) {
@@ -106,21 +109,46 @@ private actor MirrorLink {
         let configuration = Self.configuration
         let store = HealthClient.store
         let session = try HKWorkoutSession(healthStore: store, configuration: configuration)
-        let builder = collect(on: session)
+        collect(on: session)
         Self.askForHeartRate()
         session.prepare()
-        let start = Date()
         await mirror()
-        session.startActivity(with: start)
-        try await builder.beginCollection(at: start)
+    }
+
+    /// Runs the session, prepared until now, and its builder. One recovered already running
+    /// comes back with its builder collecting, and neither is started again.
+    func run(from start: Date) async {
+        guard let session, let builder else { return }
+        await run(session, builder, from: start)
+    }
+
+    private func run(
+        _ session: HKWorkoutSession,
+        _ builder: HKLiveWorkoutBuilder,
+        from start: Date,
+    ) async {
+        guard !hasRun else { return }
+        hasRun = true
+        switch session.state {
+        case .notStarted, .prepared: session.startActivity(with: start)
+        case .running, .paused: break
+        default: return
+        }
+        guard builder.startDate == nil else { return }
+        do {
+            try await builder.beginCollection(at: start)
+        } catch {
+            // The link and the workout go on, with no heart rate.
+            Logger.mirror.error("Begin collection failed: \(error)")
+        }
     }
 
     /// Takes `session`, begun or recovered, in place of the last, its builder reading the sensors
     /// into the relay. A recovered session's builder comes with neither data source nor delegate,
     /// and without the first collects no heart rate (`recoverActiveWorkoutSession`).
-    @discardableResult
-    private func collect(on session: HKWorkoutSession) -> HKLiveWorkoutBuilder {
+    private func collect(on session: HKWorkoutSession) {
         take(session)
+        hasRun = false
         let builder = session.associatedWorkoutBuilder()
         builder.dataSource = HKLiveWorkoutDataSource(
             healthStore: HealthClient.store,
@@ -128,15 +156,20 @@ private actor MirrorLink {
         )
         builder.delegate = relay
         self.builder = builder
-        return builder
     }
 
+    /// Ends the session. One still prepared, as at a Discard during "Start in", is run first:
+    /// Apple documents `end()` only for a session running or stopped.
     func end() async {
         guard let session else { return }
-        session.end()
+        let builder = builder
         self.session = nil
-        guard let builder else { return }
         self.builder = nil
+        if let builder, session.state == .notStarted || session.state == .prepared {
+            await run(session, builder, from: .now)
+        }
+        session.end()
+        guard let builder else { return }
         do {
             try await builder.endCollection(at: .now)
         } catch {
@@ -204,6 +237,8 @@ private actor MirrorLink {
     func begin() async throws {
         throw MirrorError.unavailable
     }
+
+    func run(from _: Date) async { }
 
     func end() async {
         session = nil

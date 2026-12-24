@@ -47,6 +47,7 @@ extension WatchWorkout {
         let recovered = await mirror.recover() && stop == before
         if recovered {
             hasSession = true
+            sessionWaits = true // Kept from "Start in", perhaps; one running already runs on.
             stop = nil // A first answer of none, then the session after all.
         } else if !hasSession, awaitedStart == nil {
             sessionStopped(byAnotherApp: false)
