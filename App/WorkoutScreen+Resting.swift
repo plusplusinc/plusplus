@@ -37,7 +37,7 @@ import WorkoutStore
 /// do nothing. With Reduce Motion, each move is one crossfade, the dot at the word through the
 /// rest.
 ///
-/// Between two sets of one plain exercise, the rest takes the figures' slot (`SetRest`); done one
+/// Between two sets of one plain exercise, the rest takes the figures' slot (`SlotCount`); done one
 /// side at a time, after a set's second side, never between its sides. From the tap, everything
 /// the log changes moves on one curve (`SetMotion.restSwap`), and the exercise's node stays
 /// steady green; with Reduce Motion it crossfades in and out.

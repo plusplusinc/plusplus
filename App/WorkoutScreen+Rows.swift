@@ -47,7 +47,7 @@ extension WorkoutScreen {
 
     /// A row's content: its label, and under it its rest, as part of the row, so the row's own
     /// stretch of rail runs through the room it opens. A rest between sets, drawn inside the
-    /// label, reads to VoiceOver as its own element after it (`SetRest.spoken`).
+    /// label, reads to VoiceOver as its own element after it (`SlotCount.spoken`).
     func rowContent(
         _ item: WorkoutExercise,
         current: WorkoutExercise.ID?,

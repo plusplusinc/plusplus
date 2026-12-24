@@ -139,7 +139,7 @@ extension WorkoutScreen {
     /// on the way to it (Start, a move), "Start in", held at its full count until the screen
     /// comes to rest on it. On a reps set, its "Start in" the same way, else the rest or its
     /// figures.
-    func setWait(of id: WorkoutExercise.ID, current: WorkoutExercise.ID?) -> SetRest? {
+    func setWait(of id: WorkoutExercise.ID, current: WorkoutExercise.ID?) -> SlotCount? {
         let rest = setRest(of: id, current: current)
         guard id == current, let shown, let row = workout.exercises.first(where: { $0.id == id })
         else { return rest }
@@ -157,7 +157,7 @@ extension WorkoutScreen {
         if let logged = phase.loggedAndDrawn ?? phase.endingHidden, logged.row == id,
            let kept = logs?.loggedCount(of: logged)
         {
-            return SetRest(
+            return SlotCount(
                 isRunning: true,
                 length: kept.length,
                 pausedLeft: kept.left,
@@ -171,7 +171,7 @@ extension WorkoutScreen {
             return startIn(count, on: shown, time: time, loggedEarly: countBeats.earlyLog)
         case let .doing(timed?):
             let workoutSession = shown.workoutSession
-            return SetRest(
+            return SlotCount(
                 isRunning: true,
                 length: timed.length,
                 ends: workoutSession.date(ofClock: timed.endClock),
@@ -203,7 +203,7 @@ extension WorkoutScreen {
     /// A reps set's "Start in" in the figures' slot, as a timed set's: running at rest on it or
     /// out of a rest; held at its full count on the way to it (Start, a move) where one is due;
     /// else nil, and the set's figures stand.
-    private func repsStartIn(of row: WorkoutExercise, in shown: LiveWorkout) -> SetRest? {
+    private func repsStartIn(of row: WorkoutExercise, in shown: LiveWorkout) -> SlotCount? {
         guard case .reps = row.plan.target, let set = shown.currentSet,
               set.row == row.id, phase.loggedAndDrawn == nil
         else { return nil }
@@ -226,10 +226,10 @@ extension WorkoutScreen {
         on shown: LiveWorkout,
         time: String? = nil,
         loggedEarly: Date? = nil,
-    ) -> SetRest {
+    ) -> SlotCount {
         let workoutSession = shown.workoutSession
         let zero = count.startClock - LiveWorkout.startInHold
-        return SetRest(
+        return SlotCount(
             isRunning: true,
             length: shown.startInLength,
             ends: workoutSession.date(ofClock: zero),
@@ -242,9 +242,9 @@ extension WorkoutScreen {
     }
 
     /// "Start in" held at its full count, its set still on the way.
-    private func fullStartIn(on shown: LiveWorkout, time: String? = nil) -> SetRest {
+    private func fullStartIn(on shown: LiveWorkout, time: String? = nil) -> SlotCount {
         let length = shown.startInLength
-        return SetRest(
+        return SlotCount(
             isRunning: true,
             length: length,
             pausedLeft: Double(length),

@@ -22,7 +22,7 @@ struct RestSnapshotTests {
         let detail: [String]
         var focus: RowFocus?
         var bars: SetProgress?
-        var setRest: SetRest?
+        var setRest: SlotCount?
         var isDone = false
         var isNextUp = false
         var rest = RestBlock(stage: .none, length: 0)
@@ -130,7 +130,7 @@ struct RestSnapshotTests {
             detail: ["3 × 10 reps", "25 lb/side"],
             focus: Self.bench(set: 1, isDone: true),
             bars: SetProgress(done: 1, total: 3, spoken: "1 of 3 sets done"),
-            setRest: SetRest(isRunning: true, length: 90, pausedLeft: 62),
+            setRest: SlotCount(isRunning: true, length: 90, pausedLeft: 62),
         )
         assertThemedSnapshots(
             of: screen([current, next], current: current.id, keys: Self.restKeys(left: 62)),

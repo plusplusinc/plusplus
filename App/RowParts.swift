@@ -6,7 +6,7 @@ import WorkoutStore
 /// finished, whether it is next after a rest, and on the current exercise what follows its set.
 struct RowParts {
     let bars: SetProgress?
-    let restBetween: SetRest?
+    let restBetween: SlotCount?
     let restAfter: RestBlock
     let restBefore: RestBlock
     let isDone: Bool

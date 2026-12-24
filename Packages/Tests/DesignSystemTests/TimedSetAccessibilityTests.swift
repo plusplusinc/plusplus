@@ -22,7 +22,7 @@ struct TimedSetAccessibilityTests {
 
     /// The current exercise with `wait` in its figures' place, and the wait's own element after
     /// it, as the workout screen puts them.
-    private func exercise(_ wait: SetRest, after: String? = nil) -> some View {
+    private func exercise(_ wait: SlotCount, after: String? = nil) -> some View {
         var focus = Self.focus
         focus.after = after ?? focus.after
         return VStack {
@@ -46,7 +46,7 @@ struct TimedSetAccessibilityTests {
 
     @Test("Landing on Start in: name, set, time, start in 10 seconds, then Start in's time")
     func startIn() throws {
-        let wait = SetRest(
+        let wait = SlotCount(
             isRunning: true,
             length: 10,
             pausedLeft: 10,
@@ -60,7 +60,7 @@ struct TimedSetAccessibilityTests {
 
     @Test("The set's own count reads as the time left, never as Rest")
     func counting() throws {
-        let wait = SetRest(isRunning: true, length: 30, pausedLeft: 18, kind: .count)
+        let wait = SlotCount(isRunning: true, length: 30, pausedLeft: 18, kind: .count)
         let read = try read(exercise(wait, after: "then rest 0:30"))
         #expect(read.first == "Plank, Set 1 of 3, then rest 0:30")
         #expect(read.last == "Time left: 18 seconds")

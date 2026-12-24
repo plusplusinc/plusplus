@@ -7,8 +7,8 @@ import Testing
 /// has their place, there while a timed set counts.
 @Suite("The words under a set's figures")
 struct SetRoomUnderTests {
-    private static func wait(_ kind: SetRest.Kind) -> SetRest {
-        SetRest(isRunning: true, length: 30, kind: kind)
+    private static func wait(_ kind: SlotCount.Kind) -> SlotCount {
+        SlotCount(isRunning: true, length: 30, kind: kind)
     }
 
     @Test("A timed set's own count keeps what follows the set under it")

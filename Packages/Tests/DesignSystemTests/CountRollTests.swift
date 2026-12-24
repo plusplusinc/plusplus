@@ -3,7 +3,7 @@ import Testing
 @testable import DesignSystem
 
 /// Which changes of a count's figure roll and which come at once (`RestBlock.rolls`), and when a
-/// rest between sets lets its figure turn (`SetRest.turnsFigure`).
+/// rest between sets lets its figure turn (`SlotCount.turnsFigure`).
 struct CountRollTests {
     private static let running = RestBlock(stage: .open, length: 60, ends: .now + 30)
     private static let held = RestBlock(stage: .open, length: 60, ends: .now + 30, pausedLeft: 30)
@@ -51,7 +51,7 @@ struct CountRollTests {
         // Leaving while paused, a wait is held by its going.
         #expect(paused.holding(at: .now).figureKey(skips: 0) != running)
         // A rest between sets paused keeps its roll, as a rest between exercises does.
-        let pausedBetweenSets = SetRest(
+        let pausedBetweenSets = SlotCount(
             isRunning: true,
             length: 60,
             pausedLeft: 30,
@@ -63,8 +63,8 @@ struct CountRollTests {
 
     @Test("A count that runs out keeps its figure through 0:00 and the swap back")
     func runOut() {
-        let running = SetRest(isRunning: true, length: 60, ends: .now + 1, turns: true)
-        let over = SetRest(isRunning: false, length: 60, ends: .now, isOver: true)
+        let running = SlotCount(isRunning: true, length: 60, ends: .now + 1, turns: true)
+        let over = SlotCount(isRunning: false, length: 60, ends: .now, isOver: true)
         #expect(over.block.figureKey(skips: 0) == running.block.figureKey(skips: 0))
         // Between exercises its room closes, and leaving at 0:00, it holds nothing.
         #expect(RestBlock.closed.figureKey(skips: 0) == Self.running.figureKey(skips: 0))
@@ -76,10 +76,10 @@ struct CountRollTests {
 
     @Test("A rest between sets turns its figure once up and as it goes, never as it comes in")
     func restBetweenSets() {
-        let coming = SetRest(isRunning: true, length: 60, turns: false)
-        let up = SetRest(isRunning: true, length: 60, turns: true)
+        let coming = SlotCount(isRunning: true, length: 60, turns: false)
+        let up = SlotCount(isRunning: true, length: 60, turns: true)
         // Skip rest cuts the count to 0:00 in the change that sends it back.
-        let going = SetRest(isRunning: false, length: 60, isOver: true, turns: false)
+        let going = SlotCount(isRunning: false, length: 60, isOver: true, turns: false)
         #expect(!coming.turnsFigure)
         #expect(up.turnsFigure)
         #expect(going.turnsFigure)

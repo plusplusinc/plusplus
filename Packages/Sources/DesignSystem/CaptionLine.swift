@@ -121,7 +121,7 @@ public struct CaptionInPlace: Equatable {
     var focus: RowFocus
     var isResting: Bool
 
-    public init(focus: RowFocus, setRest: SetRest?) {
+    public init(focus: RowFocus, setRest: SlotCount?) {
         self.focus = focus
         isResting = setRest?.isResting == true
     }
