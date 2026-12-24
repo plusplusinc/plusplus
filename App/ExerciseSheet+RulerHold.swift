@@ -5,14 +5,10 @@ import WorkoutStore
 /// The sheet's values while a ruler moves: held in the sheet (`RulerHold`), written to the
 /// workout as the finger lifts and as the ruler rests.
 extension ExerciseSheet {
-    /// The row as shown: the row as stored, with what a moving ruler has changed in its plan
-    /// over it. A change lands in the hold while a ruler moves, in the workout at once otherwise.
+    /// The row as shown. A change lands in the hold while a ruler moves, in the workout at once
+    /// otherwise.
     var held: Binding<WorkoutExercise> {
-        Binding {
-            var row = hold.current(item)
-            row.plan = hold.edit?.plan(over: row.plan) ?? row.plan
-            return row
-        } set: { changed in
+        Binding { hold.row(over: item) } set: { changed in
             if let changed = hold.change(changed, stored: hold.current(item)) {
                 item = changed
             }
@@ -65,14 +61,8 @@ extension ExerciseSheet {
     /// Writes what a drag has changed as it lifts and as the ruler rests, then tells
     /// `onRulerMotion`, whose lift saves at once. Only what the drag changed is written.
     func rulerMoved(_ motion: RulerMotion) {
-        if let edit = hold.move(motion) {
-            let plan = edit.plan(over: item.plan)
-            if plan != item.plan {
-                var row = item
-                row.plan = plan
-                hold.wrote(row, over: item)
-                item = row
-            }
+        if let row = hold.move(motion, over: item) {
+            item = row
         }
         if let edit = roundRestHold.move(motion), let rounds,
            rounds.isAuto.wrappedValue || Int(rounds.seconds()) != edit.to
@@ -81,6 +71,27 @@ extension ExerciseSheet {
             rounds.set(edit.to)
         }
         onRulerMotion(motion)
+    }
+}
+
+/// A row held while a ruler moves, by the exercise's sheet and a set's own (`SetSheet`).
+extension RulerHold<WorkoutExercise> {
+    /// The row to show: as stored, with what a moving ruler has changed in its plan over it.
+    func row(over stored: WorkoutExercise) -> WorkoutExercise {
+        var row = current(stored)
+        row.plan = edit?.plan(over: row.plan) ?? row.plan
+        return row
+    }
+
+    /// The row to write as the ruler moves (`move(_:)`), over the row as `stored` then; nil when
+    /// the drag changes nothing of it.
+    mutating func move(_ motion: RulerMotion, over stored: WorkoutExercise) -> WorkoutExercise? {
+        guard let plan = move(motion)?.plan(over: stored.plan), plan != stored.plan
+        else { return nil }
+        var row = stored
+        row.plan = plan
+        wrote(row, over: stored)
+        return row
     }
 }
 
