@@ -39,8 +39,8 @@ struct WatchRoot: View {
 
     var body: some View {
         content
-            // In the background the words go, so the picture watchOS brings the app back on
-            // is the "++" alone too. A lowered wrist is not the background, and keeps them.
+            // In the background the idle page goes, so the picture watchOS brings the app back
+            // on is the large "++" too. A lowered wrist is not the background, and keeps it.
             .task(id: scenePhase == .background) {
                 hasSettled = false
                 guard scenePhase != .background,
@@ -126,7 +126,7 @@ struct WatchRoot: View {
                 act: workout.tap,
             )
         } else {
-            OpeningPage(isStarting: workout.isStarting, hasSettled: $hasSettled)
+            OpeningPage(isStarting: workout.isStarting, hasSettled: hasSettled)
         }
     }
 
