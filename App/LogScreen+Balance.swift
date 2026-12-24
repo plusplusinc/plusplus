@@ -6,9 +6,9 @@ import WorkoutStore
 // Balance: each muscle group's sets over the period, fewest first. A tap opens a group in place,
 // on a card under its bar: when it was last trained, then the saved workouts that train it, most
 // sets first, each with the sets it gives the group and when it is next in the routine. A workout
-// opens just that one, pushed onto Log, and back returns to Balance as it was. Past
-// `workoutsShown`, "See all" lists the rest there too. A group no workout trains says so over
-// Create workout, a new one whose Add exercise comes up on that group.
+// opens just that one, pushed onto Log, and back returns to Balance as it was. With two or more
+// past `workoutsShown`, "See all" lists the rest there too; one more is listed at once, as its row
+// takes no more room than See all's. A group no workout trains says so over Create workout, a new one whose Add exercise comes up on that group.
 
 extension LogScreen {
     /// How many workouts an open group lists before See all.
@@ -78,6 +78,7 @@ extension LogScreen {
         next: WorkoutNext,
     ) -> some View {
         let showsAll = fullGroups.contains(group.group)
+            || workouts.count <= Self.workoutsShown + 1
         let shown = showsAll ? workouts : Array(workouts.prefix(Self.workoutsShown))
         return Card(group.group.name) {
             Text(AttributedString.monoNumbers(
