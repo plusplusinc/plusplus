@@ -208,9 +208,8 @@ extension WorkoutScreen {
     ///
     /// `holdingStill`, as after a finish: `change` is made at once, and the screen holds still
     /// until it goes, the key up, the bar as it was (`WorkoutPhase.isEndBegun`), the list as
-    /// drawn, so through the "++" and the trip through the drawer nothing in it moves, as under a
-    /// drawer opened by hand. None of the motion plays: Log replaces the screen under the
-    /// closing drawer, and its going settles the phase with no animation (`stopSequence()`), so
+    /// drawn, so through the "++" and the rest after it nothing in it moves. None of the motion
+    /// plays: the screen after a workout takes its place, and its going settles the phase with no animation (`stopSequence()`), so
     /// the workout next opens at rest. Returns false when a second End is refused.
     @discardableResult
     func end(holdingStill: Bool = false, _ change: () -> Void) -> Bool {

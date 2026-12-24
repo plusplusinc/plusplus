@@ -61,6 +61,8 @@ extension WatchWorkout {
             if end.finished {
                 await sendHeartRates(of: session)
             }
+            // A Start while that was sent has a workout session of its own.
+            guard awaitedStart == nil, !isInProgress else { return }
             await endSession()
         }
     }
