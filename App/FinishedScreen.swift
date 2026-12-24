@@ -45,7 +45,8 @@ struct FinishedScreen: View {
     }
 
     private func content(_ finished: FinishedWorkout) -> some View {
-        ScrollView {
+        let times = finished.workoutSession.timesOfDay(locale: locale)
+        return ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 title(finished.workoutSession)
                 Group {
@@ -57,6 +58,8 @@ struct FinishedScreen: View {
                         heartRate: finished.heartRateLine?.runs.map { run in
                             run.map { CGPoint(x: $0.at, y: $0.level) }
                         } ?? [],
+                        start: times.start,
+                        finish: times.finish,
                         spoken: finished.spokenTimeline(locale: locale),
                     )
                     InfoRow(

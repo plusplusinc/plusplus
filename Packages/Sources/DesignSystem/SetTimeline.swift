@@ -5,7 +5,11 @@ import SwiftUI
 /// done. A set done at more than its plan asked has a green cap over its bar; one at less stops
 /// short, a yellow cap in the room it left. Height says it as well as color does.
 ///
-/// It draws itself once, from the start to the end, as it comes in; with Reduce Motion it is
+/// The words over the bars name each color shown, in that color: "Sets, 3 over plan, 2 under
+/// plan", or "Sets" alone. The line they stand on has "Start" and "Finish" under its ends, each
+/// with its time of day, so a short workout with a few bars still reads as time.
+///
+/// The chart draws itself once, from the start to the end, as it comes in; with Reduce Motion it is
 /// there already. VoiceOver reads it as one element, `spoken`.
 public struct SetTimeline: View {
     public struct Mark: Hashable {
@@ -24,14 +28,26 @@ public struct SetTimeline: View {
     /// Points from 0 to 1 across and, from the lowest beat to the highest, up; a run for each
     /// stretch with no gap in it.
     private let heartRate: [[CGPoint]]
+    private let start: String
+    private let finish: String
     private let spoken: String
 
     @State private var isDrawn = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
 
-    public init(marks: [Mark], heartRate: [[CGPoint]] = [], spoken: String) {
+    /// `start` and `finish` are its times of day, "6:12 AM".
+    public init(
+        marks: [Mark],
+        heartRate: [[CGPoint]] = [],
+        start: String,
+        finish: String,
+        spoken: String,
+    ) {
         self.marks = marks
         self.heartRate = heartRate
+        self.start = start
+        self.finish = finish
         self.spoken = spoken
     }
 
@@ -41,7 +57,7 @@ public struct SetTimeline: View {
     private static let lineHeight: CGFloat = 72
 
     public var body: some View {
-        VStack(spacing: Spacing.sm) {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
             if !heartRate.isEmpty {
                 HeartRateShape(runs: heartRate)
                     .stroke(
@@ -49,27 +65,82 @@ public struct SetTimeline: View {
                         style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round),
                     )
                     .frame(height: Self.lineHeight)
+                    .drawn(isDrawn || reduceMotion)
                     // The heart rate can come over from the Watch after the screen has.
                     .transition(.opacity)
             }
-            ZStack {
-                BarsShape(marks: marks, part: .done).fill(.pp(.done))
-                BarsShape(marks: marks, part: .more).fill(.pp(.accent))
-                BarsShape(marks: marks, part: .less).fill(.pp(.less))
+            Text(heading)
+                .font(.ppRowDetail)
+            VStack(spacing: 0) {
+                ZStack {
+                    BarsShape(marks: marks, part: .done).fill(.pp(.done))
+                    BarsShape(marks: marks, part: .more).fill(.pp(.accent))
+                    BarsShape(marks: marks, part: .less).fill(.pp(.less))
+                }
+                .frame(height: TimelineBars.height)
+                Rectangle()
+                    .fill(.pp(.rail))
+                    .frame(height: 1)
             }
-            .frame(height: TimelineBars.height)
-        }
-        .mask(alignment: .leading) {
-            // Past the edges, so no round end is cut.
-            Rectangle()
-                .padding(-Spacing.xs)
-                .scaleEffect(x: isDrawn || reduceMotion ? 1 : 0, anchor: .leading)
+            .drawn(isDrawn || reduceMotion)
+            ends
         }
         .animation(Self.drawing, value: isDrawn)
         .animation(.fade, value: heartRate.isEmpty)
         .onAppear { isDrawn = true }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
+    }
+
+    /// "Sets, 3 over plan, 2 under plan", each part in its bars' color.
+    private var heading: AttributedString {
+        let ways: [(count: Int, words: String, color: ColorToken)] = [
+            (marks.count(where: \.isMore), "over plan", .accentThin),
+            (marks.count(where: \.isLess), "under plan", .less),
+        ]
+        return ways.filter { $0.count > 0 }
+            .reduce(into: Self.text("Sets", color: .done)) { line, way in
+                let count = way.count.formatted(.number.locale(locale))
+                line += Self.text(", ", color: .textSecondary)
+                line += Self.text("\(count)\u{00A0}\(way.words)", color: way.color)
+            }
+    }
+
+    private static func text(_ text: String, color: ColorToken) -> AttributedString {
+        var text = AttributedString.monoNumbers(text, font: .ppRowDetailNumber)
+        text.foregroundColor = .pp(color)
+        return text
+    }
+
+    /// Under the line's two ends; the times go where the text is too large for them.
+    private var ends: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Spacing.md) {
+                Text(AttributedString.monoNumbers("Start \(start)", font: .ppCaptionNumber))
+                Spacer(minLength: 0)
+                Text(AttributedString.monoNumbers("Finish \(finish)", font: .ppCaptionNumber))
+            }
+            HStack(spacing: Spacing.md) {
+                Text("Start")
+                Spacer(minLength: 0)
+                Text("Finish")
+            }
+        }
+        .lineLimit(1)
+        .font(.ppCaption)
+        .foregroundStyle(.pp(.textSecondary))
+    }
+}
+
+extension View {
+    /// Drawn whole, or not yet: shown from its leading edge to its trailing one between the two.
+    fileprivate func drawn(_ isDrawn: Bool) -> some View {
+        mask(alignment: .leading) {
+            // Past the edges, so no round end is cut.
+            Rectangle()
+                .padding(-Spacing.xs)
+                .scaleEffect(x: isDrawn ? 1 : 0, anchor: .leading)
+        }
     }
 }
 
@@ -177,8 +248,19 @@ private nonisolated struct HeartRateShape: Shape {
         return CGPoint(x: place / 89, y: 0.5 + 0.4 * sin(place / 3))
     }
     VStack(spacing: Spacing.xl) {
-        SetTimeline(marks: marks, heartRate: [line], spoken: "16 sets")
-        SetTimeline(marks: marks, spoken: "16 sets")
+        SetTimeline(
+            marks: marks,
+            heartRate: [line],
+            start: "6:12 AM",
+            finish: "6:54 AM",
+            spoken: "16 sets",
+        )
+        SetTimeline(
+            marks: [0.1, 0.3, 0.6].map { SetTimeline.Mark(at: $0) },
+            start: "7:54 AM",
+            finish: "7:54 AM",
+            spoken: "3 sets",
+        )
     }
     .padding(Spacing.md)
     .background(Color.pp(.background))
