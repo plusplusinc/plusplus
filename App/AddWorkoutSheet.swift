@@ -19,7 +19,9 @@ import WorkoutStore
 /// workout to the order's end and closes the sheet (`onAdd`). "Create workout" is the matches'
 /// last row, where Add exercise puts its Create row, before any "Also needs" section, and is
 /// there with no filter on too, so the sheet always offers it, alone when nothing else is left
-/// to add: it closes the sheet and pushes a new workout to be built (`onCreate`).
+/// to add: it closes the sheet and pushes a new workout to be built (`onCreate`). With a search
+/// typed it reads Create “…” and makes one of that name, as on Workouts, and goes while a row has
+/// exactly that name.
 ///
 /// A row held opens the system's context menu with Delete, red with a trash, the row lifted on
 /// a rounded platter, as Add exercise's hold menu and the Workouts list's are. It asks first in
@@ -32,7 +34,7 @@ struct AddWorkoutSheet: View {
     /// Names and orders the workouts' equipment, and the Equipment filter's choices.
     let equipment: EquipmentList
     let onAdd: (Workout.ID) -> Void
-    let onCreate: () -> Void
+    let onCreate: (_ name: String) -> Void
     /// Deletes the workout; it is gone from `workouts` once stored.
     let onDelete: (Workout.ID) async -> Void
     /// Runs as search opens or a filter's button is tapped, in the tap's own transaction.
@@ -112,9 +114,12 @@ struct AddWorkoutSheet: View {
             workouts.compactMap { workout in workout.summary.map { (workout.id, $0) } },
             uniquingKeysWith: { first, _ in first },
         )
-        let items = Self.items(searched, filter: filter, equipment: equipment) {
-            summaries[$0.id]
-        }
+        let searched = searched
+        let filtered = filter.filtered(searched, equipment: equipment) { summaries[$0.id] }
+        let items = WorkoutsItem.items(
+            filtered,
+            creating: namer.createdName(from: query, among: searched, offersUnnamed: true),
+        )
         let fullBar = WorkoutSummary.fullBarMinutes(among: items.compactMap {
             $0.workout.flatMap { summaries[$0.id] }
         })
@@ -124,8 +129,8 @@ struct AddWorkoutSheet: View {
                     switch item {
                     case let .workout(workout):
                         row(workout, summary: summaries[workout.id], fullBar: fullBar)
-                    case .create:
-                        createRow
+                    case let .create(name):
+                        createRow(named: name)
                     case let .needs(piece):
                         NeedsHeader(
                             needed: equipment.needed(piece) ?? "",
@@ -147,19 +152,6 @@ struct AddWorkoutSheet: View {
         // As the system's search does: a drag down the list drops the keyboard.
         .scrollDismissesKeyboard(.immediately)
         .containerBackground(Color.pp(.background), for: .navigation)
-    }
-
-    /// The Workouts list's entries for `workouts` under `filter`, with Create workout the last
-    /// of the matches whether or not a filter is on.
-    static func items(
-        _ workouts: [Workout],
-        filter: WorkoutFilter,
-        equipment: EquipmentList,
-        summary: (Workout) -> WorkoutSummary?,
-    ) -> [WorkoutsItem] {
-        let filtered = filter.filtered(workouts, equipment: equipment, summary: summary)
-        let items = WorkoutsItem.items(filtered, filter: filter)
-        return filter.isOn ? items : items + [.create]
     }
 
     /// The workouts whose shown names hold the typed words, or all of them with none typed, as
@@ -184,9 +176,11 @@ struct AddWorkoutSheet: View {
         }
     }
 
-    private var createRow: some View {
-        Button(action: onCreate) {
-            CreateLabel(title: "Create workout", detail: nil)
+    private func createRow(named name: String) -> some View {
+        Button {
+            onCreate(name)
+        } label: {
+            CreateLabel(title: WorkoutsItem.createTitle(named: name), detail: nil)
                 .listRowRoom()
                 .contentShape(.rect)
         }
@@ -228,7 +222,7 @@ struct AddWorkoutSheet: View {
         namer: .muscleGroupsOnly,
         equipment: .builtIn,
         onAdd: { _ in },
-        onCreate: { },
+        onCreate: { _ in },
         onDelete: { _ in },
         onExpand: { },
     )

@@ -216,26 +216,39 @@ extension AppSession {
     }
 
     /// Pushes a new, empty workout onto the Workouts screen; an empty one open already is shown
-    /// as it is. Nothing is saved for the new workout until it changes. Either
-    /// way Add exercise starts with no filter: to the person, New is a different workout.
+    /// as it is. Nothing is saved for the new workout until it changes. Either way Add exercise
+    /// starts with no filter: to the person, New is a different workout.
     public func startNew() async {
-        guard !isSwitching else { return }
-        addExerciseFilter = ExerciseFilter()
-        guard !current.holdsNothing else {
-            return show(current)
-        }
-        await switchTo { Workout() }
+        await startNew(named: "", pushing: .pushedWorkout)
     }
 
-    /// New from the Workouts list's Create workout row, shown while any of its filters is on:
-    /// `startNew()`, then Add
-    /// exercise starts on the list's Muscle and Equipment filters, its Length carrying nothing,
-    /// and comes up by itself once the workout screen has arrived and the new workout has rested
+    /// `startNew()`, on `pushed`, for a workout with a `name`, typed in a search: that one is
+    /// always made, and saved at once, as an exercise made from a search is. False when another
+    /// switch took the tap.
+    @discardableResult
+    func startNew(named name: String, pushing pushed: Screen) async -> Bool {
+        guard !isSwitching else { return false }
+        addExerciseFilter = ExerciseFilter()
+        guard !(name.isEmpty && current.holdsNothing) else {
+            show(current, on: pushed)
+            return true
+        }
+        let made = Workout(name: name)
+        await switchTo(pushing: pushed) { made }
+        guard current.id == made.id else { return false }
+        if !name.isEmpty {
+            save(current)
+        }
+        return true
+    }
+
+    /// New from the Workouts list's Create row, shown while any of its filters is on or a search
+    /// is typed: `startNew()`, with the `name` typed, if any, then Add exercise starts on the
+    /// list's Muscle and Equipment filters, its Length carrying nothing, and comes up by itself
+    /// once the workout screen has arrived and the new workout has rested
     /// (`takeAddExerciseOnShow(after:isTouched:)`), with no filter if none carried.
-    public func startNew(from listFilter: WorkoutFilter) async {
-        guard !isSwitching else { return }
-        await startNew()
-        guard current.holdsNothing else { return }
+    public func startNew(from listFilter: WorkoutFilter, named name: String = "") async {
+        guard await startNew(named: name, pushing: .pushedWorkout) else { return }
         // After the show, whose reset on a new workout's id would wipe it.
         addExerciseFilter = listFilter.carried
         opensAddExerciseOnShow = true

@@ -172,11 +172,15 @@ struct WorkoutFilterTests {
         _ filter: WorkoutFilter,
         query: String = "",
     ) throws -> [String] {
-        let items = try WorkoutsItem.items(filtered(filter), filter: filter, query: query)
-        return items.map { item in
+        let name = try WorkoutNamer.standard.createdName(
+            from: query,
+            among: workouts(),
+            offersUnnamed: filter.isOn,
+        )
+        return try WorkoutsItem.items(filtered(filter), creating: name).map { item in
             switch item {
             case let .workout(workout): workout.name
-            case .create: "+"
+            case let .create(name): "+" + name
             case let .needs(piece): "needs \(piece.rawValue)"
             }
         }
@@ -185,10 +189,13 @@ struct WorkoutFilterTests {
     @Test("Create workout ends the matches, before Also needs, only under a filter or a search")
     func createRowPlace() throws {
         #expect(try !Self.listed(WorkoutFilter()).contains("+"))
-        let searched = try Self.listed(WorkoutFilter(), query: "e")
-        #expect(try searched == Self.workouts().map(\.name) + ["+"])
-        // With nothing in it to match, a search narrows nothing and offers nothing.
-        #expect(try !Self.listed(WorkoutFilter(), query: " - ").contains("+"))
+        // A search offers the name typed, as Create exercise's does, until a workout has it.
+        #expect(try Self.listed(WorkoutFilter(), query: " leg day ").last == "+Leg day")
+        #expect(try Self.listed(WorkoutFilter(), query: "leg").last == "+Leg")
+        #expect(try !Self.listed(WorkoutFilter(), query: "legs").contains { $0.hasPrefix("+") })
+        let narrowed = WorkoutFilter(muscleGroups: [.chest])
+        #expect(try !Self.listed(narrowed, query: "LEGS").contains { $0.hasPrefix("+") })
+        #expect(try !Self.listed(WorkoutFilter(), query: "  ").contains("+"))
         #expect(try Self.listed(WorkoutFilter(equipment: [.piece(.dumbbells), .piece(.bench)]))
             .prefix(3) == ["Bench", "Rows", "+"])
         // Nothing matches: Create comes first, over the sections.

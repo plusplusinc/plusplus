@@ -181,16 +181,10 @@ extension AppSession {
     /// pushes it onto Week, where back returns; an empty one open already is the one added. As
     /// `startNew()`, nothing is saved for it until it changes, and Add exercise starts with no
     /// filter. Left empty, it leaves the order as it is left (`popWorkout()`), so the order never
-    /// holds a workout that is not stored.
-    public func startNewInWeek() async {
-        guard !isSwitching else { return }
-        addExerciseFilter = ExerciseFilter()
-        if current.holdsNothing {
-            show(current, on: .weekWorkout)
-        } else {
-            await switchTo(pushing: .weekWorkout) { Workout() }
-        }
-        guard screen == .weekWorkout, current.holdsNothing else { return }
+    /// holds a workout that is not stored. Made with a `name`, typed in the sheet's search, it is
+    /// saved at once and stays.
+    public func startNewInWeek(named name: String = "") async {
+        guard await startNew(named: name, pushing: .weekWorkout) else { return }
         addToWeek(current.id)
     }
 

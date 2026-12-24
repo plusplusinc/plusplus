@@ -21,12 +21,12 @@ extension WeekScreen {
     /// soon (2026-12-03).
     static let sheetGone: Duration = .milliseconds(250)
 
-    /// Closes the sheet and pushes a new workout to be built; its row waits to enter until the
-    /// pop brings Routine back (`onScreenArrival`).
-    func create() {
+    /// Closes the sheet and pushes a new workout to be built, with the `name` typed in its search,
+    /// if any; its row waits to enter until the pop brings Routine back (`onScreenArrival`).
+    func create(named name: String) {
         isAdding = false
         arrival.wait { [session] in
-            await session.startNewInWeek()
+            await session.startNewInWeek(named: name)
             return session.screen == .weekWorkout ? session.opened.id : nil
         }
     }

@@ -24,9 +24,11 @@ import WorkoutStore
 /// Search is Add exercise's (`BarSearch`): a round button at the bar's trailing edge, always
 /// there, whose field ++ turns into and which covers the title's small copy. Typed words narrow
 /// the list, within the filters, to the workouts whose names hold them
-/// (`WorkoutNamer.workouts(_:matching:)`), and end the matches in Create workout, the only row
-/// when nothing matches, so there is no no-results view. A tap that leaves the list drops the
-/// keyboard; the words hold and clear as the filters do, and a new workout ends the search.
+/// (`WorkoutNamer.workouts(_:matching:)`), and end the matches in Create “…”, the only row when
+/// nothing matches, so there is no no-results view; it makes a workout of the name typed, and
+/// goes while a workout has exactly that name, as Create exercise's does. A tap that leaves the
+/// list drops the keyboard; the words hold and clear as the filters do, and a new workout ends
+/// the search.
 ///
 /// A row swiped left shows the system's red Delete, and a row held opens the system's context
 /// menu with Delete, red with a trash, the held row lifted on a rounded platter in the screen's
@@ -87,8 +89,12 @@ struct WorkoutsScreen: View {
             listed.compactMap { workout in workout.summary.map { (workout.id, $0) } },
             uniquingKeysWith: { first, _ in first },
         )
+        let shown = shown
         let filtered = filter.filtered(shown, equipment: equipment) { summaries[$0.id] }
-        let items = WorkoutsItem.items(filtered, filter: filter, query: query)
+        let items = WorkoutsItem.items(
+            filtered,
+            creating: namer.createdName(from: query, among: shown, offersUnnamed: filter.isOn),
+        )
         // Every row shown sets the scale, a section's included.
         let fullBar = WorkoutSummary.fullBarMinutes(among: items.compactMap {
             $0.workout.flatMap { summaries[$0.id] }
@@ -134,8 +140,8 @@ struct WorkoutsScreen: View {
                                     next: next,
                                     fullBar: fullBar,
                                 )
-                            case .create:
-                                createRow
+                            case let .create(name):
+                                createRow(named: name)
                             case let .needs(piece):
                                 needsHeader(piece)
                             }
@@ -159,9 +165,9 @@ struct WorkoutsScreen: View {
             .onAppear { takeOrder() }
             .onDisappear {
                 takeOrder()
-                // A new workout's name need not match the words, which would hide it on the
-                // way back.
-                if session.screen.isPushed, session.current.holdsNothing {
+                // A new workout ends the search: one with no name yet need not match the words,
+                // which would hide it on the way back.
+                if session.screen.isPushed, session.current.exercises.isEmpty {
                     search.wrappedValue = ""
                     searchPhase = .closed
                 }
@@ -301,19 +307,22 @@ struct WorkoutsScreen: View {
 }
 
 extension WorkoutsScreen {
-    /// "Create workout", while any filter is on or a search is typed, after the matches and before
-    /// "Also needs", as Add exercise places its Create row: a new blank workout, whose Add exercise
-    /// rises by itself on the list's Muscle and Equipment filters, which the gray line names as Add
-    /// exercise's Create row names its own. Length and the typed words carry nothing, so alone
-    /// they give no line.
-    private var createRow: some View {
+    /// Create “…” with the `name` a search typed, or "Create workout" under a filter alone, after
+    /// the matches and before "Also needs", as Add exercise places its Create row: a new workout
+    /// of that name, whose Add exercise rises by itself on the list's Muscle and Equipment
+    /// filters, which the gray line names as Add exercise's Create row names its own. Length
+    /// carries nothing, so alone it gives no line.
+    private func createRow(named name: String) -> some View {
         Button {
             UIApplication.shared.dropKeyboard()
-            Task { await session.startNew(from: filter) }
+            Task { await session.startNew(from: filter, named: name) }
         } label: {
-            CreateLabel(title: "Create workout", detail: filter.carried.carriedLine(equipment))
-                .listRowRoom()
-                .contentShape(.rect)
+            CreateLabel(
+                title: WorkoutsItem.createTitle(named: name),
+                detail: filter.carried.carriedLine(equipment),
+            )
+            .listRowRoom()
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)

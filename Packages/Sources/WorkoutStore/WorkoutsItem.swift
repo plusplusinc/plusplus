@@ -2,7 +2,8 @@
 /// "Also needs" heading.
 public enum WorkoutsItem: Identifiable, Sendable {
     case workout(Workout)
-    case create
+    /// Create workout, or with a name typed in search, Create “…”; `name` is empty with none.
+    case create(name: String)
     case needs(Equipment)
 
     public enum Key: Hashable, Sendable {
@@ -27,17 +28,17 @@ public enum WorkoutsItem: Identifiable, Sendable {
         }
     }
 
-    /// The matches, Create workout, then each section under its heading, as Add exercise lists
-    /// its Create row: while any filter is on or the `query` searched has something to match
-    /// (`WorkoutNamer.workouts(_:matching:)`), the last of the matches, and the only row when
-    /// nothing matches and nothing is a piece short.
-    public static func items(
-        _ filtered: FilteredWorkouts,
-        filter: WorkoutFilter,
-        query: String = "",
-    ) -> [Self] {
-        let offersCreate = filter.isOn || !lettersAndDigits(query).isEmpty
-        let create: [Self] = offersCreate ? [.create] : []
+    /// What the Create row reads, as Add exercise's.
+    public static func createTitle(named name: String) -> String {
+        name.isEmpty ? "Create workout" : "Create \u{201C}\(name)\u{201D}"
+    }
+
+    /// The matches, the Create row for the name
+    /// `WorkoutNamer.createdName(from:among:offersUnnamed:)` gives, none for nil, then each
+    /// section under its heading, as Add exercise lists its own: Create is the last of the
+    /// matches, and the only row when nothing matches and nothing is a piece short.
+    public static func items(_ filtered: FilteredWorkouts, creating name: String?) -> [Self] {
+        let create: [Self] = name.map { [.create(name: $0)] } ?? []
         return filtered.matches.map(workout) + create + filtered.alsoNeeds.flatMap { section in
             [.needs(section.piece)] + section.items.map(Self.workout)
         }

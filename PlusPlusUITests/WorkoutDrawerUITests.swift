@@ -126,14 +126,16 @@ final nonisolated class WorkoutDrawerUITests: XCTestCase {
         workoutsFilter(in: app)
     }
 
-    /// Makes "Back" with Create workout from a search its name doesn't match, picking Pull-up as
+    /// Makes "Back", typed in a search nothing matches, with its Create row, picking Pull-up as
     /// Add exercise rises by itself. The search ends with it, so the caller finds ++ and every
     /// workout, the new one included, on the way back.
     @MainActor
     private func createWorkoutFromSearch(in app: XCUIApplication) {
-        app.search(for: "legday")
+        app.search(for: "back")
         XCTAssertEqual(reading(app.workoutRowLabels, becoming: [], within: 2), [])
-        app.buttons["workouts.create"].tap()
+        let create = app.buttons["workouts.create"]
+        XCTAssertEqual(create.label, "Create \u{201C}Back\u{201D}")
+        create.tap()
         let close = app.buttons["Close"]
         XCTAssertTrue(close.appears(), "Add exercise didn't rise on the new workout")
         app.search(for: "pullup")
