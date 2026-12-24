@@ -37,7 +37,7 @@ user last set, nil if never, and `isRestAuto`, true while rest follows the reps 
 keeps `rest` for when Auto goes off; and its superset's `roundRest` and `isRoundRestAuto`, the
 same on every member, nil and true on a plain row. A rest out of range reads as never set.
 Since V26 it also holds each set's own reps, seconds, and weights, each with a flag for whether
-they count (`SetValues`). Every save stores every row's plan, default or not, setting only
+they count (`SetValues`). Every save stores every row's plan, setting only
 the fields that changed, so an unchanged row stays clean. A row's `supersetID`, optional,
 joins it to the rows next to it with the same id; a workout is normalized as it loads
 (`normalizeSupersets()`). Writes save through `saveOrRollback(_:)`, which undoes a failed

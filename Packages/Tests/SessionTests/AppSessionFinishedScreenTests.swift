@@ -122,6 +122,65 @@ struct AppSessionFinishedScreenTests {
         #expect(stored.first?.sets.first?.numbers.weight?.amount == 500)
     }
 
+    /// The second set, logged on the Watch out of reach before the phone's Finish.
+    private func lateSet(of session: AppSession) throws -> LinkAction {
+        let start = try #require(session.finished?.workoutSession.startedAt)
+        let set = PlannedSet(row: workout.exercises[0].id, round: 2, side: nil)
+        return LinkAction(seq: 1, at: start.addingTimeInterval(200), action: .log(set))
+    }
+
+    @Test("A set joined late keeps the numbers the Watch showed, and the plan taken follows it")
+    func lateSetAfterAdopting() async throws {
+        let session = try await finished()
+        session.showFinished()
+        let set = try #require(session.finished?.workoutSession.sets.first?.planned)
+        try session.correct(set, to: bench(at: 500, of: session))
+        session.adopt(workout.exercises[0].id, true)
+        #expect(session.current.exercises[0].plan.sets == 1)
+
+        let ended = try #require(session.finished?.workoutSession)
+        let joined = try #require(await session.join([lateSet(of: session)], to: ended))
+        #expect(joined.sets.count == 2)
+        #expect(joined.sets.last?.numbers == workout.exercises[0].plannedNumbers(round: 2))
+        #expect(session.current.exercises[0].plan.sets == 2)
+    }
+
+    @Test("A set put right keeps one joined late, though Log has read the workout again since")
+    func correctAfterLateSet() async throws {
+        let session = try await finished()
+        await session.writesLanded()
+        await session.refreshLog()
+        session.showFinished()
+        let ended = try #require(session.finished?.workoutSession)
+        // As Log reads it once Apple Health has it.
+        session.finished?.workoutSession.healthWorkoutID = UUID()
+        _ = try await session.join([lateSet(of: session)], to: ended)
+        #expect(session.finished?.workoutSession.sets.count == 2)
+
+        try session.correct(ended.sets[0].planned, to: bench(at: 500, of: session))
+        await session.writesLanded()
+        let stored = try #require(await fixture.store().finishedWorkoutSessions().first)
+        #expect(stored.sets.count == 2)
+        #expect(stored.sets.first?.numbers.weight?.amount == 500)
+    }
+
+    @Test("A plan edited since the finish keeps the edit through a choice and one taken back")
+    func adoptAfterEdit() async throws {
+        let session = try await finished()
+        session.showFinished()
+        var row = session.current.exercises[0]
+        row.plan.rest = .byHand(seconds: 45)
+        var edited = session.current
+        edited.update(row)
+        session.save(edited)
+
+        for takesDone in [true, false] {
+            session.adopt(row.id, takesDone)
+            #expect(session.current.exercises[0].plan.rest == .byHand(seconds: 45))
+        }
+        #expect(session.current.exercises[0].plan == row.plan)
+    }
+
     @Test("Heart rate for another workout is dropped")
     func heartRateOfAnother() async throws {
         let session = try await finished()
