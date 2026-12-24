@@ -47,12 +47,6 @@ struct WorkoutTimeLabelSnapshotTests {
         .notSetUp,
     ]
 
-    /// Each face, as the button shows it.
-    private static let faces: [HeartRateFace] = [
-        .reading("124", rate: 124), .reading("68", rate: 68), .looking, .stopped, .missing,
-        .notSetUp,
-    ]
-
     @Test("Heart rate: three digits, two, and what stands for them, each centered in one width")
     func heartRate() {
         assertThemedSnapshots(
