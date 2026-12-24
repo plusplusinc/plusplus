@@ -14,6 +14,8 @@
 #   scripts/pr-check.sh push [branch]        # before a push of HEAD to the branch (by default the
 #                                            # one checked out): fails if HEAD drops its pushed
 #                                            # commits or reverts main; lists the PR's files
+#   scripts/pr-check.sh start <branch>       # an empty commit pushed to the branch, from any
+#                                            # worktree, when Xcode Cloud never started on it
 #
 # Needs `gh` signed in (GH_TOKEN in CI). Polls about once a minute. Run it inside a checkout.
 # It reads the no-code list from PR_CHECK_BASE (default origin/main), never the working tree,
@@ -37,7 +39,7 @@ START_MINUTES=${PR_CHECK_START_MINUTES:-3}
 EARLIER_COMMITS=5
 
 usage() {
-    sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
@@ -148,7 +150,8 @@ wait_for() {
             [ "$state" = pending ] || break
         elif [ -z "$state" ] && [ "$SECONDS" -ge "$start_deadline" ]; then
             fail "Xcode Cloud has not started on $sha after $START_MINUTES min. Either GitHub's \
-event never reached it (push an empty commit, as /pr says), or the PR changed only paths Xcode \
+event never reached it (scripts/pr-check.sh start <branch>, as /pr says), or the PR changed only \
+paths Xcode \
 Cloud's start condition skips but .github/no-code-paths does not list (docs/pr-check.md).\
 $(earlier_failure "$sha")"
         fi
@@ -306,6 +309,20 @@ git merge origin/$branch too, and bring main in only by git merge origin/main."
     git -C "$ROOT" diff --stat origin/main...HEAD
 }
 
+# For a push Xcode Cloud never started on: an empty commit on the branch's tip at origin, made
+# and pushed with no checkout of the branch, so it runs from any worktree and nothing is typed
+# for zsh to read `$commit:refs` as a modifier in. The branch's own worktree pulls it afterward.
+#
+#   start <branch>
+start() {
+    local branch=$1 tip commit
+    git -C "$ROOT" fetch --quiet origin "$branch" || fail "could not fetch $branch from origin"
+    tip=$(git -C "$ROOT" rev-parse FETCH_HEAD)
+    commit=$(git -C "$ROOT" commit-tree "${tip}^{tree}" -p "$tip" -m "Start Xcode Cloud")
+    git -C "$ROOT" push --quiet origin "${commit}:refs/heads/${branch}"
+    echo "pushed ${commit:0:8}, an empty commit on ${tip:0:8}, to $branch; a worktree on it needs git pull"
+}
+
 route() {
     local paths verdict
     require_base
@@ -385,5 +402,6 @@ case "${1:-}" in
     reverts) [ "$#" -eq 3 ] || usage; reverts "$2" "$3" ;;
     body) [ "$#" -eq 1 ] || usage; body ;;
     push) [ "$#" -le 2 ] || usage; push_check "${2:-}" ;;
+    start) [ "$#" -eq 2 ] || usage; start "$2" ;;
     *) usage ;;
 esac
