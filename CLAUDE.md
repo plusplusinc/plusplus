@@ -30,13 +30,14 @@ targets are the layers. A target cannot import what it does not list, so the com
 the arrows; SwiftLint custom rules catch the imports and idioms it cannot.
 
 ```
-App ──> DesignSystem   (SwiftUI only, no domain code)
- ├────> Session ──> WorkoutStore   (the open workout and its sets, observable; no UI)
- │         ├────> Health ──> WorkoutStore   (Apple Health, via HealthKit)
- │         ├────> Reminders ──> WorkoutStore   (local notifications)
+App ──> DesignSystem ──> ColorTokens   (SwiftUI, no domain code)
+ ├────> Session ──> WorkoutStore   (the open workout, observable; no UI)
+ │         ├────> Health ──> WorkoutStore   (HealthKit)
+ │         ├────> Reminders ──> WorkoutStore   (notifications)
  │         └────> Calendars ──> WorkoutStore   (EventKit)
  ├────> Health, Reminders, Calendars
- └────> WorkoutStore   (domain types, SwiftData, and workout naming; no UI)
+ └────> WorkoutStore ──> LiveActivity   (domain types, SwiftData, naming; no UI)
+WorkoutActivity ──> ColorTokens, LiveActivity   (the widget)
 ```
 
 `Session`, `Health`, `Reminders`, and `Calendars` ship in the `WorkoutStore` product.

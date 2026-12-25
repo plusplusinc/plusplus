@@ -87,6 +87,29 @@ extension LinkBothEndsTests {
         _ = link
     }
 
+    @Test("A late state of the workout before last brings neither back")
+    func lateStateOfAnEarlierWorkout() async throws {
+        let link = try await start()
+        #expect(await eventually { agree() })
+        let first = try #require(session.workoutSession?.id)
+        let late = try #require(wire.fromPhone.withLock { $0 }.last {
+            if case .state = $0.body { $0.session == first } else { false }
+        })
+        session.finish(at: .now)
+        #expect(await eventually { watch.linked == nil })
+
+        session.start(on: workout.id, at: .now)
+        wire.connect()
+        #expect(await eventually { agree() })
+        session.finish(at: .now)
+        #expect(await eventually { watch.linked == nil })
+
+        try wire.toWatch(late)
+        await watchCaughtUp()
+        #expect(watch.linked == nil)
+        _ = link
+    }
+
     @Test("Sets held with no workout session wait unsent, and go as soon as one begins")
     func heldWaitForASession() async throws {
         let link = try await start()

@@ -1,63 +1,13 @@
+import ColorTokens
+import LiveActivity
 import SwiftUI
 
-/// The app's colors the activity draws with, from this extension's copies of the design
-/// system's colorsets (`ppAccent` and the rest), which follow the phone's appearance.
-enum Ink {
-    static let background = Color("ppBackground")
-    static let primary = Color("ppTextPrimary")
-    static let secondary = Color("ppTextSecondary")
-    /// Green: what's active.
-    static let accent = Color("ppAccent")
-    /// `accent` for the caption's small words and numbers: darker in light, as in the app.
-    static let accentThin = Color("ppAccentThin")
-    /// Purple: done, and nothing else.
-    static let done = Color("ppDone")
-    /// A set still to do.
-    static let toDo = Color("ppToDo")
-    /// Red: the heart beside a heart rate, and nothing else.
-    static let heartRate = Color("ppHeartRate")
-}
-
 extension WorkoutActivityState {
-    /// The state as the card draws it past the content's stale date, which the app sets to a
-    /// rest's or a "Start in"'s end, though the app is asleep and can't say so. Past a rest,
-    /// the set it names is up, its bar green; a timed set's count runs from its own dates, and
-    /// any other count is gone. Past a "Start in", it is gone, and the set's count runs. Past a
-    /// timed set's count, the activity as its log leaves it, the rest after it or what's next.
-    /// With nothing due to change, paused too, the stale date is when the heart rate stops being
-    /// fresh, and the rest stays as it is. Past any stale date there is no heart rate, whose age
-    /// isn't known by then.
-    func drawn(isStale: Bool) -> Self {
-        guard isStale else { return self }
-        if !isPaused, let ended = whenCountEnds.first {
-            return ended
-        }
-        var next = self
-        next.heartRate = nil
-        guard !isPaused else { return next }
-        guard isResting else {
-            next.startInEnd = nil
-            return next
-        }
-        next.isResting = false
-        next.isRestBeforeExercise = false
-        next.count = nextCount
-        next.nextCount = nil
-        next.next = nextOnceUp
-        next.nextOnceUp = nil
-        if let set = bars.firstIndex(where: { $0.contains(.toDo) }),
-           let side = bars[set].firstIndex(of: .toDo)
-        {
-            next.bars[set][side] = .current
-        }
-        return next
-    }
-
     /// The color of the island's key line: green while a set is up, gray while resting, paused
     /// or not, since a pause grays only the workout's time. Never purple, which says done, and
     /// a rest isn't.
     var tint: Color {
-        isResting ? Ink.secondary : Ink.accent
+        isResting ? Color.pp(.textSecondary) : Color.pp(.accent)
     }
 
     /// The card's title: "Rest" resting before another exercise, else the line.
@@ -77,7 +27,7 @@ extension WorkoutActivityState {
     var caption: AttributedString {
         // Resting before another exercise, its place belongs to a set not begun.
         guard !isRestBeforeExercise else { return AttributedString() }
-        let color: Color? = isFinishing ? Ink.done : isResting ? nil : Ink.accentThin
+        let color: Color? = isFinishing ? Color.pp(.done) : isResting ? nil : Color.pp(.accentThin)
         var parts: [AttributedString] = []
         if let place {
             var number = AttributedString(place.number.formatted())
@@ -117,9 +67,10 @@ struct NextText: View {
 
     var body: some View {
         // Dimmer than the gray only while it reads: 4.5:1 or more with Increase Contrast on.
-        let dimmer = Ink.secondary.opacity(contrast == .increased ? 1 : 0.7)
+        let dimmer = Color.pp(.textSecondary).opacity(contrast == .increased ? 1 : 0.7)
         let label = next.label.map { Text($0).foregroundStyle(dimmer) }
-        let text = Text(next.text).foregroundStyle(next.label == nil ? Ink.secondary : Ink.primary)
+        let text = Text(next.text)
+            .foregroundStyle(next.label == nil ? Color.pp(.textSecondary) : Color.pp(.textPrimary))
         Group {
             if let detail = next.detail {
                 VStack(alignment: .trailing, spacing: 2) {
@@ -128,7 +79,7 @@ struct NextText: View {
                     }
                     name(text, lines: 1)
                     Text(detail)
-                        .foregroundStyle(Ink.primary)
+                        .foregroundStyle(Color.pp(.textPrimary))
                         .lineLimit(1)
                         .fixedSize()
                 }
@@ -136,8 +87,11 @@ struct NextText: View {
                       let (head, tail) = Self.halves(of: next.text, after: next.label ?? "")
             {
                 VStack(alignment: .trailing, spacing: 2) {
-                    name(Text("\(label) \(Text(head).foregroundStyle(Ink.primary))"), lines: 1)
-                    name(Text(tail).foregroundStyle(Ink.primary), lines: 1)
+                    name(
+                        Text("\(label) \(Text(head).foregroundStyle(Color.pp(.textPrimary)))"),
+                        lines: 1,
+                    )
+                    name(Text(tail).foregroundStyle(Color.pp(.textPrimary)), lines: 1)
                 }
             } else if let label {
                 VStack(alignment: .trailing, spacing: 2) {
@@ -198,7 +152,7 @@ struct RestBar: View {
 
     var body: some View {
         Capsule()
-            .fill(Ink.toDo)
+            .fill(Color.pp(.toDo))
             .frame(height: height)
             .overlay {
                 if let held = count.held {
@@ -215,7 +169,7 @@ struct RestBar: View {
                     }
                 }
             }
-            .tint(Ink.done)
+            .tint(Color.pp(.done))
             .accessibilityHidden(true)
     }
 }
@@ -227,7 +181,7 @@ extension View {
     func smallText() -> some View {
         font(.footnote.weight(.medium))
             .fontDesign(.monospaced)
-            .foregroundStyle(Ink.secondary)
+            .foregroundStyle(Color.pp(.textSecondary))
     }
 }
 
@@ -254,9 +208,9 @@ struct ActivityBars: View {
 
     private func color(_ bar: WorkoutActivityState.Bar) -> Color {
         switch bar {
-        case .done: Ink.done
-        case .current: Ink.accent
-        case .toDo: Ink.toDo
+        case .done: Color.pp(.done)
+        case .current: Color.pp(.accent)
+        case .toDo: Color.pp(.toDo)
         }
     }
 }
@@ -338,7 +292,7 @@ struct WorkoutTime: View {
             }
         }
         .monospacedDigit()
-        .foregroundStyle(state.isPaused ? Ink.secondary : Ink.primary)
+        .foregroundStyle(state.isPaused ? Color.pp(.textSecondary) : Color.pp(.textPrimary))
     }
 }
 
@@ -353,11 +307,11 @@ struct HeartRateText: View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Image(systemName: "heart.fill")
                 .imageScale(.small)
-                .foregroundStyle(Ink.heartRate)
+                .foregroundStyle(Color.pp(.heartRate))
             Text(beats.formatted())
                 .fontWeight(.medium)
                 .fontDesign(.monospaced)
-                .foregroundStyle(Ink.primary)
+                .foregroundStyle(Color.pp(.textPrimary))
                 .rolls(on: beats, reduceMotion: reduceMotion)
         }
         .lineLimit(1)
@@ -389,7 +343,7 @@ struct StartInText: View {
                 }
             }
             .monospacedDigit()
-            .foregroundStyle(Ink.secondary)
+            .foregroundStyle(Color.pp(.textSecondary))
         }
     }
 }

@@ -226,7 +226,8 @@ extension LinkBothEndsTests {
         session.finish(at: .now)
         #expect(await eventually { opens.withLock { $0 } == 1 })
         await session.healthJobsLanded()
-        try? await Task.sleep(for: .milliseconds(300))
+        // Both its changes and its end have had their turn to go out.
+        #expect(await eventually { link.queuedEnds[id] != nil && link.pendingState == nil })
         #expect(sends.withLock { $0 } == 0)
         #expect(opens.withLock { $0 } == 1)
         #expect(health.saves.withLock { $0 }.map(\.workout.id) == [id])

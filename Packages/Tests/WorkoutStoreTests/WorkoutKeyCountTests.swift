@@ -216,9 +216,9 @@ struct WorkoutKeyCountTests {
     @Test("Moving out of a rest onto the same exercise the key is the count's, the rest's end's")
     func fromRest() throws {
         let live = try Self.loggedFirst()
-        var move = try WorkoutPhase.Move(set: #require(live.currentSet), way: .onward, beat: .shown)
-        move.isFromRest = true
-        let key = Self.key(live, phase: .movingOn(move))
+        let set = try #require(live.currentSet)
+        let leaving = WorkoutPhase.LeavingRest(set: set, isBack: false, motion: .moving(.shown))
+        let key = Self.key(live, phase: .leavingRest(leaving))
         #expect(key.drawnCount == .counting)
         #expect(key.role == .count("Log early"))
     }
@@ -338,16 +338,16 @@ extension WorkoutKeyCountTests {
     /// Back after time away during the rest before a later set of the same plank: the count
     /// begun from then opens on a fresh "Start in" though the plan has none there, and the key
     /// reads it as the count's slot does, rather than "Log early" from the plan alone. Back
-    /// within `missedBy`, the count runs from the rest's end, and the key is Log early.
+    /// within `missedBy`, the count runs from the rest's end, and the key is Log early. Just past
+    /// it, 1.5 s late, as a screen busy at the rest's end is, the key is the same through the
+    /// swap back and once at rest: "Log early" never shows and then leaves.
     @Test("Out of a rest missed by time away onto the same exercise, the key and the count agree")
     func fromRestAfterTimeAway() throws {
         let logged = try Self.loggedFirst()
         let next = try #require(logged.currentSet)
         #expect(logged.startIn(before: next) == 0, "None due before a later set")
         let rest = try #require(logged.rest())
-        var move = WorkoutPhase.Move(set: next, way: .onward, beat: .shown)
-        move.isFromRest = true
-        for (away, stage) in [(30.0, CountStage.startIn), (0.5, .counting)] {
+        for (away, stage) in [(30.0, CountStage.startIn), (1.5, .startIn), (0.5, .counting)] {
             let back = logged.workoutSession.date(ofClock: rest.leaveClock + away)
             let live = LiveWorkout(
                 workout: logged.workout,
@@ -358,8 +358,17 @@ extension WorkoutKeyCountTests {
             let status: StatusOfSet = stage == .startIn
                 ? .countingIn(count) : .doing(live.timedSet)
             for phase in [
-                WorkoutPhase.movingOn(move),
-                .fadingOn(next, isShown: false, isFromRest: true),
+                WorkoutPhase.leavingRest(
+                    .init(set: rest.after, isBack: false, motion: .moving(.shown)),
+                ),
+                .leavingRest(.init(set: rest.after, isBack: false, motion: .fading)),
+                .resting(.init(
+                    set: rest.after,
+                    isBack: false,
+                    isWithinExercise: true,
+                    beat: .returning,
+                )),
+                .atRest(in: live.landing(at: back)),
             ] {
                 let key = Self.key(live, phase: phase)
                 #expect(key.statusOfSet == status, "Back \(away) s, \(phase)")

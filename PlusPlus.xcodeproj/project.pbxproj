@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		000000000000000000000019 /* WorkoutStore in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000018 /* WorkoutStore */; };
 		00000000000000000000001C /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = 00000000000000000000001B /* DesignSystem */; };
+		8B42AF9330DE1DF500B351E9 /* LockScreenCard in Frameworks */ = {isa = PBXBuildFile; productRef = 8B42AF9230DE1DF500B351E9 /* LockScreenCard */; };
 		8B5F034A30BC0DA300E3D583 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8B5F034930BC0DA300E3D583 /* WidgetKit.framework */; };
 		8B5F034C30BC0DA300E3D583 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8B5F034B30BC0DA300E3D583 /* SwiftUI.framework */; };
 		8B5F035730BC0DA300E3D583 /* WorkoutActivityExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8B5F034730BC0DA300E3D583 /* WorkoutActivityExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -105,6 +106,7 @@
 			files = (
 				8B5F034C30BC0DA300E3D583 /* SwiftUI.framework in Frameworks */,
 				8B5F034A30BC0DA300E3D583 /* WidgetKit.framework in Frameworks */,
+				8B42AF9330DE1DF500B351E9 /* LockScreenCard in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -219,6 +221,7 @@
 			);
 			name = WorkoutActivityExtension;
 			packageProductDependencies = (
+				8B42AF9230DE1DF500B351E9 /* LockScreenCard */,
 			);
 			productName = WorkoutActivityExtension;
 			productReference = 8B5F034730BC0DA300E3D583 /* WorkoutActivityExtension.appex */;
@@ -532,6 +535,11 @@
 		00000000000000000000001B /* DesignSystem */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = DesignSystem;
+		};
+		8B42AF9230DE1DF500B351E9 /* LockScreenCard */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 000000000000000000000014 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = LockScreenCard;
 		};
 		8B9CCB2730BB01DB009DBD08 /* DesignSystem */ = {
 			isa = XCSwiftPackageProductDependency;

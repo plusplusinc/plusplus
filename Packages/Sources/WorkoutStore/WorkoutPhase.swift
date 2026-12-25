@@ -36,14 +36,16 @@ public enum WorkoutPhase: Equatable, Sendable {
     /// shown it.
     case closing(PlannedSet, isShown: Bool)
     /// With no motion, a set logged that moves the workout on, or past its last set, in one
-    /// fade. `isShown` once the fade has shown it. `isFromRest` where the fade plays at the end
-    /// of the rest after it, as a move from the rest's word does (`Move.isFromRest`).
-    case fadingOn(PlannedSet, isShown: Bool, isFromRest: Bool = false)
+    /// fade. `isShown` once the fade has shown it.
+    case fadingOn(PlannedSet, isShown: Bool)
     /// From End's choice until Start has come back up: the workout as it was, for the bar.
     case ending(Ending)
     /// A set logged that moves the workout on to another exercise after a rest: the row left
-    /// closes, the rest counts down under it, and at its end the move goes on from its landing.
+    /// closes, the rest counts down under it, and at its end the screen goes on from it
+    /// (`leavingRest`).
     case resting(Resting)
+    /// A rest between exercises over: the way from it to the next one.
+    case leavingRest(LeavingRest)
 
     /// Start's beats: `pressed`, then `growing` and `landed`, or with no motion `fadingIn`.
     /// `pressed` covers the hold after the press and the scroll to the
@@ -124,9 +126,6 @@ public enum WorkoutPhase: Equatable, Sendable {
         /// Which way it goes, onward or back, and whether back into a later round.
         public let way: MoveWay
         public internal(set) var beat: Beat
-        /// Whether the move sets off from a rest, whose row has already closed: the key comes
-        /// back with the next set's words, not the set logged's.
-        public internal(set) var isFromRest = false
 
         /// A move's beats, in order.
         public enum Beat: Comparable, Sendable {
@@ -273,13 +272,13 @@ public enum WorkoutPhase: Equatable, Sendable {
             self = .movingOn(move)
         case let .closing(set, false):
             self = .closing(set, isShown: true)
-        case let .fadingOn(set, false, isFromRest):
-            self = .fadingOn(set, isShown: true, isFromRest: isFromRest)
+        case let .fadingOn(set, false):
+            self = .fadingOn(set, isShown: true)
         case var .resting(rest) where rest.beat == .logged:
             rest.beat = .shown
             self = .resting(rest)
         case .idle, .starting, .running, .loggingEarly, .countingIn, .held, .movingOn, .closing,
-             .fadingOn, .resting, .ending:
+             .fadingOn, .resting, .leavingRest, .ending:
             return false
         }
         return true
@@ -303,17 +302,20 @@ public enum WorkoutPhase: Equatable, Sendable {
         advance(from: .shifting, to: .rolled)
     }
 
-    /// A move, a close, or a fade is over: back at rest, in `situation`, its count begun as the
-    /// move lands.
+    /// A move, a close, or a fade is over, out of a rest or not: back at rest, in `situation`, its
+    /// count begun as the move lands.
     @discardableResult
     public mutating func settle(in situation: WorkoutSituation) -> Bool {
         switch self {
         case let .movingOn(move) where move.hasRolled:
             self = .atRest(in: situation)
-        case .closing(_, true), .fadingOn(_, true, _):
+        case let .leavingRest(leaving)
+            where leaving.motion == .fading || leaving.motion == .moving(.rolled):
+            self = .atRest(in: situation)
+        case .closing(_, true), .fadingOn(_, true):
             self = .atRest(in: situation)
         case .idle, .starting, .running, .loggingEarly, .countingIn, .held, .marking, .movingOn,
-             .closing, .fadingOn, .resting, .ending:
+             .closing, .fadingOn, .resting, .leavingRest, .ending:
             return false
         }
         return true
@@ -325,7 +327,7 @@ public enum WorkoutPhase: Equatable, Sendable {
         case .idle, .starting(.pressed), .ending: false
         case .starting(.growing), .starting(.landed), .starting(.fadingIn), .running,
              .loggingEarly, .countingIn, .held, .marking, .movingOn, .closing, .fadingOn,
-             .resting: true
+             .resting, .leavingRest: true
         }
     }
 
@@ -333,7 +335,7 @@ public enum WorkoutPhase: Equatable, Sendable {
     /// in a rest, whose own keys show.
     private var isBetweenSets: Bool {
         switch self {
-        case .held, .marking, .movingOn, .closing, .fadingOn: true
+        case .held, .marking, .movingOn, .closing, .fadingOn, .leavingRest: true
         case let .resting(rest): rest.beat == .logged || rest.beat == .returning
         case .idle, .starting, .running, .loggingEarly, .countingIn, .ending: false
         }
@@ -352,10 +354,18 @@ public enum WorkoutPhase: Equatable, Sendable {
         return true
     }
 
+    /// A move out of a rest keeps a move's beats.
     private mutating func advance(from beat: Move.Beat, to next: Move.Beat) -> Bool {
-        guard case var .movingOn(move) = self, move.beat == beat else { return false }
-        move.beat = next
-        self = .movingOn(move)
+        switch self {
+        case var .movingOn(move) where move.beat == beat:
+            move.beat = next
+            self = .movingOn(move)
+        case var .leavingRest(leaving) where leaving.beat == beat:
+            leaving.motion = .moving(next)
+            self = .leavingRest(leaving)
+        default:
+            return false
+        }
         return true
     }
 
@@ -364,7 +374,7 @@ public enum WorkoutPhase: Equatable, Sendable {
     /// Whether the workout moves on from a set logged: to another exercise, or past its last.
     public var isMovingOn: Bool {
         switch self {
-        case .marking, .movingOn, .closing, .fadingOn: true
+        case .marking, .movingOn, .closing, .fadingOn, .leavingRest: true
         // Until its close is over: the rows change height under it.
         // Between two sets of one, no row changes height.
         case let .resting(rest): !rest.isWithinExercise && rest.beat < .settled
@@ -381,7 +391,8 @@ public enum WorkoutPhase: Equatable, Sendable {
         case .starting(.landed), .starting(.fadingIn): .keepingRoom
         case let .ending(ending) where ending.beat >= .keyLeaving: .givingUpRoom
         case .idle, .starting(.pressed), .starting(.growing), .running, .loggingEarly,
-             .countingIn, .held, .marking, .movingOn, .closing, .fadingOn, .resting, .ending: nil
+             .countingIn, .held, .marking, .movingOn, .closing, .fadingOn, .resting,
+             .leavingRest, .ending: nil
         }
     }
 }
