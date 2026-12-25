@@ -1,0 +1,106 @@
+import Foundation
+import Testing
+@testable import WorkoutStore
+
+/// The heart rate a ride is held to: which rows have one, what carries it, and the link's copy.
+@Suite("Heart rate target")
+struct HeartRateTargetTests {
+    private static let own = HeartRateTarget.range(HeartRateRange(low: 118, high: 136))
+    private static let zones = [
+        HeartRateRange(low: nil, high: 113),
+        HeartRateRange(low: 114, high: 132),
+        HeartRateRange(low: 133, high: nil),
+    ]
+
+    @Test("A ride starts on zone 2, and nothing else has a target")
+    func starts() {
+        for exercise in Exercise.builtIn {
+            let target = exercise.defaultPlan(in: .pounds).heartRateTarget
+            #expect(target == (exercise.course == .bike ? .zone(2) : nil), "\(exercise.name)")
+        }
+    }
+
+    @Test("A zone is the person's own, and one they don't have is no target")
+    func resolves() {
+        #expect(HeartRateTarget.zone(1).range(in: Self.zones) == Self.zones[0])
+        #expect(HeartRateTarget.zone(3).range(in: Self.zones) == Self.zones[2])
+        #expect(HeartRateTarget.zone(4).range(in: Self.zones) == nil)
+        #expect(HeartRateTarget.zone(2).range(in: []) == nil)
+        #expect(HeartRateTarget.off.range(in: Self.zones) == nil)
+        #expect(Self.own.range(in: []) == HeartRateRange(low: 118, high: 136))
+    }
+
+    @Test("An edit's target lands on a plan changed meanwhile, and stays through another's")
+    func merges() throws {
+        let base = try DistanceTests.row("cycling", in: .pounds).plan
+        var edited = base
+        edited.heartRateTarget = Self.own
+        var meanwhile = base
+        meanwhile.sets = 4
+        let merged = meanwhile.merging(edited, since: base)
+        #expect(merged.sets == 4)
+        #expect(merged.heartRateTarget == Self.own)
+        #expect(edited.merging(meanwhile, since: base) == merged)
+    }
+
+    @Test("A ride added again starts at the target it was last set to")
+    func lastSet() throws {
+        let row = try DistanceTests.row("cycling", in: .pounds)
+        var plan = row.plan
+        plan.heartRateTarget = .off
+        let last = LastNumbers(plan, setAt: .now)
+        let start = row.exercise
+            .startingPlan(in: .pounds, lastSet: last, lastLogged: nil, on: nil)
+        #expect(start.heartRateTarget == .off)
+    }
+
+    /// `workout` as the Watch reads it.
+    private static func wrist(_ workout: Workout) throws -> [ExercisePlan] {
+        let sent = try JSONEncoder().encode(WirePlan(workout, zones: zones))
+        return try JSONDecoder().decode(WirePlan.self, from: sent).workout.exercises.map(\.plan)
+    }
+
+    @Test("The Watch is sent the beats a minute a target means, open ends too, and none for none")
+    func wire() throws {
+        var ride = try DistanceTests.row("cycling", in: .pounds)
+        let targets: [(HeartRateTarget?, HeartRateRange?)] = [
+            (.zone(1), Self.zones[0]),
+            (.zone(2), Self.zones[1]),
+            (.zone(3), Self.zones[2]),
+            (Self.own, HeartRateRange(low: 118, high: 136)),
+            (.zone(5), nil),
+            (.off, nil),
+        ]
+        for (target, range) in targets {
+            ride.plan.heartRateTarget = target
+            let plan = try #require(Self.wrist(Workout(exercises: [ride])).first)
+            #expect(plan.heartRateTarget == range.map { .range($0) })
+        }
+    }
+
+    @Test("A Watch before targets reads the rest of a ride, and a phone before them sends none")
+    func olderBuilds() throws {
+        // A row as a build before targets reads it.
+        struct OlderRow: Codable {
+            var name: String
+            var sets: Int
+            var target: WireTarget
+            var rest: Int
+        }
+        struct OlderPlan: Codable {
+            var rows: [OlderRow]
+        }
+
+        let ride = try DistanceTests.row("cycling", in: .pounds)
+        let sent = try JSONEncoder()
+            .encode(WirePlan(Workout(exercises: [ride]), zones: Self.zones))
+        let read = try JSONDecoder().decode(OlderPlan.self, from: sent)
+        #expect(read.rows.map(\.name) == [ride.exercise.name])
+        #expect(read.rows.map(\.target.target) == [ride.plan.target])
+
+        let without = try JSONEncoder().encode(WirePlan(Workout(exercises: [ride])))
+        #expect(String(bytes: without, encoding: .utf8)?.contains("heartRate") == false)
+        #expect(try JSONDecoder().decode(WirePlan.self, from: without)
+            .workout.exercises[0].plan.heartRateTarget == nil)
+    }
+}

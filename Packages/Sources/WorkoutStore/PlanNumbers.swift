@@ -13,14 +13,15 @@ struct PlanNumbers: Equatable {
     var distanceBySet = SetValues<Double>()
     /// Amounts in `weight`'s unit.
     var weightBySet = SetValues<Double>()
+    var heartRateTarget: HeartRateTarget?
 
     /// The plan these give `exercise`, its rest never set, field by field: a field never stored,
     /// out of range, or for another measure reads as the exercise's default, a weight in
-    /// `weightUnit`, the app's. A weight shows only on an exercise that holds one, and in the
-    /// unit it was saved in, as a distance is. The sets' own numbers come as stored, one out of
-    /// range read as the Constant number where it is asked for (`SetValues.own(round:within:)`);
-    /// weights and distances by set are amounts in the stored weight's or distance's unit, so with
-    /// none stored there are none.
+    /// `weightUnit`, the app's. A weight shows only on an exercise that holds one, as a heart rate
+    /// target does only on a ride, and in the unit it was saved in, as a distance is. The sets'
+    /// own numbers come as stored, one out of range read as the Constant number where it is asked
+    /// for (`SetValues.own(round:within:)`); weights and distances by set are amounts in the
+    /// stored weight's or distance's unit, so with none stored there are none.
     func plan(for exercise: Exercise, weightUnit: WeightUnit) -> ExercisePlan {
         let fallback = exercise.defaultPlan(in: weightUnit)
         let distance = distance.flatMap { $0.unit.readable.contains($0.amount) ? $0 : nil }
@@ -47,6 +48,9 @@ struct PlanNumbers: Equatable {
         }
         if weight != nil {
             plan.weightBySet = weightBySet
+        }
+        if fallback.heartRateTarget != nil {
+            plan.heartRateTarget = heartRateTarget ?? fallback.heartRateTarget
         }
         return plan
     }

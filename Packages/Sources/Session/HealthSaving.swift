@@ -16,6 +16,9 @@ public final class HealthSaving {
     /// Whether asking to read heart rate would bring Apple's sheet up, as of the last read
     /// (`refreshAsksForHeartRate()`).
     public internal(set) var asksForHeartRate = false
+    /// The person's heart rate zones, the easiest first, as of the last read that worked
+    /// (`refreshHeartRateZones()`); empty with none.
+    public internal(set) var heartRateZones: [HeartRateRange] = []
     /// Told each change to `access`, for the Watch (`PhoneLink.tellHealth(_:)`).
     @ObservationIgnored var onAccess: ((HealthAccess) -> Void)?
     @ObservationIgnored let client: HealthClient

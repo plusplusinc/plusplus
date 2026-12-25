@@ -9,7 +9,7 @@ import WorkoutStore
 /// workout stands, and the Watch's actions come back to `AppSession.receive(_:at:)`. With no
 /// Watch, Start's call fails, nothing is handed over, and the phone runs as it did without one.
 public final class PhoneLink {
-    private weak var session: AppSession?
+    private(set) weak var session: AppSession?
     let mirror: WorkoutMirror
     let now: () -> Date
     /// The workout session the Watch was brought up for, by a launch before this one too, so it is
@@ -20,7 +20,7 @@ public final class PhoneLink {
     /// Whether a mirrored session is up.
     private(set) var isConnected = false
     /// Whether the Watch has answered on the mirrored session since it was handed over.
-    private var isAnswered = false
+    var isAnswered = false
     /// Rises with every state sent; the Watch keeps only the highest. It starts from the clock,
     /// so a relaunched phone's states still rise above the last one the Watch kept.
     private var rev: Int
@@ -98,16 +98,6 @@ public final class PhoneLink {
         follow(session)
     }
 
-    /// The app came back from the background: asks the Watch for what it holds, as what it
-    /// sent meanwhile may never have been applied. The Watch sends it again on its own timer
-    /// too; this brings it at once. With no link, asks the queued way (`askAgain()`).
-    public func comeForward() {
-        askAgain()
-        guard isConnected, running != nil else { return }
-        isAnswered = false
-        sayHello()
-    }
-
     // MARK: The phone's changes
 
     private func workoutChanged(_ write: AppSession.WorkoutSessionWrite?) {
@@ -142,6 +132,7 @@ public final class PhoneLink {
             isAnswered = false
             sendsPlan = true
             sayHello()
+            refreshHeartRateZones()
         case let .received(data):
             let message = LinkMessage.decoded(from: data)
             // Read on its own beat, it answers no hello.
@@ -168,7 +159,7 @@ public final class PhoneLink {
     /// the hand-over is lost (the link test, 2026-11-27). With none running, the end for no
     /// workout (`LinkMessage.noWorkout`) instead: a Watch left in a workout answers it by naming
     /// that one, and one with none drops it.
-    private func sayHello() {
+    func sayHello() {
         hello?.cancel()
         hello = Task { [weak self] in
             for _ in 0 ..< 30 {
@@ -215,8 +206,7 @@ public final class PhoneLink {
         }
         switch message.body {
         case .hello:
-            sendsPlan = true
-            sendStateSoon()
+            sendPlanAgain()
         case let .actions(actions):
             receive(actions, in: running.id)
         case .state, .ended, .heartRate, .heartRates, .neverHad:
@@ -242,6 +232,11 @@ public final class PhoneLink {
         if highest > stored {
             confirmOnceStored(highest, in: id)
         }
+        sendStateSoon()
+    }
+
+    func sendPlanAgain() {
+        sendsPlan = true
         sendStateSoon()
     }
 
@@ -285,6 +280,7 @@ public final class PhoneLink {
             rev: rev,
             watchSeq: applied(in: running.id),
             plan: plan,
+            zones: session.health.heartRateZones,
             planRev: planSentRev,
             session: running,
         )

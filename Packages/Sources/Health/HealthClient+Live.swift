@@ -43,6 +43,9 @@ extension HealthClient {
         heartRates: { window in
             try await readHeartRates(over: window, from: store)
         },
+        heartRateZones: {
+            try await readHeartRateZones(from: store)
+        },
     )
 
     /// A static, so it is made on first use; the link's workout sessions use it too

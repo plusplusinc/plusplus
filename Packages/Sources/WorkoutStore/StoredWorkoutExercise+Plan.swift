@@ -44,6 +44,7 @@ extension StoredWorkoutExercise {
             }
             write(plan.weightBySet, \.setWeights, isVariable: \.isWeightVariable)
         }
+        write(plan.heartRateTarget)
         update(\.rest, to: plan.rest.lastByHand)
         update(\.isRestAuto, to: plan.rest.isAuto)
     }
@@ -58,6 +59,17 @@ extension StoredWorkoutExercise {
             update(values, to: bySet.values)
         }
         update(isVariable, to: bySet.isVariable)
+    }
+
+    /// Writes a ride's target, none leaving what is stored, as does one this build can't read while
+    /// the plan has what it reads as.
+    private func write(_ target: HeartRateTarget?) {
+        let isStored = heartRateZone != nil || heartRateLow != nil || heartRateHigh != nil
+        guard let target, !isStored || target != numbers.heartRateTarget ?? .neverSet
+        else { return }
+        update(\.heartRateZone, to: target.storedZone)
+        update(\.heartRateLow, to: target.ownRange?.low)
+        update(\.heartRateHigh, to: target.ownRange?.high)
     }
 
     /// Writes a superset's rest as it is, nil for one never set.
@@ -89,6 +101,11 @@ extension StoredWorkoutExercise {
             distance: Distance(stored: distance, unit: distanceUnit),
             distanceBySet: SetValues(isVariable: isDistanceVariable, values: setDistances ?? []),
             weightBySet: SetValues(isVariable: isWeightVariable, values: setWeights ?? []),
+            heartRateTarget: HeartRateTarget(
+                storedZone: heartRateZone,
+                low: heartRateLow,
+                high: heartRateHigh,
+            ),
         )
     }
 

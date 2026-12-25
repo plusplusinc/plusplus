@@ -59,13 +59,18 @@ extension StoredLastNumbers {
                 distance: Distance(stored: distance, unit: distanceUnit),
                 distanceBySet: Self.bySet(setDistances),
                 weightBySet: Self.bySet(setWeights),
+                heartRateTarget: HeartRateTarget(
+                    storedZone: heartRateZone,
+                    low: heartRateLow,
+                    high: heartRateHigh,
+                ),
             ),
             setAt: setAt,
         )
     }
 
-    /// Sets only the fields that changed. A measure's numbers, or a weight, that `last` has none
-    /// of stay as stored.
+    /// Sets only the fields that changed. A measure's numbers, a weight, or a heart rate target
+    /// that `last` has none of stay as stored.
     func write(_ last: LastNumbers) {
         let numbers = last.numbers
         update(\.setAt, to: last.setAt)
@@ -87,6 +92,11 @@ extension StoredLastNumbers {
             update(\.weight, to: weight.amount)
             update(\.weightUnit, to: weight.unit.rawValue)
             update(\.setWeights, to: Self.stored(numbers.weightBySet))
+        }
+        if let target = numbers.heartRateTarget {
+            update(\.heartRateZone, to: target.storedZone)
+            update(\.heartRateLow, to: target.ownRange?.low)
+            update(\.heartRateHigh, to: target.ownRange?.high)
         }
     }
 

@@ -55,6 +55,38 @@ extension LinkBothEndsTests {
 }
 
 extension PhoneLinkTests {
+    @Test("A ride goes to the Watch in the zones read as it connects, and again once they change")
+    func zonesReachWatch() async throws {
+        let health = FakeHealth(.on)
+        health.heartRateZones.withLock { $0 = [
+            HeartRateRange(low: nil, high: 113),
+            HeartRateRange(low: 114, high: 132),
+        ] }
+        let bike = try #require(Exercise.builtIn(id: "stationary-bike-ride"))
+        let ride = WorkoutExercise(exercise: bike, weightUnit: .pounds)
+        let workout = Workout(exercises: [ride])
+        let session = AppSession(
+            workout: workout,
+            store: nil,
+            namer: .muscleGroupsOnly,
+            health: HealthSaving(client: health.client, defaults: defaults),
+        )
+        let fake = FakeMirror()
+        let link = PhoneLink(session: session, mirror: fake.mirror, defaults: defaults)
+        session.start(on: workout.id, at: .now)
+        fake.watch.yield(.connected)
+        let sent = { fake.states().compactMap(\.plan).last?.workout.exercises[0].plan }
+        #expect(await eventually {
+            sent()?.heartRateTarget == .range(HeartRateRange(low: 114, high: 132))
+        })
+
+        health.heartRateZones.withLock { $0[1] = HeartRateRange(low: 118, high: 136) }
+        link.comeForward()
+        #expect(await eventually {
+            sent()?.heartRateTarget == .range(HeartRateRange(low: 118, high: 136))
+        })
+    }
+
     @Test("A stray or overtaken heart rate is dropped, and none answers the phone's hello")
     func strayHeartRate() async throws {
         let workout = WatchFixture.benchWorkout

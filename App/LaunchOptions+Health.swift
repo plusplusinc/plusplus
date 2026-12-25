@@ -66,6 +66,7 @@ private final class FakeHealth: Sendable {
             asksForHeartRate: { false },
             askForHeartRate: { },
             heartRates: { _ in [] },
+            heartRateZones: { [] },
         )
     }
 }
