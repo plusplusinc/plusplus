@@ -1,5 +1,6 @@
 import Calendars
 import Foundation
+import Synchronization
 import Testing
 @testable import Session
 @testable import WorkoutStore
@@ -94,6 +95,52 @@ struct WorkoutCalendarTests {
         #expect(fake.titles == ["Legs"])
     }
 
+    @Test("Not found at one look, it reads off, and the next that finds it goes on with it")
+    func late() async {
+        let fake = FakeCalendars(.allowed)
+        let calendar = await turnedOn(fake)
+        let synced = fake.phone.withLock { $0.calendars }
+        for turnsOn in [false, true] {
+            fake.phone.withLock { $0.calendars = [:] }
+            calendar.refresh()
+            await calendar.landed()
+            #expect(calendar.status == .off)
+            fake.phone.withLock { $0.calendars = synced }
+            if turnsOn {
+                await calendar.choose(true)
+            } else {
+                calendar.refresh()
+            }
+            await calendar.landed()
+            #expect(calendar.status == .on)
+        }
+        // Turned off while it is away, it goes once it is back.
+        fake.phone.withLock { $0.calendars = [:] }
+        await calendar.choose(false)
+        await calendar.landed()
+        fake.phone.withLock { $0.calendars = synced }
+        calendar.refresh()
+        await calendar.landed()
+        #expect(fake.ours.isEmpty)
+        #expect(fake.phone.withLock { $0.made } == 1)
+    }
+
+    @Test("Closed between saving its events and keeping that, it adds none again")
+    func closedMidWrite() async throws {
+        let fake = FakeCalendars(.allowed)
+        fake.phone.withLock { $0.calendars["made"] = FakeCalendars.Held(title: "PlusPlus") }
+        let writer = WorkoutCalendarWriter(client: fake.client)
+        let kept = Mutex<[[PlacedEvent]]>([])
+        try await writer.write(plan, in: "made", written: [], now: .now) { events in
+            kept.withLock { $0.append(events) }
+        }
+        // What was kept before the events were saved is all a new launch has.
+        let before = try #require(kept.withLock { $0.first })
+        try await writer.write(plan, in: "made", written: before, now: .now) { _ in }
+        #expect(fake.titles == ["Push", "Pull"])
+        #expect(fake.phone.withLock { $0.changes.count } == 1)
+    }
+
     @Test("Refused, it says so and writes nothing, until allowed in iOS Settings")
     func refused() async {
         let fake = FakeCalendars(.notAsked)
@@ -136,17 +183,19 @@ struct WorkoutCalendarTests {
         #expect(fake.titles == [])
     }
 
-    @Test("An account that refuses the calendar, or drops it, gives way to the next")
+    @Test("An account that refuses the calendar, drops it, or locks it gives way to the next")
     func accounts() async {
         let fake = FakeCalendars(.allowed)
         fake.phone.withLock {
             $0.accounts = [
                 CalendarAccount(id: "iCloud", kind: .iCloud, isDefault: false),
                 CalendarAccount(id: "work", kind: .other, isDefault: true),
+                CalendarAccount(id: "school", kind: .other, isDefault: false),
                 CalendarAccount(id: "phone", kind: .local, isDefault: false),
             ]
             $0.refusing = ["iCloud"]
             $0.dropping = ["work"]
+            $0.locking = ["school"]
         }
         _ = await turnedOn(fake)
         #expect(fake.ours.map(\.account) == ["phone"])

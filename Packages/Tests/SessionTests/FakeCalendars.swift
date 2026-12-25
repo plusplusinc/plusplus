@@ -17,9 +17,11 @@ final class FakeCalendars: Sendable {
     struct Phone {
         var calendars: [String: Held] = [:]
         var accounts = [CalendarAccount(id: "iCloud", kind: .iCloud, isDefault: true)]
-        /// Accounts that refuse a new calendar, and those that take one and drop it.
+        /// Accounts that refuse a new calendar, those that take one and drop it, and those that
+        /// let nothing be written in it.
         var refusing: Set<String> = []
         var dropping: Set<String> = []
+        var locking: Set<String> = []
         /// Each calendar written to or deleted, in order.
         var touched: [String] = []
         /// Each set of changes made.
@@ -66,8 +68,18 @@ final class FakeCalendars: Sendable {
     private nonisolated func change(
         _ id: String,
         _ changes: CalendarChanges,
-    ) throws -> [EventID] {
-        try phone.withLock { phone in
+        adding: CalendarClient.Adding,
+    ) async throws -> [EventID] {
+        let ids = phone.withLock { phone in
+            changes.added.map { _ in
+                phone.nextEvent += 1
+                return EventID(
+                    local: "event \(phone.nextEvent)", external: "server \(phone.nextEvent)",
+                )
+            }
+        }
+        await adding(ids)
+        return try phone.withLock { phone in
             guard !phone.failsNext else {
                 phone.failsNext = false
                 throw Refused()
@@ -78,18 +90,11 @@ final class FakeCalendars: Sendable {
                 held.events.removeAll { $0.id == change.id }
                 held.events.append(PlacedEvent(id: change.id, event: change.event))
             }
-            let added = changes.added.map { event in
-                phone.nextEvent += 1
-                let id = EventID(
-                    local: "event \(phone.nextEvent)", external: "server \(phone.nextEvent)",
-                )
-                held.events.append(PlacedEvent(id: id, event: event))
-                return id
-            }
+            held.events += zip(ids, changes.added).map { PlacedEvent(id: $0, event: $1) }
             phone.calendars[id] = held
             phone.touched.append(id)
             phone.changes.append(changes)
-            return added
+            return ids
         }
     }
 
@@ -119,7 +124,11 @@ final class FakeCalendars: Sendable {
                     phone.made += 1
                     let id = "made \(phone.made)"
                     if !phone.dropping.contains(account) {
-                        phone.calendars[id] = Held(title: title, account: account)
+                        phone.calendars[id] = Held(
+                            title: title,
+                            account: account,
+                            isEditable: !phone.locking.contains(account),
+                        )
                     }
                     return id
                 }
@@ -131,7 +140,7 @@ final class FakeCalendars: Sendable {
                     }
                 }
             },
-            change: { try self.change($0, $1) },
+            change: { try await self.change($0, $1, adding: $2) },
             removeCalendar: { id in
                 try self.phone.withLock { phone in
                     guard !phone.failsNext else {

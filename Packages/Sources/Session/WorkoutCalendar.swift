@@ -19,11 +19,15 @@ public enum CalendarStatus: Sendable {
 ///
 /// What was chosen and the calendar's id say all there is to do: on, the calendar is written; off
 /// with an id still kept, it is still to be deleted. So a write or a delete that fails, or that
-/// waits for access, is made at the next `refresh()`.
+/// waits for access, is made at the next `refresh()`. The id is kept while the calendar can't be
+/// found, as it may only be late to sync.
 @Observable
 public final class WorkoutCalendar {
-    /// As chosen, whatever iOS allows (`status`); off again once the person deletes the calendar.
+    /// As chosen, whatever iOS allows and whether or not the calendar is there (`status`).
     private var isOn: Bool
+    /// Whether the last look didn't find the calendar made before. It reads off until a look does,
+    /// or it is turned on again, which makes another.
+    private var isMissing = false
     /// As of the last read; nil until the first.
     private var access: CalendarAccess?
     /// How many choices to turn it on are waiting on iOS's prompt.
@@ -36,6 +40,8 @@ public final class WorkoutCalendar {
     @ObservationIgnored private var plan: CalendarPlan?
     /// Counts the choices, so one made during a write isn't undone by what the write found.
     @ObservationIgnored private var choices = 0
+    /// Whether it was turned on since the calendar was last found, so another may be made.
+    @ObservationIgnored private var makesAnother = false
     /// Whether something changed since the write under way began.
     @ObservationIgnored private var isStale = false
     @ObservationIgnored private var writing: Task<Void, Never>?
@@ -61,7 +67,7 @@ public final class WorkoutCalendar {
     public var status: CalendarStatus {
         guard isOn else { return .off }
         return switch access {
-        case .allowed: .on
+        case .allowed: isMissing ? .off : .on
         case .refused: .refused
         case .notAsked, nil: .off
         }
@@ -90,6 +96,8 @@ public final class WorkoutCalendar {
             guard choice == choices else { return }
         }
         keep(isOn)
+        makesAnother = isOn
+        isMissing = false
         refresh()
     }
 
@@ -123,10 +131,10 @@ public final class WorkoutCalendar {
     }
 
     /// The events this install wrote. Kept when the calendar can't be found, to find it by later.
-    private var written: [EventID] {
+    private var written: [PlacedEvent] {
         get {
             defaults.data(forKey: Self.writtenKey)
-                .flatMap { try? JSONDecoder().decode([EventID].self, from: $0) } ?? []
+                .flatMap { try? JSONDecoder().decode([PlacedEvent].self, from: $0) } ?? []
         }
         set { defaults.set(try? JSONEncoder().encode(newValue), forKey: Self.writtenKey) }
     }
@@ -156,31 +164,44 @@ public final class WorkoutCalendar {
         do {
             if !isOn {
                 guard let id else { return }
-                written = try await writer.remove(
-                    id, written: written, now: now(), calendar: .current,
-                )
-                self.id = nil
-            } else if let plan {
-                let choice = choices
-                switch await writer.place(
-                    for: plan, id: id, written: written, now: now(), calendar: .current,
-                ) {
-                case let .found(found):
-                    id = found
-                    written = try await writer.write(
-                        plan, in: found, written: written, now: now(), calendar: .current,
-                    )
-                case .notNeeded:
-                    break
-                case .gone:
-                    id = nil
-                    if choice == choices {
-                        keep(false)
-                    }
+                if try await writer.remove(id, written: written, now: now()) {
+                    self.id = nil
+                    written = []
                 }
+            } else if let plan {
+                try await write(plan, with: writer)
             }
         } catch {
             Logger.session.error("The calendar wasn't written: \(error)")
         }
+    }
+
+    private func write(_ plan: CalendarPlan, with writer: WorkoutCalendarWriter) async throws {
+        let choice = choices
+        let place = await writer.place(
+            for: plan,
+            id: id,
+            makesAnother: makesAnother,
+            written: written,
+            now: now(),
+        )
+        if case let .found(found) = place {
+            id = found
+        }
+        if choice == choices {
+            switch place {
+            case .found:
+                makesAnother = false
+                isMissing = false
+            case .notNeeded: break
+            case .missing: isMissing = true
+            case .refused: keep(false)
+            }
+        }
+        guard case let .found(found) = place else { return }
+        try await writer
+            .write(plan, in: found, written: written, now: now()) { @MainActor [weak self] in
+                self?.written = $0
+            }
     }
 }

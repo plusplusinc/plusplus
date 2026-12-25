@@ -2,7 +2,7 @@ import Foundation
 import WorkoutStore
 
 /// A coming workout as its event in the calendar.
-public struct CalendarEvent: Equatable, Sendable {
+public struct CalendarEvent: Codable, Equatable, Sendable {
     public let title: String
     public let startsAt: Date
     public let endsAt: Date
@@ -38,41 +38,58 @@ public struct EventID: Codable, Hashable, Sendable {
 }
 
 /// An event in a calendar, the app's or the person's, as the phone has it.
-public struct PlacedEvent: Equatable, Sendable {
+public struct PlacedEvent: Codable, Equatable, Sendable {
     public let id: EventID
     public let event: CalendarEvent
+    /// Whether it is one time of an event that repeats. All of them share its ids.
+    public let repeats: Bool
 
-    public init(id: EventID, event: CalendarEvent) {
+    public init(id: EventID, event: CalendarEvent, repeats: Bool = false) {
         self.id = id
         self.event = event
+        self.repeats = repeats
     }
 }
 
 /// The events this install wrote, kept as it writes them: the one way it knows its own. Nothing
 /// an event says counts, as a copy, or another person's app, says the same.
-extension [EventID] {
+extension [PlacedEvent] {
     /// Those of `placed` that are these. An external id counts only for one whose local id is
-    /// gone, so a copy beside the original is the person's.
+    /// gone, so a copy beside the original is the person's. So is one that repeats: the app's
+    /// don't, so the person set that up.
     func own(among placed: [PlacedEvent]) -> [PlacedEvent] {
-        let locals = Set(map(\.local))
+        let locals = Set(map(\.id.local))
         let there = Set(placed.map(\.id.local))
-        let externals = Set(filter { !there.contains($0.local) }.compactMap(\.external))
+        let externals = Set(filter { !there.contains($0.id.local) }.compactMap(\.id.external))
         return placed.filter {
-            locals.contains($0.id.local) || $0.id.external.map(externals.contains) == true
+            !$0.repeats
+                && (locals.contains($0.id.local)
+                    || $0.id.external.map(externals.contains) == true)
         }
     }
 
     /// These once `own`, those found of them, have had `changes` made, with their ids as they are
-    /// now. One not found stays: it may be too far off to have been read.
-    func updated(own: [PlacedEvent], removed: [EventID], added: [EventID]) -> [EventID] {
+    /// now. One not found is cleared if its time was in `past`. Any other stays: a sync may still
+    /// bring it, or it is too far back to have been read.
+    func updated(
+        own: [PlacedEvent],
+        by changes: CalendarChanges,
+        clearing past: DateInterval,
+    ) -> [PlacedEvent] {
         let locals = Set(own.map(\.id.local))
         let externals = Set(own.compactMap(\.id.external))
         let unseen = filter {
-            !locals.contains($0.local) && $0.external.map(externals.contains) != true
+            !locals.contains($0.id.local) && $0.id.external.map(externals.contains) != true
+                && !past.contains($0.event.startsAt)
         }
-        // One made to repeat is found once for each time.
-        let kept = Set(own.map(\.id)).subtracting(removed)
-        return unseen + kept.sorted { $0.local < $1.local } + added
+        let removed = Set(changes.removed)
+        let changed = Dictionary(
+            changes.changed.map { ($0.id, $0.event) },
+            uniquingKeysWith: { $1 },
+        )
+        return unseen + own.filter { !removed.contains($0.id) }.map {
+            PlacedEvent(id: $0.id, event: changed[$0.id] ?? $0.event)
+        }
     }
 }
 
