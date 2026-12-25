@@ -129,15 +129,9 @@ struct SetPage: View {
             .background { lastLineMeasure }
     }
 
-    /// The heart rate; while the ride's bar shows it, the target's numbers, or nothing for one set,
-    /// whose caption is the target whole (`captionText`).
+    /// The heart rate; nothing while the ride's bar shows it.
     @ViewBuilder private var captionEnd: some View {
-        if let shownHold {
-            if face.bars.count > 1 {
-                RideTargetText.numbers(shownHold).ppWatchFont(.caption).fixedSize()
-                    .accessibilityHidden(true)
-            }
-        } else {
+        if shownHold == nil {
             CaptionHeartRate(shown: heartRate)
         }
     }
@@ -205,8 +199,7 @@ struct SetPage: View {
     }
 
     private var endDigits: Int {
-        guard let shownHold else { return heartRate.digits }
-        return face.bars.count > 1 ? shownHold.target.count : 0
+        shownHold == nil ? heartRate.digits : 0
     }
 
     private var heartRateBelow: Bool {
@@ -231,9 +224,11 @@ struct SetPage: View {
         face.fittedRuns(wholeFits: wholeMeasured == face.shownRuns && fit.wholeFits)
     }
 
+    /// The caption, or the target while the ride's bar shows: which set it is, the bars over it
+    /// say then, and VoiceOver still hears (`caption`).
     private var captionText: Text {
-        if let shownHold, face.bars.count == 1 {
-            return RideTargetText.whole(shownHold)
+        if let shownHold {
+            return RideTargetText.text(shownHold)
         }
         return Self.text(of: shownRuns)
     }
