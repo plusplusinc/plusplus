@@ -42,22 +42,24 @@ struct WatchMiddle: View {
     private static let besideSteps: [CGFloat] = [1, 0.95, 0.9, 0.85, 0.8, 0.75]
         .filter { $0 > besideFloor } + [besideFloor]
     /// The figures' ways to draw, in the order tried: words beside at each step, then under.
-    private static let fits = besideSteps.map { Fit(isBeside: true, scale: $0) }
-        + shrinkSteps.map { Fit(isBeside: false, scale: $0) }
-
-    private struct Fit: Hashable {
-        let isBeside: Bool
-        let scale: CGFloat
-    }
+    private static let fits = besideSteps.map { Fit(words: .beside, scale: $0) }
+        + shrinkSteps.map { Fit(words: .under, scale: $0) }
 
     /// A count's ways to draw, in the order tried: under its word while it shrinks two steps at
     /// most, then alone.
-    private static let countFits = shrinkSteps.prefix(3)
-        .map { CountFit(isLabeled: true, scale: $0) }
-        + shrinkSteps.map { CountFit(isLabeled: false, scale: $0) }
+    private static let countFits = shrinkSteps.prefix(3).map { Fit(words: .over, scale: $0) }
+        + shrinkSteps.map { Fit(words: .none, scale: $0) }
 
-    private struct CountFit: Hashable {
-        let isLabeled: Bool
+    /// A way to draw the middle: where its words go, and its figures' share of their full size.
+    private struct Fit: Hashable {
+        enum Words {
+            case beside
+            case under
+            case over
+            case none
+        }
+
+        let words: Words
         let scale: CGFloat
     }
 
@@ -86,11 +88,11 @@ struct WatchMiddle: View {
             case let .figures(figures):
                 ViewThatFits {
                     ForEach(
-                        Self.fits.filter { !($0.isBeside && set != nil && under == set) },
+                        Self.fits.filter { !($0.words == .beside && set != nil && under == set) },
                         id: \.self,
                     ) { fit in
                         Group {
-                            if fit.isBeside {
+                            if fit.words == .beside {
                                 beside(figures, scale: fit.scale)
                             } else {
                                 under(figures, scale: fit.scale)
@@ -110,7 +112,7 @@ struct WatchMiddle: View {
                 // the count alone, as large as fits.
                 ViewThatFits {
                     ForEach(Self.countFits, id: \.self) { fit in
-                        if fit.isLabeled {
+                        if fit.words == .over {
                             labeled(label, time, scale: fit.scale)
                         } else {
                             count(time, scale: fit.scale)
