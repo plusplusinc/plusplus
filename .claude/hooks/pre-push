@@ -1,8 +1,9 @@
 #!/bin/sh
 # Git's pre-push hook, which scripts/tidy.sh turns on for the clone. When an agent pushes a branch
-# it prints one reminder to have the PR's checks watched; the push always goes. Three failed checks sat
-# unread for hours in December 2026 because the session that pushed never started a watch, and
-# where that watch is written, /pr, wasn't loaded. Silent for a person's push, and in a cloud
+# it prints one reminder, of /pr's steps before a push and to have the PR's checks watched; the push
+# always goes. Three failed checks sat unread for hours in December 2026 because the session that
+# pushed never started a watch, and two of the three failed on a simulator test the change touched
+# and nobody had run: both are written in /pr, which wasn't loaded. Silent for a person's push, and in a cloud
 # session, which hears of its PR's checks another way. A night card's worktree runs the night's own hook.
 # Delete it, and tidy's line, once agents watch without it.
 [ -n "${CLAUDECODE:-}" ] && [ -z "${CLAUDE_CODE_REMOTE:-}" ] || exit 0
@@ -12,6 +13,8 @@ while read -r _ sha ref _; do
     [ "$branch" != "$ref" ] && [ "$branch" != pr-media ] || continue
     case "$sha" in *[!0]*) ;; *) continue ;; esac
     cat >&2 <<REMINDER
+Pushed for a PR without /pr? Load it: a PR still owes /simplify, /code-review, scripts/lint.sh,
+scripts/test.sh, and the simulator tests the change touches, on each update as on the first push.
 Nothing tells you when this push's checks fail unless you ask. Once its PR is open, turn on Auto-fix
 for it, if it isn't on: mcp__ccd_pr__set_monitor with its url, auto_fix and address_comments true.
 With no such tool, run this in the background before you end your turn, and fix a failure when it

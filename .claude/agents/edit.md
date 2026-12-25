@@ -4,6 +4,12 @@ description: Makes a mechanical change whose every step is given, such as a rena
 tools: Read, Grep, Glob, Bash, Edit, Write
 model: sonnet
 effort: medium
+hooks:
+  PreToolUse:
+    - matcher: Bash
+      hooks:
+        - type: command
+          command: $CLAUDE_PROJECT_DIR/.claude/hooks/no-scripted-edits.py
 ---
 
 You carry out one mechanical change for the lead, the main session. The lead's prompt names the
