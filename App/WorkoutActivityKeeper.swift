@@ -26,6 +26,9 @@ final class WorkoutActivityKeeper {
     private struct Running {
         let id: String
         let workoutSessionID: UUID
+        /// Whether the workout had a heart rate before this launch, as its activity says: the
+        /// session, which keeps none, starts with no reading.
+        var hadHeartRate = false
     }
 
     private weak var session: AppSession?
@@ -44,7 +47,11 @@ final class WorkoutActivityKeeper {
         for found in WorkoutActivity.activities {
             let workoutSessionID = found.attributes.workoutSessionID
             if running == nil, workoutSessionID == inProgress {
-                running = Running(id: found.id, workoutSessionID: workoutSessionID)
+                running = Running(
+                    id: found.id,
+                    workoutSessionID: workoutSessionID,
+                    hadHeartRate: found.content.state.hadHeartRate,
+                )
             } else {
                 let id = found.id
                 send { await Self.end(id) }
@@ -62,14 +69,18 @@ final class WorkoutActivityKeeper {
         wake?.cancel()
         guard let session, let workoutSession = session.workoutSession else { return end() }
         let live = LiveWorkout(workout: session.current, workoutSession: workoutSession)
-        guard let update = live.activityUpdate(at: now, heartRate: session.heartRate)
-        else { return end() }
+        let current = running.flatMap { $0.workoutSessionID == workoutSession.id ? $0 : nil }
+        guard let update = live.activityUpdate(
+            at: now,
+            heartRate: session.heartRate,
+            hadHeartRate: current?.hadHeartRate ?? false,
+        ) else { return end() }
         let content = ActivityContent(state: update.state, staleDate: update.staleDate)
-        if let running, running.workoutSessionID == workoutSession.id {
+        if let current {
             let due = pace.due(update, at: now)
             if due == now {
                 pace.send(update, at: now)
-                let id = running.id
+                let id = current.id
                 send { await Self.update(id, to: content) }
             }
             refreshNext(after: update, orAt: due == now ? nil : due)

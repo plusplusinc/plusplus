@@ -120,6 +120,10 @@ public struct WorkoutActivityState: Codable, Hashable, Sendable {
     /// with none, and after the last set. Never in `whenCountEnds`, drawn with the app asleep,
     /// when the reading's age isn't known.
     public var heartRate: Int?
+    /// Whether the Watch has sent this workout a reading, fresh or not. From then on the card
+    /// keeps the line that holds only the heart rate, so its height stays as the number comes
+    /// and goes; a workout with no Watch never has that line.
+    public var hadHeartRate: Bool
     public var isPaused: Bool
     public var isResting: Bool
     /// Resting before another exercise, a superset's next round included: the card is titled
@@ -145,16 +149,23 @@ extension WorkoutActivityState {
 
 extension LiveWorkout {
     /// The Live Activity at `now`; nil with no workout in progress or nothing in it to do, when
-    /// it ends. `heartRate` is the Watch's latest reading, carried only while it is fresh.
+    /// it ends. `heartRate` is the Watch's latest reading, carried only while it is fresh;
+    /// `hadHeartRate`, whether an earlier launch had one, as the activity it left says.
     public func activityState(
         at now: Date,
         heartRate: HeartRate? = nil,
+        hadHeartRate: Bool = false,
         locale: Locale = .current,
     ) -> WorkoutActivityState? {
         // A count run out that the screen hasn't logged yet, as with the phone locked, reads as
         // logged: the card's value never stops on its 0:00.
         if let ended = loggingRunOutCount(at: now) {
-            return ended.activityState(at: now, heartRate: heartRate, locale: locale)
+            return ended.activityState(
+                at: now,
+                heartRate: heartRate,
+                hadHeartRate: hadHeartRate,
+                locale: locale,
+            )
         }
         let clock = workoutSession.clock(at: now)
         guard var state = activityBody(at: now, clock: clock, locale: locale) else { return nil }
@@ -163,6 +174,11 @@ extension LiveWorkout {
         state.heldTime = workoutSession.isPaused ? max(0, clock).rounded(.down) : 0
         state.isPaused = workoutSession.isPaused
         state.heartRate = activityHeartRate(heartRate, at: now)?.beats
+        state.hadHeartRate = hadHeartRate || heartRate.map { $0.at >= heartRateStart } == true
+        // Drawn next with the app asleep, so its card keeps the line too.
+        for index in state.whenCountEnds.indices {
+            state.whenCountEnds[index].hadHeartRate = state.hadHeartRate
+        }
         return state
     }
 
@@ -361,6 +377,7 @@ extension LiveWorkout {
             timeStart: workoutSession.clockStart,
             heldTime: 0,
             whenCountEnds: [],
+            hadHeartRate: false,
             isPaused: false,
             isResting: false,
             isRestBeforeExercise: false,

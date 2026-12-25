@@ -26,21 +26,37 @@ public struct WorkoutActivityUpdate: Equatable, Sendable {
     /// Whether the workout is as `other` has it, so only the heart rate, and the stale date it
     /// moves, can differ.
     func isSameWorkout(as other: Self) -> Bool {
-        var state = state
-        state.heartRate = other.state.heartRate
-        return state == other.state && change == other.change
+        state.withoutHeartRate == other.state.withoutHeartRate && change == other.change
+    }
+}
+
+extension WorkoutActivityState {
+    /// The state as with no Watch.
+    fileprivate var withoutHeartRate: Self {
+        var state = self
+        state.heartRate = nil
+        state.hadHeartRate = false
+        state.whenCountEnds = whenCountEnds.map(\.withoutHeartRate)
+        return state
     }
 }
 
 extension LiveWorkout {
     /// The Live Activity to have at `now`; nil when there is none (`activityState(at:)`).
-    /// `heartRate` is the Watch's latest reading.
+    /// `heartRate` is the Watch's latest reading, and `hadHeartRate` whether an earlier launch had
+    /// one.
     public func activityUpdate(
         at now: Date,
         heartRate: HeartRate? = nil,
+        hadHeartRate: Bool = false,
         locale: Locale = .current,
     ) -> WorkoutActivityUpdate? {
-        activityState(at: now, heartRate: heartRate, locale: locale).map { state in
+        activityState(
+            at: now,
+            heartRate: heartRate,
+            hadHeartRate: hadHeartRate,
+            locale: locale,
+        ).map { state in
             WorkoutActivityUpdate(
                 state: state,
                 change: activityChange(after: now),

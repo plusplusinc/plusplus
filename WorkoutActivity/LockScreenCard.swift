@@ -85,24 +85,34 @@ struct LockScreenCard: View {
 
     /// Where the set stands, and a fresh heart rate at the line's end, left out where the two
     /// don't fit, as at the largest text sizes. An exercise of one set has no place to say, nor
-    /// a rest before another exercise: the heart rate alone, or no line at all. That rest's three
-    /// lines of what's next leave the line no height past `largestRestText`.
+    /// a rest before another exercise: the heart rate alone, its line kept, empty, once the
+    /// workout has had one, so the card's height stays as the number comes and goes; or no line at
+    /// all. That rest's three lines of what's next leave the line no height past
+    /// `largestRestText`, so there it never shows.
     @ViewBuilder
     private var captionLine: some View {
-        let caption = state.caption
-        if let beats = state.heartRate,
-           !state.isRestBeforeExercise || textSize <= Self.largestRestText
-        {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    cardCaption
-                    Spacer(minLength: caption.characters.isEmpty ? 0 : 8)
-                    HeartRateText(beats: beats)
-                        .font(.footnote)
-                }
+        let hasRoom = !state.isRestBeforeExercise || textSize <= Self.largestRestText
+        if let beats = state.heartRate, hasRoom {
+            heartRateLine(beats)
+        } else if hasCaption {
+            cardCaption
+        } else if state.hadHeartRate, hasRoom, !state.isFinishing {
+            heartRateLine(0).hidden()
+        }
+    }
+
+    private var hasCaption: Bool {
+        !state.caption.characters.isEmpty
+    }
+
+    private func heartRateLine(_ beats: Int) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
                 cardCaption
+                Spacer(minLength: hasCaption ? 8 : 0)
+                HeartRateText(beats: beats)
+                    .font(.footnote)
             }
-        } else if !caption.characters.isEmpty {
             cardCaption
         }
     }

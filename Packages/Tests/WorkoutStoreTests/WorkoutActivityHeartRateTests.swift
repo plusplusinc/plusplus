@@ -65,6 +65,28 @@ extension WorkoutActivityTests {
         #expect(try #require(state.whenCountEnds.first).heartRate == nil)
     }
 
+    @Test("Once read, the card keeps the heart rate's line, stale, relaunched, or a count over")
+    func keepsLine() throws {
+        let (live, now) = WatchFixture.timed.live
+        func had(_ reading: HeartRate?, before: Bool = false, at date: Date) throws -> [Bool] {
+            let state = try #require(live.activityUpdate(
+                at: date,
+                heartRate: reading,
+                hadHeartRate: before,
+            )).state
+            return [state.hadHeartRate] + state.whenCountEnds.map(\.hadHeartRate)
+        }
+        let read = Self.reading(at: now)
+        #expect(try had(read, at: now) == [true, true])
+        #expect(try had(nil, before: true, at: now) == [true, true])
+        #expect(try had(nil, at: now) == [false, false])
+        #expect(try had(Self.reading(at: live.heartRateStart - 1), at: now) == [false, false])
+        // Stale, and the count run out with the set not yet logged.
+        #expect(try had(read, at: read.stale).first == true)
+        let end = try live.workoutSession.date(ofClock: #require(live.timedSet).endClock)
+        #expect(try had(read, at: end + 0.5) == [true])
+    }
+
     @Test("With nothing due, it goes stale as the reading does, which a newer reading moves on")
     func staleWithReading() {
         for fixture in [WatchFixture.set, .paused] {

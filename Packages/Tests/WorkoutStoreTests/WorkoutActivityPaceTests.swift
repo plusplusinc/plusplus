@@ -65,6 +65,17 @@ struct WorkoutActivityPaceTests {
         #expect(pace.due(none, at: old.stale) == old.stale)
     }
 
+    @Test("A first reading waits too, though it brings its line, in a timed set's count as well")
+    func firstReading() throws {
+        let (timed, now) = WatchFixture.timed.live
+        var pace = WorkoutActivityPace()
+        try pace.send(#require(timed.activityUpdate(at: now)), at: now)
+        let first = HeartRate(beatsPerMinute: 100, at: now + 1)
+        let next = try #require(timed.activityUpdate(at: now + 1, heartRate: first))
+        #expect(next.state.hadHeartRate)
+        #expect(pace.due(next, at: now + 1) == now + 5)
+    }
+
     @Test("What shows already isn't sent again: with a count running, the same number read anew")
     func unchanged() throws {
         let (resting, now) = WatchFixture.resting.live
