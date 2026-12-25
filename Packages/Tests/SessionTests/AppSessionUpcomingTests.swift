@@ -60,21 +60,21 @@ struct AppSessionUpcomingTests {
     private func read(_ session: AppSession) async {
         await session.refreshRecent(weightUnit: .pounds)
         await session.refreshLog()
-        await session.landUpcoming()
+        await session.landReminders()
     }
 
     @Test("Until the finishes and the names are read, what was scheduled stays")
     func waitsForReads() async {
         let session = await session()
-        await session.landUpcoming()
+        await session.landReminders()
         #expect(session.upcoming == nil)
         await session.refreshLog()
-        await session.landUpcoming()
+        await session.landReminders()
         #expect(session.upcoming == nil)
         #expect(fake.waiting == nil)
         await session.refreshRecent(weightUnit: .pounds)
         #expect(await eventually { session.upcoming?.count == 14 })
-        await session.landUpcoming()
+        await session.landReminders()
         #expect(fake.waiting?.isEmpty == false)
     }
 
@@ -87,13 +87,13 @@ struct AppSessionUpcomingTests {
         let session = await session(calendar: calendar)
         await read(session)
         await calendar.choose(true)
-        await session.landUpcoming()
+        await session.landCalendar()
         #expect(phone.titles?.count == 14)
         #expect(phone.titles?.prefix(2) == ["Push", "Pull"])
         session.start(on: push.id)
         session.finish()
         await session.writesLanded()
-        await session.landUpcoming()
+        await session.landCalendar()
         // Today's Push stays, and the days after it were right already.
         #expect(phone.titles?.prefix(2) == ["Push", "Pull"])
 
@@ -102,9 +102,10 @@ struct AppSessionUpcomingTests {
             days: [],
         )
         relaunched.calendar.refresh()
-        await relaunched.landUpcoming()
+        await relaunched.landCalendar()
         #expect(phone.titles?.count == 14)
         await read(relaunched)
+        await relaunched.landCalendar()
         #expect(phone.titles == ["Push"])
     }
 
@@ -151,7 +152,7 @@ struct AppSessionUpcomingTests {
         edited.exercises += Self.workout("").exercises
         session.save(edited)
         await session.newDay(weightUnit: .pounds)
-        await session.landUpcoming()
+        await session.landReminders()
         #expect(fake.sets.withLock { $0.count } == sent)
     }
 

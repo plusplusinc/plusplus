@@ -13,45 +13,58 @@ public struct WorkoutCalendarWriter: Sendable {
         self.client = client
     }
 
-    /// Where a write left the calendar.
-    public enum Outcome: Equatable, Sendable {
-        /// It holds the plan, under this id; nil while the plan has given it nothing to hold, and
-        /// so none is made.
-        case kept(String?)
+    /// Where the calendar for a plan is.
+    public enum Place: Equatable, Sendable {
+        case found(String)
+        /// None is made until there is an event for it.
+        case notNeeded
         /// It was there and the person deleted it, or no account takes one.
         case gone
     }
 
-    /// Brings the calendar to `plan`, making it where `id` is nil and there is an event for it.
-    public func write(
-        _ plan: CalendarPlan,
-        in id: String?,
+    /// Finds the calendar for `plan`, making it where `id` is nil and there is an event for it.
+    /// Its id is to be kept before `write` is called: new and still empty, the calendar can be
+    /// found by nothing else.
+    public func place(
+        for plan: CalendarPlan,
+        id: String?,
         now: Date,
         calendar: Calendar,
-    ) async throws -> Outcome {
-        var found = await find(id, now: now, calendar: calendar)
-        if found == nil {
-            guard id == nil else { return .gone }
-            guard !plan.upcoming.isEmpty else { return .kept(nil) }
-            found = await make()
+    ) async -> Place {
+        if let found = await find(id, now: now, calendar: calendar) {
+            return .found(found)
         }
-        guard let found else { return .gone }
+        guard id == nil else { return .gone }
+        guard !plan.upcoming.isEmpty else { return .notNeeded }
+        return await make().map(Place.found) ?? .gone
+    }
+
+    /// Brings the calendar with an id to `plan`.
+    public func write(
+        _ plan: CalendarPlan,
+        in id: String,
+        now: Date,
+        calendar: Calendar,
+    ) async throws {
         let changes = await CalendarChanges(
-            from: client.events(found, Self.reach(from: now, calendar: calendar)),
+            from: client.events(id, Self.reach(from: now, calendar: calendar)),
             to: plan,
             calendar: calendar,
         )
         if !changes.isEmpty {
-            try await client.change(found, changes)
+            try await client.change(id, changes)
         }
-        return .kept(found)
     }
 
     /// Deletes the calendar, or, where the person has put events of their own in it, only the
-    /// app's.
+    /// app's. It looks ten years either way first, since deleting it deletes theirs too.
     public func remove(_ id: String, now: Date, calendar: Calendar) async throws {
         guard let found = await find(id, now: now, calendar: calendar) else { return }
-        let placed = await client.events(found, Self.reach(from: now, calendar: calendar))
+        var placed: [PlacedEvent] = []
+        for years in stride(from: -8, through: 8, by: 4) {
+            let middle = calendar.date(byAdding: .year, value: years, to: now) ?? now
+            placed += await client.events(found, Self.reach(from: middle, calendar: calendar))
+        }
         if placed.allSatisfy(\.isOurs) {
             try await client.removeCalendar(found)
         } else {
