@@ -22,12 +22,12 @@ struct PlusPlusApp: App {
         namer = LaunchOptions.usesFallbackNames ? .muscleGroupsOnly : .standard
         resetsStore = LaunchOptions.resetsStore
         // A fresh start forgets the appearance and weight unit chosen too, before they are read,
-        // the removals Health is owed, the offer of Log's prompt to sync, and the reminder, so a UI
-        // test's never reach a later launch.
+        // the removals Health is owed, the offer of Log's prompt to sync, the reminder, and the
+        // calendar, so a UI test's never reach a later launch.
         // A launch argument (`-appearance light`) still answers, from its own domain.
         if resetsStore {
             for key in Look.keys + HealthSaving.keys + WorkoutReminders.keys
-                + [AppWeightUnit.key]
+                + WorkoutCalendar.keys + [AppWeightUnit.key]
             {
                 UserDefaults.standard.removeObject(forKey: key)
             }

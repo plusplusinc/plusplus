@@ -2,7 +2,7 @@ import Foundation
 
 extension WeekPlan {
     /// The workouts coming in the `days` days from `now`'s, today's included, each at its day's
-    /// time (`times`). `name` gives each workout's.
+    /// time (`times`). `minutes` and `name` give each workout's.
     ///
     /// They are the schedule's (`queue(finishes:now:calendar:count:)`): a missed workout is
     /// today's, and one done today leaves today empty. They follow only the day, not the hour, so
@@ -12,6 +12,7 @@ extension WeekPlan {
         now: Date,
         calendar: Calendar,
         days: Int = 14,
+        minutes: (Workout.ID) -> Int,
         name: (Workout.ID) -> String,
     ) -> [UpcomingWorkout] {
         guard let end = calendar.date(
@@ -30,6 +31,7 @@ extension WeekPlan {
                         workoutID: queued.workoutID,
                         isNext: index == 0,
                         name: name(queued.workoutID),
+                        minutes: minutes(queued.workoutID),
                     )
                 }
             }

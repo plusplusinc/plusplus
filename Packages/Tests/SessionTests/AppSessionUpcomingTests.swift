@@ -31,11 +31,13 @@ struct AppSessionUpcomingTests {
         )
     }
 
-    /// Every day at one minute to midnight, Push then Pull, a reminder ten minutes before.
-    /// `clock` is what the reminders go by.
+    /// Every day, or `days`, at one minute to midnight, Push then Pull, a reminder ten minutes
+    /// before. `clock` is what the reminders go by.
     private func session(
         on open: Workout? = nil,
         clock: @escaping () -> Date = { .now },
+        calendar: WorkoutCalendar = WorkoutCalendar(client: .unavailable),
+        days: Set<Int> = Set(1 ... 7),
     ) async -> AppSession {
         let reminders = WorkoutReminders(client: fake.client, defaults: defaults, now: clock)
         await reminders.choose(.tenMinutes)
@@ -44,10 +46,11 @@ struct AppSessionUpcomingTests {
             store: Store(modelContainer: container),
             namer: .muscleGroupsOnly,
             reminders: reminders,
+            calendar: calendar,
             defaults: defaults,
         )
         session.setWeekPlan(WeekPlan(
-            trainingDays: Set(1 ... 7),
+            trainingDays: days,
             order: [push.id, pull.id],
             times: WorkoutTimes(.constant, usual: 1439),
         ))
@@ -73,6 +76,65 @@ struct AppSessionUpcomingTests {
         #expect(await eventually { session.upcoming?.count == 14 })
         await session.landReminders()
         #expect(fake.waiting?.isEmpty == false)
+    }
+
+    @Test(
+        "The calendar waits for the reads too, with no training days as well, and keeps a day done",
+    )
+    func calendarFollows() async {
+        let phone = FakeCalendars(.allowed)
+        let calendar = WorkoutCalendar(client: phone.client, defaults: defaults)
+        let session = await session(calendar: calendar)
+        await read(session)
+        await calendar.choose(true)
+        await session.landCalendar()
+        #expect(phone.titles?.count == 14)
+        #expect(phone.titles?.prefix(2) == ["Push", "Pull"])
+        session.start(on: push.id)
+        session.finish()
+        await session.writesLanded()
+        await session.landCalendar()
+        // Today's Push stays, and the days after it were right already.
+        #expect(phone.titles?.prefix(2) == ["Push", "Pull"])
+
+        let relaunched = await self.session(
+            calendar: WorkoutCalendar(client: phone.client, defaults: defaults),
+            days: [],
+        )
+        relaunched.calendar.refresh()
+        await relaunched.landCalendar()
+        #expect(phone.titles?.count == 14)
+        await read(relaunched)
+        await relaunched.landCalendar()
+        #expect(phone.titles == ["Push"])
+    }
+
+    @Test("Every training day of the two weeks from today has its event, and no other day")
+    func calendarHoldsEveryTrainingDay() async throws {
+        let phone = FakeCalendars(.allowed)
+        let trained: Set = [2, 3, 5, 6, 7]
+        let session = await session(
+            calendar: WorkoutCalendar(client: phone.client, defaults: defaults),
+            days: trained,
+        )
+        // Midweek, noon on Wed, Nov 25, 2026, so today isn't a training day.
+        let calendar = Calendar.current
+        let noon = try #require(calendar.date(
+            from: DateComponents(year: 2026, month: 11, day: 25, hour: 12),
+        ))
+        session.now = { noon }
+        await read(session)
+        await session.calendar.choose(true)
+        await session.landCalendar()
+        let today = calendar.startOfDay(for: noon)
+        let days = (0 ..< 14)
+            .compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+            .filter { trained.contains(calendar.component(.weekday, from: $0)) }
+        let events = try #require(phone.ours.first?.events.map(\.event.startsAt).sorted())
+        #expect(days.count == 10)
+        #expect(events == days.compactMap {
+            calendar.date(bySettingHour: 23, minute: 59, second: 0, of: $0)
+        })
     }
 
     @Test("A change to the plan, a name, the finishes, or the day reaches it with no call")

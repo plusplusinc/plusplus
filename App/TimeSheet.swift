@@ -10,15 +10,20 @@ import WorkoutStore
 /// wheel settles, or, still turning, as the sheet closes or the app leaves the front, the one it
 /// shows then (`WorkoutLauncher` holds off suspension until it is stored). iOS asks to allow
 /// notifications the first time a reminder is chosen, and only then; refused, the card says so and
-/// goes to iOS Settings. The sheet is as tall as what it holds, growing and shrinking with it.
+/// goes to iOS Settings; so does the card under it, which keeps the workouts coming in Calendar
+/// and, once they are there, opens it (`CalendarCard`). The sheet is as tall as what it holds,
+/// growing and shrinking with it.
 struct TimeSheet: View {
     let session: AppSession
 
     /// The day picked on its tile; nil until one is, for the first.
     @State private var pickedDay: Int?
+    /// Whether the phone can open Calendar, which can be deleted.
+    @State private var opensCalendar = false
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var times: WorkoutTimes {
@@ -26,7 +31,11 @@ struct TimeSheet: View {
     }
 
     var body: some View {
-        FittingSheet(title: "Time", needsEnd: session.reminders.status == .refused) {
+        FittingSheet(
+            title: "Time",
+            needsEnd: session.reminders.status == .refused || session.calendar.status == .refused
+                || session.calendar.save != nil,
+        ) {
             VStack(spacing: Spacing.sm) {
                 TimeCard(
                     choices: [(.constant, "Constant"), (.variable, "Variable")],
@@ -45,7 +54,12 @@ struct TimeSheet: View {
                     wheel: wheel,
                 )
                 reminder
+                calendarCard
             }
+        }
+        .onChange(of: scenePhase, initial: true) {
+            // Answers false unless the scheme is declared, in `Config/Info.plist`.
+            opensCalendar = Self.calendarApp(on: .now).map(UIApplication.shared.canOpenURL) ?? false
         }
     }
 
@@ -118,6 +132,51 @@ struct TimeSheet: View {
         }
         .animation(reduceMotion ? nil : .tapChange, value: reminders.shownLead)
         .animation(reduceMotion ? nil : .tapChange, value: reminders.status)
+    }
+
+    // MARK: The calendar
+
+    private var calendarCard: some View {
+        let calendar = session.calendar
+        return CalendarCard(
+            isOn: Binding { calendar.isShownOn } set: { isOn in
+                Task { await calendar.choose(isOn) }
+            },
+            detail: calendarDetail,
+        )
+        .animation(reduceMotion ? nil : .tapChange, value: calendar.status)
+        .animation(reduceMotion ? nil : .tapChange, value: calendar.save)
+    }
+
+    /// With Calendar deleted, no button that would open it.
+    private var calendarDetail: CalendarCard.Detail? {
+        if session.calendar.status == .refused {
+            return .refused {
+                if let settings = URL(string: UIApplication.openSettingsURLString) {
+                    openURL(settings)
+                }
+            }
+        }
+        switch session.calendar.save {
+        case let .saved(name, color, next):
+            guard opensCalendar else { return nil }
+            let own = Color.Resolved(
+                red: Float(color.red),
+                green: Float(color.green),
+                blue: Float(color.blue),
+            )
+            return .saved(name: name, color: own) {
+                Self.calendarApp(on: next).map { openURL($0) }
+            }
+        case .failed: return .failed { session.calendar.refresh() }
+        case nil: return nil
+        }
+    }
+
+    /// Calendar on the day of `date`. Apple documents no link into Calendar; this one, seconds
+    /// since the reference date, opens it on iOS 27, and can't pick out one calendar.
+    private static func calendarApp(on date: Date) -> URL? {
+        URL(string: "calshow:\(Int(date.timeIntervalSinceReferenceDate))")
     }
 }
 

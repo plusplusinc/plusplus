@@ -98,6 +98,9 @@ INFOPLIST_KEY_NSHealthUpdateUsageDescription = PlusPlus syncs each workout you f
 // zones a ride's target is picked from. None of it is kept. One wording for all three, since
 // the ask comes once.
 INFOPLIST_KEY_NSHealthShareUsageDescription = PlusPlus shows your heart rate during a workout and after it, and uses your heart rate zones to set targets for rides.
+// And this when it asks for calendars. Full access: with less, an app can't change or delete even
+// the events it made.
+INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = PlusPlus keeps your upcoming workouts in a calendar of its own. It never changes your other calendars.
 // Declared here so App Store Connect stops asking on every upload. Revisit if the app ever
 // ships its own cryptography beyond standard HTTPS.
 INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO

@@ -26,9 +26,12 @@ let package = Package(
     name: "PlusPlusKit",
     platforms: [.iOS(.v27), .watchOS(.v27), .macOS(.v27)],
     products: [
-        // `Session`, `Health`, and `Reminders` ride in this product, so the app links them with
-        // no change to the project.
-        .library(name: "WorkoutStore", targets: ["WorkoutStore", "Health", "Reminders", "Session"]),
+        // `Session`, `Health`, `Reminders`, and `Calendars` ride in this product, so the app links
+        // them with no change to the project.
+        .library(
+            name: "WorkoutStore",
+            targets: ["WorkoutStore", "Health", "Reminders", "Calendars", "Session"],
+        ),
         .library(name: "DesignSystem", targets: ["DesignSystem"]),
     ],
     dependencies: [
@@ -42,11 +45,14 @@ let package = Package(
         // Reminders before a workout, the one target that imports UserNotifications, for the same
         // reason.
         .target(name: "Reminders", dependencies: ["WorkoutStore"], swiftSettings: strict),
+        // The workouts coming in a calendar of the app's own, the one target that imports EventKit,
+        // for the same reason.
+        .target(name: "Calendars", dependencies: ["WorkoutStore"], swiftSettings: strict),
         // Observable state over the store, with no UI framework: the workout open and its
         // logged sets. Main-actor, as the screens that read it are.
         .target(
             name: "Session",
-            dependencies: ["Health", "Reminders", "WorkoutStore"],
+            dependencies: ["Calendars", "Health", "Reminders", "WorkoutStore"],
             swiftSettings: mainActorByDefault,
         ),
         .target(
@@ -64,7 +70,7 @@ let package = Package(
         ),
         .testTarget(
             name: "SessionTests",
-            dependencies: ["Health", "Reminders", "Session", "WorkoutStore"],
+            dependencies: ["Calendars", "Health", "Reminders", "Session", "WorkoutStore"],
             swiftSettings: mainActorByDefault,
         ),
         .testTarget(

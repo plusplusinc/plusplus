@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 /// An opaque sRGB color as gamma-encoded components from 0 to 1: what a hex literal names.
-nonisolated struct RGB: Hashable, Sendable {
+package nonisolated struct RGB: Hashable, Sendable {
     var red: Double
     var green: Double
     var blue: Double
@@ -14,7 +14,7 @@ nonisolated struct RGB: Hashable, Sendable {
         blue = Double(hex & 0xFF) / 255
     }
 
-    init(red: Double, green: Double, blue: Double) {
+    package init(red: Double, green: Double, blue: Double) {
         self.red = red
         self.green = green
         self.blue = blue
@@ -84,7 +84,7 @@ nonisolated struct OKLab: Hashable, Sendable {
 }
 
 /// WCAG 2's contrast ratio of two opaque colors.
-nonisolated func contrast(_ first: RGB, _ second: RGB) -> Double {
+package nonisolated func contrast(_ first: RGB, _ second: RGB) -> Double {
     let (one, two) = (first.luminance, second.luminance)
     return (max(one, two) + 0.05) / (min(one, two) + 0.05)
 }

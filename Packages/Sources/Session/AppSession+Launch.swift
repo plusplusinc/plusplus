@@ -1,3 +1,4 @@
+import Calendars
 import Foundation
 import Health
 import Reminders
@@ -17,6 +18,7 @@ extension AppSession {
         namer: WorkoutNamer,
         health: HealthSaving,
         reminders: WorkoutReminders = WorkoutReminders(client: .unavailable),
+        calendar: WorkoutCalendar = WorkoutCalendar(client: .unavailable),
         defaults: UserDefaults = .standard,
     ) {
         self.init(
@@ -27,6 +29,7 @@ extension AppSession {
             namer: namer,
             health: health,
             reminders: reminders,
+            calendar: calendar,
             defaults: defaults,
         )
         self.weekPlan = weekPlan
@@ -53,6 +56,7 @@ extension AppSession {
         namer: WorkoutNamer,
         health: HealthSaving,
         reminders: WorkoutReminders = WorkoutReminders(client: .unavailable),
+        calendar: WorkoutCalendar = WorkoutCalendar(client: .unavailable),
         defaults: UserDefaults = .standard,
     ) async throws {
         let ends = StoreWrites(store: store, ends: UnsavedEnds(defaults: defaults))
@@ -71,6 +75,7 @@ extension AppSession {
             namer: namer,
             health: health,
             reminders: reminders,
+            calendar: calendar,
             defaults: defaults,
         )
         for refused in ends.waiting {
