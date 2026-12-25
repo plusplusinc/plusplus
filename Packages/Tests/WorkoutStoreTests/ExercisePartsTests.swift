@@ -94,7 +94,7 @@ struct ExercisePartsTests {
         Parts("Triceps extension", 3, .reps(12), .single, false),
         Parts("Turkish get-up", 3, .reps(1), .single, true),
         Parts("Waiter carry", 3, .time(seconds: 30), .single, true),
-        Parts("Walking lunge", 3, .reps(10), .pair, true),
+        Parts("Walking lunge", 3, .reps(20), .pair, false),
         Parts("World\u{2019}s greatest stretch", 1, .reps(5), nil, true),
     ]
 
@@ -115,7 +115,7 @@ struct ExercisePartsTests {
         }
     }
 
-    @Test("The totals: 47 reps, 19 time, 3 distance; 7 one weight, 14 pairs, 5 bars; 18 per side")
+    @Test("The totals: 47 reps, 19 time, 3 distance; 7 one weight, 14 pairs, 5 bars; 17 per side")
     func totals() {
         let all = Exercise.builtIn
         #expect(all.count { $0.settings.measure == .reps } == 47)
@@ -125,7 +125,7 @@ struct ExercisePartsTests {
         #expect(all.count { $0.load == .pair } == 14)
         #expect(all.count { $0.load == .bar } == 5)
         #expect(all.count { $0.load == nil } == 43)
-        #expect(all.count(where: \.isPerSide) == 18)
+        #expect(all.count(where: \.isPerSide) == 17)
     }
 
     @Test("A load goes with the kit that holds it, and starts at a weight that kit comes in")

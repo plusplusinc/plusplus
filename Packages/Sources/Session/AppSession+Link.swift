@@ -1,4 +1,5 @@
 import Foundation
+import Health
 import WorkoutStore
 
 /// The Watch's actions on the phone: each sent as a tap's is (`send(_:at:)`), by the same rule
@@ -18,6 +19,9 @@ extension AppSession {
     /// from before this one's start. One a later reading overtook on the way is kept for the
     /// graph, and not shown as the newest.
     func take(_ reading: HeartRate, for id: UUID?) {
+        #if DEBUG
+        TrialLog.noteHeartRate(readAt: reading.at)
+        #endif
         guard let live, id == live.workoutSession.id else { return }
         if reading.at >= live.heartRateStart {
             heartRates.keep(reading)
@@ -25,6 +29,9 @@ extension AppSession {
         guard reading.at >= heartRate?.at ?? .distantPast else { return }
         heartRate = reading
         health.noteWatchHeartRate()
+        for follower in onHeartRate {
+            follower()
+        }
     }
 
     /// An action from the Watch applied whole (`LiveWorkout.isAppliedWhole(_:)`), with nothing
@@ -96,5 +103,11 @@ extension AppSession {
     /// one frame.
     public func followWorkout(_ follower: @escaping () -> Void) {
         onWorkoutChange.append { _ in follower() }
+    }
+
+    /// Calls `follower` after each newest `heartRate` from the Watch from now on. It saves
+    /// nothing and sends nothing.
+    public func followHeartRate(_ follower: @escaping () -> Void) {
+        onHeartRate.append(follower)
     }
 }

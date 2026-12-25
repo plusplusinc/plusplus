@@ -29,9 +29,9 @@ struct EndChoices {
 
 extension View {
     /// Asks whether to finish the workout and keep it, or discard it, while `choices` holds the
-    /// screen's; the scratch app's dialog. iOS draws it as a popover whose arrow points at the
-    /// view it is attached to. Attached to the whole screen, navigation stack included, it sits
-    /// at the bottom, in the same place wherever the workout was opened from.
+    /// screen's; the scratch app's dialog. An alert, centered over the dimmed screen, as the
+    /// delete questions are: iOS 27 draws a `confirmationDialog` as a popover, over the keys and
+    /// without Keep going. Goes outside the navigation stack, as theirs do.
     func endWorkoutDialog(
         choosing choices: Binding<EndChoices?>,
         session: AppSession,
@@ -55,11 +55,11 @@ private struct EndWorkoutDialog: ViewModifier {
         let asked = choices
         let offersFinish = session.workoutSession?.offersFinish == true
         let isLeftOpen = asked?.question.isLeftOpen == true
-        content.confirmationDialog(
+        content.alert(
             isLeftOpen ? "Are you done with this workout?" : "End this workout?",
-            // Set to false however the dialog goes, the only word of a tap outside it, and after
-            // a button's action has run (Apple's documentation), so a Finish has already ended
-            // the workout. Taken back by the screen, `choices` is nil by then: nothing answered.
+            // Set to false however the dialog goes, after a button's action has run (Apple's
+            // documentation), so a Finish has already ended the workout. Taken back by the
+            // screen, `choices` is nil by then: nothing answered.
             isPresented: Binding { choices != nil } set: { isPresented in
                 // Kept going with before the question goes: the screen can draw between the two,
                 // and with the question gone first, a workout still left open was asked about
@@ -69,7 +69,6 @@ private struct EndWorkoutDialog: ViewModifier {
                     choices = nil
                 }
             },
-            titleVisibility: .visible,
         ) {
             // Only with something to keep: until a set is done, it can only be discarded.
             if offersFinish {
@@ -78,9 +77,8 @@ private struct EndWorkoutDialog: ViewModifier {
             if !isLeftOpen || !offersFinish {
                 Button("Discard workout", role: .destructive) { asked?.discard() }
             }
-            // iPhone leaves a cancel button out, a tap outside being the way back. Nobody tapped
-            // End to bring this question up, so its other answer shows.
-            Button("Keep going", role: isLeftOpen ? nil : .cancel) { }
+            // The only way back: a tap outside an alert does nothing. The binding keeps going.
+            Button("Keep going", role: .cancel) { }
         } message: {
             if case let .leftOpen(open) = asked?.question {
                 let since = open.sinceText(at: .now, locale: locale)
@@ -94,7 +92,7 @@ private struct EndWorkoutDialog: ViewModifier {
                 }
             } else if offersFinish {
                 // Read with the buttons: it names Finish only when Finish shows.
-                Text("Finish keeps what you logged; Discard deletes the workout.")
+                Text("Finish saves these sets to Log. Discard throws them away.")
             } else {
                 Text("Nothing has been logged yet.")
             }

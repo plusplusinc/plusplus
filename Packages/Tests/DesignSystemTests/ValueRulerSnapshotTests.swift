@@ -55,6 +55,7 @@ struct ValueRulerSnapshotTests {
         number: Double,
         ruler: ValueRuler,
         isAutoRest: Bool = false,
+        isOpen: Bool = true,
     ) -> some View {
         let auto: Void? = isAutoRest ? () : nil
         return ValueRow(
@@ -65,7 +66,7 @@ struct ValueRulerSnapshotTests {
             tag: auto.map { "Auto" },
             showsTag: isAutoRest,
             spokenValue: spoken,
-            isOpen: true,
+            isOpen: isOpen,
             canDecrease: true,
             canIncrease: true,
             onToggle: { },
@@ -112,6 +113,35 @@ struct ValueRulerSnapshotTests {
                     ruler: Self.timeRuler(90, range: 0 ... 600),
                     isAutoRest: true,
                 )
+            }
+            .padding(Spacing.md)
+            .background(Color.pp(.background)),
+            width: Self.width,
+        )
+    }
+
+    /// "Auto" is whole beside a rest narrower than it, and the rest ends where the others do.
+    @Test("Closed rests, short and long, with Auto")
+    func closedRests() {
+        let rests: [(RowValue, Double)] = [
+            (.time([], words: "None"), 0),
+            (.time([TimePiece(id: "minutes", number: "1", unit: "m")]), 60),
+            (.time([TimePiece(id: "minutes", number: "10", unit: "m")]), 600),
+            (.time(minutes: "2", seconds: "30"), 150),
+        ]
+        assertThemedSnapshots(
+            of: VStack(spacing: Spacing.sm) {
+                ForEach(rests, id: \.1) { value, seconds in
+                    Self.row(
+                        "Rest",
+                        value: value,
+                        spoken: "\(seconds) seconds",
+                        number: seconds,
+                        ruler: Self.timeRuler(seconds, range: 0 ... 600),
+                        isAutoRest: true,
+                        isOpen: false,
+                    )
+                }
             }
             .padding(Spacing.md)
             .background(Color.pp(.background)),

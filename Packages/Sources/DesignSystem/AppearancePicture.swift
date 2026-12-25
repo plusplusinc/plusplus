@@ -37,7 +37,7 @@ public struct AppearancePicture: View {
                         .foregroundStyle(Color.pp(.textSecondary))
                         .opacity(isChosen ? 0 : 1)
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(Color.pp(.accent))
+                        .checkOnAccent()
                         .opacity(isChosen ? 1 : 0)
                 }
                 .font(.ppCheckMark)

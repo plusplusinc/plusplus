@@ -30,6 +30,21 @@ struct HeartRatesKeptTests {
         #expect(session.heartRate == reading(20))
     }
 
+    @Test("The Live Activity hears of each newest reading, the Watch's link and the store of none")
+    func tellsOnlyTheActivity() throws {
+        let (session, id) = try started()
+        var heard: [HeartRate?] = []
+        var changes = 0
+        session.followHeartRate { heard.append(session.heartRate) }
+        session.onWorkoutChange.append { _ in changes += 1 }
+        for second in [10.0, 20, 15] {
+            session.take(reading(second), for: id)
+        }
+        session.take(reading(30), for: UUID())
+        #expect(heard == [reading(10), reading(20)])
+        #expect(changes == 0)
+    }
+
     @Test("Finished or discarded, the readings go")
     func forgets() throws {
         for isDiscarded in [false, true] {

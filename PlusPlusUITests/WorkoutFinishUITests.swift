@@ -93,15 +93,14 @@ final nonisolated class WorkoutFinishUITests: XCTestCase {
 
     /// What End's dialog holds, and what its answers store, are `EndAskTests`' and
     /// `AppSessionEndAskTests`'; this is the system dialog's word that it went, which only the
-    /// running app gives: a tap outside it leaves the workout paused, as End found it, End still
-    /// beside Finish workout, and the time key runs it on. On iPhone iOS leaves the dialog's cancel
-    /// button, Keep going, out, so that tap is the only way back.
+    /// running app gives: Keep going leaves the workout paused, as End found it, End still beside
+    /// Finish workout, and the time key runs it on.
     @MainActor
     private func backingOutOfEndStaysPaused(in app: XCUIApplication) {
         XCTContext.runActivity(named: "End, backed out of, leaves the workout paused") { _ in
             XCTAssertFalse(app.endKey.exists, "End shows beside Finish workout while it runs")
             app.openEndDialog(withSetsLogged: true)
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+            app.buttons["Keep going"].firstMatch.tap()
             XCTAssertTrue(app.buttons["Discard workout"].disappears(), "The dialog stayed")
             XCTAssertEqual(app.workoutTime.label, "Resume", "Backing out ran the workout on")
             XCTAssertTrue(app.endKey.exists, "Backing out took End away")

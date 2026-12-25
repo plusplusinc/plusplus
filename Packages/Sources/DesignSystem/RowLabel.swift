@@ -8,18 +8,19 @@ import SwiftUI
 /// any, shows whole under it, a tap on it opening the exercise's sheet with the note being
 /// written, and the detail gives way to, top to bottom, its sets as a bar of segments, each
 /// labeled under it (`SetLine`), the set's own figures, large, side by side, with chevrons
-/// (`CurrentFigures`, in `SetRoom`), and what follows the set under them, "next rest 1:00" or
-/// "last set", the label growing to their height. At the accessibility sizes the segments go
-/// unlabeled (`SetSegments`) over a caption line, "1 of 3" alone, a side on a line under it
-/// (`ProgressLine`), with what follows at its end (`CaptionLine`), the figures stand one over the
-/// other, and the logged sets are listed under them (`LoggedSets`).
+/// (`CurrentFigures`, in `SetRoom`), a ride's `HeartRateBar` under them, and what follows the set
+/// under them, "next rest 1:00" or "last set", the label growing to their height. At the
+/// accessibility sizes the segments go unlabeled (`SetSegments`) over a caption line, "1 of 3"
+/// alone, a side on a line under it (`ProgressLine`), with what follows at its end
+/// (`CaptionLine`), the figures stand one over the other, and the logged sets are listed under
+/// them (`LoggedSets`).
 /// A tap on a set or a figure opens the set's sheet (`setTargets()`), on
 /// any other part the row's own. Changed in an animation, the
 /// name scales between its two sizes (`GrowingName`), and the parts under it come in, and go, in
 /// turn (`SetMotion`).
 ///
 /// A finished exercise (`isDone`) goes quiet: its name in `textSecondary`, its detail in
-/// `textTertiary`. The exercise next after a rest between two exercises (`isNextUp`) grows a
+/// `textQuiet`. The exercise next after a rest between two exercises (`isNextUp`) grows a
 /// step for the rest's length, its name part of the way to the current exercise's size
 /// (`nextGrowth`).
 public struct RowLabel: View {
@@ -32,9 +33,15 @@ public struct RowLabel: View {
     private let bars: SetProgress?
     /// On the current exercise, the rest between its sets, which takes the figures' slot.
     private let setRest: SlotCount?
+    /// On a ride with a heart rate target, its bar under the figures. A view, not values, so a
+    /// reading draws it again and not the row.
+    private let heartRate: AnyView?
     private let isDone: Bool
     /// Whether it is the exercise next after the rest running, which grows a step.
     private let isNextUp: Bool
+
+    /// A finished exercise's detail line.
+    static let doneDetailInk = ColorToken.textQuiet
 
     /// How far the name of the exercise next after a rest grows toward the current exercise's
     /// size: about 22 pt from a row's 17 and the current exercise's 28, as in the drawing picked.
@@ -58,10 +65,12 @@ public struct RowLabel: View {
         focus: RowFocus? = nil,
         bars: SetProgress? = nil,
         setRest: SlotCount? = nil,
+        heartRate: AnyView? = nil,
         isDone: Bool = false,
         isNextUp: Bool = false,
     ) {
         self.setRest = setRest
+        self.heartRate = heartRate
         self.isDone = isDone
         self.isNextUp = isNextUp
         self.title = title
@@ -157,12 +166,14 @@ public struct RowLabel: View {
                             figures: focus.figures,
                             rest: setRest,
                             under: focus.showsSetLine(bars, size: dynamicTypeSize) ? focus : nil,
+                            time: focus.time,
                         )
                         .part(.figures)
                         if dynamicTypeSize.isAccessibilitySize, !focus.sets.isEmpty {
                             LoggedSets(marks: focus.sets)
                                 .part(.figures)
                         }
+                        heartRate.part(.figures)
                     }
                 }
             }
@@ -185,7 +196,7 @@ public struct RowLabel: View {
                     font: .ppRowDetailNumber,
                 ))
                 .font(.ppRowDetail)
-                .foregroundStyle(.pp(isDone ? .textTertiary : .textSecondary))
+                .foregroundStyle(.pp(isDone ? Self.doneDetailInk : .textSecondary))
                 // Never over the progress line: back once it has gone, and gone as the name
                 // starts to grow, before the progress line comes in.
                 .opacity(showsDetail ? 1 : 0)
@@ -220,7 +231,6 @@ public struct RowLabel: View {
                         FocusCaption(
                             focus: focus,
                             isResting: setRest?.isResting == true,
-                            startInTime: setRest?.startInTime,
                         )
                     }
                 }

@@ -4,7 +4,8 @@ extension StoredWorkoutExercise {
     /// Writes every field of the plan, setting only the fields that differ, so an unchanged row
     /// stays clean. A row's plan is stored even when it is the default, so it keeps what was
     /// shown if a later version's default changes; a rest the user never set stays nil, so it
-    /// follows the target. Another measure's number, and a weight while its exercise holds
+    /// follows the target, as does a ride's heart rate target, so it follows the default. Another
+    /// measure's number, and a weight while its exercise holds
     /// none, are kept rather than cleared: an exercise someone changes from reps to time and
     /// back, or to bodyweight and back, comes back with the numbers it had. Its sets' own numbers
     /// are kept so too, and while their value is Constant. A weight or a distance in a unit
@@ -44,6 +45,7 @@ extension StoredWorkoutExercise {
             }
             write(plan.weightBySet, \.setWeights, isVariable: \.isWeightVariable)
         }
+        write(plan.heartRateTarget)
         update(\.rest, to: plan.rest.lastByHand)
         update(\.isRestAuto, to: plan.rest.isAuto)
     }
@@ -58,6 +60,15 @@ extension StoredWorkoutExercise {
             update(values, to: bySet.values)
         }
         update(isVariable, to: bySet.isVariable)
+    }
+
+    /// Writes a ride's target where it differs from what is stored: none for one never set, and
+    /// one this build can't read, which reads as never set, stays until another is set.
+    private func write(_ target: HeartRateTarget?) {
+        guard let target, target != numbers.heartRateTarget ?? .neverSet else { return }
+        update(\.heartRateZone, to: target.storedZone)
+        update(\.heartRateLow, to: target.ownRange?.low)
+        update(\.heartRateHigh, to: target.ownRange?.high)
     }
 
     /// Writes a superset's rest as it is, nil for one never set.
@@ -89,6 +100,11 @@ extension StoredWorkoutExercise {
             distance: Distance(stored: distance, unit: distanceUnit),
             distanceBySet: SetValues(isVariable: isDistanceVariable, values: setDistances ?? []),
             weightBySet: SetValues(isVariable: isWeightVariable, values: setWeights ?? []),
+            heartRateTarget: HeartRateTarget(
+                storedZone: heartRateZone,
+                low: heartRateLow,
+                high: heartRateHigh,
+            ),
         )
     }
 

@@ -13,7 +13,8 @@ nonisolated struct WorkoutActivityAttributes: ActivityAttributes {
     var workoutSessionID: UUID
 }
 
-/// What the activity shows, as the app worked it out (`LiveWorkout.activityState(at:locale:)`).
+/// What the activity shows, as the app worked it out
+/// (`LiveWorkout.activityState(at:heartRate:hadHeartRate:locale:)`).
 nonisolated struct WorkoutActivityState: Codable, Hashable, Sendable {
     enum Bar: String, Codable {
         case done
@@ -68,6 +69,8 @@ nonisolated struct WorkoutActivityState: Codable, Hashable, Sendable {
     var heldStartIn: Double?
     var nextCount: Count?
     var whenCountEnds: [Self]
+    var heartRate: Int?
+    var hadHeartRate: Bool
     var isPaused: Bool
     var isResting: Bool
     var isRestBeforeExercise: Bool

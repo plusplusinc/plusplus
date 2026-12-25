@@ -9,7 +9,7 @@ import WorkoutStore
 /// workout stands, and the Watch's actions come back to `AppSession.receive(_:at:)`. With no
 /// Watch, Start's call fails, nothing is handed over, and the phone runs as it did without one.
 public final class PhoneLink {
-    private weak var session: AppSession?
+    private(set) weak var session: AppSession?
     let mirror: WorkoutMirror
     let now: () -> Date
     /// The workout session the Watch was brought up for, by a launch before this one too, so it is
@@ -20,19 +20,19 @@ public final class PhoneLink {
     /// Whether a mirrored session is up.
     private(set) var isConnected = false
     /// Whether the Watch has answered on the mirrored session since it was handed over.
-    private var isAnswered = false
+    var isAnswered = false
     /// Rises with every state sent; the Watch keeps only the highest. It starts from the clock,
     /// so a relaunched phone's states still rise above the last one the Watch kept.
     private var rev: Int
     /// The workout session last finished, from its write: `log` may not hold it yet.
-    private var finished: WorkoutSession?
+    private(set) var finished: WorkoutSession?
     /// The workout sessions the Watch asked about before the log was read, each answered once
     /// it is: the Watch may not ask again.
     private(set) var askedBeforeLog: Set<UUID> = []
     /// Where the highest Watch action stored is kept, so a relaunch does not apply one twice.
     /// Only an action whose workout session write has landed goes there, and only it is
     /// confirmed to the Watch: one applied by a phone app killed before the write is sent again.
-    private let defaults: UserDefaults
+    let defaults: UserDefaults
     /// The highest Watch action applied by this launch to each workout session, stored or not,
     /// so one the Watch sends again while its write lands is not applied twice.
     private var heard: [UUID: Int] = [:]
@@ -56,6 +56,10 @@ public final class PhoneLink {
     let queue: WatchQueue
     var queuedEnds: [UUID: QueuedEnd] = [:]
     var bringUp = WatchBringUp()
+    /// The phone's own workout session, for a workout the Watch isn't in (`PhoneLink+Awake.swift`).
+    let awake: AwakeSession
+    var awakeSteps: Task<Void, Never>?
+    var awakeUntil: Task<Void, Never>?
 
     /// The least time between two states, so a burst of taps sends the newest only.
     static let stateSpacing = 0.15
@@ -64,12 +68,14 @@ public final class PhoneLink {
         session: AppSession,
         mirror: WorkoutMirror,
         queue: WatchQueue = .unavailable,
+        awake: AwakeSession = .unavailable,
         defaults: UserDefaults = .standard,
         now: @escaping () -> Date = { .now },
     ) {
         self.session = session
         self.mirror = mirror
         self.queue = queue
+        self.awake = awake
         self.defaults = defaults
         self.now = now
         rev = Int(now().timeIntervalSince1970 * 1000)
@@ -77,6 +83,7 @@ public final class PhoneLink {
         opened = running?.id
         session.onWorkoutChange.append { [weak self] write in self?.workoutChanged(write) }
         session.onLogRead.append { [weak self] in self?.answerAskedBeforeLog() }
+        session.health.onHeartRateZones = { [weak self] in self?.sendPlanAgain() }
         let events = mirror.events
         listening = Task { [weak self] in
             for await event in events {
@@ -96,16 +103,7 @@ public final class PhoneLink {
         }
         askQueued(about: running?.id)
         follow(session)
-    }
-
-    /// The app came back from the background: asks the Watch for what it holds, as what it
-    /// sent meanwhile may never have been applied. The Watch sends it again on its own timer
-    /// too; this brings it at once. With no link, asks the queued way (`askAgain()`).
-    public func comeForward() {
-        askAgain()
-        guard isConnected, running != nil else { return }
-        isAnswered = false
-        sayHello()
+        recoverAwake()
     }
 
     // MARK: The phone's changes
@@ -123,6 +121,7 @@ public final class PhoneLink {
             sendEnd(for: running.id, tries: isConnected ? 3 : 0, confirmsHeard: true)
         }
         running = current
+        defer { settleAwake() } // Once the Watch app is asked to open, which it waits on.
         guard let current else { return }
         if opened != current.id, current.sets.isEmpty {
             opened = current.id
@@ -139,9 +138,11 @@ public final class PhoneLink {
         case .connected:
             isConnected = true
             noteLink(isUp: true, in: session)
+            settleAwake()
             isAnswered = false
             sendsPlan = true
             sayHello()
+            readMissingHeartRateZones()
         case let .received(data):
             let message = LinkMessage.decoded(from: data)
             // Read on its own beat, it answers no hello.
@@ -168,7 +169,7 @@ public final class PhoneLink {
     /// the hand-over is lost (the link test, 2026-11-27). With none running, the end for no
     /// workout (`LinkMessage.noWorkout`) instead: a Watch left in a workout answers it by naming
     /// that one, and one with none drops it.
-    private func sayHello() {
+    func sayHello() {
         hello?.cancel()
         hello = Task { [weak self] in
             for _ in 0 ..< 30 {
@@ -215,8 +216,7 @@ public final class PhoneLink {
         }
         switch message.body {
         case .hello:
-            sendsPlan = true
-            sendStateSoon()
+            sendPlanAgain()
         case let .actions(actions):
             receive(actions, in: running.id)
         case .state, .ended, .heartRate, .heartRates, .neverHad:
@@ -242,6 +242,11 @@ public final class PhoneLink {
         if highest > stored {
             confirmOnceStored(highest, in: id)
         }
+        sendStateSoon()
+    }
+
+    func sendPlanAgain() {
+        sendsPlan = true
         sendStateSoon()
     }
 
@@ -285,6 +290,7 @@ public final class PhoneLink {
             rev: rev,
             watchSeq: applied(in: running.id),
             plan: plan,
+            zones: session.health.heartRateZones,
             planRev: planSentRev,
             session: running,
         )
@@ -354,16 +360,6 @@ extension PhoneLink {
         for id in asked where id != running?.id {
             sendEnd(for: id)
         }
-    }
-
-    /// Workout session `id` as it ended: in the log, which takes a finish at once; the one just
-    /// finished before the log is read. Nil for one discarded, or deleted from Log, which no
-    /// late action brings back.
-    private func endedSession(_ id: UUID) -> WorkoutSession? {
-        if let log = session?.log {
-            return log.workoutSession(id: id)
-        }
-        return finished?.id == id ? finished : nil
     }
 
     /// Workout session `id` ended, or is not the one running: `tries` sends a second apart, as

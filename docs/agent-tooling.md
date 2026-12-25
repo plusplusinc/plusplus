@@ -72,6 +72,10 @@ One `PostToolUse` hook, `.claude/hooks/on-edit.sh`, runs `scripts/lint.sh --fix`
 an agent changes with Edit or Write and returns remaining findings to the agent. Because it is
 the same script CI runs, nothing the hook accepts can fail later.
 
+`.claude/hooks/no-scripted-edits.py`, in the `hooks:` of the builder, edit, and verifier, refuses a
+shell write to a file git tracks or would (`sed -i`, a redirect, inline Python), which skips that
+check.
+
 A `SessionStart` hook runs `scripts/tidy.sh` in the background, logging
 to `.build/tidy.log`; from a worktree it runs the main checkout's copy. It removes worktrees and branches whose work has landed: their tip is
 in `main` or in a merged PR; an idle agent worktree, not its branch, goes once its lines reach `main`.
@@ -314,19 +318,13 @@ minimized. On any other simulator it leaves the settings alone, since that one i
 
 ## Permissions
 
-`.claude/settings.json` pre-approves these in `scripts/` and no other script there: `build.sh`,
-`test.sh`, `lint.sh`, `run.sh`, `device.sh`, `sim.sh`, `tidy.sh`, `board.sh`,
-`check-us-english.sh`, `xcresult.py`, `ci-times.py`, and `conversations.py`. It also
-pre-approves `xcodebuild -list`, `-showBuildSettings`, and `-version`; `xcrun xcresulttool` and
-`simctl`; `git status`, `diff`, `log`, `show`, `branch`, and `fetch`; `gh pr view`, `list`,
-`checks`, and `diff`; `gh issue list` and `view`; and `asc xcode-cloud`'s reads, artifact
-downloads, and `run` (see `docs/xcode-cloud.md`). It denies `simctl erase`, `delete`, and
-`create`; `altool` and `notarytool`, so no uploads or notarization; `git push --force` and `-f`;
-`gh api` calls that start with `-X` or `--method` and PUT, PATCH, or DELETE; `gh repo edit`;
-`asc xcode-cloud workflows update`; and edits to `.claude/settings*.json`.
+`.claude/settings.json` pre-approves the everyday scripts, `simctl`, reads through `xcodebuild`,
+`git`, and `gh`, and `asc xcode-cloud`'s reads, artifact downloads, and `run` (see
+`docs/xcode-cloud.md`). It denies uploads, notarization, force pushes, `gh api` writes, and edits
+to itself.
 
-`simctl erase` and `delete` take any device, or `all`, so a wrong argument would wipe a
+`simctl erase` and `delete` are denied: they take any device, or `all`, so a wrong argument would wipe a
 person's simulators; `scripts/sim.sh erase` erases only the one the worktree holds, and only
 `scripts/tidy.sh` deletes one. `simctl create` is denied: `scripts/sim.sh borrow` lends one. The
-scripts are the gate for building, testing, and linting, so raw `xcodebuild build`, `swiftlint`,
-and friends prompt.
+scripts are the gate for building, testing, and linting, so raw `xcodebuild build` and
+`swiftlint` prompt.

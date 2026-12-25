@@ -38,14 +38,12 @@ merging `origin/main` if it moved. Never `git reset --soft origin/main`: a soft 
 working tree, so onto a newer `main` the commit records the branch's stale copies of every file
 `main` changed meanwhile, and the diff undoes them.
 
-Before every push that opens or updates the PR, read `git diff --stat origin/main...HEAD` and
-check each file against the change's scope. Stop on any file outside it and name it, to the
-lead when you are a subagent, before pushing: a stale copy shows up there as a file the change
-never meant to touch. `scripts/pr-check.sh reverts origin/main HEAD` runs the check "PR check"
-makes of the same thing (`docs/pr-check.md`). Then:
+Before every push that opens or updates the PR, run `scripts/pr-check.sh push`: it fails as
+"PR check" would on an undone merge (`docs/pr-check.md`), then prints the PR's files. Stop on
+any file outside the change's scope and name it, to the lead when you are a subagent, before
+pushing: a stale copy shows up there. Then:
 ```sh
-git fetch origin main
-git diff --stat origin/main...HEAD                     # every file in the change's scope?
+scripts/pr-check.sh push                               # every file in the change's scope?
 git push -u origin <branch>
 gh pr create --title "<title>" --body-file - <<'BODY'   # or gh pr edit to update the body
 <body>

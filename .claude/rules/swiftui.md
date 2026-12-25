@@ -64,13 +64,13 @@ of the types that draw it, with its timings in named constants. Change them with
   Their beats are `WorkoutPhase`'s `starting` and `ending`, on a log's `SequenceTask`; Start's scroll to the top waits on `ScrollBeat.settled(after:orWhen:)`.
 - The key at the bottom: `WorkoutKey`, `WorkoutScreen+Key.swift`,
   `PrimaryKeyButtonStyle.swift`, `PrimaryKeyBar.swift`. A finish: `WorkoutScreen+Ending.swift`, `+LeftOpen.swift`, `FinishBurst`; after it: `FinishedScreen`. The key's swap as its kind changes:
-  `KeyTray`, drawn by `KeyTravel`, the + riding on it.
+  `KeyTray`, drawn by `KeyTravel`.
 - Logging a set and moving on to the next exercise: `WorkoutScreen+Logging.swift` (`play(_:leadingTo:)`,
   the one entry that shows a stored log), `SetMotion`, `RailPulse`, `SetBeat` in `RailRow.swift`.
   Where a workout is and what a log leads to are `LiveWorkout`'s, and where the screen is in
   showing a log `WorkoutPhase`'s, both in `WorkoutStore`; its timed beats run on the screen's
   `SequenceTask`.
-- Heart rate: `HeartRateButton`, `HeartMark`, `HeartRateCard`.
+- Heart rate: `HeartRateButton`, `HeartMark`, `HeartRateCard`; a ride's target, `HeartRateBar`, `HeartRateTargetRow`.
 - Rests: `WorkoutScreen+Resting.swift`, `+RestDrawn.swift`, `RestBlock`, `SlotCount`, `WorkoutRest`. "Start in"
   and a timed set's count: `WorkoutScreen+Timing.swift`, `TimedSet`; keys, `CountKeys`.
 - Dragging a row, and supersets: `RailDrag`, `RailLiftGesture`, `RailAutoscroll`, `LoopPen`
@@ -79,7 +79,7 @@ of the types that draw it, with its timings in named constants. Change them with
 - The Lock Screen card, the island, and the Watch's Smart Stack card: `LockScreenCard`,
   `ActivityParts.swift` (`NextText`, `rolls(on:reduceMotion:)`), `WorkoutActivityWidget`, in
   `WorkoutActivity/`, which links no package: its colorsets copy `DesignSystem`'s. What they
-  show is `LiveWorkout.activityState(at:locale:)`'s.
+  show is `LiveWorkout.activityState(at:heartRate:hadHeartRate:locale:)`'s.
 - Drawer, Workouts: `SideDrawer`, `DrawerPhase`, `DrawerSwipe`, `DrawerMenu`, `DrawerButtonStyle`,
   `WorkoutsScreen`, `WorkoutRow`, `LengthSheet`, `NeedsHeader`. The drawer's mark and its trip: `drawerMarks()`, `DrawerTripMotion`,
   `AppSession.show(_:after:throughDrawer:markWait:)`. Routine: `WeekScreen`, `DayToggles`, `OrderRow`, `RowArrival`, `OrderTurn`, `WorkoutNext`, `NextMenu`; times, `DayTimes`, `TimeSheet` (`FittingSheet`), `TimeCards.swift`, `ClockWheel`.
@@ -150,7 +150,7 @@ The code at each named spot works around it.
   `TimelineView` in a navigation bar item looped layout with a count,
   stalling it: the time key ticks from a task (`WorkoutTimeKey`).
 - iOS 27 draws every `confirmationDialog` as a popover, its arrow at its view, without
-  its cancel button; on the `NavigationStack`, at the bottom.
+  its cancel button; a centered question is an `alert`.
 - A horizontal scroll view's offset set before the room around its content is laid out stays on
   the content it showed as the room arrives: the ruler's line sat half its width past the value.
   Place a value by a scroll anchor, a fraction of the content (`RulerScale.anchor(of:)`), which

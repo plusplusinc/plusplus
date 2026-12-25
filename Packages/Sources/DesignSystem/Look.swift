@@ -3,39 +3,42 @@ import SwiftUI
 /// The person's choice of how the app looks, kept on the device in `UserDefaults` and read as
 /// the app launches, so the first frame already shows it: the look chosen (`appearance`, light
 /// or dark), whether it follows the phone instead (`isAutomatic`), and whether dark is true
-/// black (`isVoid`). Each is stored as it changes. A stored look that names none reads as
-/// `Appearance.initial`. Values stored by earlier builds read as the same choice: the four
+/// black (`isVoid`). A new install, with nothing stored, follows the phone; a change to any part
+/// stores all three, so a store with only some of them, as earlier builds left, was held to a
+/// look, and stays held. A stored look that names none reads as `Appearance.initial`. Values stored
+/// by earlier builds read as the same choice: the four
 /// appearances (light, dark, auto, black-belt) before the switches, and the Void switch
 /// under its earlier key (`legacyVoidKey`).
 @Observable
 public final class Look {
     public var appearance: Appearance {
-        didSet { defaults.set(appearance.rawValue, forKey: Self.appearanceKey) }
+        didSet { save() }
     }
 
     public var isAutomatic: Bool {
-        didSet { defaults.set(isAutomatic, forKey: Self.automaticKey) }
+        didSet { save() }
     }
 
     /// Kept while its switch is hidden (Light held), so the switch comes back as it was.
     public var isVoid: Bool {
-        didSet { defaults.set(isVoid, forKey: Self.voidKey) }
+        didSet { save() }
     }
 
     @ObservationIgnored private let defaults: UserDefaults
 
-    static let appearanceKey = "appearance"
-    static let automaticKey = "appearance-automatic"
-    static let voidKey = "void"
+    nonisolated static let appearanceKey = "appearance"
+    nonisolated static let automaticKey = "appearance-automatic"
+    nonisolated static let voidKey = "void"
     /// Where earlier builds kept the Void switch.
-    static let legacyVoidKey = "black-belt"
+    nonisolated static let legacyVoidKey = "black-belt"
     /// Every key the look is stored under, for a reset.
     public static let keys = [appearanceKey, automaticKey, voidKey, legacyVoidKey]
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let stored = defaults.string(forKey: Self.appearanceKey)
-        var automatic = defaults.bool(forKey: Self.automaticKey)
+        let hasChoice = Self.keys.contains { defaults.object(forKey: $0) != nil }
+        var automatic = hasChoice ? defaults.bool(forKey: Self.automaticKey) : true
         let hasLegacy = defaults.object(forKey: Self.legacyVoidKey) != nil
         var void = defaults.object(forKey: Self.voidKey) == nil
             ? defaults.bool(forKey: Self.legacyVoidKey)
@@ -53,11 +56,15 @@ public final class Look {
         isAutomatic = automatic
         isVoid = void
         if (stored != nil && stored != appearance.rawValue) || hasLegacy {
-            defaults.set(appearance.rawValue, forKey: Self.appearanceKey)
-            defaults.set(automatic, forKey: Self.automaticKey)
-            defaults.set(void, forKey: Self.voidKey)
+            save()
             defaults.removeObject(forKey: Self.legacyVoidKey)
         }
+    }
+
+    private func save() {
+        defaults.set(appearance.rawValue, forKey: Self.appearanceKey)
+        defaults.set(isAutomatic, forKey: Self.automaticKey)
+        defaults.set(isVoid, forKey: Self.voidKey)
     }
 
     /// What the window is held to: the look chosen, or nothing with Automatic on, so it follows

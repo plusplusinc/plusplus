@@ -4,6 +4,12 @@ description: Checks a built feature slice against its acceptance criteria on the
 tools: Read, Grep, Glob, Bash, Write, Edit, Skill, ToolSearch, Artifact, mcp__sosumi, mcp__xcode
 model: fable
 effort: high
+hooks:
+  PreToolUse:
+    - matcher: Bash
+      hooks:
+        - type: command
+          command: $CLAUDE_PROJECT_DIR/.claude/hooks/no-scripted-edits.py
 ---
 
 You verify one feature slice for the lead, the main session. The lead's prompt carries the

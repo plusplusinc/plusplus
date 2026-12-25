@@ -27,6 +27,16 @@ extension LaunchOptions {
         return resetsStore ? .unavailable : nil
     }
 
+    /// `-seedZones "120,138,155,172"`, with a seeded Health: five zones, each up to one of these
+    /// beats a minute and the last with no top.
+    nonisolated static var heartRateZones: [HeartRateRange] {
+        let tops = (UserDefaults.standard.string(forKey: "seedZones") ?? "")
+            .split(separator: ",").compactMap { Int($0) }
+        guard !tops.isEmpty else { return [] }
+        let lows = [nil] + tops.map { $0 + 1 }
+        return zip(lows, tops + [nil]).map { HeartRateRange(low: $0, high: $1) }
+    }
+
     /// `-seedHealthHeartRate YES`, with `-seedLog YES -seedHealth live`: puts a heart rate in the
     /// simulator's Health for every other workout of the log, asking to write it first.
     /// `-seedWatchHeartRate YES`: as if the Watch app had sent this phone a heart rate before.
@@ -66,6 +76,7 @@ private final class FakeHealth: Sendable {
             asksForHeartRate: { false },
             askForHeartRate: { },
             heartRates: { _ in [] },
+            heartRateZones: { LaunchOptions.heartRateZones },
         )
     }
 }

@@ -10,13 +10,15 @@ import WorkoutStore
 /// wheel settles, or, still turning, as the sheet closes or the app leaves the front, the one it
 /// shows then (`WorkoutLauncher` holds off suspension until it is stored). iOS asks to allow
 /// notifications the first time a reminder is chosen, and only then; refused, the card says so and
-/// goes to iOS Settings. The sheet is as tall as what it holds, growing and shrinking with it.
+/// goes to iOS Settings; so does the card under it, which keeps the workouts coming in Calendar
+/// (`CalendarCard`). The sheet is as tall as what it holds, growing and shrinking with it.
 struct TimeSheet: View {
     let session: AppSession
 
     /// The day picked on its tile; nil until one is, for the first.
     @State private var pickedDay: Int?
     @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var calendar
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -25,7 +27,10 @@ struct TimeSheet: View {
     }
 
     var body: some View {
-        FittingSheet(title: "Time", needsEnd: session.reminders.status == .refused) {
+        FittingSheet(
+            title: "Time",
+            needsEnd: session.reminders.status == .refused || session.calendar.status == .refused,
+        ) {
             VStack(spacing: Spacing.sm) {
                 TimeCard(
                     choices: [(.constant, "Constant"), (.variable, "Variable")],
@@ -33,7 +38,7 @@ struct TimeSheet: View {
                     days: days.map { day in
                         .init(
                             id: day.weekday,
-                            short: day.short,
+                            short: calendar.shortStandaloneWeekdaySymbols[day.weekday - 1],
                             name: day.name,
                             time: ClockTime(minutes: time(on: day.weekday), locale: locale),
                         )
@@ -44,6 +49,7 @@ struct TimeSheet: View {
                     wheel: wheel,
                 )
                 reminder
+                calendarCard
             }
         }
     }
@@ -61,13 +67,14 @@ struct TimeSheet: View {
     }
 
     /// The training days, each with its own time to set; none but while Variable.
-    private var days: [TrainingDay] {
-        times.choice == .variable
-            ? TrainingDay.chosen(session.weekPlan.trainingDays, in: .current) : []
+    private var days: [DayToggles.Day] {
+        guard times.choice == .variable else { return [] }
+        let chosen = session.weekPlan.trainingDays
+        return DayToggles.week(in: calendar).filter { chosen.contains($0.weekday) }
     }
 
     /// The day the wheel sets; nil for them all.
-    private var day: TrainingDay? {
+    private var day: DayToggles.Day? {
         days.first { $0.weekday == pickedDay } ?? days.first
     }
 
@@ -116,6 +123,23 @@ struct TimeSheet: View {
         }
         .animation(reduceMotion ? nil : .tapChange, value: reminders.shownLead)
         .animation(reduceMotion ? nil : .tapChange, value: reminders.status)
+    }
+
+    // MARK: The calendar
+
+    private var calendarCard: some View {
+        let calendar = session.calendar
+        return CalendarCard(
+            isOn: Binding { calendar.isShownOn } set: { isOn in
+                Task { await calendar.choose(isOn) }
+            },
+            isRefused: calendar.status == .refused,
+        ) {
+            if let settings = URL(string: UIApplication.openSettingsURLString) {
+                openURL(settings)
+            }
+        }
+        .animation(reduceMotion ? nil : .tapChange, value: calendar.status)
     }
 }
 

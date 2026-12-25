@@ -1,3 +1,4 @@
+import Calendars
 import Foundation
 import Health
 import Observation
@@ -97,6 +98,9 @@ public final class AppSession {
     /// Called as the person asks to look for the heart rate again, with whether Apple Health was
     /// just allowed: how `PhoneLink` hears of it.
     @ObservationIgnored var onHeartRateSought: ((Bool) -> Void)?
+    /// Called as each newest reading is taken: how the Live Activity (`followHeartRate(_:)`)
+    /// hears of it. Apart from `onWorkoutChange`, which also sends the workout to the Watch.
+    @ObservationIgnored var onHeartRate: [() -> Void] = []
     /// Every reading of the workout in progress the phone has heard, in order, for its graph.
     /// Never stored, and gone as the workout ends.
     public internal(set) var heartRates: [HeartRate] = []
@@ -114,7 +118,7 @@ public final class AppSession {
     /// The week planned on Week (`AppSession+Week.swift`), and its saves, each after the last.
     public internal(set) var weekPlan = WeekPlan()
     @ObservationIgnored var weekPlanSave: Task<Void, Never>?
-    /// The workouts coming in the next 14 days, on the days with a time, by day; nil until they are
+    /// The workouts coming in the next 14 days, each at its day's time, by day; nil until they are
     /// known. Changes only where they differ, whatever changed (`followUpcoming()`).
     public internal(set) var upcoming: [UpcomingWorkout]?
     /// Today, for the week plan and Log; a launch argument sets another day. `newDay()` redraws
@@ -142,6 +146,8 @@ public final class AppSession {
     public let health: HealthSaving
     /// Reminders before the workouts coming.
     public let reminders: WorkoutReminders
+    /// The workouts coming, kept in Calendar once turned on.
+    public let calendar: WorkoutCalendar
     /// Nil only in previews and tests: switching works in memory, and nothing saves. The app
     /// opens no session without a store (`init(opening:weightUnit:now:namer:health:defaults:)`).
     @ObservationIgnored let store: Store?
@@ -176,11 +182,13 @@ public final class AppSession {
         namer: WorkoutNamer,
         health: HealthSaving = HealthSaving(client: .unavailable),
         reminders: WorkoutReminders = WorkoutReminders(client: .unavailable),
+        calendar: WorkoutCalendar = WorkoutCalendar(client: .unavailable),
         defaults: UserDefaults = .standard,
     ) {
         self.namer = namer
         self.health = health
         self.reminders = reminders
+        self.calendar = calendar
         opened = workout
         current = workout
         leftOpenMemory = LeftOpenMemory(defaults: defaults)

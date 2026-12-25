@@ -35,6 +35,8 @@ public struct RowFocus: Equatable {
     /// Words the line's end keeps room for, unseen, in every state of the set: a timed set's
     /// time and its "next rest", so the line, and the figures under it, never move between them.
     public var afterRoom: [After] = []
+    /// A timed set's time in words, "30 seconds", in every state of the set; nil for any other.
+    public var time: String?
     /// Each of its sets as its line labels them (`SetLine`), where `showsSetLine` says the line
     /// shows; none draws the caption line in its place.
     public var sets: [SetMark] = []

@@ -27,6 +27,10 @@ public struct WirePlan: Codable, Equatable, Sendable {
         var setDistances: [Double]?
         /// Each set's own weight, in `weight`'s unit, likewise.
         var setWeights: [Double]?
+        // The heart rate a ride is held to, in beats a minute, a zone's as the phone reads it now;
+        // both nil, and left out, for none. A build without them ignores them.
+        var heartRateLow: Int?
+        var heartRateHigh: Int?
         var rest: Int
         var supersetID: UUID?
         var roundRest: Int?
@@ -53,6 +57,10 @@ public struct WirePlan: Codable, Equatable, Sendable {
             if let setWeights {
                 plan.weightBySet = SetValues(isVariable: true, values: setWeights)
             }
+            if heartRateLow != nil || heartRateHigh != nil {
+                plan.heartRateTarget =
+                    .range(HeartRateRange(low: heartRateLow, high: heartRateHigh))
+            }
             return plan
         }
     }
@@ -61,12 +69,13 @@ public struct WirePlan: Codable, Equatable, Sendable {
     var name: String
     var rows: [Row]
 
-    init(_ workout: Workout) {
+    init(_ workout: Workout, zones: [HeartRateRange] = []) {
         id = workout.id
         name = workout.name
         rows = workout.exercises.map { row in
             let setTargets = row.isVariable(.target) ? row.plannedSets.amounts(of: .target) : nil
             let isDistance = row.plan.target.measure == .distance
+            let heartRate = row.plan.heartRateTarget?.range(in: zones)
             return Row(
                 id: row.id,
                 exerciseID: row.exercise.id,
@@ -79,6 +88,8 @@ public struct WirePlan: Codable, Equatable, Sendable {
                 setTargets: isDistance ? nil : setTargets?.map { Int($0) },
                 setDistances: isDistance ? setTargets : nil,
                 setWeights: row.isVariable(.weight) ? row.plannedSets.amounts(of: .weight) : nil,
+                heartRateLow: heartRate?.low,
+                heartRateHigh: heartRate?.high,
                 rest: row.rest,
                 supersetID: row.supersetID,
                 roundRest: workout.restAfterRound(of: row.id),

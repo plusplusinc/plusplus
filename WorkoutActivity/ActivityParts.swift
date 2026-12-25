@@ -14,6 +14,8 @@ enum Ink {
     static let done = Color("ppDone")
     /// A set still to do.
     static let toDo = Color("ppToDo")
+    /// Red: the heart beside a heart rate, and nothing else.
+    static let heartRate = Color("ppHeartRate")
 }
 
 extension WorkoutActivityState {
@@ -22,12 +24,17 @@ extension WorkoutActivityState {
     /// the set it names is up, its bar green; a timed set's count runs from its own dates, and
     /// any other count is gone. Past a "Start in", it is gone, and the set's count runs. Past a
     /// timed set's count, the activity as its log leaves it, the rest after it or what's next.
+    /// With nothing due to change, paused too, the stale date is when the heart rate stops being
+    /// fresh, and the rest stays as it is. Past any stale date there is no heart rate, whose age
+    /// isn't known by then.
     func drawn(isStale: Bool) -> Self {
-        guard isStale, !isPaused else { return self }
-        if let ended = whenCountEnds.first {
+        guard isStale else { return self }
+        if !isPaused, let ended = whenCountEnds.first {
             return ended
         }
         var next = self
+        next.heartRate = nil
+        guard !isPaused else { return next }
         guard isResting else {
             next.startInEnd = nil
             return next
@@ -332,6 +339,32 @@ struct WorkoutTime: View {
         }
         .monospacedDigit()
         .foregroundStyle(state.isPaused ? Ink.secondary : Ink.primary)
+    }
+}
+
+/// The heart rate, a small red heart and the number, at the size of the text around it: the font
+/// is the caller's. The heart holds still, as nothing here can beat with the app asleep, and the
+/// number rolls as the card's others do. Never cut: where it can't fit, the caller leaves it out.
+struct HeartRateText: View {
+    let beats: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Image(systemName: "heart.fill")
+                .imageScale(.small)
+                .foregroundStyle(Ink.heartRate)
+            Text(beats.formatted())
+                .fontWeight(.medium)
+                .fontDesign(.monospaced)
+                .foregroundStyle(Ink.primary)
+                .rolls(on: beats, reduceMotion: reduceMotion)
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        // As the app's own button reads (`HeartRateStatus`, which this extension can't reach).
+        .accessibilityLabel(Text("Heart rate, \(beats.formatted()) beats per minute"))
     }
 }
 

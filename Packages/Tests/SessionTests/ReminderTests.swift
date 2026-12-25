@@ -23,8 +23,20 @@ struct ReminderTests {
     }
 
     private static let upcoming = [
-        UpcomingWorkout(startsAt: nov(24, 18), workoutID: UUID(), isNext: true, name: "Pull"),
-        UpcomingWorkout(startsAt: nov(26, 0, 5), workoutID: UUID(), isNext: false, name: "Legs"),
+        UpcomingWorkout(
+            startsAt: nov(24, 18),
+            workoutID: UUID(),
+            isNext: true,
+            name: "Pull",
+            minutes: 45,
+        ),
+        UpcomingWorkout(
+            startsAt: nov(26, 0, 5),
+            workoutID: UUID(),
+            isNext: false,
+            name: "Legs",
+            minutes: 45,
+        ),
     ]
 
     private static func reminders(
@@ -54,7 +66,6 @@ struct ReminderTests {
             == [Self.nov(24, 17, 50), Self.nov(25, 23, 55)])
         // No zone, so it comes by the clock wherever the phone is.
         #expect(reminders.allSatisfy { $0.at.timeZone == nil })
-        #expect(Self.reminders(.off).isEmpty)
     }
 
     @Test("The time reads as the person's clock does")

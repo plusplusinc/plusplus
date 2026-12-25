@@ -93,6 +93,15 @@ struct WatchRoot: View {
         #endif
     }
 
+    /// The same as a Watch reads it, for a ride's target.
+    private func fedHeartRates(at now: Date) -> [HeartRate]? {
+        #if DEBUG
+        options.heartRate.map { HeartRate.steady($0, until: now) }
+        #else
+        nil
+        #endif
+    }
+
     /// Waiting for `-watchHeartWait`'s seconds, then `-watchHeartRate`'s reading, or none
     /// without one; nil without it, and in a release build.
     private var heldHeartRate: HeartRate.Shown? {
@@ -120,6 +129,7 @@ struct WatchRoot: View {
             WorkoutPages(
                 live: live,
                 heartRate: fedHeartRate ?? workout.heartRate,
+                heartRates: fedHeartRates(at: .now) ?? workout.heartRates,
                 heldHeartRate: heldHeartRate,
                 askToEnd: workout.askToEnd,
                 keepGoing: workout.keepGoing,
@@ -150,6 +160,7 @@ struct WatchRoot: View {
             WorkoutPages(
                 live: live,
                 heartRate: fedHeartRate,
+                heartRates: fedHeartRates(at: at) ?? [],
                 heldHeartRate: heldHeartRate,
                 frozenAt: options.freeze ? at : nil,
                 page: WorkoutPages.Page(rawValue: options.page ?? "") ?? .set,
@@ -181,6 +192,8 @@ struct WorkoutPages: View {
     /// The newest heart rate reading, shown on the set and time pages while fresh, and the
     /// workout waiting for its first (`HeartRate.shown(_:startedAt:at:)`).
     var heartRate: HeartRate?
+    /// Every reading kept, which a ride's target is judged by.
+    var heartRates: [HeartRate] = []
     /// What to show of the heart rate in its place, for a recording (`-watchHeartWait`).
     var heldHeartRate: HeartRate.Shown?
     var frozenAt: Date?
@@ -197,7 +210,9 @@ struct WorkoutPages: View {
     @State private var second = Date.now
     /// The number of the current set the crown has.
     @State private var taken: TakenNumber?
+    @State private var follower = KeptFollower()
     @Environment(\.isLuminanceReduced) private var isWristDown
+    @Environment(\.locale) private var locale
 
     var body: some View {
         let start = live.workoutSession.clockStart
@@ -291,6 +306,7 @@ struct WorkoutPages: View {
             SetPage(
                 face: face,
                 heartRate: shownHeartRate(at: date),
+                hold: live.heartRateHold(heartRates, by: follower, at: date, locale: locale),
                 turning: turning(on: face),
             ) { tap in
                 act(tap.action(on: live))

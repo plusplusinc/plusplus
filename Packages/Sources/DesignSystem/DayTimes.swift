@@ -106,7 +106,7 @@ public struct DayTimes: View {
         .accessibilityShowsLargeContentViewer { Text(spoken) }
         // Not `disabled`, which would dim the last time at once as it fades.
         .allowsHitTesting(!times.isEmpty)
-        .accessibilityHidden(times.isEmpty)
+        .accessibilityShown(!times.isEmpty)
     }
 
     private var spoken: String {

@@ -3,6 +3,7 @@
 #
 #   scripts/run.sh                    # screenshot to .build/screenshots/app.png
 #   scripts/run.sh set-logging        # ...to .build/screenshots/set-logging.png
+#   scripts/run.sh seeded -resetStore YES -seedExercises plank  # a name, then launch arguments
 #   scripts/run.sh --stress [name]    # into the stress workout below; ...stress.png by default
 #   scripts/run.sh --stress-started [name]  # the same workout started, on its first exercise
 #   scripts/run.sh --soon ...         # any of these, giving up after 30 s with no simulator free
@@ -64,8 +65,15 @@ case "${1:-}" in
         usage
         ;;
     *)
-        [ $# -le 1 ] || usage
         NAME="${1:-app}"
+        [ $# -eq 0 ] || shift
+        # What follows the name goes to the app as its launch arguments (App/LaunchOptions.swift),
+        # which start with one dash. Two dashes is a flag of this script's in the wrong place.
+        [ $# -eq 0 ] || [[ "$1" == -[!-]* ]] || usage
+        for argument in "$@"; do
+            [[ "$argument" != --* ]] || usage
+        done
+        ARGS=("$@")
         ;;
 esac
 

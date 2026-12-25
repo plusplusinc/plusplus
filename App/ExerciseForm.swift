@@ -171,7 +171,7 @@ struct ExerciseForm: View {
         guard CreatedExercise.canAdd(named: name, to: exercises, besides: id),
               let saving = save({ $0.name = trimmedName })
         else { return }
-        BackgroundLanding.land { await saving.value }
+        BackgroundLanding.land("Save an exercise") { await saving.value }
     }
 
     var body: some View {

@@ -76,7 +76,12 @@ struct StoreSetNumbersTests {
         try context.save()
         let weightAlone = try await relaunch().launch(weightUnit: .pounds).workoutSession
         #expect(weightAlone?.ownNumbers == SetOwnNumbers(set: set, weight: Self.eightAt30.weight))
-        for unreadable in [{ stored.ownWeightUnit = "stone" }, { stored.ownRound = nil }] {
+        // The reps back beside a weight in an unknown unit: not eight at the plan's weight.
+        let unknownUnit = {
+            stored.ownReps = 8
+            stored.ownWeightUnit = "stone"
+        }
+        for unreadable in [unknownUnit, { stored.ownRound = nil }] {
             unreadable()
             try context.save()
             let reopened = try await relaunch().launch(weightUnit: .pounds).workoutSession
