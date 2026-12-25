@@ -308,10 +308,6 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     /// With `planned` logged at `now`, planned at the numbers `row` plans now, and done at
     /// `done` where those fit the plan (`SetNumbers.fits(_:)`), else as planned: a log is never
     /// dropped for its numbers.
-    ///
-    /// A set's first side logged at another weight than planned, the other side holds that weight
-    /// as its own, as it is done with the same one in hand; its reps, and any later correction of
-    /// the first side, leave it as it is.
     public func logging(
         _ planned: PlannedSet,
         of row: WorkoutExercise,
@@ -337,16 +333,6 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
         logged.sets[logged.sets.count - 1].clockWhenLogged = logged.tick(before: now)
         if logged.ownNumbers?.set == planned {
             logged.ownNumbers = nil
-        }
-        if isInProgress, logged.ownNumbers == nil, let other = planned.lastSide,
-           logged.loggedSets(doing: other).isEmpty
-        {
-            let weight = logged.sets[logged.sets.count - 1].numbers.weight
-            logged.ownNumbers = SetOwnNumbers(
-                set: other,
-                numbers: SetNumbers(target: plan.target, weight: weight),
-                over: plan,
-            )
         }
         return logged
     }
