@@ -2,33 +2,39 @@ import SwiftUI
 import UIKit
 
 extension View {
-    /// Keeps `scheme` on the phone's own light or dark, whatever the window is held to: the
-    /// screen's, which the held appearance never reaches. The environment's `colorScheme`, and the
-    /// window scene's traits, are the held one, dark under Dark even on a light
-    /// phone. The screen tells nothing of a change, so it is read as the view comes on screen, as
-    /// the scene's own traits change (on Auto), and each time the app
-    /// becomes active, which a change from Control Center or the Settings app makes it do.
-    func phoneScheme(_ scheme: Binding<ColorScheme?>) -> some View {
-        background { PhoneSchemeProbe(scheme: scheme) }
+    /// Keeps `scheme` on the phone's own light or dark, whatever the window is held to. With
+    /// nothing held (Automatic on), it is the window scene's, which changes with the phone. With
+    /// Light or Dark held, the environment's `colorScheme` and the scene's traits are the held one,
+    /// dark under Dark even on a light phone, so it is the screen's, which the held appearance
+    /// never reaches. The screen tells nothing of a change and can take it well after the scene
+    /// has, so it is read only then. Read as the view comes on screen, as the scene's
+    /// traits change, and each time the app becomes active, which a change from Control Center or
+    /// the Settings app makes it do. `isHeld` is asked at each read, not kept.
+    func phoneScheme(_ scheme: Binding<ColorScheme?>, isHeld: @escaping () -> Bool) -> some View {
+        background { PhoneSchemeProbe(scheme: scheme, isHeld: isHeld) }
     }
 }
 
 private struct PhoneSchemeProbe: UIViewRepresentable {
     @Binding var scheme: ColorScheme?
+    let isHeld: () -> Bool
 
     func makeUIView(context _: Context) -> ProbeView {
         let view = ProbeView()
         view.isUserInteractionEnabled = false
         view.onChange = { scheme = $0 }
+        view.isHeld = isHeld
         return view
     }
 
     func updateUIView(_ view: ProbeView, context _: Context) {
         view.onChange = { scheme = $0 }
+        view.isHeld = isHeld
     }
 
     final class ProbeView: UIView {
         var onChange: (ColorScheme) -> Void = { _ in }
+        var isHeld: () -> Bool = { true }
         private var registration: any UITraitChangeRegistration?
         private weak var watched: UIWindowScene?
         private var reported: ColorScheme?
@@ -60,16 +66,14 @@ private struct PhoneSchemeProbe: UIViewRepresentable {
             registration = scene.registerForTraitChanges(
                 [UITraitUserInterfaceStyle.self],
             ) { [weak self] (_: UIWindowScene, _: UITraitCollection) in
-                // The scene hears of a change before the screen has it: read now, the screen
-                // still gave the look the phone had before, and the sheet stayed a change behind.
-                DispatchQueue.main.async { self?.reread() }
+                self?.reread()
             }
         }
 
         @objc private func reread() {
-            guard let screen = window?.windowScene?.screen else { return }
-            let read: ColorScheme = screen.traitCollection.userInterfaceStyle == .light
-                ? .light : .dark
+            guard let scene = window?.windowScene else { return }
+            let traits = isHeld() ? scene.screen.traitCollection : scene.traitCollection
+            let read: ColorScheme = traits.userInterfaceStyle == .light ? .light : .dark
             guard read != reported else { return }
             reported = read
             // After the update under way: a trait change can arrive during one, and state set

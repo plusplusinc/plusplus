@@ -28,5 +28,14 @@ final nonisolated class SettingsLookUITests: XCTestCase {
                 "The phone turned \(look == .dark ? "dark" : "light") and Settings did not",
             )
         }
+        // Dark held on this light phone, then let go: the scene still says dark as Automatic turns
+        // on.
+        dark.tap()
+        XCTAssertTrue(reading(dark.isSelected, becoming: true, within: 3), "Dark did not hold")
+        app.switches["Automatic"].firstMatch.switches.firstMatch.tap()
+        XCTAssertTrue(
+            reading(light.isSelected, becoming: true, within: 3),
+            "Automatic, turned on over Dark, did not go back to the phone's light",
+        )
     }
 }

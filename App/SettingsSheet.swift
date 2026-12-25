@@ -80,7 +80,7 @@ struct SettingsSheet: View {
         // dark.
         // Before the phone is read, nil, as the sheet opens following it.
         .preferredColorScheme(look.colorScheme ?? phone)
-        .phoneScheme($phone)
+        .phoneScheme($phone, isHeld: { look.colorScheme != nil })
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .sheetGround()
