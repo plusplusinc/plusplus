@@ -114,7 +114,7 @@ public final class AppSession {
     /// The week planned on Week (`AppSession+Week.swift`), and its saves, each after the last.
     public internal(set) var weekPlan = WeekPlan()
     @ObservationIgnored var weekPlanSave: Task<Void, Never>?
-    /// The workouts coming in the next 14 days, on the days with a time, by day; nil until they are
+    /// The workouts coming in the next 14 days, each at its day's time, by day; nil until they are
     /// known. Changes only where they differ, whatever changed (`followUpcoming()`).
     public internal(set) var upcoming: [UpcomingWorkout]?
     /// Today, for the week plan and Log; a launch argument sets another day. `newDay()` redraws
