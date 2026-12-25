@@ -19,7 +19,7 @@ time. Every `@Model` follows these from the start:
 
 `Store` is the one `@ModelActor`, opened by `Store.open` with its own schema, versioned: every
 stored shape shipped so far is a `VersionedSchema` (`RoutineSchemaV1` to `V14`, then
-`StoreSchemaV15` to `V30`), and `StoreMigrationPlan` runs a lightweight stage between each but
+`StoreSchemaV15` to `V31`), and `StoreMigrationPlan` runs a lightweight stage between each but
 the two moving rows to renamed models, since a plain rename drops them silently. Staged
 migration refuses a store whose shape matches none of the plan's versions, so a shipped version
 never changes: a stored change is a new version, a new stage, and a test that opens the last
@@ -31,7 +31,7 @@ so a number keeps its meaning if the measure changes), and `weight`, with
 each unit's raw string. Each is optional; nil is never stored: a row saved
 before plans existed reads as its exercise's default, field by field, as does a value out of
 range or for another measure; a weight never stored, or in an unknown unit, reads as the
-exercise's starting weight in the app's unit, which `launch` is given. A
+exercise's starting weight in the app's unit. A
 saved weight keeps its own unit, however it shows (`Weight+Shown.swift`). Since V7 a row also carries its rest: `rest`, the seconds the
 user last set, nil if never, and `isRestAuto`, true while rest follows the target, which
 keeps `rest` for when Auto goes off; and its superset's `roundRest` and `isRoundRestAuto`, the
@@ -54,7 +54,7 @@ are, with a `position` for the order logged, (V11) its rest's start and change, 
 seconds +15 s added (`timeAdded`), and (V13) its rest's skip (`restSkippedAt`); `save(_ workoutSession:)` diffs them by id, as a workout's rows.
 Since V12 it keeps the count under way (`SetCount`); since V21, the current set's own numbers.
 Discard and Log's Delete delete it, its sets with it. Launch's order is `Store.launch`'s doc
-comment. `StoredWeekPlan` holds Routine's days, order, ordering, draw, and (V27) the pass carried;
+comment. `StoredWeekPlan` holds Routine's days, order, ordering, draw, (V27) the pass carried, and (V31) times;
 `WeekPlan` works out what is up.
 
 A row's `exerciseID` resolves through `ExerciseList`, the customized built-ins (V10) and V8's `StoredExercise`s, each

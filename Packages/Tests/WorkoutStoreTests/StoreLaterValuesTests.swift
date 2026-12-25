@@ -185,4 +185,67 @@ struct StoreLaterValuesTests {
         try await relaunch().save(plan)
         #expect(try stored(StoredWeekPlan.self).ordering == "shuffle")
     }
+
+    /// "none" is from before there was always a time.
+    @Test(
+        "A choice of times this one can't read is Constant at the time kept, stored until changed",
+        arguments: ["none", "by-workout"],
+    )
+    func weekTimeChoice(choice: String) async throws {
+        try await relaunch().save(WeekPlan(trainingDays: [2]))
+        try stored(StoredWeekPlan.self) {
+            $0.usualTime = 1080
+            $0.timeChoice = choice
+        }
+        var plan = try await relaunch().weekPlan()
+        #expect(plan.times == WorkoutTimes(.constant, usual: 1080))
+        plan.trainingDays = [2, 4]
+        try await relaunch().save(plan)
+        let kept = try stored(StoredWeekPlan.self)
+        #expect(kept.timeChoice == choice)
+        #expect(kept.usualTime == 1080)
+        plan.times.choice = .variable
+        try await relaunch().save(plan)
+        #expect(try stored(StoredWeekPlan.self).timeChoice == "variable")
+    }
+
+    @Test("A plan with no time stored reads as 6:00 AM every day, stored only once one is set")
+    func weekTimeDefaults() async throws {
+        try await relaunch().save(WeekPlan(trainingDays: [2]))
+        let new = try stored(StoredWeekPlan.self)
+        #expect(new.timeChoice == "none")
+        #expect(new.usualTime == nil)
+        var plan = try await relaunch().weekPlan()
+        #expect(plan.times == WorkoutTimes(.constant, usual: 360))
+        plan.trainingDays = [2, 4]
+        try await relaunch().save(plan)
+        #expect(try stored(StoredWeekPlan.self).usualTime == nil)
+        plan.times.setUsual(420)
+        try await relaunch().save(plan)
+        #expect(try stored(StoredWeekPlan.self).usualTime == 420)
+        #expect(try await relaunch().weekPlan().times == plan.times)
+    }
+
+    @Test("A time out of range isn't read, and stays as stored until that time is changed")
+    func weekTimes() async throws {
+        try await relaunch().save(WeekPlan(trainingDays: [2]))
+        try stored(StoredWeekPlan.self) {
+            $0.usualTime = 5000
+            $0.dayTimes = "2:540,3:-1,4,9:60"
+            $0.timeChoice = "variable"
+        }
+        var plan = try await relaunch().weekPlan()
+        #expect(plan.times == WorkoutTimes(.variable, byDay: [2: 540]))
+        plan.trainingDays = [2, 4]
+        try await relaunch().save(plan)
+        let kept = try stored(StoredWeekPlan.self)
+        #expect(kept.usualTime == 5000)
+        #expect(kept.dayTimes == "2:540,3:-1,4,9:60")
+        plan.times.setUsual(1080)
+        plan.times.set(1140, on: 4)
+        try await relaunch().save(plan)
+        let set = try stored(StoredWeekPlan.self)
+        #expect(set.usualTime == 1080)
+        #expect(set.dayTimes == "2:540,4:1140")
+    }
 }

@@ -57,6 +57,11 @@ extension AppSession {
         }
     }
 
+    /// Sets when workouts start.
+    public func setTimes(_ times: WorkoutTimes) {
+        editWeekPlan { $0.times = times }
+    }
+
     /// Puts the order in the order of `ids`, the rows as dropped on Routine, the top one next
     /// even where they are the order as stored (`WeekPlan.reorder(_:finishes:)`).
     public func reorderWeek(_ ids: [Workout.ID]) {

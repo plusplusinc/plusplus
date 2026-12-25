@@ -122,6 +122,12 @@ custom_rules:
     regex: '^import HealthKit\b'
     message: "Only the Health target talks to HealthKit; everything above it uses HealthClient"
     severity: error
+  user_notifications_imports:
+    name: "UserNotifications imports"
+    excluded: "Packages/Sources/Reminders/.*"
+    regex: '^import UserNotifications\b'
+    message: "Only the Reminders target talks to UserNotifications; everything above it uses ReminderClient"
+    severity: error
   design_system_imports:
     name: "DesignSystem imports"
     included: "Packages/Sources/DesignSystem/.*"
