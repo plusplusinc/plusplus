@@ -97,12 +97,24 @@ struct LiveHeartRateTests {
 
         var ended = Self.live.workoutSession
         ended.endedAt = Self.start + 63
-        var finished = FinishedWorkout(workoutSession: ended, workout: Self.live.workout)
-        finished.take(readings)
-        let after = try #require(finished.heartRateLine)
-        #expect(HeartRateSummary(of: finished.heartRates) == summary)
+        let finished = HeartRateReadings(readings, of: ended)
+        let after = try #require(finished.line)
+        #expect(finished.summary == summary)
         // A steady number from the first minute on: the after-workout line keeps its own width.
         #expect(after.runs.last?.last?.at == 60.0 / 63)
+    }
+
+    @Test("How long since the last reading: seconds under a minute, then whole minutes")
+    func ago() {
+        let text = { (second: Double, locale: String) in
+            Self.reading(0).agoText(at: Self.start + second, locale: Locale(identifier: locale))
+        }
+        // The device's clock may be set back.
+        #expect(text(-5, "en_US") == "last reading 0s ago")
+        #expect(text(59.9, "en_US") == "last reading 59s ago")
+        #expect(text(60, "en_US") == "last reading 1 min ago")
+        #expect(text(1200 * 60, "en_US") == "last reading 1,200 min ago")
+        #expect(text(1200 * 60, "de_DE") == "last reading 1.200 min ago")
     }
 
     @Test("In a pause it stands still, with none of the pause's readings")
