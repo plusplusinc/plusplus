@@ -31,7 +31,7 @@ struct TimeSheet: View {
     }
 
     var body: some View {
-        FittingSheet(title: "Time") {
+        FittingSheet(title: "Time", needsEnd: session.reminders.status == .refused) {
             VStack(spacing: Spacing.sm) {
                 TimesCard(choice: choice, lines: lines, onStep: step)
                 if times.choice != .none {

@@ -19,18 +19,30 @@ struct SheetFit: Equatable {
 
 /// A sheet as tall as what it holds, with an inline title, the system's Close, and the drag
 /// indicator: it grows and shrinks with its content, in the motion of the row that opens or
-/// closes in it, and scrolls only where the screen is too short for it.
+/// closes in it, and scrolls only where the screen is too short for it: to its end as
+/// `needsEnd` turns true, when something to act on has come in there.
 struct FittingSheet<Content: View>: View {
     let title: String
+    var needsEnd = false
     @ViewBuilder let content: Content
 
     @State private var fitted = SheetFit()
+    @State private var position = ScrollPosition()
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 content.padding(Spacing.md)
+            }
+            .scrollPosition($position)
+            .onChange(of: needsEnd) {
+                if needsEnd {
+                    withAnimation(reduceMotion ? nil : .tapChange) {
+                        position.scrollTo(edge: .bottom)
+                    }
+                }
             }
             .scrollBounceBehavior(.basedOnSize)
             .onScrollGeometryChange(for: CGFloat?.self, of: fittingHeight) { _, height in
