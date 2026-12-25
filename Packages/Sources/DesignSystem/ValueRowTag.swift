@@ -10,6 +10,9 @@ struct ValueRowTag: View {
 
     var body: some View {
         let label = Text(tag)
+            // Never cut short: a row shares its room evenly between the tag and the value, so
+            // beside a value narrower than it, as a rest of "1m", it read "A…".
+            .fixedSize()
             .font(.ppCaption)
             .foregroundStyle(.pp(.textSecondary))
             .padding(.horizontal, Spacing.sm)

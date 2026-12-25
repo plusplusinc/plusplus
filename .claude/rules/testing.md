@@ -156,13 +156,14 @@ UI test budget, each a series of named `XCTContext.runActivity` checks:
 `RowSwipeUITests/testRowSwipedOpenClosesAsItBecomesCurrent`,
 `LiveWorkoutUITests/testLiveWorkoutSurvivesRelaunch`,
 `WorkoutFinishUITests/testFinishKeyKeepsTheWorkout` (one exercise of one set seeded),
-`RestAfterAddUITests/testRowsStayThroughARestAfterAnAdd`, and
+`RestAfterAddUITests/testRowsStayThroughARestAfterAnAdd`,
+`SettingsLookUITests/testAutomaticFollowsThePhoneWithSettingsOpen`, and
 `ReduceMotionUITests/testStartAndAMoveLandUnderTheBar`. A new check joins the test for its launch only
 when it names what only the running app shows (G) and the lower test that holds the rest, sets
 its state up by launch argument, and keeps its test within the UI budget; otherwise it goes in
 a cheaper tier. Every test launches with `-resetStore YES`, so it starts from a new workout and
 not the one the last test saved, and with `-noUIKitAnimations YES`; the relaunch tests add
-`-fallbackNames YES`, muscle-group names, which a test can predict where the standard names
+`-fallbackNames YES`, muscle-group names, which a test can predict where standard names
 follow the workout's fresh id; and `-seedExercises <id,id,…>` with `-seedName <name>` starts
 from a workout of those built-in exercises, `-seedSets <n>` giving each that many sets and
 `-seedWorkout <n>` starting it with its first `n` sets logged (all `LaunchOptions`,

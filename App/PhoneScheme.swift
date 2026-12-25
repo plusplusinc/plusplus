@@ -60,7 +60,9 @@ private struct PhoneSchemeProbe: UIViewRepresentable {
             registration = scene.registerForTraitChanges(
                 [UITraitUserInterfaceStyle.self],
             ) { [weak self] (_: UIWindowScene, _: UITraitCollection) in
-                self?.reread()
+                // The scene hears of a change before the screen has it: read now, the screen
+                // still gave the look the phone had before, and the sheet stayed a change behind.
+                DispatchQueue.main.async { self?.reread() }
             }
         }
 
