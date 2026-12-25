@@ -15,6 +15,7 @@ extension AppSession {
             saveHeld()
             launchPick = nil
             change(.save(WorkoutSession(workoutID: id, workoutName: shownName, startedAt: now)))
+            usage.started(at: now)
             closeDrawer()
         case let .edited(workout, _):
             // Worked out against the workout before the edit, but stored after it is in place,

@@ -73,8 +73,9 @@ CODE_SIGN_ENTITLEMENTS_PlusPlus = Config/PlusPlus.entitlements
 // MARK: - Info.plist
 //
 // Generated from these settings, plus Config/Info.plist for the keys with no INFOPLIST_KEY_
-// setting: the launch screen's (below), and the Health app's link scheme, declared so Settings
-// can ask whether the phone opens it (`canOpenURL`) and hide its button when not.
+// setting: the launch screen's (below), the Health app's link scheme, declared so Settings
+// can ask whether the phone opens it (`canOpenURL`) and hide its button when not, and the
+// PostHog project's token.
 
 GENERATE_INFOPLIST_FILE = YES
 // App Store Connect refuses a build with no app icon, so this is required for TestFlight. The
@@ -97,6 +98,10 @@ INFOPLIST_KEY_NSHealthUpdateUsageDescription = PlusPlus syncs each workout you f
 // And this when it asks to read heart rate, for a finished workout's page: the one thing it
 // reads, never kept.
 INFOPLIST_KEY_NSHealthShareUsageDescription = PlusPlus shows your heart rate during the workouts you did.
+// The PostHog project that shared usage data goes to, by its public token, which every app that
+// sends to PostHog ships and which can only send. Empty, a release build never asks to share and
+// sends nothing.
+POSTHOG_PROJECT_TOKEN =
 // Declared here so App Store Connect stops asking on every upload. Revisit if the app ever
 // ships its own cryptography beyond standard HTTPS.
 INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO

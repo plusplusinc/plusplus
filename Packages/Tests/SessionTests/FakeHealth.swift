@@ -210,6 +210,7 @@ struct HealthFixture {
         workout: Workout = Workout(),
         exercises: ExerciseList = .builtIn,
         hasStore: Bool = true,
+        usage: FakeUsage? = nil,
     ) -> AppSession {
         AppSession(
             workout: workout,
@@ -217,6 +218,7 @@ struct HealthFixture {
             store: hasStore ? store() : nil,
             namer: .muscleGroupsOnly,
             health: HealthSaving(client: health.client, defaults: defaults),
+            usage: UsageSharing(client: usage?.client, defaults: defaults),
             defaults: defaults,
         )
     }
@@ -240,7 +242,7 @@ struct HealthFixture {
 }
 
 /// A defaults domain of the test's own, on disk as a device's is, removed once the test is done.
-private final class DeviceDefaults: Sendable {
+final class DeviceDefaults: Sendable {
     let name = "HealthFixture.\(UUID().uuidString)"
 
     deinit {

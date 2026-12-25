@@ -15,7 +15,8 @@ import WorkoutStore
 /// (`bringIn()`). Once a workout has been
 /// finished, whenever Apple Health reads as never asked and Log holds a finished workout,
 /// Log opens on a green button to sync workouts there (`healthPromptSlot`), until its ×
-/// dismisses it for good.
+/// dismisses it for good. Under the workouts, it asks once to share usage data
+/// (`usagePromptSlot`).
 /// Purple marks what is done: the count and the calendar's days. A
 /// workout session's row pushes it, read-only, with the system push, as a saved workout is
 /// pushed on Workouts, and swiped left offers Delete, as a saved workout's row does there.

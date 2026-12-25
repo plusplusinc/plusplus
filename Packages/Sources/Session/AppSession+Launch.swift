@@ -15,6 +15,7 @@ extension AppSession {
         store: Store?,
         namer: WorkoutNamer,
         health: HealthSaving,
+        usage: UsageSharing = UsageSharing(client: nil),
         defaults: UserDefaults = .standard,
     ) {
         self.init(
@@ -24,6 +25,7 @@ extension AppSession {
             store: store,
             namer: namer,
             health: health,
+            usage: usage,
             defaults: defaults,
         )
         self.weekPlan = weekPlan
@@ -49,6 +51,7 @@ extension AppSession {
         now: Date = .now,
         namer: WorkoutNamer,
         health: HealthSaving,
+        usage: UsageSharing = UsageSharing(client: nil),
         defaults: UserDefaults = .standard,
     ) async throws {
         let ends = StoreWrites(store: store, ends: UnsavedEnds(defaults: defaults))
@@ -66,6 +69,7 @@ extension AppSession {
             store: store,
             namer: namer,
             health: health,
+            usage: usage,
             defaults: defaults,
         )
         for refused in ends.waiting {

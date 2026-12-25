@@ -9,12 +9,14 @@ import WorkoutStore
 /// exercise sheet has. Groups under labels in the headings' style, each starting where its
 /// card's content does: Appearance (`AppearanceChoice`): Light and Dark, Automatic, and Void;
 /// then Units (`UnitsChoice`); then, where the phone has Apple Health, Apple Health
-/// (`HealthChoice`); then, with no
+/// (`HealthChoice`); then, in a build that can send any, Usage data (`UsageChoice`); then, with no
 /// label, a row that pushes About (`AboutScreen`). A choice takes at once, with no Save: the sheet
 /// and the app behind it recolor under the finger.
 struct SettingsSheet: View {
     let health: HealthSaving
     let askToSaveToHealth: () async -> Void
+    let usage: UsageSharing
+    let shareUsage: () async -> Void
     /// Reads every weight in the unit chosen (`AppSession.useWeightUnit(_:)`).
     let useWeightUnit: (WeightUnit) async -> Void
     @Environment(Look.self) private var look
@@ -44,6 +46,11 @@ struct SettingsSheet: View {
                             opensHealth: opensHealth,
                             ask: askToSaveToHealth,
                         )
+                    }
+                    if usage.isAvailable {
+                        GroupLabel("Usage data")
+                            .padding(.top, Spacing.lg)
+                        UsageChoice(usage: usage, share: shareUsage)
                     }
                     InfoRow("About", destination: .screen { isAboutOpen = true })
                         .settingsCard()
@@ -216,9 +223,9 @@ struct HealthChoice: View {
     }
 }
 
-/// A switch on the Appearance card: its name at a row title's size, the system's switch
+/// A switch on a Settings card: its name at a row title's size, the system's switch
 /// trailing; at accessibility sizes, the switch under the name. What it does is its hint.
-private struct SwitchRow: View {
+struct SwitchRow: View {
     let title: LocalizedStringKey
     let hint: LocalizedStringKey
     @Binding var isOn: Bool
@@ -295,6 +302,8 @@ struct CardSeparator: View {
     SettingsSheet(
         health: HealthSaving(client: .unavailable),
         askToSaveToHealth: { },
+        usage: UsageSharing(client: nil),
+        shareUsage: { },
         useWeightUnit: { _ in },
     )
     .environment(Look(defaults: UserDefaults(suiteName: "preview") ?? .standard))

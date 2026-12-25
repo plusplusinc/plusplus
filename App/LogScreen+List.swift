@@ -43,6 +43,8 @@ extension LogScreen {
                         .accessibilityHidden(emptyGivesWay)
                         // Gone at once once faded: its fade is `emptyGivesWay`'s.
                         .transition(.asymmetric(insertion: .opacity, removal: .identity))
+                } else {
+                    usagePromptSlot(session.usagePrompt)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -119,6 +121,40 @@ extension LogScreen {
         case .denied: "You can enable sync later in Apple\u{A0}Health."
         }
     }
+
+    /// The one ask to share usage data (`AppSession.usagePrompt`): a quiet line last in the list,
+    /// so it comes in with the first workout and sinks under each one after it. Share leaves a
+    /// note in its place that Settings can turn it off, which goes as the Health prompt's does;
+    /// the × leaves nothing. Nothing is under it, so it only fades.
+    private func usagePromptSlot(_ prompt: UsagePrompt) -> some View {
+        ZStack {
+            switch prompt {
+            case .nothing: EmptyView()
+            case .offered:
+                QuietAsk(
+                    "Share usage data to help improve PlusPlus?",
+                    yes: "Share",
+                    take: { Task { await session.shareUsageFromPrompt() } },
+                    dismiss: { session.usage.stop() },
+                )
+                .padding(.top, Spacing.md)
+                .promptSwap(isNote: false, reduceMotion: reduceMotion)
+            case .thanks:
+                PromptNote(
+                    Self.usageThanksText,
+                    end: { session.usage.endThanks() },
+                )
+                .padding(.top, Spacing.md)
+                .onDisappear { session.usage.endThanks() }
+                .promptSwap(isNote: true, reduceMotion: reduceMotion)
+            }
+        }
+        .animation(reduceMotion ? .fade : .snappy, value: prompt)
+    }
+
+    /// Its stops joined by no-break spaces, as the Health notes' are.
+    private static let usageThanksText = "Thanks. You can turn this off in "
+        + "PlusPlus\u{A0}Settings\u{A0}›\u{A0}Usage\u{A0}data."
 
     private var noWorkoutSessions: some View {
         VStack(spacing: Spacing.md) {

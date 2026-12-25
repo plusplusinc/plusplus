@@ -3,6 +3,7 @@ import Health
 import OSLog
 import Session
 import SwiftUI
+import Usage
 import WorkoutStore
 
 /// Opens the store, and where the app launches (`Store.Launch`) before showing it: the workout,
@@ -86,6 +87,7 @@ struct WorkoutLauncher: View {
                     session.finishThroughDrawer()
                 } else {
                     session.catchUpHealth()
+                    session.noteOpened()
                     if comesBack {
                         link?.comeForward()
                     }
@@ -152,6 +154,7 @@ struct WorkoutLauncher: View {
                         await session.refreshRecent(weightUnit: weightUnit)
                     }
                     await session.refreshLog()
+                    session.noteOpened()
                     // After the first frame, so HealthKit stays off the way to it: a finish
                     // whose save never happened, as with the app closed right after, goes now.
                     session.catchUpHealth()
@@ -232,6 +235,7 @@ struct WorkoutLauncher: View {
                 now: now(),
                 namer: namer,
                 health: HealthSaving(client: healthClient),
+                usage: UsageSharing(client: UsageClient.app),
             )
         } catch is Store.SavedByNewerVersion {
             Logger.app.error("A newer version saved the store: asking for the update")

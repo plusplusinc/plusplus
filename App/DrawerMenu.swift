@@ -89,6 +89,8 @@ struct DrawerMenu: View {
             SettingsSheet(
                 health: session.health,
                 askToSaveToHealth: session.askToSaveToHealth,
+                usage: session.usage,
+                shareUsage: session.shareUsage,
                 useWeightUnit: session.useWeightUnit,
             )
         }

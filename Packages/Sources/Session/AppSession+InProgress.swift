@@ -39,6 +39,7 @@ extension AppSession {
         deleteIfCleared()
         health.offerAtFinish()
         catchUpHealth()
+        usage.finished(finished.id, at: finished.endedAt ?? now())
     }
 
     /// Whether a Start pressed on `workout` may still start: only on the open workout, while

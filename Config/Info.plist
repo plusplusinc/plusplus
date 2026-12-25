@@ -6,6 +6,8 @@
 	<array>
 		<string>x-apple-health</string>
 	</array>
+	<key>PostHogProjectToken</key>
+	<string>$(POSTHOG_PROJECT_TOKEN)</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

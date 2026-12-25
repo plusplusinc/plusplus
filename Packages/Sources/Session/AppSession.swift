@@ -136,8 +136,11 @@ public final class AppSession {
 
     /// Saving finished workouts to Apple Health.
     public let health: HealthSaving
+    /// Sharing usage data, once the person chooses to.
+    public let usage: UsageSharing
     /// Nil only in previews and tests: switching works in memory, and nothing saves. The app
-    /// opens no session without a store (`init(opening:weightUnit:now:namer:health:defaults:)`).
+    /// opens no session without a store
+    /// (`init(opening:weightUnit:now:namer:health:usage:defaults:)`).
     @ObservationIgnored let store: Store?
     /// Every write to it, and those it refused, made again until they land.
     @ObservationIgnored let writes: StoreWrites
@@ -169,10 +172,12 @@ public final class AppSession {
         store: Store?,
         namer: WorkoutNamer,
         health: HealthSaving = HealthSaving(client: .unavailable),
+        usage: UsageSharing = UsageSharing(client: nil),
         defaults: UserDefaults = .standard,
     ) {
         self.namer = namer
         self.health = health
+        self.usage = usage
         opened = workout
         current = workout
         leftOpenMemory = LeftOpenMemory(defaults: defaults)

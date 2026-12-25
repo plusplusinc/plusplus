@@ -12,7 +12,6 @@ public struct PromptRow: View {
 
     /// The pill's height at the default text size, a step above a tap target's.
     static let height: CGFloat = 50
-    @ScaledMetric(relativeTo: .body) private var closeWidth = Touch.minimum
 
     public init(_ title: String, take: @escaping () -> Void, dismiss: @escaping () -> Void) {
         self.title = title
@@ -24,19 +23,30 @@ public struct PromptRow: View {
         HStack(spacing: Spacing.xs) {
             Button(title, action: take)
                 .buttonStyle(.greenPill(height: Self.height))
-            Button(action: dismiss) {
-                Image(systemName: "xmark")
-                    .font(.ppRowDetail)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.pp(.textSecondary))
-                    .frame(width: closeWidth)
-                    .frame(maxHeight: .infinity)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Dismiss")
+            DismissMark(action: dismiss)
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// The × that dismisses an ask, a tap target wide and as tall as what it stands beside.
+struct DismissMark: View {
+    let action: () -> Void
+
+    @ScaledMetric(relativeTo: .body) private var width = Touch.minimum
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.ppRowDetail)
+                .fontWeight(.semibold)
+                .foregroundStyle(.pp(.textSecondary))
+                .frame(width: width)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Dismiss")
     }
 }
 
