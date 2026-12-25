@@ -26,6 +26,18 @@ extension LiveWorkout {
             && workout.isStarted(row, logged: workoutSession.sets)
     }
 
+    /// What `set`'s sheet takes back: the whole of a set done, both sides of one done a side at a
+    /// time, whichever `set` names; of one with a side still to do, the side logged. Nil with
+    /// nothing of it logged, or no workout in progress.
+    public func unlogOffer(for set: PlannedSet) -> UnlogOffer? {
+        let logged = workoutSession.sets.map(\.planned).filter { $0.wholeSet == set.wholeSet }
+        guard workoutSession.isInProgress, let first = logged.first else { return nil }
+        let isLeft = workout.setOrder.contains {
+            $0.wholeSet == set.wholeSet && !$0.isDone(in: Set(logged))
+        }
+        return UnlogOffer(set: isLeft && logged.count == 1 ? first : set.wholeSet)
+    }
+
     private func firstLeft(of row: WorkoutExercise.ID) -> PlannedSet? {
         let done = Set(workoutSession.sets.map(\.planned))
         return workout.setOrder.first { $0.row == row && !$0.isDone(in: done) }
@@ -97,5 +109,20 @@ extension LiveWorkout {
                 .map { $0 - Self.skipHold }
         }
         return LiveWorkout(workout: workout, workoutSession: settled).keepingGoing(settled, at: now)
+    }
+}
+
+/// A logged set to take back, or the one side of it logged, and its button's words.
+public struct UnlogOffer: Equatable, Sendable {
+    public let set: PlannedSet
+
+    /// "Un-log set", or "Un-log left" where the other side is still to do: "set" would read as
+    /// if the set were done.
+    public var text: String {
+        switch set.side {
+        case nil: String(localized: "Un-log set")
+        case .left: String(localized: "Un-log left")
+        case .right: String(localized: "Un-log right")
+        }
     }
 }

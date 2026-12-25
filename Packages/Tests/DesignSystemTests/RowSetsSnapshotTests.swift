@@ -10,7 +10,11 @@ import Testing
 @MainActor
 @Suite("An exercise's sets in its sheet")
 struct RowSetsSnapshotTests {
-    private static func sets(_ done: Set<Int>, sidesDone: Int? = nil) -> some View {
+    private static func sets(
+        _ done: Set<Int>,
+        sidesDone: Int? = nil,
+        logged: String = "10×35",
+    ) -> some View {
         RowSets(
             progress: SetProgress(
                 done: done.count,
@@ -21,7 +25,7 @@ struct RowSetsSnapshotTests {
             ),
             marks: (0 ..< 3).map { index in
                 SetMark(
-                    full: "10×35",
+                    full: done.contains(index) ? logged : "10×35",
                     short: "10",
                     state: done.contains(index) ? .logged : .toCome,
                     opens: done.contains(index),
@@ -37,7 +41,7 @@ struct RowSetsSnapshotTests {
             Self.sets([0, 1, 2])
             Self.sets([0])
             Self.sets([1])
-            Self.sets([0], sidesDone: 1)
+            Self.sets([0], sidesDone: 1, logged: "10/8×35")
         }
         .frame(width: 361, alignment: .leading)
         .padding(Spacing.md)
