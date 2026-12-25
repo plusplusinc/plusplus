@@ -34,12 +34,17 @@ let package = Package(
             targets: ["WorkoutStore", "Health", "Reminders", "Calendars", "Session"],
         ),
         .library(name: "DesignSystem", targets: ["DesignSystem"]),
+        // What the widget extension draws the Lock Screen card with. A widget keeps the whole of
+        // each layer it links, so these hold only what the card uses.
+        .library(name: "LockScreenCard", targets: ["ColorTokens", "LiveActivity"]),
     ],
     dependencies: [
         .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", from: "1.19.4"),
     ],
     targets: [
-        .target(name: "WorkoutStore", swiftSettings: strict),
+        // The Live Activity's value, sent by the app and drawn by the widget extension.
+        .target(name: "LiveActivity", swiftSettings: strict),
+        .target(name: "WorkoutStore", dependencies: ["LiveActivity"], swiftSettings: strict),
         // Apple Health, the one target that imports HealthKit, so everything above it is tested
         // with no Health store.
         .target(name: "Health", dependencies: ["WorkoutStore"], swiftSettings: strict),
@@ -57,8 +62,13 @@ let package = Package(
             swiftSettings: mainActorByDefault,
         ),
         .target(
-            name: "DesignSystem",
+            name: "ColorTokens",
             resources: [.process("Resources")],
+            swiftSettings: mainActorByDefault,
+        ),
+        .target(
+            name: "DesignSystem",
+            dependencies: ["ColorTokens"],
             swiftSettings: mainActorByDefault,
         ),
         .testTarget(
