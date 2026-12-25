@@ -1,0 +1,513 @@
+=== AI chat, markdown, day headings
+Here's a 3-day full-body plan you can run with a barbell, dumbbells, and a bench:
+
+### Day 1: Push focus
+**Warm-up:** 5 minutes of light cardio
+
+1. **Barbell Bench Press** – 4 sets x 6–8 reps (rest 2–3 min)
+2. **Dumbbell Shoulder Press** – 3 sets x 8–10 reps
+3. **Incline Dumbbell Press** – 3 sets x 10 reps
+4. **Lateral Raises** – 3 sets x 12–15 reps
+5. **Overhead Tricep Extension** – 3 sets x 12 reps
+
+### Day 2: Pull focus
+1. **Pull-Ups** – 3 sets to failure
+2. **Bent-Over Barbell Row** – 4 sets x 8 reps
+3. **Hammer Curls** – 3 sets x 12 reps
+
+### Tips
+- Increase the weight by 5 lb once you hit the top of the range.
+- Sleep 7–9 hours.
+--- expect
+# Push focus
+barbell-bench-press 4x6 rest=120
+overhead-press 3x8
+incline-dumbbell-press 3x10
+lateral-raise 3x12
+triceps-extension 3x12
+# Pull focus
+pull-up 3xusual
+barbell-row 4x8
+hammer-curl 3x12
+=== AI chat, markdown table
+| Exercise | Sets | Reps | Rest |
+|----------|------|------|------|
+| Goblet Squat | 3 | 10–12 | 60 sec |
+| Dumbbell Romanian Deadlift | 3 | 10 | 90 sec |
+| Dumbbell Row | 3 | 10 each side | 60 sec |
+| Plank | 3 | 30–45 sec | 45 sec |
+--- expect
+goblet-squat 3x10 rest=60
+romanian-deadlift 3x10 rest=90
+dumbbell-row 3x10 rest=60
+plank 3x30s rest=45
+=== AI chat, sets on lines under each name
+**Workout A – Lower Body**
+
+**Barbell Back Squat**
+- Sets: 4
+- Reps: 5
+- Rest: 3 minutes
+
+**Bulgarian Split Squat**
+- Sets: 3
+- Reps: 8 per leg
+- Rest: 90 seconds
+
+**Hip Thrust**
+- Sets: 3
+- Reps: 12
+- Rest: 90 seconds
+--- expect
+# Lower Body
+barbell-back-squat 4x5 rest=180
+bulgarian-split-squat 3x8 rest=90
+"Hip thrust" 3x12 rest=90
+=== Phone note, short names
+push
+bench 3x5 135
+ohp 3x8 75
+db incline 3x10 40s
+lat raises 3x15 15s
+tri ext 12, 10, 8 @ 30
+--- expect
+# Push
+barbell-bench-press 3x5 @135lb
+barbell-overhead-press 3x8 @75lb
+incline-dumbbell-press 3x10 @40lb
+lateral-raise 3x15 @15lb
+triceps-extension 12,10,8 @30lb
+=== Coach, lettered supersets with tempo
+A1. DB Bench Press 4 x 8 @ 3-1-1-0
+A2. Chin Up 4 x 6
+Rest 90s between rounds
+
+B1. Reverse Lunge 3 x 10/leg
+B2. Pallof Press 3 x 12/side
+Rest 60s
+
+C. Farmer's Carry 3 x 40 sec
+--- expect
+dumbbell-bench-press 4x8 rest=90
++ chin-up 4x6 rest=90
+reverse-lunge 3x10 rest=60
++ pallof-press 3x12 rest=60
+farmers-carry 3x40s
+=== Weights that climb, weight first
+Squat
+135x5
+185x5
+225x3
+245x3
+
+Deadlift
+225x5
+275x3
+315x1
+--- expect
+barbell-back-squat 5,5,3,3 @135,185,225,245lb
+barbell-deadlift 5,3,1 @225,275,315lb
+=== Kilograms, comma decimals
+Monday
+Back squat 5x5 @ 82,5 kg
+Bench press 5x5 @ 60 kg
+Barbell row 5x5 @ 52.5kg
+
+Wednesday
+Back squat 3x5 @ 70kg
+Overhead press 5x5 @ 37.5 kg
+Deadlift 1x5 @ 110 kg
+--- expect
+# Monday
+barbell-back-squat 5x5 @82.5kg
+barbell-bench-press 5x5 @60kg
+barbell-row 5x5 @52.5kg
+# Wednesday
+barbell-back-squat 3x5 @70kg
+barbell-overhead-press 5x5 @37.5kg
+barbell-deadlift 1x5 @110kg
+=== Spreadsheet, tabs
+Exercise	Sets	Reps	Weight	Rest	Notes
+Goblet squat	3	10	50	90	slow down
+Push up	3	15		60	
+Dumbbell row	3	10	45	60	
+Dead bug	3	8		30	
+--- expect
+goblet-squat 3x10 @50lb rest=90
+push-up 3x15 rest=60
+dumbbell-row 3x10 @45lb rest=60
+dead-bug 3x8 rest=30
+=== Spreadsheet, commas
+Day,Exercise,Sets,Reps,Load (kg)
+Monday,Bench press,3,8,50
+Monday,Pull up,3,6,
+Thursday,Squat,3,5,80
+Thursday,Romanian deadlift,3,10,20
+--- expect
+# Monday
+barbell-bench-press 3x8 @50kg
+pull-up 3x6
+# Thursday
+barbell-back-squat 3x5 @80kg
+romanian-deadlift 3x10 @20kg
+=== Circuit, rounds
+3 rounds, rest 60 seconds between rounds:
+10 push-ups
+15 kettlebell swings (35 lb)
+20 walking lunges
+30 sec plank
+--- expect
+push-up 3x10 rest=60
++ kettlebell-swing 3x15 @35lb rest=60
++ walking-lunge 3x10 rest=60
++ plank 3x30s rest=60
+=== Numbers in words
+three sets of ten push ups
+two sets of eight pull ups
+plank for one minute, three times
+--- expect
+push-up 3x10
+pull-up 2x8
+plank 3x60s
+=== Sentence for a workout, one line
+Bench 3x8, rows 3x10, curls 3x12, plank 3x45s
+--- expect
+barbell-bench-press 3x8
+barbell-row 3x10
+biceps-curl 3x12
+plank 3x45s
+=== Week on days, one line each
+Mon: Squat 3x5, Bench 3x5, Deadlift 1x5
+Wed: Squat 3x5, OHP 3x5, Pull-ups 3x8
+Fri: Squat 3x5, Bench 3x5, Barbell row 3x8
+--- expect
+# Monday
+barbell-back-squat 3x5
+barbell-bench-press 3x5
+barbell-deadlift 1x5
+# Wednesday
+barbell-back-squat 3x5
+barbell-overhead-press 3x5
+pull-up 3x8
+# Friday
+barbell-back-squat 3x5
+barbell-bench-press 3x5
+barbell-row 3x8
+=== Reps before sets
+Biceps curls 12 reps x 3 sets
+Push-ups 15 x 3
+Lateral raise 15 reps, 3 sets, 10 lbs
+--- expect
+biceps-curl 3x12
+push-up 3x15
+lateral-raise 3x15 @10lb
+=== RPE and percentages
+Lower
+Back Squat 4x4 @ RPE 8
+Deadlift 3x3 @ 85%
+Step ups 3x10 each leg @ RPE 7
+Hanging knee raises 3x12, 2 RIR
+--- expect
+# Lower
+barbell-back-squat 4x4
+barbell-deadlift 3x3
+step-up 3x10
+hanging-knee-raise 3x12
+=== 5/3/1 with a percentage for each set
+Bench Press: 5 @ 65%, 5 @ 75%, 5+ @ 85%
+Dumbbell Row 5x10
+--- expect
+barbell-bench-press 3x5
+dumbbell-row 5x10
+=== Mobility and warm-up
+Morning mobility
+Cat cow x 10
+World's greatest stretch 5 per side
+Pigeon stretch 60s each side
+Child's pose 1 min
+Couch stretch 2 x 45 sec per side
+--- expect
+# Morning mobility
+cat-cow 1x10
+worlds-greatest-stretch 1x5
+pigeon-stretch 1x60s
+childs-pose 1x60s
+"Couch stretch" 2x45s
+=== Running and rowing
+Easy run 3 miles
+Row 4 x 500m, rest 2:00
+Bike 20 min
+--- expect
+running 1x3mi
+rowing 4x500m rest=120
+stationary-bike-ride 1x1200s
+=== Superset with a plus and in words
+Dumbbell bench press 3x10 + Dumbbell row 3x10
+Superset: Biceps curl 3x12 / Triceps extension 3x12
+Goblet squat 3x10 superset with glute bridge 3x15
+--- expect
+dumbbell-bench-press 3x10
++ dumbbell-row 3x10
+biceps-curl 3x12
++ triceps-extension 3x12
+goblet-squat 3x10
++ glute-bridge 3x15
+=== Superset heading
+Superset 1 (3 rounds):
+- Pull-ups x 8
+- Dips x 12
+
+Superset 2 (4 rounds):
+- KB swings x 20 @ 24kg
+- Mountain climbers 40 sec
+--- expect
+pull-up 3x8
++ ring-dip 3x12
+kettlebell-swing 4x20 @24kg
++ mountain-climber 4x40s
+=== Gym machines the app doesn't have
+Leg press 3x12 270 lb
+Lat pulldown 3x10 120 lb
+Seated cable row 3x10 100 lb
+Leg curl 3x15
+Cable face pull 3x15
+--- expect
+"Leg press" 3x12
+"Lat pulldown" 3x10
+"Seated cable row" 3x10
+"Leg curl" 3x15
+"Cable face pull" 3x15
+=== Barbell version the app lacks
+Barbell RDL 3x8 185
+Romanian deadlift 3x8 @ 225 lb
+Barbell curl 3x10 65
+--- expect
+"Barbell RDL" 3x8 @185lb
+"Barbell Romanian deadlift" 3x8 @225lb
+"Barbell curl" 3x10 @65lb
+=== Alternatives and cues
+Push-ups (or knee push-ups) 3x10
+Goblet squat 3x12 - keep your chest up and sit between your hips
+Chin-ups or pull-ups 3x5
+Kettlebell swing 5x10, explosive hips. Don't squat it.
+--- expect
+push-up 3x10
+goblet-squat 3x12
+chin-up 3x5
+kettlebell-swing 5x10
+=== Checkboxes and emoji
+🏋️ Leg day 🦵
+☐ Goblet squat 4 x 12 (16kg)
+☐ Reverse lunges 3 x 10 ea
+☑ Calf raises 3 x 20
+[ ] Glute bridge 3 x 15
+--- expect
+# Leg day
+goblet-squat 4x12 @16kg
+reverse-lunge 3x10
+calf-raise 3x20
+glute-bridge 3x15
+=== App export, dates and set numbers
+Push Day
+Tuesday, December 1, 2026 at 6:02 PM
+
+Bench Press (Barbell)
+Set 1: 135 lb x 8
+Set 2: 145 lb x 6
+Set 3: 145 lb x 6
+
+Lateral Raise (Dumbbell)
+Set 1: 15 lb x 12
+Set 2: 15 lb x 12
+--- expect
+# Push Day
+barbell-bench-press 8,6,6 @135,145,145lb
+lateral-raise 2x12 @15lb
+=== One rest for the whole workout
+Full body, rest 90 sec between sets
+
+Goblet squat 3x10
+Push-up 3x12
+Inverted row 3x10
+Dead hang 3x30s
+--- expect
+# Full body
+goblet-squat 3x10 rest=90
+push-up 3x12 rest=90
+inverted-row 3x10 rest=90
+dead-hang 3x30s rest=90
+=== Typos and odd spellings
+Dumbell bench pres 3x10
+Bicep curl 3x12
+Bulgerian split squats 3x8
+Kettle bell swing 3x15
+Press ups 3x10
+--- expect
+dumbbell-bench-press 3x10
+biceps-curl 3x12
+bulgarian-split-squat 3x8
+kettlebell-swing 3x15
+push-up 3x10
+=== PlusPlus's own words
+Upper body
+Dumbbell bench press: 3 × 10 at 30 lb/side
++ Dumbbell row: 3 × 10 per side at 35 lb, rest 1:30
+Overhead press: 3 × 10 at 15 lb/side
+Barbell back squat: 5, 3, 1 at 135, 155, 175 lb
+Side plank: 2 × 0:45 per side
+--- expect
+# Upper body
+dumbbell-bench-press 3x10 @30lb rest=90
++ dumbbell-row 3x10 @35lb rest=90
+overhead-press 3x10 @15lb
+barbell-back-squat 5,3,1 @135,155,175lb
+side-plank 2x45s
+=== Only names
+Legs
+Goblet squat
+Reverse lunge
+Glute bridge
+--- expect
+# Legs
+goblet-squat usual
+reverse-lunge usual
+glute-bridge usual
+=== EMOM, which the app has no way to say
+EMOM 12 min:
+Min 1: 15 kettlebell swings
+Min 2: 10 push-ups
+--- expect
+kettlebell-swing 1x15
+push-up 1x10
+=== Coach's email
+Hi Sam,
+
+Great work last week! Here's what I want you to do on Thursday:
+
+Deadlift - work up to a heavy triple, then 3x5 at 185
+Pull ups 4x6
+DB Lateral Raise 3x12-15 w/ 12s
+Side Plank 3x30s/side
+
+Let me know how the knee feels.
+Coach
+--- expect
+# Thursday
+barbell-deadlift 3x5 @185lb
+pull-up 4x6
+lateral-raise 3x12 @12lb
+side-plank 3x30s
+=== AI chat, amounts in a sentence for each exercise
+**Goblet Squat**: 3 sets of 10-12 reps. Hold the kettlebell at chest height.
+**One-Arm Dumbbell Row**: 3 sets of 10 reps per arm. Keep your back flat.
+**Single-Leg Glute Bridge**: 3 sets of 8 reps per leg.
+**Rest**: 60-90 seconds between sets.
+--- expect
+goblet-squat 3x10 rest=60
+dumbbell-row 3x10 rest=60
+"Single-leg glute bridge" 3x8 rest=60
+=== Bench, squat, and a table with a weight each week
+Exercise | Week 1 | Week 2 | Week 3
+Squat | 3x5 135 | 3x5 140 | 3x5 145
+Bench Press | 3x5 95 | 3x5 100 | 3x5 105
+--- expect
+barbell-back-squat 3x5 @135lb
+barbell-bench-press 3x5 @95lb
+=== Home gym garage notes
+garage tues
+back sqt 95 3x8
+floor press 50s 3x10
+kb swings 53# 5x15
+carry 70s 4x50ft
+dead hang :45 x3
+--- expect
+# Garage tues
+barbell-back-squat 3x8 @95lb
+"Floor press" 3x10 @50lb
+kettlebell-swing 5x15 @53lb
+farmers-carry 4xusual @70lb
+dead-hang 3x45s
+=== Starting Strength by name
+Workout A
+Squat 3x5
+Press 3x5
+Deadlift 1x5
+
+Workout B
+Squat 3x5
+Bench press 3x5
+Power clean 5x3
+--- expect
+# Workout A
+barbell-back-squat 3x5
+barbell-overhead-press 3x5
+barbell-deadlift 1x5
+# Workout B
+barbell-back-squat 3x5
+barbell-bench-press 3x5
+"Power clean" 5x3
+=== Reddit, two-day split with bullets and slashes
+**Upper**
+
+* Bench Press 4x6-8
+* Pull Ups 4xAMRAP
+* Seated DB Shoulder Press 3x8-10
+* Face Pulls 3x15-20
+* DB Curls / Tricep Extensions 3x12
+
+**Lower**
+
+* Squat 4x6-8
+* RDL 3x8-10
+* Walking Lunges 3x20 steps
+* Plank 3x1min
+--- expect
+# Upper
+barbell-bench-press 4x6
+pull-up 4xusual
+overhead-press 3x8
+face-pull 3x15
+biceps-curl 3x12
++ triceps-extension 3x12
+# Lower
+barbell-back-squat 4x6
+romanian-deadlift 3x8
+walking-lunge 3x10
+plank 3x60s
+=== Physical therapy sheet
+Band external rotation: 2 sets, 15 reps, each arm, 2x/day
+Band pull-aparts: 3 sets of 15
+Clamshells: 3 sets of 12 each side
+Hamstring stretch: hold 30 seconds, repeat 3 times each leg
+Calf raises: 3 sets of 15, hold 2 seconds at the top
+--- expect
+band-external-rotation 2x15
+band-pull-apart 3x15
+"Clamshells" 3x12
+hamstring-stretch 3x30s
+calf-raise 3x15
+=== Dumbbells only, weights per hand
+DB bench 3x10 @ 40 lbs each hand
+DB RDL 3x10 @ 45s
+DB rows 3x12 50lb
+Goblet squats 3x15 @ 50lb dumbbell
+Lateral raises 3x15 (10 lb dumbbells)
+--- expect
+dumbbell-bench-press 3x10 @40lb
+romanian-deadlift 3x10 @45lb
+dumbbell-row 3x12 @50lb
+goblet-squat 3x15 @50lb
+lateral-raise 3x15 @10lb
+=== Pyramid with weights and reps in two lists
+Barbell bench press 12/10/8/6 @ 95/115/135/155
+Barbell row 4 sets: 12, 10, 8, 6
+--- expect
+barbell-bench-press 12,10,8,6 @95,115,135,155lb
+barbell-row 12,10,8,6
+=== Bodyweight circuit in a paragraph
+Do 4 rounds of 10 push-ups, 20 bodyweight squats, 10 inverted rows and a 30 second plank. Rest 90 seconds between rounds.
+--- expect
+push-up 4x10 rest=90
++ bodyweight-squat 4x20 rest=90
++ inverted-row 4x10 rest=90
++ plank 4x30s rest=90
