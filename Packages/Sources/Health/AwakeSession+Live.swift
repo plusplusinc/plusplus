@@ -24,8 +24,7 @@ private actor AwakeLink {
     /// How long one asked to start is given to, before the next ask makes another.
     private static let startWait = 10.0
 
-    private var session: HKWorkoutSession?
-    private var isPaused = false
+    private var held = HeldSessions<HKWorkoutSession>()
     private var askedAt = Date.distantPast
     /// The last one started and the workout session it was for, kept past its end: that another
     /// app's took its place can be heard after it.
@@ -37,18 +36,16 @@ private actor AwakeLink {
         set { UserDefaults.standard.set(newValue, forKey: Self.yieldedKey) }
     }
 
-    /// One asked to end, held until iOS says it has.
-    private var ending: HKWorkoutSession?
     private let relay = AwakeRelay()
 
     func start(for id: UUID) {
-        if let session, session.state == .notStarted,
+        if let session = held.current, session.state == .notStarted,
            Date.now.timeIntervalSince(askedAt) > Self.startWait
         {
             Logger.awake.error("The phone's workout session never started")
             end()
         }
-        guard session == nil, yielded != id.uuidString else { return }
+        guard held.current == nil, yielded != id.uuidString else { return }
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .traditionalStrengthTraining
         configuration.locationType = .indoor
@@ -68,8 +65,8 @@ private actor AwakeLink {
     }
 
     func setPaused(_ pauses: Bool) {
-        guard let session, pauses != isPaused else { return }
-        isPaused = pauses
+        guard let session = held.current, pauses != held.isPaused else { return }
+        held.isPaused = pauses
         if pauses {
             session.pause()
         } else {
@@ -78,64 +75,56 @@ private actor AwakeLink {
     }
 
     func end() {
-        guard let session else { return }
-        ending = session
-        forget()
+        guard let session = held.letGo() else { return }
+        unmark()
         session.end()
     }
 
-    func recover(for id: UUID?) async -> Bool {
-        guard session == nil, UserDefaults.standard.bool(forKey: Self.runsKey) else { return false }
+    func recover(for id: UUID?) async {
+        guard held.current == nil, UserDefaults.standard.bool(forKey: Self.runsKey) else { return }
         do {
             // A mirrored one is the Watch's, and the link's to take.
             guard let left = try await HealthClient.store.recoverActiveWorkoutSession(),
                   left.type == .primary, left.state != .ended
             else {
-                forget()
-                return false
+                unmark()
+                return
             }
             take(left, isPaused: left.state == .paused)
             started = id.map { (left, $0) }
             Logger.awake.notice("The phone's workout session was taken back after a relaunch")
-            return true
         } catch {
             // Still marked as running, so the next launch looks again.
             Logger.awake.error("Taking back the phone's workout session failed: \(error)")
-            return false
         }
     }
 
-    /// `session` runs, a moment after it was asked to. What was asked of it before then is asked
-    /// again, as Apple documents a pause and an end only for one running.
+    /// `session` runs, a moment after it was asked to: what was asked of it before then is asked
+    /// again.
     func ran(_ session: HKWorkoutSession) {
-        if ending === session {
-            session.end()
-        } else if self.session === session, isPaused {
-            session.pause()
+        switch held.due(session) {
+        case .end: session.end()
+        case .pause: session.pause()
+        case nil: break
         }
     }
 
     /// `gone` ended, as asked or by itself, or failed: with `isTakenOver`, for another app's.
     func lost(_ gone: HKWorkoutSession, isTakenOver: Bool = false) {
-        if ending === gone {
-            ending = nil
-        }
         if isTakenOver, let started, started.session === gone {
             yielded = started.workout.uuidString
         }
-        guard session === gone else { return }
-        forget()
+        guard held.lost(gone) else { return }
+        unmark()
         Logger.awake.notice("The phone's workout session went before the workout's end")
     }
 
     private func take(_ session: HKWorkoutSession, isPaused: Bool) {
         session.delegate = relay
-        self.session = session
-        self.isPaused = isPaused
+        held.take(session, isPaused: isPaused)
     }
 
-    private func forget() {
-        session = nil
+    private func unmark() {
         UserDefaults.standard.removeObject(forKey: Self.runsKey)
     }
 }

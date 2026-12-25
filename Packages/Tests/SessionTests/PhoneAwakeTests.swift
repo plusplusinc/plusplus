@@ -44,10 +44,7 @@ struct PhoneAwakeTests {
                 },
                 setPaused: { isPaused in self.state.withLock { $0.isPaused = isPaused } },
                 end: { self.state.withLock { $0.isRunning = false } },
-                recover: { id in
-                    self.state.withLock { $0.recovered = id }
-                    return self.isRunning
-                },
+                recover: { id in self.state.withLock { $0.recovered = id } },
                 wait: { seconds in
                     let due = self.now + seconds
                     while self.now < due {
@@ -216,5 +213,15 @@ struct PhoneAwakeTests {
         #expect(going.starts.isEmpty)
         #expect(going.recovered == session.workoutSession?.id)
         _ = (first, second)
+    }
+
+    @Test("A launch partway through a workout, with none left running, starts one")
+    func launchedPartway() async throws {
+        let fake = FakeAwake()
+        start(fake)
+        let link = await link(fake)
+        #expect(fake.isRunning)
+        #expect(try fake.starts == [#require(session.workoutSession?.id)])
+        _ = link
     }
 }

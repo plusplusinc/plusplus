@@ -21,8 +21,8 @@ public struct AwakeSession: Sendable {
     /// Ends the one running; nothing with none.
     public var end: @Sendable () async -> Void
     /// Takes back one left running by an app that was killed, for the workout session in progress
-    /// if there is one; false with none.
-    public var recover: @Sendable (UUID?) async -> Bool
+    /// if there is one; nothing with none.
+    public var recover: @Sendable (UUID?) async -> Void
     /// Waits these seconds, for what is due with no change to ask at; throws once cancelled.
     public var wait: @Sendable (TimeInterval) async throws -> Void
 
@@ -31,7 +31,7 @@ public struct AwakeSession: Sendable {
         start: @escaping @Sendable (UUID) async -> Void,
         setPaused: @escaping @Sendable (Bool) async -> Void,
         end: @escaping @Sendable () async -> Void,
-        recover: @escaping @Sendable (UUID?) async -> Bool,
+        recover: @escaping @Sendable (UUID?) async -> Void,
         wait: @escaping @Sendable (TimeInterval) async throws -> Void = {
             try await Task.sleep(for: .seconds($0))
         },
@@ -50,6 +50,6 @@ public struct AwakeSession: Sendable {
         start: { _ in },
         setPaused: { _ in },
         end: { },
-        recover: { _ in false },
+        recover: { _ in },
     )
 }

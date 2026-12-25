@@ -27,12 +27,12 @@ extension PhoneLink {
         }
     }
 
-    /// At launch: a session a killed app left running goes on with its workout, or ends.
+    /// At launch: a session a killed app left running goes on with its workout, or ends, and a
+    /// workout in progress with none left starts one. Taken back first, so there are never two.
     func recoverAwake() {
         awakeStep { link in
-            if await link.awake.recover(link.running?.id) {
-                link.settleAwake()
-            }
+            await link.awake.recover(link.running?.id)
+            link.settleAwake()
         }
     }
 
