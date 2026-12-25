@@ -1,0 +1,259 @@
+More plans from public pages, collected after the reader had learned from pasted-plans-found. What
+each should become was written before the reader ran on it.
+=== workoutlabs.com, sides one at a time
+- Kettlebell Single Arm Clean and Press (right arm only): 1 set, 10 reps
+- One Arm Kettlebell Swings (left arm only): 1 set, 10 reps, 0:30 rest
+- Kettlebell Single Arm Clean and Press (left arm only): 1 set, 10 reps
+- One Arm Kettlebell Swings (right arm only): 1 set, 10 reps, 0:30 rest
+- Dumbbell Chops (right side): 1 set, 60 secs, 15 secs rest
+- Dumbbell Chops (left side): 1 set, 60 secs, 0:30 rest
+- Turkish Get Ups (right arm): 1 set, 60 secs, 15 secs rest
+- Turkish Get Ups (left side): 1 set, 60 secs, 0:30 rest
+--- expect
+"Kettlebell single arm clean and press (right arm only)" 1x10
+"Single-arm kettlebell swings (left arm only)" 1x10 rest=30
+"Kettlebell single arm clean and press (left arm only)" 1x10
+"Single-arm kettlebell swings (right arm only)" 1x10 rest=30
+"Dumbbell chops (right side)" 1x60s rest=15
+"Dumbbell chops (left side)" 1x60s rest=30
+turkish-get-up 1x60s rest=15
+turkish-get-up 1x60s rest=30
+=== workoutlabs.com, kettlebell by time
+1. Kettlebell Around the Worlds: 3 sets, 30 secs, 15 sec rest
+2. One-Arm Kettlebell Push and Press: 4 sets (2 per arm), 30 secs, 15 sec rest
+3. Kettlebell Squats: 3 sets, 30 secs, 15 sec rest
+4. Kettlebell One-Legged Deadlifts: 4 sets (2 per leg), 30 secs, 15 sec rest
+5. Two-Arm Kettlebell Squat Swings: 3 sets, 30 secs, 15 sec rest
+6. Kneeling Kettlebell Press: 4 sets, 30 secs, 15 sec rest
+7. Upright Kettlebell Front Rows: 3 sets, 30 secs, 15 sec rest
+8. Kettlebell Deadlifts: 3 sets, 30 secs, 15 sec rest
+--- expect
+"Kettlebell around the worlds" 3x30s rest=15
+"Single-arm kettlebell push and press" 4x30s rest=15
+"Kettlebell squats" 3x30s rest=15
+"Kettlebell single-leg deadlifts" 4x30s rest=15
+"Two-arm kettlebell squat swings" 3x30s rest=15
+"Kneeling kettlebell press" 4x30s rest=15
+"Upright kettlebell front rows" 3x30s rest=15
+"Kettlebell deadlifts" 3x30s rest=15
+=== A gym's class, one part of it
+5 x 3-Min Rounds, FIT
+Rest 3 minutes between rounds.
+400m Run
+10 KB Left-arm Swings (70/53/Heavy)
+10 KB Right-arm Swings
+AMRAP Lateral Burpees
+--- expect
+running 5x400m rest=180
++ "KB left-arm swings" 5x10 rest=180
++ "KB right-arm swings" 5x10 rest=180
++ "Lateral burpees" 5xusual rest=180
+=== A gym's class, warm-up and accessory
+**Monday, January 20**
+- Warm-up: 2 rounds - 12 pvc pass through + 10 banded good morning + 8 bench press (light) + 6 deadlift (light) + 4 inch worm w/ push-up + 4 cat cow
+- Accessory: 3x12 alt gorilla row @ challenging weight
+--- expect
+"Pvc pass through" 2x12
++ "Banded good morning" 2x10
++ barbell-bench-press 2x8
++ barbell-deadlift 2x6
++ inchworm 2x4
++ cat-cow 2x4
+"Alt gorilla row" 3x12
+=== yahoo.com, a trainer's kettlebell list
+1. Goblet squat: three sets of 12 repetitions, 60-second rest between sets
+2. Sumo deadlift to upright row: three sets of 12 repetitions, 60-second rest between sets
+3. Reverse lunge: three sets of 12 repetitions, 60-second rest between sets
+4. Shoulder press: three sets of 12 repetitions, 60-second rest between sets
+5. Plank pull-through: three sets of 12 repetitions, 60-second rest between sets
+--- expect
+goblet-squat 3x12 rest=60
+"Sumo deadlift to upright row" 3x12 rest=60
+reverse-lunge 3x12 rest=60
+overhead-press 3x12 rest=60
+"Plank pull-through" 3x12 rest=60
+=== tomsguide.com, moves joined by "to"
+Kettlebell 1: Romanian deadlift to upright row. 3 sets, 10-12 reps
+Kettlebell 2: Alternating reverse lunge to overhead shoulder press. 3 sets, 10-12 reps
+Kettlebell 3: Clean to overhead press. 3 sets, 10-12 reps
+Kettlebell 4: Alternating renegade row. 3 sets, 10-12 reps
+Dumbbell 1: Floor chest press to triceps skull crusher. 3 sets, 10-12 reps
+Dumbbell 2: Floor chest fly to alternating knee tuck. 3 sets, 10-12 reps
+Dumbbell 3: Sit-up Russian twists. 3 sets, 10-12 reps
+Dumbbell 4: Hollow hold with flutter kicks. 3 sets, 10-12 reps
+--- expect
+"Romanian deadlift to upright row" 3x10
+"Alternating reverse lunge to overhead shoulder press" 3x10
+"Clean to overhead press" 3x10
+"Alternating renegade row" 3x10
+"Floor chest press to triceps skull crusher" 3x10
+"Floor chest fly to alternating knee tuck" 3x10
+"Sit-up Russian twists" 3x10
+"Hollow hold with flutter kicks" 3x10
+=== fitandwell.com, one kettlebell
+- Push-up 3x10-15
+- Glute bridge 3x12
+- Triceps dip 3x10
+- Reverse lunge 3x10 on each leg
+- Kettlebell goblet squat 3x12
+- Kettlebell swing 3x15
+- Kettlebell single-arm row 3x10 on each arm
+- Kettlebell Russian twist 3x10 taps on each side
+--- expect
+push-up 3x10
+glute-bridge 3x12
+"Triceps dip" 3x10
+reverse-lunge 3x10
+goblet-squat 3x12
+kettlebell-swing 3x15
+"Kettlebell single-arm row" 3x10
+"Kettlebell Russian twist" 3x10
+=== exercise.com, pairs by their rests
+One-Arm Kettlebell Split Jerk: 3 sets, 10 reps, rest --:--
+One-Arm Overhead Kettlebell Squat: 3 sets, 10 reps, 01:00 rest
+Double Kettlebell Windmill: 3 sets, 10 reps, rest --:--
+Kettlebell Arnold Press: 3 sets, 10 reps, 01:00 rest
+One-Arm Kettlebell Floor Press: 3 sets, 10 reps, rest --:--
+One-Arm Kettlebell Military Press: 3 sets, 10 reps, 01:00 rest
+Kettlebell Figure 8: 3 sets, 10 reps, rest --:--
+Alternating Floor Press: 3 sets, 10 reps, 01:00 rest
+--- expect
+"Single-arm kettlebell split jerk" 3x10
+"Single-arm overhead kettlebell squat" 3x10 rest=60
+"Double kettlebell windmill" 3x10
+"Kettlebell Arnold press" 3x10 rest=60
+"Single-arm kettlebell floor press" 3x10
+"Single-arm kettlebell military press" 3x10 rest=60
+"Kettlebell figure 8" 3x10
+"Alternating floor press" 3x10 rest=60
+=== jefit.com, two days at home
+Day 1 (Lower)
+Dumbbell Goblet Squat - 3 Sets x 12 Reps
+Dumbbell Stiff-Leg Deadlift - 3 Sets x 12 Reps
+Sumo Squats - 3 Sets x 12 Reps
+Dumbbell Lunge - 3 Sets x 15 Reps
+Dumbbell Step-Up - 3 Sets x 15 Reps
+
+Day 2 (Upper)
+Dumbbell Seated Shoulder Press - 3 Sets x 12 Reps
+Dumbbell Incline Bench Press - 3 Sets x 12 Reps
+Dumbbell Bench Press - 3 Sets x 12 Reps
+Dumbbell Rear Deltoid Row - 3 Sets x 15 Reps
+Dumbbell Seated Bicep Curl - 3 Sets x 15 Reps
+Dumbbell One-Arm Tricep Kickback - 3 Sets x 15 Reps
+Dumbbell Lateral Raise - 3 Sets x 15 Reps
+--- expect
+# Lower
+goblet-squat 3x12
+"Dumbbell stiff-leg deadlift" 3x12
+"Sumo squats" 3x12
+walking-lunge 3x15
+step-up 3x15
+# Upper
+overhead-press 3x12
+incline-dumbbell-press 3x12
+dumbbell-bench-press 3x12
+"Dumbbell rear deltoid row" 3x15
+biceps-curl 3x15
+"Dumbbell single-arm tricep kickback" 3x15
+lateral-raise 3x15
+=== active.com, bodyweight at home
+- Push-ups: 3 sets of 10 reps; rest 30-60 seconds between sets
+- Pull-ups: 3 sets of 10 reps; rest 30-60 seconds between sets
+- Plank: 3 sets of 20-30 seconds; rest 30-60 seconds between sets
+- Air Squats: 3 sets of 10 reps; rest 30-60 seconds between sets
+- Jump Lunges: 3 sets of 10 reps; rest 30-60 seconds between sets
+- Burpees: 3 sets of 10 reps; rest 30-60 seconds between sets
+--- expect
+push-up 3x10 rest=30
+pull-up 3x10 rest=30
+plank 3x20s rest=30
+bodyweight-squat 3x10 rest=30
+"Jump lunges" 3x10 rest=30
+burpee 3x10 rest=30
+=== A forum post, two sessions
+Session 1
+- Bench: 5x5 at 70kgs
+- OHP: 3x5 at 40kgs
+
+Session 2
+- Squat: 5x5 at 250
+- Deadlift: 1x5 at 265
+--- expect
+# Session 1
+barbell-bench-press 5x5 @70kg
+barbell-overhead-press 3x5 @40kg
+# Session 2
+barbell-back-squat 5x5 @250kg
+barbell-deadlift 1x5 @265kg
+=== A forum post, best sets
+Squats 315x8
+Deadlifts 290x3 (no straps or belt, double overhand grip)
+Dips 115 lb added
+Pull ups 90 lb added
+Dumbbell rows 100 lb
+Bench 180 for reps
+OHP 135
+--- expect
+barbell-back-squat 1x8 @315lb
+barbell-deadlift 1x3 @290lb
+ring-dip 3xusual
+pull-up 3xusual
+dumbbell-row 3xusual @100lb
+barbell-bench-press 3xusual @180lb
+barbell-overhead-press 3xusual @135lb
+=== crossfit.com, three rounds
+3 rounds for time of:
+500-m row
+12 bodyweight deadlifts
+21 box jumps, 20-in. box
+--- expect
+rowing 3x500m
++ "Bodyweight deadlifts" 3x12
++ "Box jumps" 3x21
+=== boostcamp.app, supersets for newbies
+1. Floor Press (Dumbbell): 4 sets, 10 reps, @7
+2. Bent Over Row (Dumbbell): 4 sets, 20 reps, @8
+3. Squat (Barbell): 4 sets, 12 reps, @7
+4. Hammer Curl: 4 sets, 15 reps, @6.5
+5. Skull Crusher: 4 sets, 12 reps, @6.5
+6. Chest Press (Machine): 4 sets, 10 reps, @7
+--- expect
+"Dumbbell floor press" 4x10
+dumbbell-row 4x20
+barbell-back-squat 4x12
+hammer-curl 4x15
+"Skull crusher" 4x12
+"Machine chest press" 4x10
+=== Gemini, in a review: ranges of sets
+Dumbbell goblet squat: Sets & reps 3-4 sets of 8-12 repetitions
+Dumbbell bent-over row: Sets & reps 3-4 sets of 8-12 repetitions
+Dumbbell bench press: Sets & reps 3-4 sets of 8-12 repetitions
+Dumbbell overhead press: Sets & reps 3-4 sets of 8-12 repetitions
+Dumbbell Romanian deadlift (RDL): Sets & reps 3-4 sets of 8-12 repetitions
+--- expect
+goblet-squat 3x8
+dumbbell-row 3x8
+dumbbell-bench-press 3x8
+overhead-press 3x8
+romanian-deadlift 3x8
+=== jefit.com, kettlebells through the week
+Mountain Climber, 1 Set x 15 Reps
+Mountain Climber, 1 Set x 15 Reps
+Kettlebell Alternating Shoulder Press, 2 Sets x 6 Reps
+Kettlebell Figure Eight, 1 Set x 10 Reps
+Dumbbell Deep Push-Up, 4 Sets x 10 Reps
+Kettlebell One-Arm Floor Press, 4 Sets x 6 Reps
+Kettlebell Advanced Windmill, 2 Sets x 8 Reps
+Kettlebell One-Arm Swing, 2 Sets x 8 Reps
+Kettlebell Row, 4 Sets x 10 Reps
+--- expect
+mountain-climber 1x15
+mountain-climber 1x15
+"Kettlebell alternating shoulder press" 2x6
+"Kettlebell figure eight" 1x10
+"Dumbbell deep push-up" 4x10
+"Kettlebell single-arm floor press" 4x6
+"Kettlebell advanced windmill" 2x8
+"Kettlebell single-arm swing" 2x8
+"Kettlebell row" 4x10
