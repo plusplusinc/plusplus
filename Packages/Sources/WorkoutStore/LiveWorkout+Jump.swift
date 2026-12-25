@@ -12,14 +12,30 @@ extension LiveWorkout {
         }
     }
 
+    /// Whether a jump to `row` goes anywhere: in a workout, to an exercise other than the current
+    /// one, with a set left.
+    public func offersJump(to row: WorkoutExercise.ID) -> Bool {
+        workoutSession.isInProgress && currentSet?.row != row && firstLeft(of: row) != nil
+    }
+
+    /// Whether `row`'s sheet lists its sets: in a workout, once one is logged, or a side of one,
+    /// on an exercise other than the current one, whose row on the screen lists them.
+    public func listsSets(of row: WorkoutExercise.ID) -> Bool {
+        workoutSession.isInProgress && currentSet?.row != row
+            && workout.exercises.contains { $0.id == row }
+            && workout.isStarted(row, logged: workoutSession.sets)
+    }
+
+    private func firstLeft(of row: WorkoutExercise.ID) -> PlannedSet? {
+        let done = Set(workoutSession.sets.map(\.planned))
+        return workout.setOrder.first { $0.row == row && !$0.isDone(in: done) }
+    }
+
     /// The workout session gone to the first set not done of `row`, at `now`. Nothing is logged;
     /// the count and own numbers of the set left go, and a rest running runs on, now leading to
     /// `row`. Unchanged for the current exercise, a row with nothing left, or one not there.
     func jumping(to row: WorkoutExercise.ID, at now: Date) -> WorkoutSession {
-        let done = Set(workoutSession.sets.map(\.planned))
-        guard workoutSession.isInProgress, currentSet?.row != row,
-              let set = workout.setOrder.first(where: { $0.row == row && !$0.isDone(in: done) })
-        else { return workoutSession }
+        guard offersJump(to: row), let set = firstLeft(of: row) else { return workoutSession }
         var jumped = self
         jumped.workoutSession.jump = set
         return jumped.settled(from: self, restRunsOn: true, at: now)

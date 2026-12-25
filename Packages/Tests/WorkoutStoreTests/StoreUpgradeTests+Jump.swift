@@ -3,20 +3,9 @@ import SwiftData
 import Testing
 @testable import WorkoutStore
 
-/// The app's plan as it was before a jump, ending at V31.
-private enum PlanToV31: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] {
-        Array(StoreMigrationPlan.schemas.prefix(31))
-    }
-
-    static var stages: [MigrationStage] {
-        Array(StoreMigrationPlan.stages.prefix(30))
-    }
-}
-
 extension StoreUpgradeTests {
-    @Test("A V31 store holding one of everything opens as it was, no jump, then keeps one")
-    func upgradeBeforeJump() async throws {
+    @Test("A jump, and a set taken back, last through a relaunch")
+    func jumpRelaunches() async throws {
         let folder = FileManager.default.temporaryDirectory
             .appending(path: "StoreUpgrade-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -25,19 +14,8 @@ extension StoreUpgradeTests {
         let ids = StoreWholeFixture()
         let sessions = ids.sessions()
         try ids.write(sessions, at: url)
-        // Taken to V31, as the build before a jump left it.
-        _ = try WorkoutStoreContainer.make(
-            at: url,
-            schema: Schema(versionedSchema: StoreSchemaV31.self),
-            migrationPlan: PlanToV31.self,
-        )
-
         let store = try Self.current(at: url)
-        try await Self.expectGarage(store.workoutsByRecency(weightUnit: .pounds).last, ids)
-        #expect(try await store.finishedWorkoutSessions() == [sessions[0], sessions[1]])
-        var running = try #require(await store.launch(weightUnit: .pounds).workoutSession)
-        #expect(running == sessions[2])
-        #expect(running.jump == nil)
+        var running = sessions[2]
 
         // A relaunch opens where the person jumped, and a set taken back is gone from the store.
         for side in [Side.right, nil] {

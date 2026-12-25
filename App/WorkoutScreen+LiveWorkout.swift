@@ -177,9 +177,12 @@ extension WorkoutScreen {
     }
 
     /// Takes away the screen's room under the list's end once Start or a move to the next
-    /// exercise is over. It can go at any moment: `landingRoomTop` holds the landing.
+    /// exercise is over, and any crossfade: `landingRoomTop` holds the landing from then on, but
+    /// not
+    /// as the changed list first comes in, before its row has its place.
     func letRoomGo() {
-        guard isMakingRoom, !isStarting, !isMovingOn, !isResting, session.workoutSession != nil
+        guard isMakingRoom, !isStarting, !isMovingOn, !isResting, !isCrossfading,
+              session.workoutSession != nil
         else { return }
         withTransaction(\.disablesAnimations, true) { isMakingRoom = false }
     }

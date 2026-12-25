@@ -59,7 +59,7 @@ extension WorkoutScreen {
     }
 
     /// The current exercise's sets as its line labels them (`SetLine`).
-    private func setMarks(
+    func setMarks(
         of item: WorkoutExercise,
         in shown: LiveWorkout?,
         inRounds: Bool,
@@ -133,7 +133,7 @@ extension WorkoutScreen {
     /// A set's own sheet: its reps or time and its weight, at the set's own numbers, each change
     /// sent for that set alone, the row's plan untouched.
     @ViewBuilder
-    private func setSheet(_ opening: SetOpening, of id: WorkoutExercise.ID) -> some View {
+    func setSheet(_ opening: SetOpening, of id: WorkoutExercise.ID) -> some View {
         if let item = workout.exercises.first(where: { $0.id == id }) {
             let place = item.place(
                 set: opening.set.round,
