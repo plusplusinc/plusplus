@@ -28,7 +28,7 @@ struct SetsDifferTests {
     func logs() throws {
         var live = try Self.live()
         let row = live.workout.exercises[0].id
-        #expect(live.line(of: row).map { $0.numbers.lineLabel(locale: Self.locale).full }
+        #expect(live.line(of: row).map { $0.label(resting: false, locale: Self.locale).full }
             == ["12×30", "10×35", "8×40"])
         for round in 1 ... 3 {
             live = try #require(live.handling(
@@ -58,7 +58,7 @@ struct SetsDifferTests {
         edited.exercises[0].step(.weight, round: 3, by: .up)
         let after = try #require(held.handling(.edited(edited), at: SetNumbersTests.at(30)))
         // Logged, as done; this one, its own reps and the plan's new weight; to come, the plan's.
-        #expect(after.line(of: second.row).map(\.numbers)
+        #expect(after.line(of: second.row).flatMap(\.sides).map(\.numbers)
             == [Self.numbers(12, 30), Self.numbers(9, 40), Self.numbers(8, 45)])
         #expect(after.workoutSession.sets.first?.plannedNumbers == Self.numbers(12, 30))
     }

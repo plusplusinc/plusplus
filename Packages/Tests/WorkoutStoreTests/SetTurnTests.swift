@@ -90,11 +90,12 @@ struct SetTurnTests {
     @Test("The page offers the numbers the phone's sheet steps, and only while they show")
     func offered() throws {
         #expect(try WatchFaceTests.face(.set).turns == [.target, .weight])
+        #expect(try WatchFaceTests.face(.perSide).turns == [.target, .weight])
         // Push-ups hold no weight.
         let (pushUps, at) = WatchFixture.run(WatchFixture.pushDayWorkout, sets: 4, then: 50)
         #expect(pushUps.watchFace(at: at)?.turns == [.target])
         #expect(try WatchFaceTests.face(.paused).turns == [.target, .weight])
-        for fixture in [WatchFixture.startIn, .resting, .timed, .perSide, .next, .allLogged] {
+        for fixture in [WatchFixture.startIn, .resting, .timed, .next, .allLogged] {
             #expect(try WatchFaceTests.face(fixture).turns.isEmpty, "\(fixture)")
         }
         let (timed, _) = WatchFixture.timed.live

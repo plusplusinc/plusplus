@@ -113,18 +113,18 @@ struct LoggedExerciseTextTests {
             == "Name. 2 sets of 5 reps, 55 pounds. Planned 45 pounds, over plan")
     }
 
-    @Test("A set's sheet opens on its own numbers, but not a side's nor a deleted exercise's")
+    @Test("A set opens on its own numbers, or its sides on theirs; a deleted exercise's, on none")
     func rows() {
         let bench = sets("barbell-bench-press", [(5, 55)], planned: (5, 45)).sets(locale: locale)
-        #expect(bench[0].row?.plan.weight == Fixture.pounds(55))
-        #expect(bench[0].parts == [.target, .weight])
+        #expect(bench[0].editable.map(\.row.plan.weight) == [Fixture.pounds(55)])
+        #expect(bench[0].editable.map(\.parts) == [[.target, .weight]])
         let side = exercise("side-plank", [
             Fixture.set("side-plank", .time(seconds: 45), side: .left),
             Fixture.set("side-plank", .time(seconds: 45), side: .right),
         ])
-        #expect(side.sets(locale: locale).allSatisfy { $0.row == nil && $0.parts.isEmpty })
-        #expect(sets("gone", [(5, 55)]).sets(locale: locale)[0].row == nil)
+        #expect(side.sets(locale: locale)[0].editable.map(\.parts) == [[.target], [.target]])
+        #expect(sets("gone", [(5, 55)]).sets(locale: locale)[0].editable.isEmpty)
         // A weight the exercise no longer holds: its sheet couldn't put it back.
-        #expect(sets("push-up", [(5, 10)]).sets(locale: locale)[0].row == nil)
+        #expect(sets("push-up", [(5, 10)]).sets(locale: locale)[0].editable.isEmpty)
     }
 }

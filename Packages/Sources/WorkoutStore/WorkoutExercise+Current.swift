@@ -104,6 +104,14 @@ extension Side {
         case .right: String(localized: "Right")
         }
     }
+
+    /// "L", "R": the side where its word doesn't fit.
+    var initial: String {
+        switch self {
+        case .left: String(localized: "L")
+        case .right: String(localized: "R")
+        }
+    }
 }
 
 /// How far through its sets a row is, in words, for VoiceOver: "2 of 3 sets done".

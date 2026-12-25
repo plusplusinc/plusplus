@@ -106,21 +106,28 @@ struct CurrentExerciseSnapshotTests {
         )
     }
 
-    @Test("One side at a time: the side beside the set, each set a pair, the left done")
+    @Test("One side at a time: the side under its pair, the set before at both sides' reps")
     func oneSide() {
+        var focus = RowFocus(
+            place: SetPlace(word: "Set", number: 2, total: 3),
+            side: "Right",
+            figures: [
+                .init(number: "10", unit: "reps", opens: true),
+                .init(number: "30", unit: "lb", opens: true),
+            ],
+            spokenFigures: "10 reps, 30 pounds",
+        )
+        focus.after = .init(label: "next", "rest 2:00")
+        focus.sets = [
+            SetMark(full: "10/8×30", short: "10/8", state: .logged, opens: true),
+            SetMark(full: "Right", short: "R", state: .current, opens: true, isSide: true),
+            SetMark(full: "10×30", short: "10", state: .toCome, opens: false),
+        ]
         let current = Row(
             title: "Dumbbell row",
             detail: ["3 × 10 reps per side", "30 lb"],
-            focus: RowFocus(
-                place: SetPlace(word: "Set", number: 1, total: 3),
-                side: "Right",
-                figures: [
-                    .init(number: "10", unit: "reps"),
-                    .init(number: "30", unit: "lb"),
-                ],
-                spokenFigures: "10 reps, 30 pounds",
-            ),
-            bars: SetProgress(done: 0, total: 3, sidesDone: 1, spoken: "0 of 3 sets done"),
+            focus: focus,
+            bars: SetProgress(done: 1, total: 3, sidesDone: 1, spoken: "1 of 3 sets done"),
         )
         assertThemedSnapshots(of: rail([current, next]), width: Self.width)
     }

@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// Which set or round the current exercise is on, as its caption line shows it at the
-/// accessibility sizes and for a set done a side at a time (`SetLine` labels the sets otherwise):
-/// "Set 2 of 3",
+/// accessibility sizes, or at any with no labels to its sets (`SetLine`): "Set 2 of 3",
 /// and while resting after that set, "Set 2 of 3 done". At the accessibility sizes, "2 of 3"
 /// alone, the bars over it saying what it counts.
 public struct SetPlace: Equatable {
