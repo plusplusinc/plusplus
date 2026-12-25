@@ -32,12 +32,13 @@ struct EquipmentListTests {
         )
         let list = Self.list.adding(lower)
         #expect(list.all == [
-            lower.id, .balanceBoard, .band, .barbell, .bench, .bicycle, Self.blocks.id, .dumbbells,
-            .exerciseBike, .jumpRope, .kettlebell, .medicineBall, .pullUpBar, .rack, .rings,
-            .rowingMachine, Self.trx.id,
+            lower.id, .abWheel, .balanceBoard, .band, .barbell, .bench, .bicycle, Self.blocks.id,
+            .dipBars, .dipBelt, .dumbbells, .exerciseBike, .ezBar, .jumpRope, .kettlebell,
+            .landmine, .medicineBall, .plyoBox, .pullUpBar, .rack, .rings, .rowingMachine,
+            .trapBar, Self.trx.id, .weightVest,
         ])
         #expect(list.choices.first == EquipmentChoice.none)
-        #expect(list.choices.last == .piece(Self.trx.id))
+        #expect(list.choices.last == .piece(.weightVest))
     }
 
     @Test("Numbers in names list by their value, as exercises do: Band 2 before Band 10")
@@ -74,6 +75,7 @@ struct EquipmentListTests {
     @Test("A line lowercases built-ins after the first and keeps a created name's capitals")
     func line() {
         #expect(Self.list.line(of: [.bench, .dumbbells]) == "Bench, dumbbells")
+        #expect(Self.list.line(of: [.bench, .ezBar]) == "Bench, EZ bar")
         #expect(Self.list.line(of: [Self.trx.id, .dumbbells]) == "Dumbbells, TRX")
         #expect(Self.list.line(of: [Self.blocks.id]) == "Blocks")
         // A piece the list doesn't have is left out.

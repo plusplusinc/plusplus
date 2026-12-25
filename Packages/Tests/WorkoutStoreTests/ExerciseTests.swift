@@ -4,96 +4,28 @@ import Testing
 
 @Suite("Exercises")
 struct ExerciseTests {
-    /// The slice's list, A to Z, with the line each row shows; nil is bodyweight, no line.
-    private static let expectedList: [(String, String?)] = [
-        ("Backward arm circles", nil),
-        ("Balance board hold", "Balance board"),
-        ("Band external rotation", "Band"),
-        ("Band internal rotation", "Band"),
-        ("Band lat pulldown", "Band"),
-        ("Band pull-apart", "Band"),
-        ("Band row", "Band"),
-        ("Band shoulder dislocate", "Band"),
-        ("Band-assisted pull-up", "Band, pull-up bar"),
-        ("Barbell back squat", "Barbell, rack"),
-        ("Barbell bench press", "Barbell, bench"),
-        ("Barbell deadlift", "Barbell"),
-        ("Barbell overhead press", "Barbell"),
-        ("Barbell row", "Barbell"),
-        ("Biceps curl", "Dumbbells"),
-        ("Bodyweight squat", nil),
-        ("Bulgarian split squat", "Bench, dumbbells"),
-        ("Burpee", nil),
-        ("Calf raise", "Dumbbells"),
-        ("Calf stretch", nil),
-        ("Cat-cow", nil),
-        ("Child\u{2019}s pose", nil),
-        ("Chin-up", "Pull-up bar"),
-        ("Cross-body shoulder stretch", nil),
-        ("Crunch", nil),
-        ("Cycling", "Bicycle"),
-        ("Dead bug", nil),
-        ("Dead hang", "Pull-up bar"),
-        ("Decline push-up", "Bench"),
-        ("Doorway chest stretch", nil),
-        ("Dumbbell bench press", "Bench, dumbbells"),
-        ("Dumbbell fly", "Bench, dumbbells"),
-        ("Dumbbell goblet squat", "Dumbbells"),
-        ("Dumbbell row", "Bench, dumbbells"),
-        ("Face pull", "Band"),
-        ("Farmer\u{2019}s carry", "Dumbbells"),
-        ("Forward arm circles", nil),
-        ("Glute bridge", nil),
-        ("Goblet squat", "Kettlebell"),
-        ("Hammer curl", "Dumbbells"),
-        ("Hamstring stretch", nil),
-        ("Hanging knee raise", "Pull-up bar"),
-        ("Hip thrust", "Barbell, bench"),
-        ("Inchworm", nil),
-        ("Incline dumbbell press", "Bench, dumbbells"),
-        ("Incline push-up", "Bench"),
-        ("Incline reverse fly", "Bench, dumbbells"),
-        ("Inverted row", "Rings"),
-        ("Jump rope", "Jump rope"),
-        ("Jumping jacks", nil),
-        ("Kettlebell swing", "Kettlebell"),
-        ("Kneeling hip flexor stretch", nil),
-        ("Lateral raise", "Dumbbells"),
-        ("Lying leg raise", nil),
-        ("Medicine ball toss", "Medicine ball"),
-        ("Mountain climber", nil),
-        ("Overhead press", "Dumbbells"),
-        ("Pallof press", "Band"),
-        ("Pigeon stretch", nil),
-        ("Plank", nil),
-        ("Pull-up", "Pull-up bar"),
-        ("Push-up", nil),
-        ("Reverse lunge", "Dumbbells"),
-        ("Ring dip", "Rings"),
-        ("Ring push-up", "Rings"),
-        ("Romanian deadlift", "Dumbbells"),
-        ("Rowing", "Rowing machine"),
-        ("Running", nil),
-        ("Side plank", nil),
-        ("Skull crusher", "Bench, dumbbells"),
-        ("Stationary bike ride", "Exercise bike"),
-        ("Step-up", "Bench, dumbbells"),
-        ("Thoracic rotation", nil),
-        ("Triceps extension", "Dumbbells"),
-        ("Turkish get-up", "Kettlebell"),
-        ("Two-arm dumbbell row", "Dumbbells"),
-        ("Waiter carry", "Dumbbells"),
-        ("Walking", nil),
-        ("Walking lunge", "Dumbbells"),
-        ("World\u{2019}s greatest stretch", nil),
-    ]
-
-    @Test("There are 80 built-in exercises with unique ids and names")
+    @Test("There are 154 built-in exercises with unique ids and names")
     func builtInCount() {
         let all = Exercise.builtIn
-        #expect(all.count == 80)
+        #expect(all.count == 154)
         #expect(Set(all.map(\.id)).count == all.count)
         #expect(Set(all.map(\.name)).count == all.count)
+    }
+
+    @Test("Every built-in's id is its name in lowercase with hyphens")
+    func idsFollowNames() {
+        for exercise in Exercise.builtIn {
+            let slug = exercise.name.lowercased()
+                .replacing("\u{2019}", with: "")
+                .split { !$0.isLetter && !$0.isNumber }
+                .joined(separator: "-")
+            #expect(exercise.id == slug)
+        }
+    }
+
+    @Test("Every piece of equipment is one some built-in uses")
+    func everyPieceIsUsed() {
+        #expect(Exercise.builtIn.equipment == Set(Equipment.builtIn))
     }
 
     @Test("Every built-in has the spec's name and equipment line, and nothing else is built in")
@@ -111,15 +43,15 @@ struct ExerciseTests {
             #expect(tags.primary.isDisjoint(with: tags.secondary), "\(exercise.name)")
         }
         #expect(Exercise.builtIn.count { $0.tags.kind == .balance } == 1)
-        #expect(Exercise.builtIn.count { $0.tags.kind == .conditioning } == 10)
+        #expect(Exercise.builtIn.count { $0.tags.kind == .conditioning } == 12)
     }
 
     @Test("Built-ins are sorted A to Z")
     func builtInSorted() {
         let names = Exercise.builtIn.map(\.name)
         #expect(names == names.sorted { $0.localizedStandardCompare($1) == .orderedAscending })
-        #expect(names.first == "Backward arm circles")
-        #expect(names.last == "World\u{2019}s greatest stretch")
+        #expect(names.first == "Ab wheel rollout")
+        #expect(names.last == "Wrist curl")
     }
 
     @Test("Bodyweight exercises have no equipment line")
@@ -136,7 +68,12 @@ struct ExerciseTests {
             "Doorway chest stretch", "Cross-body shoulder stretch",
             "Bodyweight squat", "Inchworm", "Jumping jacks", "Burpee", "Mountain climber",
             "Forward arm circles", "Backward arm circles", "Running", "Walking", "Crunch",
-            "Lying leg raise",
+            "Lying leg raise", "Knee push-up", "Diamond push-up", "Pike push-up",
+            "Single-leg glute bridge",
+            "Bodyweight lunge", "Pistol squat", "Nordic curl", "Bodyweight calf raise", "Wall sit",
+            "Sit-up", "Bicycle crunch", "Russian twist", "Hollow hold", "Bird dog", "Quad stretch",
+            "Butterfly stretch", "Deep squat hold", "Hip switch", "Ankle rock", "Downward dog",
+            "Spinal twist",
         ])
     }
 
@@ -180,20 +117,22 @@ struct ExerciseTests {
     @Test("Every equipment has a display name")
     func equipmentNames() {
         #expect(EquipmentList.builtIn.names(of: Equipment.builtIn) == [
-            "Balance board", "Band", "Barbell", "Bench", "Bicycle", "Dumbbells", "Exercise bike",
-            "Jump rope", "Kettlebell", "Medicine ball", "Pull-up bar", "Rack", "Rings",
-            "Rowing machine",
+            "Ab wheel", "Balance board", "Band", "Barbell", "Bench", "Bicycle", "Dip bars",
+            "Dip belt", "Dumbbells", "Exercise bike", "EZ bar", "Jump rope", "Kettlebell",
+            "Landmine", "Medicine ball", "Plyo box", "Pull-up bar", "Rack", "Rings",
+            "Rowing machine", "Trap bar", "Weight vest",
         ])
     }
 
     @Test("Search is case-insensitive and matches anywhere in the name")
     func searchMatches() {
-        #expect(Exercise.builtIn.matching("PRESS").map(\.name) == [
-            "Barbell bench press", "Barbell overhead press", "Dumbbell bench press",
-            "Incline dumbbell press", "Overhead press", "Pallof press",
-        ])
-        #expect(Exercise.builtIn.matching("curl").map(\.name) == [
-            "Biceps curl", "Hammer curl",
+        let presses = Exercise.builtIn.matching("PRESS").map(\.name)
+        #expect(presses == Exercise.builtIn.matching("press").map(\.name))
+        #expect(Set(presses).isSuperset(of: ["Barbell bench press", "Pallof press"]))
+        #expect(Exercise.builtIn.matching("squat").map(\.name) == [
+            "Band squat", "Barbell back squat", "Barbell front squat", "Bodyweight squat",
+            "Bulgarian split squat", "Deep squat hold", "Dumbbell goblet squat", "Goblet squat",
+            "Pistol squat", "Split squat",
         ])
     }
 
@@ -212,10 +151,11 @@ struct ExerciseTests {
     func punctuation() {
         for query in ["pullup", "pull up", "PULL-UP", "Pull\u{2010}up"] {
             #expect(Exercise.builtIn.matching(query).map(\.name)
-                == ["Band-assisted pull-up", "Pull-up"])
+                == ["Band-assisted pull-up", "Pull-up", "Weighted pull-up"])
         }
         #expect(Exercise.builtIn.matching("push up").map(\.name) == [
-            "Decline push-up", "Incline push-up", "Push-up", "Ring push-up",
+            "Decline push-up", "Diamond push-up", "Incline push-up", "Knee push-up",
+            "Pike push-up", "Push-up", "Ring push-up", "Weighted push-up",
         ])
         for query in ["farmer's", "farmer\u{2019}s", "farmers", "FARMERS CARRY"] {
             #expect(Exercise.builtIn.matching(query).map(\.name) == ["Farmer\u{2019}s carry"])

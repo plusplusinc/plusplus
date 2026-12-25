@@ -52,6 +52,9 @@ struct WorkoutFocusTests {
             "Child\u{2019}s pose", "Cat-cow", "World\u{2019}s greatest stretch",
             "Thoracic rotation", "Doorway chest stretch", "Cross-body shoulder stretch",
             "Band shoulder dislocate", "Inchworm", "Forward arm circles", "Backward arm circles",
+            "Quad stretch",
+            "Butterfly stretch", "Deep squat hold", "Hip switch", "Ankle rock", "Downward dog",
+            "Spinal twist",
         ])
     }
 

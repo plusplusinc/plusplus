@@ -21,15 +21,18 @@ public enum Load: Sendable {
     case single
     /// A dumbbell in each hand: the weight is each one's.
     case pair
-    /// A barbell: the weight is the total, bar included.
+    /// A barbell, or another bar: the weight is the total, bar included.
     case bar
+    /// Plates or a stack of them, on the body or on a machine: the weight is theirs alone, none
+    /// added for a belt or a machine's arm.
+    case stack
 
-    /// One step of its weight: 5 lb; in kilograms, 2.5 for a bar's plates and 2 for
+    /// One step of its weight: 5 lb; in kilograms, 2.5 for plates and 2 for
     /// anything held, the steps their starting weights come in.
     func step(in unit: WeightUnit) -> Double {
         switch (unit, self) {
         case (.pounds, _): 5
-        case (.kilograms, .bar): 2.5
+        case (.kilograms, .bar), (.kilograms, .stack): 2.5
         case (.kilograms, .single), (.kilograms, .pair): 2
         }
     }

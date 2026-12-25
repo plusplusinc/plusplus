@@ -107,7 +107,9 @@ extension WorkoutFocus {
     ) -> Names {
         // Barbell or kettlebell (`sharedImplement`), whose names ship.
         let name = EquipmentList.builtIn.name(of: implement) ?? ""
-        let plain = ["\(name) \(region)"]
+        // Kettlebell with upper body is a letter too long for the title's one line.
+        let full = "\(name) \(region)"
+        let plain = [full.count <= WorkoutNamer.longestName ? full : "\(name) day"]
         guard implement == .barbell else { return (plain, ["\(name) day"]) }
         if Set(work.exercises.map(\.id)) == bigFive {
             return (plain, ["The big five"])

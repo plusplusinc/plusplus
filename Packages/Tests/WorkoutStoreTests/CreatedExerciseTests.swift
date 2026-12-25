@@ -42,7 +42,10 @@ struct CreatedExerciseTests {
             #expect(Self.exercise(.back, [piece]).load == nil, "\(piece)")
         }
         #expect(Self.exercise(.back).load == nil)
-        // Barbell, dumbbells, kettlebell, medicine ball: the first one held decides.
+        #expect(Self.exercise(.arms, [.ezBar]).load == .bar)
+        #expect(Self.exercise(.back, [.pullUpBar, .dipBelt]).load == .stack)
+        // The first one held of `Equipment.weighted` decides; a vest only adds to what holds none.
+        #expect(Self.exercise(.legs, [.dumbbells, .weightVest]).load == .pair)
         #expect(Self.exercise(.legs, [.kettlebell, .barbell]).load == .bar)
         #expect(Self.exercise(.legs, [.kettlebell, .dumbbells]).load == .pair)
         #expect(Self.exercise(.back, [.dumbbells, .bench]).load == .pair)
@@ -50,8 +53,10 @@ struct CreatedExerciseTests {
 
     @Test("It starts where the lightest built-in of its piece starts, a bar at the empty bar")
     func startingWeight() throws {
-        for piece in [Equipment.dumbbells, .kettlebell, .medicineBall] {
-            let builtIns = Exercise.builtIn.filter { $0.equipment == [piece] && $0.load != nil }
+        for piece in Equipment.weighted where piece != .barbell && piece != .trapBar {
+            let builtIns = Exercise.builtIn.filter {
+                Equipment.loadPiece(of: $0.equipment, in: .builtIn) == piece
+            }
             for unit in [WeightUnit.pounds, .kilograms] {
                 let starts = builtIns.compactMap { $0.startingWeight(in: unit)?.amount }
                 let lightest = try #require(starts.min())

@@ -51,7 +51,7 @@ struct EquipmentUnitTests {
         let list = EquipmentList(created: [Self.sandbag, blocks])
         let holding = list.all.filter(list.holdsWeight)
         #expect(Set(holding)
-            == [.barbell, .dumbbells, .kettlebell, .medicineBall, Self.sandbag.id])
+            == Set(Equipment.weighted).union([Self.sandbag.id]))
     }
 
     @Test("The units stay through a piece added and one deleted")

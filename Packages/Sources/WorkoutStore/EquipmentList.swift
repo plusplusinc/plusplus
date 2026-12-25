@@ -85,13 +85,13 @@ public struct EquipmentList: Equatable, Sendable {
     }
 
     /// The pieces as a line of text in display order, "Bench, dumbbells", or nil for none: a
-    /// built-in lowercased after the first, as a sentence reads it; one someone created keeps
-    /// its own capitals ("Dumbbells, TRX").
+    /// built-in after the first as a sentence reads it; one someone created keeps its own
+    /// capitals ("Dumbbells, TRX").
     public func line(of pieces: some Sequence<Equipment>) -> String? {
         let ordered = ordered(pieces)
         guard let first = ordered.first, let firstName = name(of: first) else { return nil }
         let rest = ordered.dropFirst().compactMap { piece in
-            piece.isCreated ? name(of: piece) : name(of: piece)?.lowercased()
+            createdByID[piece]?.name ?? Self.shippedByID[piece]?.midSentence
         }
         return ([firstName] + rest).joined(separator: ", ")
     }
@@ -185,8 +185,8 @@ public struct EquipmentList: Equatable, Sendable {
 /// The units weights read in: one for the app, which any piece that holds a weight can have its
 /// own in place of.
 extension EquipmentList {
-    /// Whether an exercise can hold its weight in `piece`: a barbell, dumbbells, a kettlebell, a
-    /// medicine ball, or one of someone's own with weight. Only such a piece has a unit.
+    /// Whether an exercise can hold its weight in `piece`: a built-in that holds one
+    /// (`Equipment.weighted`), or one of someone's own with weight. Only such a piece has a unit.
     public func holdsWeight(_ piece: Equipment) -> Bool {
         Equipment.loadPiece(of: [piece], in: self) != nil
     }

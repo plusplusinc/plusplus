@@ -144,7 +144,8 @@ struct ExerciseFilterTests {
             .chest: .chest, .lats: .back, .upperBack: .back, .lowerBack: .back,
             .frontDelts: .shoulders, .sideDelts: .shoulders, .rearDelts: .shoulders,
             .biceps: .arms, .triceps: .arms, .forearms: .arms, .hipFlexors: .legs, .glutes: .legs,
-            .quads: .legs, .hamstrings: .legs, .calves: .legs, .abs: .core, .obliques: .core,
+            .quads: .legs, .hamstrings: .legs, .calves: .legs, .adductors: .legs, .abs: .core,
+            .obliques: .core,
         ]
         for (muscle, group) in groups {
             #expect(muscle.group == group)
@@ -157,7 +158,7 @@ struct ExerciseFilterTests {
             by: ExerciseFilter(muscleGroups: [.chest], equipment: [.piece(.dumbbells)]),
             matching: "",
         )
-        #expect(chest.matches.isEmpty)
+        #expect(chest.matches.map(\.name) == ["Dumbbell floor press"])
         let bench = try #require(chest.alsoNeeds.first)
         #expect(bench.piece == .bench)
         #expect(Set(bench.items.map(\.name))

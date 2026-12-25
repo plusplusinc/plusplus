@@ -206,6 +206,13 @@ struct WeightShownTests {
         #expect(kilograms == [Weight(20, .kilograms), Weight(24, .kilograms)])
     }
 
+    @Test("Every kind of load crosses to the Watch", arguments: [
+        Load.single, .pair, .bar, .stack,
+    ])
+    func loadCrosses(load: Load) {
+        #expect(Load(wire: "\(load)") == load)
+    }
+
     @Test("The Watch is sent each weight in the unit shown, and shows the row in it")
     func wire() throws {
         let row = try Self.row("Barbell bench press", at: Weight(135, .pounds), in: .kilograms)

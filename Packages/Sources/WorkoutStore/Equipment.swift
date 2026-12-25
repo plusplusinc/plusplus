@@ -30,6 +30,14 @@ public struct Equipment: Hashable, Sendable, RawRepresentable {
     public static let bicycle = Self(rawValue: "bicycle")
     public static let rowingMachine = Self(rawValue: "rowing-machine")
     public static let rack = Self(rawValue: "rack")
+    public static let ezBar = Self(rawValue: "ez-bar")
+    public static let trapBar = Self(rawValue: "trap-bar")
+    public static let landmine = Self(rawValue: "landmine")
+    public static let dipBars = Self(rawValue: "dip-bars")
+    public static let dipBelt = Self(rawValue: "dip-belt")
+    public static let weightVest = Self(rawValue: "weight-vest")
+    public static let plyoBox = Self(rawValue: "plyo-box")
+    public static let abWheel = Self(rawValue: "ab-wheel")
 
     /// The pieces that ship, in the order an exercise's equipment is stored in (`Set.stored`);
     /// lists show them by name (`EquipmentList`).
@@ -48,7 +56,10 @@ public struct Equipment: Hashable, Sendable, RawRepresentable {
     }
 
     /// What the built-ins ship with: the name, the piece as "Also needs …" reads it, in the
-    /// order an exercise stores them.
+    /// order an exercise stores them, so a new one goes last.
+    ///
+    /// A piece ships when a built-in exercise uses it. One that differs only by brand or handle is
+    /// the piece it stands in for: a safety bar is a barbell, an air bike an exercise bike.
     static let shipped: [Shipped] = [
         Shipped(.dumbbells, "Dumbbells", "dumbbells"),
         Shipped(.kettlebell, "Kettlebell", "a kettlebell"),
@@ -64,12 +75,29 @@ public struct Equipment: Hashable, Sendable, RawRepresentable {
         Shipped(.bicycle, "Bicycle", "a bicycle"),
         Shipped(.rowingMachine, "Rowing machine", "a rowing machine"),
         Shipped(.rack, "Rack", "a rack"),
+        Shipped(.ezBar, "EZ bar", "an EZ bar"),
+        Shipped(.trapBar, "Trap bar", "a trap bar"),
+        Shipped(.landmine, "Landmine", "a landmine"),
+        Shipped(.dipBars, "Dip bars", "dip bars"),
+        Shipped(.dipBelt, "Dip belt", "a dip belt"),
+        Shipped(.weightVest, "Weight vest", "a weight vest"),
+        Shipped(.plyoBox, "Plyo box", "a plyo box"),
+        Shipped(.abWheel, "Ab wheel", "an ab wheel"),
     ]
 
     struct Shipped {
         let piece: Equipment
         let name: String
         let needed: String
+
+        /// The name inside a sentence, "dumbbells" or "EZ bar": `needed` with no article, since
+        /// lowercasing the name would lose the capitals it keeps.
+        var midSentence: String {
+            for article in ["a ", "an "] where needed.hasPrefix(article) {
+                return String(needed.dropFirst(article.count))
+            }
+            return needed
+        }
 
         init(_ piece: Equipment, _ name: String, _ needed: String) {
             self.piece = piece

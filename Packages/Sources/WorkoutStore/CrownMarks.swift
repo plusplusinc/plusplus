@@ -54,16 +54,16 @@ struct CrownMarks {
 }
 
 extension Load {
-    /// What its weights come in. Anything held goes up by 1 lb to 15, then 2.5 lb to 50; a bar,
-    /// loaded a pair of plates at a time, by 5 lb from 15.
+    /// What its weights come in. Anything held, or a stack, goes up by 1 lb to 15, then 2.5 lb to
+    /// 50; a bar, loaded a pair of plates at a time, by 5 lb from 15.
     fileprivate func crownBands(in unit: WeightUnit) -> [CrownMarks.Band] {
         switch (unit, self) {
         case (.pounds, .bar): [.init(end: 15, step: 1)]
-        case (.pounds, .single), (.pounds, .pair): [
+        case (.pounds, .single), (.pounds, .pair), (.pounds, .stack): [
                 .init(end: 15, step: 1),
                 .init(end: 50, step: 2.5),
             ]
-        case (.kilograms, .bar): [.init(end: 10, step: 1)]
+        case (.kilograms, .bar), (.kilograms, .stack): [.init(end: 10, step: 1)]
         case (.kilograms, .single), (.kilograms, .pair): [
                 .init(end: 5, step: 0.5),
                 .init(end: 20, step: 1),

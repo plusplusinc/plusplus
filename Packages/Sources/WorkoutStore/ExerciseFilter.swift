@@ -81,7 +81,7 @@ extension ExerciseTags.Muscle {
         case .lats, .upperBack, .lowerBack: .back
         case .frontDelts, .sideDelts, .rearDelts: .shoulders
         case .biceps, .triceps, .forearms: .arms
-        case .hipFlexors, .glutes, .quads, .hamstrings, .calves: .legs
+        case .hipFlexors, .glutes, .quads, .hamstrings, .calves, .adductors: .legs
         case .abs, .obliques: .core
         }
     }

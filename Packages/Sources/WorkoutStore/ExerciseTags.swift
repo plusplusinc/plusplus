@@ -61,6 +61,7 @@ struct ExerciseTags: Equatable, Sendable {
         case quads
         case hamstrings
         case calves
+        case adductors
     }
 
     enum Kind: Sendable {

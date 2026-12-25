@@ -27,7 +27,9 @@ struct ExerciseSearchTests {
     func anyOrder() {
         #expect(found("press bench") == [
             "Barbell bench press",
+            "Close-grip bench press",
             "Dumbbell bench press",
+            "Incline barbell bench press",
             "Incline dumbbell press",
         ])
         #expect(found("press pal") == ["Pallof press"])

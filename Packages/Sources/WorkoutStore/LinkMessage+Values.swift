@@ -114,6 +114,7 @@ extension Load {
         case "single": self = .single
         case "pair": self = .pair
         case "bar": self = .bar
+        case "stack": self = .stack
         default: return nil
         }
     }

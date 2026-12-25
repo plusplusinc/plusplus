@@ -2,12 +2,19 @@ extension Exercise {
     /// The exercises that come with the app, A to Z.
     ///
     /// Grouped here by muscle group, for reading only. A name is plain when there is one common
-    /// version; a variant carries its implement in the name, as its own exercise. Tags read
+    /// version; a variant carries its implement in the name, as its own exercise. It reads
+    /// position, then implement, then the lift: Incline barbell bench press. An id is the name it
+    /// first shipped under, in lowercase with hyphens, and never changes, even when the name does,
+    /// since workouts are stored by it.
+    ///
+    /// An exercise ships when it is one people commonly log, or when it gives someone with one
+    /// piece of equipment a push, a pull, a squat, or a hinge. A change of grip, stance, or tempo
+    /// alone doesn't make another: that is a note on the exercise. Tags read
     /// movement, then primary muscles, then secondary ones, then kind when it isn't strength.
     /// Each has only the plan parts that apply to it, set by hand rather than read from its
     /// equipment: its measure and default sets, reps, or time, what it holds, and whether it is
     /// done per side.
-    public static let builtIn: [Self] = (upperBody + legsAndCore)
+    public static let builtIn: [Self] = (upperBody + legsAndCore + homeUpper + homeLower)
         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
 
     /// The built-in exercise with this id, as a stored row names it.
