@@ -96,6 +96,9 @@ public final class AppSession {
     /// Called as the person asks to look for the heart rate again, with whether Apple Health was
     /// just allowed: how `PhoneLink` hears of it.
     @ObservationIgnored var onHeartRateSought: ((Bool) -> Void)?
+    /// Called as each newest reading is taken: how the Live Activity (`followHeartRate(_:)`)
+    /// hears of it. Apart from `onWorkoutChange`, which also sends the workout to the Watch.
+    @ObservationIgnored var onHeartRate: [() -> Void] = []
     /// Every reading of the workout in progress the phone has heard, in order, for its graph.
     /// Never stored, and gone as the workout ends.
     public internal(set) var heartRates: [HeartRate] = []

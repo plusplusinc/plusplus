@@ -14,8 +14,9 @@ nonisolated struct WorkoutActivityAttributes: ActivityAttributes {
 }
 
 /// Keeps the workout's Live Activity in step with the workout: started with it, updated at
-/// every change to it, written or, in the app, as a rest or "Start in" moves on, and ended at
-/// once when it finishes or is discarded. At launch it keeps the activity of the workout in
+/// every change to it, written or, in the app, as a rest or "Start in" moves on, and as the
+/// Watch's heart rate arrives or stops being fresh, and ended at once when it finishes or is
+/// discarded. At launch it keeps the activity of the workout in
 /// progress and ends any other, as one a killed app left behind.
 final class WorkoutActivityKeeper {
     private typealias WorkoutActivity = Activity<WorkoutActivityAttributes>
@@ -29,11 +30,12 @@ final class WorkoutActivityKeeper {
 
     private weak var session: AppSession?
     private var running: Running?
-    /// The state last sent, so an update that changes nothing isn't sent.
-    private var shown: WorkoutActivityState?
+    /// The state and stale date last sent, so an update that changes neither isn't sent: a new
+    /// reading of an unchanged heart rate moves only the date.
+    private var shown: (state: WorkoutActivityState, staleDate: Date?)?
     /// The sends, one after another in the order asked, so an older state never lands last.
     private var sending: Task<Void, Never>?
-    /// The wake for the next change no write makes (`LiveWorkout.activityChange(after:)`).
+    /// The wake for the next change no write makes (`LiveWorkout.activityWake(after:heartRate:)`).
     private var wake: Task<Void, Never>?
 
     init(session: AppSession) {
@@ -49,6 +51,7 @@ final class WorkoutActivityKeeper {
             }
         }
         session.followWorkout { [weak self] in self?.refresh() }
+        session.followHeartRate { [weak self] in self?.refresh() }
         refresh()
     }
 
@@ -57,11 +60,12 @@ final class WorkoutActivityKeeper {
         wake?.cancel()
         guard let session, let workoutSession = session.workoutSession else { return end() }
         let live = LiveWorkout(workout: session.current, workoutSession: workoutSession)
-        guard let state = live.activityState(at: now) else { return end() }
-        let change = live.activityChange(after: now)
+        let heartRate = session.heartRate
+        guard let state = live.activityState(at: now, heartRate: heartRate) else { return end() }
         // Stale at a rest's or a "Start in"'s end, so the card moves on with the app asleep.
-        let content = ActivityContent(state: state, staleDate: change)
-        if let change {
+        let staleDate = live.activityStaleDate(after: now, heartRate: heartRate)
+        let content = ActivityContent(state: state, staleDate: staleDate)
+        if let change = live.activityWake(after: now, heartRate: heartRate) {
             wake = Task { [weak self] in
                 // Just past the change, so the situation read then is the one after it.
                 try? await Task.sleep(for: .seconds(change.timeIntervalSinceNow + 0.05))
@@ -70,8 +74,10 @@ final class WorkoutActivityKeeper {
             }
         }
         if let running, running.workoutSessionID == workoutSession.id {
-            guard state != shown else { return }
-            shown = state
+            if let shown, shown == (state, staleDate) {
+                return
+            }
+            shown = (state, staleDate)
             let id = running.id
             send { await Self.update(id, to: content) }
             return
@@ -84,7 +90,7 @@ final class WorkoutActivityKeeper {
                 content: content,
             )
             running = Running(id: started.id, workoutSessionID: workoutSession.id)
-            shown = state
+            shown = (state, staleDate)
         } catch {
             Logger.app.error("The workout's Live Activity didn't start: \(error)")
         }
