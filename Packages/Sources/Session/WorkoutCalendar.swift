@@ -26,6 +26,8 @@ public final class WorkoutCalendar {
     private var isOn: Bool
     /// As of the last read; nil until the first.
     private var access: CalendarAccess?
+    /// How many choices to turn it on are waiting on iOS's prompt.
+    private var asking = 0
 
     @ObservationIgnored private let client: CalendarClient
     @ObservationIgnored private let defaults: UserDefaults
@@ -64,6 +66,12 @@ public final class WorkoutCalendar {
         }
     }
 
+    /// Whether a switch shows it on: only while it is, or while iOS's prompt is up for it, so the
+    /// switch doesn't go back under the prompt.
+    public var isShownOn: Bool {
+        asking > 0 || status == .on
+    }
+
     /// Turns it on or off. The one place iOS is asked for permission: turned on without it, its
     /// prompt comes up, and this returns once it is answered. Refused, the choice is kept, so the
     /// calendar starts once access is given in iOS Settings. Off, the calendar is deleted.
@@ -71,6 +79,8 @@ public final class WorkoutCalendar {
         choices += 1
         let choice = choices
         if isOn, client.access() != .allowed {
+            asking += 1
+            defer { asking -= 1 }
             do {
                 try await client.ask()
             } catch {
