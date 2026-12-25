@@ -7,8 +7,9 @@ public nonisolated enum Appearance: String, CaseIterable, Sendable {
     case light
     case dark
 
-    /// A new install, and a stored value that names none: dark, as the app was before the
-    /// choice existed, until the light palette has had its review.
+    /// What a stored value that names none opens as, and what a new install, which follows the
+    /// phone, counts as until the phone's own look is read: dark, as the app was before the
+    /// choice existed.
     public static let initial = Self.dark
 
     public init(_ scheme: ColorScheme) {

@@ -5,8 +5,8 @@ import WorkoutStore
 /// A workout left open, two hours with nothing logged (`LeftOpen`): the screen asks whether it is
 /// done, in End's dialog (`EndQuestion.leftOpen`), as the two hours pass with it on screen, or as
 /// it next shows, after a relaunch too, and in place of what End or Finish workout does. Finish
-/// ends it at its last logged set; with nothing logged, Discard keeps nothing. Keep going, or a
-/// tap outside, runs it on as it was, not asked about again for another two hours. Until it is
+/// ends it at its last logged set; with nothing logged, Discard keeps nothing. Keep going
+/// runs it on as it was, not asked about again for another two hours. Until it is
 /// answered nothing changes, and no count begins behind it (`LiveWorkout.beginningCount(at:)`).
 /// It never covers a sheet: it waits for it to close.
 extension WorkoutScreen {
@@ -19,8 +19,8 @@ extension WorkoutScreen {
     }
 
     /// What the dialog asks: this screen's own at the root, and for a pushed workout, that of the
-    /// screen it was pushed on, outside its navigation stack, so the dialog sits at the bottom
-    /// there too (`endWorkoutDialog(choosing:session:)`).
+    /// screen it was pushed on, outside its navigation stack
+    /// (`endWorkoutDialog(choosing:session:)`).
     private var endChoices: Binding<EndChoices?> {
         pushedEnd ?? $ownEnd
     }

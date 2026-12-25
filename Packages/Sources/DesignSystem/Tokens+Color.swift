@@ -81,10 +81,15 @@ public nonisolated enum ColorToken: String, CaseIterable, Sendable {
     /// so there its shadow alone sets it off; a control's fill is `pill`.
     case surfaceRaised = "ppSurfaceRaised"
     case textPrimary = "ppTextPrimary"
+    /// A step quieter than `textSecondary`: a finished exercise's detail line, under its name in
+    /// `textSecondary`, so what is current reads brightest, and the words past Routine's ends.
+    /// In light 4.7:1 on `background`, darker than `textTertiary`, where the line read too faint;
+    /// in dark the same as it.
+    case textQuiet = "ppTextQuiet"
     /// Placeholder text: the default title while it is being edited.
     case textSecondary = "ppTextSecondary"
-    /// A step quieter than `textSecondary`: a finished exercise's detail line, under its name in
-    /// `textSecondary`, so what is current reads brightest.
+    /// Small marks and labels: a set's caption, "next", a grip's dots.
+    /// 3.4:1 on `background` in light.
     case textTertiary = "ppTextTertiary"
     /// A region sunk into the screen, flat, with no shadow: the rows of a superset while a drag
     /// changes it. Darker than `background` in both appearances, as if

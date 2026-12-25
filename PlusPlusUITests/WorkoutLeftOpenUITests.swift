@@ -18,7 +18,7 @@ final nonisolated class WorkoutLeftOpenUITests: XCTestCase {
         let app = XCUIApplication()
         XCTContext.runActivity(named: "Kept going, it runs on and doesn't ask again") { _ in
             app.launchSeeding(["dumbbell-bench-press"], arguments: Self.leftOpen)
-            XCTAssertTrue(app.staticTexts[Self.question].appears(), "The launch asked nothing")
+            XCTAssertTrue(app.alerts[Self.question].appears(), "The launch asked nothing")
             XCTAssertFalse(app.buttons["Discard workout"].exists, "Discard beside a logged set")
             app.buttons["Keep going"].firstMatch.tap()
             XCTAssertTrue(app.staticTexts[Self.question].disappears(), "The question stayed")

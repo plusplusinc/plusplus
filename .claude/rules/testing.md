@@ -199,7 +199,7 @@ don't add another; if not, say why it doesn't.
   on macOS compiles them out; the simulator run exercises them.
 - Snapshots go through `assertThemedSnapshots(of:width:)` in `DesignSystemTests`, which owns
   the explicit width, the precision, and the appearances: dark, and dark at AX5 (the image
-  named `xxxl` is `accessibilityExtraExtraExtraLarge`), as the app opens on a new install.
+  named `xxxl` is `accessibilityExtraExtraExtraLarge`).
   Light renders only through `includingLight`.
   Every pixel must match within perceptual
   0.98: a looser pixel share lets a `_` move a cell or vanish unseen. Do not call `assertSnapshot`

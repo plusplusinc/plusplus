@@ -92,6 +92,7 @@ nonisolated struct Palette: Sendable {
             .well: well.resolved(),
             .textSecondary: textSecondary.resolved(),
             .rail: rail.resolved(),
+            .textQuiet: (isIncreased ? stepped(6.53) : rail).resolved(),
             .textTertiary: (isIncreased ? stepped(6.53) : rail).resolved(),
             .accent: accent.resolved(),
             .accentThin: accent.resolved(),

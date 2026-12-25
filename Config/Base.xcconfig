@@ -85,8 +85,8 @@ ASSETCATALOG_COMPILER_APPICON_NAME = $(APP_ICON_$(TARGET_NAME:c99extidentifier))
 APP_ICON_PlusPlus = AppIcon
 APP_ICON_PlusPlusWatch_Watch_App = AppIcon
 INFOPLIST_KEY_CFBundleDisplayName = PlusPlus
-// The launch screen is black whatever the phone's appearance, as the app opens on Dark by
-// default and a launch screen cannot read the stored choice. Its color is the app's
+// The launch screen is black whatever the phone's appearance: it cannot read the stored choice,
+// and a white one would flash at anyone who holds Dark on a light phone. Its color is the app's
 // LaunchBackground colorset, named in a key the generated Info.plist has no setting for.
 INFOPLIST_FILE = $(INFOPLIST_FILE_$(TARGET_NAME))
 INFOPLIST_FILE_PlusPlus = Config/Info.plist
