@@ -28,7 +28,8 @@ public enum CalendarSave: Equatable, Sendable {
 /// What was chosen and the calendar's id say all there is to do: on, the calendar is written; off
 /// with an id still kept, it is still to be deleted. So a write or a delete that fails, or that
 /// waits for access, is made at the next `refresh()`. The id is kept while the calendar can't be
-/// found, as it may only be late to sync.
+/// found, as it may only be late to sync, until turning it on again makes another: the first, if
+/// it does sync later, stays in Calendar as it was.
 @Observable
 public final class WorkoutCalendar {
     /// As chosen, whatever iOS allows and whether or not the calendar is there (`status`).
