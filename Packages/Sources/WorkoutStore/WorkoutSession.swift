@@ -31,9 +31,10 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     public var ownNumbers: SetOwnNumbers?
     /// The set the person last jumped to, or was kept on as another was un-logged: what comes
     /// next starts from it (`Workout.setsLeft`). Nil for none, and once a set outside its superset
-    /// is logged with nothing left in it (`LiveWorkout.logging`). Kept at Finish, so what the
-    /// Watch did before it, heard after, joins the workout where it was. Stored since V32, and
-    /// sent on the link.
+    /// is logged with nothing left in it (`LiveWorkout.logging`); an edit that gives it more
+    /// before then moves the jump to the set up (`LiveWorkout.stayingPut(for:)`). Kept at Finish,
+    /// so what the Watch did before it, heard after, joins the workout where it was. Stored since
+    /// V32, and sent on the link.
     public var jump: PlannedSet?
     /// When the person last chose to keep going with it left open (`LeftOpen`); nil for never.
     /// Not in the store: the phone keeps it beside it (`LeftOpenMemory`), and sends it on the link.

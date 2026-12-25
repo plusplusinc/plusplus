@@ -52,6 +52,35 @@ extension LinkBothEndsTests {
         _ = link
     }
 
+    @Test("Heard as the exercise jumped to counts, a set from the wrist leaves the count running")
+    func lateLogWhileCounting() async throws {
+        var two = workout
+        let plank = try WorkoutExercise(
+            exercise: #require(Exercise.builtIn(id: "plank")),
+            weightUnit: .pounds,
+        )
+        two.exercises.append(plank)
+        session.save(two)
+        let link = try await start()
+        wire.cut()
+        session.jump(to: plank.id)
+        session.landOnFirstSet()
+        let count = try #require(session.workoutSession?.count)
+        let first = try #require(watch.live?.currentSet)
+        watch.tap(.log(first))
+        #expect(await eventually { !watch.isPhoneInReach })
+
+        wire.connect()
+        #expect(await eventually { session.workoutSession?.sets.map(\.planned) == [first] })
+        #expect(await eventually { agree() })
+        for live in [session.live, watch.live] {
+            #expect(live?.currentSet?.row == plank.id)
+            #expect(live?.workoutSession.count == count)
+            #expect(live?.rest() == nil)
+        }
+        _ = link
+    }
+
     @Test("A log the phone sends right after a jump never logs the exercise left")
     func logAfterJump() async throws {
         let (link, last) = try await startOnTwo()

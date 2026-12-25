@@ -79,14 +79,40 @@ extension LiveWorkout {
         return unlogged.settled(from: self, restRunsOn: !isTaken(newest), at: now)
     }
 
+    /// The workout session for `edited`, still on the set up where the exercise jumped to, or its
+    /// superset, was done and the edit gives it sets again, as one more set or a partner does:
+    /// they come in their turn. The jump goes to the set up then, rather than being cleared,
+    /// here or as the exercise's last set is logged: the rest after that set goes by one held.
+    func stayingPut(for edited: Workout) -> WorkoutSession {
+        guard let jump = workoutSession.jump, let current = currentSet,
+              !workout.group(of: jump.row).contains(where: { $0.id == current.row })
+        else { return workoutSession }
+        var after = Self(workout: edited, workoutSession: workoutSession)
+        guard let next = after.currentSet, next != current,
+              edited.group(of: jump.row).contains(where: { $0.id == next.row })
+        else { return workoutSession }
+        let left = edited.setsLeft(notIn: Set(workoutSession.sets.map(\.planned)))
+        after.workoutSession.jump = left.contains(current)
+            ? after.jump(leadingTo: current, from: [after.start(of: current)]) : nil
+        return after.workoutSession
+    }
+
     /// The jump that makes `wanted` current and changes the order after it least: the one held,
     /// none, its superset's first row, whose rounds then go as planned, or itself.
     private func jump(leadingTo wanted: PlannedSet) -> PlannedSet? {
-        let start = workout.group(of: wanted.row).first
-            .map { PlannedSet(row: $0.id, round: 1, side: nil) }
-        return [workoutSession.jump, nil, start].first {
+        jump(leadingTo: wanted, from: [workoutSession.jump, nil, start(of: wanted)])
+    }
+
+    /// The first of `jumps` that makes `wanted` current, else `wanted` itself.
+    private func jump(leadingTo wanted: PlannedSet, from jumps: [PlannedSet?]) -> PlannedSet? {
+        jumps.first {
             workout.nextSet(after: workoutSession.sets, jump: $0) == wanted
         } ?? wanted
+    }
+
+    /// The first round of the first row of the superset `set` is in, or of its own row.
+    private func start(of set: PlannedSet) -> PlannedSet? {
+        workout.group(of: set.row).first.map { PlannedSet(row: $0.id, round: 1, side: nil) }
     }
 
     /// This workout's session, which a jump or a set taken back made of `before`: a count or own

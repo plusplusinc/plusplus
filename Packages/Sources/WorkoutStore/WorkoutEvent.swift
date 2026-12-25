@@ -77,7 +77,8 @@ extension LiveWorkout {
         case .timePassed:
             handled.workoutSession = settlingTime(at: now)
         case let .edited(edited, isOnTheWay):
-            handled.workoutSession = keepingRestOver(for: edited, at: now)
+            handled.workoutSession = stayingPut(for: edited)
+            handled.workoutSession = handled.keepingRestOver(for: edited, at: now)
             handled.workoutSession = handled.droppingCount(for: edited)
             handled.workoutSession = handled.droppingOwnNumbers(for: edited)
             handled.workout = edited

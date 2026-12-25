@@ -121,7 +121,9 @@ extension SituationWalkTests.Walk {
             return begins ? [.doing, .countingIn] : [before]
         case let .did(.log(set, _)):
             let isLogged = live.workoutSession.sets.contains { $0.planned == set }
-            return isLogged ? [before] : next.subtracting([.countingIn])
+            // One of an exercise jumped away from was logged before the jump was heard of.
+            let isLate = live.workoutSession.jump != nil && set != live.currentSet
+            return isLogged || isLate ? [before] : next.subtracting([.countingIn])
         case .did(.jump), .did(.unlog):
             // A rest running runs on, or goes with the set it followed; none begins.
             let landed: Set<Kind> = [before, .comingUp, .doing]
