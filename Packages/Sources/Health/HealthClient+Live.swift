@@ -1,11 +1,16 @@
 import Foundation
 import HealthKit
+import OSLog
 import WorkoutStore
 
 extension HealthClient {
     /// Apple Health on this device, through one store ("You need only a single HealthKit store
-    /// per app"), made at the first call rather than at launch. Writes workouts and
-    /// reads heart rate, nothing else.
+    /// per app"), made at the first call rather than at launch. Writes workouts, and reads
+    /// heart rate, which it shows and attaches to them; nothing else. Health attaches a sample,
+    /// whoever recorded it, only for an app allowed to write its type, so it asks for that too.
+    ///
+    /// Heart rate is always asked for both ways at once: on iOS 27.3's simulator, answering a
+    /// sheet for one way alone turned the other off.
     public static let live = HealthClient(
         access: {
             guard HKHealthStore.isHealthDataAvailable() else { return .unavailable }
@@ -18,7 +23,7 @@ extension HealthClient {
         },
         ask: {
             try await store.requestAuthorization(
-                toShare: [HKObjectType.workoutType()],
+                toShare: [HKObjectType.workoutType(), heartRateType],
                 read: [heartRateType],
             )
         },
@@ -27,8 +32,15 @@ extension HealthClient {
             // simulator, it removes exactly the tagged workouts, and succeeds when none matches.
             try await store.deleteObjects(of: .workoutType(), predicate: tagged(ids))
         },
-        save: { workout in
-            try await save(workout, to: store)
+        save: { workout, attachingHeartRate in
+            let samples = attachingHeartRate ? await heartRateToAttach(to: workout) : []
+            do {
+                let id = try await save(workout, with: samples, to: store)
+                return HealthSaved(id: id, heartRateEnd: samples.map(\.endDate).max())
+            } catch where !samples.isEmpty {
+                Logger.health.error("A workout didn't save with its heart rate: \(error)")
+                throw HeartRateRefused()
+            }
         },
         asksForHeartRate: {
             let status = try? await store.statusForAuthorizationRequest(
@@ -38,7 +50,13 @@ extension HealthClient {
             return status == .shouldRequest
         },
         askForHeartRate: {
-            try await store.requestAuthorization(toShare: [], read: [heartRateType])
+            try await store.requestAuthorization(
+                toShare: [heartRateType],
+                read: [heartRateType],
+            )
+        },
+        attachesHeartRate: {
+            store.authorizationStatus(for: heartRateType) == .sharingAuthorized
         },
         heartRates: { window in
             try await readHeartRates(over: window, from: store)
@@ -52,8 +70,20 @@ extension HealthClient {
     /// (`WorkoutMirror.live`).
     static let store = HKHealthStore()
 
+    /// The heart rate to attach to `workout`; none when it can't be read, as with the phone
+    /// locked, since the workout saves all the same.
+    private static func heartRateToAttach(to workout: HealthWorkout) async -> [HKQuantitySample] {
+        do {
+            return try await heartRateSamples(of: workout, from: store)
+        } catch {
+            Logger.health.error("Heart rate to attach to a workout didn't load: \(error)")
+            return []
+        }
+    }
+
     private static func save(
         _ workout: HealthWorkout,
+        with heartRate: [HKQuantitySample],
         to store: HKHealthStore,
     ) async throws -> UUID? {
         let builder = HKWorkoutBuilder(
@@ -80,6 +110,9 @@ extension HealthClient {
         }
         if !events.isEmpty {
             try await builder.addWorkoutEvents(events)
+        }
+        if !heartRate.isEmpty {
+            try await builder.addSamples(heartRate)
         }
         try await builder.endCollection(at: workout.end)
         return try await builder.finishWorkout()?.uuid
@@ -110,6 +143,10 @@ extension HealthClient {
         }
         return metadata
     }
+}
+
+extension Logger {
+    static let health = Logger(subsystem: "com.plusplusinc.plusplus", category: "health")
 }
 
 extension HealthActivity {

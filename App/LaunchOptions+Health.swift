@@ -72,9 +72,10 @@ private final class FakeHealth: Sendable {
                 }
             },
             remove: { _ in },
-            save: { _ in UUID() },
+            save: { _, _ in HealthSaved(id: UUID(), heartRateEnd: nil) },
             asksForHeartRate: { false },
             askForHeartRate: { },
+            attachesHeartRate: { false },
             heartRates: { _ in [] },
             heartRateZones: { LaunchOptions.heartRateZones },
         )

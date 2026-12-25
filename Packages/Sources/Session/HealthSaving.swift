@@ -66,8 +66,10 @@ public final class HealthSaving {
     static let offerKey = "healthOffer"
     /// Whether the Watch app has ever sent this phone a heart rate (`noteWatchHeartRate()`).
     public static let watchHeartRateKey = "watchSentHeartRate"
+    /// The key the workouts still waiting for their heart rate are kept under.
+    static let heartRateWaitsKey = "healthHeartRateWaits"
     /// Every key this keeps on the device, for a reset.
-    public static let keys = [removalsKey, offerKey, watchHeartRateKey]
+    public static let keys = [removalsKey, offerKey, watchHeartRateKey, heartRateWaitsKey]
 
     public init(client: HealthClient, defaults: UserDefaults = .standard) {
         self.client = client
@@ -168,6 +170,7 @@ public final class HealthSaving {
     /// sent; none while Health was never asked or isn't on the device, as nothing of it can be
     /// there. With the access not yet read, one is kept.
     func oweRemoval(of id: WorkoutSession.ID) {
+        forgetHeartRateWait(of: id)
         guard access != .notAsked, access != .unavailable else { return }
         owedSinceRead.insert(id)
         guard !owesRemoval(of: id) else { return }
@@ -216,10 +219,20 @@ public final class HealthSaving {
         }
     }
 
-    /// Saves `workout` to Health, returning Health's id for it, or nil when Health saved it and
-    /// handed none back (`HealthClient.save`). Throws when it didn't save, as when the system no
-    /// longer lets the app.
+    /// Saves `workout` to Health, with the heart rate Health has over it or, should Health refuse
+    /// that or the person not allow it, without, returning Health's id for it, or nil when Health
+    /// saved it and handed none
+    /// back (`HealthClient.save`). Throws when it didn't save, as when the system no longer lets
+    /// the app. One saved short of its heart rate waits for the rest (`HeartRateWait`).
     func save(_ workout: HealthWorkout) async throws -> UUID? {
-        try await client.save(workout)
+        let saved: HealthSaved
+        do {
+            saved = try await client.save(workout, Self.attaches(client))
+        } catch is HeartRateRefused {
+            try await client.remove([workout.id])
+            saved = try await client.save(workout, false)
+        }
+        noteHeartRate(of: workout, savedThrough: saved.heartRateEnd)
+        return saved.id
     }
 }

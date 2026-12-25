@@ -13,8 +13,8 @@ public enum HealthHeartRate: Equatable, Sendable {
     case readings([HeartRate])
 }
 
-/// Reading heart rate for the workouts already done. Saving workouts and reading heart rate are
-/// two permissions; the one sheet that asks to save asks for both.
+/// Reading heart rate for the workouts already done. Saving workouts, reading heart rate, and
+/// attaching it to them are three permissions; the one sheet that asks to save asks for all.
 extension HealthSaving {
     /// Notes that the Watch app has sent this phone a heart rate, so asking for more is worth it.
     /// Only that it has: no reading is kept.
@@ -98,7 +98,7 @@ extension AppSession {
         heartRates.fillGaps(from: read.filter { $0.at >= start && $0.at <= now })
     }
 
-    /// Asks to read heart rate, from the page of a workout that has none to show
+    /// Asks to read heart rate, and to attach it, from the page of a workout that has none to show
     /// (`HealthHeartRate.offers`).
     public func askForHeartRate() async {
         await health.askForHeartRate()
