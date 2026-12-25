@@ -4,7 +4,7 @@ import SwiftUI
 import WorkoutStore
 
 /// An exercise of a finished workout in its own sheet (`FinishedWorkoutView`): "What you did", its
-/// sets as a plain record (`SetRecord`), and right after Finish, "Next time", what the workout asks
+/// sets as plain lines (`SetRecord`), and right after Finish, "Next time", what the workout asks
 /// for then (`NextTime`). Edit, beside the first, swaps the sheet for the sets' own numbers to put
 /// right (`EditSets`), and its checkmark comes back.
 struct FinishedExerciseSheet: View {
@@ -51,7 +51,8 @@ struct FinishedExerciseSheet: View {
     }
 
     private func sections(_ logged: LoggedExercise, _ sets: [ReviewedSet]) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.lg) {
+        // Well past the space from set to set, which no card's edge ends.
+        VStack(alignment: .leading, spacing: Spacing.xl) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
                     GroupLabel("What you did")

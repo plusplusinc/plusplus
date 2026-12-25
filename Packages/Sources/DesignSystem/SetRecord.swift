@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// The sets of an exercise as done, on one card that is only read: for each its name, small after
-/// it the heart rate it was logged at, and trailing its numbers in purple, one under another, with
-/// an arrow where they went over or under the plan. Where those don't fit side by side, as at the
-/// accessibility sizes, each set's numbers go under its name. VoiceOver reads a set as one
-/// element, `spoken`.
+/// The sets of an exercise as done, only read: plain lines with no fill, which on a sheet means
+/// a row to tap (`valueRowFill`), their text in line with those rows'. Each has its name, small
+/// after it the heart rate it was logged at, and trailing its numbers in purple, one under
+/// another, with an arrow where they went over or under the plan. Where those don't fit side by
+/// side, as at the accessibility sizes, each set's numbers go under its name. VoiceOver reads a
+/// set as one element, `spoken`.
 public struct SetRecord: View {
     public struct Line: Identifiable {
         public let id: Int
@@ -45,9 +46,10 @@ public struct SetRecord: View {
             table
             stack
         }
-        .padding(ValueRowFill.inset)
+        .padding(.horizontal, ValueRowFill.inset)
+        // With the label's own room under it, as far from the label as from line to line.
+        .padding(.top, Self.spacing - Spacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .valueRowFill()
         .accessibilityElement(children: .ignore)
         .accessibilityChildren {
             VStack(spacing: Self.spacing) {
