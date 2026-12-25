@@ -57,7 +57,8 @@ public struct LineSet: Equatable, Sendable {
     /// The side whose turn it is, on the current set of an exercise done one side at a time.
     public var currentSide: Side?
     /// What a tap on it opens: the set logged, its left side for one logged on two, or the one
-    /// whose turn it is; nil for a set to come, or one with nothing to step (`setsToStep(in:)`).
+    /// whose turn it is, or the side logged of one left half done; nil for a set with nothing
+    /// logged to come, or one with nothing to step (`setsToStep(in:)`).
     public var set: PlannedSet?
 
     /// The numbers of one side, or of a set with none.
@@ -120,7 +121,7 @@ extension LiveWorkout {
                 .toCome
             }
             let current = state == .current ? currentSet : nil
-            let steps = state == .toCome ? [] : setsToStep(in: sets[0], current: current)
+            let steps = setsToStep(in: sets[0], current: current)
             let shown = state == .logged ? self.logged(in: sets[0]) : [current ?? sets[0]]
             return LineSet(
                 round: round,

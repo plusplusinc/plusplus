@@ -23,7 +23,7 @@ public struct RowSets: View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             if dynamicTypeSize.isAccessibilitySize {
                 SetSegments(progress: progress, isOnSet: false)
-                LoggedSets(marks: marks)
+                LoggedSets(marks: marks.map(Self.listed))
             } else {
                 SetLine(progress: progress, marks: marks, isOnSet: false)
             }
@@ -36,5 +36,14 @@ public struct RowSets: View {
         })
         .accessibilityElement(children: .contain)
         .accessibilityLabel(progress.spoken)
+    }
+
+    /// A set left with one side logged takes a line in the list too, since it opens.
+    private static func listed(_ mark: SetMark) -> SetMark {
+        var mark = mark
+        if mark.opens {
+            mark.state = .logged
+        }
+        return mark
     }
 }

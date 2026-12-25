@@ -39,6 +39,11 @@ struct UnlogOfferTests {
     func leftElsewhere() throws {
         let live = try JumpFixture.sides().logged(1).jumped(1, at: 200)
         #expect(live.unlogOffer(for: live.planned(0, 1, .left))?.text == "Un-log left")
+        // Its place in the sheet's line opens the left's own sheet.
+        #expect(live.line(of: live.workout.exercises[0].id).map(\.set) == [
+            live.planned(0, 1, .left), nil,
+        ])
+        #expect(live.setsToStep(in: live.planned(0, 1)) == [live.planned(0, 1, .left)])
     }
 
     @Test("Nothing once the workout is over")

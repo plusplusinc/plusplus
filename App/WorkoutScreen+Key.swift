@@ -97,8 +97,10 @@ extension WorkoutScreen {
         press(liveKey.tap)
     }
 
-    /// What a tap on a key does, by finger or VoiceOver.
+    /// What a tap on a key does, by finger or VoiceOver. Nothing while the list crossfades: a
+    /// log's motion would cut the fade off half drawn.
     func press(_ tap: WorkoutKey.Tap) {
+        guard !isCrossfading else { return }
         closeHeartRate()
         perform(tap)
     }

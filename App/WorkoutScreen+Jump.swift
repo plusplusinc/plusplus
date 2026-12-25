@@ -25,8 +25,7 @@ extension WorkoutScreen {
             .flatMap { $0.isWithinExercise ? nil : $0 }
         let row = rest.map { restRow(after: $0.set, isBack: $0.isBack, in: after.workoutSession) }
             ?? after.currentSet?.row
-        let leaving = isResting ? nil : live.currentSet?.row
-        let target = row.flatMap { landing(on: $0, leaving: leaving ?? $0) }
+        let target = row.flatMap { landing(on: $0, from: live) }
         withTransaction(\.disablesAnimations, true) { makeRoomBelow() }
         beginCrossfade(scrollingTo: target ?? scrollBeat.scrolledY)
         sequence.run {
@@ -41,5 +40,19 @@ extension WorkoutScreen {
             }
             settleWayBack()
         }
+    }
+
+    /// Where the list lands `row`, off `live` as drawn: off the current exercise, which shrinks,
+    /// or out of a rest between two, which closes unless `row` is the one it is drawn in. Nil, so
+    /// it lands after the fade, below a rest above its row, whose height isn't noted.
+    private func landing(on row: WorkoutExercise.ID, from live: LiveWorkout) -> CGFloat? {
+        guard let rest = phase.resting, !rest.isWithinExercise else {
+            return landing(on: row, leaving: live.currentSet?.row ?? row)
+        }
+        guard let resting = restRow(of: rest, in: live.workoutSession), resting != row,
+              let top = rowFrames.tops[row], let restingTop = rowFrames.tops[resting],
+              top > restingTop
+        else { return landing(on: row, leaving: row) }
+        return rest.isBack ? nil : landing(on: row, closingRestUnder: resting)
     }
 }
