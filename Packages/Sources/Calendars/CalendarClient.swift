@@ -9,16 +9,35 @@ public enum CalendarAccess: Sendable {
     case refused
 }
 
+/// A calendar's color, in sRGB from 0 to 1.
+public struct CalendarColor: Equatable, Sendable {
+    public let red: Double
+    public let green: Double
+    public let blue: Double
+
+    public init(red: Double, green: Double, blue: Double) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+
+    /// The app's green, as its accent is: what its calendar is made in.
+    public static let made = Self(red: 0x46 / 255, green: 0xD1 / 255, blue: 0x7C / 255)
+}
+
 /// A calendar on the phone, the app's or another's.
 public struct ListedCalendar: Equatable, Sendable {
     public let id: String
     public let title: String
+    /// As Calendar shows it now: the person can change it there, as they can the title.
+    public let color: CalendarColor
     /// Whether it can be changed and deleted, as a subscribed one can't.
     public let isEditable: Bool
 
-    public init(id: String, title: String, isEditable: Bool) {
+    public init(id: String, title: String, color: CalendarColor, isEditable: Bool) {
         self.id = id
         self.title = title
+        self.color = color
         self.isEditable = isEditable
     }
 }

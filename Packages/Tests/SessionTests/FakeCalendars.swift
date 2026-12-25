@@ -9,6 +9,7 @@ final class FakeCalendars: Sendable {
 
     struct Held {
         var title: String
+        var color = CalendarColor.made
         var account = "phone"
         var isEditable = true
         var events: [PlacedEvent] = []
@@ -28,6 +29,8 @@ final class FakeCalendars: Sendable {
         var changes: [CalendarChanges] = []
         var made = 0
         var failsNext = false
+        /// Whether a write seems to work and adds nothing.
+        var losesAdded = false
         var nextEvent = 0
     }
 
@@ -36,6 +39,8 @@ final class FakeCalendars: Sendable {
     let answer = Mutex(CalendarAccess.allowed)
     let asks = Mutex(0)
     let phone = Mutex(Phone())
+    /// Run as each set of changes is under way, before it is made or refused.
+    let whenChanging = Mutex<(@Sendable () async -> Void)?>(nil)
 
     init(_ access: CalendarAccess) {
         self.access = Mutex(access)
@@ -79,6 +84,7 @@ final class FakeCalendars: Sendable {
             }
         }
         await adding(ids)
+        await whenChanging.withLock { $0 }?()
         return try phone.withLock { phone in
             guard !phone.failsNext else {
                 phone.failsNext = false
@@ -90,7 +96,9 @@ final class FakeCalendars: Sendable {
                 held.events.removeAll { $0.id == change.id }
                 held.events.append(PlacedEvent(id: change.id, event: change.event))
             }
-            held.events += zip(ids, changes.added).map { PlacedEvent(id: $0, event: $1) }
+            if !phone.losesAdded {
+                held.events += zip(ids, changes.added).map { PlacedEvent(id: $0, event: $1) }
+            }
             phone.calendars[id] = held
             phone.touched.append(id)
             phone.changes.append(changes)
@@ -112,6 +120,7 @@ final class FakeCalendars: Sendable {
                         ListedCalendar(
                             id: $0.key,
                             title: $0.value.title,
+                            color: $0.value.color,
                             isEditable: $0.value.isEditable,
                         )
                     }

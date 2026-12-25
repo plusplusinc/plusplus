@@ -26,6 +26,21 @@ extension CalendarClient {
     }()
 }
 
+extension CalendarColor {
+    /// The app's green for one that can't be told in sRGB, which no calendar's should be.
+    fileprivate init(_ color: CGColor?) {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let parts = color?.converted(to: space, intent: .defaultIntent, options: nil)?
+                  .components,
+              parts.count >= 3
+        else {
+            self = .made
+            return
+        }
+        self.init(red: parts[0], green: parts[1], blue: parts[2])
+    }
+}
+
 /// Holds the one event store: its objects can't leave it, nor its reads run on the main actor.
 private actor EventStore {
     struct Missing: Error { }
@@ -52,6 +67,7 @@ private actor EventStore {
             ListedCalendar(
                 id: $0.calendarIdentifier,
                 title: $0.title,
+                color: CalendarColor($0.cgColor),
                 isEditable: $0.allowsContentModifications && !$0.isImmutable && !$0.isSubscribed,
             )
         }
@@ -82,11 +98,11 @@ private actor EventStore {
         guard let source = store.source(withIdentifier: account) else { throw Missing() }
         let calendar = EKCalendar(for: .event, eventStore: store)
         calendar.title = title
-        // The app's green, as its accent is.
+        let color = CalendarColor.made
         calendar.cgColor = CGColor(
-            srgbRed: 0x46 / 255,
-            green: 0xD1 / 255,
-            blue: 0x7C / 255,
+            srgbRed: color.red,
+            green: color.green,
+            blue: color.blue,
             alpha: 1,
         )
         calendar.source = source
