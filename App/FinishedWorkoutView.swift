@@ -70,15 +70,15 @@ struct FinishedWorkoutView: View {
     }
 
     /// The Watch's readings right after its finish, else Apple Health's.
-    private func heartRate(of workoutSession: WorkoutSession) -> FinishedWorkout? {
-        if let finished = finished?.heartRate(of: workoutSession) {
-            return finished
+    private func heartRate(of workoutSession: WorkoutSession) -> HeartRateReadings? {
+        // Only kept in memory, until the next finish.
+        if let finished, finished.workoutSession.id == workoutSession.id,
+           !finished.heartRates.isEmpty
+        {
+            return HeartRateReadings(finished.heartRates, of: workoutSession)
         }
         guard case let .readings(readings) = fromHealth else { return nil }
-        // Only its heart rate is read, and that needs no plan.
-        var finished = FinishedWorkout(workoutSession: workoutSession, workout: Workout())
-        finished.take(readings)
-        return finished
+        return HeartRateReadings(readings, of: workoutSession)
     }
 
     /// In Log alone: right after Finish the page has its own things to ask.
@@ -94,7 +94,7 @@ struct FinishedWorkoutView: View {
     private func content(_ workoutSession: WorkoutSession) -> some View {
         let heartRate = heartRate(of: workoutSession)
         let logged = workoutSession.loggedExercises(in: session.exercises)
-        let beats = heartRate?.exerciseHeartRates() ?? [:]
+        let beats = heartRate?.byExercise() ?? [:]
         let chart = heartRate.flatMap {
             FinishedChart($0, exercises: logged, beats: beats, locale: locale)
         }
@@ -247,17 +247,6 @@ struct FinishedWorkoutView: View {
                 marks: marks,
             )
         }
-    }
-}
-
-extension FinishedWorkout {
-    /// The workout just finished with its heart rate, where `workoutSession` is it: the Watch's
-    /// readings are only kept in memory, until the next finish.
-    fileprivate func heartRate(of workoutSession: WorkoutSession) -> FinishedWorkout? {
-        guard self.workoutSession.id == workoutSession.id, !heartRates.isEmpty else { return nil }
-        var finished = self
-        finished.workoutSession = workoutSession
-        return finished
     }
 }
 
