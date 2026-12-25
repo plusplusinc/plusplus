@@ -62,6 +62,7 @@ public struct LogRow: View {
             Button(action: open) { row }
                 .buttonStyle(LogRowStyle())
                 .accessibilityLabel(spoken)
+                .voiceControlNames(title)
                 .accessibilityValue(!isInPlace ? "" : isOpen ? "Expanded" : "Collapsed")
                 .accessibilityHint(isOpen ? "Hides its sets" : "Shows its sets")
         } else {

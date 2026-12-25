@@ -148,7 +148,8 @@ extension WorkoutScreen {
     private func smallTitle(_ shownName: String?) -> some View {
         Button {
             closeHeartRate()
-            withAnimation(.snappy) {
+            // With Reduce Motion the list jumps, as the way-back key's does.
+            withAnimation(reduceMotion ? nil : .snappy) {
                 scrollPosition.scrollTo(edge: .top)
             }
         } label: {

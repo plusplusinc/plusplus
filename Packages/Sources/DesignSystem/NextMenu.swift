@@ -88,6 +88,7 @@ public struct NextMenu: View {
         .padding(Self.touchOutset.negated)
         // A menu reads as a pop-up button, which says it opens one.
         .accessibilityLabel(spoken)
+        .voiceControlNames(next.words, spoken)
     }
 }
 

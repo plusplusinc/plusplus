@@ -11,6 +11,7 @@ struct TimePage: View {
     var heartRate = HeartRate.Shown.noReading
     let pause: () -> Void
     let end: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         WatchScreen {
@@ -31,7 +32,9 @@ struct TimePage: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         // Its digits roll up as each second goes, as a count's roll down.
-                        .contentTransition(.numericText(countsDown: false))
+                        .contentTransition(
+                            reduceMotion ? .identity : .numericText(countsDown: false),
+                        )
                         .watchAnimation(SetMotion.restRoll, value: page.time)
                 }
                 // As far under the name's ink as over the bar.
@@ -50,6 +53,7 @@ struct TimePage: View {
                     action: pause,
                 )
                 WatchKey("End", isSmall: true, part: .trailing, action: end)
+                    .accessibilityLabel("End workout")
             }
         }
     }
@@ -96,6 +100,7 @@ struct EndChoicePage: View {
                         part: .trailing,
                         action: finish,
                     )
+                    .accessibilityLabel("Finish workout")
                 }
             }
         }
@@ -158,6 +163,8 @@ private struct ListRows: View {
                                     .accessibilityLabel(row.spokenDetail)
                             }
                         }
+                        // One swipe to a row: its name, then where it stands.
+                        .accessibilityElement(children: .combine)
                         .modifier(LeavesTheBand(fadesOnly: reduceMotion))
                         .id(row.id)
                     }

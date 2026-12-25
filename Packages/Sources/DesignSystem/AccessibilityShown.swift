@@ -21,6 +21,13 @@ extension View {
     public func accessibilityEntering(_ isEntering: Bool) -> some View {
         accessibilityHidden(isEntering).accessibilityShown(!isEntering)
     }
+
+    /// What Voice Control answers to, and shows with Show names, the first given: the words drawn
+    /// on the control, wherever VoiceOver's label says more than they do. A row labeled "Bench
+    /// press, 3 sets, 8 reps, 135 pounds" is still "Tap Bench press". VoiceOver's label stays.
+    public func voiceControlNames(_ names: String?...) -> some View {
+        accessibilityInputLabels(names.compactMap(\.self))
+    }
 }
 
 private struct AccessibilityShown: ViewModifier {

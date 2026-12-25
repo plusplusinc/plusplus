@@ -254,7 +254,9 @@ struct WeekScreen: View {
                 // As Workouts': always there, faded, and a tap scrolls to the top.
                 ToolbarItem(placement: .title) {
                     Button {
-                        withAnimation(.snappy) { pagePosition.scrollTo(edge: .top) }
+                        withAnimation(reduceMotion ? nil : .snappy) {
+                            pagePosition.scrollTo(edge: .top)
+                        }
                     } label: {
                         Text("Routine")
                             .font(.ppBarTitle)

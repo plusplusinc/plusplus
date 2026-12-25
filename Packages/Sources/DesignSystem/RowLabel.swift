@@ -82,6 +82,7 @@ public struct RowLabel: View {
         content(detailText)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(spokenLabel)
+            .voiceControlNames(title)
     }
 
     /// The name stays where it is as the row grows: the label stands at its height from the start,

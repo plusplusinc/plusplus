@@ -44,6 +44,7 @@ struct WorkoutsFilterBar: View {
                 .accessibilityAddTraits(choice != nil ? .isSelected : [])
         }
         .buttonStyle(.plain)
+        .voiceControlNames(choice, name)
     }
 }
 

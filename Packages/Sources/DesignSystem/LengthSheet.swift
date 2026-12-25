@@ -108,6 +108,7 @@ struct LengthPresets: View {
             }
             .buttonStyle(ChipButtonStyle(isOn: isOn))
             .accessibilityLabel(spoken[index])
+            .voiceControlNames(presets[index], spoken[index])
             .accessibilityAddTraits(isOn ? .isSelected : [])
         }
     }

@@ -39,6 +39,7 @@ public struct ReviewSetRow: View {
             Button(action: open) { row }
                 .buttonStyle(ReviewSetStyle())
                 .accessibilityLabel(spoken)
+                .voiceControlNames(title)
                 .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
                 .accessibilityHint(isExpanded ? "Hides its numbers" : "Changes this set")
         } else {

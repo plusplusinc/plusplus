@@ -199,7 +199,9 @@ struct WorkoutsScreen: View {
                 title: "Workouts",
                 isTitleShown: isTitleUnderBar,
                 onScrollToTop: {
-                    withAnimation(.snappy) { scrollPosition.scrollTo(edge: .top) }
+                    withAnimation(reduceMotion ? nil : .snappy) {
+                        scrollPosition.scrollTo(edge: .top)
+                    }
                 },
                 leading: MenuButton(session: session, drawsGlass: true),
                 phaseByHost: $searchPhase,

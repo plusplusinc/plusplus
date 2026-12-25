@@ -59,6 +59,7 @@ extension WorkoutScreen {
             }
         } label: { keyLabel(role) }
             .accessibilityLabel(spokenKey(role))
+            .voiceControlNames(shownExercise(role), spokenKey(role))
             // Not on Start, which the tests find by its label.
             .accessibilityIdentifier(role == .start ? "" : "workout.key")
     }
@@ -76,6 +77,11 @@ extension WorkoutScreen {
             // "Log last set" into itself as the last set's row closed, which dimmed it.
             Text(verbatim: spokenKey(role))
         }
+    }
+
+    /// The exercise the way-back key shows, which VoiceOver hears after "Go to current exercise".
+    private func shownExercise(_ role: WorkoutKey.Role) -> String? {
+        if case let .back(exercise, _) = role { exercise } else { nil }
     }
 
     private func spokenKey(_ role: WorkoutKey.Role) -> String {

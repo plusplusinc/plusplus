@@ -81,6 +81,7 @@ public struct OrderRow: View {
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isMovable ? "\(place), \(title)" : title)
+        .voiceControlNames(title)
         .accessibilityValue(spoken)
     }
 

@@ -37,11 +37,13 @@ struct FilterBar: View {
                     label("Muscle", choice: filter.muscleLabel)
                 }
                 .buttonStyle(.plain)
+                .voiceControlNames(filter.muscleLabel, "Muscle")
                 kindMenu
                 Button { onOpen(.equipment) } label: {
                     label("Equipment", choice: filter.equipmentLabel(equipment))
                 }
                 .buttonStyle(.plain)
+                .voiceControlNames(filter.equipmentLabel(equipment), "Equipment")
             }
             if !offers.isEmpty {
                 offerLine
@@ -89,6 +91,7 @@ struct FilterBar: View {
         .id(menuPicks)
         .menuOrder(.fixed)
         .buttonStyle(.plain)
+        .voiceControlNames(filter.kindLabel, "Kind")
     }
 
     /// A filter's button: its choice, or its name while none is chosen, lit while on. VoiceOver

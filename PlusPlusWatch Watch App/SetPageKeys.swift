@@ -29,20 +29,22 @@ struct SetPageKeys: View {
                     part: isPair ? .leading : .whole,
                 )
                 .contentShape(geometry.shape(isPair ? .leading : .whole))
-                Self.button(main, shown: key != nil) { tap(mainTap) }
+                Self.button(main, shown: key != nil, label: spoken) { tap(mainTap) }
                     .frame(width: isPair ? width - Self.gap - extend : width)
                     .opacity(key == nil ? 0 : 1)
                     .allowsHitTesting(key != nil)
                 let extendFace = KeyFace(title: "+15", isSmall: true, part: .trailing)
                     .contentShape(geometry.shape(.trailing))
                 // The phone's words for its +15 s key (`CountKeys`).
-                Self.button(extendFace, shown: isPair, label: "Plus 15 seconds") {
-                    tap(.extendRest)
-                }
-                .frame(width: max(extend, 1))
-                .opacity(isPair ? 1 : 0)
-                .offset(x: width - extend)
-                .allowsHitTesting(isPair)
+                Self.button(
+                    extendFace,
+                    shown: isPair,
+                    label: String(localized: "Plus 15 seconds"),
+                ) { tap(.extendRest) }
+                    .frame(width: max(extend, 1))
+                    .opacity(isPair ? 1 : 0)
+                    .offset(x: width - extend)
+                    .allowsHitTesting(isPair)
             }
             .watchAnimation(WatchMotion.change, value: shape)
         }
@@ -51,20 +53,18 @@ struct SetPageKeys: View {
 
     /// A key while `shown`; else its face, hidden, kept for the move. A Button faded out stayed in
     /// the accessibility tree whatever `accessibilityHidden` said, so "+15" was there on a set
-    /// and an empty key through "Start in". `label`, when given, is what VoiceOver reads for the
-    /// key in place of its face's words, on the key alone: on the hidden face it would be an
-    /// element of its own.
+    /// and an empty key through "Start in". `label` is what VoiceOver reads for the key in place
+    /// of its face's words, on the key alone: on the hidden face it would be an element of its
+    /// own.
     @ViewBuilder
     private static func button(
         _ face: some View,
         shown: Bool,
-        label: LocalizedStringKey? = nil,
+        label: String,
         action: @escaping () -> Void,
     ) -> some View {
-        if shown, let label {
+        if shown {
             Button(action: action) { face }.buttonStyle(.plain).accessibilityLabel(label)
-        } else if shown {
-            Button(action: action) { face }.buttonStyle(.plain)
         } else {
             // Out of the tree whole: `hidden()`, as the key is faded out here anyway.
             face.hidden()
@@ -98,6 +98,17 @@ struct SetPageKeys: View {
         case .logEarly: String(localized: "Log early")
         case .rest: String(localized: "Skip")
         case nil: ""
+        }
+    }
+
+    /// The key as VoiceOver says it, whole as the phone's is (`WorkoutScreen.spokenKey`), as the
+    /// page says what a short word means only to someone looking at it.
+    private var spoken: String {
+        switch key {
+        case .finish: String(localized: "Finish workout")
+        case .resume: String(localized: "Continue workout")
+        case .rest: String(localized: "Skip rest")
+        case .log, .logEarly, nil: title
         }
     }
 

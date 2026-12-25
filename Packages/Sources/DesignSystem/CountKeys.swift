@@ -51,6 +51,10 @@ public struct CountKeys: View {
                 Text(AttributedString.monoNumbers("+15 s", font: .ppPrimaryKeyNumber))
             }
             .accessibilityLabel("Plus 15 seconds")
+            .voiceControlNames(
+                String(localized: "15 seconds"),
+                String(localized: "Plus 15 seconds"),
+            )
         } wide: {
             // Its value follows the count, on the count's own schedule, for every reader.
             // Redrawn only while VoiceOver ran, it stood at the reading the key came in with for

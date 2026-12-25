@@ -145,6 +145,7 @@ private struct PresetPart: View {
         .animation(.fade, value: isPicked)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) \(spoken.joined(separator: ", "))")
+        .voiceControlNames(title)
         .accessibilityHint(isPicked ? "" : "Sets next time's numbers to this")
     }
 

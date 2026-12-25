@@ -34,6 +34,7 @@ public struct PausedKeys: View {
                 }
             }
             .accessibilityLabel("End workout")
+            .voiceControlNames(String(localized: "End"), String(localized: "End workout"))
         } wide: {
             Button {
                 if !isOut {
@@ -48,6 +49,7 @@ public struct PausedKeys: View {
             }
             .buttonStyle(.primaryKey)
             .accessibilityLabel(spoken)
+            .voiceControlNames(text, spoken)
             .accessibilityIdentifier("workout.key")
         }
     }
