@@ -10,12 +10,33 @@ extension Exercise {
     public static let builtIn: [Self] = (upperBody + legsAndCore)
         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
 
-    /// The built-in exercise with this id, as a stored row names it.
+    /// Built-ins the app no longer offers, as they shipped. A row stores its exercise's id and
+    /// numbers, not whether it is per side, so a built-in whose numbers would change meaning is
+    /// kept here for the rows that have it, and a new one offered under its own id.
+    static let retired: [Self] = [
+        // Per side, though its sides alternate: `walking-lunge-alternating` took its place.
+        Self(
+            id: "walking-lunge",
+            name: "Walking lunge",
+            muscleGroups: [.legs],
+            equipment: [.dumbbells],
+            plan: .init(sets: 3, target: .reps(10)),
+            load: .pair,
+            startsAt: StartingWeight(pounds: 20, kilograms: 8),
+            perSide: true,
+            tags: .init(.lunge, [.quads, .glutes], [.hamstrings]),
+        ),
+    ]
+
+    /// The built-in exercise with this id, as a stored row names it, one no longer offered too.
     public static func builtIn(id: String) -> Self? {
         builtInByID[id]
     }
 
-    private static let builtInByID = Dictionary(uniqueKeysWithValues: builtIn.map { ($0.id, $0) })
+    private static let builtInByID = Dictionary(uniqueKeysWithValues: (builtIn + retired).map { (
+        $0.id,
+        $0,
+    ) })
 
     private static let upperBody: [Self] = [
         // Chest

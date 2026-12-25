@@ -205,14 +205,14 @@ extension Exercise {
             tags: .init(nil, [.abs, .obliques, .frontDelts], [.glutes, .quads]),
         ),
         Self(
-            id: "walking-lunge",
+            id: "walking-lunge-alternating",
             name: "Walking lunge",
             muscleGroups: [.legs],
             equipment: [.dumbbells],
-            plan: .init(sets: 3, target: .reps(10)),
+            plan: .init(sets: 3, target: .reps(20)),
             load: .pair,
             startsAt: StartingWeight(pounds: 20, kilograms: 8),
-            perSide: true,
+            // Not per side: its sides alternate within a set, 20 in all.
             tags: .init(.lunge, [.quads, .glutes], [.hamstrings]),
         ),
         Self(
