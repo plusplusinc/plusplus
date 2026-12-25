@@ -72,9 +72,44 @@ extension HealthSaving {
             Logger.session.error("Apple Health's heart rate ask didn't come up: \(error)")
         }
     }
+
+    /// Brings up Apple's sheet for heart rate, once ever on this device, for someone who let the
+    /// app save workouts before it asked to attach heart rate to them, and returns whether it
+    /// did. Kept as asked just before the sheet goes up, so neither the app closed under it nor
+    /// the sheet swiped away brings it back. Nothing is kept while there is nothing to ask, or
+    /// once `isRightMoment`, looked at last, no longer holds.
+    func askToAttach(while isRightMoment: () -> Bool) async -> Bool {
+        guard !isAsking, !defaults.bool(forKey: Self.askedToAttachKey) else { return false }
+        isAsking = true
+        defer { isAsking = false }
+        await refreshed()
+        guard access == .on, await client.asksToAttachHeartRate(), isRightMoment() else {
+            return false
+        }
+        defaults.set(true, forKey: Self.askedToAttachKey)
+        await askForHeartRate()
+        return true
+    }
 }
 
 extension AppSession {
+    /// Whether the screen after a workout done with the Watch is up and still: the Watch's
+    /// heart rate came for it, no trip is under way, and no workout has started since.
+    public var showsFinishWithWatch: Bool {
+        screen == .finished && trip == nil && !isInProgress
+            && finished?.heartRates.isEmpty == false
+    }
+
+    /// Asks, once ever, to attach heart rate to the workouts in Apple Health, on the screen after
+    /// one done with the Watch, then catches up: allowed, the workout just finished gets its own
+    /// (`HeartRateWait`). Refused, workouts go on saving without.
+    public func askToAttachHeartRate() async {
+        guard showsFinishWithWatch,
+              await health.askToAttach(while: { showsFinishWithWatch })
+        else { return }
+        catchUpHealth()
+    }
+
     /// What Apple Health has of the heart rate through `workoutSession`, start to end.
     public func healthHeartRate(of workoutSession: WorkoutSession) async -> HealthHeartRate {
         guard let end = workoutSession.endedAt, end > workoutSession.startedAt else {

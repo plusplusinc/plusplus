@@ -55,6 +55,13 @@ extension HealthClient {
                 read: [heartRateType],
             )
         },
+        asksToAttachHeartRate: {
+            let status = try? await store.statusForAuthorizationRequest(
+                toShare: [heartRateType],
+                read: [heartRateType],
+            )
+            return status == .shouldRequest
+        },
         attachesHeartRate: {
             store.authorizationStatus(for: heartRateType) == .sharingAuthorized
         },

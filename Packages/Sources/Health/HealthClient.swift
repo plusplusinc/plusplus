@@ -67,6 +67,10 @@ public struct HealthClient: Sendable {
     /// Brings up Apple's sheet, asking to read heart rate and to write it, only to attach it to
     /// workouts; returns at once if both were answered before.
     public var askForHeartRate: @Sendable () async throws -> Void
+    /// Whether `askForHeartRate` would bring Apple's sheet up, for reading, attaching, or both: so
+    /// it is for someone who answered before the app asked to attach. Their permission to write
+    /// reads as refused, not as never asked, so only this tells.
+    public var asksToAttachHeartRate: @Sendable () async -> Bool
     /// Whether the person lets the app attach heart rate to the workouts it saves: apart from
     /// `access`, so a no to it leaves saving on.
     public var attachesHeartRate: @Sendable () -> Bool
@@ -86,6 +90,7 @@ public struct HealthClient: Sendable {
         ) async throws -> HealthSaved,
         asksForHeartRate: @escaping @Sendable () async -> Bool,
         askForHeartRate: @escaping @Sendable () async throws -> Void,
+        asksToAttachHeartRate: @escaping @Sendable () async -> Bool,
         attachesHeartRate: @escaping @Sendable () -> Bool,
         heartRates: @escaping @Sendable (DateInterval) async throws -> [HeartRate],
         heartRateZones: @escaping @Sendable () async throws -> [HeartRateRange],
@@ -96,6 +101,7 @@ public struct HealthClient: Sendable {
         self.save = save
         self.asksForHeartRate = asksForHeartRate
         self.askForHeartRate = askForHeartRate
+        self.asksToAttachHeartRate = asksToAttachHeartRate
         self.attachesHeartRate = attachesHeartRate
         self.heartRates = heartRates
         self.heartRateZones = heartRateZones
@@ -109,6 +115,7 @@ public struct HealthClient: Sendable {
         save: { _, _ in HealthSaved(id: nil, heartRateEnd: nil) },
         asksForHeartRate: { false },
         askForHeartRate: { },
+        asksToAttachHeartRate: { false },
         attachesHeartRate: { false },
         heartRates: { _ in [] },
         heartRateZones: { [] },

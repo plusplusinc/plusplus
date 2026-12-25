@@ -27,7 +27,7 @@ public final class HealthSaving {
     @ObservationIgnored let client: HealthClient
     /// Counts the reads begun, so a read that comes back after a later one began is dropped.
     @ObservationIgnored private var readsBegun = 0
-    @ObservationIgnored private var isAsking = false
+    @ObservationIgnored var isAsking = false
     /// The workout sessions deleted from Log whose Health workout is owed a removal, the oldest
     /// first, kept in `defaults` as their uuids so a relaunch still makes them. None is ever
     /// dropped unmade: a dropped one would leave its workout in Health for good.
@@ -68,8 +68,12 @@ public final class HealthSaving {
     public static let watchHeartRateKey = "watchSentHeartRate"
     /// The key the workouts still waiting for their heart rate are kept under.
     static let heartRateWaitsKey = "healthHeartRateWaits"
+    /// Whether the app has asked by itself to attach heart rate (`askToAttach(while:)`).
+    static let askedToAttachKey = "healthAskedToAttachHeartRate"
     /// Every key this keeps on the device, for a reset.
-    public static let keys = [removalsKey, offerKey, watchHeartRateKey, heartRateWaitsKey]
+    public static let keys = [
+        removalsKey, offerKey, watchHeartRateKey, heartRateWaitsKey, askedToAttachKey,
+    ]
 
     public init(client: HealthClient, defaults: UserDefaults = .standard) {
         self.client = client
