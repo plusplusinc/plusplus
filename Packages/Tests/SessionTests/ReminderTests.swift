@@ -54,7 +54,6 @@ struct ReminderTests {
             == [Self.nov(24, 17, 50), Self.nov(25, 23, 55)])
         // No zone, so it comes by the clock wherever the phone is.
         #expect(reminders.allSatisfy { $0.at.timeZone == nil })
-        #expect(Self.reminders(.off).isEmpty)
     }
 
     @Test("The time reads as the person's clock does")

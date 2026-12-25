@@ -29,8 +29,7 @@ public struct Reminder: Equatable, Sendable {
         calendar: Calendar,
         locale: Locale,
     ) -> [Self] {
-        guard lead != .off else { return [] }
-        return upcoming.compactMap { workout in
+        upcoming.compactMap { workout in
             let at = workout.startsAt.addingTimeInterval(-Double(lead.rawValue * 60))
             guard at > now else { return nil }
             let time = workout.timeText(locale: locale, calendar: calendar)

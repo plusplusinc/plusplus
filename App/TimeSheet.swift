@@ -17,6 +17,7 @@ struct TimeSheet: View {
     /// The day picked on its tile; nil until one is, for the first.
     @State private var pickedDay: Int?
     @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var calendar
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -33,7 +34,7 @@ struct TimeSheet: View {
                     days: days.map { day in
                         .init(
                             id: day.weekday,
-                            short: day.short,
+                            short: calendar.shortStandaloneWeekdaySymbols[day.weekday - 1],
                             name: day.name,
                             time: ClockTime(minutes: time(on: day.weekday), locale: locale),
                         )
@@ -61,13 +62,14 @@ struct TimeSheet: View {
     }
 
     /// The training days, each with its own time to set; none but while Variable.
-    private var days: [TrainingDay] {
-        times.choice == .variable
-            ? TrainingDay.chosen(session.weekPlan.trainingDays, in: .current) : []
+    private var days: [DayToggles.Day] {
+        guard times.choice == .variable else { return [] }
+        let chosen = session.weekPlan.trainingDays
+        return DayToggles.week(in: calendar).filter { chosen.contains($0.weekday) }
     }
 
     /// The day the wheel sets; nil for them all.
-    private var day: TrainingDay? {
+    private var day: DayToggles.Day? {
         days.first { $0.weekday == pickedDay } ?? days.first
     }
 
