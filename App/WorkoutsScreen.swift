@@ -12,7 +12,8 @@ import WorkoutStore
 /// under each row in Add exercise. With none saved, it says "No workouts" as an empty workout says
 /// "No exercises" (`EmptyNote`), its bars and + where they always are.
 ///
-/// Under the title, pinned once it scrolls away, the filters' bar (`WorkoutsFilterBar`): Muscle
+/// Under the title, pinned once it scrolls away, on one ground with the bar over it, the rows
+/// fading out below (`pinnedUnderBar()`), the filters' bar (`WorkoutsFilterBar`): Muscle
 /// and Equipment open sheets of chips, Length a sheet of presets and two wheels (`LengthSheet`),
 /// and the three narrow the list together (`WorkoutFilter`). A change animates in one `.tapChange`
 /// move, as Add exercise's, the bars that stay taking their new scale, and VoiceOver hears the
@@ -113,18 +114,15 @@ struct WorkoutsScreen: View {
                         .accessibilityAddTraits(.isHeader)
                         .padding(.horizontal, Spacing.md)
                         .padding(.bottom, Spacing.md)
+                        .fadesUnderBar()
                         .marksTitle(underBar: $isTitleUnderBar)
-                    // Pinned under the bar once the title scrolls away, as Add exercise's: moved
-                    // down by what has scrolled past, over the rows. "Also needs" headings are rows
-                    // that scroll under it.
+                    // Pinned under the bar once the title scrolls away, over the rows. "Also needs"
+                    // headings are rows that scroll under it.
                     WorkoutsFilterBar(filter: announcedFilter, equipment: equipment) {
                         UIApplication.shared.dropKeyboard()
                         choosing = $0
                     }
-                    .background(Color.pp(.background))
-                    .visualEffect { bar, place in
-                        bar.offset(y: max(0, -place.frame(in: .scrollView(axis: .vertical)).minY))
-                    }
+                    .pinnedUnderBar()
                     .zIndex(1)
                     // One ForEach for matches and sections alike, so a workout whose
                     // piece is added keeps its identity and moves up into the matches.
@@ -157,6 +155,8 @@ struct WorkoutsScreen: View {
                 .padding(.bottom, Spacing.md)
             }
             .scrollPosition($scrollPosition)
+            // The title and the filters bring their own (`pinnedUnderBar()`).
+            .scrollEdgeEffectHidden(true, for: .top)
             // With a filter on or a search typed, Create workout is there in its place.
             .emptyNote("No workouts", isEmpty: items.isEmpty && session.hasReadSaved)
             // One row open at a time, closed by a scroll or a tap anywhere else.

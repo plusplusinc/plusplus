@@ -140,7 +140,8 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
     /// shows cut short.
     /// Passed over as well, any text labeled one of `systemTexts`, such as a dialog's title,
     /// which the system caps the same way, and with `unnamedChrome`, the fixed size the audit
-    /// flags with no element named, which Add exercise's glass buttons draw once its bar shows.
+    /// flags with no element named, which Add exercise's glass buttons draw once its bar shows,
+    /// and End's alert its buttons.
     /// A flagged element gone by the time it is read, or one XCTest cannot find at all, fails
     /// the test, saying so (`failUnread`).
     @MainActor

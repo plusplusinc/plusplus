@@ -14,15 +14,16 @@ extension XCUIApplication {
     }
 
     /// Launches into a new workout, not the one the last test saved, at the text size
-    /// `category`, since the simulator keeps the last size it was set to, and with `arguments`
-    /// besides. Returns the title once it is up. UIKit's animations are off
+    /// `category` and in Dark, since the simulator keeps the last size and look it was set to,
+    /// and with `arguments` besides. Returns the title once it is up. UIKit's animations are off
     /// (`LaunchOptions.turnsOffUIKitAnimations`).
     func launchNewWorkout(
         textSize category: String = "UICTContentSizeCategoryL",
         arguments: [String] = [],
     ) -> XCUIElement {
         launchArguments = ["-UIPreferredContentSizeCategoryName", category]
-            + ["-resetStore", "YES", "-noUIKitAnimations", "YES", "-seedRest", "0"] + arguments
+            + ["-appearance", "dark", "-resetStore", "YES", "-noUIKitAnimations", "YES"]
+            + ["-seedRest", "0"] + arguments
         launch()
         XCTAssertTrue(workoutTitle.appears(within: 10), "No title after launch")
         return workoutTitle
@@ -171,7 +172,7 @@ extension XCUIApplication {
 
     /// Pauses the workout if it runs, since End shows only then, taps End, and waits for its
     /// dialog: with a set logged, it offers Finish workout; with none, it says so and offers only
-    /// Discard workout.
+    /// Discard workout. An alert, never a popover, which covers the keys and leaves Keep going out.
     func openEndDialog(withSetsLogged isLogged: Bool = false) {
         if workoutTime.label == "Pause" {
             workoutTime.tap()
@@ -179,11 +180,17 @@ extension XCUIApplication {
         XCTAssertTrue(endKey.appears(within: 3), "Paused, the workout showed no End")
         XCTAssertTrue(endKey.settles(), "End kept moving")
         endKey.tap()
-        XCTAssertTrue(buttons["Discard workout"].appears(), "No dialog")
+        let dialog = alerts["End this workout?"]
+        XCTAssertTrue(dialog.appears(), "End asked in no centered alert")
+        XCTAssertTrue(dialog.buttons["Discard workout"].exists, "No Discard")
+        XCTAssertTrue(dialog.buttons["Keep going"].exists, "No Keep going")
         if isLogged {
-            XCTAssertTrue(buttons["Finish workout"].exists, "No Finish with sets logged")
+            XCTAssertTrue(dialog.buttons["Finish workout"].exists, "No Finish with sets logged")
         } else {
-            XCTAssertFalse(buttons["Finish workout"].exists, "Finish offered with no set done")
+            XCTAssertFalse(
+                dialog.buttons["Finish workout"].exists,
+                "Finish offered with no set done",
+            )
             XCTAssertTrue(staticTexts["Nothing has been logged yet."].exists, "No message")
         }
     }

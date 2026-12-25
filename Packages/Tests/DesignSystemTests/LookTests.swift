@@ -6,7 +6,8 @@ import Testing
 /// The person's appearance is kept on the device and read as the app launches. A second `Look`
 /// on the same defaults is a relaunch. The stored values are the two people's data: one that
 /// names no look opens as Dark rather than failing, and what earlier builds stored opens as the
-/// same choice.
+/// same choice, never as a new install's Automatic. With nothing stored, an update opens as a new
+/// install does.
 @Suite("Look")
 struct LookTests {
     private let suite = "LookTests-\(UUID().uuidString)"
@@ -56,12 +57,45 @@ struct LookTests {
         }
     }
 
-    @Test("A new install, and a stored look that names none, open on Dark with both switches off")
-    func unknownValueFallsBack() throws {
+    @Test("A new install follows the phone, and still does once Void is switched")
+    func newInstallIsAutomatic() throws {
         try withDefaults { defaults in
-            #expect(Choice(Look(defaults: defaults)) == Choice(.dark))
-            defaults.set("dusk", forKey: Look.appearanceKey)
-            #expect(Choice(Look(defaults: defaults)) == Choice(.dark))
+            let look = Look(defaults: defaults)
+            #expect(look.isAutomatic)
+            #expect(look.colorScheme == nil)
+            #expect(look.shown(phone: .light) == .light)
+            look.isVoid = true
+            #expect(Choice(Look(defaults: defaults)) == Choice(.dark, automatic: true, void: true))
+        }
+    }
+
+    @Test("On a new install, turning Automatic off holds the look on screen")
+    func newInstallHoldsWhatShows() throws {
+        for phone in [ColorScheme.light, .dark] {
+            try withDefaults { defaults in
+                Look(defaults: defaults).setAutomatic(false, phone: phone)
+                #expect(Choice(Look(defaults: defaults)) == Choice(Appearance(phone)))
+            }
+        }
+    }
+
+    /// Earlier builds stored each part only as it changed.
+    @Test("One part stored alone, by an earlier build, is not a new install", arguments: [
+        (Look.appearanceKey, "light" as any Sendable, Choice(.light)),
+        (Look.appearanceKey, "dark", Choice(.dark)),
+        (Look.appearanceKey, "dusk", Choice(.dark)),
+        (Look.automaticKey, false, Choice(.dark)),
+        (Look.automaticKey, true, Choice(.dark, automatic: true)),
+        (Look.voidKey, false, Choice(.dark)),
+        (Look.voidKey, true, Choice(.dark, void: true)),
+        (Look.legacyVoidKey, false, Choice(.dark)),
+        (Look.legacyVoidKey, true, Choice(.dark, void: true)),
+    ])
+    func onePartStored(key: String, value: any Sendable, expected: Choice) throws {
+        try withDefaults { defaults in
+            defaults.set(value, forKey: key)
+            #expect(Choice(Look(defaults: defaults)) == expected)
+            #expect(Choice(Look(defaults: defaults)) == expected)
         }
     }
 

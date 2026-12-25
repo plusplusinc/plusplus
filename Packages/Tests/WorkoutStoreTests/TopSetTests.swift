@@ -36,6 +36,17 @@ struct TopSetTests {
         ]).numbers.target == .time(seconds: 45))
     }
 
+    @Test("A round done one side at a time counts as its lesser side, not its better one")
+    func perSideCountsLesserSide() {
+        let top = top([
+            Fixture.set("bench", round: 1, .reps(10), Fixture.pounds(30), side: .left),
+            Fixture.set("bench", round: 1, .reps(6), Fixture.pounds(30), side: .right),
+            Fixture.set("bench", round: 2, .reps(8), Fixture.pounds(30), side: .left),
+            Fixture.set("bench", round: 2, .reps(8), Fixture.pounds(30), side: .right),
+        ])
+        #expect(top == self.top(.reps(8), Fixture.pounds(30)))
+    }
+
     @Test("Up, same, down, first, and changed")
     func changes() {
         let eight135 = top(.reps(8), Fixture.pounds(135))

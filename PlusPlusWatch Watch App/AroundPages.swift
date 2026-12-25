@@ -72,10 +72,14 @@ struct EndChoicePage: View {
                     .ppWatchFont(.title)
                     .foregroundStyle(Color.pp(.textPrimary))
                     .clearOfClock()
-                Text(offersFinish ? "Finish keeps what you logged." : "Nothing is logged yet.")
-                    .ppWatchFont(.body)
-                    .foregroundStyle(Color.pp(.textSecondary))
-                    .minimumScaleFactor(0.6)
+                Text(
+                    offersFinish
+                        ? "Finish saves these sets to Log. Discard throws them away."
+                        : "Nothing is logged yet.",
+                )
+                .ppWatchFont(.body)
+                .foregroundStyle(Color.pp(.textSecondary))
+                .minimumScaleFactor(0.6)
             }
         } keys: {
             // Side by side as Skip and +15 are through a rest.
