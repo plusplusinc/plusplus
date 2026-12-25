@@ -49,7 +49,7 @@ enum AccessibilityTree {
         return read(host.view)
     }
 
-    static func nodes(under node: NSObject) -> [NSObject] {
+    private static func nodes(under node: NSObject) -> [NSObject] {
         [node] + automationElements(of: node).flatMap { nodes(under: $0) }
     }
 

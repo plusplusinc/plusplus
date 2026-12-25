@@ -1,106 +1,119 @@
+#if os(iOS)
 import SwiftUI
 
-/// When workouts start, set as the exercise's sheet sets a number its sets can each have
-/// (`SetSteps`): the choice, None, Constant, or Variable, and under it one pair of − and + keys and
-/// their ruler, the time beside the title, or, by day, a line for each training day with its own,
-/// the ruler under the one picked. With no time the keys and ruler close. VoiceOver reads the title
-/// and its time as one element, which a swipe up or down steps.
-public struct TimesCard<Choice: Hashable>: View {
+/// When workouts start: the choice, None, Constant, or Variable, and under it the clock's wheel.
+/// Where each day has its own time, a tile for each training day sits between them, its short name
+/// and its time, the one the wheel sets filled. With no time the card is the choice alone. The
+/// tiles share one line, their times shrinking alike to fit, and three to a line at the
+/// accessibility sizes. VoiceOver reads a tile as its day and time, selected while picked.
+public struct TimeCard<Choice: Hashable>: View {
+    /// A training day's tile.
+    public struct Day: Identifiable {
+        /// The Calendar weekday number, 1 (Sunday) to 7.
+        public let id: Int
+        let short: String
+        let name: String
+        let time: ClockTime
+
+        public init(id: Int, short: String, name: String, time: ClockTime) {
+            self.id = id
+            self.short = short
+            self.name = name
+            self.time = time
+        }
+    }
+
     private let choices: [(value: Choice, title: String)]
     private let selection: Binding<Choice>
-    private let isOpen: Bool
-    private let isByDay: Bool
-    private let steps: SetSteps
+    private let days: [Day]
+    private let picked: Binding<Int?>
+    private let wheel: ClockWheel?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// `isOpen` is whether there is a time to set, and `isByDay` whether each day shows its own.
-    /// `lines` are the training days', all at the one time while not `isByDay`, when there is
-    /// always one. `onStep` gets the line's id and its key.
+    /// `days` is empty where one time is for them all, and `wheel` nil where there is none.
+    /// `picked` is the day `wheel` sets.
     public init(
         choices: [(value: Choice, title: String)],
         selection: Binding<Choice>,
-        isOpen: Bool,
-        isByDay: Bool,
-        lines: [SetSteps.Line],
-        onStep: @escaping (SetSteps.Line.ID, StepKey) -> Void,
+        days: [Day],
+        picked: Binding<Int?>,
+        wheel: ClockWheel?,
     ) {
         self.choices = choices
         self.selection = selection
-        self.isOpen = isOpen
-        self.isByDay = isByDay
-        steps = SetSteps(
-            label: "Time",
-            isTime: true,
-            isVariable: .constant(isByDay),
-            lines: lines,
-            onStep: onStep,
-        )
+        self.days = days
+        self.picked = picked
+        self.wheel = wheel
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header
+        VStack(spacing: 0) {
             StackingChoice(label: "Time", choices: choices, selection: selection)
-                .padding([.horizontal, .bottom], ValueRowFill.controlInset)
-            SetStepLines(steps: steps, isOpen: isOpen)
-                .padding([.horizontal, .bottom], ValueRowFill.controlInset)
-                // At its own height even while closed, as a value row's stepper is.
-                .fixedSize(horizontal: false, vertical: true)
-                .opacity(isOpen ? 1 : 0)
-                .allowsHitTesting(isOpen)
-                .accessibilityShown(isOpen)
-                .frame(height: isOpen ? nil : 0, alignment: .top)
-                .clipped()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .valueRowFill()
-        .sensoryFeedback(.picked, trigger: steps.lines.map(\.number))
-        .sensoryFeedback(.picked, trigger: selection.wrappedValue)
-    }
-
-    private var header: some View {
-        let isStacked = dynamicTypeSize.isAccessibilitySize
-        let layout = isStacked
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.sm))
-            : AnyLayout(HStackLayout(spacing: Spacing.sm))
-        let title = isByDay ? "Each training day" : "Every training day"
-        let line = isOpen && !isByDay ? steps.lines.first : nil
-        return layout {
-            Text(title)
-                .font(.ppRowTitle)
-                .foregroundStyle(.pp(.textPrimary))
-                .contentTransition(.opacity)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let line {
-                ValueText(text: line.value, number: line.number)
+                .padding(ValueRowFill.controlInset)
+            if !days.isEmpty {
+                tiles
+                    .padding(.horizontal, ValueRowFill.controlInset)
+                    .padding(.top, Spacing.xs)
                     .transition(.opacity)
             }
-        }
-        .padding(ValueRowFill.inset)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title)
-        .modifier(StepsByVoice(line: line, onStep: steps.onStep))
-    }
-}
-
-/// The one time read with the title and stepped by a swipe; nothing to step without one. One
-/// chain either way: a branch would make the title anew as a time comes, fading it over itself.
-private struct StepsByVoice: ViewModifier {
-    let line: SetSteps.Line?
-    let onStep: (SetSteps.Line.ID, StepKey) -> Void
-
-    func body(content: Content) -> some View {
-        content
-            .accessibilityValue(line?.spokenValue ?? "")
-            .accessibilityAddTraits(line == nil ? .isHeader : [])
-            .accessibilityAdjustableAction { direction in
-                guard let line else { return }
-                switch direction {
-                case .increment where line.canIncrease: onStep(line.id, .increase)
-                case .decrement where line.canDecrease: onStep(line.id, .decrease)
-                default: break
+            if let wheel {
+                // A wheel for each time set: one still turning lands on its own.
+                ZStack {
+                    wheel
+                        .id(picked.wrappedValue)
+                        .transition(.opacity)
                 }
+                .padding(.vertical, Spacing.sm)
+                .transition(.opacity)
             }
+        }
+        .frame(maxWidth: .infinity)
+        .valueRowFill()
+        .sensoryFeedback(.picked, trigger: selection.wrappedValue)
+        .sensoryFeedback(.picked, trigger: picked.wrappedValue)
+    }
+
+    @ViewBuilder private var tiles: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            let column = GridItem(.flexible(), spacing: Spacing.xs)
+            LazyVGrid(columns: [column, column, column], spacing: Spacing.xs) {
+                ForEach(days, content: tile)
+            }
+        } else {
+            HStack(spacing: Spacing.xs) {
+                ForEach(days, content: tile)
+            }
+        }
+    }
+
+    private func tile(_ day: Day) -> some View {
+        let isPicked = day.id == picked.wrappedValue
+        return Button { picked.wrappedValue = day.id } label: {
+            VStack(spacing: Spacing.xs) {
+                Text(day.short)
+                    .font(.ppButton)
+                    .foregroundStyle(.pp(isPicked ? .background : .textPrimary))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                ClockText(
+                    time: day.time,
+                    color: isPicked ? .background : .textSecondary,
+                    periodColor: isPicked ? .background : .textSecondary,
+                )
+            }
+            .padding(.horizontal, Spacing.xxs)
+            .padding(.vertical, Spacing.sm)
+            .frame(maxWidth: .infinity, minHeight: Touch.minimum)
+            .background(
+                Color.pp(isPicked ? .textPrimary : .background),
+                in: .rect(cornerRadius: Radius.key),
+            )
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(day.name)
+        .accessibilityValue(day.time.whole)
+        .accessibilityAddTraits(isPicked ? .isSelected : [])
     }
 }
 
@@ -193,27 +206,25 @@ private struct StackingChoice<Value: Hashable>: View {
 
 #Preview {
     @Previewable @State var choice = "Variable"
-    @Previewable @State var times = [1080, 420, 1080]
+    @Previewable @State var picked: Int? = 3
     @Previewable @State var lead = 10
+    let evening = ClockTime(minutes: 1080, locale: .current)
     ScrollView {
         VStack(spacing: Spacing.sm) {
-            TimesCard(
+            TimeCard(
                 choices: ["None", "Constant", "Variable"].map { ($0, $0) },
                 selection: $choice.animation(.tapChange),
-                isOpen: choice != "None",
-                isByDay: choice == "Variable",
-                lines: times.enumerated().map { index, time in
-                    .init(
-                        id: index + 1,
-                        name: ["Mon", "Tue", "Thu"][index],
-                        value: "\(time / 60):\(time % 60)",
-                        number: Double(time),
-                        spokenValue: "",
-                        canDecrease: true,
-                        canIncrease: true,
-                    )
-                },
-                onStep: { line, key in times[line - 1] += key == .increase ? 5 : -5 },
+                days: choice == "Variable" ? [
+                    .init(id: 2, short: "Mon", name: "Monday", time: evening),
+                    .init(id: 3, short: "Tue", name: "Tuesday", time: evening),
+                ] : [],
+                picked: $picked.animation(.tapChange),
+                wheel: choice == "None" ? nil : ClockWheel(
+                    label: "Tuesday",
+                    minutes: 1080,
+                    step: 5,
+                    locale: .current,
+                ) { _ in },
             )
             ReminderCard(
                 choices: [(0, "Off"), (5, "5 min before"), (10, "10 min before")],
@@ -225,3 +236,4 @@ private struct StackingChoice<Value: Hashable>: View {
     }
     .sheetGround()
 }
+#endif

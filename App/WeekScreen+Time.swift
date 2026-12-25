@@ -3,30 +3,17 @@ import SwiftUI
 import WorkoutStore
 
 extension WeekScreen {
-    /// When workouts start, between the days and the order: the time most days share, and the
-    /// training days that have another.
-    var timeRow: some View {
-        let times = session.weekPlan.times
-        let usual = times.usual(among: session.weekPlan.trainingDays)
-        let isByDay = times.choice == .variable
-        return TimeRow(
-            time: usual.map { WorkoutTimes.text(of: $0, locale: locale) },
-            differing: isByDay ? trainingDays.compactMap { day in
-                times.time(on: day.weekday).flatMap { time in
-                    time == usual ? nil : TimeRow.Day(
-                        name: day.short,
-                        spokenName: day.name,
-                        time: WorkoutTimes.text(of: time, locale: locale),
-                    )
-                }
-            } : [],
-            isByDay: isByDay,
+    /// When each training day's workout starts, under its toggle; a tap opens the times' sheet.
+    var dayTimes: some View {
+        let plan = session.weekPlan
+        return DayTimes(
+            days: DayToggles.week(in: calendar),
+            times: plan.trainingDays.reduce(into: [:]) { times, day in
+                times[day] = plan.times.time(on: day)
+                    .map { ClockTime(minutes: $0, locale: locale) }
+            },
         ) { isSettingTime = true }
             .accessibilityIdentifier("week.time")
-    }
-
-    private var trainingDays: [TrainingDay] {
-        TrainingDay.chosen(session.weekPlan.trainingDays, in: calendar)
     }
 }
 

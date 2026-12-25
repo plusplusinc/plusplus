@@ -5,8 +5,8 @@ import WorkoutStore
 
 /// Routine, the drawer's place between Workouts and Log: the days you train and the workouts
 /// in the order they come up (`WeekPlan`). Under the large title, `daysGap` below it, the days
-/// on the page's ground, then `daysGap` again to the time's card (`TimeRow`), which opens its sheet
-/// (`TimeSheet`), and to the Workouts card, and under it the order's
+/// on the page's ground, close under them their times (`DayTimes`), which open their sheet
+/// (`TimeSheet`), then `daysGap` again to the Workouts card, and under it the order's
 /// card, with no headings; VoiceOver hears "Days" as a header before the days, and each card's
 /// name, "Workouts", "Order" (`Card`). The days: seven round toggles in the phone's week, its
 /// first day first as Log's calendar, today ringed in green outside its circle, each tap the
@@ -30,8 +30,7 @@ import WorkoutStore
 /// Workouts row draws it, its name on one line, its bars scaled to the longest workout in the
 /// order. With a day chosen, each row's last line says when it comes up (`WorkoutNext`): the
 /// one up "Today" in green, missed or not, the rest the day in gray ("Thursday", "Next
-/// Wednesday", "Wednesday, Dec 16", as `UpNext.dayWords` words it), and the day's time after it
-/// where it has one ("Today, 6:00 PM"); VoiceOver hears "Up next,
+/// Wednesday", "Wednesday, Dec 16", as `UpNext.dayWords` words it); VoiceOver hears "Up next,
 /// since Tuesday" or "Up Thursday". A day's tap changes the
 /// lines on `.quickChange`, the circle's own pace; the first day chosen or the last cleared
 /// opens or closes the lines' room as they fade, on the same. A row tapped
@@ -148,8 +147,8 @@ struct WeekScreen: View {
                                 session.toggleTrainingDay(day)
                             }
                         }
-                        .padding(.bottom, Self.daysGap)
-                        timeRow
+                        .padding(.bottom, Spacing.sm)
+                        dayTimes
                             .padding(.bottom, Self.daysGap)
                         listCard(hasRows: lastShown != nil) {
                             // With Reduce Motion, a new order from the switch crossfades in its
@@ -163,7 +162,7 @@ struct WeekScreen: View {
                                     onMove: reorder,
                                     row: { workout in
                                         let place = places[workout.id] ?? 0
-                                        let line = next.timedLine(of: workout.id, locale: locale)
+                                        let line = next.line(of: workout.id)
                                         let summary = summaries[workout.id]
                                         actions(
                                             on: OrderRow(

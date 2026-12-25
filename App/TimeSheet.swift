@@ -4,28 +4,24 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// When workouts start, opened from Routine's Time row: None, one time for every training day, or
-/// one for each (`TimesCard`), in five-minute steps on the keys and the ruler; and, once there is
-/// a time, how long before it a reminder comes (`ReminderCard`). None to a time brings back the
-/// times last set, or starts at 6:00 PM. Changes take at once, a ruler's as the finger lifts and
-/// as it rests, as in the exercise's sheet. iOS asks to allow notifications the first time a
-/// reminder is chosen, and only then; refused, the card says so and goes to iOS Settings. The
-/// sheet is as tall as what it holds, growing and shrinking with it.
+/// When workouts start, opened from the times under Routine's days: None, one time for every
+/// training day, or one for each, picked on its tile, set on a clock's wheel in five-minute steps
+/// (`TimeCard`); and, once there is a time, how long before it a reminder comes (`ReminderCard`).
+/// None to a time brings back the times last set, or starts at 6:00 PM. A time is saved as the
+/// wheel settles, or as it goes away still turning, where it was going to land. iOS asks to allow
+/// notifications the first time a reminder is chosen, and only then; refused, the card says so and
+/// goes to iOS Settings. The sheet is as tall as what it holds, growing and shrinking with it.
 struct TimeSheet: View {
     let session: AppSession
 
-    /// The times as a ruler's drag has them, until it lifts.
-    @State private var hold = RulerHold<WorkoutTimes>()
+    /// The day picked on its tile; nil until one is, for the first.
+    @State private var pickedDay: Int?
     @Environment(\.locale) private var locale
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var stored: WorkoutTimes {
-        session.weekPlan.times
-    }
-
     private var times: WorkoutTimes {
-        hold.shown(stored)
+        session.weekPlan.times
     }
 
     var body: some View {
@@ -35,33 +31,26 @@ struct TimeSheet: View {
             needsEnd: isTimed && session.reminders.status == .refused,
         ) {
             VStack(spacing: Spacing.sm) {
-                TimesCard(
+                TimeCard(
                     choices: [(.none, "None"), (.constant, "Constant"), (.variable, "Variable")],
                     selection: choice,
-                    isOpen: isTimed,
-                    isByDay: isByDay,
-                    lines: lines,
-                    onStep: step,
+                    days: days.map { day in
+                        .init(
+                            id: day.weekday,
+                            short: day.short,
+                            name: day.name,
+                            time: ClockTime(minutes: time(on: day.weekday), locale: locale),
+                        )
+                    },
+                    picked: Binding { day?.weekday } set: { day in
+                        withAnimation(reduceMotion ? nil : .tapChange) { pickedDay = day }
+                    },
+                    wheel: isTimed ? wheel : nil,
                 )
                 if isTimed {
                     reminder
                         .transition(.opacity)
                 }
-            }
-        }
-        .onChange(of: stored) { hold.landed() }
-        // Swiped down while a ruler coasts, or the app left mid-drag: what it shows is written.
-        .onDisappear {
-            if hold.isMoving {
-                rulerMoved(.resting)
-            }
-        }
-        .onReceive(
-            NotificationCenter.default
-                .publisher(for: UIApplication.willResignActiveNotification),
-        ) { _ in
-            if hold.isMoving {
-                rulerMoved(.coasting)
             }
         }
     }
@@ -73,85 +62,47 @@ struct TimeSheet: View {
             withAnimation(reduceMotion ? nil : .tapChange) {
                 var new = times
                 new.choose(choice)
-                change(to: new)
+                session.setTimes(new)
             }
         }
     }
 
+    /// The training days, each with its own time to set; none but while Variable. With no day
+    /// chosen, Variable sets the one they would all take.
     private var days: [TrainingDay] {
-        TrainingDay.chosen(session.weekPlan.trainingDays, in: .current)
+        times.choice == .variable
+            ? TrainingDay.chosen(session.weekPlan.trainingDays, in: .current) : []
     }
 
-    /// Whether each day shows its own time: while Variable, unless no day is chosen, when the one
-    /// they would all take shows, as Routine's row has it.
-    private var isByDay: Bool {
-        times.choice == .variable && !session.weekPlan.trainingDays.isEmpty
+    /// The day the wheel sets; nil for them all.
+    private var day: TrainingDay? {
+        days.first { $0.weekday == pickedDay } ?? days.first
     }
 
-    /// The training days, each at its own time while Variable. One time shows on a line whose
-    /// name doesn't, so with no day chosen it still has one.
-    private var lines: [SetSteps.Line] {
-        let lines = days.enumerated().map { index, day in
-            line(index + 1, named: day.short, spoken: day.name, on: day.weekday)
-        }
-        return lines.isEmpty ? [line(1, named: "", spoken: "", on: nil)] : lines
+    private var wheel: ClockWheel {
+        let day = day?.weekday
+        return ClockWheel(
+            label: self.day?.name ?? "Every training day",
+            minutes: time(on: day),
+            step: WorkoutTimes.step,
+            locale: locale,
+        ) { set($0, on: day) }
     }
 
     private func time(on day: Int?) -> Int {
         day.flatMap(times.time) ?? times.usual ?? WorkoutTimes.start
     }
 
-    private func line(
-        _ id: Int,
-        named name: String,
-        spoken: String,
-        on day: Int?,
-    ) -> SetSteps.Line {
-        let time = time(on: day)
-        let text = WorkoutTimes.text(of: time, locale: locale)
-        return SetSteps.Line(
-            id: id,
-            name: name,
-            spokenName: spoken,
-            value: text,
-            number: Double(time),
-            spokenValue: text,
-            canDecrease: WorkoutTimes.stepped(time, by: .down) != nil,
-            canIncrease: WorkoutTimes.stepped(time, by: .up) != nil,
-            ruler: .timeOfDay(time, locale: locale) { set($0, on: day) }
-                .onMotionChange(rulerMoved),
-        )
-    }
-
-    private func step(_ line: SetSteps.Line.ID, _ key: StepKey) {
-        let day = isByDay ? days[line - 1].weekday : nil
-        if let next = WorkoutTimes.stepped(time(on: day), by: StepDirection(key)) {
-            set(next, on: day)
-        }
-    }
-
-    /// Sets `day`'s own time while Variable, else the one for all.
+    /// Sets `day`'s own time, or the one for all: whichever the wheel was for, though another
+    /// choice was made before it landed.
     private func set(_ time: Int, on day: Int?) {
         var new = times
-        if new.choice == .variable, let day {
+        if let day {
             new.set(time, on: day)
         } else {
             new.setUsual(time)
         }
-        change(to: new)
-    }
-
-    /// Held while a ruler moves, else written at once.
-    private func change(to new: WorkoutTimes) {
-        if let new = hold.change(new, stored: hold.current(stored)) {
-            session.setTimes(new)
-        }
-    }
-
-    private func rulerMoved(_ motion: RulerMotion) {
-        guard let edit = hold.move(motion), edit.to != hold.current(stored) else { return }
-        hold.wrote(edit.to, over: stored)
-        session.setTimes(edit.to)
+        session.setTimes(new)
     }
 
     // MARK: The reminder
@@ -173,27 +124,6 @@ struct TimeSheet: View {
         }
         .animation(reduceMotion ? nil : .tapChange, value: reminders.shownLead)
         .animation(reduceMotion ? nil : .tapChange, value: reminders.status)
-    }
-}
-
-extension ValueRuler {
-    /// A ruler across the day: a tick each five minutes, taller each half hour and tallest,
-    /// labeled, each hour, close enough that a few hours show at once.
-    fileprivate static func timeOfDay(
-        _ time: Int,
-        locale: Locale,
-        set: @escaping (Int) -> Void,
-    ) -> ValueRuler {
-        ValueRuler(
-            value: Double(time),
-            range: Double(WorkoutTimes.range.lowerBound) ... Double(WorkoutTimes.range.upperBound),
-            tick: Double(WorkoutTimes.step),
-            medium: 30,
-            major: 60,
-            spacing: 7,
-            label: { WorkoutTimes.rulerText(of: Int($0), locale: locale) },
-            onChange: { set(Int($0.rounded())) },
-        )
     }
 }
 

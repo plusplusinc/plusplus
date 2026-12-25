@@ -8,8 +8,6 @@ public struct SetSteps {
         /// The set's round, from 1.
         public let id: Int
         let name: String
-        /// Its name as VoiceOver reads it, "Monday" for "Mon".
-        let spokenName: String
         let value: String
         let number: Double
         let spokenValue: String
@@ -20,7 +18,6 @@ public struct SetSteps {
         public init(
             id: Int,
             name: String,
-            spokenName: String? = nil,
             value: String,
             number: Double,
             spokenValue: String,
@@ -30,7 +27,6 @@ public struct SetSteps {
         ) {
             self.id = id
             self.name = name
-            self.spokenName = spokenName ?? name
             self.value = value
             self.number = number
             self.spokenValue = spokenValue
