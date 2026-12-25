@@ -22,6 +22,8 @@ struct ExerciseSheet<Customize: View>: View {
     let parts: [SheetPart]
     /// Its superset's rest; nil for a plain row.
     var rounds: RoundSteps?
+    /// The person's heart rate zones, which a ride's target may name.
+    var heartRateZones: [HeartRateRange] = []
     /// The exercise's Customize form, pushed inside the sheet.
     @ViewBuilder let customize: () -> Customize
     let onDelete: () -> Void
@@ -203,46 +205,56 @@ struct ExerciseSheet<Customize: View>: View {
                 accessory: auto.map(autoSwitch),
                 footer: auto.map { restFooter(isAuto: $0.wrappedValue, of: part) },
             )
+        case .heartRate:
+            heartRateRow(isOpen: open == part, onToggle: onToggle)
         case .restAfterRound:
-            let isOpen = open == part
-            ValueRow(
-                label: "Rest",
-                note: note(on: part),
-                // While its ruler shows, both its units, as `PlanValueRow` says.
-                value: rounds.map { _ in
-                    RowValue(WorkoutExercise.restParts(
-                        Int(number(of: part)),
-                        dialed: isOpen,
-                        locale: locale,
-                    ))
-                } ?? "",
-                number: number(of: part),
-                tag: auto == nil ? nil : "Auto",
-                showsTag: auto?.wrappedValue == true,
-                spokenValue: rounds?.spoken() ?? "",
-                isOpen: isOpen,
-                canDecrease: rounds?.canStep(.down) ?? false,
-                canIncrease: rounds?.canStep(.up) ?? false,
-                onToggle: onToggle,
-                onStep: stepRoundRest,
-                ruler: rounds.map { rounds in
-                    ValueRuler.time(
-                        Int(number(of: part)),
-                        range: WorkoutExercise.restRange,
-                        locale: locale,
-                        set: { seconds in
-                            let stored = Int(rounds.seconds())
-                            if let seconds = roundRestHold.change(seconds, stored: stored) {
-                                rounds.set(seconds)
-                            }
-                        },
-                    )
-                    .onMotionChange(rulerMoved)
-                },
-                accessory: auto.map(autoSwitch),
-                footer: auto.map { restFooter(isAuto: $0.wrappedValue, of: part) },
-            )
+            roundRestRow(part, isOpen: open == part, onToggle: onToggle)
         }
+    }
+
+    private func roundRestRow(
+        _ part: SheetPart,
+        isOpen: Bool,
+        onToggle: @escaping () -> Void,
+    ) -> some View {
+        let auto = isAuto(part)
+        return ValueRow(
+            label: "Rest",
+            note: note(on: part),
+            // While its ruler shows, both its units, as `PlanValueRow` says.
+            value: rounds.map { _ in
+                RowValue(WorkoutExercise.restParts(
+                    Int(number(of: part)),
+                    dialed: isOpen,
+                    locale: locale,
+                ))
+            } ?? "",
+            number: number(of: part),
+            tag: auto == nil ? nil : "Auto",
+            showsTag: auto?.wrappedValue == true,
+            spokenValue: rounds?.spoken() ?? "",
+            isOpen: isOpen,
+            canDecrease: rounds?.canStep(.down) ?? false,
+            canIncrease: rounds?.canStep(.up) ?? false,
+            onToggle: onToggle,
+            onStep: stepRoundRest,
+            ruler: rounds.map { rounds in
+                ValueRuler.time(
+                    Int(number(of: part)),
+                    range: WorkoutExercise.restRange,
+                    locale: locale,
+                    set: { seconds in
+                        let stored = Int(rounds.seconds())
+                        if let seconds = roundRestHold.change(seconds, stored: stored) {
+                            rounds.set(seconds)
+                        }
+                    },
+                )
+                .onMotionChange(rulerMoved)
+            },
+            accessory: auto.map(autoSwitch),
+            footer: auto.map { restFooter(isAuto: $0.wrappedValue, of: part) },
+        )
     }
 
     /// Opens or closes a part's stepper. Once one has opened, the sheet scrolls only as far as

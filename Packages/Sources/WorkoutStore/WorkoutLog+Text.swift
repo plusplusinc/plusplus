@@ -202,31 +202,8 @@ extension WorkoutLog {
 }
 
 extension LogWeeks {
-    /// The days `count` weeks from `start` cover, as the system writes a range: "Oct 25 –
-    /// Nov 21", "Nov 1 – 21" within one month. Only days that end in a year other than today's
-    /// say it, once: across the last New Year, "Dec 6 – Jan 2" is short enough for the bar.
-    public func rangeText(
-        from start: Date?,
-        count: Int,
-        locale: Locale = .current,
-    ) -> String {
-        let (first, last) = days(from: start, count: count)
-        let isThisYear = calendar.isDate(last, equalTo: today, toGranularity: .year)
-        guard calendar.isDate(first, equalTo: last, toGranularity: .year) else {
-            let style = dateStyle(locale: locale, calendar: calendar).month(.abbreviated).day()
-            let end = last.formatted(isThisYear ? style : style.year())
-            return "\(first.formatted(style))\u{2009}\u{2013}\u{2009}\(end)"
-        }
-        let style = Date.IntervalFormatStyle(
-            locale: locale,
-            calendar: calendar,
-            timeZone: calendar.timeZone,
-        )
-        .month(.abbreviated).day()
-        return (first ..< last).formatted(isThisYear ? style : style.year())
-    }
-
-    /// "October 25 to November 21", for VoiceOver: the range in words, not a dash.
+    /// The days `count` weeks from `start` cover, in words for VoiceOver: "October 25 to
+    /// November 21". Only days that end in a year other than today's say it, once.
     public func spokenRange(
         from start: Date?,
         count: Int,

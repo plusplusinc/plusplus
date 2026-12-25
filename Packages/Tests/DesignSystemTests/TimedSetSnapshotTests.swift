@@ -83,6 +83,7 @@ struct TimedSetSnapshotTests {
     func startIn() {
         var focus = Self.plank(after: .init("30 seconds"), side: "Left")
         focus.place = SetPlace(word: "Round", number: 1, total: 3)
+        focus.time = "30 seconds"
         focus.afterRoom = [.init("30 seconds"), .init(label: "next", "rest 0:30")]
         let plank = Row(
             title: "Side plank",

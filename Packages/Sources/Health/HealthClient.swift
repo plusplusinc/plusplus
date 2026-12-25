@@ -43,6 +43,9 @@ public struct HealthClient: Sendable {
     /// The heart rate Health has over a stretch of time, in order, from the one source with the
     /// most of it. Empty with none, and just the same when the person said no.
     public var heartRates: @Sendable (DateInterval) async throws -> [HeartRate]
+    /// The person's heart rate zones, the easiest first, as set in Health or worked out there from
+    /// what it knows of them; empty with none.
+    public var heartRateZones: @Sendable () async throws -> [HeartRateRange]
 
     public init(
         access: @escaping @Sendable () -> HealthAccess,
@@ -52,6 +55,7 @@ public struct HealthClient: Sendable {
         asksForHeartRate: @escaping @Sendable () async -> Bool,
         askForHeartRate: @escaping @Sendable () async throws -> Void,
         heartRates: @escaping @Sendable (DateInterval) async throws -> [HeartRate],
+        heartRateZones: @escaping @Sendable () async throws -> [HeartRateRange],
     ) {
         self.access = access
         self.ask = ask
@@ -60,6 +64,7 @@ public struct HealthClient: Sendable {
         self.asksForHeartRate = asksForHeartRate
         self.askForHeartRate = askForHeartRate
         self.heartRates = heartRates
+        self.heartRateZones = heartRateZones
     }
 
     /// No Health: nothing asked, removed, saved, or read.
@@ -71,5 +76,6 @@ public struct HealthClient: Sendable {
         asksForHeartRate: { false },
         askForHeartRate: { },
         heartRates: { _ in [] },
+        heartRateZones: { [] },
     )
 }

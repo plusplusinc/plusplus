@@ -70,12 +70,13 @@ private struct EndWorkoutDialog: ViewModifier {
                 }
             },
         ) {
+            // On top, farthest from the thumb.
+            if !isLeftOpen || !offersFinish {
+                Button("Discard workout", role: .destructive) { asked?.discard() }
+            }
             // Only with something to keep: until a set is done, it can only be discarded.
             if offersFinish {
                 Button("Finish workout") { asked?.finish() }
-            }
-            if !isLeftOpen || !offersFinish {
-                Button("Discard workout", role: .destructive) { asked?.discard() }
             }
             // The only way back: a tap outside an alert does nothing. The binding keeps going.
             Button("Keep going", role: .cancel) { }

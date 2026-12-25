@@ -2,7 +2,7 @@ import Foundation
 import HealthKit
 import WorkoutStore
 
-/// Heart rate from Health, the one thing the phone reads there.
+/// Heart rate from Health and its zones, all the phone reads there.
 extension HealthClient {
     static let heartRateType = HKQuantityType(.heartRate)
     private static let beatsPerMinute = HKUnit.count().unitDivided(by: .minute())
@@ -33,6 +33,24 @@ extension HealthClient {
             )
         }
         return sources.fullest
+    }
+
+    static func readHeartRateZones(from store: HKHealthStore) async throws -> [HeartRateRange] {
+        let zones = try await store.preferredWorkoutZoneConfiguration(for: heartRateType)?.zones
+        return zones.map(heartRateRanges) ?? []
+    }
+
+    /// Whole beats a minute for each zone, a beat in one zone only: Health's ends meet, and can
+    /// fall between beats, so each zone runs to the last beat before the next begins.
+    static func heartRateRanges(_ zones: [HKWorkoutZone]) -> [HeartRateRange] {
+        zones.sorted { $0.index < $1.index }.map { zone in
+            let low = zone.minimum?.doubleValue(for: beatsPerMinute).rounded(.up)
+            let high = zone.maximum?.doubleValue(for: beatsPerMinute).rounded(.up)
+            return HeartRateRange(
+                low: low.flatMap { $0 > 0 ? Int($0) : nil },
+                high: high.map { Int($0) - 1 },
+            )
+        }
     }
 }
 

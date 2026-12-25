@@ -16,8 +16,14 @@ public final class HealthSaving {
     /// Whether asking to read heart rate would bring Apple's sheet up, as of the last read
     /// (`refreshAsksForHeartRate()`).
     public internal(set) var asksForHeartRate = false
+    /// The person's heart rate zones, the easiest first, as of the last read
+    /// (`refreshHeartRateZones()`); empty with none, or where it failed.
+    public internal(set) var heartRateZones: [HeartRateRange] = []
     /// Told each change to `access`, for the Watch (`PhoneLink.tellHealth(_:)`).
     @ObservationIgnored var onAccess: ((HealthAccess) -> Void)?
+    /// Told each change to `heartRateZones`, for the Watch, which has only the beats a minute they
+    /// came to (`PhoneLink`).
+    @ObservationIgnored var onHeartRateZones: (() -> Void)?
     @ObservationIgnored let client: HealthClient
     /// Counts the reads begun, so a read that comes back after a later one began is dropped.
     @ObservationIgnored private var readsBegun = 0

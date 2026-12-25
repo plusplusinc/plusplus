@@ -8,7 +8,8 @@ import SwiftUI
 /// any, shows whole under it, a tap on it opening the exercise's sheet with the note being
 /// written, and the detail gives way to, top to bottom, its sets as a bar of segments, each
 /// labeled under it (`SetLine`), the set's own figures, large, side by side, with chevrons
-/// (`CurrentFigures`, in `SetRoom`), and what follows the set under them, "next rest 1:00" or
+/// (`CurrentFigures`, in `SetRoom`), a ride's `HeartRateBar` under them, and what follows the set
+/// under them, "next rest 1:00" or
 /// "last set", the label growing to their height. For an exercise done a side at a time, the
 /// segments go unlabeled (`SetSegments`) over a caption line, "Set 1 of 3 · Left"
 /// (`ProgressLine`) with what follows at its end (`CaptionLine`), and the figures stand alone.
@@ -33,6 +34,9 @@ public struct RowLabel: View {
     private let bars: SetProgress?
     /// On the current exercise, the rest between its sets, which takes the figures' slot.
     private let setRest: SlotCount?
+    /// On a ride with a heart rate target, its bar under the figures. A view, not values, so a
+    /// reading draws it again and not the row.
+    private let heartRate: AnyView?
     private let isDone: Bool
     /// Whether it is the exercise next after the rest running, which grows a step.
     private let isNextUp: Bool
@@ -62,10 +66,12 @@ public struct RowLabel: View {
         focus: RowFocus? = nil,
         bars: SetProgress? = nil,
         setRest: SlotCount? = nil,
+        heartRate: AnyView? = nil,
         isDone: Bool = false,
         isNextUp: Bool = false,
     ) {
         self.setRest = setRest
+        self.heartRate = heartRate
         self.isDone = isDone
         self.isNextUp = isNextUp
         self.title = title
@@ -161,6 +167,7 @@ public struct RowLabel: View {
                             figures: focus.figures,
                             rest: setRest,
                             under: focus.showsSetLine(bars, size: dynamicTypeSize) ? focus : nil,
+                            time: focus.time,
                         )
                         .part(.figures)
                         // None for a set done a side at a time, as it has no set line: its mark
@@ -171,6 +178,7 @@ public struct RowLabel: View {
                             LoggedSets(marks: focus.sets)
                                 .part(.figures)
                         }
+                        heartRate.part(.figures)
                     }
                 }
             }
@@ -228,7 +236,6 @@ public struct RowLabel: View {
                         FocusCaption(
                             focus: focus,
                             isResting: setRest?.isResting == true,
-                            startInTime: setRest?.startInTime,
                         )
                     }
                 }

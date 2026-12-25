@@ -4,6 +4,15 @@ import WorkoutStore
 
 /// What the exercise sheet says around its values: under a label, and about an automatic rest.
 extension ExerciseSheet {
+    func heartRateRow(isOpen: Bool, onToggle: @escaping () -> Void) -> some View {
+        HeartRateRow(
+            target: $item.plan.heartRateTarget,
+            zones: heartRateZones,
+            isOpen: isOpen,
+            onToggle: onToggle,
+        )
+    }
+
     /// Inside an open rest, under its keys.
     func autoSwitch(_ isOn: Binding<Bool>) -> some View {
         Toggle("Auto", isOn: isOn)
@@ -56,7 +65,7 @@ extension ExerciseSheet {
         switch part {
         case .plan(.sets): partners.map { "Shared with \($0)" }
         case .plan(.rest): "After each set"
-        case .plan(.target), .plan(.weight): nil
+        case .plan(.target), .plan(.weight), .heartRate: nil
         case .restAfterRound:
             (rounds?.repeats == false ? "After the last exercise" : "After each round")
                 + (partners.map { ", shared with \($0)" } ?? "")

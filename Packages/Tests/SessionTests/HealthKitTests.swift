@@ -44,6 +44,21 @@ struct HealthKitTests {
         }
     }
 
+    @Test("Each beat is in one zone, whose ends in Health meet and can fall between beats")
+    func zones() throws {
+        let unit = HKUnit.count().unitDivided(by: .minute())
+        let configuration = try HKWorkoutZoneConfiguration(
+            quantityType: HKQuantityType(.heartRate),
+            zoneBoundaries: [114, 132.5, 150.2].map { HKQuantity(unit: unit, doubleValue: $0) },
+        )
+        #expect(HealthClient.heartRateRanges(configuration.zones) == [
+            HeartRateRange(low: nil, high: 113),
+            HeartRateRange(low: 114, high: 132),
+            HeartRateRange(low: 133, high: 150),
+            HeartRateRange(low: 151, high: nil),
+        ])
+    }
+
     @Test("A workout carries its workout session's id, and nothing more")
     func externalID() {
         let metadata = HealthClient.metadata(for: workout)

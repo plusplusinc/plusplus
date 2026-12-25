@@ -41,6 +41,14 @@ public struct HeartRate: Equatable, Sendable {
     /// how long the Watch goes without sending one, half of `shownFor`.
     static let gapFilled: TimeInterval = shownFor / 2
 
+    #if DEBUG
+    /// Readings of `beats` as a Watch sends them, for the last two minutes, for a screenshot.
+    public static func steady(_ beats: Double, until now: Date) -> [Self] {
+        stride(from: -120.0, through: 0, by: 5)
+            .map { Self(beatsPerMinute: beats, at: now.addingTimeInterval($0)) }
+    }
+    #endif
+
     /// What the pages show of the heart rate.
     public enum Shown: Equatable, Sendable {
         /// A fresh reading's number as it reads, "124", and the beats a minute it is.

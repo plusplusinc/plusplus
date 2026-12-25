@@ -130,6 +130,7 @@ extension WorkoutScreen {
             focus: focus,
             bars: parts?.bars,
             setRest: parts?.restBetween,
+            heartRate: focus.flatMap { _ in rideHeartRate(of: item.id) }.map { AnyView($0) },
             isDone: parts?.isDone ?? false,
             isNextUp: parts?.isNextUp ?? false,
         )

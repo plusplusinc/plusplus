@@ -88,7 +88,8 @@ public struct LinkAction: Codable, Equatable, Sendable {
 /// (re)connect and after an edit to the workout; otherwise the Watch keeps the last one.
 /// `planRev` names the plan it goes with, the `rev` of the state that last carried it, so a
 /// Watch whose copy of that state was lost, or came after a later one, asks for it again.
-/// Nil from a phone build before it, whose Watch never asks.
+/// Nil from a phone build before it, whose Watch never asks. `zones` are the person's, for the
+/// heart rate each ride is held to.
 public struct LinkState: Codable, Equatable, Sendable {
     public var rev: Int
     public var watchSeq: Int
@@ -100,12 +101,13 @@ public struct LinkState: Codable, Equatable, Sendable {
         rev: Int,
         watchSeq: Int,
         plan: Workout?,
+        zones: [HeartRateRange] = [],
         planRev: Int? = nil,
         session: WorkoutSession,
     ) {
         self.rev = rev
         self.watchSeq = watchSeq
-        self.plan = plan.map(WirePlan.init)
+        self.plan = plan.map { WirePlan($0, zones: zones) }
         self.planRev = planRev
         self.session = WireSession(session)
     }

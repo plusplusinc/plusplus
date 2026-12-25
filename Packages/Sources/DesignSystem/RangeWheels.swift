@@ -2,7 +2,8 @@
 import SwiftUI
 import UIKit
 
-/// Two wheels of bare minutes under one highlight, read as one phrase centered in the band:
+/// Two wheels of whole numbers, minutes unless `words` says otherwise, under one highlight, read as
+/// one phrase centered in the band:
 /// "20 – 40 min", a dash between the wheels and "min" once, after the right wheel's value. The
 /// right wheel's nil value is "∞", no upper limit.
 ///
@@ -14,20 +15,45 @@ import UIKit
 ///
 /// A turn reports its value at once (`onLower`, `onUpper`); the wheels show whatever values
 /// they are handed, turning to them, which is how one wheel follows when the other pushes the
-/// range along. VoiceOver reads the wheels as "Shortest" and "Longest", each value in minutes.
+/// range along. VoiceOver reads the wheels as "Shortest" and "Longest", each value in minutes, or
+/// as `words` has them.
 public struct RangeWheels: UIViewRepresentable {
     let lower: Int
     let upper: Int?
     let lowerValues: [Int]
     let upperValues: [Int?]
+    let words: Words
     let onLower: (Int) -> Void
     let onUpper: (Int?) -> Void
+
+    /// What the wheels count: the unit after the numbers, and VoiceOver's words.
+    public struct Words: Equatable, Sendable {
+        let unit: String
+        let spokenUnit: String
+        let lower: String
+        let upper: String
+
+        public static let minutes = Self(
+            unit: "min",
+            spokenUnit: "minutes",
+            lower: "Shortest",
+            upper: "Longest",
+        )
+
+        public init(unit: String, spokenUnit: String, lower: String, upper: String) {
+            self.unit = unit
+            self.spokenUnit = spokenUnit
+            self.lower = lower
+            self.upper = upper
+        }
+    }
 
     public init(
         lower: Int,
         upper: Int?,
         lowerValues: [Int],
         upperValues: [Int?],
+        words: Words = .minutes,
         onLower: @escaping (Int) -> Void,
         onUpper: @escaping (Int?) -> Void,
     ) {
@@ -35,6 +61,7 @@ public struct RangeWheels: UIViewRepresentable {
         self.upper = upper
         self.lowerValues = lowerValues
         self.upperValues = upperValues
+        self.words = words
         self.onLower = onLower
         self.onUpper = onUpper
     }
@@ -59,6 +86,7 @@ public struct RangeWheels: UIViewRepresentable {
         view.configure(
             lowerValues: lowerValues,
             upperValues: upperValues,
+            words: words,
             category: category,
             color: primary,
         )
@@ -90,6 +118,7 @@ public final class RangeWheelsView: UIView, UIPickerViewDataSource, UIPickerView
     private let unit = UILabel()
     private var lowerValues: [Int] = []
     private var upperValues: [Int?] = []
+    private var words = RangeWheels.Words.minutes
     private var numberFont = UIFont.monospacedSystemFont(ofSize: Wheel.numberSize, weight: .regular)
     private var color = UIColor.label
     private var category: UIContentSizeCategory?
@@ -98,7 +127,7 @@ public final class RangeWheelsView: UIView, UIPickerViewDataSource, UIPickerView
     private var numberWidth: CGFloat = 0
     /// The room the dash takes between the numbers, its gaps included.
     private var dashRoom: CGFloat = 0
-    /// The room "min" takes after the right number, its gap included.
+    /// The room the unit takes after the right number, its gap included.
     private var unitRoom: CGFloat = 0
 
     /// How tall the wheels stand: five rows.
@@ -120,7 +149,6 @@ public final class RangeWheelsView: UIView, UIPickerViewDataSource, UIPickerView
             addSubview(label)
         }
         dash.text = "–"
-        unit.text = "min"
     }
 
     @available(*, unavailable)
@@ -131,14 +159,17 @@ public final class RangeWheelsView: UIView, UIPickerViewDataSource, UIPickerView
     func configure(
         lowerValues: [Int],
         upperValues: [Int?],
+        words: RangeWheels.Words,
         category: UIContentSizeCategory,
         color: UIColor,
     ) {
         let changed = lowerValues != self.lowerValues || upperValues != self.upperValues
-            || category != self.category || color != self.color
+            || words != self.words || category != self.category || color != self.color
         guard changed else { return }
         self.lowerValues = lowerValues
         self.upperValues = upperValues
+        self.words = words
+        unit.text = words.unit
         self.category = category
         self.color = color
         let traits = UITraitCollection(preferredContentSizeCategory: category)
@@ -158,7 +189,7 @@ public final class RangeWheelsView: UIView, UIPickerViewDataSource, UIPickerView
             compatibleWith: traits,
         )
         dashRoom = ceil(width(of: "–", in: numberFont) + gap * 2)
-        unitRoom = ceil(width(of: "min", in: unitFont) + gap)
+        unitRoom = ceil(width(of: words.unit, in: unitFont) + gap)
         picker.reloadAllComponents()
         invalidateIntrinsicContentSize()
         setNeedsLayout()
@@ -196,7 +227,7 @@ public final class RangeWheelsView: UIView, UIPickerViewDataSource, UIPickerView
         dash.sizeToFit()
         unit.sizeToFit()
         dash.center = CGPoint(x: (leftEnd + rightNumberStart) / 2, y: bounds.midY)
-        // "min" on the numbers' baseline, so it reads as one line with them.
+        // The unit on the numbers' baseline, so it reads as one line with them.
         let baseline = bounds.midY + (numberFont.ascender + numberFont.descender) / 2
         let unitFont = unit.font ?? numberFont
         unit.frame.origin = CGPoint(
@@ -248,7 +279,7 @@ public final class RangeWheelsView: UIView, UIPickerViewDataSource, UIPickerView
         cell.label.textColor = color
         cell.numberStart = component == 0 ? 0 : dashRoom / 2
         cell.numberWidth = numberWidth
-        cell.accessibilityLabel = minutes.map { "\($0) minutes" } ?? "No limit"
+        cell.accessibilityLabel = minutes.map { "\($0) \(words.spokenUnit)" } ?? "No limit"
         return cell
     }
 
@@ -265,7 +296,7 @@ public final class RangeWheelsView: UIView, UIPickerViewDataSource, UIPickerView
         _: UIPickerView,
         accessibilityLabelForComponent component: Int,
     ) -> String? {
-        component == 0 ? "Shortest" : "Longest"
+        component == 0 ? words.lower : words.upper
     }
 }
 

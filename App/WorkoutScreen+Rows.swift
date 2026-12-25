@@ -71,6 +71,9 @@ extension WorkoutScreen {
                 // in a container of their own, so the order holds against the other rows.
                 .setTargets()
                 .overlay(alignment: .bottom) { parts?.restBetween.map(\.spoken) }
+                .overlay(alignment: .bottom) {
+                    item.id == current ? rideHeartRate(of: item.id, isSpoken: true) : nil
+                }
                 .accessibilityElement(children: .contain),
             rest: parts?.restAfter ?? .closed,
             restAbove: parts?.restBefore ?? .closed,

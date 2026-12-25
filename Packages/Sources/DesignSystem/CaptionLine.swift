@@ -94,8 +94,6 @@ struct CaptionLine: Layout {
 struct FocusCaption: View {
     let focus: RowFocus
     let isResting: Bool
-    /// A timed set's time in words, "30 seconds", during its "Start in"; nil otherwise.
-    var startInTime: String?
 
     @Environment(\.captionInPlace) private var captionInPlace
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -106,18 +104,9 @@ struct FocusCaption: View {
         if dynamicTypeSize.isAccessibilitySize {
             // "1 of 3" alone: what follows the set, kept laid out under it, held the figures
             // up to four lines lower through every set (as drawn and picked 2026-12-23). A timed
-            // set's time, "30 seconds", stays under it through its "Start in", which says
-            // nothing else of the set, its line kept through the exercise so nothing moves.
-            VStack(alignment: .leading, spacing: 0) {
-                ProgressLine(focus: focus, keepsDoneRoom: false)
-                // `afterRoom` is kept for a timed set alone.
-                if !focus.afterRoom.isEmpty {
-                    ZStack(alignment: .topLeading) {
-                        ForEach(focus.afterRoom, id: \.self) { AfterText(after: $0).hidden() }
-                        startInTime.map { AfterText(after: .init($0)) }
-                    }
-                }
-            }
+            // set's time, "30 seconds", is under its "Start in" (`SetRoom`): kept here, its
+            // room held a count under the screen's keys.
+            ProgressLine(focus: focus, keepsDoneRoom: false)
         } else {
             line(focus, isResting: isResting)
         }
@@ -160,14 +149,6 @@ extension View {
     /// Marks a hidden subview of `CaptionLine` as its lead as it reads while an end shows.
     func besideEnds() -> some View {
         layoutValue(key: CaptionLine.BesideEnds.self, value: true)
-    }
-}
-
-extension SlotCount {
-    /// A timed set's time in words, "30 seconds", during its "Start in"; nil otherwise.
-    var startInTime: String? {
-        guard case let .startIn(time) = kind else { return nil }
-        return time
     }
 }
 

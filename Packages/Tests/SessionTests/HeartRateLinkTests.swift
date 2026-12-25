@@ -55,6 +55,53 @@ extension LinkBothEndsTests {
 }
 
 extension PhoneLinkTests {
+    @Test("A ride goes to the Watch in the zones read as it connects, and again once they change")
+    func zonesReachWatch() async throws {
+        let health = FakeHealth(.on)
+        health.heartRateZones.withLock { $0 = [
+            HeartRateRange(low: nil, high: 113),
+            HeartRateRange(low: 114, high: 132),
+        ] }
+        let bike = try #require(Exercise.builtIn(id: "stationary-bike-ride"))
+        let ride = WorkoutExercise(exercise: bike, weightUnit: .pounds)
+        let workout = Workout(exercises: [ride])
+        let session = AppSession(
+            workout: workout,
+            store: nil,
+            namer: .muscleGroupsOnly,
+            health: HealthSaving(client: health.client, defaults: defaults),
+        )
+        let fake = FakeMirror()
+        let link = PhoneLink(session: session, mirror: fake.mirror, defaults: defaults)
+        session.start(on: workout.id, at: .now)
+        fake.watch.yield(.connected)
+        let sent = { fake.states().compactMap(\.plan).last?.workout.exercises[0].plan }
+        #expect(await eventually {
+            sent()?.heartRateTarget == .range(HeartRateRange(low: 114, high: 132))
+        })
+
+        health.heartRateZones.withLock { $0?[1] = HeartRateRange(low: 118, high: 136) }
+        await session.health.refreshHeartRateZones()
+        #expect(await eventually {
+            sent()?.heartRateTarget == .range(HeartRateRange(low: 118, high: 136))
+        })
+
+        // The link back, with the phone locked so that a read would fail, loses none.
+        health.heartRateZones.withLock { $0 = nil }
+        let plans = fake.states().count { $0.plan != nil }
+        fake.watch.yield(.connected)
+        let id = try #require(session.workoutSession?.id)
+        try fake.watch.yield(.received(LinkMessage(session: id, body: .hello).encoded()))
+        #expect(await eventually { fake.states().count { $0.plan != nil } > plans })
+        #expect(session.health.heartRateZones.count == 2)
+
+        // Read again in the app, a read that fails leaves none, on the Watch too.
+        await session.health.refreshHeartRateZones()
+        #expect(session.health.heartRateZones.isEmpty)
+        #expect(await eventually { sent().map { $0.heartRateTarget == nil } == true })
+        _ = link
+    }
+
     @Test("A stray or overtaken heart rate is dropped, and none answers the phone's hello")
     func strayHeartRate() async throws {
         let workout = WatchFixture.benchWorkout
