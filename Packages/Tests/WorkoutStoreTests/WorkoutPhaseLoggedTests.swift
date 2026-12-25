@@ -27,10 +27,12 @@ struct WorkoutPhaseLoggedTests {
         }
     }
 
-    private static func moving(_ beat: WorkoutPhase.Move.Beat, isFromRest: Bool = false)
-        -> WorkoutPhase
-    {
-        .movingOn(.init(set: set, way: .onward, beat: beat, isFromRest: isFromRest))
+    private static func moving(_ beat: WorkoutPhase.Move.Beat) -> WorkoutPhase {
+        .movingOn(.init(set: set, way: .onward, beat: beat))
+    }
+
+    private static func leavingRest(_ motion: WorkoutPhase.LeavingRest.Motion) -> WorkoutPhase {
+        .leavingRest(.init(set: set, isBack: false, motion: motion))
     }
 
     private static func resting(_ beat: WorkoutPhase.Resting.Beat, isWithin: Bool) -> WorkoutPhase {
@@ -56,15 +58,15 @@ struct WorkoutPhaseLoggedTests {
         (moving(.landed), [.endHides, .drawn, .key]),
         (moving(.shifting), [.key]),
         (moving(.rolled), []),
-        (moving(.shown, isFromRest: true), [.endHides]),
-        (moving(.landed, isFromRest: true), [.endHides]),
-        (moving(.shifting, isFromRest: true), []),
-        (moving(.rolled, isFromRest: true), []),
+        (leavingRest(.moving(.shown)), [.endHides]),
+        (leavingRest(.moving(.landed)), [.endHides]),
+        (leavingRest(.moving(.shifting)), []),
+        (leavingRest(.moving(.rolled)), []),
+        (leavingRest(.fading), []),
         (.closing(set, isShown: false), [.hidden, .endHides, .drawn, .key]),
         (.closing(set, isShown: true), [.drawn, .key]),
         (.fadingOn(set, isShown: false), [.hidden, .endHides, .drawn, .key]),
         (.fadingOn(set, isShown: true), [.drawn, .key]),
-        (.fadingOn(set, isShown: true, isFromRest: true), []),
     ]
 
     private static func resting(isWithin: Bool) -> [(WorkoutPhase, Readers)] {

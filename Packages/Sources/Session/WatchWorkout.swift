@@ -44,8 +44,8 @@ public final class WatchWorkout {
     let now: () -> Date
     /// What the waits on the phone run on: resends, Start's, and a held workout session's.
     let timer: any Clock<Duration>
-    /// Runs alone, with no phone: the demo.
-    private(set) var isAlone = false
+    /// Runs alone, with no phone: the demo (`runAlone(_:)`), in debug builds only.
+    var isAlone = false
     var clock: Task<Void, Never>?
     /// The save and send a number just changed waits for (`changedSoon()`).
     var changing: Task<Void, Never>?
@@ -75,8 +75,8 @@ public final class WatchWorkout {
     /// The last count's 0:00 played (`chime(_:at:)`), so it plays once: its workout session's
     /// too, as every workout's first "Start in" ends at the same clock.
     private var chimed: (session: UUID, clock: Double)?
-    /// The workout session last ended, whose late states and repeated ends are dropped.
-    var endedSession: UUID? {
+    /// The workout sessions ended since launch, whose late states and repeated ends are dropped.
+    var endedSessions: Set<UUID> = [] {
         didSet { planAsked = nil }
     }
 
@@ -191,14 +191,6 @@ public final class WatchWorkout {
         hasSession = false
         queueHeld()
         await mirror.end()
-    }
-
-    /// Runs `workout` on the wrist alone, from Start, with no phone.
-    public func runAlone(_ workout: Workout) {
-        isAlone = true
-        ended = nil
-        linked = LinkedWorkout(alone: workout, startedAt: now())
-        changed()
     }
 
     // MARK: Taps
@@ -336,64 +328,5 @@ public final class WatchWorkout {
         }
         self.linked = linked
         changed()
-    }
-}
-
-// MARK: The link
-
-extension WatchWorkout {
-    private func handle(_ event: MirrorEvent) {
-        switch event {
-        case .connected:
-            isPhoneInReach = true
-            hasSession = true
-            sentHeartRate = nil // A phone app launched since has none.
-            sendHeld()
-        case let .received(data):
-            isPhoneInReach = true
-            hasSession = true
-            receive(data)
-        case .disconnected:
-            isPhoneInReach = false
-            resendHeld()
-        case .ended, .takenOver:
-            hasSession = false
-            sessionStopped(byAnotherApp: event == .takenOver)
-            endHeldSession() // Gone before its limit: what it held goes queued now.
-        case let .paused(date):
-            sessionChanged(to: .paused, at: date)
-        case let .resumed(date):
-            sessionChanged(to: .running, at: date)
-        case let .pauseOrResumeRequested(date):
-            pauseOrResume(askedAt: date)
-        case let .heartRate(reading):
-            take(reading)
-            heartRates.append(reading)
-        }
-    }
-
-    /// A message from the phone; `queued`, the second way, which may bring it hours late.
-    private func receive(_ data: Data, queued: Bool = false) {
-        guard let message = LinkMessage.decoded(from: data) else {
-            Logger.watch.error("A message from the phone did not read")
-            return
-        }
-        switch message.body {
-        case .hello where queued:
-            phoneLaunched(asking: message.session, ask: message.ask)
-        case .hello:
-            send(.hello, session: message.session)
-            if linked?.sessionID == message.session {
-                sendHeld()
-            }
-        case let .state(state):
-            take(state, for: message.session)
-        case let .ended(end):
-            // A queued end answers only what the wrist holds: a late copy never ends a Start.
-            guard !queued || holds(message.session) else { return }
-            take(end, for: message.session)
-        case .actions, .heartRate, .heartRates, .neverHad:
-            break
-        }
     }
 }

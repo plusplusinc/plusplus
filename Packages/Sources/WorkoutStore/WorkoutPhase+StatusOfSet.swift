@@ -68,7 +68,8 @@ extension WorkoutPhase {
         case .running:
             guard let count = workoutSession.count else { return .up }
             return count.startClock > workoutSession.clock(at: moment) ? .countingIn : .up
-        case .idle, .starting, .held, .marking, .movingOn, .closing, .fadingOn, .resting, .ending:
+        case .idle, .starting, .held, .marking, .movingOn, .closing, .fadingOn, .resting,
+             .leavingRest, .ending:
             return nil
         }
     }

@@ -153,9 +153,8 @@ extension StatusOfSetTests {
             workoutSession: live.logging(set, of: row, at: at(40)),
         )
         let next = try #require(logged.currentSet)
-        var move = WorkoutPhase.Move(set: next, way: .onward, beat: .shown)
-        move.isFromRest = true
-        return (logged, .movingOn(move))
+        let leaving = WorkoutPhase.LeavingRest(set: next, isBack: false, motion: .moving(.shown))
+        return (logged, .leavingRest(leaving))
     }
 
     @Test("Out of a rest with no count begun and none due, the set is up")

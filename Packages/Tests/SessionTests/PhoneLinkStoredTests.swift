@@ -71,8 +71,10 @@ struct PhoneLinkStoredTests {
         let workout = WatchFixture.benchWorkout
         var phone = try await hearUnstoredSet(of: workout, in: folder)
         await phone.session.workoutSessionWritesLanded()
-        // Let any state the log brings go out.
-        try await Task.sleep(for: .seconds(PhoneLink.stateSpacing * 3))
+        // The state the log brings, once its write has failed.
+        #expect(await eventually {
+            phone.fake.states().contains { $0.session.session.sets.count == 1 }
+        })
         #expect(phone.fake.states().allSatisfy { $0.watchSeq == 0 })
 
         // The app killed: relaunched on the workout session as stored, before the set.

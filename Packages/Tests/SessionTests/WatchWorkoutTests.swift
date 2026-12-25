@@ -226,6 +226,13 @@ struct WatchWorkoutTests {
         return watch
     }
 
+    /// Waits until `watch` has handled every event `fake` reported before this.
+    private static func caughtUp(_ watch: WatchWorkout, with fake: FakeSession) async {
+        let reading = HeartRate(beatsPerMinute: 124, at: WatchFixture.start)
+        fake.system.yield(.heartRate(reading))
+        #expect(await eventually { watch.heartRates.last == reading })
+    }
+
     @Test("The Smart Stack card's pause and play pause and continue the workout, once each")
     func cardPausesWorkout() async throws {
         let fake = FakeSession()
@@ -234,7 +241,7 @@ struct WatchWorkoutTests {
         #expect(await eventually { watch.live?.workoutSession.isPaused == true })
         fake.pressCard(paused: false)
         #expect(await eventually { watch.live?.workoutSession.isPaused == false })
-        try? await Task.sleep(for: .milliseconds(100))
+        await Self.caughtUp(watch, with: fake)
         // The workout followed; it never called back into the session, which was already there.
         #expect(fake.calls.withLock { $0 } == ["card", "card"])
         #expect(watch.live?.workoutSession.pauses.count == 1)
@@ -248,7 +255,7 @@ struct WatchWorkoutTests {
         #expect(await eventually { fake.isPaused.withLock { $0 } })
         watch.tap(.resume)
         #expect(await eventually { !fake.isPaused.withLock { $0 } })
-        try? await Task.sleep(for: .milliseconds(100))
+        await Self.caughtUp(watch, with: fake)
         // The session's own reports found the workout already there. Its report of Pause may
         // come after Continue, which then asks to run again: never to pause again.
         let calls = fake.calls.withLock { $0 }
@@ -266,7 +273,7 @@ struct WatchWorkoutTests {
         watch.tap(.resume)
         #expect(await eventually { fake.calls.withLock { $0 } == ["pause", "resume"] })
         fake.release()
-        try? await Task.sleep(for: .milliseconds(100))
+        await Self.caughtUp(watch, with: fake)
         #expect(watch.live?.workoutSession.isPaused == false)
         #expect(watch.live?.workoutSession.pauses.count == 1)
         #expect(!fake.isPaused.withLock { $0 })

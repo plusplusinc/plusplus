@@ -143,7 +143,7 @@ extension WorkoutScreen {
         // stays grown through the move out of the rest until it opens: dropped as the rest
         // ended, it shrank back for a frame before growing again.
         let isRestingBetween = phase.drawnRest.map { !$0.isWithinExercise && $0.beat >= .shown }
-            ?? (phase.move?.isFromRest == true)
+            ?? (phase.leavingRest?.beat != nil)
         let nextUp = isRestingBetween ? shown?.currentSet?.row : nil
         let rest = drawnRestBlock()
         return workout.exercises.reduce(into: [:]) { parts, item in

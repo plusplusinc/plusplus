@@ -48,8 +48,10 @@ public final class PhoneLink {
     /// The `rev` of the state that last carried the plan, named by every state after it
     /// (`LinkState.planRev`), so a Watch that missed that state asks for it.
     private var planSentRev: Int?
-    private var pendingState: Task<Void, Never>?
+    private(set) var pendingState: Task<Void, Never>?
     private var hello: Task<Void, Never>?
+    /// What the hellos and an end's tries wait on.
+    private let timer: any Clock<Duration>
     private var listening: Task<Void, Never>?
     /// The second way to the Watch, for what it may not hear on a mirrored session
     /// (`PhoneLink+Queue.swift`).
@@ -71,9 +73,11 @@ public final class PhoneLink {
         awake: AwakeSession = .unavailable,
         defaults: UserDefaults = .standard,
         now: @escaping () -> Date = { .now },
+        timer: any Clock<Duration> = ContinuousClock(),
     ) {
         self.session = session
         self.mirror = mirror
+        self.timer = timer
         self.queue = queue
         self.awake = awake
         self.defaults = defaults
@@ -171,7 +175,7 @@ public final class PhoneLink {
     /// that one, and one with none drops it.
     func sayHello() {
         hello?.cancel()
-        hello = Task { [weak self] in
+        hello = Task { [weak self, timer] in
             for _ in 0 ..< 30 {
                 guard let self, !self.isAnswered, !Task.isCancelled else { return }
                 if let id = running?.id {
@@ -179,7 +183,7 @@ public final class PhoneLink {
                 } else {
                     send(.ended(LinkEnd(nil, at: now())), session: LinkMessage.noWorkout)
                 }
-                try? await Task.sleep(for: .seconds(1))
+                try? await timer.sleep(for: .seconds(1))
             }
         }
     }
@@ -376,7 +380,7 @@ extension PhoneLink {
         let ended = endedSession(id)
         let at = now()
         let heard = confirmsHeard ? heard[id] ?? 0 : 0
-        let (session, defaults) = (session, defaults)
+        let (session, defaults, timer) = (session, defaults, timer)
         Task { [weak self] in
             let landed = await session?.workoutSessionWritesLanded() == true
             let stored = Self.applied(in: id, defaults)
@@ -389,7 +393,7 @@ extension PhoneLink {
             self?.enqueue(end, for: id)
             for _ in 0 ..< tries {
                 self?.send(.ended(end), session: id)
-                try? await Task.sleep(for: .seconds(1))
+                try? await timer.sleep(for: .seconds(1))
             }
         }
     }

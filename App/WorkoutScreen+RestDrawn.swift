@@ -21,10 +21,10 @@ extension WorkoutScreen {
         }
         // Skipped, its room closes with the move on showing the time it had at the tap: closed
         // as a rest that ran out is, on an empty rest, it read 0:00 as it went.
-        if let move = phase.move, move.isFromRest, let live,
+        if let leaving = phase.leavingRest, leaving.beat != nil, let live,
            let skippedAt = live.workoutSession.sets.last?.restSkippedAt,
-           let skipped = live.rest(), skipped.after == move.set,
-           let row = restRow(after: move.set, isBack: move.isBack, in: live.workoutSession)
+           let skipped = live.rest(), skipped.after == leaving.set,
+           let row = restRow(after: leaving.set, isBack: leaving.isBack, in: live.workoutSession)
         {
             // Held as a pause holds it, where the skip came in one: the time left at the tap.
             let left = skipped.remaining(atClock: skippedAt)
@@ -33,7 +33,7 @@ extension WorkoutScreen {
                 length: 0,
                 state: live.workoutSession.isPaused ? .paused(left: left) : .held(left: left),
             )
-            return DrawnRestBlock(row: row, above: move.isBack, block: block)
+            return DrawnRestBlock(row: row, above: leaving.isBack, block: block)
         }
         // Ended mid-rest, its room closes with the list showing the time it had.
         if let (rest, workoutSession) = phase.restLeft, !rest.isWithinExercise,

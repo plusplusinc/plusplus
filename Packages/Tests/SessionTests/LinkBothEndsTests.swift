@@ -19,6 +19,9 @@ struct LinkBothEndsTests {
     let watch: WatchWorkout
     /// What the Watch's resends of held actions wait on: still until a test moves it.
     let timer = StepClock()
+    /// The same for the phone's hellos and resends, so each arrives the first time or not until
+    /// a test says.
+    let phoneTimer = StepClock()
 
     init() throws {
         fixture = try HealthFixture()
@@ -45,6 +48,7 @@ struct LinkBothEndsTests {
             queue: wire.phoneQueued,
             defaults: fixture.defaults,
             now: now,
+            timer: phoneTimer,
         )
     }
 
@@ -118,13 +122,14 @@ struct LinkBothEndsTests {
     func phoneAsleep() async throws {
         let link = try await start()
         wire.sleepPhone()
+        let sends = wire.watchSends.withLock { $0 }
         let first = try #require(watch.live?.currentSet)
         watch.tap(.log(first))
         watch.tap(.extendRest(by: 15))
         watch.tap(.skipRest)
         let second = try #require(watch.live?.currentSet)
         watch.tap(.log(second))
-        try? await Task.sleep(for: .milliseconds(100))
+        #expect(await eventually { wire.watchSends.withLock { $0 } >= sends + 4 })
         #expect(session.workoutSession?.sets.isEmpty == true)
         let wrist = try #require(watch.live?.workoutSession.sets)
 
@@ -168,7 +173,9 @@ struct LinkBothEndsTests {
                 }
             }
         })
-        try? await Task.sleep(for: .milliseconds(300))
+        // The wrist holds its taps until the new launch says it has them, so by then it has heard
+        // each again.
+        #expect(await eventually { agree() })
         #expect(session.workoutSession?.sets.count == 1)
         #expect(session.workoutSession?.sets.first?.restAdjustment == 15)
         _ = link

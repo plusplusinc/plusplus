@@ -7,8 +7,15 @@ extension WorkoutPhase {
     /// the screen began itself. A set marked done ahead of its move is judged as the move it
     /// leads to: the mark holds, and the move plays.
     public func isCut(by action: WorkoutAction, in live: LiveWorkout?) -> Bool {
-        guard case let .beginCount(count) = action, case let .movingOn(move) = leadsTo, let live
-        else { return true }
-        return live.step(logging: move.set) != .nextExercise(to: count.set, way: move.way)
+        guard case let .beginCount(count) = action, let live else { return true }
+        switch leadsTo {
+        case let .movingOn(move):
+            return live.step(logging: move.set) != .nextExercise(to: count.set, way: move.way)
+        case let .leavingRest(leaving) where leaving.beat != nil:
+            return live.step(logging: leaving.set)
+                != .nextExercise(to: count.set, way: leaving.way)
+        default:
+            return true
+        }
     }
 }
