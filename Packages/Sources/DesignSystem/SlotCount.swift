@@ -111,6 +111,9 @@ struct SetRoom: View, Animatable {
     /// rest 2:00", "last set", on a line under the figures' units, going with them; nil where
     /// the caption line says them.
     let under: RowFocus?
+    /// A timed set's time in words, which at the accessibility sizes is under its "Start in", its
+    /// room kept there, under the count too, so nothing moves between them.
+    let time: String?
     var swap: CGFloat
 
     @ScaledMetric(relativeTo: CurrentFigure.textStyle) private var size = CurrentFigure.size
@@ -119,10 +122,16 @@ struct SetRoom: View, Animatable {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize.isAccessibilitySize) private var isLarge
 
-    init(figures: [RowFocus.Figure], rest: SlotCount?, under: RowFocus? = nil) {
+    init(
+        figures: [RowFocus.Figure],
+        rest: SlotCount?,
+        under: RowFocus? = nil,
+        time: String? = nil,
+    ) {
         self.figures = figures
         self.rest = rest
         self.under = under
+        self.time = time
         swap = rest?.isRunning == true ? 1 : 0
     }
 
@@ -187,10 +196,16 @@ struct SetRoom: View, Animatable {
             } else if let rest, rest.isRunning || rest.kind != .rest || !isLarge {
                 // Under a wait's countdown, an unseen line, so a timed slot keeps its height as a
                 // rest gives way to its count; at the largest sizes none under a rest not begun.
-                Text(verbatim: " ")
-                    .font(.ppFigureCaption)
-                    .padding(.top, Spacing.sm)
-                    .accessibilityHidden(true)
+                ZStack(alignment: .topLeading) {
+                    Text(verbatim: " ")
+                        .font(.ppFigureCaption)
+                    if isLarge, let time {
+                        AfterText(after: .init(time))
+                            .opacity(rest.kind.isStartIn ? coming : 0)
+                    }
+                }
+                .padding(.top, Spacing.sm)
+                .accessibilityHidden(true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -308,6 +323,10 @@ extension EnvironmentValues {
 }
 
 extension SlotCount.Kind {
+    fileprivate var isStartIn: Bool {
+        if case .startIn = self { true } else { false }
+    }
+
     /// The seconds left a countdown of this kind shows, `length` long. "Start in" reads at most
     /// its length, as it counts from after the slot has come in, so its 0:05 shows a full second
     /// at full strength; it reaches 0:00 and holds it a second before its set begins

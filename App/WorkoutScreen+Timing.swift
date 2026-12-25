@@ -102,14 +102,13 @@ extension WorkoutScreen {
     /// under it never move. During "Start in", the set's time in words, "30 seconds", stands
     /// at the line's trailing end where it fits beside the counter, else under it, as "next rest
     /// 0:30" will once it counts; the change comes in the same update as the slot's, so the line
-    /// changes once, with it.
+    /// changes once, with it. At the accessibility sizes the time is under "Start in" instead
+    /// (`SetRoom`).
     func timedCaption(_ focus: inout RowFocus, of item: WorkoutExercise, on set: PlannedSet) {
         guard case let .time(seconds) = item.plannedNumbers(round: set.round).target else { return }
-        focus.afterRoom = [
-            focus.after,
-            .init(RestBlock.spoken(Double(seconds), locale: locale)),
-        ]
-        .compactMap(\.self)
+        let time = RestBlock.spoken(Double(seconds), locale: locale)
+        focus.time = time
+        focus.afterRoom = [focus.after, .init(time)].compactMap(\.self)
         if case let .startIn(time?) = setWait(of: item.id, current: item.id)?.kind {
             focus.after = .init(time)
             focus.spokenAfter = time
@@ -182,7 +181,7 @@ extension WorkoutScreen {
 
     /// The current set's status as drawn, Start's beats included, which the key leaves out
     /// (`WorkoutKey.statusOfSet`).
-    private var drawnStatus: StatusOfSet? {
+    var drawnStatus: StatusOfSet? {
         phase.statusOfSet(shown: shown, stored: live, at: phase.drawnMoment)
     }
 

@@ -18,6 +18,7 @@ extension ExerciseSheet {
     func number(of part: SheetPart) -> Double {
         switch part {
         case let .plan(plan): held.wrappedValue.amount(of: plan)
+        case .heartRate: 0
         case .restAfterRound: rounds.map { Double(roundRestHold.shown(Int($0.seconds()))) } ?? 0
         }
     }
@@ -28,7 +29,7 @@ extension ExerciseSheet {
         switch part {
         case .plan(.rest): held.isRestAuto.animation(.quickChange)
         case .restAfterRound: roundsAuto?.animation(.quickChange)
-        case .plan: nil
+        case .plan, .heartRate: nil
         }
     }
 
