@@ -4,15 +4,6 @@ import OSLog
 import Session
 import WorkoutStore
 
-/// The Live Activity of one workout in progress; the widget extension holds its own copy of
-/// this type, matched by name, which draws it. Nonisolated: ActivityKit reads it off the main
-/// actor.
-nonisolated struct WorkoutActivityAttributes: ActivityAttributes {
-    typealias ContentState = WorkoutActivityState
-
-    var workoutSessionID: UUID
-}
-
 /// Keeps the workout's Live Activity in step with the workout: started with it, updated at
 /// every change to it, written or, in the app, as a rest or "Start in" moves on, and, no more often
 /// than `WorkoutActivityPace` lets it, as the Watch's heart rate arrives or stops being fresh, and

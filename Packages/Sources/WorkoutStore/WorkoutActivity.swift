@@ -2,16 +2,13 @@ import Foundation
 
 /// What the Live Activity shows of a workout in progress, on the Lock Screen, in the Dynamic
 /// Island, and in a paired Watch's Smart Stack: one small value, sent to the system at each
-/// change and drawn by the widget extension with no rules of its own.
+/// change and drawn by the widget extension with no rules of its own: what it draws once the
+/// content is stale is `drawn(isStale:)`'s.
 ///
 /// It is right with no update: a count it shows runs from dates the system ticks with the app
 /// asleep, and while resting its line already names the set that comes next, so a rest run out
 /// to 0:00 still reads "this is next". It changes only as the workout does: a log, a rest's
 /// +15 s or skip, a count begun, a pause, an edit, and a rest or count moving on in the app.
-///
-/// Its encoded shape is the widget extension's to decode, field for field
-/// (`WorkoutActivity/WorkoutActivityState.swift`, a copy while the extension doesn't link the
-/// package).
 public struct WorkoutActivityState: Codable, Hashable, Sendable {
     /// One set bar, as the Watch draws it: logged (purple), the one up (green), or one to do
     /// (gray).

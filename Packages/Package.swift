@@ -30,6 +30,8 @@ let package = Package(
         // the project.
         .library(name: "WorkoutStore", targets: ["WorkoutStore", "Health", "Session"]),
         .library(name: "DesignSystem", targets: ["DesignSystem"]),
+        // What the widget extension draws the Lock Screen card with, and no Apple Health code.
+        .library(name: "LockScreenCard", targets: ["DesignSystem", "WorkoutStore"]),
     ],
     dependencies: [
         .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", from: "1.19.4"),

@@ -1,6 +1,8 @@
 import ActivityKit
+import DesignSystem
 import SwiftUI
 import WidgetKit
+import WorkoutStore
 
 /// The workout's Live Activity: the Lock Screen card, the Dynamic Island in its three sizes,
 /// and the Watch's Smart Stack card. No buttons: a tap anywhere opens the app on its workout.
@@ -59,8 +61,8 @@ private struct FamilyCard: View {
                 .activitySystemActionForegroundColor(.white)
         default:
             LockScreenCard(state: state)
-                .activityBackgroundTint(Ink.background)
-                .activitySystemActionForegroundColor(Ink.primary)
+                .activityBackgroundTint(Color.pp(.background))
+                .activitySystemActionForegroundColor(Color.pp(.textPrimary))
         }
     }
 }
@@ -71,7 +73,7 @@ struct PlusPlusMark: View {
         Text(verbatim: "++")
             .fontWeight(.bold)
             .fontDesign(.monospaced)
-            .foregroundStyle(Ink.accent)
+            .foregroundStyle(Color.pp(.accent))
             .accessibilityLabel(Text(verbatim: "PlusPlus"))
     }
 }
@@ -145,11 +147,11 @@ private struct CompactFigure: View {
                 CountText(count: count)
                     .fontWeight(.semibold)
                     .fontDesign(.monospaced)
-                    .foregroundStyle(Ink.primary)
+                    .foregroundStyle(Color.pp(.textPrimary))
             }
         } else if state.isFinishing {
             if !isLimited {
-                Text("done").foregroundStyle(Ink.secondary)
+                Text("done").foregroundStyle(Color.pp(.textSecondary))
             }
         } else if let reps = state.figures.first {
             // The reps alone: each side of the camera has about 52 pt before the island
@@ -158,11 +160,11 @@ private struct CompactFigure: View {
                 Text(reps.number)
                     .fontWeight(.semibold)
                     .fontDesign(.monospaced)
-                    .foregroundStyle(Ink.primary)
+                    .foregroundStyle(Color.pp(.textPrimary))
                 if !isLimited {
                     Text(reps.unit)
                         .font(.footnote.weight(.medium))
-                        .foregroundStyle(Ink.secondary)
+                        .foregroundStyle(Color.pp(.textSecondary))
                 }
             }
             .lineLimit(1)
@@ -182,7 +184,7 @@ private struct MinimalFigure: View {
             CountText(count: count)
                 .font(.caption.weight(.semibold))
                 .fontDesign(.monospaced)
-                .foregroundStyle(Ink.primary)
+                .foregroundStyle(Color.pp(.textPrimary))
         } else {
             PlusPlusMark()
                 .font(.caption)

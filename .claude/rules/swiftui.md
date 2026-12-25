@@ -78,8 +78,8 @@ of the types that draw it, with its timings in named constants. Change them with
 - The Watch: `SetPage`, `AroundPages.swift`, `WatchKey`, `WatchMotion`, `WatchFace`.
 - The Lock Screen card, the island, and the Watch's Smart Stack card: `LockScreenCard`,
   `ActivityParts.swift` (`NextText`, `rolls(on:reduceMotion:)`), `WorkoutActivityWidget`, in
-  `WorkoutActivity/`, which links no package: its colorsets copy `DesignSystem`'s. What they
-  show is `LiveWorkout.activityState(at:heartRate:hadHeartRate:locale:)`'s.
+  `WorkoutActivity/`. What they show is `LiveWorkout.activityState(at:heartRate:hadHeartRate:locale:)`'s, and
+  past a count's end `WorkoutActivityState.drawn(isStale:)`'s.
 - Drawer, Workouts: `SideDrawer`, `DrawerPhase`, `DrawerSwipe`, `DrawerMenu`, `DrawerButtonStyle`,
   `WorkoutsScreen`, `WorkoutRow`, `LengthSheet`, `NeedsHeader`. The drawer's mark and a trip through it: `drawerMarks()`, `DrawerTripMotion`,
   `AppSession.show(_:after:throughDrawer:markWait:)`. Routine: `WeekScreen`, `DayToggles`, `OrderRow`, `RowArrival`, `OrderTurn`, `WorkoutNext`, `WorkoutScreen+Week.swift` (`NextMenu`).
