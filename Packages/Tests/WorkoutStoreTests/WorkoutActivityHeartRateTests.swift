@@ -40,8 +40,8 @@ extension WorkoutActivityTests {
         let (logged, now) = WatchFixture.allLogged.live
         let read = Self.reading(at: now)
         #expect(try Self.heartRate(logged, read, at: now) == nil)
-        #expect(logged.activityStaleDate(after: now, heartRate: read) == nil)
-        #expect(logged.activityWake(after: now, heartRate: read) == nil)
+        #expect(logged.activityUpdate(at: now, heartRate: read)?.staleDate == nil)
+        #expect(logged.activityUpdate(at: now, heartRate: read)?.wake == nil)
 
         let workout = try Workout(name: "Core", exercises: [
             Self.row("plank", sets: 1, .time(seconds: 30), rest: 30),
@@ -50,7 +50,7 @@ extension WorkoutActivityTests {
         let end = try live.workoutSession.date(ofClock: #require(live.timedSet).endClock)
         let last = Self.reading(at: end)
         #expect(try Self.heartRate(live, last, at: end + 1) == nil)
-        #expect(live.activityStaleDate(after: end + 1, heartRate: last) == nil)
+        #expect(live.activityUpdate(at: end + 1, heartRate: last)?.staleDate == nil)
     }
 
     @Test("What a timed set's count leaves carries no heart rate, though the count's state does")
@@ -71,11 +71,11 @@ extension WorkoutActivityTests {
             let (live, now) = fixture.live
             let read = Self.reading(at: now - 2)
             let newer = Self.reading(at: now)
-            #expect(live.activityStaleDate(after: now, heartRate: read) == read.stale)
-            #expect(live.activityStaleDate(after: now, heartRate: newer) == newer.stale)
-            #expect(live.activityWake(after: now, heartRate: read) == read.stale)
-            #expect(live.activityStaleDate(after: now, heartRate: nil) == nil)
-            #expect(live.activityStaleDate(after: read.stale, heartRate: read) == nil)
+            #expect(live.activityUpdate(at: now, heartRate: read)?.staleDate == read.stale)
+            #expect(live.activityUpdate(at: now, heartRate: newer)?.staleDate == newer.stale)
+            #expect(live.activityUpdate(at: now, heartRate: read)?.wake == read.stale)
+            #expect(live.activityUpdate(at: now, heartRate: nil)?.staleDate == nil)
+            #expect(live.activityUpdate(at: read.stale, heartRate: read)?.staleDate == nil)
         }
     }
 
@@ -88,12 +88,12 @@ extension WorkoutActivityTests {
             let change = try #require(live.activityChange(after: now))
             let old = Self.reading(at: now - HeartRate.shownFor + 1)
             #expect(old.stale < change)
-            #expect(live.activityStaleDate(after: now, heartRate: old) == change)
-            #expect(live.activityWake(after: now, heartRate: old) == old.stale)
+            #expect(live.activityUpdate(at: now, heartRate: old)?.staleDate == change)
+            #expect(live.activityUpdate(at: now, heartRate: old)?.wake == old.stale)
             // Read just before the count's end, the count is first.
             let late = change - 1
             let new = Self.reading(at: late)
-            #expect(live.activityWake(after: late, heartRate: new) == change)
+            #expect(live.activityUpdate(at: late, heartRate: new)?.wake == change)
         }
     }
 }

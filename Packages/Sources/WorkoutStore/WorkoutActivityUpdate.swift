@@ -1,0 +1,82 @@
+import Foundation
+
+/// The Live Activity as it should stand at a moment: what it shows, and when that next changes
+/// with nothing written.
+public struct WorkoutActivityUpdate: Equatable, Sendable {
+    public var state: WorkoutActivityState
+    /// The workout's next change (`LiveWorkout.activityChange(after:)`).
+    public var change: Date?
+    /// When the heart rate shown stops being fresh; nil with none shown.
+    public var heartRateStale: Date?
+
+    /// When the activity goes stale: at the workout's next change, so the card moves on with the
+    /// app asleep, or, with none ahead, as its heart rate stops being fresh. There is one stale
+    /// date, so while a count runs with the app asleep, an old heart rate can stay until that
+    /// count ends.
+    public var staleDate: Date? {
+        change ?? heartRateStale
+    }
+
+    /// When the app, awake, next works the activity out again with nothing written: at the
+    /// workout's next change or as the heart rate stops being fresh, whichever is first.
+    public var wake: Date? {
+        [change, heartRateStale].compactMap(\.self).min()
+    }
+
+    /// Whether the workout is as `other` has it, so only the heart rate, and the stale date it
+    /// moves, can differ.
+    func isSameWorkout(as other: Self) -> Bool {
+        var state = state
+        state.heartRate = other.state.heartRate
+        return state == other.state && change == other.change
+    }
+}
+
+extension LiveWorkout {
+    /// The Live Activity to have at `now`; nil when there is none (`activityState(at:)`).
+    /// `heartRate` is the Watch's latest reading.
+    public func activityUpdate(
+        at now: Date,
+        heartRate: HeartRate? = nil,
+        locale: Locale = .current,
+    ) -> WorkoutActivityUpdate? {
+        activityState(at: now, heartRate: heartRate, locale: locale).map { state in
+            WorkoutActivityUpdate(
+                state: state,
+                change: activityChange(after: now),
+                heartRateStale: activityHeartRate(heartRate, at: now)?.stale,
+            )
+        }
+    }
+}
+
+/// When the Live Activity's updates go to the system. The Watch can send a reading every second,
+/// far more updates than an activity needs, so one that changes only the heart rate goes no
+/// sooner than `heartRateGap` after the last update. A change to the workout goes at once.
+public struct WorkoutActivityPace: Sendable {
+    public static let heartRateGap: TimeInterval = 5
+
+    private var sent: (update: WorkoutActivityUpdate, at: Date)?
+
+    public init() { }
+
+    /// When `update`, worked out at `now`, is to go: `now`, or later for a heart rate that waits;
+    /// nil when it shows what the last one sent does. At a later date, work the update out again
+    /// rather than keep this one, so the newest reading goes.
+    public func due(_ update: WorkoutActivityUpdate, at now: Date) -> Date? {
+        guard let sent else { return now }
+        if update.state == sent.update.state, update.staleDate == sent.update.staleDate {
+            return nil
+        }
+        let takesHeartRateOff = update.state.heartRate == nil && sent.update.state.heartRate != nil
+        guard update.isSameWorkout(as: sent.update), !takesHeartRateOff else { return now }
+        // The number showing never stays past its time, even with a newer one waiting.
+        let gapEnd = sent.at + Self.heartRateGap
+        return max(now, min(gapEnd, sent.update.heartRateStale ?? gapEnd))
+    }
+
+    /// Notes that `update` went at `now`, from which the next heart rate's wait counts.
+    public mutating func send(_ update: WorkoutActivityUpdate, at now: Date) {
+        sent = (update, now)
+    }
+}
