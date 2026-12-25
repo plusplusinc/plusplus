@@ -44,33 +44,33 @@ struct HeartRateStandingTests {
     @Test("Too high comes after 10 s outside, and in range at the first reading back")
     func tooHigh() throws {
         let live = try Self.ride()
-        let climbed = [(195.0, 140.0), (200, 143), (205, 144), (210, 145)]
+        let climbed = [(195.0, 140.0), (200, 144), (205, 144), (210, 145)]
         #expect(Self.standing(live, climbed, at: 209.9) == .reading(beats: 144, .inRange))
         #expect(Self.standing(live, climbed, at: 210) == .reading(beats: 145, .tooHigh))
         let back = climbed + [(215, 140)]
         #expect(Self.standing(live, back, at: 215) == .reading(beats: 140, .inRange))
         // Out again, it waits again.
-        let again = back + [(220, 143)]
-        #expect(Self.standing(live, again, at: 229) == .reading(beats: 143, .inRange))
-        #expect(Self.standing(live, again, at: 230) == .reading(beats: 143, .tooHigh))
+        let again = back + [(220, 144)]
+        #expect(Self.standing(live, again, at: 229) == .reading(beats: 144, .inRange))
+        #expect(Self.standing(live, again, at: 230) == .reading(beats: 144, .tooHigh))
     }
 
-    @Test("1 or 2 beats outside neither start a wait nor end what is said")
+    @Test("1 to 3 beats outside neither start a wait nor end what is said")
     func nearTheEdge() throws {
         let live = try Self.ride()
-        let near = stride(from: 200.0, through: 300, by: 5).map { ($0, 142.0) }
-        #expect(Self.standing(live, near, at: 300) == .reading(beats: 142, .inRange))
+        let near = stride(from: 200.0, through: 300, by: 5).map { ($0, 143.0) }
+        #expect(Self.standing(live, near, at: 300) == .reading(beats: 143, .inRange))
         // One further out, then back near the edge, isn't 10 s of it.
-        let spike = near + [(305, 143), (310, 142), (315, 142)]
-        #expect(Self.standing(live, spike, at: 320) == .reading(beats: 142, .inRange))
+        let spike = near + [(305, 144), (310, 143), (315, 143)]
+        #expect(Self.standing(live, spike, at: 320) == .reading(beats: 143, .inRange))
 
-        let high = near + [(305, 143), (310, 143), (315, 143), (320, 141), (325, 142)]
-        #expect(Self.standing(live, high, at: 325) == .reading(beats: 142, .tooHigh))
+        let high = near + [(305, 144), (310, 144), (315, 144), (320, 141), (325, 143)]
+        #expect(Self.standing(live, high, at: 325) == .reading(beats: 143, .tooHigh))
         #expect(Self.standing(live, high + [(330, 140)], at: 330) == .reading(beats: 140, .inRange))
 
         // Near the low edge as the first 90 s end, though far below it before.
-        let climbed = stride(from: 0.0, through: 80, by: 5).map { ($0, 100.0) } + [(85, 119)]
-        #expect(Self.standing(live, climbed, at: 95) == .reading(beats: 119, .inRange))
+        let climbed = stride(from: 0.0, through: 80, by: 5).map { ($0, 100.0) } + [(85, 117)]
+        #expect(Self.standing(live, climbed, at: 95) == .reading(beats: 117, .inRange))
     }
 
     @Test("Too low stays quiet for each set's first 90 s; too high doesn't")
@@ -183,8 +183,8 @@ struct HeartRateStandingTests {
                 return beats
             }
             let (places, crossings) = try Self.changes(ride)
-            // 2 to 18 over these rides, from 42 to 81 crossings; 24 to 37 without the margin.
-            #expect(places <= 18, "\(places) of \(crossings), seed \(seed)")
+            // 0 to 9 over these rides, from 42 to 81 crossings; 24 to 37 without the margin.
+            #expect(places <= 9, "\(places) of \(crossings), seed \(seed)")
         }
     }
 }
