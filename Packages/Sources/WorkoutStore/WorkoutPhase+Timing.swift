@@ -92,14 +92,4 @@ extension WorkoutPhase {
         guard case let .ending(ending) = self else { return nil }
         return ending.tookOver
     }
-
-    /// Coming back to a set out of a rest, whose end began the set's count: within one exercise
-    /// as it swaps back, or on a move, or with no motion a fade, from the rest's word. A set then
-    /// is in its "Start in" or, timed with none due, already counts.
-    public var isLeavingRest: Bool {
-        if case .fadingOn(_, _, true) = self {
-            return true
-        }
-        return resting?.beat == .returning || move?.isFromRest == true
-    }
 }
