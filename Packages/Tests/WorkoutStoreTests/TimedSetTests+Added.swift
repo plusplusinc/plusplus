@@ -23,6 +23,23 @@ extension TimedSetTests {
         #expect(after.count == SetCount(set: set, startClock: 9, added: 15))
     }
 
+    /// An edit while the screen is on its way leaves the count of the set it moved off.
+    @Test("A start heard for another set leaves behind the +15 s tapped on the one held")
+    func adoptingAnotherSetDropsAdded() throws {
+        let extended = try Self.extended()
+        var edited = extended.workout
+        edited.exercises.swapAt(0, 1)
+        let moved = try #require(extended.handling(
+            .edited(edited, isOnTheWay: true),
+            at: Self.at(21),
+        ))
+        let next = try #require(moved.currentSet)
+        #expect(moved.workoutSession.count?.set == extended.currentSet, "The old count is held")
+        let heard = SetCount(set: next, startClock: 25)
+        let after = try #require(moved.applying(.beginCount(heard), at: Self.at(22)))
+        #expect(after.count == heard)
+    }
+
     @Test("A set logged after +15 s keeps its longer length, and the seconds it had left")
     func loggedCountKeepsAdded() throws {
         let extended = try Self.extended()
