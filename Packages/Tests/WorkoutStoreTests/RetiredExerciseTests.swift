@@ -119,6 +119,40 @@ struct RetiredExerciseTests {
         }
     }
 
+    private static func renaming(_ id: String, to name: String) throws -> ExerciseList {
+        var settings = try #require(Exercise.builtIn(id: id)).settings
+        settings.name = name
+        return ExerciseList.builtIn.customizing(id, to: settings)
+    }
+
+    @Test("The old one's new name is taken for every other exercise, not for itself")
+    func renamedNameIsTaken() throws {
+        let list = try Self.renaming(Self.retiredID, to: "Road lunge")
+        for id in [nil, Self.offeredID, "push-up", "created:other"] {
+            #expect(!CreatedExercise.canAdd(named: "road lunge", to: list, besides: id))
+            #expect(CreatedExercise.canAdd(named: "Path lunge", to: list, besides: id))
+        }
+        #expect(CreatedExercise.canAdd(named: "Road lunge", to: list, besides: Self.retiredID))
+        #expect(!CreatedExercise.canAdd(named: "Walking lunge", to: list, besides: "push-up"))
+    }
+
+    @Test(
+        "Each saves with the name they share, unchanged, in another case, or gone back to",
+        arguments: [retiredID, offeredID],
+    )
+    func sharedNameSaves(id: String) throws {
+        let lists = try [
+            .builtIn,
+            Self.renaming(Self.retiredID, to: "Road lunge"),
+            Self.renaming(Self.offeredID, to: "Road lunge"),
+        ]
+        for list in lists {
+            for name in ["Walking lunge", "walking lunge"] {
+                #expect(CreatedExercise.canAdd(named: name, to: list, besides: id))
+            }
+        }
+    }
+
     @Test("Log compares each with its own: no gain for the one offered over 10 per side")
     func noFalseGain() {
         let before = LogFixture.workoutSession(daysAgo: 2, Side.allCases.map {

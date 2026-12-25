@@ -93,6 +93,11 @@ public struct ExerciseList: Equatable, Sendable {
         byID[id]
     }
 
+    /// The built-ins no longer offered (`Exercise.retired`), as customized.
+    private var retired: [Exercise] {
+        Exercise.retired.compactMap { exercise(id: $0.id) }
+    }
+
     /// The exercises whose names contain the query, A to Z, by the search's folding.
     public func matching(_ query: String) -> [Exercise] {
         all.matching(query)
@@ -102,9 +107,14 @@ public struct ExerciseList: Equatable, Sendable {
     /// a rename may keep its own name, or change only its case. A renamed built-in's shipped name
     /// stays taken, so clearing its customizations can never leave two exercises with one name.
     /// Its own name exactly is never taken, so two stored under names the rule judges the same,
-    /// as before a change to it, can each still save.
+    /// as before a change to it, can each still save; nor is the name it shipped with, which a
+    /// built-in no longer offered shares with the one that took its place. That one's name counts
+    /// too, as a saved row still shows it.
     public func hasExercise(named name: String, besides id: String? = nil) -> Bool {
         if let id, exercise(id: id)?.name == name.trimmingCharacters(in: .whitespacesAndNewlines) {
+            return false
+        }
+        if let shipped = id.flatMap(Exercise.builtIn(id:)), [shipped].hasExercise(named: name) {
             return false
         }
         func isTaken(in exercises: [Exercise]) -> Bool {
@@ -113,7 +123,7 @@ public struct ExerciseList: Equatable, Sendable {
         }
         let renamed = customizationsByID.values.filter { $0.changed.contains(.name) }
             .compactMap { Exercise.builtIn(id: $0.exerciseID) }
-        return isTaken(in: all) || isTaken(in: renamed)
+        return isTaken(in: all + retired) || isTaken(in: renamed)
     }
 
     /// Whether a search for `query` offers to create an exercise of that name: something is
@@ -244,8 +254,7 @@ extension ExerciseList {
     /// changes.
     public func exercises(using piece: Equipment) -> [Exercise] {
         // One no longer offered counts too, on a piece it was customized to use.
-        (all + Exercise.retired.compactMap { exercise(id: $0.id) })
-            .filter { $0.equipment.contains(piece) }
+        (all + retired).filter { $0.equipment.contains(piece) }
     }
 
     /// The list with the piece `created` in it, or in place of the one with its id, its name and
