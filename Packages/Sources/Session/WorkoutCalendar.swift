@@ -150,9 +150,12 @@ public final class WorkoutCalendar {
                 self.id = nil
             } else if let plan {
                 let choice = choices
-                switch try await writer.write(plan, in: id, now: now(), calendar: .current) {
-                case let .kept(kept):
-                    id = kept
+                switch await writer.place(for: plan, id: id, now: now(), calendar: .current) {
+                case let .found(found):
+                    id = found
+                    try await writer.write(plan, in: found, now: now(), calendar: .current)
+                case .notNeeded:
+                    break
                 case .gone:
                     id = nil
                     if choice == choices {

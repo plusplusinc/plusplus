@@ -49,7 +49,7 @@ struct TimeSheet: View {
                     wheel: wheel,
                 )
                 reminder
-                calendar
+                calendarCard
             }
         }
     }
@@ -127,7 +127,7 @@ struct TimeSheet: View {
 
     // MARK: The calendar
 
-    private var calendar: some View {
+    private var calendarCard: some View {
         let calendar = session.calendar
         return CalendarCard(
             isOn: Binding { calendar.isShownOn } set: { isOn in

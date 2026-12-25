@@ -24,11 +24,16 @@ extension AppSession {
         take(worked, trainedAt: trained, isInProgress: isInProgress)
     }
 
-    /// Once the reminders the system holds and the calendar are those of everything changed so
-    /// far, as the app leaves the front: it may be suspended next.
-    public func landUpcoming() async {
+    /// Once the reminders the system holds are those of everything changed so far, as the app
+    /// leaves the front: it may be suspended next.
+    public func landReminders() async {
         take(workedOutUpcoming, trainedAt: trainedAt, isInProgress: isInProgress)
         await reminders.landed()
+    }
+
+    /// `landReminders()` for the calendar. Apart, so neither waits on the other's service.
+    public func landCalendar() async {
+        take(workedOutUpcoming, trainedAt: trainedAt, isInProgress: isInProgress)
         await calendar.landed()
     }
 

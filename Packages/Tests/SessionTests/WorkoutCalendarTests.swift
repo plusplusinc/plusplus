@@ -102,6 +102,35 @@ struct WorkoutCalendarTests {
         #expect(fake.ours.first?.events.map(\.id) == ["theirs"])
     }
 
+    @Test("Turning it off keeps an event of the person's own years away", arguments: [-9, -3, 3, 9])
+    func farEventsStay(years: Int) async throws {
+        let fake = FakeCalendars(.allowed)
+        let calendar = await turnedOn(fake)
+        let far = try #require(Calendar.current.date(byAdding: .year, value: years, to: .now))
+        fake.phone.withLock {
+            $0.calendars["made 1"]?.events.append(PlacedEvent(
+                id: "theirs",
+                event: CalendarEvent(title: "Marathon", startsAt: far, endsAt: far),
+                isOurs: false,
+            ))
+        }
+        await calendar.choose(false)
+        await calendar.landed()
+        #expect(fake.ours.first?.events.map(\.id) == ["theirs"])
+    }
+
+    @Test("Made, but with its first events refused, it is written again and not made twice")
+    func firstWriteFails() async {
+        let fake = FakeCalendars(.allowed)
+        fake.phone.withLock { $0.failsNext = true }
+        let calendar = await turnedOn(fake)
+        #expect(fake.titles == [])
+        calendar.refresh()
+        await calendar.landed()
+        #expect(fake.phone.withLock { $0.made } == 1)
+        #expect(fake.titles == ["Push", "Pull"])
+    }
+
     @Test("Deleted in Calendar, it reads off and isn't made again until turned on")
     func deleted() async {
         let fake = FakeCalendars(.allowed)

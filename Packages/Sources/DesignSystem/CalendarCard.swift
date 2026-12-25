@@ -1,8 +1,9 @@
 #if os(iOS)
 import SwiftUI
 
-/// Whether the workouts coming are kept in Calendar, on the system's switch. With the calendar
-/// off for the app in iOS Settings (`isRefused`), it says so under the switch, with a green button
+/// Whether the workouts coming are kept in Calendar: one row, "Add to Calendar" and the system's
+/// switch, the words wrapping beside it at large text. With the calendar off for the app in iOS
+/// Settings (`isRefused`), it says so under the switch, with a green button
 /// that goes there, as `ReminderCard` does.
 public struct CalendarCard: View {
     @Binding private var isOn: Bool
@@ -18,7 +19,7 @@ public struct CalendarCard: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Toggle(isOn: $isOn) {
-                Text("Calendar")
+                Text("Add to Calendar")
                     .font(.ppRowTitle)
                     .foregroundStyle(.pp(.textPrimary))
             }
