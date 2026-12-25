@@ -4,8 +4,7 @@ import SwiftUI
 import WorkoutStore
 
 // What stays put at the top of Log: the month, with the count of every workout across from it, and
-// the calendar, whose weeks go back to the first of them. The days it shows are named in the bar
-// (`rangeText`).
+// the calendar, whose weeks go back to the first of them.
 
 extension LogScreen {
     /// The weeks the calendar shows at once: at the accessibility sizes fewer, so the workouts
@@ -61,12 +60,16 @@ extension LogScreen {
     }
 
     /// The month the calendar shows, or the two it crosses, changing at once as it scrolls.
+    /// VoiceOver reads the days shown, "October 25 to November 21".
     private func month(_ weeks: LogWeeks) -> some View {
         Text(weeks.monthText(from: firstWeek, count: weekCount, locale: locale))
             .font(.ppRowTitle)
             .foregroundStyle(.pp(.textPrimary))
             .contentTransition(.identity)
             .geometryGroup()
+            .accessibilityLabel(
+                weeks.spokenRange(from: firstWeek, count: weekCount, locale: locale),
+            )
             .accessibilityAddTraits(.isHeader)
     }
 
@@ -104,24 +107,5 @@ extension LogScreen {
         withAnimation(reduceMotion ? nil : .scroll) {
             firstWeek = week
         }
-    }
-
-    /// The days the calendar shows, trailing in the bar, changing as it scrolls. Always there,
-    /// empty until the log is read, so the bar never puts the item in or takes it out. Its
-    /// numbers are set in SF Mono, but the bar draws a system font's monospaced design in the
-    /// default one, in a run, a text of its own, or a `UIFont`, so they show in SF Pro; only a
-    /// named font kept its face.
-    func rangeText(_ weeks: LogWeeks?) -> some View {
-        let text = weeks?.rangeText(from: firstWeek, count: weekCount, locale: locale) ?? ""
-        let spoken = weeks?.spokenRange(from: firstWeek, count: weekCount, locale: locale) ?? ""
-        return Text(AttributedString.monoNumbers(text, font: .ppRowDetailNumber))
-            .font(.ppRowDetail)
-            .foregroundStyle(.pp(.textSecondary))
-            .lineLimit(1)
-            .fixedSize()
-            .contentTransition(.identity)
-            .accessibilityLabel(spoken)
-            .accessibilityShown(weeks != nil)
-            .hiddenBehindDrawer()
     }
 }
