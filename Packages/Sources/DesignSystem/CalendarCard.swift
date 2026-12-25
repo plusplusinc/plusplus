@@ -9,6 +9,7 @@ import SwiftUI
 public struct CalendarCard: View {
     @Binding private var isOn: Bool
     private let detail: Detail?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// What shows under the switch, and what its button does.
     public enum Detail {
@@ -35,12 +36,14 @@ public struct CalendarCard: View {
             switch detail {
             case let .saved(name, color, open):
                 Button(action: open) {
-                    HStack(spacing: Spacing.sm) {
+                    calendarLabel {
                         Image(systemName: "calendar")
                             .foregroundStyle(ReadableTint(color: color))
                             .accessibilityHidden(true)
-                        Text(name)
-                        leavingArrow
+                        HStack(spacing: Spacing.sm) {
+                            Text(name)
+                            leavingArrow
+                        }
                     }
                 }
                 .buttonStyle(.pillOnSurface)
@@ -66,6 +69,14 @@ public struct CalendarCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .valueRowFill()
+    }
+
+    /// The symbol beside the name, and over it at the accessibility sizes, where beside it even
+    /// "PlusPlus" broke in two.
+    private var calendarLabel: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: Spacing.xs))
+            : AnyLayout(HStackLayout(spacing: Spacing.sm))
     }
 
     /// After the words of a button that opens another app.

@@ -28,31 +28,22 @@ struct CalendarCardSnapshotTests {
         assertThemedSnapshots(of: cards, width: 390, includingLight: true)
     }
 
-    struct Ground: CustomTestStringConvertible {
-        let testDescription: String
-        let environment: EnvironmentValues
-
-        init(_ scheme: ColorScheme, isVoid: Bool, _ contrast: ColorSchemeContrast) {
-            var environment = EnvironmentValues()
-            environment.colorScheme = scheme
-            environment.isVoid = isVoid
-            environment.isOnSheet = true
-            environment._colorSchemeContrast = contrast
-            self.environment = environment
-            testDescription = "\(scheme), Void \(isVoid), \(contrast) contrast"
-        }
+    enum Drawn: CaseIterable {
+        case light
+        case dark
+        case void
     }
 
     @Test(
         "A calendar's color shows on the button only where it reads, else its words' color",
-        arguments: [
-            (ColorScheme.light, false), (.dark, false), (.dark, true),
-        ].flatMap { scheme, isVoid in
-            [ColorSchemeContrast.standard, .increased].map { Ground(scheme, isVoid: isVoid, $0) }
-        },
+        arguments: Drawn.allCases, [ColorSchemeContrast.standard, .increased],
     )
-    func tint(ground: Ground) {
-        let environment = ground.environment
+    func tint(look: Drawn, contrast: ColorSchemeContrast) {
+        var environment = EnvironmentValues()
+        environment.colorScheme = look == .light ? .light : .dark
+        environment.isVoid = look == .void
+        environment.isOnSheet = true
+        environment._colorSchemeContrast = contrast
         let pill = Color.pp(.pillOnSurface).resolve(in: environment)
         let steps: [Float] = [0, 0.25, 0.5, 0.75, 1]
         var kept = 0
