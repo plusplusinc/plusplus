@@ -49,7 +49,7 @@ final class FakeHealth: Sendable {
     let asksToAttachHeartRate = Mutex(false)
     /// How many times Apple's sheet for heart rate came up.
     let heartRateAsks = Mutex(0)
-    /// Whether that sheet is answered with Allow; swiped away, it stays unanswered.
+    /// Whether that sheet is answered with Allow; if not, it stays unanswered.
     let allowsHeartRate = Mutex(true)
     /// Whether the person lets heart rate be attached.
     let attachesHeartRate = Mutex(true)

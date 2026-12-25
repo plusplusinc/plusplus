@@ -75,9 +75,14 @@ extension HealthSaving {
 
     /// Brings up Apple's sheet for heart rate, once ever on this device, for someone who let the
     /// app save workouts before it asked to attach heart rate to them, and returns whether it
-    /// did. Kept as asked just before the sheet goes up, so neither the app closed under it nor
-    /// the sheet swiped away brings it back. Nothing is kept while there is nothing to ask, or
-    /// once `isRightMoment`, looked at last, no longer holds.
+    /// did. Kept as asked just before the sheet goes up, so the app closed under it doesn't bring
+    /// it back. Nothing is kept while there is nothing to ask, or once `isRightMoment`, looked at
+    /// last, no longer holds.
+    ///
+    /// The sheet can cost what was allowed before. On iOS 27.3's simulator it can't be swiped
+    /// away, and from the moment it is up the app can't read heart rate until it is answered:
+    /// closed under it, Log offers to ask again (`HealthHeartRate.offers`); answered with Don't
+    /// Allow, reading stays off, and only Apple's settings turn it back on.
     func askToAttach(while isRightMoment: () -> Bool) async -> Bool {
         guard !isAsking, !defaults.bool(forKey: Self.askedToAttachKey) else { return false }
         isAsking = true
@@ -102,7 +107,8 @@ extension AppSession {
 
     /// Asks, once ever, to attach heart rate to the workouts in Apple Health, on the screen after
     /// one done with the Watch, then catches up: allowed, the workout just finished gets its own
-    /// (`HeartRateWait`). Refused, workouts go on saving without.
+    /// (`HeartRateWait`). Refused, workouts go on saving without, and the app can no longer read
+    /// heart rate from Health either (`HealthSaving.askToAttach(while:)`).
     public func askToAttachHeartRate() async {
         guard showsFinishWithWatch,
               await health.askToAttach(while: { showsFinishWithWatch })

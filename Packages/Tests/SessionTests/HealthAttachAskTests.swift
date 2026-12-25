@@ -62,7 +62,7 @@ struct HealthAttachAskTests {
         #expect(asks == 1)
     }
 
-    @Test("Refused or swiped away, workouts go on saving, and it never comes back by itself")
+    @Test("Refused or left unanswered, workouts go on saving, and it never comes back by itself")
     func notAllowed() async throws {
         health.allowsHeartRate.withLock { $0 = false }
         let session = try await finished()

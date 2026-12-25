@@ -61,8 +61,9 @@ public struct HealthClient: Sendable {
     public var save: @Sendable (
         _ workout: HealthWorkout, _ attachingHeartRate: Bool,
     ) async throws -> HealthSaved
-    /// Whether the person was never asked to let the app read heart rate, so asking would bring
-    /// Apple's sheet up. Health never says what they answered.
+    /// Whether the person was never asked to let the app read heart rate, or left the last sheet
+    /// that asked unanswered, so asking would bring Apple's sheet up. Health never says what they
+    /// answered.
     public var asksForHeartRate: @Sendable () async -> Bool
     /// Brings up Apple's sheet, asking to read heart rate and to write it, only to attach it to
     /// workouts; returns at once if both were answered before.
@@ -72,7 +73,7 @@ public struct HealthClient: Sendable {
     /// reads as refused, not as never asked, so only this tells.
     public var asksToAttachHeartRate: @Sendable () async -> Bool
     /// Whether the person lets the app attach heart rate to the workouts it saves: apart from
-    /// `access`, so a no to it leaves saving on.
+    /// `access`, so a no to it leaves saving on. A no to the whole sheet turns reading off too.
     public var attachesHeartRate: @Sendable () -> Bool
     /// The heart rate Health has over a stretch of time, in order, from the one source with the
     /// most of it. Empty with none, and just the same when the person said no.
