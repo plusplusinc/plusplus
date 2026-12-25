@@ -34,7 +34,7 @@ public struct WorkoutSummary: Equatable, Sendable {
         Self.length(seconds)
     }
 
-    private static func minutes(_ seconds: Int) -> Int {
+    fileprivate static func minutes(_ seconds: Int) -> Int {
         let fives = (Double(seconds) / 300).rounded()
         return max(5, Int(fives) * 5)
     }
@@ -84,6 +84,12 @@ extension Workout {
             total += rest(after: set, before: next)
         }
         return total
+    }
+
+    /// The length its row reads, in minutes (`WorkoutSummary.minutes`), without the rest of its
+    /// shape.
+    public var minutes: Int {
+        WorkoutSummary.minutes(estimatedSeconds)
     }
 
     /// The length its row reads (`WorkoutSummary.length`), without the rest of its shape; nil

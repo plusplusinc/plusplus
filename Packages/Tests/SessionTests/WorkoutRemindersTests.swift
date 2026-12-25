@@ -12,6 +12,7 @@ struct WorkoutRemindersTests {
         workoutID: UUID(),
         isNext: true,
         name: "Push",
+        minutes: 45,
     )]
 
     init() throws {
