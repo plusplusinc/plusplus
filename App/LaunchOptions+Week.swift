@@ -35,7 +35,7 @@ extension LaunchOptions {
     private static let extraWorkouts: [(String, [String])] = [
         ("Core and carries before work", ["plank", "farmers-carry", "dead-bug"]),
         ("Hotel room circuit", ["push-up", "bodyweight-squat", "glute-bridge"]),
-        ("Sunday long walk and stretch", ["walking-lunge", "inchworm"]),
+        ("Sunday long walk and stretch", ["walking-lunge-alternating", "inchworm"]),
     ]
 
     private static let longNames = [
@@ -84,7 +84,7 @@ extension LaunchOptions {
     private static let weekWorkouts: [(String, [String])] = [
         ("Push", ["barbell-bench-press", "overhead-press", "triceps-extension"]),
         ("Pull", ["barbell-row", "pull-up", "biceps-curl"]),
-        ("Legs", ["barbell-back-squat", "romanian-deadlift", "walking-lunge"]),
+        ("Legs", ["barbell-back-squat", "romanian-deadlift", "walking-lunge-alternating"]),
     ]
 
     /// The start of a "2026-11-25" day in the phone's calendar.

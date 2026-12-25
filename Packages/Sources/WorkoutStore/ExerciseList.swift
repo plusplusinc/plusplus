@@ -1,6 +1,7 @@
 import Foundation
 
 /// Every exercise there is to pick: the built-ins and the ones someone created, A to Z together.
+/// It finds by id a built-in no longer offered too (`Exercise.retired`), for the rows that have it.
 /// The one place a stored row's exercise id becomes an `Exercise`.
 public struct ExerciseList: Equatable, Sendable {
     /// A to Z by name; a tie by id, so the order is stable if sync ever leaves two with one name.
@@ -53,7 +54,7 @@ public struct ExerciseList: Equatable, Sendable {
         self.customizationsByID = customizationsByID
         self.notesByID = notesByID
         self.equipment = equipment
-        let builtIns = Exercise.builtIn.map { shipped in
+        let builtIns = (Exercise.builtIn + Exercise.retired).map { shipped in
             let exercise = customizationsByID[shipped.id]
                 .map {
                     Exercise(
@@ -73,7 +74,8 @@ public struct ExerciseList: Equatable, Sendable {
             exercise.weighed(in: equipment.weightUnit(of: exercise.equipment))
                 .measured(in: equipment.appWeightUnit.map(exercise.course.unit(app:)))
         }
-        all = unsorted.sorted { one, other in
+        let retired = Set(Exercise.retired.map(\.id))
+        all = unsorted.filter { !retired.contains($0.id) }.sorted { one, other in
             switch one.name.localizedStandardCompare(other.name) {
             case .orderedAscending: true
             case .orderedDescending: false
@@ -81,7 +83,7 @@ public struct ExerciseList: Equatable, Sendable {
             }
         }
         // Ids are unique in the app's own writes; keyed leniently against a store that isn't.
-        byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        byID = Dictionary(unsorted.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
     /// The built-ins alone, as before anything is created or read.
@@ -238,9 +240,12 @@ public struct ExerciseList: Equatable, Sendable {
 }
 
 extension ExerciseList {
-    /// The exercises that use `piece`, A to Z: those a delete of it changes.
+    /// The exercises that use `piece`, A to Z, one no longer offered last: those a delete of it
+    /// changes.
     public func exercises(using piece: Equipment) -> [Exercise] {
-        all.filter { $0.equipment.contains(piece) }
+        // One no longer offered counts too, on a piece it was customized to use.
+        (all + Exercise.retired.compactMap { exercise(id: $0.id) })
+            .filter { $0.equipment.contains(piece) }
     }
 
     /// The list with the piece `created` in it, or in place of the one with its id, its name and
