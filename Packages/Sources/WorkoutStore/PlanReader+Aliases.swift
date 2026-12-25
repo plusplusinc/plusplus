@@ -17,7 +17,7 @@ extension ExerciseNames {
             "low bar back squat",
         ],
         "bodyweight-squat": ["air squat", "bw squat", "prisoner squat"],
-        "barbell-deadlift": ["bb deadlift", "conventional deadlift"],
+        "barbell-deadlift": ["bb deadlift", "dead", "conventional deadlift"],
         "barbell-overhead-press": [
             "barbell press", "barbell shoulder press", "military press", "barbell military press",
             "standing barbell press", "strict overhead press", "barbell strict press",
@@ -30,6 +30,7 @@ extension ExerciseNames {
             "bent over barbell row", "barbell bent row", "bent over bb row", "bb bent over row",
         ],
         "dumbbell-row": [
+            "dumbbell bent over row", "bent over dumbbell row",
             "one arm row", "one arm dumbbell row", "one arm db row", "bench supported one arm row",
             "one arm bent over row", "one arm bent over dumbbell row",
         ],
@@ -37,7 +38,7 @@ extension ExerciseNames {
         "push-up": ["press up", "full push up"],
         "biceps-curl": [
             "db curl", "dumbbell biceps curl", "standing dumbbell curl", "dumbbell curl",
-            "alternating dumbbell curl",
+            "alternating dumbbell curl", "alternate dumbbell curl",
         ],
         "lateral-raise": [
             "side lateral raise", "side raise", "dumbbell side raise", "db lat raise",
@@ -48,7 +49,7 @@ extension ExerciseNames {
             "rear foot elevated split squat", "back foot elevated split squat", "rfess",
         ],
         "step-up": ["dumbbell step up", "box step up"],
-        "calf-raise": ["standing calf raise", "dumbbell calf raise"],
+        "calf-raise": ["standing calf raise", "dumbbell calf raise", "calf", "calve"],
         "plank": ["front plank", "forearm plank", "elbow plank", "plank hold"],
         "side-plank": ["side plank hold"],
         "farmers-carry": ["farmers walk", "dumbbell farmers carry", "dumbbell farmers walk"],
@@ -104,7 +105,7 @@ extension ExerciseNames {
         ],
         "ring-dip": ["dip", "chest dip", "parallel bar dip", "weighted dip"],
         "walking-lunge": ["lunge", "dumbbell lunge", "forward lunge"],
-        "bulgarian-split-squat": ["split squat", "dumbbell split squat"],
+        "bulgarian-split-squat": ["split squat", "bulgarian squat", "bulgarian", "dumbbell split squat"],
         "kettlebell-swing": ["swing"],
         "goblet-squat": ["dumbbell goblet squat", "goblet", "goblet box squat"],
         "farmers-carry": [

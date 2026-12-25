@@ -16,6 +16,10 @@ struct PlanLine: Equatable {
     var workout: String?
     /// A table's cells that aren't its numbers: a note, another week.
     var asides: [String] = []
+    /// With its sets on the line after.
+    var isBeforeNumbers = false
+    /// Among exercises, so a name nothing here knows is one too.
+    var isInList = false
     /// After an empty line, or first.
     var startsBlock = false
 
@@ -63,6 +67,8 @@ struct PlanLine: Equatable {
         for mark in ["**", "__", "`", "~~"] {
             text = text.replacing(mark, with: "")
         }
+        // A chat's sources and a program's links to a day, "[1]"; a form's dotted line.
+        text = text.replacing(/\[\d+\]/, with: "").replacing(/[.…_]{3,}/, with: " ")
         self.text = Self.withoutBullet(text).text.trimmingCharacters(in: .whitespaces)
     }
 

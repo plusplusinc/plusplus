@@ -110,15 +110,15 @@ Barbell Ab Rollout (Kneeling)
 
 3 Sets x 8 Reps
 --- expect
-# Full body
+# Full Body
 goblet-squat 8,10,12
 step-up 3x8
 "Machine inverted row (feet elevated)" 3x8
 dumbbell-row 8,8,10
 barbell-bench-press 8,8,10
 "Bench push-up" 3x8
-"Dumbbell one-arm lateral raise" 4x8
-"Dumbbell one-arm shoulder press" 4x8
+"Dumbbell single-arm lateral raise" 4x8
+"Dumbbell single-arm shoulder press" 4x8
 "Barbell curl" 8,10,8
 "Weighted tricep dip" 8,10,8
 "Barbell ab rollout (kneeling)" 3x8
@@ -143,7 +143,7 @@ lateral-raise 3x12 rest=60
 - Lateral Raises: 3 × 12, 20 lb, rest 90 sec
 - Tricep Pushdowns: 3 × 12, RPE 8, rest 90 sec
 --- expect
-# Push day
+# Push Day
 barbell-bench-press 4x8 @170lb rest=90
 barbell-overhead-press 3x8 @115lb rest=90
 incline-dumbbell-press 3x10 @55lb rest=90
@@ -163,7 +163,7 @@ BENCH: 5x5
 INCL DB: 2x20
 CALF: 3x30
 --- expect
-# Heavy
+# HEAVY
 barbell-back-squat 5x5
 barbell-deadlift 5x5
 barbell-bench-press 5x5
@@ -199,7 +199,7 @@ barbell-back-squat 3x5 @110lb
 barbell-bench-press 3x10 @90lb
 "Barbell curl" 3x8 @40lb
 barbell-row 3x10 @65lb
-"Dip" 3x8
+ring-dip 3x8
 "Exercise ball crunch" 4x10
 === Gemini, in a review
 - Squats: 10-12 reps (strength circuit, 3 rounds)
@@ -238,7 +238,6 @@ Week 1, Circuit 1
 - Romanian deadlifts: 3 sets of 12 reps
 - Glute bridges: 3 sets of 12 reps
 --- expect
-# Week 1, circuit 1
 "Dumbbell squats" 3x12
 + walking-lunge 3x12
 + romanian-deadlift 3x12
@@ -263,7 +262,7 @@ Week 1, Circuit 1
 --- expect
 "Barbell front squat" 10x10 @21kg rest=60
 barbell-bench-press 10x10 @15kg rest=60
-romanian-deadlift usual rest=90
+romanian-deadlift 3xusual rest=90
 overhead-press 3xusual @7.5kg rest=90
 === A forum post, three full-body days
 **Monday**
@@ -306,7 +305,7 @@ barbell-row 3x6
 face-pull 3x8
 hanging-knee-raise 3xusual
 # Wednesday
-"Neutral grip pull ups" 3xusual
+pull-up 3xusual
 barbell-overhead-press 3x8
 "Barbell/kettlebell hip thrust" 3x8
 "Barbell reverse lunge" 3x6
@@ -316,7 +315,7 @@ lateral-raise 3x8
 pallof-press 3x12
 # Friday
 barbell-deadlift 3x6
-"Incline bench press" 3x6
+incline-dumbbell-press 3x6
 "Wide grip lat pulldown" 3x8
 "Leg press" 3x8
 goblet-squat 3x8
@@ -351,7 +350,7 @@ Anterior Shoulder Fly: 3x10
 Tricep Pulldown: 3x10
 Tricep Dumbbell overhead press: 3x10
 --- expect
-# Chest, shoulders, triceps
+# Chest, Shoulders, Triceps
 barbell-bench-press 3x6
 "Cable cross over" 3x10
 barbell-overhead-press 3x6
@@ -399,7 +398,7 @@ bulgarian-split-squat 5x5
 barbell-overhead-press 5x5
 dumbbell-row 5x5
 biceps-curl 3x8
-"1-leg calf raises" 2x8
+"Single-leg calf raises" 2x8
 === A forum post, muscles and dotted lines
 Chest:..............................Pushups
 Back:...............................Bent-over Row/Lying Row
@@ -474,14 +473,14 @@ stationary-bike-ride 5xusual rest=60
 - Legs: deadlift 3×5 at 85%, stiff-leg deadlift 3×10 at 75%, lying leg curl 3×15 at 65%
 - Upper body: barbell bench press 3×5 at 85%, dumbbell bench press 3×10 at 75%, push-up 3×15 at 65%
 --- expect
-# Legs push / upper pull
+# Legs Push / Upper Pull
 barbell-back-squat 3x5
-"Split squat" 3x10
+bulgarian-split-squat 3x10
 "Leg press" 3x15
 chin-up 3x5
 "Lat pulldown" 3x10
 dumbbell-row 3x15
-# Legs hinge / upper push
+# Legs Hinge / Upper Push
 barbell-deadlift 3x5
 "Stiff-leg deadlift" 3x10
 "Lying leg curl" 3x15

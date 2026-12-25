@@ -115,6 +115,11 @@ private struct LineScanner {
             take(2)
             return true
         }
+        if isRestAfterSlash(), let quantity = quantity(0) {
+            setRest(quantity.whole, quantity)
+            take(1)
+            return true
+        }
         if let quantity = quantity(0), quantity.unit == .seconds || quantity.unit == .plural,
            self[1]?.kind == .rest || self[1]?.text.lowercased() == "of" && self[2]?.kind == .rest,
            let seconds = quantity.restSeconds
@@ -125,6 +130,16 @@ private struct LineScanner {
             return true
         }
         return false
+    }
+
+    /// "3x8 @8 / 60s": a time after the reps and a slash.
+    private func isRestAfterSlash() -> Bool {
+        guard let quantity = quantity(0), quantity.unit == .seconds || quantity.unit == .plural,
+              quantity.value >= 30, index > 0, tokens[index - 1].kind == .slash,
+              self[1] == nil || self[1]?.kind == .slash
+        else { return false }
+        return reading.rest == nil && reading.sets != nil && !reading.amounts.isEmpty
+            && reading.weights.isEmpty
     }
 
     private mutating func setRest(_ seconds: Int, _ quantity: Quantity) {
@@ -167,6 +182,7 @@ private struct LineScanner {
             reading.isEach = true
             return takeWeighed(first, reps)
         }
+        if takeMoreSets(first) { return true }
         guard first.unit == .none || first.unit == .reps else { return false }
         guard let second = quantity(2) else {
             if self[2]?.kind == .most {
@@ -175,6 +191,23 @@ private struct LineScanner {
             return false
         }
         return takeProduct(first, second)
+    }
+
+    /// "4x5, 2x10": two more sets, of ten.
+    private mutating func takeMoreSets(_ count: Quantity) -> Bool {
+        guard let sets = reading.sets, index > 0, let before = [tokens[index - 1].kind].first,
+              before == .comma || before == .plus, let amount = quantity(2)?.amount,
+              count.unit == .none, count.value <= 10, reading.weights.isEmpty,
+              reading.amounts.count == 1 || reading.amounts.count == sets
+        else { return false }
+        if reading.amounts.count == 1 {
+            reading.amounts = Array(repeating: reading.amounts[0], count: min(sets, 20))
+        }
+        reading.amounts += Array(repeating: amount, count: count.whole)
+        reading.sets = sets + count.whole
+        reading.isTurned = false
+        take(3)
+        return true
     }
 
     /// "3 x 10", "10 x 3 sets", "135 x 5 x 3", "2 x 50 lb".
@@ -493,7 +526,8 @@ private struct LineScanner {
         if !found.isEmpty {
             reading.name = found.removeFirst()
         }
-        reading.words += found
+        // The words beside the name say more of what it is than an "RPE 8" does.
+        reading.words = found + reading.words
     }
 }
 

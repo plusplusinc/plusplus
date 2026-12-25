@@ -41,10 +41,32 @@ public struct PlanReader {
 
     public func plan(from text: String) -> PastedPlan {
         var reader = self
-        for line in PlanLine.lines(of: text) {
+        for line in reader.withNeighbors(PlanLine.lines(of: text)) {
             reader.read(line)
         }
         return reader.finished()
+    }
+
+    /// Marks the lines their neighbors show to be exercises: a name with its sets on the line
+    /// after, and a name in a list where most are exercises it knows.
+    private func withNeighbors(_ lines: [PlanLine]) -> [PlanLine] {
+        let readings = lines.map { LineReading(PlanWords.withDigits($0.text)) }
+        var lines = lines
+        for index in lines.indices.dropLast() {
+            let next = readings[index + 1]
+            lines[index].isBeforeNumbers = !readings[index].hasNumbers && next.hasScheme
+                && !next.name.contains(where: \.isLetter)
+        }
+        let starts = lines.indices.filter { $0 == 0 || lines[$0].startsBlock }
+        for (start, end) in zip(starts, starts.dropFirst() + [lines.count]) {
+            let whole = start ..< end
+            let isKnown = whole.filter { names.match(readings[$0].name) != nil }
+            guard isKnown.count > 2, isKnown.count * 2 >= whole.count else { continue }
+            for index in whole {
+                lines[index].isInList = index != whole.lowerBound || lines[index].isBulleted
+            }
+        }
+        return lines
     }
 
     // MARK: A line at a time
@@ -63,6 +85,11 @@ public struct PlanReader {
             text = day.rest
         }
         if readInlineCircuit(text, line) { return }
+        var line = line
+        if let after = PlanWords.withoutLabel(text, names) {
+            text = after
+            line.isInList = true
+        }
         if readUnsupported(text, line) || readCircuit(text, line) || readHeading(text, line)
             || readRest(text)
         {
@@ -120,6 +147,7 @@ public struct PlanReader {
     private mutating func readCircuit(_ text: String, _ line: PlanLine) -> Bool {
         guard let heading = PlanWords.circuit(text) else { return false }
         supersetCount += 1
+        if let name = heading.name { open(name) }
         circuit = Circuit(id: "s\(supersetCount)", rounds: heading.rounds, rest: heading.rest)
         isTalk = false
         return true
@@ -202,12 +230,12 @@ public struct PlanReader {
         var reading = LineReading(piece.text)
         if readMore(&reading, piece, line) { return true }
         guard reading.name.contains(where: \.isLetter) else { return false }
-        let match = settleName(&reading)
+        let match = reading.settleName(names, in: piece.text)
         let isSaid = reading.hasNumbers
-        guard match != nil || isSaid && PlanWords.couldBeName(reading.name)
-            || line.isHeading && PlanWords.couldBeName(reading.name)
+        let isPlaced = isSaid || line.isHeading || line.isBeforeNumbers || line.isInList
+        guard match != nil || isPlaced && PlanWords.couldBeName(reading.name)
         else { return false }
-        if !isSaid, match != nil, !PlanWords.isOnlyName(piece.text, reading) { return false }
+        if !isSaid, match != nil, circuit == nil, !PlanWords.isOnlyName(piece.text, reading) { return false }
         var draft = RowDraft(line: line.number, text: line.original, reading: reading, match: match)
         draft.rest = reading.rest
         draft.reading.words += line.asides
@@ -238,9 +266,10 @@ public struct PlanReader {
         _ piece: PlanWords.Piece,
         _ line: PlanLine,
     ) -> Bool {
-        guard let last = lastRow, blockStart < (workouts.last?.rows.count ?? 0) else {
-            return false
-        }
+        // A page copied whole has an empty line between a name and its sets.
+        guard let last = lastRow,
+              blockStart < (workouts.last?.rows.count ?? 0) || !last.reading.hasNumbers
+        else { return false }
         if piece.isSet {
             changeLastRow { row in
                 if !reading.isSetBySet {
@@ -267,31 +296,6 @@ public struct PlanReader {
             return true
         }
         return false
-    }
-
-    /// Finds the exercise, in the name, the name with the words after it ("Bench press
-    /// (barbell)"), or the name up to an "or"; what isn't its name joins the words.
-    private func settleName(_ reading: inout LineReading) -> ExerciseNames.Match? {
-        if let next = reading.words.first, !next.contains(where: \.isNumber),
-           let match = names.match("\(reading.name) \(next)")
-        {
-            reading.name += " \(next)"
-            reading.words.removeFirst()
-            return match
-        }
-        if let match = names.match(reading.name) { return match }
-        for word in [" or ", " with ", " to ", " superset"] {
-            let parts = reading.name.lowercased().range(of: word)
-            guard let parts else { continue }
-            let first = String(reading.name[..<parts.lowerBound])
-            if let match = names.match(first) {
-                let after = reading.name[parts.lowerBound...].trimmingCharacters(in: .whitespaces)
-                reading.words.insert(after, at: 0)
-                reading.name = first
-                return match
-            }
-        }
-        return nil
     }
 
     // MARK: The whole plan

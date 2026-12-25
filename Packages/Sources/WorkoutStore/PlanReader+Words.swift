@@ -39,6 +39,7 @@ enum PlanWords {
     static func withDigits(_ line: String) -> String {
         var text = line.replacing(/\b(?:once)\b/.ignoresCase(), with: "1 sets")
             .replacing(/\btwice\b/.ignoresCase(), with: "2 sets")
+        text = withoutSetNumbers(text)
         let word = /\b(forty-five|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|sixty|ninety)\b(?![\s-]*(?:arm|leg|hand|side|dumbbell|db|foot))/
         text = text.replacing(word.ignoresCase().wordBoundaryKind(.simple)) { match in
             numbers[match.1.lowercased()].map(String.init) ?? String(match.0)
@@ -47,10 +48,24 @@ enum PlanWords {
         text = text.replacing(label.ignoresCase().wordBoundaryKind(.simple)) { match in
             match.1 == nil ? "\(match.3) \(match.2)" : String(match.0)
         }
+        // "30-second plank".
+        text = text.replacing(/(\d)-(?=(?:sec|second|min|minute|rep|lb|pound|kg|mile|meter)s?\b)/, with: { "\($0.1) " })
         let load = /\b(?:weight|load)\s*[:=]\s*(?=\d)/
         text = text.replacing(load.ignoresCase().wordBoundaryKind(.simple), with: "@ ")
         return text.replacing(/\b(?:1|one)[ -](arm|leg)(?:ed)?\b/.ignoresCase()) { match in
             "Single-\(match.1.lowercased())"
+        }
+    }
+
+    /// "18reps 28reps 38reps", copied from a page that numbers the sets: 8, 8, and 8.
+    private static func withoutSetNumbers(_ text: String) -> String {
+        let glued = /\b(\d)(\d{1,2})reps/
+        let numbers = text.matches(of: glued).compactMap { Int($0.1) }
+        guard numbers.count > 1, numbers == Array(1 ... numbers.count) else { return text }
+        var isFirst = true
+        return text.replacing(glued) { match in
+            defer { isFirst = false }
+            return "\(isFirst ? "" : ", ")\(match.2) reps"
         }
     }
 
@@ -67,14 +82,21 @@ enum PlanWords {
         _ reading: LineReading,
         _ names: ExerciseNames,
     ) -> Heading? {
-        let bare = text.trimmingCharacters(in: [" ", ":", "-", "."])
+        let timeless = text.replacing(/\s*\([^)]*\d\s*min[^)]*\)/.ignoresCase(), with: "")
+        let reading = timeless == text ? reading : LineReading(timeless)
+        let bare = timeless.trimmingCharacters(in: [" ", ":", "-", "."])
         let lowered = bare.lowercased()
         if lowered.contains(/^(?:.{0,20}\b)?(?:rest|off|recovery)(?: day)?$/),
            lowered.contains(/day|^(?:mon|tue|wed|thu|fri|sat|sun)/)
         {
             return .restDay
         }
-        if isDate(lowered) { return .date }
+        if isDate(lowered) || isCount(lowered) { return .date }
+        if let match = bare.firstMatch(of: /^(?:workout|session|routine)\s*:\s*(.+)$/.ignoresCase()),
+           !LineReading(String(match.1)).hasNumbers
+        {
+            return .workout(capitalized(String(match.1)))
+        }
         if let name = named(bare, reading) { return .workout(name) }
         guard !reading.hasNumbers else { return nil }
         if isTalkHeading(lowered) { return .talk }
@@ -122,6 +144,11 @@ enum PlanWords {
         text.contains(/^(?:[a-z]+day,?\s+)?(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}\b(?!\s*x)|\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}\/\d{2,4})/)
     }
 
+    /// "Est. 68 min", "11 exercises": what an app's page says of a workout.
+    private static func isCount(_ text: String) -> Bool {
+        text.contains(/^(?:est|estimated|duration|total time|time|length)\b[^a-z]*(?:\w+[^a-z]*)?\d+\s*(?:-\s*\d+\s*)?min\w*$|^\d+\s*(?:exercises|movements)$/)
+    }
+
     /// "Mon: Squat 3x5, Bench 3x5" as its day and the rest.
     static func dayAndExercises(_ text: String) -> (day: String, rest: String)? {
         let day = /^(mon|tue|wed|thu|fri|sat|sun)(?:s|nes|rs|ur)?(?:day)?s?\b\s*[:-]?\s*(.*)$/
@@ -154,7 +181,13 @@ enum PlanWords {
 
     // MARK: Supersets, rests, and what the app can't do
 
-    static func circuit(_ text: String) -> (rounds: Int?, rest: Int?)? {
+    static func circuit(_ text: String) -> (name: String?, rounds: Int?, rest: Int?)? {
+        // "Beginner sample (5 rounds):".
+        if let match = text.firstMatch(of: /^([A-Za-z][^:()]{2,30})\s*\((\d+)\s*rounds?\):?$/) {
+            let isName = circuit(String(match.1)) == nil
+            return (isName ? capitalized(String(match.1)) : nil, Int(match.2), nil)
+        }
+        let text = text.replacing(/^week\s*\d+\s*[,:-]\s*/.ignoresCase(), with: "")
         let lowered = text.lowercased()
         let opens = lowered.contains(/^(?:(?:\w+\s+)?(?:superset|circuit|tri-?set|giant set)\b(?!\s+with))/)
         let isRounds = lowered.contains(/^(?:do\s+|complete\s+|repeat\s+)?\d+(?:\s*-\s*\d+)?\s*(?:rounds?|times)(?:\s+through)?\b/)
@@ -172,7 +205,7 @@ enum PlanWords {
         }
         guard others.isEmpty, reading.weights.isEmpty else { return nil }
         let rounds = lowered.firstMatch(of: /(\d+)(?:\s*-\s*\d+)?\s*(?:rounds?|sets|times)|x\s*(\d+)/)
-        return ((rounds?.1 ?? rounds?.2).flatMap { Int($0) }, reading.rest)
+        return (nil, (rounds?.1 ?? rounds?.2).flatMap { Int($0) }, reading.rest)
     }
 
     /// "4 rounds of 10 push-ups, 20 squats and a 30 second plank", all in one line.
@@ -202,13 +235,26 @@ enum PlanWords {
         return words.allSatisfy(allowed.contains)
     }
 
+    /// The line after the muscle or the part of a workout it names first, "Chest: push-ups",
+    /// "Finisher: 3 x 20 swings", where what follows is an exercise.
+    static func withoutLabel(_ text: String, _ names: ExerciseNames) -> String? {
+        let label = /^(?:upper body|lower body|legs?|chest|back|shoulders?|delts|biceps|triceps|arms|quad(?:s|riceps)|hamstrings?|glutes?|calves|abs|core|warm[ -]?up|cool[ -]?down|finisher|cardio|main lifts?|accessory|strength)(?:\s*\([^)]*\))?\s*:\s*(?=[A-Za-z0-9])/
+        guard let match = text.prefixMatch(of: label.ignoresCase()) else { return nil }
+        let after = String(text[match.range.upperBound...])
+        let reading = LineReading(after)
+        guard names.match(reading.name) != nil || couldBeName(reading.name),
+              !reading.name.isEmpty
+        else { return nil }
+        return after
+    }
+
     // MARK: Exercises in a line
 
     /// The exercises of a line: "Bench 3x5, squat 3x5", "A 3x10 + B 3x10", "Mon: Squat 3x5".
     static func pieces(of line: String) -> [Piece] {
         var text = line
         var group: String?
-        if let match = text.prefixMatch(of: /\(?([A-Ha-h])\s?-?\d\s*[.):-]?\s+(?=\S)|(\d)[a-d]\s*[.):-]\s*(?=\S)/) {
+        if let match = text.prefixMatch(of: /\(?([A-Ha-h])\s?-?\d\s*[.):-]?\s+(?=\S)|(\d)[A-Da-d]\s*(?:[.):-]\s*|\s)(?=\S)/) {
             group = (match.1 ?? match.2).map { $0.uppercased() }
             text = String(text[match.range.upperBound...])
         } else if let match = text.prefixMatch(of: /[A-H]\s*[.):]\s+(?=\S)/) {
@@ -217,7 +263,7 @@ enum PlanWords {
         if let match = text.prefixMatch(of: /(?:set|s)\s*#?\d{1,2}\s*[:.)-]\s*(?=\S)/.ignoresCase()) {
             return [Piece(text: String(text[match.range.upperBound...]), isSet: true)]
         }
-        if let match = text.prefixMatch(of: /(?:min(?:ute)?|station|exercise|movement)\s*\d+\s*[:.)-]\s*/
+        if let match = text.prefixMatch(of: /(?:min(?:ute)?|station|exercise|movement|round)\s*\d+\s*[:.)-]\s*/
             .ignoresCase())
         {
             text = String(text[match.range.upperBound...])
@@ -300,7 +346,7 @@ enum PlanWords {
             "warmup", "warm", "cooldown", "total", "time", "duration", "deload", "note", "focus",
             "day", "days", "hold", "squeeze", "pause", "lower", "drive", "go", "rest", "min", "every", "each", "estimated", "then", "on", "in", "as", "level", "light",
         ]
-        let verbs: Set<String> = ["is", "are", "you", "your", "should", "will", "can", "until", "i"]
+        let verbs: Set<String> = ["is", "are", "you", "your", "should", "will", "can", "until", "i", "so", "chosen"]
         return !talk.contains(first) && verbs.isDisjoint(with: words)
     }
 

@@ -158,6 +158,7 @@ struct Tokenizer {
         }
         while let character = peek(0), character.isLetter || character.isASCIIDigit
             || ["'", "-"].contains(character) && peek(1)?.isLetter == true
+            || character == "/" && index - start > 1 && isWordAfterSlash()
         {
             index += 1
         }
@@ -167,6 +168,13 @@ struct Tokenizer {
             return add(.at, from: start)
         }
         add(kind(of: word), from: start)
+    }
+
+    /// "Barbell/kettlebell" is one word; "10/side" and "12 reps/set" aren't.
+    private func isWordAfterSlash() -> Bool {
+        let next = String(characters[(index + 1)...].prefix { $0.isLetter }).lowercased()
+        return next.count > 1 && (next == "dumbbell" || !Self.sides.contains(next)) && next != "set"
+            && tokens.last?.quantity == nil
     }
 
     private func startsMost(at index: Int) -> Bool {
@@ -181,13 +189,29 @@ struct Tokenizer {
         case "rest", "resting": return .rest
         case "per", "every": return readSide() ? .perSide : .word
         case "each", "ea": return readSide() ? .perSide : .each
-        case "a", "on": return readSide() ? .perSide : .word
+        case "to", "until": return readFailure() ? .most : .word
+        // "10 a side", not "calf press on leg press".
+        case "a", "on": return tokens.last?.quantity != nil && readSide() ? .perSide : .word
         case "max", "amrap", "failure", "fail": return .most
         case "rpe", "rir", "tempo":
             readEffort()
             return .effort
         default: return .word
         }
+    }
+
+    /// "failure", after "to".
+    private mutating func readFailure() -> Bool {
+        let start = index
+        skipSpaces()
+        for word in ["technical failure", "failure", "max"]
+            where String(characters[index...].prefix(word.count)).lowercased() == word
+        {
+            index += word.count
+            return true
+        }
+        index = start
+        return false
     }
 
     /// The numbers after "RPE" or "tempo": "8", "7.5-8", "3-1-1-0", "30X1".
@@ -433,6 +457,10 @@ struct Tokenizer {
                 index += phrase.count
                 return true
             }
+        }
+        for unit in ["calories", "cals", "cal"] where quantity.unit == .none && word.hasPrefix(unit) {
+            index += unit.count
+            return true
         }
         index = start
         return false
