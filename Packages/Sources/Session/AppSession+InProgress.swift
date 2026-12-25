@@ -72,8 +72,11 @@ extension AppSession {
     }
 
     /// Logs `planned`, a set of the open workout's row, at the numbers the row plans now, or a
-    /// timed set at the time its count has run (`LiveWorkout.logging`).
+    /// timed set at the time its count has run (`LiveWorkout.logging`). Only the current set: a
+    /// jump, or a set taken back, may have moved on since the key that sent it was drawn, and it
+    /// would log the exercise left. The Watch's logs come another way, and are all kept.
     public func log(_ planned: PlannedSet, at now: Date = .now) {
+        guard live?.currentSet == planned else { return }
         send(.did(.log(planned)), at: now)
     }
 
