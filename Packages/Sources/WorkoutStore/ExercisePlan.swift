@@ -80,8 +80,8 @@ struct StartingWeight: Equatable, Sendable {
 }
 
 /// An exercise's values in a workout: its sets count, their target (reps, time, or distance) and
-/// their weight, each one number for every set or one of its own for each (`SetValues`), and the
-/// rest after each.
+/// their weight, each one number for every set or one of its own for each (`SetValues`), a ride's
+/// heart rate, and the rest after each.
 public struct ExercisePlan: Equatable, Sendable {
     public var sets: Int
     /// The Constant target: every set's, unless its values by set are Variable, so only a row's
@@ -98,6 +98,8 @@ public struct ExercisePlan: Equatable, Sendable {
     public var distanceBySet = SetValues<Double>()
     /// Amounts in `weight`'s unit.
     public var weightBySet = SetValues<Double>()
+    /// The heart rate to hold. Nil only for an exercise that isn't a ride.
+    public var heartRateTarget: HeartRateTarget?
     /// After each set, the last included, which is the way to the next exercise.
     public var rest: Rest
 
@@ -127,6 +129,9 @@ public struct ExercisePlan: Equatable, Sendable {
             merged.distanceBySet = edited.distanceBySet
         }
         if edited.weightBySet != base.weightBySet { merged.weightBySet = edited.weightBySet }
+        if edited.heartRateTarget != base.heartRateTarget {
+            merged.heartRateTarget = edited.heartRateTarget
+        }
         if edited.rest != base.rest { merged.rest = edited.rest }
         return merged
     }

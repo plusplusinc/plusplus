@@ -2,7 +2,8 @@ import Foundation
 
 // Where an exercise added to a workout starts: at the numbers last set for it in any workout, or
 // last logged for it, whichever is later; at its defaults if it was never used. The numbers are
-// its sets, its target, and its weight; its rest is the one the exercise comes with. What
+// its sets, its target, its weight, and a ride's heart rate; its rest is the one the exercise comes
+// with. What
 // was set is kept as it is set (`LastNumbers`), since a stored workout says only when it was
 // edited; what was logged is read from the log (`LoggedRow`), so deleting a workout from Log takes
 // its numbers with it.
@@ -33,6 +34,9 @@ public struct LastNumbers: Equatable, Sendable {
         if let weight = plan.weight {
             numbers.weight = weight
             numbers.weightBySet = plan.weightBySet
+        }
+        if let heartRate = plan.heartRateTarget {
+            numbers.heartRateTarget = heartRate
         }
     }
 

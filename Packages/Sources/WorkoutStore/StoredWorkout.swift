@@ -2,5 +2,5 @@
 /// record types once sync is on, so they are final now. Every rule in swiftdata.md holds:
 /// defaults or optionals, nothing unique, an optional relationship with an inverse. Before
 /// V17 a workout was stored as `StoredRoutine`, and before V16 `StoredWorkout` held a session.
-typealias StoredWorkout = StoreSchemaV30.StoredWorkout
-typealias StoredWorkoutExercise = StoreSchemaV30.StoredWorkoutExercise
+typealias StoredWorkout = StoreSchemaV32.StoredWorkout
+typealias StoredWorkoutExercise = StoreSchemaV32.StoredWorkoutExercise

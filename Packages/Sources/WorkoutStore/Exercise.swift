@@ -66,7 +66,8 @@ public struct Exercise: Identifiable, Equatable, Sendable {
 
     /// The values a new row starts with, a weight in `unit` included for an exercise that holds
     /// one, or in its own `weightUnit` where it has one: the empty bar for a bar, else a light,
-    /// safe start in the steps real kit comes in. A distance starts where its course does.
+    /// safe start in the steps real kit comes in. A distance starts where its course does,
+    /// and a ride with a heart rate to hold.
     /// Its rest is unset, so it follows its target, unless its shipped plan sets one.
     public func defaultPlan(in unit: WeightUnit) -> ExercisePlan {
         var plan = plan
@@ -74,6 +75,7 @@ public struct Exercise: Identifiable, Equatable, Sendable {
         if case .distance = plan.target {
             plan.target = .distance(course.start(app: unit).shown(in: distanceUnit))
         }
+        plan.heartRateTarget = course == .bike ? .neverSet : nil
         return plan
     }
 
