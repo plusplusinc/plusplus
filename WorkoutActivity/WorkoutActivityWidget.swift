@@ -20,7 +20,7 @@ struct WorkoutActivityWidget: Widget {
             let state = context.state.drawn(isStale: context.isStale)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    PlusPlusMark()
+                    IslandLeading(state: state)
                         .padding(.leading, 6)
                         .dynamicTypeSize(...Self.largestIslandText)
                 }
@@ -75,6 +75,28 @@ struct PlusPlusMark: View {
             .fontDesign(.monospaced)
             .foregroundStyle(Ink.accent)
             .accessibilityLabel(Text(verbatim: "PlusPlus"))
+    }
+}
+
+/// The long-pressed island left of the camera: "++", then a fresh heart rate at the size of the
+/// workout's time across from it. Where the two don't fit there, as they may not at the largest
+/// text sizes, "++" alone.
+private struct IslandLeading: View {
+    let state: WorkoutActivityState
+
+    var body: some View {
+        if let beats = state.heartRate {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    PlusPlusMark()
+                    HeartRateText(beats: beats)
+                        .font(.footnote)
+                }
+                PlusPlusMark()
+            }
+        } else {
+            PlusPlusMark()
+        }
     }
 }
 
