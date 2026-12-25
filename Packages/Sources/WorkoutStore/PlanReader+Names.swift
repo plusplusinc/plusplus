@@ -64,6 +64,11 @@ struct ExerciseNames {
 
     private func lookup(_ words: [String]) -> Match? {
         let key = words.sorted().joined(separator: " ")
+        // Its own name says which one, whatever else people mean by it: someone may have made a
+        // "Shoulder press".
+        if let exercise = byKey[key], !Self.loose.contains(exercise.id) {
+            return .same(exercise)
+        }
         if let id = Self.likely[key], let exercise = byID[id] {
             return .likely(exercise)
         }

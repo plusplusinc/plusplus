@@ -19,6 +19,10 @@ struct PlanFixture: CustomTestStringConvertible {
     /// Collected from public pages, in two rounds, after the reader was written.
     static let found = all(in: "pasted-plans-found") + all(in: "pasted-plans-found-later")
 
+    func read(finding exercises: [Exercise]) -> PastedPlan {
+        PlanReader(finding: exercises, unit: .pounds).plan(from: text)
+    }
+
     static func all(in file: String) -> [Self] {
         guard let url = Bundle.module.url(
             forResource: file, withExtension: "txt", subdirectory: "Fixtures",
@@ -57,7 +61,7 @@ struct PlanScore {
     }
 
     init(_ fixture: PlanFixture) {
-        let plan = PlanReader(unit: .pounds).plan(from: fixture.text)
+        let plan = fixture.read(finding: PlanFixture.exercises)
         let lines = plan.lines
         actual = lines.map(\.text)
         expected = fixture.expected.count
@@ -89,6 +93,11 @@ extension PastedPlan {
 }
 
 extension PastedRow {
+    /// The exercise's name, or the new one's.
+    var exerciseName: String {
+        created?.name ?? row.exercise.name
+    }
+
     fileprivate var line: String {
         let name = created.map { "\"\($0.name)\"" } ?? row.exercise.id
         let sets = row.rounds.map { row.plannedNumbers(round: $0) }

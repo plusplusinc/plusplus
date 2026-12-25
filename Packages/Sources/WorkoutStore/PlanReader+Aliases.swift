@@ -26,7 +26,6 @@ extension ExerciseNames {
             "bent over barbell row", "barbell bent row", "bent over bb row", "bb bent over row",
         ],
         "dumbbell-row": [
-            "dumbbell bent over row", "bent over dumbbell row",
             "one arm row", "one arm dumbbell row", "one arm db row", "bench supported one arm row",
             "one arm bent over row", "one arm bent over dumbbell row",
         ],
@@ -93,6 +92,7 @@ extension ExerciseNames {
         "overhead-press": ["shoulder press", "seated shoulder press", "arnold press"],
         "incline-dumbbell-press": ["incline press", "incline bench", "incline bench press"],
         "barbell-row": ["row", "bent over row", "bent row", "pendlay row"],
+        "dumbbell-row": ["bent over dumbbell row"],
         "biceps-curl": ["curl", "biceps"],
         "triceps-extension": [
             "overhead triceps extension", "overhead dumbbell triceps extension",
@@ -135,6 +135,9 @@ extension ExerciseNames {
         "dead-hang": ["hang"],
         "balance-board-hold": ["balance board"],
     ])
+
+    /// Built-ins, by id, whose own name most people use for another: "overhead press" is a bar.
+    static let loose: Set = ["overhead-press"]
 
     /// The exercise done with dumbbells for one done with a bar, by id: what a weight lighter
     /// than an empty bar, or one in each hand, says it is.

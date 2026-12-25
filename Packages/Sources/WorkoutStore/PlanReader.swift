@@ -35,7 +35,11 @@ public struct PlanReader {
 
     /// `exercises` are the ones there are to find, and `unit` is for weights that name none.
     public init(exercises: ExerciseList = .builtIn, unit: WeightUnit) {
-        names = ExerciseNames(exercises.all)
+        self.init(finding: exercises.all, unit: unit)
+    }
+
+    init(finding exercises: [Exercise], unit: WeightUnit) {
+        names = ExerciseNames(exercises)
         appUnit = unit
     }
 

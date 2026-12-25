@@ -24,6 +24,45 @@ struct PlanReaderTests {
         #expect(Double(right) >= Double(expected) * 0.9, "\(right) of \(expected)")
     }
 
+    @Test("Every exercise the plans were written for is still built in")
+    func fixedExercises() {
+        #expect(PlanFixture.exercises.count == PlanFixture.ids.count)
+    }
+
+    /// The plans above read against a fixed list; this holds the reader to today's. A built-in
+    /// added since may take a line, and nothing else about the line may change.
+    @Test(
+        "An added built-in only takes lines that name it",
+        arguments: PlanFixture.written + PlanFixture.found,
+    )
+    func addedExercises(plan: PlanFixture) {
+        let before = plan.read(finding: PlanFixture.exercises)
+        let now = plan.read(finding: ExerciseList.builtIn.all)
+        #expect(now.workouts.map(\.name) == before.workouts.map(\.name))
+        #expect(now.leftOut == before.leftOut)
+        let rows = now.workouts.flatMap(\.rows)
+        let rowsBefore = before.workouts.flatMap(\.rows)
+        #expect(rows.map(\.text) == rowsBefore.map(\.text))
+        for (row, old) in zip(rows, rowsBefore) where row.exerciseName != old.exerciseName {
+            #expect(!PlanFixture.ids.contains(row.row.exercise.id), "\(row.text)")
+            #expect(row.created == nil, "\(row.text)")
+            #expect(row.row.plan.sets == old.row.plan.sets, "\(row.text)")
+            if !old.notices.contains(.usualAmount) {
+                #expect(row.row.plan.target == old.row.plan.target, "\(row.text)")
+            }
+        }
+    }
+
+    @Test("An exercise's own name finds it, though people mean another by it")
+    func ownName() {
+        let mine = CreatedExercise(name: "Shoulder press", muscleGroups: [.shoulders])
+        let list = ExerciseList(created: [mine])
+        let plan = PlanReader(exercises: list, unit: .pounds).plan(from: "Shoulder press 3x8")
+        let row = plan.workouts.first?.rows.first
+        #expect(row?.row.exercise.id == mine.id)
+        #expect(row?.needsCheck == false)
+    }
+
     @Test("Every line comes out as an exercise, a line left out, or part of one that did")
     func nothingLost() {
         let plan = read("""
@@ -79,7 +118,7 @@ struct PlanReaderTests {
     }
 
     private func read(_ text: String, unit: WeightUnit = .pounds) -> PastedPlan {
-        PlanReader(unit: unit).plan(from: text)
+        PlanReader(finding: PlanFixture.exercises, unit: unit).plan(from: text)
     }
 
     private func row(_ text: String) -> PastedRow? {
