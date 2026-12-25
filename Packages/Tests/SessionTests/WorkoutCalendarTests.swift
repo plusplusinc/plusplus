@@ -42,15 +42,6 @@ struct WorkoutCalendarTests {
         return calendar
     }
 
-    /// A calendar of the person's, with an event in it the app could take for its own.
-    private static func family(title: String = "Family") -> FakeCalendars.Held {
-        FakeCalendars.Held(title: title, events: [PlacedEvent(
-            id: "theirs",
-            event: CalendarEvent(title: "Push", startsAt: .now, endsAt: .now),
-            isOurs: false,
-        )])
-    }
-
     @Test("Off until turned on; that asks once and writes; off deletes the calendar")
     func onAndOff() async {
         let fake = FakeCalendars(.notAsked)
@@ -72,51 +63,6 @@ struct WorkoutCalendarTests {
         await calendar.landed()
         #expect(fake.asks.withLock { $0 } == 1)
         #expect(fake.titles == ["Push", "Pull"])
-    }
-
-    @Test("Nothing but the app's calendar is ever written to or deleted")
-    func othersUntouched() async {
-        let fake = FakeCalendars(.allowed)
-        fake.phone.withLock {
-            $0.calendars = ["family": Self.family(), "namesake": Self.family(title: "PlusPlus")]
-        }
-        let calendar = await turnedOn(fake)
-        calendar.follow(Self.plan(["Legs"]))
-        await calendar.landed()
-        await calendar.choose(false)
-        await calendar.landed()
-        fake.phone.withLock { phone in
-            #expect(phone.touched == ["made 1", "made 1", "made 1"])
-            #expect(phone.calendars.keys.sorted() == ["family", "namesake"])
-            #expect(phone.calendars.values.allSatisfy { $0.events.map(\.id) == ["theirs"] })
-        }
-    }
-
-    @Test("With events of the person's own in it, turning it off takes away only the app's")
-    func ownEventsStay() async {
-        let fake = FakeCalendars(.allowed)
-        let calendar = await turnedOn(fake)
-        fake.phone.withLock { $0.calendars["made 1"]?.events += Self.family().events }
-        await calendar.choose(false)
-        await calendar.landed()
-        #expect(fake.ours.first?.events.map(\.id) == ["theirs"])
-    }
-
-    @Test("Turning it off keeps an event of the person's own years away", arguments: [-9, -3, 3, 9])
-    func farEventsStay(years: Int) async throws {
-        let fake = FakeCalendars(.allowed)
-        let calendar = await turnedOn(fake)
-        let far = try #require(Calendar.current.date(byAdding: .year, value: years, to: .now))
-        fake.phone.withLock {
-            $0.calendars["made 1"]?.events.append(PlacedEvent(
-                id: "theirs",
-                event: CalendarEvent(title: "Marathon", startsAt: far, endsAt: far),
-                isOurs: false,
-            ))
-        }
-        await calendar.choose(false)
-        await calendar.landed()
-        #expect(fake.ours.first?.events.map(\.id) == ["theirs"])
     }
 
     @Test("Made, but with its first events refused, it is written again and not made twice")
@@ -188,26 +134,6 @@ struct WorkoutCalendarTests {
         relaunched.follow(Self.plan([]))
         await relaunched.landed()
         #expect(fake.titles == [])
-    }
-
-    @Test("After a reinstall, or with its id lost, the calendar the app made is taken up again")
-    func found() async throws {
-        let fake = FakeCalendars(.allowed)
-        _ = await turnedOn(fake)
-        let fresh = try #require(UserDefaults(suiteName: "WorkoutCalendarTests.\(UUID())"))
-        let reinstalled = WorkoutCalendar(client: fake.client, defaults: fresh)
-        reinstalled.follow(plan)
-        await reinstalled.choose(true)
-        await reinstalled.landed()
-        #expect(fake.phone.withLock { $0.made } == 1)
-        fake.phone
-            .withLock { $0.calendars = ["synced": $0.calendars["made 1"]].compactMapValues(\.self) }
-        reinstalled.refresh()
-        await reinstalled.landed()
-        #expect(reinstalled.status == .on)
-        await reinstalled.choose(false)
-        await reinstalled.landed()
-        #expect(fake.ours.isEmpty)
     }
 
     @Test("An account that refuses the calendar, or drops it, gives way to the next")

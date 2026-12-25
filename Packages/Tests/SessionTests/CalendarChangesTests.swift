@@ -52,6 +52,10 @@ struct CalendarChangesTests {
         CalendarChanges(from: placed, to: plan, calendar: calendar)
     }
 
+    private static func id(_ local: String) -> EventID {
+        EventID(local: local, external: "\(local) on the server")
+    }
+
     /// The events once `changes` are made to `placed`.
     private static func placed(
         _ placed: [PlacedEvent] = [],
@@ -59,8 +63,8 @@ struct CalendarChangesTests {
     ) -> [PlacedEvent] {
         let changed = Dictionary(uniqueKeysWithValues: changes.changed.map { ($0.id, $0.event) })
         return placed.filter { !changes.removed.contains($0.id) }.map {
-            PlacedEvent(id: $0.id, event: changed[$0.id] ?? $0.event, isOurs: $0.isOurs)
-        } + changes.added.map { PlacedEvent(id: UUID().uuidString, event: $0, isOurs: true) }
+            PlacedEvent(id: $0.id, event: changed[$0.id] ?? $0.event)
+        } + changes.added.map { PlacedEvent(id: id(UUID().uuidString), event: $0) }
     }
 
     private static func lines(_ placed: [PlacedEvent]) -> [String] {
@@ -148,15 +152,30 @@ struct CalendarChangesTests {
         #expect(Self.lines(Self.placed(monday, with: none)) == ["Push 23"])
     }
 
-    @Test("The person's own events are left as they are, and a day's second event goes")
-    func others() {
-        let own = PlacedEvent(
-            id: "own",
-            event: CalendarEvent(title: "Swim", startsAt: Self.nov(22), endsAt: Self.nov(22, 10)),
-            isOurs: false,
+    @Test("Its own events are known by the ids kept, a copy beside one by neither of its ids")
+    func own() {
+        let first = monday[0]
+        let copy = PlacedEvent(
+            id: EventID(local: "copy", external: first.id.external), event: first.event,
         )
-        let twin = PlacedEvent(id: "twin", event: monday[1].event, isOurs: true)
-        let changes = Self.changes([own, twin] + monday, to: Self.plan(on: Self.nov(23)))
+        let added = PlacedEvent(id: Self.id("added"), event: first.event)
+        let unsent = PlacedEvent(id: EventID(local: "unsent", external: nil), event: first.event)
+        let written = [first.id, EventID(local: "old", external: nil)]
+        #expect(written.own(among: [copy, added, unsent, first]) == [first])
+        // Its local id lost, the external one tells.
+        let synced = PlacedEvent(
+            id: EventID(local: "synced", external: first.id.external), event: first.event,
+        )
+        #expect(written.own(among: [added, unsent, synced]) == [synced])
+        #expect(written.updated(own: [synced], removed: [], added: [added.id])
+            == [written[1], synced.id, added.id])
+        #expect(written.updated(own: [synced], removed: [synced.id], added: []) == [written[1]])
+    }
+
+    @Test("A day's second event goes")
+    func twin() {
+        let twin = PlacedEvent(id: Self.id("twin"), event: monday[1].event)
+        let changes = Self.changes([twin] + monday, to: Self.plan(on: Self.nov(23)))
         #expect(changes.added.isEmpty && changes.changed.isEmpty)
         #expect(changes.removed == [monday[1].id])
     }

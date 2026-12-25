@@ -71,8 +71,9 @@ public struct CalendarClient: Sendable {
     public var make: @Sendable (String, CalendarAccount.ID) async throws -> String
     /// The events in the calendar with an id, over a stretch of at most four years.
     public var events: @Sendable (String, DateInterval) async -> [PlacedEvent]
-    /// Makes the changes in the calendar with an id, and in no other.
-    public var change: @Sendable (String, CalendarChanges) async throws -> Void
+    /// Makes the changes in the calendar with an id, and in no other, and returns the ids of the
+    /// events added.
+    public var change: @Sendable (String, CalendarChanges) async throws -> [EventID]
     /// Deletes the calendar with an id, and every event in it.
     public var removeCalendar: @Sendable (String) async throws -> Void
 
@@ -83,7 +84,7 @@ public struct CalendarClient: Sendable {
         accounts: @escaping @Sendable () async -> [CalendarAccount],
         make: @escaping @Sendable (String, CalendarAccount.ID) async throws -> String,
         events: @escaping @Sendable (String, DateInterval) async -> [PlacedEvent],
-        change: @escaping @Sendable (String, CalendarChanges) async throws -> Void,
+        change: @escaping @Sendable (String, CalendarChanges) async throws -> [EventID],
         removeCalendar: @escaping @Sendable (String) async throws -> Void,
     ) {
         self.access = access
@@ -105,7 +106,7 @@ public struct CalendarClient: Sendable {
             accounts: { [] },
             make: { _, _ in "" },
             events: { _, _ in [] },
-            change: { _, _ in },
+            change: { _, _ in [] },
             removeCalendar: { _ in },
         )
     }

@@ -49,7 +49,24 @@ final class FakeCalendars: Sendable {
         ours.first?.events.map(\.event).sorted { $0.startsAt < $1.startsAt }.map(\.title)
     }
 
-    private nonisolated func change(_ id: String, _ changes: CalendarChanges) throws {
+    /// As a full sync does: the calendar and its events get new local ids.
+    func resync(_ id: String, as new: String) {
+        phone.withLock { phone in
+            guard var held = phone.calendars.removeValue(forKey: id) else { return }
+            held.events = held.events.map {
+                PlacedEvent(
+                    id: EventID(local: "\(new) \($0.id.local)", external: $0.id.external),
+                    event: $0.event,
+                )
+            }
+            phone.calendars[new] = held
+        }
+    }
+
+    private nonisolated func change(
+        _ id: String,
+        _ changes: CalendarChanges,
+    ) throws -> [EventID] {
         try phone.withLock { phone in
             guard !phone.failsNext else {
                 phone.failsNext = false
@@ -59,17 +76,20 @@ final class FakeCalendars: Sendable {
             held.events.removeAll { changes.removed.contains($0.id) }
             for change in changes.changed {
                 held.events.removeAll { $0.id == change.id }
-                held.events.append(PlacedEvent(id: change.id, event: change.event, isOurs: true))
+                held.events.append(PlacedEvent(id: change.id, event: change.event))
             }
-            for event in changes.added {
+            let added = changes.added.map { event in
                 phone.nextEvent += 1
-                held.events.append(
-                    PlacedEvent(id: "event \(phone.nextEvent)", event: event, isOurs: true),
+                let id = EventID(
+                    local: "event \(phone.nextEvent)", external: "server \(phone.nextEvent)",
                 )
+                held.events.append(PlacedEvent(id: id, event: event))
+                return id
             }
             phone.calendars[id] = held
             phone.touched.append(id)
             phone.changes.append(changes)
+            return added
         }
     }
 
