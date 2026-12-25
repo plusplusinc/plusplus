@@ -31,10 +31,14 @@ nonisolated struct VoidTests {
 
     static let grounds = [Ground(onSheet: false), Ground(onSheet: true)]
 
+    private static let marks: [ColorToken] = [
+        .rail, .railJoin, .done, .accent, .heartRate, .textQuiet, .textTertiary,
+    ]
+
     /// The pairs that must keep a ratio: a token drawn, the ground it is drawn on, the ratio. The
     /// quieter text is held on the screen, a card, and a chip or cell, on the sheet as on the
-    /// screen. `textTertiary`, a finished exercise's detail line, is held to the rail's 3:1, as it
-    /// draws in `rail`'s color.
+    /// screen. `textQuiet`, a finished exercise's detail line, and `textTertiary` are held to the
+    /// rail's 3:1, as they draw in `rail`'s color.
     private static let pairs: [Pair] = [
         Pair(.accent, on: .background, 4.5),
         Pair(.done, on: .background, 4.5),
@@ -50,7 +54,7 @@ nonisolated struct VoidTests {
         Pair(.onPrimaryKey, on: .primaryKey, 4.5),
         Pair(.onAccent, on: .accent, 4.5),
         Pair(.onPrimaryKey, on: .done, 4.5),
-    ] + [ColorToken.rail, .railJoin, .done, .accent, .heartRate, .textTertiary].flatMap { mark in
+    ] + marks.flatMap { mark in
         [Pair(mark, on: .background, 3), Pair(mark, on: .well, 3)]
     }
 

@@ -29,6 +29,7 @@ nonisolated enum WatchPalette {
         .surface: (0x2A2925, 1),
         .surfaceRaised: (0x34322D, 1),
         .textPrimary: (0xF0EDE6, 1),
+        .textQuiet: (0x7C7B75, 1),
         .textSecondary: (0x9D9B96, 1),
         .textTertiary: (0x7C7B75, 1),
         .toDo: (0x6E6C66, 1),
@@ -42,6 +43,7 @@ nonisolated enum WatchPalette {
         .heartRate: 0xFF6165,
         .pillOnSurface: 0x6C6A64,
         .railJoin: 0x8CC4FA,
+        .textQuiet: 0xA5A39D,
         .textSecondary: 0xC6C4BE,
         .textTertiary: 0xA5A39D,
     ]

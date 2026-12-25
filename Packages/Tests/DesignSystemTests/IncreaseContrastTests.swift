@@ -19,6 +19,7 @@ nonisolated struct IncreaseContrastTests {
     private static let words: [(ColorToken, on: [ColorToken])] = [
         (.textPrimary, [.background, .surface, .surfaceRaised, .well, .pill, .pillOnSurface]),
         (.textSecondary, [.background, .surface, .surfaceRaised, .well, .pill, .selectionFill]),
+        (.textQuiet, [.background, .surface, .well]),
         (.textTertiary, [.background, .surface, .well]),
         (.accentThin, [.background, .surface, .well, .pill]),
         (.done, [.background, .well, .pill]),

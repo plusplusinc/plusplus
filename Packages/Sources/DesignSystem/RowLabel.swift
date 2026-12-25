@@ -20,7 +20,7 @@ import SwiftUI
 /// turn (`SetMotion`).
 ///
 /// A finished exercise (`isDone`) goes quiet: its name in `textSecondary`, its detail in
-/// `textTertiary`. The exercise next after a rest between two exercises (`isNextUp`) grows a
+/// `textQuiet`. The exercise next after a rest between two exercises (`isNextUp`) grows a
 /// step for the rest's length, its name part of the way to the current exercise's size
 /// (`nextGrowth`).
 public struct RowLabel: View {
@@ -36,6 +36,9 @@ public struct RowLabel: View {
     private let isDone: Bool
     /// Whether it is the exercise next after the rest running, which grows a step.
     private let isNextUp: Bool
+
+    /// A finished exercise's detail line.
+    static let doneDetailInk = ColorToken.textQuiet
 
     /// How far the name of the exercise next after a rest grows toward the current exercise's
     /// size: about 22 pt from a row's 17 and the current exercise's 28, as in the drawing picked.
@@ -190,7 +193,7 @@ public struct RowLabel: View {
                     font: .ppRowDetailNumber,
                 ))
                 .font(.ppRowDetail)
-                .foregroundStyle(.pp(isDone ? .textTertiary : .textSecondary))
+                .foregroundStyle(.pp(isDone ? Self.doneDetailInk : .textSecondary))
                 // Never over the progress line: back once it has gone, and gone as the name
                 // starts to grow, before the progress line comes in.
                 .opacity(showsDetail ? 1 : 0)
