@@ -222,7 +222,7 @@ final nonisolated class TitleWrappingUITests: XCTestCase {
             attach(named: "picker-ax5")
             // Its filters at this size are `testWorkoutAndFiltersAtLargestTextSize`'.
             app.search(for: "curl")
-            XCTAssertTrue(app.pickerRows["Biceps curl, Dumbbells"].appears())
+            XCTAssertTrue(app.pickerRows["Band biceps curl, Band"].appears())
             let created = app.searchForNothing(extending: "curl")
             attach(named: "picker-create-only-ax5")
             try app.performAccessibilityAudit(for: [.dynamicType, .textClipped])

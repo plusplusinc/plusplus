@@ -114,7 +114,7 @@ extension RenameUITests {
         XCTContext.runActivity(named: "A filter is still on after a pick, the search is not") { _ in
             let search = app.openPicker()
             // The whole list, A to Z, starts here; "bench" or a filter would start it elsewhere.
-            let whole = "Backward arm circles"
+            let whole = "Ab wheel rollout, Ab wheel"
             XCTAssertEqual(
                 search.label(becoming: "Search"),
                 "Search",
@@ -157,7 +157,7 @@ extension RenameUITests {
     /// its rows change is the running app's; a scroll view's is `BarSearchScrollTests`'. Leaves
     /// the search closed and the sheet at full height.
     private func searchShowsTheFirstMatch(in app: XCUIApplication) {
-        let first = app.pickerRows["Backward arm circles"]
+        let first = app.pickerRows["Ab wheel rollout, Ab wheel"]
         // Opening it takes the sheet to full height, where a swipe scrolls the list.
         app.search(for: "p")
         closeSearch(in: app)
@@ -166,7 +166,7 @@ extension RenameUITests {
         XCTAssertTrue(first.disappears(), "The list didn't scroll")
         app.search(for: "p")
         XCTAssertEqual(app.searchField.value(becoming: "p"), "p")
-        let match = app.pickerRows["Barbell bench press, Barbell, bench"]
+        let match = app.pickerRows["Arnold press, Dumbbells"]
         XCTAssertTrue(match.appears(), "The first match isn't in sight")
         XCTAssertGreaterThan(match.frame.minY, app.buttons["Equipment"].frame.maxY)
         closeSearch(in: app)
@@ -205,7 +205,7 @@ extension RenameUITests {
             app.noExercises.center.tap()
             XCTAssertTrue(search.appears(within: 2), "The tap that ended the edit opened no picker")
             XCTAssertFalse(keyboard.exists, "The picker opened with the keyboard still up")
-            XCTAssertEqual(app.pickerRows.firstMatch.label, "Backward arm circles")
+            XCTAssertEqual(app.pickerRows.firstMatch.label, "Ab wheel rollout, Ab wheel")
         }
     }
 

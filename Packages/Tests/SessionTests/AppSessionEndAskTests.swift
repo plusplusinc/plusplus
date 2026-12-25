@@ -18,7 +18,9 @@ struct AppSessionEndAskTests {
     private static let start = Date(timeIntervalSinceReferenceDate: 820_000_000)
 
     private static let workout: Workout = {
-        var row = WorkoutExercise(exercise: Exercise.builtIn[0], weightUnit: .pounds)
+        // A timed stretch, which rests none unless told to.
+        let circles = Exercise.builtIn.filter { $0.id == "backward-arm-circles" }[0]
+        var row = WorkoutExercise(exercise: circles, weightUnit: .pounds)
         row.plan.sets = 2
         row.plan.target = .time(seconds: 30)
         return Workout(name: "Push", exercises: [row])

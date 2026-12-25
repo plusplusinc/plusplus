@@ -123,7 +123,7 @@ extension WorkoutAutosaveUITests {
         }
     }
 
-    /// With Chest and Dumbbells chosen nothing matches, and the exercises a bench short follow
+    /// With Chest and Dumbbells chosen one matches, and the exercises a bench short follow
     /// under their heading: its button reads to VoiceOver as what it does, "Add bench to
     /// Equipment", and a tap adds Bench to the Equipment filter, the bench's section gone. Clear
     /// then leaves no filter on, as the search after this expects.
