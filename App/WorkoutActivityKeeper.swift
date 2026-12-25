@@ -51,12 +51,14 @@ final class WorkoutActivityKeeper {
             }
         }
         session.followWorkout { [weak self] in self?.refresh() }
-        session.followHeartRate { [weak self] in self?.refresh() }
+        session.followHeartRate { [weak self] in self?.refresh(starting: false) }
         refresh()
     }
 
-    /// Brings the activity to the workout as it stands at `now`.
-    func refresh(at now: Date = .now) {
+    /// Brings the activity to the workout as it stands at `now`, starting it if there is none.
+    /// Not `starting`, as for a heart rate, it only updates one already running: where one
+    /// couldn't start, each reading would ask the system for it again.
+    func refresh(at now: Date = .now, starting: Bool = true) {
         wake?.cancel()
         guard let session, let workoutSession = session.workoutSession else { return end() }
         let live = LiveWorkout(workout: session.current, workoutSession: workoutSession)
@@ -70,12 +72,12 @@ final class WorkoutActivityKeeper {
                 let id = running.id
                 send { await Self.update(id, to: content) }
             }
-            refresh(later: [update.wake, due == now ? nil : due].compactMap(\.self).min())
+            refreshNext(after: update, orAt: due == now ? nil : due)
             return
         }
-        refresh(later: update.wake)
+        refreshNext(after: update)
         end()
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard starting, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         do {
             let started = try WorkoutActivity.request(
                 attributes: WorkoutActivityAttributes(workoutSessionID: workoutSession.id),
@@ -88,14 +90,16 @@ final class WorkoutActivityKeeper {
         }
     }
 
-    /// Works the activity out again at `date`.
-    private func refresh(later date: Date?) {
-        guard let date else { return }
+    /// Works the activity out again as `update` next changes, or at `due`, when a heart rate has
+    /// waited its turn, if that is sooner.
+    private func refreshNext(after update: WorkoutActivityUpdate, orAt due: Date? = nil) {
+        guard let date = [update.wake, due].compactMap(\.self).min() else { return }
+        let starting = date == update.change
         wake = Task { [weak self] in
             // Just past it, so the situation read then is the one after it.
             try? await Task.sleep(for: .seconds(date.timeIntervalSinceNow + 0.05))
             guard !Task.isCancelled else { return }
-            self?.refresh()
+            self?.refresh(starting: starting)
         }
     }
 
