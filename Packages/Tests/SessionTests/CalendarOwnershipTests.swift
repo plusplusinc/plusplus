@@ -110,6 +110,34 @@ struct CalendarOwnershipTests {
         #expect(fake.ours.first?.events.map(\.id.local) == ["theirs"])
     }
 
+    @Test("One of its events the person made repeat stays, through a change and turning it off")
+    func repeatStays() async throws {
+        let fake = FakeCalendars(.allowed)
+        let calendar = await turnedOn(fake)
+        let times = try fake.phone.withLock { phone in
+            let first = try #require(phone.calendars["made 1"]?.events.first)
+            let times = (0 ..< 3).map { day in
+                let start = first.event.startsAt.addingTimeInterval(Double(day) * 86400)
+                return PlacedEvent(
+                    id: first.id,
+                    event: CalendarEvent(title: "Push", startsAt: start, endsAt: start),
+                    repeats: true,
+                )
+            }
+            phone.calendars["made 1"]?.events.removeFirst()
+            phone.calendars["made 1"]?.events.insert(contentsOf: times, at: 0)
+            return times
+        }
+        calendar.follow(Self.plan(["Legs", "Pull"]))
+        await calendar.landed()
+        #expect(fake.ours.first?.events.filter(\.repeats) == times)
+        #expect(fake.ours.first?.events.filter { !$0.repeats }.map(\.event.title).sorted()
+            == ["Legs", "Pull"])
+        await calendar.choose(false)
+        await calendar.landed()
+        #expect(fake.ours.first?.events == times)
+    }
+
     @Test("With its id changed by a sync, the calendar is found by its events, and kept up")
     func resynced() async {
         let fake = FakeCalendars(.allowed)

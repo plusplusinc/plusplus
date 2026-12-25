@@ -20,7 +20,7 @@ extension CalendarClient {
             accounts: { await events.accounts() },
             make: { try await events.make($0, in: $1) },
             events: { await events.events(in: $0, over: $1) },
-            change: { try await events.change($0, $1) },
+            change: { try await events.change($0, $1, adding: $2) },
             removeCalendar: { try await events.remove($0) },
         )
     }()
@@ -114,12 +114,19 @@ private actor EventStore {
                     startsAt: event.startDate,
                     endsAt: event.endDate,
                 ),
+                // One time changed apart from the rest is detached.
+                repeats: event.hasRecurrenceRules || event.isDetached,
             )
         }
     }
 
-    /// All of `changes`, or none; returns the added events' ids.
-    func change(_ id: String, _ changes: CalendarChanges) throws -> [EventID] {
+    /// All of `changes`, or none; returns the added events' ids. An event has them once it is
+    /// created, so `adding` gets them before the commit.
+    func change(
+        _ id: String,
+        _ changes: CalendarChanges,
+        adding: CalendarClient.Adding,
+    ) async throws -> [EventID] {
         guard let calendar = store.calendar(withIdentifier: id) else { throw Missing() }
         do {
             for removed in changes.removed {
@@ -137,6 +144,9 @@ private actor EventStore {
                 event.calendar = calendar
                 try save(planned, as: event)
                 return event
+            }
+            if !added.isEmpty {
+                await adding(added.map(Self.id))
             }
             try store.commit()
             return added.map(Self.id)

@@ -160,16 +160,40 @@ struct CalendarChangesTests {
         )
         let added = PlacedEvent(id: Self.id("added"), event: first.event)
         let unsent = PlacedEvent(id: EventID(local: "unsent", external: nil), event: first.event)
-        let written = [first.id, EventID(local: "old", external: nil)]
-        #expect(written.own(among: [copy, added, unsent, first]) == [first])
+        #expect([first].own(among: [copy, added, unsent, first]) == [first])
         // Its local id lost, the external one tells.
         let synced = PlacedEvent(
             id: EventID(local: "synced", external: first.id.external), event: first.event,
         )
-        #expect(written.own(among: [added, unsent, synced]) == [synced])
-        #expect(written.updated(own: [synced], removed: [], added: [added.id])
-            == [written[1], synced.id, added.id])
-        #expect(written.updated(own: [synced], removed: [synced.id], added: []) == [written[1]])
+        #expect([first].own(among: [added, unsent, synced]) == [synced])
+        // Made to repeat, it is the person's.
+        let times = [23, 24].map {
+            PlacedEvent(
+                id: first.id,
+                event: CalendarEvent(
+                    title: "Push", startsAt: Self.nov($0, 18), endsAt: Self.nov($0, 19),
+                ),
+                repeats: true,
+            )
+        }
+        #expect([first].own(among: times).isEmpty)
+    }
+
+    @Test("An event deleted in Calendar is forgotten once its day is past, and no sooner")
+    func forgotten() {
+        let own = Array(monday.dropFirst(3))
+        let changes = CalendarChanges(
+            changed: [CalendarChanges.Change(id: own[0].id, event: monday[0].event)],
+            removed: [own[1].id],
+        )
+        // Monday's, Tuesday's, and Thursday's are gone from Calendar, and it is Wednesday.
+        let kept = monday.updated(
+            own: own,
+            by: changes,
+            clearing: DateInterval(start: Self.nov(1), end: Self.nov(25, 0)),
+        )
+        #expect(kept.map(\.id) == [monday[2].id, own[0].id] + own.dropFirst(2).map(\.id))
+        #expect(kept[1].event == monday[0].event)
     }
 
     @Test("A day's second event goes")

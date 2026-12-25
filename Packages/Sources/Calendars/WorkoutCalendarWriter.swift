@@ -8,9 +8,12 @@ public struct WorkoutCalendarWriter: Sendable {
     public static let title = "PlusPlus"
 
     private let client: CalendarClient
+    /// For its days and years.
+    private let calendar: Calendar
 
-    public init(client: CalendarClient) {
+    public init(client: CalendarClient, calendar: Calendar = .current) {
         self.client = client
+        self.calendar = calendar
     }
 
     /// Where the calendar for a plan is.
@@ -18,64 +21,78 @@ public struct WorkoutCalendarWriter: Sendable {
         case found(String)
         /// None is made until there is an event for it.
         case notNeeded
-        /// It was there and the person deleted it, or no account takes one.
-        case gone
+        /// It was made and isn't there now: the person deleted it, or the phone is still syncing.
+        case missing
+        /// No account takes one.
+        case refused
     }
 
-    /// Finds the calendar for `plan`, making it where `id` is nil and there is an event for it.
+    /// Finds the calendar for `plan`, making it where there is an event for it and none was made
+    /// before (`id` is nil), or, with `makesAnother`, where that one is missing.
     /// Its id is to be kept before `write` is called: new and still empty, the calendar can be
     /// found by nothing else. `written` is the events this install wrote.
     public func place(
         for plan: CalendarPlan,
         id: String?,
-        written: [EventID],
+        makesAnother: Bool,
+        written: [PlacedEvent],
         now: Date,
-        calendar: Calendar,
     ) async -> Place {
-        if let found = await find(id, written: written, now: now, calendar: calendar) {
+        if let found = await find(id, written: written, now: now) {
             return .found(found)
         }
-        guard id == nil else { return .gone }
+        guard id == nil || makesAnother else { return .missing }
         guard !plan.upcoming.isEmpty else { return .notNeeded }
-        return await make().map(Place.found) ?? .gone
+        return await make().map(Place.found) ?? .refused
     }
 
-    /// Brings the app's events in the calendar with an id to `plan`, and returns `written` as it
-    /// is after that, to be kept.
+    /// Brings the app's events in the calendar with an id to `plan`. `keep` takes `written` as it
+    /// is to be kept: before the events added are saved, with their ids, so the app closed right
+    /// after still knows them for its own, and once all is done.
     public func write(
         _ plan: CalendarPlan,
         in id: String,
-        written: [EventID],
+        written: [PlacedEvent],
         now: Date,
-        calendar: Calendar,
-    ) async throws -> [EventID] {
-        let own = await written.own(
-            among: client.events(id, Self.reach(from: now, calendar: calendar)),
-        )
+        keep: @escaping @Sendable ([PlacedEvent]) async -> Void,
+    ) async throws {
+        let near = reach(from: now)
+        let own = await written.own(among: client.events(id, near))
         let changes = CalendarChanges(from: own, to: plan, calendar: calendar)
-        let added = changes.isEmpty ? [] : try await client.change(id, changes)
-        return written.updated(own: own, removed: changes.removed, added: added)
+        @Sendable func placed(_ ids: [EventID]) -> [PlacedEvent] {
+            zip(ids, changes.added).map { PlacedEvent(id: $0, event: $1) }
+        }
+        var added: [EventID] = []
+        if !changes.isEmpty {
+            do {
+                added = try await client.change(id, changes) { await keep(written + placed($0)) }
+            } catch {
+                await keep(written)
+                throw error
+            }
+        }
+        let past = DateInterval(start: near.start, end: calendar.startOfDay(for: now))
+        await keep(written.updated(own: own, by: changes, clearing: past) + placed(added))
     }
 
-    /// Deletes the calendar, or, where anything else is in it, only the app's events. Returns
-    /// what is left of `written`: all of it where the calendar isn't found.
+    /// Deletes the calendar, or, where anything else is in it, only the app's events. False where
+    /// the calendar isn't found, so it is still to be deleted.
     public func remove(
         _ id: String,
-        written: [EventID],
+        written: [PlacedEvent],
         now: Date,
-        calendar: Calendar,
-    ) async throws -> [EventID] {
-        guard let found = await find(id, written: written, now: now, calendar: calendar) else {
-            return written
+    ) async throws -> Bool {
+        guard let found = await find(id, written: written, now: now) else {
+            return false
         }
-        let placed = await everything(in: found, now: now, calendar: calendar)
+        let placed = await everything(in: found, now: now)
         let own = written.own(among: placed)
         if own.count == placed.count {
             try await client.removeCalendar(found)
         } else if !own.isEmpty {
-            _ = try await client.change(found, CalendarChanges(removed: own.map(\.id)))
+            _ = try await client.change(found, CalendarChanges(removed: own.map(\.id))) { _ in }
         }
-        return []
+        return true
     }
 
     /// The calendar with the id kept, or, as a full sync or a new phone changes that id, the one
@@ -84,9 +101,8 @@ public struct WorkoutCalendarWriter: Sendable {
     /// another title, or beside a second such calendar is left alone.
     private func find(
         _ id: String?,
-        written: [EventID],
+        written: [PlacedEvent],
         now: Date,
-        calendar: Calendar,
     ) async -> String? {
         let listed = await client.calendars().filter(\.isEditable)
         if let id, listed.contains(where: { $0.id == id }) {
@@ -95,7 +111,7 @@ public struct WorkoutCalendarWriter: Sendable {
         guard !written.isEmpty else { return nil }
         var matches: [String] = []
         for candidate in listed where candidate.title == Self.title {
-            let placed = await everything(in: candidate.id, now: now, calendar: calendar)
+            let placed = await everything(in: candidate.id, now: now)
             if !placed.isEmpty, written.own(among: placed).count == placed.count {
                 matches.append(candidate.id)
             }
@@ -107,30 +123,34 @@ public struct WorkoutCalendarWriter: Sendable {
     private func everything(
         in id: String,
         now: Date,
-        calendar: Calendar,
     ) async -> [PlacedEvent] {
         var placed: [PlacedEvent] = []
         for years in stride(from: -48, through: 48, by: 4) {
             let middle = calendar.date(byAdding: .year, value: years, to: now) ?? now
-            placed += await client.events(id, Self.reach(from: middle, calendar: calendar))
+            placed += await client.events(id, reach(from: middle))
         }
         return placed
     }
 
     /// Makes the calendar in the first account that takes it. An account can refuse, and one
-    /// that seems to take it can drop it, so it is made only once it is listed.
+    /// that seems to take it can drop it or let nothing be written in it, so it is made only once
+    /// it is listed and can be changed.
     private func make() async -> String? {
         for account in await CalendarAccount.inOrder(client.accounts()) {
             guard let id = try? await client.make(Self.title, account.id),
-                  await client.calendars().contains(where: { $0.id == id })
+                  let made = await client.calendars().first(where: { $0.id == id })
             else { continue }
-            return id
+            if made.isEditable {
+                return id
+            }
+            // Just made, and empty.
+            try? await client.removeCalendar(id)
         }
         return nil
     }
 
     /// Two years either side of `now`: as far as EventKit reads at once.
-    private static func reach(from now: Date, calendar: Calendar) -> DateInterval {
+    private func reach(from now: Date) -> DateInterval {
         let start = calendar.date(byAdding: .year, value: -2, to: now) ?? now
         let end = calendar.date(byAdding: .year, value: 2, to: now) ?? now
         return DateInterval(start: start, end: end)
