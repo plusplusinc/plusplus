@@ -3,7 +3,7 @@ import Foundation
 /// What VoiceOver is told in a workout as something becomes yours to do: one short line, and
 /// nothing for what you just did yourself (decided 2026-12-23). Worked out from the workout as
 /// stored just after the moment (`LiveWorkout.cue(for:at:)`), never stored.
-public enum WorkoutCue: Equatable, Sendable {
+public enum LiveWorkoutCue: Equatable, Sendable {
     /// The set up, as its row's own label reads it: "Dumbbell row, Set 2 of 3, Left, 10 reps,
     /// 25 pounds".
     case set(PlannedSet)
@@ -32,8 +32,8 @@ public enum WorkoutCue: Equatable, Sendable {
     }
 }
 
-/// A moment in a workout that may give VoiceOver a line (`WorkoutCue`).
-public enum WorkoutMoment: Equatable, Sendable {
+/// A moment in a workout that may give VoiceOver a line (`LiveWorkoutCue`).
+public enum LiveWorkoutMoment: Equatable, Sendable {
     /// Start has landed on the first set.
     case startLanded
     /// `set` logged: by the key, or, `byTime`, by its count running out.
@@ -55,14 +55,14 @@ extension LiveWorkout {
     ///   up at once, which the key still logs.
     /// - A count running out: "Logged", then what a log by the key would say, or the set up
     ///   where that is nothing, since its count began by itself.
-    public func cue(for moment: WorkoutMoment, at now: Date) -> WorkoutCue? {
+    public func cue(for moment: LiveWorkoutMoment, at now: Date) -> LiveWorkoutCue? {
         switch moment {
         case .startLanded, .restEnded:
-            return currentSet.map(WorkoutCue.set)
+            return currentSet.map(LiveWorkoutCue.set)
         case .countBegan:
             return .go
         case let .logged(set, byTime):
-            let follows: WorkoutCue? = switch situation(at: now) {
+            let follows: LiveWorkoutCue? = switch situation(at: now) {
             case let .resting(rest): .rest(seconds: rest.length)
             case .allLogged: .finish
             // A count due before it, "Start in" as a side or another exercise comes up, or a
@@ -78,7 +78,7 @@ extension LiveWorkout {
 
     /// What is up at `now`, as a screen catching up after time away finds it
     /// (`catchingUp(at:)`): the set up, the rest running with its time left, or "Finish workout".
-    public func upNow(at now: Date) -> WorkoutCue? {
+    public func upNow(at now: Date) -> LiveWorkoutCue? {
         let caughtUp = catchingUp(at: now) ?? self
         switch caughtUp.situation(at: now) {
         case let .comingUp(set), let .doing(set, _): return .set(set)
@@ -107,7 +107,7 @@ public struct CueGate: Sendable {
     /// Whether a moment passed while the app was away from the front.
     private var missed = false
     /// What is up now, as last said for time away, until a moment on time is said.
-    private var lastCaughtUp: WorkoutCue?
+    private var lastCaughtUp: LiveWorkoutCue?
 
     public init() { }
 
@@ -115,11 +115,11 @@ public struct CueGate: Sendable {
     /// `isLate`, the moment noticed after time away (`LiveWorkout.isLate(due:at:)`); `upNow`,
     /// what is up now.
     public mutating func pass(
-        _ cue: WorkoutCue?,
+        _ cue: LiveWorkoutCue?,
         isActive: Bool,
         isLate: Bool,
-        upNow: () -> WorkoutCue?,
-    ) -> WorkoutCue? {
+        upNow: () -> LiveWorkoutCue?,
+    ) -> LiveWorkoutCue? {
         guard isActive else {
             // Away again: what is up now is owed anew, even if it was said on the last return.
             missed = true
@@ -135,13 +135,13 @@ public struct CueGate: Sendable {
 
     /// The line to say as the app comes back to the front: what is up now, where a moment
     /// passed while it was away; else nothing.
-    public mutating func comesBack(upNow: () -> WorkoutCue?) -> WorkoutCue? {
+    public mutating func comesBack(upNow: () -> LiveWorkoutCue?) -> LiveWorkoutCue? {
         guard missed else { return nil }
         missed = false
         return caughtUp(upNow())
     }
 
-    private mutating func caughtUp(_ now: WorkoutCue?) -> WorkoutCue? {
+    private mutating func caughtUp(_ now: LiveWorkoutCue?) -> LiveWorkoutCue? {
         guard let now, now != lastCaughtUp else { return nil }
         lastCaughtUp = now
         return now
