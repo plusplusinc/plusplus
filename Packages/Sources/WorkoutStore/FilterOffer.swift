@@ -58,8 +58,8 @@ public enum FilterChoice: Hashable, Sendable {
 /// and everything but letters and digits ignored), it is the choice's whole name, singular or
 /// plural: "back", "leg" or "legs", "dumbbell", "pull up bar", "medicine balls"; "bodyweight"
 /// names No equipment, "stretch" Mobility. Part of a word names nothing ("bac"), and a choice
-/// already on is not offered. Search itself stays names only: an offer is a nudge to the
-/// filter, never a match.
+/// already on is not offered. Search itself reads names and other names, never tags: an offer is
+/// a nudge to the filter, never a match.
 public struct FilterOffer: Hashable, Sendable {
     public let choice: FilterChoice
     /// The search text with the offer's words taken out, and the space beside them.

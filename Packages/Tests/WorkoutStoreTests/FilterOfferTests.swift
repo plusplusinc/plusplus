@@ -117,7 +117,7 @@ struct FilterOfferTests {
         #expect(choices("bicycle") == [.equipment(.piece(.bicycle))])
     }
 
-    @Test("Search stays names only: an offer's word still finds names alone")
+    @Test("An offer's word still finds only what is called by it, not what the filter would")
     func searchStaysNames() {
         let list = ExerciseList.builtIn
         #expect(list.matching("pullup").contains { $0.name == "Pull-up" })

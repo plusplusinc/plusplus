@@ -91,7 +91,7 @@ public struct ExerciseList: Equatable, Sendable {
         byID[id]
     }
 
-    /// The exercises whose names contain the query, A to Z, by the search's folding.
+    /// The exercises the query finds, A to Z (`ExerciseSearch`).
     public func matching(_ query: String) -> [Exercise] {
         all.matching(query)
     }

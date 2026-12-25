@@ -195,12 +195,13 @@ extension [Exercise] {
         Set(flatMap(\.equipment))
     }
 
-    /// The exercises whose names contain the query, in order, ignoring case, diacritics, and
-    /// everything but letters and digits: "pullup", "pull up", and "PULL-UP" all find Pull-up,
-    /// and an apostrophe of either kind, or none, finds Farmer’s carry. A query with nothing
-    /// left to match matches everything.
+    /// The exercises the query finds by name or by another name, in order (`ExerciseSearch`),
+    /// ignoring case, diacritics, and everything but letters and digits: "pullup", "pull ups",
+    /// and "PULL-UP" all find Pull-up, and an apostrophe of either kind, or none, finds Farmer’s
+    /// carry. A query with nothing left to match matches everything.
     public func matching(_ query: String) -> [Exercise] {
-        matching(query, name: \.name)
+        let search = ExerciseSearch(query)
+        return search.isBlank ? self : filter(search.finds)
     }
 
     /// Whether one of these is named `name`, by the one rule for a taken name
