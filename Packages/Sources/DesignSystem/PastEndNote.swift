@@ -2,12 +2,15 @@ import SwiftUI
 
 /// A few quiet words past one end of a list, seen only as the list is pulled past that end, as
 /// Routine's workouts: the words centered in a block as tall as the row beside it, in the row
-/// detail font and the tertiary gray, with a row line between the block and that row (`RowLine`,
+/// detail font and a finished exercise's gray, with a row line between the block and that row
+/// (`RowLine`,
 /// at the block's foot past the top end, at its head past the bottom end). It sits outside the
 /// list's content (`pastEnd(_:words:height:)`), so it adds no scrollable extent, moves with the
 /// rows as they rubber-band, and the scroll view's edge hides it at rest. Decorative: VoiceOver
 /// and automation never reach it.
 public struct PastEndNote: View {
+    static let ink = ColorToken.textQuiet
+
     private let words: String
     private let edge: VerticalEdge
 
@@ -20,7 +23,7 @@ public struct PastEndNote: View {
     public var body: some View {
         Text(words)
             .font(.ppRowDetail)
-            .foregroundStyle(.pp(.textTertiary))
+            .foregroundStyle(.pp(Self.ink))
             .multilineTextAlignment(.center)
             .padding(.horizontal, Spacing.md)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
