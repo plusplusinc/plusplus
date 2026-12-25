@@ -50,9 +50,27 @@ struct HeartRateStandingTests {
         let back = climbed + [(215, 140)]
         #expect(Self.standing(live, back, at: 215) == .reading(beats: 140, .inRange))
         // Out again, it waits again.
-        let again = back + [(220, 141)]
-        #expect(Self.standing(live, again, at: 229) == .reading(beats: 141, .inRange))
-        #expect(Self.standing(live, again, at: 230) == .reading(beats: 141, .tooHigh))
+        let again = back + [(220, 143)]
+        #expect(Self.standing(live, again, at: 229) == .reading(beats: 143, .inRange))
+        #expect(Self.standing(live, again, at: 230) == .reading(beats: 143, .tooHigh))
+    }
+
+    @Test("1 or 2 beats outside neither start a wait nor end what is said")
+    func nearTheEdge() throws {
+        let live = try Self.ride()
+        let near = stride(from: 200.0, through: 300, by: 5).map { ($0, 142.0) }
+        #expect(Self.standing(live, near, at: 300) == .reading(beats: 142, .inRange))
+        // One further out, then back near the edge, isn't 10 s of it.
+        let spike = near + [(305, 143), (310, 142), (315, 142)]
+        #expect(Self.standing(live, spike, at: 320) == .reading(beats: 142, .inRange))
+
+        let high = near + [(305, 143), (310, 143), (315, 143), (320, 141), (325, 142)]
+        #expect(Self.standing(live, high, at: 325) == .reading(beats: 142, .tooHigh))
+        #expect(Self.standing(live, high + [(330, 140)], at: 330) == .reading(beats: 140, .inRange))
+
+        // Near the low edge as the first 90 s end, though far below it before.
+        let climbed = stride(from: 0.0, through: 80, by: 5).map { ($0, 100.0) } + [(85, 119)]
+        #expect(Self.standing(live, climbed, at: 95) == .reading(beats: 119, .inRange))
     }
 
     @Test("Too low stays quiet for each set's first 90 s; too high doesn't")
@@ -165,9 +183,8 @@ struct HeartRateStandingTests {
                 return beats
             }
             let (places, crossings) = try Self.changes(ride)
-            // 24 to 37 over these rides, from 42 to 81 crossings: the 10 seconds alone still
-            // leave about one a minute.
-            #expect(places < crossings && places <= 37, "\(places) of \(crossings), seed \(seed)")
+            // 2 to 18 over these rides, from 42 to 81 crossings; 24 to 37 without the margin.
+            #expect(places <= 18, "\(places) of \(crossings), seed \(seed)")
         }
     }
 }
