@@ -23,7 +23,8 @@ extension LineReading {
                 return .likely(match.exercise)
             }
         }
-        // "Machine chest press or dumbbell bench press" is the first; "doorway or towel row" is one.
+        // "Machine chest press or dumbbell bench press" is the first; "doorway or towel row" is
+        // one.
         if let or = name.firstRange(of: " or "), name[..<or.lowerBound].contains(" "),
            name[or.upperBound...].contains(" ")
         {

@@ -1,8 +1,3 @@
-// Other names for the built-ins. `same` is another way to say it; `likely` is a choice, since the
-// words cover more than one exercise and this is the one they usually mean, so its row says so.
-// Someone's own exercise of that name wins over a `same`, never over a `likely`, which only names
-// nobody's exercise has. Keys go through `ExerciseNames.key(_:)`, so spelling and order are free.
-
 extension ExerciseNames {
     static let same = keyed([
         "barbell-bench-press": ["bb bench", "barbell flat bench press", "barbell bench"],
@@ -10,7 +5,8 @@ extension ExerciseNames {
             "db bench", "db flat bench", "dumbbell chest press", "dumbbell floor bench",
         ],
         "incline-dumbbell-press": [
-            "incline db bench press", "incline db bench", "db incline", "incline dumbbell chest press",
+            "incline db bench press", "incline db bench", "db incline",
+            "incline dumbbell chest press",
         ],
         "barbell-back-squat": [
             "back squat", "barbell squat", "high bar squat", "low bar squat", "high bar back squat",
@@ -105,7 +101,12 @@ extension ExerciseNames {
         ],
         "ring-dip": ["dip", "chest dip", "parallel bar dip", "weighted dip"],
         "walking-lunge": ["lunge", "dumbbell lunge", "forward lunge"],
-        "bulgarian-split-squat": ["split squat", "bulgarian squat", "bulgarian", "dumbbell split squat"],
+        "bulgarian-split-squat": [
+            "split squat",
+            "bulgarian squat",
+            "bulgarian",
+            "dumbbell split squat",
+        ],
         "kettlebell-swing": ["swing"],
         "goblet-squat": ["dumbbell goblet squat", "goblet", "goblet box squat"],
         "farmers-carry": [

@@ -16,7 +16,8 @@ struct PlanFixture: CustomTestStringConvertible {
     }
 
     static let written = all(in: "pasted-plans-written")
-    static let found = all(in: "pasted-plans-found")
+    /// Collected from public pages, in two rounds, after the reader was written.
+    static let found = all(in: "pasted-plans-found") + all(in: "pasted-plans-found-later")
 
     static func all(in file: String) -> [Self] {
         guard let url = Bundle.module.url(
@@ -44,7 +45,9 @@ struct PlanScore {
     var actual: [String]
 
     enum Grade: String {
-        case right, partly, wrong
+        case right
+        case partly
+        case wrong
     }
 
     /// Fully right, at least half right, or less.
@@ -118,7 +121,8 @@ extension PastedRow {
     private var restText: String? {
         let rest = row.supersetID == nil ? row.plan.rest : row.roundRest
         let usual = row.exercise.defaultPlan(in: .pounds).rest
-        if case let .byHand(seconds) = rest, row.supersetID != nil || rest != usual { return "rest=\(seconds)" }
+        if case let .byHand(seconds) = rest,
+           row.supersetID != nil || rest != usual { return "rest=\(seconds)" }
         return nil
     }
 

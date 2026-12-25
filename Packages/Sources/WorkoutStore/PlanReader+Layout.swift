@@ -80,7 +80,10 @@ struct PlanLine: Equatable {
     ]
 
     private static func withoutBullet(_ text: String) -> (text: String, isBulleted: Bool) {
-        let marks = /^(?:[-*•‣◦·○●▪–+]\s*\[[ xX]?\]|\[[ xX]?\]|[☐☑☒✓✔✅□▢]|[-*•‣◦·○●▪]|\d{1,2}[.)](?=\s))\s*/
+        let marks = #/
+            ^(?:[-*•‣◦·○●▪–+]\s*\[[\x20xX]?\]|\[[\x20xX]?\]|[☐☑☒✓✔✅□▢]|[-*•‣◦·○●▪]|
+            \d{1,2}[.)](?=\s))\s*
+        /#
         guard let match = text.prefixMatch(of: marks), !match.isEmpty,
               // "**bold**" isn't a bullet, nor "-5 kg".
               !text.hasPrefix("**")
@@ -102,9 +105,26 @@ extension Character {
 /// A table out of a spreadsheet or a chat, each row made a line the reader reads as any other.
 enum PlanTable {
     private enum Column {
-        case day, exercise, sets, reps, time, distance, week, weight(WeightUnit?), rest
+        case day
+        case exercise
+        case sets
+        case reps
+        case time
+        case distance
+        case week
+        case weight(WeightUnit?)
+        case rest
         case effort(String)
-        case notes, ignored
+        case notes
+        case ignored
+    }
+
+    /// A row as a line.
+    private struct Row {
+        let text: String
+        /// Cells with no place in the line.
+        let asides: [String]
+        let day: String?
     }
 
     static func unrolled(_ lines: [PlanLine]) -> [PlanLine] {
@@ -184,31 +204,36 @@ enum PlanTable {
     }
 
     private static func column(_ name: String) -> Column {
-        let unit: WeightUnit? = name.contains("kg") ? .kilograms
-            : name.contains("lb") ? .pounds : nil
-        return switch true {
-        case name.contains("exercise"), name.contains("movement"), name == "lift": .exercise
-        case name == "day", name.contains("workout"), name == "session": .day
-        case name.hasPrefix("rest"): .rest
-        case name.hasPrefix("week"), name.hasPrefix("wk"), name.hasPrefix("sets x"),
-             name.hasPrefix("sets/"), name.hasPrefix("sets &"): .week
-        case name.contains("sets"), name == "set": .sets
-        case name.contains("rep"): .reps
-        case name.contains("time"), name.contains("duration"): .time
-        case name.contains("distance"): .distance
-        case name.contains("weight"), name.contains("load"), unit != nil: .weight(unit)
-        case name.contains("rpe"): .effort("RPE")
-        case name.contains("rir"): .effort("RIR")
-        case name.contains("tempo"): .effort("tempo")
-        case name.contains("note"), name.contains("cue"), name.contains("comment"): .notes
-        default: .ignored
+        if let known = titles.first(where: { name.contains($0.title.ignoresCase()) }) {
+            return known.column
         }
+        if name.contains("kg") { return .weight(.kilograms) }
+        if name.contains("lb") { return .weight(.pounds) }
+        return name.contains(/weight|load/) ? .weight(nil) : .ignored
+    }
+
+    /// What a column's title says it holds, the first that fits.
+    private static var titles: [(title: Regex<Substring>, column: Column)] {
+        [
+            (/exercise|movement|^lift$/, .exercise),
+            (/^day$|workout|^session$/, .day),
+            (/^rest/, .rest),
+            (/^(?:week|wk|sets x|sets\/|sets &)/, .week),
+            (/sets|^set$/, .sets),
+            (/rep/, .reps),
+            (/time|duration/, .time),
+            (/distance/, .distance),
+            (/rpe/, .effort("RPE")),
+            (/rir/, .effort("RIR")),
+            (/tempo/, .effort("tempo")),
+            (/note|cue|comment/, .notes),
+        ]
     }
 
     /// "Goblet squat: 3 x 10 @ 50 lb, rest 90", from its cells. A cell of a column nothing here
     /// knows goes last, in its own words.
     private static func text(of cells: [String], _ columns: [Column])
-        -> (text: String, asides: [String], day: String?)
+        -> Row
     {
         var name = "", sets = "", amount = "", weight = "", rest = "", day: String?
         var extras: [String] = []
@@ -232,7 +257,11 @@ enum PlanTable {
             ? (sets.isEmpty ? amount : isBareCount ? "\(sets) sets" : sets)
             : isBareCount ? "\(sets) x \(amount)" : "\(sets) \(amount)"
         let parts = [scheme, weight, rest].filter { !$0.isEmpty }.joined(separator: " ")
-        return (PlanLine(number: 0, raw: "\(name): \(parts)").text, extras, day)
+        return Row(
+            text: PlanLine(number: 0, raw: "\(name): \(parts)").text,
+            asides: extras,
+            day: day,
+        )
     }
 }
 
