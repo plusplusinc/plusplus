@@ -20,7 +20,7 @@ extension WeekUITests {
         let push = app.buttons["6, Push"]
         XCTAssertFalse(push.isHittable, "Push shows, so the card wasn't capped")
         let shuffleTop = shuffle.frame.minY
-        // The card's top: under the Time row's.
+        // The card's top: under the days' times.
         let cardTop = app.buttons["week.time"].frame.maxY + 24
         XCTContext.runActivity(named: "A swipe in the card scrolls the rows, not the page") { _ in
             app.buttons["2, Legs"].swipeUp()

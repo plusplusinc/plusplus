@@ -24,6 +24,7 @@ struct SetSheet: View {
     /// a message to the Watch, and neither queue drops the older ones.
     @State private var hold = RulerHold<WorkoutExercise>()
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         FittingSheet(title: title) { content }
@@ -56,7 +57,7 @@ struct SetSheet: View {
             part: part,
             isOpen: open == part,
             onToggle: {
-                withAnimation(.tapChange) {
+                withAnimation(reduceMotion ? nil : .tapChange) {
                     open = open == part ? nil : part
                 }
             },

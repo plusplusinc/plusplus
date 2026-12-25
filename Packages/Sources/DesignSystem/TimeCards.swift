@@ -69,8 +69,16 @@ public struct TimeCard<Choice: Hashable>: View {
         }
         .frame(maxWidth: .infinity)
         .valueRowFill()
-        .sensoryFeedback(.picked, trigger: selection.wrappedValue)
-        .sensoryFeedback(.picked, trigger: picked.wrappedValue)
+        // One trigger: a choice into or out of days changes the picked one with it.
+        .sensoryFeedback(
+            .picked,
+            trigger: Picks(choice: selection.wrappedValue, day: picked.wrappedValue),
+        )
+    }
+
+    private struct Picks: Equatable {
+        let choice: Choice
+        let day: Int?
     }
 
     @ViewBuilder private var tiles: some View {

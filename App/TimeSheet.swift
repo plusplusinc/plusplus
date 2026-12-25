@@ -8,7 +8,8 @@ import WorkoutStore
 /// training day, or one for each, picked on its tile, set on a clock's wheel in five-minute steps
 /// (`TimeCard`); and, once there is a time, how long before it a reminder comes (`ReminderCard`).
 /// None to a time brings back the times last set, or starts at 6:00 PM. A time is saved as the
-/// wheel settles, or as it goes away still turning, where it was going to land. iOS asks to allow
+/// wheel settles, or, still turning, as the sheet closes or the app leaves the front, the one it
+/// shows then (`WorkoutLauncher` holds off suspension until it is stored). iOS asks to allow
 /// notifications the first time a reminder is chosen, and only then; refused, the card says so and
 /// goes to iOS Settings. The sheet is as tall as what it holds, growing and shrinking with it.
 struct TimeSheet: View {

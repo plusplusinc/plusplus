@@ -83,7 +83,7 @@ final nonisolated class WeekUITests: XCTestCase {
         setTime(in: app)
         XCTContext.runActivity(named: "Shuffle and the time stay as set after a relaunch") { _ in
             shuffleSurvivesRelaunch(app)
-            XCTAssertEqual(app.buttons["week.time"].value as? String, "6:05\u{A0}PM")
+            XCTAssertEqual(app.buttons["week.time"].value as? String, Self.timesSet)
         }
         shuffleHoldMovesNothing(in: app)
     }
