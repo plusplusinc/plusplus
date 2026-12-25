@@ -10,13 +10,12 @@ import WorkoutStore
 struct WorkoutScreen: View {
     // What the `WorkoutScreen+` extensions read is internal, not private, so they can be apart.
 
-    /// The workout as drawn. Written only through `workout`, which saves each change, or as an
-    /// exercise's change stored it (`showStored(_:storing:)`).
-    @State var shownWorkout: Workout
     /// Which screen the session hands to (`attach()`), so one going leaves the next attached.
     @State var screenID = UUID()
-    /// Saves every change, and opens the drawer.
+    /// Holds the workout, saves every change to it, and opens the drawer.
     let session: AppSession
+    /// The workout this screen was made for: once the session has another, its edits change none.
+    let workoutID: Workout.ID
     let namer: WorkoutNamer
     /// Pushed onto the Workouts screen, with a back button where ++ otherwise is: where that
     /// screen shows End's dialog for this one (`askToEnd()`). None at the root.
@@ -163,32 +162,29 @@ struct WorkoutScreen: View {
         pushedEnd: Binding<EndChoices?>? = nil,
     ) {
         _finishBeats = finishBeats
-        _shownWorkout = State(initialValue: session.opened)
+        let workout = session.current
         _opensOnCurrent = State(initialValue: session.workoutSession != nil)
         _phase = State(initialValue: LiveWorkoutPhase(
             resuming: session.workoutSession
-                .map { LiveWorkout(workout: session.opened, workoutSession: $0) },
+                .map { LiveWorkout(workout: workout, workoutSession: $0) },
             at: .now,
         ))
-        _footShowsEmpty = State(initialValue: session.opened.exercises.isEmpty)
+        _footShowsEmpty = State(initialValue: workout.exercises.isEmpty)
+        workoutID = workout.id
         self.session = session
         self.namer = namer
         self.pushedEnd = pushedEnd
     }
 
-    /// The workout on screen. Every change to it is saved as it is made, and a write that changes
-    /// nothing saves nothing, so a workout opened and left alone is never saved. Saved here, not
-    /// from an `onChange` of the workout, which SwiftUI skips when the workout changes again in a
-    /// frame its action already ran in, losing the last key of a name typed fast. The count
-    /// settles at the same write, for the same reason (`settlingPhase(after:)`).
+    /// The workout on screen, the session's. Every change to it is saved as it is made
+    /// (`AppSession.edit(_:to:storing:)`), not from an `onChange` of the workout, which SwiftUI
+    /// skips when the workout changes again in a frame its action already ran in, losing the last
+    /// key of a name typed fast. The count settles at the same write, for the same reason
+    /// (`settlingPhase(after:)`).
     var workout: Workout {
-        get { shownWorkout }
+        get { session.current }
         nonmutating set {
-            guard newValue != shownWorkout else { return }
-            settlingPhase {
-                shownWorkout = newValue
-                session.save(newValue)
-            }
+            session.edit(workoutID, to: newValue) { settlingPhase(after: $0) }
         }
     }
 

@@ -211,7 +211,7 @@ extension AppSession {
             leaveRoutineIfEmpty()
         default: return
         }
-        opensAddExerciseOnShow = false
+        opensAddExerciseOnShow = nil
         addExercise = nil
     }
 
@@ -251,7 +251,7 @@ extension AppSession {
         guard await startNew(named: name, pushing: .pushedWorkout) else { return }
         // After the show, whose reset on a new workout's id would wipe it.
         addExerciseFilter = listFilter.carried
-        opensAddExerciseOnShow = true
+        opensAddExerciseOnShow = current
     }
 
     /// The list a screen a workout is pushed onto draws, Workouts or Routine: `held`, the

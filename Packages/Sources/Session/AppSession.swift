@@ -13,9 +13,8 @@ import WorkoutStore
 /// an edit just before a switch is never lost, and the workout opened is newer than the one left.
 @Observable
 public final class AppSession {
-    /// The workout as it was opened. Changes only on a switch, which gives a fresh screen.
-    public private(set) var opened: Workout
-    /// The open workout as it is now, edits included.
+    /// The open workout as it is now, edits included, held here alone. Its screen draws it and
+    /// edits it through `edit(_:to:storing:)`; another's id gives a fresh screen.
     public internal(set) var current: Workout
     /// Opened by `openDrawer()`, which a locked drawer refuses (`isDrawerLocked`); shut by
     /// `closeDrawer()`.
@@ -30,9 +29,9 @@ public final class AppSession {
     /// until cleared; a different workout starts with none (`show(_:on:)`), except one the
     /// Workouts list's Create workout row makes, which starts on its filters (`startNew(from:)`).
     public var addExerciseFilter = ExerciseFilter()
-    /// Set by the Create workout row's New, until the workout screen shows and opens Add
-    /// exercise (`takeAddExerciseOnShow(after:isTouched:)`).
-    @ObservationIgnored var opensAddExerciseOnShow = false
+    /// The workout as the Create workout row's New made it, until its screen shows and, with no
+    /// edit since, opens Add exercise (`takeAddExerciseOnShow(after:isTouched:)`); else nil.
+    @ObservationIgnored var opensAddExerciseOnShow: Workout?
     /// A finger holds the drawer, through `holdDrawer(_:)`: a swipe under way.
     public private(set) var isDrawerHeld = false
     /// Where `show(_:after:throughDrawer:markWait:)` moved the drawer's mark, kept through the
@@ -190,7 +189,6 @@ public final class AppSession {
         self.health = health
         self.reminders = reminders
         self.calendar = calendar
-        opened = workout
         current = workout
         leftOpenMemory = LeftOpenMemory(defaults: defaults)
         self.workoutSession = workoutSession.map(leftOpenMemory.restoring)
@@ -214,7 +212,7 @@ public final class AppSession {
     /// Saves a change to the open workout, dropping a count whose set's measure it flips and,
     /// with the workout screen at rest, beginning the count due after it
     /// (`LiveWorkoutEvent.edited`).
-    public func save(_ workout: Workout) {
+    func save(_ workout: Workout) {
         send(.edited(workout, isOnTheWay: isScreenOnTheWay))
     }
 
@@ -381,10 +379,9 @@ public final class AppSession {
         if workout.id != current.id {
             addExerciseFilter = ExerciseFilter()
         }
-        opensAddExerciseOnShow = false
+        opensAddExerciseOnShow = nil
         // Add exercise goes with the workout it was opened on, as at `popWorkout()`.
         addExercise = nil
-        opened = workout
         current = workout
         screen = shown
     }

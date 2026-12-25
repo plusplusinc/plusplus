@@ -71,12 +71,12 @@ extension AppSession {
     /// hold's end, before where the app is is compared, so a change it makes counts.
     func holdEnd(after hold: Duration, reading read: () -> Void = { }) async -> HoldEnd {
         let screen = screen
-        let workout = opened.id
+        let workout = current.id
         // A sleep that had already ended when it was cancelled resumes without throwing.
         guard await (try? Task.sleep(for: hold, tolerance: .zero)) != nil, !Task.isCancelled
         else { return .cancelled }
         read()
-        return self.screen == screen && opened.id == workout ? .stayed : .left
+        return self.screen == screen && current.id == workout ? .stayed : .left
     }
 
     enum HoldEnd {
