@@ -97,12 +97,9 @@ struct RideBarShown: PreferenceKey {
 /// The target on the caption line while the bar shows, "target" gray and its numbers in the
 /// primary color, as on the phone.
 enum RideTargetText {
-    static func whole(_ hold: HeartRateHold) -> Text {
+    static func text(_ hold: HeartRateHold) -> Text {
         let word = Text("target").foregroundStyle(Color.pp(.textSecondary))
-        return Text("\(word) \(numbers(hold))")
-    }
-
-    static func numbers(_ hold: HeartRateHold) -> Text {
-        Text(verbatim: hold.target).foregroundStyle(Color.pp(.textPrimary))
+        let numbers = Text(verbatim: hold.target).foregroundStyle(Color.pp(.textPrimary))
+        return Text("\(word) \(numbers)")
     }
 }
