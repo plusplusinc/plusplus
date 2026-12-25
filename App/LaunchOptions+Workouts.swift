@@ -56,7 +56,7 @@ extension LaunchOptions {
             ("dumbbell-bench-press", 4), ("dumbbell-row", 4), ("lateral-raise", 3),
             ("biceps-curl", 3),
         ]),
-        ("Legs", [("goblet-squat", 4), ("walking-lunge", 3), ("calf-raise", 3)]),
+        ("Legs", [("goblet-squat", 4), ("walking-lunge-alternating", 3), ("calf-raise", 3)]),
         ("Balance and calves", [("calf-raise", 3), ("balance-board-hold", 3)]),
     ]
 }
