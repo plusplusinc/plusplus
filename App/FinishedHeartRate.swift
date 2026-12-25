@@ -13,7 +13,6 @@ struct FinishedHeartRate {
     init?(_ heartRate: HeartRateReadings, exercises: [LoggedExercise], locale: Locale) {
         guard let line = heartRate.line, let summary = heartRate.summary else { return nil }
         let sets = heartRate.sets(of: exercises, on: line, locale: locale)
-        let stretches = heartRate.byExercise()
         beats = HeartRateBeats(sets).exercises
         chart = HeartRateTrace(
             runs: line.runs.map { $0.map(CGPoint.init) },
@@ -31,7 +30,6 @@ struct FinishedHeartRate {
                     at: CGPoint(x: set.at, y: set.level),
                 )
             },
-            exercises: exercises.map { .init(id: $0.id, stretches: stretches[$0.id] ?? []) },
             spoken: "Heart rate during the workout. " + summary.spoken(locale: locale),
         )
     }

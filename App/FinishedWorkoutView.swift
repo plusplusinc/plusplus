@@ -14,8 +14,7 @@ import WorkoutStore
 /// that; in Log it is how it moved since the last time.
 ///
 /// The heart rate is the Watch's own right after Finish, else what Apple Health has of it, or in
-/// Log a line that offers to ask. Its chart lights the part of the line whose exercises are on the
-/// screen, or the one open (`HeartRateChart`).
+/// Log a line that offers to ask.
 ///
 /// A tap on an exercise opens it in place, one at a time, on its sets to put right and, after
 /// Finish, next time's numbers (`OpenedExercise`). After Finish, an exercise with no set done is

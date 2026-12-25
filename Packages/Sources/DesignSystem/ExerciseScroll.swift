@@ -4,15 +4,13 @@ import SwiftUI
 /// its exercises, scrolled as one.
 ///
 /// The chart goes up with the page as far as the bar and stays there, as a list's section header
-/// does, and is one, the rows going under it and out in a short fade. Its size never changes. As
-/// the page scrolls it lights the part of the line whose exercises show, and that alone is redrawn
-/// (`HeartRateLight`). At the accessibility sizes, and in a window too short for both, it scrolls
+/// does, and is one, the rows going under it and out in a short fade. It never changes as
+/// the page scrolls. At the accessibility sizes, and in a window too short for both, it scrolls
 /// away with the rest.
 ///
 /// One exercise at a time opens in place (`ExerciseRow`, `PageScroll`). The row tapped holds still
 /// while one above it shuts, and the page scrolls along with what opens only as far as it takes to
-/// show it. One opened by a touch on its part of the chart comes to just under it, unless it is in
-/// view. What a tile opens (`ValueTiles`) is shown the same way.
+/// show it. What a tile opens (`ValueTiles`) is shown the same way.
 public struct ExerciseScroll<Header: View, Rows: View>: View {
     private let trace: HeartRateTrace?
     private let isChartShown: Bool
@@ -97,7 +95,6 @@ public struct ExerciseScroll<Header: View, Rows: View>: View {
         .onChange(of: headerHeight ... headerHeight + chartHeight, initial: true) {
             keeper.chart = $1
         }
-        .onChange(of: trace?.exercises.map(\.id) ?? [], initial: true) { keeper.exercises = $1 }
         .onAppear {
             keeper.scrollTo = { y in
                 withTransaction(\.disablesAnimations, true) { position.scrollTo(y: y) }
@@ -111,7 +108,7 @@ public struct ExerciseScroll<Header: View, Rows: View>: View {
     private var chart: some View {
         Fold(isOpen: trace != nil) {
             if let trace {
-                HeartRateChart(trace, open: open, light: keeper.light, onOpen: openFromChart)
+                HeartRateChart(trace)
                     .padding(.horizontal, Spacing.md)
                     .padding(.top, Spacing.sm)
                     .padding(.bottom, ChartGround.fade)
@@ -122,23 +119,9 @@ public struct ExerciseScroll<Header: View, Rows: View>: View {
         .background { ChartGround().opacity(trace == nil ? 0 : 1) }
     }
 
-    private func openFromChart(_ id: String) {
-        guard open == id else {
-            toggle(id, toTop: true)
-            return
-        }
-        if let y = keeper.y(toTop: id) {
-            withAnimation(reduceMotion ? nil : .scroll) { position.scrollTo(y: y) }
-        }
-    }
-
     private func toggle(_ id: String) {
-        toggle(id, toTop: false)
-    }
-
-    private func toggle(_ id: String, toTop: Bool) {
         let next = open == id ? nil : id
-        let (y, lifted) = keeper.open(next, from: id, toTop: toTop)
+        let (y, lifted) = keeper.open(next, from: id)
         slides += 1
         withTransaction(\.disablesAnimations, true) {
             lift = reduceMotion ? 0 : lifted

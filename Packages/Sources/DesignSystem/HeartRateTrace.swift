@@ -31,17 +31,6 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
         }
     }
 
-    /// An exercise and the stretches of the line it drove, in order.
-    public struct Exercise: Equatable, Identifiable, Sendable {
-        public let id: String
-        let stretches: [ClosedRange<Double>]
-
-        public init(id: String, stretches: [ClosedRange<Double>]) {
-            self.id = id
-            self.stretches = stretches
-        }
-    }
-
     /// A round heart rate, lined across behind the rest, with its number at the end.
     public struct Line: Equatable, Sendable {
         let number: String
@@ -60,8 +49,6 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
     /// The workout's own figures, as they read, on one line where they fit it.
     let figures: [String]
     let marks: [Mark]
-    /// In their list's order.
-    let exercises: [Exercise]
     let spoken: String
 
     /// `figures` are as "low 106", "avg 123", "high 151".
@@ -70,14 +57,12 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
         lines: [Line],
         figures: [String],
         marks: [Mark],
-        exercises: [Exercise],
         spoken: String,
     ) {
         self.runs = runs
         self.lines = lines
         self.figures = figures
         self.marks = marks
-        self.exercises = exercises
         self.spoken = spoken
     }
 }

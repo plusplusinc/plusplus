@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit.UIGestureRecognizerSubclass
 #endif
 
-/// A finger on a `HeartRateChart`'s line, a tap or a drag along it: `pick` hears where it is
+/// A finger on a `HeartRatePicker`'s line, a tap or a drag along it: `pick` hears where it is
 /// across it, from 0 to 1, as it comes down and as it moves, and `lift` when it is done.
 /// `forget` hears that a touch already heard was a scroll's after all.
 struct HeartRateTouch: ViewModifier {

@@ -52,7 +52,7 @@ public struct HeartRateSet: Equatable, Sendable {
 }
 
 /// The heart rate read through a workout session, placed over it from its start, 0, to its end, 1,
-/// pauses left out: the line, and where on it each set and exercise stands. One still running is
+/// pauses left out: the line, and where on it each set stands. One still running is
 /// placed as if it had ended now (`LiveHeartRate`).
 public struct HeartRateReadings: Equatable, Sendable {
     /// In order, those from before the workout's time started, after its end, or in a pause left
@@ -198,53 +198,6 @@ public struct HeartRateReadings: Equatable, Sendable {
         return sets.enumerated()
             .sorted { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }
             .map(\.element)
-    }
-
-    /// Where on the line each exercise drove the heart rate (`HeartRateStretches`), in order; a
-    /// superset's, done by turns, has several.
-    public func byExercise() -> [Exercise.ID: [ClosedRange<Double>]] {
-        let logs = workoutSession.sets.map {
-            (exercise: $0.exerciseID, at: workoutSession.clock(at: $0.loggedAt))
-        }
-        let length = length
-        return HeartRateStretches.of(logs, length: length).mapValues { stretches in
-            stretches.map { $0.lowerBound / length ... $0.upperBound / length }
-        }
-    }
-}
-
-/// Which seconds of a workout each exercise drove its heart rate through.
-enum HeartRateStretches {
-    /// Heart rate follows effort late: how much of the gap to the next set is still the last
-    /// one's doing, and the most seconds of it.
-    static let share = 1.0 / 3
-    static let mostSeconds = 30.0
-
-    /// Each set's time is from the set before it to its own log, both moved on by the lag;
-    /// consecutive sets of one exercise join up. `logs` are when each set was logged, in seconds
-    /// from the start of a workout `length` long.
-    static func of(
-        _ logs: [(exercise: Exercise.ID, at: Double)],
-        length: Double,
-    ) -> [Exercise.ID: [ClosedRange<Double>]] {
-        let logs = logs.sorted { $0.at < $1.at }
-        var stretches: [Exercise.ID: [ClosedRange<Double>]] = [:]
-        var start = 0.0
-        var last: Exercise.ID?
-        for (index, log) in logs.enumerated() {
-            // Nothing follows the last, so the whole lag is its own, as far as the finish.
-            let lag = index + 1 < logs.count
-                ? min((logs[index + 1].at - log.at) * share, mostSeconds) : mostSeconds
-            let end = min(max(log.at + lag, start), max(length, start))
-            if last == log.exercise, let joined = stretches[log.exercise]?.popLast() {
-                stretches[log.exercise]?.append(joined.lowerBound ... end)
-            } else {
-                stretches[log.exercise, default: []].append(start ... end)
-            }
-            start = end
-            last = log.exercise
-        }
-        return stretches
     }
 }
 

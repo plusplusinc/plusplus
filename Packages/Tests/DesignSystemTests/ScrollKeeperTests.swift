@@ -107,7 +107,6 @@ struct ScrollKeeperTests {
     /// With a chart 140 high held at the bar, over the three.
     private func charted(endY: CGFloat = 900) -> ScrollKeeper {
         let keeper = keeper(endY: endY)
-        keeper.exercises = ["Bench press", "Pull-up", "Plank"]
         keeper.chart = 260 ... 400
         keeper.isPinned = true
         return keeper
@@ -124,63 +123,6 @@ struct ScrollKeeperTests {
         let clear = charted()
         scroll(clear, to: 200, of: 900)
         #expect(clear.open("Pull-up", from: "Pull-up") == (200, 0))
-    }
-
-    @Test("One opened from the chart comes to just under it, unless it is in view")
-    func fromTheChart() {
-        let keeper = charted()
-        scroll(keeper, to: 500, of: 900)
-        let (y, lift) = keeper.open("Bench press", from: "Bench press", toTop: true)
-        #expect(y == 400 - 140 - Spacing.xs)
-        #expect(lift == y - 500)
-        let inView = charted()
-        #expect(inView.open("Plank", from: "Plank", toTop: true) == (0, 0))
-    }
-
-    @Test("The rows on the screen follow the scroll, a part of a row at a time")
-    func rowsOnScreen() {
-        let keeper = charted()
-        #expect(keeper.light.rows == .all, "At the top the whole line is lit")
-        scroll(keeper, to: 80, of: 900)
-        #expect(keeper.light.rows == RowsOnScreen(top: 0, bottom: 3, blend: 0.5))
-        scroll(keeper, to: 305, of: 900)
-        #expect(keeper.light.rows == RowsOnScreen(top: 0.5, bottom: 3, blend: 1))
-        scroll(keeper, to: -40, of: 900)
-        #expect(keeper.light.rows == .all, "Pulled down past the top")
-    }
-
-    @Test("Pulled past its end, the page lights what it does at its end")
-    func rowsPastTheEnd() {
-        let keeper = charted(endY: 305)
-        scroll(keeper, to: 305, of: 305)
-        let atEnd = keeper.light.rows
-        #expect(atEnd == RowsOnScreen(top: 0.5, bottom: 3, blend: 1))
-        scroll(keeper, to: 700, of: 305)
-        #expect(keeper.light.rows == atEnd)
-    }
-
-    @Test("A page that all shows keeps the whole line lit")
-    func allShows() {
-        let keeper = charted(endY: 0)
-        scroll(keeper, to: 60, of: 0)
-        #expect(keeper.light.rows == .all)
-    }
-
-    @Test("The whole line is lit with no row on the screen yet, and where the chart scrolls away")
-    func noRowsShow() {
-        let keeper = charted()
-        // The rows start 20 above the foot of the page's area, 700 high.
-        keeper.chart = 700 ... 840
-        for (index, name) in keeper.exercises.enumerated() {
-            let top = 840 + CGFloat(index) * 90
-            keeper.put(.init(id: name), at: top ... top + 90)
-        }
-        scroll(keeper, to: 140, of: 900)
-        #expect(keeper.light.rows.blend == 0)
-        scroll(keeper, to: 160, of: 900)
-        #expect(keeper.light.rows.blend == 0.125)
-        keeper.isPinned = false
-        #expect(keeper.light.rows == .all)
     }
 
     @Test("What is shown is scrolled to only as far as it takes, clear of the top")

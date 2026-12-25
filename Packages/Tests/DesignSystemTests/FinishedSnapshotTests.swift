@@ -51,14 +51,13 @@ struct FinishedSnapshotTests {
     /// The page as `ExerciseScroll` has it at rest: its figures, its chart, and its list.
     private func page(
         _ trace: HeartRateTrace?,
-        open: String? = nil,
         figures: WorkoutFigures = Self.figures,
         @ViewBuilder rows: () -> some View,
     ) -> some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             figures
             if let trace {
-                HeartRateChart(trace, open: open)
+                HeartRateChart(trace)
                     .padding(.top, Spacing.sm)
                     // Drawn whole, not as it starts.
                     .transformEnvironment(\._accessibilityReduceMotion) { $0 = true }
@@ -139,17 +138,14 @@ struct FinishedSnapshotTests {
 
     /// Right after Finish: one exercise open, and one asking for more next time.
     private var after: some View {
-        page(
-            .sample(["Barbell bench press", "Pull-up", "Plank"]),
-            open: "Barbell bench press",
-        ) {
+        page(.sample(["Barbell bench press", "Pull-up", "Plank"])) {
             row("Barbell bench press", "3 × 5 reps · 145 lb", isOpen: true) { opened }
             row("Pull-up", "3 × 6 reps", .quiet("Next time 8 reps"))
             row("Plank", "3 × 45s")
         }
     }
 
-    @Test("Right after Finish: one exercise open on its sets and next time, and lit on the chart")
+    @Test("Right after Finish: one exercise open on its sets and next time")
     func afterFinish() {
         assertThemedSnapshots(of: after, width: Self.screenWidth, includingLight: true)
     }
@@ -176,7 +172,7 @@ struct FinishedSnapshotTests {
         }
     }
 
-    @Test("Every one shut, the whole line lit: over, under, as planned, and a long one")
+    @Test("Every one shut: over, under, as planned, and a long one")
     func allShut() {
         assertThemedSnapshots(of: shut, width: Self.screenWidth, includingLight: true)
     }

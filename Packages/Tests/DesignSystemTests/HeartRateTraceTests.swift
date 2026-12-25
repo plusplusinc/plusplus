@@ -21,12 +21,11 @@ struct HeartRateTraceTests {
                     at: CGPoint(x: mark.x, y: 0),
                 )
             },
-            exercises: [],
             spoken: "",
         )
     }
 
-    @Test("A finger picks the nearest set, off either end too, or the nearest of one exercise's")
+    @Test("A finger picks the nearest set, off either end too")
     func nearest() {
         let trace = trace([("a", 0.1), ("b", 0.4), ("a", 0.8)])
         #expect(trace.marks.mark(nearest: 0.2)?.id == 0)
@@ -46,7 +45,6 @@ struct HeartRateTraceTests {
             marks: marks.enumerated().map {
                 .init(id: $0, exercise: "", name: "", detail: "", spoken: "", at: $1)
             },
-            exercises: [],
             spoken: "",
         )
         return HeartRateDrawn(trace, width: 370)

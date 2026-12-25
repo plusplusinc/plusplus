@@ -6,7 +6,7 @@ import Testing
 import UIKit
 @testable import DesignSystem
 
-/// A finished workout's page in a hosted window, its chart read from the pixels at its trailing
+/// A finished workout's page in a hosted window, its chart found by the pixels at its trailing
 /// edge, where its numbers are and nothing else of the page is.
 @MainActor
 @Suite("A finished workout's page as it scrolls")
@@ -51,14 +51,17 @@ struct ExerciseScrollTests {
                 }
             }
             .background(Color.pp(.background))
+            // The line is there whole, not as it starts.
+            .transaction { $0.disablesAnimations = true }
         }
     }
 
     /// Where the chart's first number or word is, in pixels down the window, and which rows of
-    /// pixels from there down have any.
+    /// pixels from there down have any; and all the chart's pixels across those rows.
     private struct Chart: Equatable {
         var top: Int
         var rows: [Bool]
+        var pixels: [[UInt8]]
     }
 
     /// The chart's words and numbers' height, short of its foot.
@@ -88,10 +91,16 @@ struct ExerciseScrollTests {
             return strip.max().map { Int($0) - Int(strip.min() ?? 0) > 40 } ?? false
         }
         let top = try #require(rows.firstIndex(of: true), "No chart drawn")
-        return Chart(top: top, rows: Array(rows[top...].prefix(Self.read)))
+        return Chart(
+            top: top,
+            rows: Array(rows[top...].prefix(Self.read)),
+            pixels: (top ..< top + Self.read).map {
+                Array(pixels[($0 * width) ..< (($0 + 1) * width)])
+            },
+        )
     }
 
-    @Test("The chart is as high at rest, on the way up, held at the bar, and with one open")
+    @Test("The chart is the same to the pixel at rest, on the way up, held, and with one open")
     func chartNeverChanges() throws {
         let page = Page()
         let window = UIWindow.sceneless(
@@ -109,10 +118,12 @@ struct ExerciseScrollTests {
         }
         let rest = try chart(at: 0)
         #expect(rest.rows.contains(false), "Read as solid")
-        #expect(try chart(at: 40) == Chart(top: rest.top - 40, rows: rest.rows))
+        let rising = try chart(at: 40)
+        #expect(rising.top == rest.top - 40)
+        #expect(rising.pixels == rest.pixels)
 
         let held = try chart(at: 300)
-        #expect(held.rows == rest.rows)
+        #expect(held.pixels == rest.pixels)
         #expect(held.top < rest.top - 40)
         let bodies = page.rowBodies
         for y in stride(from: CGFloat(310), through: 400, by: 10) {
