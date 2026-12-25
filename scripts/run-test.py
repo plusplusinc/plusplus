@@ -236,15 +236,22 @@ class Checkout(unittest.TestCase):
         self.commit("Change the app")
         tools = top / "bin"
         tools.mkdir()
-        (tools / "xcrun").write_text('#!/bin/bash\necho "$*" >> "$CALLS"\n'
-                                     '[ "$2" != list ] || cat "$DEVICES"\n')
+        # `defaults` reads and writes the keyboard's setting in a file; a boot turns it off.
+        (tools / "xcrun").write_text('#!/bin/bash\necho "$*" >> "$CALLS"\ncase "$*" in\n'
+                                     '*" list "*) cat "$DEVICES" ;;\n'
+                                     '*" defaults read "*) cat "$CALLS.keyboard" ;;\n'
+                                     '*" defaults write "*) [ -n "${STUCK:-}" ] || echo 0 > "$CALLS.keyboard" ;;\n'
+                                     '"simctl boot "*) echo 0 > "$CALLS.keyboard" ;;\n'
+                                     'esac\n')
         (tools / "xcrun").chmod(0o755)
         self.calls = top / "calls"
         self.calls.touch()
         devices = top / "devices.json"
-        devices.write_text('{"devices": {"ios": ['
-                           '{"name": "PlusPlus Shared 1", "udid": "OWN", "state": "Booted"},'
-                           '{"name": "PlusPlus Shared 2", "udid": "OTHER", "state": "Booted"}]}}')
+        devices.write_text(json.dumps({
+            "devices": {"ios": [{"name": f"PlusPlus Shared {n}", "udid": udid, "state": "Booted",
+                                 "dataPath": str(top / udid)} for n, udid in ((1, "OWN"), (2, "OTHER"))]},
+            "runtimes": [{"identifier": "ios", "version": "27.0", "isAvailable": True,
+                          "supportedDeviceTypes": [{"name": "iPhone 17", "identifier": "iphone"}]}]}))
         claims = self.repo / ".git" / "plusplus-shared-simulators"
         claims.mkdir()
         for name, checkout in (("1", self.repo), ("2", top)):
@@ -308,6 +315,22 @@ class Checkout(unittest.TestCase):
                 self.assertIn("commit the changes first", result.stderr)
                 self.assertEqual(self.git("symbolic-ref", "--short", "HEAD"), "topic")
                 self.assertFalse((self.repo / ".build/screenshots").exists())
+
+    def reset(self, keyboard, **env):
+        """What `reset` did about a keyboard minimization setting that reads so, in order."""
+        Path(f"{self.calls}.keyboard").write_text(f"{keyboard}\n")
+        self.calls.write_text("")
+        result = self.sim("reset", env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(Path(f"{self.calls}.keyboard").read_text(), "0\n")
+        steps = ("defaults write", "simctl shutdown", "simctl boot ")
+        return [step.strip() for line in self.calls.read_text().splitlines()
+                for step in steps if step in line]
+
+    def test_reset_turns_keyboard_minimization_off_and_reboots_only_when_it_stays_on(self):
+        self.assertEqual(self.reset(0), [])
+        self.assertEqual(self.reset(1), ["defaults write"])
+        self.assertEqual(self.reset(1, STUCK="1"), ["defaults write", "simctl shutdown", "simctl boot"])
 
     def stop(self, agent_type, cwd):
         event = {"hook_event_name": "SubagentStop", "agent_type": agent_type, "cwd": str(cwd)}
