@@ -197,8 +197,9 @@ extension SituationWalkTests {
             )
         }
 
-        /// The 19 events: Start, the arrivals, time passing, every tap, a log at numbers of its
-        /// own and a change to a logged set's among them, and, once on a path, three edits.
+        /// The 23 events: Start, the arrivals, time passing, every tap, a log at numbers of its
+        /// own, a change to a logged set's, a jump to either end, and the oldest and the newest set
+        /// taken back among them, and, once on a path, three edits.
         /// Each with the extend it is, if one.
         func events(for state: State, at now: Date) -> [(WorkoutEvent, WorkoutAction?)] {
             let live = state.live
@@ -226,6 +227,10 @@ extension SituationWalkTests {
                 actions.append(.log(logged.planned))
                 actions.append(.change(logged.planned, to: Self.more(logged.numbers)))
             }
+            actions += [live.workout.exercises.first, live.workout.exercises.last]
+                .compactMap { $0.map { .jump(to: $0.id) } }
+            actions += [live.workoutSession.sets.first, live.workoutSession.sets.last]
+                .compactMap { $0.map { .unlog($0.planned) } }
             var events: [(WorkoutEvent, WorkoutAction?)] = [
                 (.start(live.workout.id), nil), (.arrived, nil), (.startLanded, nil),
                 (.timePassed, nil),

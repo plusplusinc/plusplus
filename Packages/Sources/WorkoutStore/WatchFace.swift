@@ -338,12 +338,14 @@ extension LiveWorkout {
         }
     }
 
-    /// The way between `set` and the set `step` from it in the workout's order: back up a loop
-    /// when the later of the two is on an exercise above the earlier's; down otherwise, and with
-    /// no set there.
+    /// The way between `set` and the set `step` from it, in the order logged and then the order
+    /// left to do: back up a loop when the later of the two is on an exercise above the
+    /// earlier's; down otherwise, and with no set there.
     private func way(from set: PlannedSet, by step: Int) -> WatchFace.Way {
-        let order = workout.setOrder
         let ids = workout.exercises.map(\.id)
+        let logged = workoutSession.sets.map(\.planned)
+        let order = logged.filter { ids.contains($0.row) }
+            + workout.setsLeft(notIn: Set(logged), jump: workoutSession.jump)
         guard let at = order.firstIndex(of: set), order.indices.contains(at + step),
               let here = ids.firstIndex(of: set.row),
               let there = ids.firstIndex(of: order[at + step].row)

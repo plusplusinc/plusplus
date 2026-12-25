@@ -4,8 +4,8 @@ import SwiftData
 
 /// The stored shape of a time through a workout, `WorkoutSession`, and of its sets. The class
 /// names will be CloudKit record types once sync is on.
-typealias StoredWorkoutSession = StoreSchemaV30.StoredWorkoutSession
-typealias StoredLoggedSet = StoreSchemaV30.StoredLoggedSet
+typealias StoredWorkoutSession = StoreSchemaV32.StoredWorkoutSession
+typealias StoredLoggedSet = StoreSchemaV32.StoredLoggedSet
 
 extension StoredWorkoutSession {
     /// Writes every field, setting only those that differ, so an unchanged session stays clean.
@@ -35,6 +35,9 @@ extension StoredWorkoutSession {
         update(\.ownDistanceUnit, to: ownTarget?.distance?.unit.rawValue)
         update(\.ownWeight, to: own?.weight?.amount)
         update(\.ownWeightUnit, to: own?.weight?.unit.rawValue)
+        update(\.jumpRowID, to: workoutSession.jump?.row)
+        update(\.jumpRound, to: workoutSession.jump?.round)
+        update(\.jumpSide, to: workoutSession.jump?.side?.rawValue)
         // A stored pause list or type it couldn't read, as from a newer version, read as none
         // and is left as it is, as `healthWorkoutID` is, unless the workout now has its own.
         if !workoutSession.pauses.isEmpty || pauses != nil {
@@ -90,6 +93,16 @@ extension StoredWorkoutSession {
         return own.isEmpty ? nil : own
     }
 
+    /// The set jumped to, when its row and round are stored.
+    private var jump: PlannedSet? {
+        guard let jumpRowID, let jumpRound else { return nil }
+        return PlannedSet(
+            row: jumpRowID,
+            round: jumpRound,
+            side: jumpSide.flatMap(Side.init(rawValue:)),
+        )
+    }
+
     /// The workout session, its sets in the order logged; a set it can't read is left out.
     var workoutSession: WorkoutSession {
         var workoutSession = WorkoutSession(
@@ -107,6 +120,7 @@ extension StoredWorkoutSession {
             healthActivity: healthActivity.flatMap(HealthActivity.init(rawValue:)),
         )
         workoutSession.healthWorkoutID = healthWorkoutID
+        workoutSession.jump = jump
         return workoutSession
     }
 }

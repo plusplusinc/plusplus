@@ -23,6 +23,9 @@ import Foundation
 ///   tap, and `timePassed` past its leave leads to the next set's situation.
 /// - `allLogged`, `nothingToDo`: `edited` with a set added leads back to that set, `resting`
 ///   included where the last logged set's rest has not run out.
+/// - Any in progress: `did(.jump)` leads to the set jumped to, and `did(.unlog)` to the set taken
+///   back or stays on the current one: `resting` where a rest was running, and never where none
+///   was; else `comingUp`, or `doing` with no count due.
 /// - Any in progress: `did(.log)` logs any set not yet logged, in any situation; "Start in"
 ///   taking no log is the key's (`WorkoutPhase.takesLog`), not this rule's. `did(.beginCount)`
 ///   adopts a count for the current set when none earlier is held. `did(.pause)` and

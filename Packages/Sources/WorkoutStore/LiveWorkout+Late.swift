@@ -79,7 +79,7 @@ extension LiveWorkout {
             case .finish:
                 open.workoutSession = open.loggingCount(at: action.at)
                 open.workoutSession.count = nil // One still in "Start in" never began.
-            case .skipRest, .extendRest, .discard, nil:
+            case .jump, .unlog, .skipRest, .extendRest, .discard, nil:
                 continue
             }
         }

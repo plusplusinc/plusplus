@@ -348,6 +348,9 @@ struct WorkoutScreen: View {
         // Cancelled as the screen goes, so the wait never outlives it.
         .task(id: createdWait) { await showCreated() }
         .task(id: restWatch) { await watchRest() }
+        #if DEBUG
+        .task { await playSteps() }
+        #endif
         .timedSets(self)
         .announcesReturn(self)
         // One row open at a time, closed by a scroll or a tap anywhere else, Start included,

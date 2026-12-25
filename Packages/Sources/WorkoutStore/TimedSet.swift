@@ -291,6 +291,14 @@ extension LiveWorkout {
             }
         }
         logged.count = nil
+        // Its superset done, a jump is over once the workout goes on to another: a set added to it
+        // later comes in its turn, not at once.
+        if let jump = logged.jump, case let rows = Set(workout.group(of: jump.row).map(\.id)),
+           !rows.contains(set.row),
+           let next = workout.nextSet(after: logged.sets, jump: jump), !rows.contains(next.row)
+        {
+            logged.jump = nil
+        }
         return logged
     }
 

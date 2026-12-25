@@ -1,0 +1,85 @@
+import Foundation
+
+/// Going to another exercise out of the plan's order, and taking a logged set back. Both change
+/// what is next (`WorkoutSession.jump`, `Workout.setsLeft`), never the workout's own order or plan.
+extension LiveWorkout {
+    /// `applying(_:at:)` for the two; unchanged for any other action.
+    func goingElsewhere(by action: WorkoutAction, at now: Date) -> WorkoutSession {
+        switch action {
+        case let .jump(row): jumping(to: row, at: now)
+        case let .unlog(set): unlogging(set, at: now)
+        default: workoutSession
+        }
+    }
+
+    /// The workout session gone to the first set not done of `row`, at `now`. Nothing is logged;
+    /// the count and own numbers of the set left go, and a rest running runs on, now leading to
+    /// `row`. Unchanged for the current exercise, a row with nothing left, or one not there.
+    func jumping(to row: WorkoutExercise.ID, at now: Date) -> WorkoutSession {
+        let done = Set(workoutSession.sets.map(\.planned))
+        guard workoutSession.isInProgress, currentSet?.row != row,
+              let set = workout.setOrder.first(where: { $0.row == row && !$0.isDone(in: done) })
+        else { return workoutSession }
+        var jumped = self
+        jumped.workoutSession.jump = set
+        return jumped.settled(from: self, restRunsOn: true, at: now)
+    }
+
+    /// The workout session with `set` taken back at `now`, as if never logged: what it was done
+    /// at goes with it, so it stands at its plan again. A set with no side takes both its sides
+    /// with it, and one side of a set logged whole takes the whole. The newest set, or one of the
+    /// current exercise, is current again; any other comes round in its turn, the current set
+    /// staying current. The rest after the newest goes with it, and no rest that was over comes
+    /// back. Unchanged for a set not logged.
+    func unlogging(_ set: PlannedSet, at now: Date) -> WorkoutSession {
+        let isTaken = { (logged: LoggedSet) in
+            logged.planned.wholeSet == set.wholeSet
+                && (set.side == nil || logged.side == nil || logged.side == set.side)
+        }
+        guard workoutSession.isInProgress, let newest = workoutSession.sets.last,
+              workoutSession.sets.contains(where: isTaken)
+        else { return workoutSession }
+        let current = currentSet
+        var unlogged = self
+        unlogged.workoutSession.sets.removeAll(where: isTaken)
+        let done = Set(unlogged.workoutSession.sets.map(\.planned))
+        let again = workout.setOrder.first { $0.wholeSet == set.wholeSet && !$0.isDone(in: done) }
+        let isAgain = isTaken(newest) || current == nil || current?.row == set.row
+        if let wanted = isAgain ? again ?? current : current {
+            unlogged.workoutSession.jump = unlogged.jump(leadingTo: wanted)
+        }
+        return unlogged.settled(from: self, restRunsOn: !isTaken(newest), at: now)
+    }
+
+    /// The jump that makes `wanted` current and changes the order after it least: the one held,
+    /// none, its superset's first row, whose rounds then go as planned, or itself.
+    private func jump(leadingTo wanted: PlannedSet) -> PlannedSet? {
+        let start = workout.group(of: wanted.row).first
+            .map { PlannedSet(row: $0.id, round: 1, side: nil) }
+        return [workoutSession.jump, nil, start].first {
+            workout.nextSet(after: workoutSession.sets, jump: $0) == wanted
+        } ?? wanted
+    }
+
+    /// This workout's session, which a jump or a set taken back made of `before`: a count or own
+    /// numbers of a set no longer current gone, and the rest after the last set put away
+    /// (`LoggedSet.restSkippedAt`), unless it was running and `restRunsOn`. Left open
+    /// (`LeftOpen`), as by taking back the only late set, it is kept going, as the person is here.
+    private func settled(from before: Self, restRunsOn: Bool, at now: Date) -> WorkoutSession {
+        var settled = workoutSession
+        if settled.count?.set != currentSet {
+            settled.count = nil
+        }
+        if settled.ownNumbers?.set != currentSet {
+            settled.ownNumbers = nil
+        }
+        let wasRunning = before.rest().map {
+            !$0.isOver(atClock: before.workoutSession.clock(at: now))
+        } ?? false
+        if !(restRunsOn && wasRunning), rest() != nil, let last = settled.sets.indices.last {
+            settled.sets[last].restSkippedAt = settled.sets[last].clockWhenLogged
+                .map { $0 - Self.skipHold }
+        }
+        return LiveWorkout(workout: workout, workoutSession: settled).keepingGoing(settled, at: now)
+    }
+}

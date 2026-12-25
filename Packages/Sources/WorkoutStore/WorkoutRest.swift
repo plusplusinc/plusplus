@@ -226,10 +226,12 @@ extension LiveWorkout {
     }
 
     /// The seconds of rest logging `set` leading to `step` runs, 0 for none, which a screen can
-    /// promise before the log: `rests(after:leadingTo:)`'s rule.
+    /// promise before the log: `rests(after:leadingTo:)`'s rule. Back up to a row not in a
+    /// superset it runs only after a jump, whose exercise's end leads there as any other's does.
     public func restLength(after set: PlannedSet, leadingTo step: Step) -> Int {
         let stored = switch step {
-        case let .nextExercise(next, way) where !way.isBack || workout.isInSuperset(set.row):
+        case let .nextExercise(next, way)
+            where !way.isBack || workout.isInSuperset(set.row) || workoutSession.jump != nil:
             workout.rest(after: set, before: next)
         case .nextSet:
             workout.restBetweenSets(after: set) ?? 0

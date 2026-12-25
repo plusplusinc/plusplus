@@ -77,6 +77,17 @@ extension AppSession {
         send(.did(.log(planned)), at: now)
     }
 
+    /// Goes to the first set not done of `row`, logging nothing (`LiveWorkout.jumping(to:at:)`).
+    public func jump(to row: WorkoutExercise.ID, at now: Date = .now) {
+        send(.did(.jump(to: row)), at: now)
+    }
+
+    /// Takes back `planned`, a logged set, and with no side, both its sides
+    /// (`LiveWorkout.unlogging(_:at:)`).
+    public func unlog(_ planned: PlannedSet, at now: Date = .now) {
+        send(.did(.unlog(planned)), at: now)
+    }
+
     /// Extends the rest running after the last set by `seconds`, unless it is over.
     public func extendRest(by seconds: Int, at now: Date = .now) {
         send(.did(.extendRest(by: seconds)), at: now)

@@ -15,6 +15,10 @@ public enum WorkoutAction: Equatable, Sendable {
     /// the weight, the set's other value stays as the device applying it has it, so one value
     /// changed on each of two devices leaves both changed.
     case change(PlannedSet, to: SetNumbers, only: PlanPart? = nil)
+    /// Goes to this row's first set not done, logging nothing (`LiveWorkout.jumping(to:at:)`).
+    case jump(to: WorkoutExercise.ID)
+    /// Takes back a logged set, and with no side, both sides (`LiveWorkout.unlogging(_:at:)`).
+    case unlog(PlannedSet)
     case skipRest
     case extendRest(by: Int)
     case extendCount(by: Int)
@@ -43,6 +47,7 @@ extension LiveWorkout {
         case let .change(set, numbers, part):
             let held = part == nil ? nil : self.numbers(of: set)
             return changing(set, to: held?.taking(part, from: numbers) ?? numbers)
+        case .jump, .unlog: return goingElsewhere(by: action, at: date)
         case .skipRest: return skippingRest(at: date)
         case let .extendRest(seconds): return extendingRest(by: seconds, at: date)
         case let .extendCount(seconds): return extendingCount(by: seconds, at: date)

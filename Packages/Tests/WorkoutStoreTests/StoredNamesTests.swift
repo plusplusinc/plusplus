@@ -208,6 +208,9 @@ struct StoredNamesTests {
             "healthActivity": 15,
             "healthWorkoutID": 15,
             "id": 15,
+            "jumpRound": 32,
+            "jumpRowID": 32,
+            "jumpSide": 32,
             "ownDistance": 30,
             "ownDistanceUnit": 30,
             "ownReps": 21,
@@ -285,6 +288,7 @@ extension StoredNamesTests {
         29: StoreSchemaV29.self,
         30: StoreSchemaV30.self,
         31: StoreSchemaV31.self,
+        32: StoreSchemaV32.self,
     ]
 
     /// Every property a version stopped storing, and the last version that stored it.

@@ -5,6 +5,8 @@ import Foundation
 public struct WireAction: Codable, Equatable, Sendable {
     var kind: String
     var set: WireSet?
+    /// A jump's.
+    var row: UUID?
     var seconds: Int?
     var count: WireCount?
     /// A set's numbers: a log's own, when it has them, and a change's.
@@ -30,6 +32,10 @@ public struct WireAction: Codable, Equatable, Sendable {
             self.set = WireSet(set)
             numbers = to
             only = part?.rawValue
+        case let .jump(row): kind = "jump"
+            self.row = row
+        case let .unlog(set): kind = "unlog"
+            self.set = WireSet(set)
         case .skipRest: kind = "skipRest"
         case let .extendRest(seconds): kind = "extendRest"
             self.seconds = seconds
@@ -54,6 +60,8 @@ public struct WireAction: Codable, Equatable, Sendable {
             } else {
                 nil
             }
+        case "jump": row.map { .jump(to: $0) }
+        case "unlog": set.map { .unlog($0.planned) }
         case "skipRest": .skipRest
         case "extendRest": seconds.map { .extendRest(by: $0) }
         case "extendCount": seconds.map { .extendCount(by: $0) }

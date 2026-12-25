@@ -19,7 +19,7 @@ time. Every `@Model` follows these from the start:
 
 `Store` is the one `@ModelActor`, opened by `Store.open` with its own schema, versioned: every
 stored shape shipped so far is a `VersionedSchema` (`RoutineSchemaV1` to `V14`, then
-`StoreSchemaV15` to `V31`), and `StoreMigrationPlan` runs a lightweight stage between each but
+`StoreSchemaV15` to `V32`), and `StoreMigrationPlan` runs a lightweight stage between each but
 the two moving rows to renamed models, since a plain rename drops them silently. Staged
 migration refuses a store whose shape matches none of the plan's versions, so a shipped version
 never changes: a stored change is a new version, a new stage, and a test that opens the last
@@ -52,8 +52,8 @@ keep their row's id, exercise id and, since V9, name, round, side (`Side`'s raw 
 nil), and numbers as done beside the numbers planned, each measure and weight apart as a row's
 are, with a `position` for the order logged, (V11) its rest's start and change, (V12) the
 seconds +15 s added (`timeAdded`), and (V13) its rest's skip (`restSkippedAt`); `save(_ workoutSession:)` diffs them by id, as a workout's rows.
-Since V12 it keeps the count under way (`SetCount`); since V21, the current set's own numbers.
-Discard and Log's Delete delete it, its sets with it. Launch's order is `Store.launch`'s doc
+It keeps the count under way (`SetCount`, V12), the current set's own numbers (V21), and a jump (V32).
+Discard and Log's Delete delete it and its sets. Launch's order is `Store.launch`'s doc
 comment. `StoredWeekPlan` holds Routine's days, order, ordering, draw, (V27) the pass carried, and (V31) times;
 `WeekPlan` works out what is up.
 
@@ -61,4 +61,4 @@ A row's `exerciseID` resolves through `ExerciseList`, the customized built-ins (
 with a `note` (V22) that Clear keeps and a `kind` (V23); a row
 it can't resolve is left out, and kept by saves. `deleteExercise` removes its rows too.
 V28's `StoredLastNumbers` holds what an exercise was last set at, for its next add (`LastNumbers`).
-V24's `StoredEquipment`: the person's pieces, with (V25) a `property`, and (V29) any piece's own `weightUnit`.
+V24's `StoredEquipment`: the person's pieces, with (V25) a `property`, and (V29) any own `weightUnit`.

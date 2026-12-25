@@ -17,7 +17,7 @@ extension SituationWalkTests.Walk {
             fail("all logged is not done")
         }
         let grown = session.sets.count - live.workoutSession.sets.count
-        if grown < 0 || grown > 1 {
+        if grown > 1 || grown < 0 && !isUnlog(step.event) {
             fail("logged \(grown) sets")
         }
         if Set(session.sets.map(\.planned)).count != session.sets.count {
@@ -81,6 +81,13 @@ extension SituationWalkTests.Walk {
         return false
     }
 
+    static func isUnlog(_ event: WorkoutEvent) -> Bool {
+        if case .did(.unlog) = event {
+            return true
+        }
+        return false
+    }
+
     static func isEdit(_ event: WorkoutEvent) -> Bool {
         if case .edited = event {
             return true
@@ -115,6 +122,10 @@ extension SituationWalkTests.Walk {
         case let .did(.log(set, _)):
             let isLogged = live.workoutSession.sets.contains { $0.planned == set }
             return isLogged ? [before] : next.subtracting([.countingIn])
+        case .did(.jump), .did(.unlog):
+            // A rest running runs on, or goes with the set it followed; none begins.
+            let landed: Set<Kind> = [before, .comingUp, .doing]
+            return before == .resting ? landed.union([.countingIn]) : landed
         case .did(.finish), .did(.discard):
             return [.notStarted]
         case let .edited(_, isOnTheWay):
