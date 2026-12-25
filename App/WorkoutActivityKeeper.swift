@@ -14,9 +14,10 @@ nonisolated struct WorkoutActivityAttributes: ActivityAttributes {
 }
 
 /// Keeps the workout's Live Activity in step with the workout: started with it, updated at
-/// every change to it, written or, in the app, as a rest or "Start in" moves on, and ended at
-/// once when it finishes or is discarded. At launch it keeps the activity of the workout in
-/// progress and ends any other, as one a killed app left behind.
+/// every change to it, written or, in the app, as a rest or "Start in" moves on, and, no more often
+/// than `WorkoutActivityPace` lets it, as the Watch's heart rate arrives or stops being fresh, and
+/// ended at once when it finishes or is discarded. At launch it keeps the activity of the workout
+/// in progress and ends any other, as one a killed app left behind.
 final class WorkoutActivityKeeper {
     private typealias WorkoutActivity = Activity<WorkoutActivityAttributes>
 
@@ -25,15 +26,19 @@ final class WorkoutActivityKeeper {
     private struct Running {
         let id: String
         let workoutSessionID: UUID
+        /// Whether the workout had a heart rate before this launch, as its activity says: the
+        /// session, which keeps none, starts with no reading.
+        var hadHeartRate = false
     }
 
     private weak var session: AppSession?
     private var running: Running?
-    /// The state last sent, so an update that changes nothing isn't sent.
-    private var shown: WorkoutActivityState?
+    /// What was last sent and when, which says when the next update goes.
+    private var pace = WorkoutActivityPace()
     /// The sends, one after another in the order asked, so an older state never lands last.
     private var sending: Task<Void, Never>?
-    /// The wake for the next change no write makes (`LiveWorkout.activityChange(after:)`).
+    /// The wake for the next change no write makes (`WorkoutActivityUpdate.wake`), or for a heart
+    /// rate that waits its turn.
     private var wake: Task<Void, Never>?
     #if DEBUG
     static var sleepWatch: Task<Void, Never>?
@@ -45,42 +50,48 @@ final class WorkoutActivityKeeper {
         for found in WorkoutActivity.activities {
             let workoutSessionID = found.attributes.workoutSessionID
             if running == nil, workoutSessionID == inProgress {
-                running = Running(id: found.id, workoutSessionID: workoutSessionID)
+                running = Running(
+                    id: found.id,
+                    workoutSessionID: workoutSessionID,
+                    hadHeartRate: found.content.state.hadHeartRate,
+                )
             } else {
                 let id = found.id
                 send { await Self.end(id) }
             }
         }
         session.followWorkout { [weak self] in self?.refresh() }
+        session.followHeartRate { [weak self] in self?.refresh(starting: false) }
         refresh()
     }
 
-    /// Brings the activity to the workout as it stands at `now`.
-    func refresh(at now: Date = .now) {
+    /// Brings the activity to the workout as it stands at `now`, starting it if there is none.
+    /// Not `starting`, as for a heart rate, it only updates one already running: where one
+    /// couldn't start, each reading would ask the system for it again.
+    func refresh(at now: Date = .now, starting: Bool = true) {
         wake?.cancel()
         guard let session, let workoutSession = session.workoutSession else { return end() }
         let live = LiveWorkout(workout: session.current, workoutSession: workoutSession)
-        guard let state = live.activityState(at: now) else { return end() }
-        let change = live.activityChange(after: now)
-        // Stale at a rest's or a "Start in"'s end, so the card moves on with the app asleep.
-        let content = ActivityContent(state: state, staleDate: change)
-        if let change {
-            wake = Task { [weak self] in
-                // Just past the change, so the situation read then is the one after it.
-                try? await Task.sleep(for: .seconds(change.timeIntervalSinceNow + 0.05))
-                guard !Task.isCancelled else { return }
-                self?.refresh()
+        let current = running.flatMap { $0.workoutSessionID == workoutSession.id ? $0 : nil }
+        guard let update = live.activityUpdate(
+            at: now,
+            heartRate: session.heartRate,
+            hadHeartRate: current?.hadHeartRate ?? false,
+        ) else { return end() }
+        let content = ActivityContent(state: update.state, staleDate: update.staleDate)
+        if let current {
+            let due = pace.due(update, at: now)
+            if due == now {
+                pace.send(update, at: now)
+                let id = current.id
+                send { await Self.update(id, to: content) }
             }
-        }
-        if let running, running.workoutSessionID == workoutSession.id {
-            guard state != shown else { return }
-            shown = state
-            let id = running.id
-            send { await Self.update(id, to: content) }
+            refreshNext(after: update, orAt: due == now ? nil : due)
             return
         }
+        refreshNext(after: update)
         end()
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard starting, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         do {
             let started = try WorkoutActivity.request(
                 attributes: WorkoutActivityAttributes(workoutSessionID: workoutSession.id),
@@ -90,9 +101,22 @@ final class WorkoutActivityKeeper {
             Self.note(content.state)
             #endif
             running = Running(id: started.id, workoutSessionID: workoutSession.id)
-            shown = state
+            pace.send(update, at: now)
         } catch {
             Logger.app.error("The workout's Live Activity didn't start: \(error)")
+        }
+    }
+
+    /// Works the activity out again as `update` next changes, or at `due`, when a heart rate has
+    /// waited its turn, if that is sooner.
+    private func refreshNext(after update: WorkoutActivityUpdate, orAt due: Date? = nil) {
+        guard let date = [update.wake, due].compactMap(\.self).min() else { return }
+        let starting = date == update.change
+        wake = Task { [weak self] in
+            // Just past it, so the situation read then is the one after it.
+            try? await Task.sleep(for: .seconds(date.timeIntervalSinceNow + 0.05))
+            guard !Task.isCancelled else { return }
+            self?.refresh(starting: starting)
         }
     }
 
@@ -100,7 +124,7 @@ final class WorkoutActivityKeeper {
     private func end() {
         guard let running else { return }
         self.running = nil
-        shown = nil
+        pace = WorkoutActivityPace()
         let id = running.id
         send { await Self.end(id) }
     }

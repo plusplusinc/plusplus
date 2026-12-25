@@ -29,6 +29,9 @@ extension AppSession {
         guard reading.at >= heartRate?.at ?? .distantPast else { return }
         heartRate = reading
         health.noteWatchHeartRate()
+        for follower in onHeartRate {
+            follower()
+        }
     }
 
     /// An action from the Watch applied whole (`LiveWorkout.isAppliedWhole(_:)`), with nothing
@@ -100,5 +103,11 @@ extension AppSession {
     /// one frame.
     public func followWorkout(_ follower: @escaping () -> Void) {
         onWorkoutChange.append { _ in follower() }
+    }
+
+    /// Calls `follower` after each newest `heartRate` from the Watch from now on. It saves
+    /// nothing and sends nothing.
+    public func followHeartRate(_ follower: @escaping () -> Void) {
+        onHeartRate.append(follower)
     }
 }
