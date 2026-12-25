@@ -30,10 +30,6 @@ extension CalendarClient {
 private actor EventStore {
     struct Missing: Error { }
 
-    /// The words in each event's notes that say the app made it. They are how its calendar is
-    /// known after a reinstall, so they never change.
-    private static let mark = "Planned in PlusPlus"
-
     private lazy var store = EKEventStore()
 
     func ask() async throws {
@@ -110,42 +106,40 @@ private actor EventStore {
             withStart: stretch.start,
             end: stretch.end,
             calendars: [calendar],
-        )).compactMap { event in
-            event.eventIdentifier.map {
-                PlacedEvent(
-                    id: $0,
-                    event: CalendarEvent(
-                        title: event.title ?? "",
-                        startsAt: event.startDate,
-                        endsAt: event.endDate,
-                    ),
-                    isOurs: Self.isOurs(event),
-                )
-            }
+        )).map { event in
+            PlacedEvent(
+                id: Self.id(of: event),
+                event: CalendarEvent(
+                    title: event.title ?? "",
+                    startsAt: event.startDate,
+                    endsAt: event.endDate,
+                ),
+            )
         }
     }
 
-    /// All of `changes`, or none.
-    func change(_ id: String, _ changes: CalendarChanges) throws {
+    /// All of `changes`, or none; returns the added events' ids.
+    func change(_ id: String, _ changes: CalendarChanges) throws -> [EventID] {
         guard let calendar = store.calendar(withIdentifier: id) else { throw Missing() }
         do {
             for removed in changes.removed {
-                if let event = ours(removed, in: id) {
+                if let event = event(removed, in: id) {
                     try store.remove(event, span: .thisEvent, commit: false)
                 }
             }
             for change in changes.changed {
-                if let event = ours(change.id, in: id) {
+                if let event = event(change.id, in: id) {
                     try save(change.event, as: event)
                 }
             }
-            for added in changes.added {
+            let added = try changes.added.map { planned in
                 let event = EKEvent(eventStore: store)
                 event.calendar = calendar
-                event.notes = Self.mark
-                try save(added, as: event)
+                try save(planned, as: event)
+                return event
             }
             try store.commit()
+            return added.map(Self.id)
         } catch {
             store.reset()
             throw error
@@ -171,16 +165,19 @@ private actor EventStore {
         try store.save(event, span: .thisEvent, commit: false)
     }
 
-    /// The event with an id, only if the app made it and it is still in the calendar `id`: the
-    /// person may have moved it since it was read.
-    private func ours(_ event: String, in id: String) -> EKEvent? {
-        store.event(withIdentifier: event).flatMap {
-            $0.calendar?.calendarIdentifier == id && Self.isOurs($0) ? $0 : nil
+    /// The event with an id, only if it is still in the calendar `id`: the person may have moved
+    /// it since it was read.
+    private func event(_ event: EventID, in id: String) -> EKEvent? {
+        (store.calendarItem(withIdentifier: event.local) as? EKEvent).flatMap {
+            $0.calendar?.calendarIdentifier == id ? $0 : nil
         }
     }
 
-    private static func isOurs(_ event: EKEvent) -> Bool {
-        event.notes?.contains(mark) == true
+    private static func id(of event: EKEvent) -> EventID {
+        EventID(
+            local: event.calendarItemIdentifier,
+            external: event.calendarItemExternalIdentifier,
+        )
     }
 }
 #endif

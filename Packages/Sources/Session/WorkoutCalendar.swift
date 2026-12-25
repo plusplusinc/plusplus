@@ -13,8 +13,8 @@ public enum CalendarStatus: Sendable {
 }
 
 /// The workouts coming, kept in a calendar of the app's own: whether they are, chosen on this
-/// device and kept on it with the calendar's id, as iOS's permission is; the ask for that
-/// permission; and the calendar, kept to the plan the session hands over
+/// device and kept on it with the calendar's id and its events', as iOS's permission is; the ask
+/// for that permission; and the calendar, kept to the plan the session hands over
 /// (`AppSession.followUpcoming()`). Nothing here asks for permission but `choose(_:)`.
 ///
 /// What was chosen and the calendar's id say all there is to do: on, the calendar is written; off
@@ -42,8 +42,9 @@ public final class WorkoutCalendar {
 
     static let isOnKey = "calendarIsOn"
     static let idKey = "calendarID"
+    static let writtenKey = "calendarEventIDs"
     /// Every key this keeps on the device, for a reset.
-    public static let keys = [isOnKey, idKey]
+    public static let keys = [isOnKey, idKey, writtenKey]
 
     /// `now` is the phone's clock, not the session's day.
     public init(
@@ -121,6 +122,15 @@ public final class WorkoutCalendar {
         set { defaults.set(newValue, forKey: Self.idKey) }
     }
 
+    /// The events this install wrote. Kept when the calendar can't be found, to find it by later.
+    private var written: [EventID] {
+        get {
+            defaults.data(forKey: Self.writtenKey)
+                .flatMap { try? JSONDecoder().decode([EventID].self, from: $0) } ?? []
+        }
+        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: Self.writtenKey) }
+    }
+
     private func keep(_ isOn: Bool) {
         self.isOn = isOn
         defaults.set(isOn, forKey: Self.isOnKey)
@@ -146,14 +156,20 @@ public final class WorkoutCalendar {
         do {
             if !isOn {
                 guard let id else { return }
-                try await writer.remove(id, now: now(), calendar: .current)
+                written = try await writer.remove(
+                    id, written: written, now: now(), calendar: .current,
+                )
                 self.id = nil
             } else if let plan {
                 let choice = choices
-                switch await writer.place(for: plan, id: id, now: now(), calendar: .current) {
+                switch await writer.place(
+                    for: plan, id: id, written: written, now: now(), calendar: .current,
+                ) {
                 case let .found(found):
                     id = found
-                    try await writer.write(plan, in: found, now: now(), calendar: .current)
+                    written = try await writer.write(
+                        plan, in: found, written: written, now: now(), calendar: .current,
+                    )
                 case .notNeeded:
                     break
                 case .gone:

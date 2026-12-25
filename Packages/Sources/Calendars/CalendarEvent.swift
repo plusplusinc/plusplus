@@ -24,18 +24,55 @@ public struct CalendarEvent: Equatable, Sendable {
     }
 }
 
-/// An event in the app's calendar, as the phone has it.
-public struct PlacedEvent: Equatable, Sendable {
-    public let id: String
-    public let event: CalendarEvent
-    /// Whether the app made it (the mark in its notes), not the person, who may add their own to
-    /// the same calendar.
-    public let isOurs: Bool
+/// An event's two ids. The local one is this phone's alone, and a full sync loses it. The external
+/// one is the account's, the same on every phone: it outlives that sync, but Exchange may change
+/// it, and an event moved or imported into another calendar can carry it there.
+public struct EventID: Codable, Hashable, Sendable {
+    public let local: String
+    public let external: String?
 
-    public init(id: String, event: CalendarEvent, isOurs: Bool) {
+    public init(local: String, external: String?) {
+        self.local = local
+        self.external = external
+    }
+}
+
+/// An event in a calendar, the app's or the person's, as the phone has it.
+public struct PlacedEvent: Equatable, Sendable {
+    public let id: EventID
+    public let event: CalendarEvent
+
+    public init(id: EventID, event: CalendarEvent) {
         self.id = id
         self.event = event
-        self.isOurs = isOurs
+    }
+}
+
+/// The events this install wrote, kept as it writes them: the one way it knows its own. Nothing
+/// an event says counts, as a copy, or another person's app, says the same.
+extension [EventID] {
+    /// Those of `placed` that are these. An external id counts only for one whose local id is
+    /// gone, so a copy beside the original is the person's.
+    func own(among placed: [PlacedEvent]) -> [PlacedEvent] {
+        let locals = Set(map(\.local))
+        let there = Set(placed.map(\.id.local))
+        let externals = Set(filter { !there.contains($0.local) }.compactMap(\.external))
+        return placed.filter {
+            locals.contains($0.id.local) || $0.id.external.map(externals.contains) == true
+        }
+    }
+
+    /// These once `own`, those found of them, have had `changes` made, with their ids as they are
+    /// now. One not found stays: it may be too far off to have been read.
+    func updated(own: [PlacedEvent], removed: [EventID], added: [EventID]) -> [EventID] {
+        let locals = Set(own.map(\.id.local))
+        let externals = Set(own.compactMap(\.id.external))
+        let unseen = filter {
+            !locals.contains($0.local) && $0.external.map(externals.contains) != true
+        }
+        // One made to repeat is found once for each time.
+        let kept = Set(own.map(\.id)).subtracting(removed)
+        return unseen + kept.sorted { $0.local < $1.local } + added
     }
 }
 
@@ -56,10 +93,10 @@ public struct CalendarPlan: Equatable, Sendable {
 /// is never written again.
 public struct CalendarChanges: Equatable, Sendable {
     public struct Change: Equatable, Sendable {
-        public let id: String
+        public let id: EventID
         public let event: CalendarEvent
 
-        public init(id: String, event: CalendarEvent) {
+        public init(id: EventID, event: CalendarEvent) {
             self.id = id
             self.event = event
         }
@@ -67,9 +104,9 @@ public struct CalendarChanges: Equatable, Sendable {
 
     public var added: [CalendarEvent] = []
     public var changed: [Change] = []
-    public var removed: [String] = []
+    public var removed: [EventID] = []
 
-    public init(added: [CalendarEvent] = [], changed: [Change] = [], removed: [String] = []) {
+    public init(added: [CalendarEvent] = [], changed: [Change] = [], removed: [EventID] = []) {
         self.added = added
         self.changed = changed
         self.removed = removed
@@ -79,12 +116,12 @@ public struct CalendarChanges: Equatable, Sendable {
         added.isEmpty && changed.isEmpty && removed.isEmpty
     }
 
-    /// From `placed`, those of the app's making alone, to `plan`. A day has one event: the
-    /// workout coming that day takes over the one there. Of the rest, a day trained keeps its
-    /// one, and every other goes, a missed day's too.
-    init(from placed: [PlacedEvent], to plan: CalendarPlan, calendar: Calendar) {
+    /// From `own`, the app's events alone, to `plan`. A day has one event: the workout coming that
+    /// day takes over the one there. Of the rest, a day trained keeps its one, and every other
+    /// goes, a missed day's too.
+    init(from own: [PlacedEvent], to plan: CalendarPlan, calendar: Calendar) {
         self.init()
-        var byDay = Dictionary(grouping: placed.filter(\.isOurs)) {
+        var byDay = Dictionary(grouping: own) {
             calendar.startOfDay(for: $0.event.startsAt)
         }
         for event in plan.upcoming.map(CalendarEvent.init) {
