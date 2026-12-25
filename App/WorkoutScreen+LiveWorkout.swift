@@ -177,12 +177,9 @@ extension WorkoutScreen {
     }
 
     /// Takes away the screen's room under the list's end once Start or a move to the next
-    /// exercise is over, and any crossfade: `landingRoomTop` holds the landing from then on, but
-    /// not
-    /// as the changed list first comes in, before its row has its place.
+    /// exercise is over. It can go at any moment: `landingRoomTop` holds the landing.
     func letRoomGo() {
-        guard isMakingRoom, !isStarting, !isMovingOn, !isResting, !isCrossfading,
-              session.workoutSession != nil
+        guard isMakingRoom, !isStarting, !isMovingOn, !isResting, session.workoutSession != nil
         else { return }
         withTransaction(\.disablesAnimations, true) { isMakingRoom = false }
     }
@@ -247,21 +244,20 @@ extension WorkoutScreen {
         withAnimation(.keyRise) { _ = step() }
     }
 
-    /// One crossfade, for a jump, a set taken back, and with Reduce Motion Start, a move, and End:
-    /// the list as it was fades out where it shows while the list changed fades in over it,
-    /// scrolled to `y`, as Start fades out if it goes. The changed list is a new view, so the old
-    /// one stays on screen as it fades: faded out first and in after, the screen showed empty
-    /// between. The old one is drawn lifted by as far as the scroll jumps, so it holds still, with
-    /// what was under the bar cut away (`TopClip`): scrolled to the top, the bar has no edge
-    /// effect, and it showed through. This is its first half, in the caller's turn: the list going
-    /// out drawn lifted and cut, where it shows, the list scrolled to `y` under it; the change
-    /// follows on a later turn of the run loop (`crossfade(_:meanwhile:)`): in the same update, the
-    /// list went out with neither.
+    /// With Reduce Motion, one crossfade, for Start, a move, and End: the list as it was fades
+    /// out where it shows while the list changed fades in over it, scrolled to `y`, as Start
+    /// fades out if it goes. The changed list is a new view, so the old one stays on screen as
+    /// it fades: faded out first and in after, the screen showed empty between. The old one is
+    /// drawn lifted by as far as the scroll jumps, so it holds still, with what was under the
+    /// bar cut away (`TopClip`): scrolled to the top, the bar has no edge effect, and it showed
+    /// through. This is its first half, in the caller's turn: the list going out drawn lifted and
+    /// cut, where it shows, the list scrolled to `y` under it; the change follows on a later turn
+    /// of the run loop (`crossfade(_:meanwhile:)`): in the same update, the list went out with
+    /// neither.
     func beginCrossfade(scrollingTo y: CGFloat) {
         let from = scrollBeat.scrolledY
         withTransaction(\.disablesAnimations, true) {
             isCrossfading = true
-            crossfades += 1
             growthLift = y - from
             underBarCut = max(from - y, 0)
             scrollPosition.scrollTo(y: y)
@@ -271,12 +267,11 @@ extension WorkoutScreen {
     /// The crossfade itself, on a later turn than `beginCrossfade(scrollingTo:)`: the changed
     /// list fading in over the one going out, with `meanwhile` playing as it fades. Returns once
     /// the fade has finished, as its animation's completion reports; throws if the sequence
-    /// awaiting it was cancelled, `isCrossfading` then cleared unless another has begun.
+    /// awaiting it was cancelled, and then clears nothing.
     func crossfade(
         _ change: () -> Void,
         meanwhile: () async throws -> Void = { },
     ) async throws {
-        let run = crossfades
         let (finished, finish) = AsyncStream<Void>.makeStream()
         withAnimation(Self.crossfadeCurve) {
             listChanges += 1
@@ -286,17 +281,10 @@ extension WorkoutScreen {
         } completion: {
             finish.finish()
         }
-        do {
-            try await meanwhile()
-            // Ends as the fade finishes, or at once if the sequence is cancelled.
-            for await _ in finished { }
-            try Task.checkCancellation()
-        } catch {
-            if crossfades == run {
-                isCrossfading = false
-            }
-            throw error
-        }
+        try await meanwhile()
+        // Ends as the fade finishes, or at once if the sequence is cancelled.
+        for await _ in finished { }
+        try Task.checkCancellation()
         withTransaction(\.disablesAnimations, true) { isCrossfading = false }
         letRoomGo()
     }
@@ -357,7 +345,7 @@ extension WorkoutScreen {
     /// spring's tail.
     static let endBeat = 0.4
     static let endCurve = Animation.timingCurve(0.25, 0.1, 0.25, 1, duration: endBeat)
-    /// The list crossfading (`beginCrossfade(scrollingTo:)`).
+    /// With Reduce Motion, the list crossfading into a workout or out of one.
     static let crossfadeDuration = 0.35
     static let crossfadeCurve = Animation.easeInOut(duration: crossfadeDuration)
     /// The pause between Start's scroll to the top landing and the row growing.

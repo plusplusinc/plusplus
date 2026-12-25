@@ -2,59 +2,28 @@ import SwiftUI
 import WorkoutStore
 
 /// Going to another exercise, and taking a logged set back. Neither is a log, whose motion runs
-/// from a set just drawn done, so each is one crossfade into where the workout then is, on the
-/// set or in a rest still running, the list landing there.
+/// from a set just drawn done. Each is stored in the tap and the screen settled on it at once,
+/// under the sheet it was asked for in as that closes, so nothing can come in between: a log
+/// tapped next is of the exercise jumped to.
 extension WorkoutScreen {
     func jump(to row: WorkoutExercise.ID) {
-        go(by: .jump(to: row)) { session.jump(to: row) }
+        go { session.jump(to: row) }
     }
 
     func unlog(_ set: PlannedSet) {
-        go(by: .unlog(set)) { session.unlog(set) }
+        go { session.unlog(set) }
     }
 
-    /// Crossfades to what `action` makes of the workout, `storing` it as the fade begins; nothing
-    /// for one that changes nothing.
-    private func go(by action: WorkoutAction, storing: @escaping () -> Void) {
-        guard let live, let after = live.handling(.did(action), at: .now), after != live
-        else { return }
-        if !phase.isAtRest, phase.resting?.beat != .settled {
+    /// Changes the workout by `storing`, then lands the list on where it now is, the set or a
+    /// rest still running, from wherever it was scrolled, as a relaunch opens on it. The rows are
+    /// new ones, in the same update: a rest still closing went on closing in the old, so the list
+    /// landed low and followed its row up. The new row's first report of its place lands it.
+    private func go(_ storing: () -> Void) {
+        withTransaction(\.disablesAnimations, true) {
+            storing()
             settleAtOnce()
+            opensOnCurrent = true
+            listChanges += 1
         }
-        let rest = WorkoutPhase(resuming: after, at: .now).resting
-            .flatMap { $0.isWithinExercise ? nil : $0 }
-        let row = rest.map { restRow(after: $0.set, isBack: $0.isBack, in: after.workoutSession) }
-            ?? after.currentSet?.row
-        let target = row.flatMap { landing(on: $0, from: live) }
-        withTransaction(\.disablesAnimations, true) { makeRoomBelow() }
-        beginCrossfade(scrollingTo: target ?? scrollBeat.scrolledY)
-        sequence.run {
-            try await crossfade {
-                storing()
-                // The set's "Start in" begins as it fades in, or as the rest before it ends.
-                session.landOnFirstSet()
-                phase.settleAtOnce(resuming: self.live, at: .now)
-            }
-            if target == nil {
-                scrollToCurrent()
-            }
-            settleWayBack()
-            // A rest that ended inside the fade goes on now.
-            endRest()
-        }
-    }
-
-    /// Where the list lands `row`, off `live` as drawn: off the current exercise, which shrinks,
-    /// or out of a rest between two, which closes unless `row` is the one it is drawn in. Nil, so
-    /// it lands after the fade, below a rest above its row, whose height isn't noted.
-    private func landing(on row: WorkoutExercise.ID, from live: LiveWorkout) -> CGFloat? {
-        guard let rest = phase.resting, !rest.isWithinExercise else {
-            return landing(on: row, leaving: live.currentSet?.row ?? row)
-        }
-        guard let resting = restRow(of: rest, in: live.workoutSession), resting != row,
-              let top = rowFrames.tops[row], let restingTop = rowFrames.tops[resting],
-              top > restingTop
-        else { return landing(on: row, leaving: row) }
-        return rest.isBack ? nil : landing(on: row, closingRestUnder: resting)
     }
 }

@@ -212,16 +212,14 @@ extension WorkoutScreen {
         }
     }
 
-    /// While a jump, or a set taken back, still fades in, a log, by a tap or a count running out,
-    /// shows it whole first, so its motion starts from there.
+    /// Only the current set: a key drawn before a jump, or a set taken back, still names the set of
+    /// the exercise left.
     private func log(
         _ set: PlannedSet,
         impact: WorkoutKey.Impact,
         leadingTo step: LiveWorkout.Step,
     ) {
-        if isCrossfading, phase.isAtRest {
-            settleAtOnce()
-        }
+        guard live?.currentSet == set else { return }
         if impact != .runOut, liveKey.countsAtRest {
             return logEarly(set, impact: impact, leadingTo: step)
         }

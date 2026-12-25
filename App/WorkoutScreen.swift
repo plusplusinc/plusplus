@@ -78,15 +78,13 @@ struct WorkoutScreen: View {
     @State var scrollBeat = ScrollBeat()
     /// With Reduce Motion, how many times the list has crossfaded into or out of a workout, or
     /// to a deleted exercise's rows gone: each a new view, so the old one fades out as the new
-    /// one fades in.
+    /// one fades in. And how many times a jump, or a set taken back, has made it anew at once.
     @State var listChanges = 0
     /// A created exercise being deleted, which Add exercise stops listing on its beat, before
     /// the store takes the delete (`deleteExercise(_:closing:)`).
     @State var leavingExercise: Exercise.ID?
     /// While the list crossfades, when nothing in it animates but its fade.
     @State var isCrossfading = false
-    /// How many crossfades have begun, so one cut off clears `isCrossfading` only as the last.
-    @State var crossfades = 0
     /// Crossfading up to the list's top, how much of the list going out was under the bar, which
     /// is cut away as it fades.
     @State var underBarCut: CGFloat = 0
@@ -108,7 +106,8 @@ struct WorkoutScreen: View {
     /// The list's height between the bars, 0 until the list first has one. Read only in actions,
     /// never in `body`, so its writes as the screen lays out don't run the screen again.
     @State var listHeight: CGFloat = 0
-    /// Back in a workout after a relaunch, the list opens on the current exercise, once grown.
+    /// Back in a workout after a relaunch, or after a jump or a set taken back, the list opens on
+    /// the current exercise, once grown.
     @State var opensOnCurrent = false
     /// Counts Start's grows of the first exercise and End's shrinks of the current one, each
     /// changing it on the motion's own animation, so the list knows its rows are mid-motion until
@@ -351,9 +350,6 @@ struct WorkoutScreen: View {
         // Cancelled as the screen goes, so the wait never outlives it.
         .task(id: createdWait) { await showCreated() }
         .task(id: restWatch) { await watchRest() }
-        #if DEBUG
-        .task { await playSteps() }
-        #endif
         .timedSets(self)
         .announcesReturn(self)
         // One row open at a time, closed by a scroll or a tap anywhere else, Start included,
