@@ -58,9 +58,10 @@ struct ClockText: View {
 }
 
 /// Under Routine's day toggles, when each training day's workout starts (`ClockText`), centered
-/// under its circle, with nothing under a day off; or, where no day has a time, "+ Add a time"
-/// in the middle. It is one button, at least 44 pt tall, that opens the times' sheet, and it
-/// stands as tall whatever it shows, so a time comes and goes, fading, and nothing moves.
+/// under its circle, with nothing under a day off. It is one button, at least 44 pt tall, that
+/// opens the times' sheet. With no training day it is only its room, nothing to tap or for
+/// VoiceOver to land on: it stands as tall whatever it shows, so a time comes and goes, fading, and
+/// nothing moves.
 ///
 /// The times grow with the text only as far as seven across allow, as the circles do; held, the
 /// button shows them large. VoiceOver reads each day with its time.
@@ -83,45 +84,29 @@ public struct DayTimes: View {
 
     public var body: some View {
         Button(action: open) {
-            ZStack {
-                DayRow(side: side, minGap: DayToggles.minGap, isRound: false) {
-                    ForEach(days) { day in
-                        ZStack {
-                            ClockText(time: nil)
-                            if let time = times[day.weekday] {
-                                ClockText(time: time).transition(.opacity)
-                            }
+            DayRow(side: side, minGap: DayToggles.minGap, isRound: false) {
+                ForEach(days) { day in
+                    ZStack {
+                        ClockText(time: nil)
+                        if let time = times[day.weekday] {
+                            ClockText(time: time).transition(.opacity)
                         }
-                        .padding(.horizontal, Spacing.xxs)
-                        .frame(maxWidth: .infinity)
                     }
+                    .padding(.horizontal, Spacing.xxs)
+                    .frame(maxWidth: .infinity)
                 }
-                add
-                    .opacity(times.isEmpty ? 1 : 0)
             }
             .frame(maxWidth: .infinity, minHeight: Touch.minimum)
             .contentShape(.rect)
             .animation(.quickChange, value: times)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(times.isEmpty ? "Add a time" : "Time")
+        .accessibilityLabel("Time")
         .accessibilityValue(spoken)
-        .accessibilityShowsLargeContentViewer {
-            Text(times.isEmpty ? "Add a time" : spoken)
-        }
-    }
-
-    private var add: some View {
-        HStack(spacing: Spacing.sm) {
-            Image(systemName: "plus")
-                .fontWeight(.semibold)
-                .foregroundStyle(.pp(.accentThin))
-            Text("Add a time")
-                .foregroundStyle(.pp(.textPrimary))
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-        }
-        .font(.ppWorkoutName)
+        .accessibilityShowsLargeContentViewer { Text(spoken) }
+        // Not `disabled`, which would dim the last time at once as it fades.
+        .allowsHitTesting(!times.isEmpty)
+        .accessibilityHidden(times.isEmpty)
     }
 
     private var spoken: String {

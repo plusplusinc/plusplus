@@ -70,24 +70,23 @@ extension WeekUITests {
             }
     }
 
-    /// Routine's Time row, from None to 6:05 PM in its sheet. How times step and show is
-    /// `WorkoutTimesTests`'.
+    /// What VoiceOver reads under Routine's days once `setTime(in:)` has set 7:00 AM for them all.
+    static let timesSet = ["Monday", "Tuesday", "Thursday", "Friday", "Saturday"]
+        .map { "\($0) 7:00\u{A0}AM" }.joined(separator: ", ")
+
+    /// The time under Routine's days, from 6:00 AM to 7:00 AM for them all on its sheet's wheel:
+    /// the system's wheel in a sheet that drags too. What a turn reports is `ClockWheelTests`'.
     func setTime(in app: XCUIApplication) {
-        XCTContext.runActivity(named: "Time, set in its sheet, shows on its row") { _ in
+        XCTContext.runActivity(named: "A time, set on its sheet's wheel, shows by day") { _ in
             let time = app.buttons["week.time"]
-            XCTAssertEqual(time.value as? String, "None")
             time.tap()
-            let constant = app.buttons["Constant"]
-            XCTAssertTrue(constant.appears(), "Time opened no sheet")
-            XCTAssertTrue(constant.settles(), "The sheet kept rising")
-            constant.tap()
-            let increase = app.buttons["Increase"]
-            XCTAssertTrue(increase.appears(), "Constant opened no keys")
-            XCTAssertTrue(increase.settles(), "The keys kept moving")
-            increase.tapAtCenter()
+            let hour = app.pickerWheels.element(boundBy: 0)
+            XCTAssertTrue(hour.appears(), "The times opened no wheel")
+            XCTAssertTrue(hour.settles(), "The sheet kept rising")
+            hour.adjust(toPickerWheelValue: "7")
             app.buttons["Close"].tap()
-            XCTAssertTrue(constant.disappears(), "Close left the sheet up")
-            XCTAssertEqual(time.value(becoming: "6:05\u{A0}PM"), "6:05\u{A0}PM")
+            XCTAssertTrue(hour.disappears(), "Close left the sheet up")
+            XCTAssertEqual(time.value(becoming: Self.timesSet), Self.timesSet)
         }
     }
 

@@ -8,12 +8,13 @@ import UIKit
 /// noon or midnight turns AM to PM. Its numbers grow with the text.
 ///
 /// One `UIPickerView`, with one band across, as `RangeWheels`. Not SwiftUI's `DatePicker`, which
-/// has no step, nor `UIDatePicker`, which has one but tells no one where a wheel is turning to:
-/// closed before it settled, it kept the time from before the turn.
+/// has no step, nor `UIDatePicker`, which has one but keeps its time from before a turn until
+/// the turn settles: closed sooner, it lost it.
 ///
-/// It reports a time as a wheel settles (`onSet`), and, where it goes away still turning, the one
-/// it was going to land on. It turns to a time handed to it only when that is another than
-/// before, so nothing drawn anew stops a turn. VoiceOver reads a wheel as "Monday, hour", after
+/// It reports a time as a wheel settles (`onSet`), and, still turning as it goes away or the app
+/// leaves the front, the one in its band then: UIKit doesn't say where a spin will stop. It turns
+/// to a time handed to it only when that is another than before, so nothing drawn anew stops a
+/// turn, and jumps there with Reduce Motion. VoiceOver reads a wheel as "Monday, hour", after
 /// `label`, and steps it with a swipe.
 public struct ClockWheel: UIViewRepresentable {
     let label: String
@@ -58,7 +59,8 @@ public struct ClockWheel: UIViewRepresentable {
                 cgColor: Color.pp(.textPrimary).resolve(in: context.environment).cgColor,
             ),
         )
-        view.turn(to: minutes, animated: animated)
+        view.reduceMotion = context.environment.accessibilityReduceMotion
+        view.turn(to: minutes, animated: animated && !view.reduceMotion)
     }
 
     public func sizeThatFits(
@@ -86,6 +88,7 @@ public final class ClockWheelView: UIPickerView, UIPickerViewDataSource, UIPicke
 
     var onSet: (Int) -> Void = { _ in }
     var label = ""
+    var reduceMotion = false
 
     private var parts: [Part] = []
     private var hours: [String] = []
@@ -124,6 +127,12 @@ public final class ClockWheelView: UIPickerView, UIPickerViewDataSource, UIPicke
         super.init(frame: frame)
         dataSource = self
         delegate = self
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(land),
+            name: UIApplication.willResignActiveNotification,
+            object: nil,
+        )
     }
 
     @available(*, unavailable)
@@ -187,13 +196,14 @@ public final class ClockWheelView: UIPickerView, UIPickerViewDataSource, UIPicke
         }
     }
 
-    /// Where the wheel is, or, while it turns, where it is turning to.
+    /// The row in the band, as UIKit has it: while a finger's spin runs on, the one going by;
+    /// while the wheel turns itself (`selectRow`), at once the one it turns to.
     private func row(of part: Part) -> Int {
         parts.firstIndex(of: part).map(selectedRow(inComponent:)) ?? 0
     }
 
-    /// Reports the time the wheels are at, or turning to.
-    func land() {
+    /// Reports the time in the band, if it is another than before.
+    @objc func land() {
         guard !hours.isEmpty, !minutes.isEmpty else { return }
         var hour = row(of: .hour) % hours.count
         if !periods.isEmpty, row(of: .period) != settledPeriod {
@@ -260,7 +270,7 @@ public final class ClockWheelView: UIPickerView, UIPickerViewDataSource, UIPicke
         case .hour:
             // Past noon or midnight, the other half of the day.
             settledPeriod = hour % 24 / Self.noon
-            select(.period, settledPeriod, animated: true)
+            select(.period, settledPeriod, animated: !reduceMotion)
         case .period:
             // The same hour in the other half: its row reads the same, so nothing turns.
             let period = row(of: .period)

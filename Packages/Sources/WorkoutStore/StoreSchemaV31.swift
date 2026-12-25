@@ -3,7 +3,7 @@ import SwiftData
 
 /// V30's shape with the times workouts start (`WorkoutTimes`) on the week plan. Each field is
 /// optional or has a default, so a lightweight stage opens a V30 store with its plan as it was and
-/// no time set. Only that model is declared again; the rest are V30's.
+/// no time stored. Only that model is declared again; the rest are V30's.
 enum StoreSchemaV31: VersionedSchema {
     static let versionIdentifier = Schema.Version(31, 0, 0)
     static var models: [any PersistentModel.Type] {
@@ -38,14 +38,16 @@ enum StoreSchemaV31: VersionedSchema {
         /// `WeekPlan.Shuffle.carried`, the ids joined by commas, empty for none left; nil for a
         /// draw that carries nothing, as every draw before V27.
         var shuffleCarried: String?
-        // `WeekPlan.times`, in minutes after midnight; one outside the day reads as none, and a
-        // save leaves it as it is until that field changes.
+        // `WeekPlan.times`, in minutes after midnight; one outside the day reads as not stored,
+        // and a save leaves it as it is until that field changes.
         // Both are kept whatever `timeChoice` is.
+        /// Nil reads as 6:00 AM (`WorkoutTimes.start`).
         var usualTime: Int?
         /// Each weekday's own time as "day:minutes", joined by commas, by day.
         var dayTimes = ""
-        /// `WorkoutTimes.Choice`'s raw value; unknown reads as None.
-        var timeChoice = WorkoutTimes.Choice.none.rawValue
+        /// `WorkoutTimes.Choice`'s raw value; "none", from before there was always a time, and any
+        /// other unknown read as Constant.
+        var timeChoice = "none"
 
         init(id: UUID) {
             self.id = id

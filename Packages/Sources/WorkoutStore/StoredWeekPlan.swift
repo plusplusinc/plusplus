@@ -50,8 +50,8 @@ extension StoredWeekPlan {
             return parts.count == 2 ? (parts[0], parts[1]) : nil
         }
         return WorkoutTimes(
-            WorkoutTimes.Choice(rawValue: timeChoice) ?? .none,
-            usual: usualTime,
+            WorkoutTimes.Choice(rawValue: timeChoice) ?? .constant,
+            usual: usualTime ?? WorkoutTimes.start,
             byDay: Dictionary(days, uniquingKeysWith: { first, _ in first }),
         )
     }
@@ -66,7 +66,7 @@ extension StoredWeekPlan {
                 .map { "\($0.key):\($0.value)" }
                 .joined(separator: ",")
         }
-        update(\.timeChoice, to: times.choice, unreadAs: .none)
+        update(\.timeChoice, to: times.choice, unreadAs: .constant)
     }
 
     /// Ids joined by commas; one this build can't read is left out.

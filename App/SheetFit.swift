@@ -68,12 +68,13 @@ struct FittingSheet<Content: View>: View {
         return geometry.contentSize.height + geometry.contentInsets.top
     }
 
-    /// Takes the sheet to `height`: at once the first time, before it has risen far, then in the
-    /// motion of the row that opened or closed. The content's size is the open row's from the
-    /// first frame of its animation, so the sheet moves with it.
+    /// Takes the sheet to `height`: at once the first time, before it has risen far, and with
+    /// Reduce Motion, as its rows open; else in the motion of the row that opened or closed. The
+    /// content's size is the open row's from the first frame of its animation, so the sheet moves
+    /// with it.
     private func fit(_ height: CGFloat?) {
         guard let height else { return }
-        withAnimation(fitted.height == nil ? nil : .tapChange) {
+        withAnimation(fitted.height == nil || reduceMotion ? nil : .tapChange) {
             fitted.move(to: height)
         } completion: {
             guard owesEnd else { return }

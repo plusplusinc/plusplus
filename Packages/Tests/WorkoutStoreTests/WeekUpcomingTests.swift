@@ -41,21 +41,9 @@ struct WeekUpcomingTests {
         let own = upcoming(Self.plan(times), finishes, at: Week.nov(24))
         #expect(own.prefix(4).map(\.startsAt)
             == [Week.nov(24, 18), Week.nov(26, 18), Week.nov(27, 18), Week.nov(28, 9)])
-        times.choose(.constant)
+        times.choice = .constant
         let one = upcoming(Self.plan(times), finishes, at: Week.nov(24))
         #expect(one[3].startsAt == Week.nov(28, 18))
-        times.choose(.none)
-        #expect(upcoming(Self.plan(times), finishes, at: Week.nov(24)).isEmpty)
-    }
-
-    @Test("A day with no time has none, its workout still taking its turn")
-    func dayWithoutTime() {
-        let thursdays = Self.plan(WorkoutTimes(.variable, byDay: [5: 1080]))
-        let listed = upcoming(thursdays, [Week.done(Week.push, 23)], at: Week.nov(24))
-        #expect(listed.map(\.startsAt) == [Week.nov(26, 18), Week.nov(33, 18)])
-        // Tuesday's Pull is next, at no time, so none listed is.
-        #expect(listed.map(\.workoutID) == [Week.legs, Week.pull])
-        #expect(listed.map(\.isNext) == [false, false])
     }
 
     @Test("A missed workout is today's, and stays today's once its time has passed")
@@ -98,12 +86,10 @@ struct WeekUpcomingTests {
             == queue.map(\.workoutID))
     }
 
-    @Test("No time, no training day, or no workout: none")
+    @Test("No training day, or no workout: none")
     func nothing() {
-        let times = WorkoutTimes(.constant, usual: 1080)
-        #expect(upcoming(Week.plan, at: Week.nov(24)).isEmpty)
-        #expect(upcoming(Self.plan(times, days: []), at: Week.nov(24)).isEmpty)
-        #expect(upcoming(WeekPlan(trainingDays: [3], times: times), at: Week.nov(24)).isEmpty)
+        #expect(upcoming(Self.plan(WorkoutTimes(), days: []), at: Week.nov(24)).isEmpty)
+        #expect(upcoming(WeekPlan(trainingDays: [3]), at: Week.nov(24)).isEmpty)
     }
 
     /// A day the clocks change in `zone`, a time on it, and the moment it should start.
@@ -161,15 +147,5 @@ struct WeekUpcomingTests {
         // 9 a.m. Tuesday in New York, 11 p.m. in Tokyo.
         let listed = upcoming(Self.evenings, at: Week.nov(24), calendar: tokyo)
         #expect(try listed.first?.startsAt == Date("2026-11-24T09:00:00Z", strategy: .iso8601))
-    }
-
-    @Test("A time outside the day, or for no weekday, is none")
-    func outOfRange() {
-        var times = WorkoutTimes(.variable, usual: 1440, byDay: [2: -1, 3: 0, 8: 60])
-        #expect(times == WorkoutTimes(.variable, byDay: [3: 0]))
-        times.setUsual(-1)
-        times.set(1440, on: 3)
-        times.set(60, on: 0)
-        #expect(times == WorkoutTimes(.variable))
     }
 }

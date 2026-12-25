@@ -9,8 +9,7 @@ extension WeekScreen {
         return DayTimes(
             days: DayToggles.week(in: calendar),
             times: plan.trainingDays.reduce(into: [:]) { times, day in
-                times[day] = plan.times.time(on: day)
-                    .map { ClockTime(minutes: $0, locale: locale) }
+                times[day] = ClockTime(minutes: plan.times.time(on: day), locale: locale)
             },
         ) { isSettingTime = true }
             .accessibilityIdentifier("week.time")

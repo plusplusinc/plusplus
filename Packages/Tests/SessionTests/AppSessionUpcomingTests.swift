@@ -102,8 +102,10 @@ struct AppSessionUpcomingTests {
             session.upcoming?.first.map { $0.startsAt > tomorrow } == true
         })
         #expect(session.upcoming?.first?.workoutID == pull.id)
-        // None, though the time is kept.
-        session.setTimes(WorkoutTimes(usual: 1080))
+        // No training day, none coming.
+        for day in 1 ... 7 {
+            session.toggleTrainingDay(day)
+        }
         #expect(await eventually { session.upcoming == [] })
     }
 
