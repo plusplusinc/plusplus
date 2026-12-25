@@ -14,7 +14,7 @@ final nonisolated class WeekUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = [
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
-            "-resetStore", "YES", "-noUIKitAnimations", "YES",
+            "-appearance", "dark", "-resetStore", "YES", "-noUIKitAnimations", "YES",
             "-seedWeek", "YES", "-today", day, "-seedWeekDone", done,
         ] + more
         app.launch()

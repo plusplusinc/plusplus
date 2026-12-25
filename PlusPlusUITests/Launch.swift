@@ -14,15 +14,16 @@ extension XCUIApplication {
     }
 
     /// Launches into a new workout, not the one the last test saved, at the text size
-    /// `category`, since the simulator keeps the last size it was set to, and with `arguments`
-    /// besides. Returns the title once it is up. UIKit's animations are off
+    /// `category` and in Dark, since the simulator keeps the last size and look it was set to,
+    /// and with `arguments` besides. Returns the title once it is up. UIKit's animations are off
     /// (`LaunchOptions.turnsOffUIKitAnimations`).
     func launchNewWorkout(
         textSize category: String = "UICTContentSizeCategoryL",
         arguments: [String] = [],
     ) -> XCUIElement {
         launchArguments = ["-UIPreferredContentSizeCategoryName", category]
-            + ["-resetStore", "YES", "-noUIKitAnimations", "YES", "-seedRest", "0"] + arguments
+            + ["-appearance", "dark", "-resetStore", "YES", "-noUIKitAnimations", "YES"]
+            + ["-seedRest", "0"] + arguments
         launch()
         XCTAssertTrue(workoutTitle.appears(within: 10), "No title after launch")
         return workoutTitle
