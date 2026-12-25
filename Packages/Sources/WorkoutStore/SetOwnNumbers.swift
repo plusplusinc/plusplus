@@ -1,7 +1,8 @@
 import Foundation
 
 /// The numbers the set whose turn it is will be logged at, where they were changed from its
-/// row's plan: stepped on its own sheet before its log. Each value apart: a set stepped to 7 reps
+/// row's plan: stepped on its own sheet before its log, or, on a set's second side, the weight its
+/// first was logged at (`WorkoutSession.logging`). Each value apart: a set stepped to 7 reps
 /// holds its reps alone, and its weight follows the plan's, as a weight stepped leaves the reps
 /// following it. Only for that set, and dropped at its log.
 public struct SetOwnNumbers: Equatable, Sendable {

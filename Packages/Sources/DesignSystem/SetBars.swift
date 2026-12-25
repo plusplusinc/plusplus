@@ -104,7 +104,9 @@ struct SetSegments: View {
 
     /// Between the two sides of a set, and between two sets done a side at a time.
     @ScaledMetric(relativeTo: .subheadline) private var pairGap: CGFloat = 1.5
-    @ScaledMetric(relativeTo: .subheadline) private var pairsGap: CGFloat = 6
+    @ScaledMetric(relativeTo: .subheadline) private var pairsGap = Self.pairsGap
+
+    static let pairsGap: CGFloat = 6
 
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiates
 

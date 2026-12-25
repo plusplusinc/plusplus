@@ -31,7 +31,7 @@ public struct PlannedSet: Hashable, Sendable {
     }
 
     /// The set as a whole, with no side: the key a left and right pair counts as one set by.
-    var wholeSet: Self {
+    public var wholeSet: Self {
         Self(row: row, round: round, side: nil)
     }
 

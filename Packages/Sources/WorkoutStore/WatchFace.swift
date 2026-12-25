@@ -105,7 +105,7 @@ public struct WatchFace: Equatable, Sendable {
     public var spokenFigures: [String] = []
     /// The set whose figures show, and what each figure is: the part a tap on it takes for the
     /// crown to change (`LiveWorkout.turning(_:of:by:)`). No parts where the phone's sheet for
-    /// the set steps none, as for one done a side at a time.
+    /// the set steps none.
     public var set: PlannedSet?
     public var turns: [PlanPart] = []
     /// What each of `turns` is called, for VoiceOver: "Reps", "Distance", "Weight".

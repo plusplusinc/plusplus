@@ -27,18 +27,19 @@ extension WorkoutScreen {
         // Read once: each read builds the workout as drawn.
         let shown = shown
         let inRounds = workout.goesInRounds(item.id)
-        let atSet = item.at(set, in: shown)
-        var focus = atSet.focus(on: set, inRounds: inRounds, locale: locale)
+        var focus = item.at(set, in: shown).focus(on: set, inRounds: inRounds, locale: locale)
         // Each figure opens the part its sheet steps, in the same order; a timed set's number is
         // its count, nothing to tap.
-        if !item.plan.target.isTime, let parts = shown?.sheetParts(of: set) {
+        if !item.plan.target.isTime, let parts = shown?.sheetParts(of: set),
+           let row = shown?.sheetRow(of: set)
+        {
             focus.figures = focus.figures.enumerated().map { index, figure in
                 let part = parts.dropFirst(index).first
                 return .init(
                     number: figure.number,
                     unit: figure.unit,
                     opens: part != nil,
-                    spoken: part.map { atSet.spokenValue(of: $0, locale: locale) } ?? "",
+                    spoken: part.map { row.spokenValue(of: $0, locale: locale) } ?? "",
                 )
             }
         }
@@ -67,20 +68,20 @@ extension WorkoutScreen {
     ) -> [SetMark] {
         let word = WorkoutExercise.progressWord(inRounds: inRounds)
         return (shown?.line(of: item.id) ?? []).map { line in
-            let label = line.numbers.lineLabel(locale: locale)
+            let label = line.label(resting: resting, locale: locale)
             let state: SetMark.State = switch line.state {
             case .logged: .logged
             case .current: .current
             case .toCome: .toCome
             }
-            let stateWord = line.state.spoken(resting: resting)
             let name = "\(word) \(line.round.localized(locale))"
             return SetMark(
                 full: label.full,
                 short: label.short,
                 state: state,
                 opens: line.set != nil,
-                spoken: "\(name), \(stateWord), \(line.numbers.spoken(locale: locale))",
+                isSide: label.isSide,
+                spoken: "\(name), \(line.spoken(resting: resting, locale: locale))",
             )
         }
     }
@@ -130,8 +131,8 @@ extension WorkoutScreen {
         }
     }
 
-    /// A set's own sheet: its reps or time and its weight, at the set's own numbers, each change
-    /// sent for that set alone, the row's plan untouched.
+    /// A set's own sheet: its reps or time and its weight, at the set's own numbers, or each of
+    /// its sides', each change sent for that set or side alone, the row's plan untouched.
     @ViewBuilder
     func setSheet(_ opening: SetOpening, of id: WorkoutExercise.ID) -> some View {
         if let item = workout.exercises.first(where: { $0.id == id }) {
@@ -141,18 +142,20 @@ extension WorkoutScreen {
                 locale: locale,
             )
             SetSheet(
-                item: Binding {
-                    item.at(opening.set, in: live)
-                } set: { changed in
-                    session.change(
-                        opening.set,
-                        to: changed.plannedNumbers(round: opening.set.round),
+                title: place.text,
+                sets: (live?.setsToStep(in: opening.set) ?? []).map { set in
+                    SetSheet.Editable(
+                        id: set,
+                        item: Binding {
+                            live?.sheetRow(of: set) ?? item
+                        } set: { changed in
+                            session.change(set, to: changed.plannedNumbers(round: set.round))
+                        },
+                        parts: live?.sheetParts(of: set) ?? [],
                     )
                 },
-                title: place.text,
-                parts: live?.sheetParts(of: opening.set) ?? [],
                 plan: item.plannedNumbers(round: opening.set.round).planText(locale: locale),
-                opensOn: opening.part,
+                opensOn: (opening.set, opening.part),
             )
         }
     }

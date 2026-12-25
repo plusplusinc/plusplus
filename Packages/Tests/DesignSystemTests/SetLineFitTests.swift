@@ -47,6 +47,16 @@ struct SetLineFitTests {
         #expect(shown == Self.repeated([false, false], 10))
     }
 
+    @Test("The side's word fits on its own, else its letter, and never changes the others")
+    func side() {
+        func shown(_ widths: [CGFloat], column: CGFloat) -> [Bool] {
+            SetLineLayout.shown(widths: widths, column: column, gap: 6, side: 0)
+        }
+        #expect(shown([30, 8, 46, 20], column: 60) == [true, false, true, false])
+        #expect(shown([30, 8, 70, 20], column: 60) == [true, false, false, true])
+        #expect(shown([30, 8, 46, 20], column: 25) == [false, true, false, true])
+    }
+
     @Test("A logged set's numbers read purple; the set it is on and those to come, gray")
     func colors() {
         #expect(SetLine.color(of: .logged) == .done)

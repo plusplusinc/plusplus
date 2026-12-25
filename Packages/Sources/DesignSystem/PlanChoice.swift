@@ -122,28 +122,9 @@ private struct PresetPart: View {
     let isPicked: Bool
 
     var body: some View {
-        VStack(spacing: Spacing.xxs) {
-            Text(title)
-                .font(.ppCaption)
-                .foregroundStyle(.pp(isPicked ? .textPrimary : .textSecondary))
-            ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
-                ViewThatFits(in: .horizontal) {
-                    Text(line(part, number: .ppRowTitleNumber))
-                        .font(.ppRowTitle)
-                        .lineLimit(1)
-                    let smaller = Text(line(part, number: .ppRowDetailNumber.weight(.semibold)))
-                        .font(.ppRowDetail.weight(.semibold))
-                    smaller
-                        .lineLimit(1)
-                    smaller
-                        .multilineTextAlignment(.center)
-                }
-            }
+        SegmentNumbers(title: title, lines: parts, isPicked: isPicked) { part, number in
+            line(part, number: number)
         }
-        .padding(Spacing.sm)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(.fade, value: isPicked)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) \(spoken.joined(separator: ", "))")
         .accessibilityHint(isPicked ? "" : "Sets next time's numbers to this")
     }

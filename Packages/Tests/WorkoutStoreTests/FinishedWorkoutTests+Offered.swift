@@ -172,7 +172,7 @@ extension FinishedWorkoutTests {
         ])
         #expect(sets[1].done == "6\u{00A0}×\u{00A0}135\u{00A0}lb")
         #expect(sets[1].isLess)
-        #expect(sets.allSatisfy { $0.parts == [.target, .weight] })
+        #expect(sets.allSatisfy { $0.editable.map(\.parts) == [[.target, .weight]] })
     }
 
     @Test("Its length is one figure: minutes, hours and minutes, or under a minute seconds")
