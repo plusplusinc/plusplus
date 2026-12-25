@@ -1,3 +1,5 @@
+import ColorTokens
+import LiveActivity
 import SwiftUI
 import WidgetKit
 
@@ -79,7 +81,7 @@ struct LockScreenCard: View {
     private var name: some View {
         Text(state.title)
             .font(.body.weight(.semibold))
-            .foregroundStyle(Ink.primary)
+            .foregroundStyle(Color.pp(.textPrimary))
             .lineLimit(1)
     }
 
@@ -192,7 +194,7 @@ struct LockScreenCard: View {
                 HStack(alignment: .lastTextBaseline, spacing: 6) {
                     CountText(count: count)
                         .font(.system(size: size, weight: .bold, design: .monospaced))
-                        .foregroundStyle(Ink.primary)
+                        .foregroundStyle(Color.pp(.textPrimary))
                         .fixedSize()
                     // Before another exercise the title says "Rest".
                     if count.kind == .rest, !state.isRestBeforeExercise {
@@ -204,11 +206,13 @@ struct LockScreenCard: View {
                     HStack(alignment: .lastTextBaseline, spacing: 6) {
                         Text(figure.number)
                             .font(.system(size: size, weight: .bold, design: .monospaced))
-                            .foregroundStyle(Ink.primary)
+                            .foregroundStyle(Color.pp(.textPrimary))
                             .lineLimit(1)
                             .fixedSize()
                         if !figure.unit.isEmpty {
-                            unit(stacksUnits ? Self.unitLines(figure.unit) : [figure.unit])
+                            let lines = PlanFigure(number: figure.number, unit: figure.unit)
+                                .unitLines
+                            unit(stacksUnits ? lines : [figure.unit])
                         }
                     }
                 }
@@ -225,16 +229,7 @@ struct LockScreenCard: View {
             }
         }
         .font(.subheadline.weight(.medium))
-        .foregroundStyle(Ink.secondary)
-    }
-
-    /// A unit in short lines, what it counts, then the side it is for, "lb" "/side", "reps"
-    /// "per side"; else whole: `PlanFigure.unitLines`, which this extension can't reach.
-    static func unitLines(_ unit: String) -> [String] {
-        for side in ["/side", " per side"] where unit.hasSuffix(side) && unit != side {
-            return [String(unit.dropLast(side.count)), side.trimmingCharacters(in: .whitespaces)]
-        }
-        return [unit]
+        .foregroundStyle(Color.pp(.textSecondary))
     }
 }
 
@@ -250,7 +245,7 @@ struct SmallCard: View {
             Text(state.title)
                 .font(.headline)
                 .lineLimit(1)
-                .foregroundStyle(Ink.primary)
+                .foregroundStyle(Color.pp(.textPrimary))
             if state.isRestBeforeExercise, let count = state.count {
                 RestBar(count: count, height: 3)
             } else {
@@ -263,7 +258,7 @@ struct SmallCard: View {
                     if count.kind == .rest, !state.isRestBeforeExercise {
                         Text("rest")
                             .font(.footnote.weight(.medium))
-                            .foregroundStyle(Ink.secondary)
+                            .foregroundStyle(Color.pp(.textSecondary))
                     }
                     Spacer(minLength: 0)
                     if let beside = state.isRestBeforeExercise ? state.next?.text : state
@@ -272,7 +267,7 @@ struct SmallCard: View {
                         Text(beside)
                             .font(.caption2.weight(.medium))
                             .fontDesign(.monospaced)
-                            .foregroundStyle(Ink.secondary)
+                            .foregroundStyle(Color.pp(.textSecondary))
                             .lineLimit(1)
                     }
                 }
@@ -295,7 +290,7 @@ struct SmallCard: View {
                                 .font(.system(.title2, design: .monospaced, weight: .bold))
                             Text(figure.unit)
                                 .font(.footnote.weight(.medium))
-                                .foregroundStyle(Ink.secondary)
+                                .foregroundStyle(Color.pp(.textSecondary))
                         }
                     }
                 }
@@ -303,7 +298,7 @@ struct SmallCard: View {
                 .minimumScaleFactor(0.6)
             }
         }
-        .foregroundStyle(Ink.primary)
+        .foregroundStyle(Color.pp(.textPrimary))
         .padding(.horizontal, 4)
         // The Watch's card is dark whatever the phone's appearance, as the Watch app is.
         .environment(\.colorScheme, .dark)

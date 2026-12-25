@@ -40,7 +40,7 @@ extension WorkoutScreen {
     /// its way, none until the pulse lands on its node, nor through a rest, whose dot is the
     /// green on the rail.
     var litID: WorkoutExercise.ID? {
-        phase.move.map(\.isLanded) == false
+        phase.isPulseOnItsWay
             || phase.drawnRest.map { !$0.isWithinExercise } == true
             ? nil : currentID
     }
@@ -65,8 +65,8 @@ extension WorkoutScreen {
         }
         // Out of a rest, the next exercise opens as the dot leaves, its parts coming in as at
         // Start, with no landing to wait for (`SetMotion.aroundRest(_:)`).
-        guard let move = phase.move, !move.isFromRest else { return nil }
-        return move.way
+        // That is no move from a log (`WorkoutPhase.leavingRest`).
+        return phase.move?.way
     }
 
     /// The current exercise as it grows into `set`, `after` at its caption line's end:

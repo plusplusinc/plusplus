@@ -2,8 +2,7 @@ import Foundation
 import Testing
 @testable import WorkoutStore
 
-/// The Live Activity's value after a tap changes a rest or pauses a count, and the shape it is
-/// encoded in.
+/// The Live Activity's value after a tap changes a rest or pauses a count.
 extension WorkoutActivityTests {
     @Test("+15 s moves a rest's end fifteen seconds on, still running")
     func restExtended() throws {
@@ -64,71 +63,5 @@ extension WorkoutActivityTests {
         let heldStartIn = try #require(state.heldStartIn)
         #expect(abs(heldStartIn - running.timeIntervalSince(now)) < 0.01)
         #expect(heldStartIn > 0)
-    }
-
-    /// The widget extension decodes this value with its own copy of the type
-    /// (`WorkoutActivity/WorkoutActivityState.swift`), which no test target can compile beside
-    /// this one. A field added, renamed, or removed here fails this test until the copy and the
-    /// keys below change with it.
-    @Test("Its encoded keys and cases are the ones the widget extension's copy decodes")
-    func encodedShape() throws {
-        let date = WatchFixture.start
-        var ended = WorkoutActivityState(
-            line: "Rest",
-            figures: [],
-            bars: [[.done]],
-            timeStart: date,
-            heldTime: 0,
-            whenCountEnds: [],
-            hadHeartRate: true,
-            isPaused: false,
-            isResting: true,
-            isRestBeforeExercise: true,
-            isFinishing: false,
-        )
-        ended.next = .named("Overhead press", detail: "5 reps 45 lb")
-        let state = WorkoutActivityState(
-            line: "Plank",
-            figures: [.init(number: "45", unit: "seconds")],
-            bars: [[.done, .current], [.toDo]],
-            place: .init(word: "Set", number: 1, total: 2),
-            side: "Left",
-            next: .named("5 reps 45 lb"),
-            nextOnceUp: .init(label: nil, text: "last set"),
-            timeStart: date,
-            heldTime: 12,
-            count: .init(kind: .timedSet, start: date, end: date + 45, held: 45),
-            startInEnd: date,
-            heldStartIn: 3,
-            nextCount: .init(kind: .timedSet, start: date + 50, end: date + 95, held: nil),
-            whenCountEnds: [ended],
-            heartRate: 124,
-            hadHeartRate: true,
-            isPaused: true,
-            isResting: false,
-            isRestBeforeExercise: false,
-            isFinishing: false,
-        )
-        let data = try JSONEncoder().encode(state)
-        #expect(try JSONDecoder().decode(WorkoutActivityState.self, from: data) == state)
-        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(Set(json.keys) == [
-            "line", "figures", "bars", "place", "side", "next", "nextOnceUp", "timeStart",
-            "heldTime", "count", "startInEnd", "heldStartIn", "nextCount", "whenCountEnds",
-            "heartRate", "hadHeartRate", "isPaused", "isResting", "isRestBeforeExercise",
-            "isFinishing",
-        ])
-        let inner = try #require((json["whenCountEnds"] as? [[String: Any]])?.first)
-        let next = try #require(inner["next"] as? [String: Any])
-        #expect(Set(next.keys) == ["label", "text", "detail"])
-        let count = try #require(json["count"] as? [String: Any])
-        #expect(Set(count.keys) == ["kind", "start", "end", "held"])
-        #expect(count["kind"] as? String == "timedSet")
-        #expect(WorkoutActivityState.Count.Kind.rest.rawValue == "rest")
-        let place = try #require(json["place"] as? [String: Any])
-        #expect(Set(place.keys) == ["word", "number", "total"])
-        let figure = try #require((json["figures"] as? [[String: Any]])?.first)
-        #expect(Set(figure.keys) == ["number", "unit"])
-        #expect(json["bars"] as? [[String]] == [["done", "current"], ["toDo"]])
     }
 }

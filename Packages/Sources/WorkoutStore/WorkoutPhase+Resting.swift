@@ -123,19 +123,10 @@ extension WorkoutPhase {
             self = .resting(rest)
             return true
         }
-        guard moves else {
-            self = .fadingOn(rest.set, isShown: true, isFromRest: true)
-            return true
-        }
-        // Out of a rest, the next round shows from the start, its words arriving with its
-        // segments and figures: held on the round just done, the caption read "Round 1 of 3" over
-        // the next round's green segment for half a second. So a move back into a later round
-        // goes as `.back`, which holds no round.
-        self = .movingOn(Move(
+        self = .leavingRest(LeavingRest(
             set: rest.set,
-            way: rest.isBack ? .back : .onward,
-            beat: .shown,
-            isFromRest: true,
+            isBack: rest.isBack,
+            motion: moves ? .moving(.shown) : .fading,
         ))
         return true
     }
@@ -172,7 +163,8 @@ extension WorkoutPhase {
         return rest
     }
 
-    /// The move to another exercise under way, if one is.
+    /// The move from a set just logged to another exercise under way, if one is; one out of a rest
+    /// is `leavingRest`.
     public var move: Move? {
         guard case let .movingOn(move) = self else { return nil }
         return move

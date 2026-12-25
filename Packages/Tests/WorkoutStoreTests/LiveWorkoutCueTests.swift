@@ -2,11 +2,11 @@ import Foundation
 import Testing
 @testable import WorkoutStore
 
-/// What VoiceOver is told as a workout moves (`WorkoutCue`): one line for each moment something
+/// What VoiceOver is told as a workout moves (`LiveWorkoutCue`): one line for each moment something
 /// becomes yours to do, none for what you just did yourself, and after time away only what is up
 /// now, once.
 @Suite("Workout cue")
-struct WorkoutCueTests {
+struct LiveWorkoutCueTests {
     /// A workout walked through the events the screen sends, on the workout's clock.
     struct Walk {
         var live: LiveWorkout
@@ -32,14 +32,14 @@ struct WorkoutCueTests {
         }
 
         /// Logs the current set at `clock` by the key, and says the line for it.
-        mutating func log(atClock clock: Double) throws -> WorkoutCue? {
+        mutating func log(atClock clock: Double) throws -> LiveWorkoutCue? {
             let set = try current()
             try send(.did(.log(set)), atClock: clock)
             return live.cue(for: .logged(set, byTime: false), at: date(clock))
         }
 
         /// The current timed set's count runs out, noticed at its end, and the line for it.
-        mutating func runOut() throws -> WorkoutCue? {
+        mutating func runOut() throws -> LiveWorkoutCue? {
             let timed = try #require(live.timedSet)
             let set = timed.set
             try send(.did(.log(set)), atClock: timed.endClock)
@@ -48,7 +48,7 @@ struct WorkoutCueTests {
 
         /// The rest runs to where the screen moves on, which begins the next set's count, and
         /// the line for it.
-        mutating func restEnds() throws -> WorkoutCue? {
+        mutating func restEnds() throws -> LiveWorkoutCue? {
             let leave = try #require(live.rest()?.leaveClock)
             try send(.arrived, atClock: leave)
             return live.cue(for: .restEnded, at: date(clock))
@@ -56,7 +56,7 @@ struct WorkoutCueTests {
 
         /// The screen comes to rest on the set, beginning its "Start in" where Start's landing
         /// has not; then it runs out.
-        mutating func startInRunsOut() throws -> WorkoutCue? {
+        mutating func startInRunsOut() throws -> LiveWorkoutCue? {
             if live.setCount == nil {
                 try send(.arrived, atClock: clock + 1)
             }
@@ -147,10 +147,11 @@ struct WorkoutCueTests {
         #expect(try walk.runOut() == .logged(then: .finish))
 
         let english = Locale(identifier: "en_US")
-        let words = WorkoutCue.logged(then: .rest(seconds: 45))
+        let words = LiveWorkoutCue.logged(then: .rest(seconds: 45))
             .text(label: { _ in "" }, locale: english)
         #expect(words == "Logged. Rest, 45 seconds")
-        #expect(WorkoutCue.logged(then: nil).text(label: { _ in "" }, locale: english) == "Logged")
+        let alone = LiveWorkoutCue.logged(then: nil).text(label: { _ in "" }, locale: english)
+        #expect(alone == "Logged")
     }
 
     @Test("\"Log early\" with the same exercise's timed set next says it, as its \"Start in\" runs")

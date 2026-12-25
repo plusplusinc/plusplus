@@ -296,7 +296,10 @@ extension LinkBothEndsTests {
         // The link back: the Watch, still in the workout, asks about it, and takes its end.
         wire.connect()
         #expect(await eventually { watch.linked == nil })
-        try? await Task.sleep(for: .milliseconds(100))
+        // The phone hears the link go only after every ask before it.
+        wire.cut()
+        #expect(await eventually { !link.isConnected })
+        await session.writesLanded()
         #expect(wire.waitingForWatch.count == 1)
         _ = link
     }

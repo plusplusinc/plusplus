@@ -13,13 +13,8 @@ public struct WatchFace: Equatable, Sendable {
         case quiet
     }
 
-    /// One bar: a set logged (purple), the one up (green), or one to do (gray). Coded by name,
-    /// as the Live Activity's state carries it to the widget extension.
-    public enum Bar: String, Codable, Equatable, Sendable {
-        case done
-        case current
-        case toDo
-    }
+    /// One bar, as the Live Activity draws it too.
+    public typealias Bar = WorkoutActivityState.Bar
 
     /// The big middle of the page.
     public enum Middle: Equatable, Sendable {

@@ -5,8 +5,6 @@ extension WorkoutPhase {
     struct Logged {
         let set: PlannedSet
         let stage: Stage
-        /// Whether a rest has come between its log and the move or fade playing now.
-        var isFromRest = false
 
         /// In order.
         enum Stage: Comparable {
@@ -31,16 +29,12 @@ extension WorkoutPhase {
         case let .marking(marking):
             Logged(set: marking.set, stage: .stored)
         case let .movingOn(move):
-            Self.stage(of: move.beat).map {
-                Logged(set: move.set, stage: $0, isFromRest: move.isFromRest)
-            }
-        case let .closing(set, isShown):
+            Self.stage(of: move.beat).map { Logged(set: move.set, stage: $0) }
+        case let .closing(set, isShown), let .fadingOn(set, isShown):
             Logged(set: set, stage: isShown ? .closing : .stored)
-        case let .fadingOn(set, isShown, isFromRest):
-            Logged(set: set, stage: isShown ? .closing : .stored, isFromRest: isFromRest)
         case let .resting(rest):
             rest.beat == .logged ? Logged(set: rest.set, stage: .stored) : nil
-        case .idle, .starting, .running, .countingIn, .ending:
+        case .idle, .starting, .running, .countingIn, .leavingRest, .ending:
             nil
         }
     }
@@ -60,9 +54,13 @@ extension WorkoutPhase {
         return set.map { [$0] } ?? []
     }
 
-    /// The set an End now hides (`end(_:at:)`).
+    /// The set an End now hides (`end(_:at:)`): one just logged, or, on a move out of the rest
+    /// after it, the one before that rest, until the rows start to shift.
     var hiddenByEnd: PlannedSet? {
-        logged.flatMap { $0.stage <= .drawn ? $0.set : nil }
+        if let leavingRest {
+            return leavingRest.beat.map { $0 < .shifting } == true ? leavingRest.set : nil
+        }
+        return logged.flatMap { $0.stage <= .drawn ? $0.set : nil }
     }
 
     /// The set logged and not yet drawn when End came, which it keeps hidden.
@@ -75,7 +73,7 @@ extension WorkoutPhase {
     /// rows shift, closing, fading on, or before its rest shows. A timed one keeps its count
     /// where the log stopped it.
     public var loggedAndDrawn: PlannedSet? {
-        logged.flatMap { $0.stage <= .closing && !$0.isFromRest ? $0.set : nil }
+        logged.flatMap { $0.stage <= .closing ? $0.set : nil }
     }
 
     /// The set whose words the key keeps while the workout moves on from it: a move's until the
@@ -83,6 +81,6 @@ extension WorkoutPhase {
     /// row, not before it. Not into a rest, whose keys take its place.
     public var keySet: PlannedSet? {
         guard isMovingOn, resting == nil else { return nil }
-        return logged.flatMap { $0.isFromRest ? nil : $0.set }
+        return logged?.set
     }
 }

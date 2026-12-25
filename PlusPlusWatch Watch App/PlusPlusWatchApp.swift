@@ -126,7 +126,7 @@ struct WatchRoot: View {
                 workout.leaveStopped()
             }
         } else if let live = workout.live, live.workoutSession.isInProgress {
-            WorkoutPages(
+            LiveWorkoutPages(
                 live: live,
                 heartRate: fedHeartRate ?? workout.heartRate,
                 heartRates: fedHeartRates(at: .now) ?? workout.heartRates,
@@ -157,13 +157,13 @@ struct WatchRoot: View {
         } else if fixture == .stopped {
             StoppedPage(stop: .unexplained) { } close: { }
         } else {
-            WorkoutPages(
+            LiveWorkoutPages(
                 live: live,
                 heartRate: fedHeartRate,
                 heartRates: fedHeartRates(at: at) ?? [],
                 heldHeartRate: heldHeartRate,
                 frozenAt: options.freeze ? at : nil,
-                page: WorkoutPages.Page(rawValue: options.page ?? "") ?? .set,
+                page: LiveWorkoutPages.Page(rawValue: options.page ?? "") ?? .set,
                 isEnding: fixture == .endChoice,
             ) { _ in }
         }
@@ -181,7 +181,7 @@ struct WatchRoot: View {
 /// then. It is one `TimelineView` either way, its schedule ticking only wrist down
 /// (`WristSchedule`), so the wrist's move keeps the pages, the page shown, and the list's
 /// scroll, and only their look crossfades (`WatchMotion.dimFade`).
-struct WorkoutPages: View {
+struct LiveWorkoutPages: View {
     enum Page: String {
         case time
         case set
@@ -333,7 +333,7 @@ struct WorkoutPages: View {
 }
 
 /// The pages' timeline: each second of the workout's clock while `ticks` (wrist down), else
-/// once, where a task keeps the time (`WorkoutPages.keepTime()`).
+/// once, where a task keeps the time (`LiveWorkoutPages.keepTime()`).
 private struct WristSchedule: TimelineSchedule {
     let start: Date
     let ticks: Bool

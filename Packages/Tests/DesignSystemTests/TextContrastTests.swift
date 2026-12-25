@@ -1,5 +1,6 @@
 import SwiftUI
 import Testing
+@testable import ColorTokens
 @testable import DesignSystem
 
 /// Words read at WCAG 2's 4.5:1 on the ground they are drawn on, in every look: Light, Dark, and

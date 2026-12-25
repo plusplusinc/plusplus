@@ -15,7 +15,7 @@ extension WorkoutPhase {
         case .idle, .starting: false
         case .ending: isEndBegun
         case .running, .loggingEarly, .countingIn, .held, .marking, .movingOn, .closing,
-             .fadingOn, .resting: true
+             .fadingOn, .resting, .leavingRest: true
         }
     }
 
