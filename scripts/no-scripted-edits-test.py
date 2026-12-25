@@ -48,6 +48,13 @@ REFUSED = {
                           "for p in pathlib.Path('docs').rglob('*.md'):\n    p.write_text('')\nEOF",
     "a path in Python's arguments": "python3 - CLAUDE.md <<'EOF'\nimport sys\n"
                                     "open(sys.argv[1], 'w')\nEOF",
+    "every path in Python's arguments": "python3 - CLAUDE.md <<'EOF'\nimport sys\n"
+                                        "for p in sys.argv[1:]:\n    open(p, mode='w')\nEOF",
+    "a path Python puts together": "python3 - <<'EOF'\nfolder, name = 'docs', 'pr-check'\n"
+                                   "open(f'{folder}/' + name + '.md', 'a')\nEOF",
+    "Path.open": "python3 - <<'EOF'\nfrom pathlib import Path\nPath('CLAUDE.md').open('w')\nEOF",
+    "Python's glob module": "python3 - <<'EOF'\nimport glob\n"
+                            "[open(p, 'w') for p in sorted(glob.glob('docs/*.md'))]\nEOF",
 }
 
 ALLOWED = {
@@ -118,14 +125,23 @@ class Decisions(unittest.TestCase):
 
 class Wiring(unittest.TestCase):
     def test_every_agent_that_edits_runs_it_as_the_definition_says(self):
-        """Run by its definition's own command: a moved or unexecutable hook would refuse nothing."""
-        for agent in ("builder", "edit", "verifier"):
-            with self.subTest(agent):
-                definition = (ROOT / ".claude" / "agents" / f"{agent}.md").read_text()
+        """An agent edits when its tools name Edit, or name nothing and so are all of them. Run by
+        the definitions' own command: a moved or unexecutable hook would refuse nothing."""
+        commands = set()
+        for path in (ROOT / ".claude" / "agents").glob("*.md"):
+            definition = path.read_text()
+            tools = re.search(r"^tools: (.*)$", definition, re.M)
+            if tools and "Edit" not in tools[1].split(", "):
+                continue
+            with self.subTest(path.stem):
                 command = re.search(r"^ +command: (.*no-scripted-edits.*)$", definition, re.M)
-                self.assertIsNotNone(command, f"{agent}.md has no hook")
+                self.assertIsNotNone(command, f"{path.name} has no hook")
+                commands.add(command[1])
+        self.assertTrue(commands)
+        for command in commands:
+            with self.subTest(command):
                 result = subprocess.run(
-                    ["/bin/sh", "-c", command[1]], input=call(REFUSED["sed"]), text=True,
+                    ["/bin/sh", "-c", command], input=call(REFUSED["sed"]), text=True,
                     capture_output=True, env=os.environ | {"CLAUDE_PROJECT_DIR": str(ROOT)})
                 self.assertEqual(result.returncode, 2, result.stderr)
 

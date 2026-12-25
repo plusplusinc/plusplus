@@ -23,18 +23,19 @@ feedback = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(feedback)
 
 FAKE_ASC = """#!/bin/bash
-cd "$(dirname "$0")"
+cd "${0%/*}"
 case "$3" in
     list) cat "$2.json" ;;
     log) cat log.json 2> /dev/null || { echo "log not ready" >&2; exit 1; } ;;
 esac
 """
-# Keeps each card it is given as card-<n>, and answers `find` in the board's own words.
+# Keeps each card it is given as card-<n>, and answers `find` as the board does: the lines that hold
+# the words, or a sentence that repeats them.
 FAKE_BOARD = """#!/bin/bash
-cd "$(dirname "$0")"
+cd "${0%/*}"
 echo "$*" >> calls.log
 case "$1" in
-    find) grep -l "$2" card-* 2> /dev/null | sed 's/^/PVTI_/' | grep . ||
+    find) grep -hF "$2" card-* 2> /dev/null ||
         echo "no item's title or body holds every one of: $2. Try fewer words." ;;
     add) n=$(($(ls | grep -c '^card-') + 1)); { echo "$3"; cat; } > "card-$n"; echo "PVTI_$n" ;;
 esac
@@ -145,11 +146,14 @@ class TestFlightFeedback(unittest.TestCase):
         self.assertFalse(self.store.exists())
 
     def test_a_flood_is_filed_over_several_runs_oldest_first(self):
-        self.holds([note(f"note-{n}", f"2026-12-26T10:{n:02}:00Z", f"Note {n}") for n in range(12, 0, -1)], [])
-        self.assertIn("stopped at 10 cards", self.run_it())
-        self.assertTrue(self.cards()[0].startswith("TestFlight note: Note 1\n"))
-        self.run_it()
-        self.assertEqual(len(self.cards()), 12)
+        self.holds([note(f"note-{n}", f"2026-12-26T10:{n:02}:00Z", f"Note {n}") for n in (3, 2, 1)], [])
+        with mock.patch.object(feedback, "MOST", 2):
+            self.assertIn("stopped at 2 cards", self.run_it())
+            self.assertTrue(self.cards()[0].startswith("TestFlight note: Note 1\n"))
+            self.assertEqual(len(self.cards()), 2)
+            self.run_it()
+        self.assertEqual(len(self.cards()), 3)
+        self.assertEqual(len(self.calls("find")), 2)  # one search a run, however many it holds
 
     def test_only_https_is_fetched(self):
         with self.assertRaises(ValueError):

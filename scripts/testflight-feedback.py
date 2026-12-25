@@ -25,6 +25,7 @@ BOARD = ROOT / "scripts" / "board.sh"
 APP = "6808082840"
 MOST = 10
 TITLE_LENGTH = 90
+FILED_BY = "filed by `scripts/testflight-feedback.py`"  # on every card, after the submission's id
 
 
 def run(*command, stdin=None):
@@ -82,7 +83,7 @@ def body(submission, files):
             lines.append(f"- {name}: {value}")
     for path in files:
         lines.append(f"- {'Crash log' if crash else 'Screenshot'}, on the Mac: `{path}`")
-    lines += ["", f"TestFlight submission `{submission['id']}`, filed by `scripts/testflight-feedback.py`."]
+    lines += ["", f"TestFlight submission `{submission['id']}`, {FILED_BY}."]
     return "\n".join(lines) + "\n"
 
 
@@ -134,29 +135,33 @@ def main():
     found = submissions("feedback") + submissions("crashes")
     new = [one for one in found if not (store / one["id"] / "card").exists()]
     new.sort(key=lambda one: one.get("createdDate") or "")
+    # One search for them all, since each reads the whole board: it prints the line each card's
+    # body ends with, which holds the submission's id.
+    on_board = run(BOARD, "find", FILED_BY) if new else ""
     filed = 0
     for submission in new:
         if filed == MOST:
             print(f"stopped at {MOST} cards; run it again for the rest")
             break
         folder = store / submission["id"]
-        if "PVTI_" in run(BOARD, "find", submission["id"]):  # with no match it says so in words
+        if not dry_run:
+            folder.mkdir(parents=True, exist_ok=True)
+        if f"`{submission['id']}`" in on_board:
             if not dry_run:
-                folder.mkdir(parents=True, exist_ok=True)
                 (folder / "card").write_text("found on the board\n")
             continue
         filed += 1
+        name = title(submission)
         if dry_run:
-            print(f"would file: {title(submission)}")
+            print(f"would file: {name}")
             continue
-        folder.mkdir(parents=True, exist_ok=True)
         text = body(submission, attachments(submission, folder))
         # `--new`: a note that repeats an open card is for whoever sorts it to fold in, not to drop.
-        card = run(BOARD, "add", "--new", title(submission), stdin=text).strip()
+        card = run(BOARD, "add", "--new", name, stdin=text).strip()
         (folder / "card").write_text(card + "\n")
         if submission["kind"] == "feedback":
             run(BOARD, "status", card, "Maybe")
-        print(f"filed {card}: {title(submission)}")
+        print(f"filed {card}: {name}")
     if not filed:
         print(f"nothing new: TestFlight holds {len(found)} notes and crashes, all on the board"
               if found else "nothing new: TestFlight holds no notes or crashes")

@@ -13,6 +13,7 @@ out passes, and so does any call when the hook itself fails, since a refusal sto
 Tests: python3 scripts/no-scripted-edits-test.py, which scripts/test.sh runs.
 """
 import ast
+import functools
 import glob
 import itertools
 import json
@@ -26,9 +27,15 @@ OPERATOR = re.compile(r"&>>|&>|>>|>\||>&|<<<|<&|<>|&&|\|\||\|&|;;|[;|&()<>\n]")
 HEREDOC = re.compile(r"<<(-?)[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([\w.-]+))")
 WRITES = {">", ">>", ">|", "&>", "&>>", ">&"}
 SED_IN_PLACE = re.compile(r"-[Enrsulz]*i|--in-place")
-PERL_IN_PLACE = re.compile(r"-[pnlaws0-7]*i")
+IN_PLACE = {"sed": SED_IN_PLACE, "gsed": SED_IN_PLACE, "perl": re.compile(r"-[pnlaws0-7]*i")}
 PYTHON = re.compile(r"python[\d.]*$")
 MOST_VALUES = 50  # of one expression or glob: enough to find a tracked file among them
+
+
+def until(text, mark, start):
+    """Where `mark` next is in `text`, or its end."""
+    found = text.find(mark, start)
+    return len(text) if found < 0 else found
 
 
 def lex(command):
@@ -51,8 +58,7 @@ def lex(command):
         elif c == "\\":
             word, i = word + command[i + 1:i + 2].replace("\n", ""), i + 2
         elif c == "'":
-            end = command.find("'", i + 1)
-            end = len(command) if end < 0 else end
+            end = until(command, "'", i + 1)
             word, quoted, i = word + command[i + 1:end], True, end + 1
         elif c == '"':
             i, quoted = i + 1, True
@@ -67,8 +73,7 @@ def lex(command):
             tokens.append((True, "<<", ""))
             i = heredoc.end()
         elif c == "#" and not word and not quoted:
-            i = command.find("\n", i)
-            i = len(command) if i < 0 else i
+            i = until(command, "\n", i)
         elif OPERATOR.match(command, i):
             operator = OPERATOR.match(command, i)[0]
             if operator[0] in "<>" and word.isdigit():
@@ -80,8 +85,7 @@ def lex(command):
                 for index, delimiter, tabs in waiting:
                     body = []
                     while i < len(command):
-                        end = command.find("\n", i)
-                        end = len(command) if end < 0 else end
+                        end = until(command, "\n", i)
                         line, i = command[i:end], end + 1
                         if (line.lstrip("\t") if tabs else line) == delimiter:
                             break
@@ -147,6 +151,7 @@ class Shell:
         return matches or [path]
 
 
+@functools.lru_cache(maxsize=None)
 def repository(folder):
     """The .git folder a checkout and its worktrees share, or None outside one."""
     result = subprocess.run(
@@ -265,7 +270,7 @@ def edits(command, shell):
             continue
         for index, word in enumerate(words):
             name, rest = os.path.basename(word), words[index + 1:]
-            in_place = {"sed": SED_IN_PLACE, "gsed": SED_IN_PLACE, "perl": PERL_IN_PLACE}.get(name)
+            in_place = IN_PLACE.get(name)
             if in_place and any(in_place.match(w) for w in rest):
                 # Both edit only files that exist, so the script among the words is no path. Under
                 # `xargs` and `find` the files aren't among them: judge the folder searched.
