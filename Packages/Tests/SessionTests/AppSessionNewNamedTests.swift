@@ -25,7 +25,7 @@ struct AppSessionNewNamedTests {
             let session = AppSession(workout: open, store: store, namer: .muscleGroupsOnly)
             session.showWorkouts()
             await session.startNew(from: listFilter, named: "Leg day")
-            #expect(session.opened.name == "Leg day")
+            #expect(session.current.name == "Leg day")
             #expect(session.addExerciseFilter == listFilter.carried)
             await session.takeAddExerciseOnShow(after: .zero) { false }
             #expect(session.addExercise != nil)

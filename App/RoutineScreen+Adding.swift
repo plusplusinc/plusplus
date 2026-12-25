@@ -27,7 +27,7 @@ extension RoutineScreen {
         isAdding = false
         arrival.wait { [session] in
             await session.startNewInRoutine(named: name)
-            return session.screen == .routineWorkout ? session.opened.id : nil
+            return session.screen == .routineWorkout ? session.current.id : nil
         }
     }
 

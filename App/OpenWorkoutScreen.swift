@@ -3,8 +3,9 @@ import SwiftUI
 import WorkoutStore
 
 /// The open workout's screen, a fresh one for each workout opened. A view with a body of its own:
-/// making the screen reads the workout session, for where it opens, which each set logged changes.
-/// Made in the body of the list it is pushed onto, every set drew that whole hidden list again.
+/// making the screen reads the workout and its session, for where it opens, which each edit and
+/// each set logged changes. Made in the body of the list it is pushed onto, every set drew that
+/// whole hidden list again.
 struct OpenWorkoutScreen: View {
     let session: AppSession
     let namer: WorkoutNamer
@@ -19,7 +20,7 @@ struct OpenWorkoutScreen: View {
             finishBeats: $finishBeats,
             pushedEnd: pushedEnd,
         )
-        .id(session.opened.id)
+        .id(session.current.id)
     }
 }
 
