@@ -22,12 +22,17 @@ extension WorkoutActivityState {
     /// the set it names is up, its bar green; a timed set's count runs from its own dates, and
     /// any other count is gone. Past a "Start in", it is gone, and the set's count runs. Past a
     /// timed set's count, the activity as its log leaves it, the rest after it or what's next.
+    /// With nothing due to change, paused too, the stale date is when the heart rate stops being
+    /// fresh, and the rest stays as it is. Past any stale date there is no heart rate, whose age
+    /// isn't known by then.
     func drawn(isStale: Bool) -> Self {
-        guard isStale, !isPaused else { return self }
-        if let ended = whenCountEnds.first {
+        guard isStale else { return self }
+        if !isPaused, let ended = whenCountEnds.first {
             return ended
         }
         var next = self
+        next.heartRate = nil
+        guard !isPaused else { return next }
         guard isResting else {
             next.startInEnd = nil
             return next

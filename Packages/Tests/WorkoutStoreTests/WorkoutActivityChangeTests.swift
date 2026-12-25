@@ -101,6 +101,7 @@ extension WorkoutActivityTests {
             heldStartIn: 3,
             nextCount: .init(kind: .timedSet, start: date + 50, end: date + 95, held: nil),
             whenCountEnds: [ended],
+            heartRate: 124,
             isPaused: true,
             isResting: false,
             isRestBeforeExercise: false,
@@ -112,7 +113,7 @@ extension WorkoutActivityTests {
         #expect(Set(json.keys) == [
             "line", "figures", "bars", "place", "side", "next", "nextOnceUp", "timeStart",
             "heldTime", "count", "startInEnd", "heldStartIn", "nextCount", "whenCountEnds",
-            "isPaused", "isResting", "isRestBeforeExercise", "isFinishing",
+            "heartRate", "isPaused", "isResting", "isRestBeforeExercise", "isFinishing",
         ])
         let inner = try #require((json["whenCountEnds"] as? [[String: Any]])?.first)
         let next = try #require(inner["next"] as? [String: Any])

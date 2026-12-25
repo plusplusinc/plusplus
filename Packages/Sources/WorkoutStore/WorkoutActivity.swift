@@ -116,6 +116,10 @@ public struct WorkoutActivityState: Codable, Hashable, Sendable {
     /// the count's end (its stale date) with the app asleep. At most one: an array, since a
     /// value can't hold its own type directly. Empty otherwise.
     public var whenCountEnds: [Self]
+    /// The heart rate from the Watch, in whole beats a minute, while its reading is fresh; nil
+    /// with none, and after the last set. Never in `whenCountEnds`, drawn with the app asleep,
+    /// when the reading's age isn't known.
+    public var heartRate: Int?
     public var isPaused: Bool
     public var isResting: Bool
     /// Resting before another exercise, a superset's next round included: the card is titled
@@ -141,15 +145,16 @@ extension WorkoutActivityState {
 
 extension LiveWorkout {
     /// The Live Activity at `now`; nil with no workout in progress or nothing in it to do, when
-    /// it ends.
+    /// it ends. `heartRate` is the Watch's latest reading, carried only while it is fresh.
     public func activityState(
         at now: Date,
+        heartRate: HeartRate? = nil,
         locale: Locale = .current,
     ) -> WorkoutActivityState? {
         // A count run out that the screen hasn't logged yet, as with the phone locked, reads as
         // logged: the card's value never stops on its 0:00.
         if let ended = loggingRunOutCount(at: now) {
-            return ended.activityState(at: now, locale: locale)
+            return ended.activityState(at: now, heartRate: heartRate, locale: locale)
         }
         let clock = workoutSession.clock(at: now)
         guard var state = activityBody(at: now, clock: clock, locale: locale) else { return nil }
@@ -157,6 +162,7 @@ extension LiveWorkout {
         // Held only while paused, so a running workout's value doesn't change by the second.
         state.heldTime = workoutSession.isPaused ? max(0, clock).rounded(.down) : 0
         state.isPaused = workoutSession.isPaused
+        state.heartRate = activityHeartRate(heartRate, at: now)?.beats
         return state
     }
 
@@ -285,7 +291,7 @@ extension LiveWorkout {
 
     /// The workout with the timed set whose count ran out by `now` logged at its end, as time
     /// passing logs it (`settlingTime(at:)`); nil with no such set, or while paused.
-    private func loggingRunOutCount(at now: Date) -> LiveWorkout? {
+    func loggingRunOutCount(at now: Date) -> LiveWorkout? {
         guard !workoutSession.isPaused, let timed = timedSet,
               timed.isOver(atClock: workoutSession.clock(at: now)), let item = currentExercise
         else { return nil }
