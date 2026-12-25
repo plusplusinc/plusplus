@@ -53,7 +53,11 @@ REFUSED = {
     "a path Python puts together": "python3 - <<'EOF'\nfolder, name = 'docs', 'pr-check'\n"
                                    "open(f'{folder}/' + name + '.md', 'a')\nEOF",
     "Path.open": "python3 - <<'EOF'\nfrom pathlib import Path\nPath('CLAUDE.md').open('w')\nEOF",
-    "Python's glob module": "python3 - <<'EOF'\nimport glob\n"
+    "after a subshell that went elsewhere": "(cd /tmp && ls); echo hello > CLAUDE.md",
+    "sed on what git lists": "git ls-files '*.md' | head -3 | xargs sed -i '' 's/a/b/'",
+    "Python that builds on its own path": "python3 - <<'EOF'\np = 'docs/pr-check'\np = p + '.md'\n"
+                                          "open(p, 'w')\nEOF",
+    "Python's glob module":"python3 - <<'EOF'\nimport glob\n"
                             "[open(p, 'w') for p in sorted(glob.glob('docs/*.md'))]\nEOF",
 }
 
@@ -71,7 +75,15 @@ ALLOWED = {
     "a commit message about it": "git commit -m \"Say sed -i '' x CLAUDE.md > CLAUDE.md\"",
     "a PR body on stdin": "gh pr create --body-file - <<'BODY'\n> CLAUDE.md\nsed -i '' x CLAUDE.md\n"
                           "BODY",
-    "sed that only prints": "sed -n '1,20p' CLAUDE.md",
+    "a commit message from a heredoc": "git commit -m \"$(cat <<'EOF'\nRename the \"Log -> Finish\" step, "
+                                       "it's (now\nEOF\n)\" && git status",
+    "sed under find and xargs, outside the repo": "find /tmp/x -name '*.txt' | xargs sed -i '' 's/a/b/'",
+    "sed under grep and xargs, in .build/": "grep -rl old .build | sort | xargs sed -i '' 's/a/b/'",
+    "sed under xargs, fed by who knows": "cat .build/list | xargs sed -i '' 's/a/b/'",
+    "a search for the word sed": "grep -rn sed -i CLAUDE.md",
+    "a write after a cd it can't tell": "D=$(mktemp -d)\ncd \"$D\"\necho hello > note.md\ncd sub && ls > a.md",
+    "a write after going back": "cd /tmp && cd - && echo hello > note.md",
+    "sed that only prints":"sed -n '1,20p' CLAUDE.md",
     "sed told about -i in a pattern": "grep -rn 'sed -i' CLAUDE.md",
     "git's own": "git checkout origin/main -- CLAUDE.md && git mv README.md docs/README.md",
     "the formatter": "scripts/lint.sh --fix CLAUDE.md",
@@ -79,7 +91,9 @@ ALLOWED = {
     "Python that reads one file and writes elsewhere":
         "python3 - <<'EOF'\ntext = open('CLAUDE.md').read()\nopen('.slices/copy.md', 'w').write(text)\n"
         "EOF",
-    "a script with a heredoc of its own": "python3 scripts/board.py <<'EOF'\nopen('CLAUDE.md', 'w')\n"
+    "Python that uses one name for both": "python3 - <<'EOF'\np = 'CLAUDE.md'\ns = open(p).read()\n"
+                                          "p = '/tmp/x'\nopen(p, 'w').write(s)\nEOF",
+    "a script with a heredoc of its own":"python3 scripts/board.py <<'EOF'\nopen('CLAUDE.md', 'w')\n"
                                           "EOF",
     "Python that doesn't parse": "python3 -c \"open('CLAUDE.md', 'w'\"",
     "nothing": "",

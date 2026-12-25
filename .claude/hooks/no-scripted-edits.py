@@ -38,6 +38,58 @@ def until(text, mark, start):
     return len(text) if found < 0 else found
 
 
+def heredoc_at(command, i):
+    return HEREDOC.match(command, i) if command[i] == "<" and command[i:i + 3] != "<<<" else None
+
+
+def heredoc_body(command, i, heredoc):
+    """The heredoc's text, from the line that starts at `i`, and where the line after it starts."""
+    delimiter, body = heredoc[2] or heredoc[3] or heredoc[4], []
+    while i < len(command):
+        end = until(command, "\n", i)
+        line, i = command[i:end], end + 1
+        if (line.lstrip("\t") if heredoc[1] else line) == delimiter:
+            break
+        body.append(line)
+    return "\n".join(body), i
+
+
+def past_substitution(command, i):
+    """Where a `$(` ends whose inside starts at `i`: its quotes and heredocs can hold any `)`."""
+    depth, waiting = 1, []
+    while i < len(command) and depth:
+        c = command[i]
+        heredoc = heredoc_at(command, i)
+        if c == "\\":
+            i += 2
+        elif c == "'":
+            i = until(command, "'", i + 1) + 1
+        elif c == '"':
+            i = past_quotes(command, i + 1)
+        elif heredoc:
+            waiting.append(heredoc)
+            i = heredoc.end()
+        elif c == "\n":
+            i += 1
+            for heredoc in waiting:
+                _, i = heredoc_body(command, i, heredoc)
+            waiting = []
+        else:
+            depth += {"(": 1, ")": -1}.get(c, 0)
+            i += 1
+    return i
+
+
+def past_quotes(command, i):
+    """Where a double-quoted string ends whose inside starts at `i`."""
+    while i < len(command) and command[i] != '"':
+        if command.startswith("$(", i):
+            i = past_substitution(command, i + 2)
+        else:
+            i += 2 if command[i] == "\\" else 1
+    return i + 1
+
+
 def lex(command):
     """The command's words and operators, as (is_operator, text, heredoc body or None)."""
     tokens, waiting = [], []
@@ -51,7 +103,7 @@ def lex(command):
 
     while i < len(command):
         c = command[i]
-        heredoc = HEREDOC.match(command, i) if c == "<" and command[i:i + 3] != "<<<" else None
+        heredoc = heredoc_at(command, i)
         if command.startswith(("$((", "(("), i) and "))" in command[i:]:  # its `>` compares
             end = command.index("))", i) + 2
             word, i = word + command[i:end], end
@@ -63,13 +115,17 @@ def lex(command):
         elif c == '"':
             i, quoted = i + 1, True
             while i < len(command) and command[i] != '"':
+                if command.startswith("$(", i):
+                    end = past_substitution(command, i + 2)
+                    word, i = word + command[i:end], end
+                    continue
                 if command[i] == "\\" and command[i + 1:i + 2] in ('"', "\\", "$", "`", "\n"):
                     i += 1
                 word, i = word + command[i:i + 1], i + 1
             i += 1
         elif heredoc:
             end_word()
-            waiting.append((len(tokens), heredoc[2] or heredoc[3] or heredoc[4], bool(heredoc[1])))
+            waiting.append((len(tokens), heredoc))
             tokens.append((True, "<<", ""))
             i = heredoc.end()
         elif c == "#" and not word and not quoted:
@@ -82,15 +138,9 @@ def lex(command):
             tokens.append((True, operator, None))
             i += len(operator)
             if operator == "\n":
-                for index, delimiter, tabs in waiting:
-                    body = []
-                    while i < len(command):
-                        end = until(command, "\n", i)
-                        line, i = command[i:end], end + 1
-                        if (line.lstrip("\t") if tabs else line) == delimiter:
-                            break
-                        body.append(line)
-                    tokens[index] = (True, "<<", "\n".join(body))
+                for index, heredoc in waiting:
+                    body, i = heredoc_body(command, i, heredoc)
+                    tokens[index] = (True, "<<", body)
                 waiting = []
         elif c in " \t":
             end_word()
@@ -102,7 +152,8 @@ def lex(command):
 
 
 def simple_commands(tokens):
-    """Each simple command, as (its words, the paths it redirects to, what a heredoc feeds it)."""
+    """Each simple command, as (its words, the paths it redirects to, what a heredoc feeds it, the
+    operator that ends it)."""
     words, writes, fed, i = [], [], None, 0
     while i < len(tokens):
         operator, text, body = tokens[i]
@@ -119,18 +170,31 @@ def simple_commands(tokens):
                     writes.append(following[1])
                 i += 1
         else:
-            yield words, writes, fed
+            yield words, writes, fed, text
             words, writes, fed = [], [], None
         i += 1
-    yield words, writes, fed
+    yield words, writes, fed, ""
 
 
 class Shell:
-    """What a command's paths mean where it runs: its folder, and the variables it sets."""
+    """What a command's paths mean where it runs: its folder, None after a `cd` it can't follow, the
+    variables it sets, and the paths this pipeline searched, which feed an `xargs`."""
 
-    def __init__(self, folder):
+    def __init__(self, folder, variables=os.environ):
         self.folder = folder
-        self.variables = dict(os.environ)
+        self.variables = dict(variables)
+        self.searched = []
+
+    def inside(self):
+        """The shell `( )` or `bash -c` starts from here, which changes nothing out here."""
+        return Shell(self.folder, self.variables)
+
+    def cd(self, words):
+        to = self.expand(words[0] if words else "~")
+        if not to or to.startswith("-") or not (self.folder or os.path.isabs(to)):
+            self.folder = None
+        else:
+            self.folder = os.path.join(self.folder or "/", to)
 
     def expand(self, word):
         """The word with its variables, or None when it holds something only a shell can tell."""
@@ -141,9 +205,9 @@ class Shell:
     def paths(self, word):
         """The absolute paths a word names: a glob's matches, or the one path."""
         word = self.expand(word)
-        if not word:
+        if not word or not (self.folder or os.path.isabs(word)):
             return []
-        path = os.path.join(self.folder, word)
+        path = os.path.join(self.folder or "/", word)
         try:
             matches = list(itertools.islice(glob.iglob(path, recursive=True), MOST_VALUES))
         except re.error:  # a sed script with brackets, not a glob
@@ -181,7 +245,7 @@ def python_writes(code, arguments):
         tree = ast.parse(code)
     except (SyntaxError, ValueError):
         return []
-    assigned = {}
+    assigned = {}  # each name's values, as (where its assignment ends, whether it always runs, value)
     for node in ast.walk(tree):
         if isinstance(node, ast.Assign):
             pairs = [(target, node.value) for target in node.targets]
@@ -189,13 +253,21 @@ def python_writes(code, arguments):
             pairs = [(node.target, node.iter)]
         else:
             continue
+        ends = node if isinstance(node, ast.Assign) else node.target
+        place = (ends.end_lineno, ends.end_col_offset)
         for target, value in pairs:
-            if isinstance(target, ast.Name):
-                assigned.setdefault(target.id, []).append(value)
-            elif isinstance(target, ast.Tuple) and isinstance(value, ast.Tuple):
-                for one, its in zip(target.elts, value.elts):
-                    if isinstance(one, ast.Name):
-                        assigned.setdefault(one.id, []).append(its)
+            both = isinstance(target, ast.Tuple) and isinstance(value, ast.Tuple)
+            for one, its in zip(target.elts, value.elts) if both else [(target, value)]:
+                if isinstance(one, ast.Name):
+                    assigned.setdefault(one.id, []).append((place, node in tree.body, its))
+
+    def held(name):
+        """The values a name can hold where it is used: those assigned before, from the last one
+        that always runs, or all of them when the source assigns it only later."""
+        every = sorted(assigned.get(name.id, []), key=lambda one: one[0])
+        before = [one for one in every if one[0] <= (name.lineno, name.col_offset)] or every
+        always = [index for index, one in enumerate(before) if one[1]]
+        return [one[2] for one in before[always[-1] if always else 0:]]
 
     def joined(parts, separator):
         combinations = itertools.product(*parts)
@@ -207,9 +279,9 @@ def python_writes(code, arguments):
             return values(other, seen)
         if isinstance(node, ast.Constant):
             return [node.value] if isinstance(node.value, str) else []
-        if isinstance(node, ast.Name) and node.id not in seen:
-            seen = seen | {node.id}
-            return [v for value in assigned.get(node.id, []) for v in values(value, seen)]
+        if isinstance(node, ast.Name) and node not in seen:
+            seen = seen | {node}
+            return [v for value in held(node) for v in values(value, seen)]
         if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
             return [v for element in node.elts for v in of(element)]
         if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Div)):
@@ -251,55 +323,79 @@ def python_writes(code, arguments):
 
 def edits(command, shell):
     """Each path the command writes in place, as (how, path)."""
-    for words, writes, fed in simple_commands(lex(command)):
-        # `git show <commit>:<file> > <file>` puts back a committed version, checked already.
-        for word in writes if words[:2] != ["git", "show"] else []:
+    outside = []
+    for words, writes, fed, end in simple_commands(lex(command)):
+        blank = not words
+        yield from simple_edits(words, writes, fed, shell)
+        if end == "(":
+            outside.append(shell)
+            shell = shell.inside()
+        elif end == ")" and outside:
+            shell = outside.pop()
+        if end not in ("|", "|&") and not (blank and end == "\n"):  # a line can end at its pipe
+            shell.searched = []
+
+
+def searched(words, shell):
+    """The paths a search looks in, or [] for a command that is none, or whose paths can't be told."""
+    name, rest = words[0], [w for w in words[1:] if not w.startswith("-")]
+    if name == "git" and rest[:1] in (["grep"], ["ls-files"]):
+        return shell.paths(".")
+    if name == "find":
+        return shell.paths(words[1]) if len(words) > 1 else []
+    if name in ("grep", "rg"):  # its first word is the pattern
+        return [p for w in rest[1:] for p in shell.paths(w) if os.path.exists(p)] or shell.paths(".")
+    return []
+
+
+def simple_edits(words, writes, fed, shell):
+    """`edits`, for one simple command, which can change the shell's folder and variables."""
+    # `git show <commit>:<file> > <file>` puts back a committed version, checked already.
+    for word in writes if words[:2] != ["git", "show"] else []:
+        for path in shell.paths(word):
+            yield "a redirect", path
+    while words and re.match(r"\w+=", words[0]):
+        name, _, value = words.pop(0).partition("=")
+        shell.variables[name] = shell.expand(value) or f"${name}"
+    while words and words[0] in ("then", "do", "else", "if", "while", "!", "{", "time", "env"):
+        words.pop(0)
+    if not words:
+        return
+    if words[0] == "cd":
+        shell.cd(words[1:])
+        return
+    shell.searched = searched(words, shell) or shell.searched
+    name, rest = os.path.basename(words[0]), words[1:]
+    if name in ("xargs", "find", "sudo", "command", "nohup", "timeout"):  # they run a later word
+        at = next((i for i, word in enumerate(words) if os.path.basename(word) in IN_PLACE), 0)
+        name, rest = os.path.basename(words[at]), words[at + 1:]
+    if name in IN_PLACE and any(IN_PLACE[name].match(w) for w in rest):
+        # Both edit only files that exist, so the script among the words is no path. Under
+        # `xargs` and `find` the files aren't among them: judge the paths searched.
+        files = [p for w in rest for p in shell.paths(w) if os.path.isfile(p)]
+        if not files and words[0] in ("xargs", "find"):
+            files = shell.searched
+        for path in files:
+            yield f"{name} in place", path
+    elif name == "tee":
+        for word in rest:
+            for path in shell.paths(word) if not word.startswith("-") else []:
+                yield "tee", path
+    elif name in ("bash", "sh", "zsh") and "-c" in rest[:-1]:
+        yield from edits(rest[rest.index("-c") + 1], shell.inside())
+    elif PYTHON.match(name):
+        if "-c" in rest[:-1]:
+            at = rest.index("-c")
+            code, arguments = rest[at + 1], rest[at + 1:]
+        elif fed is not None and "-" in rest:
+            code, arguments = fed, rest[rest.index("-"):]
+        elif fed is not None and all(w.startswith("-") for w in rest):
+            code, arguments = fed, [""]
+        else:
+            return
+        for word in python_writes(code, [shell.expand(a) or "" for a in arguments]):
             for path in shell.paths(word):
-                yield "a redirect", path
-        while words and re.match(r"\w+=", words[0]):
-            name, _, value = words.pop(0).partition("=")
-            shell.variables[name] = shell.expand(value) or f"${name}"
-        while words and words[0] in ("then", "do", "else", "if", "while", "!", "{", "time", "env"):
-            words.pop(0)
-        if not words:
-            continue
-        if words[0] == "cd":
-            folder = shell.expand(words[1]) if len(words) > 1 else None
-            if folder:
-                shell.folder = os.path.join(shell.folder, folder)
-            continue
-        for index, word in enumerate(words):
-            name, rest = os.path.basename(word), words[index + 1:]
-            in_place = IN_PLACE.get(name)
-            if in_place and any(in_place.match(w) for w in rest):
-                # Both edit only files that exist, so the script among the words is no path. Under
-                # `xargs` and `find` the files aren't among them: judge the folder searched.
-                files = [p for w in rest for p in shell.paths(w) if os.path.isfile(p)]
-                if not files and words[0] == "xargs":
-                    files = [shell.folder]
-                elif not files and words[0] == "find" and len(words) > 1:
-                    files = shell.paths(words[1])
-                for path in files:
-                    yield f"{name} in place", path
-            elif index == 0 and name == "tee":
-                for word in rest:
-                    for path in shell.paths(word) if not word.startswith("-") else []:
-                        yield "tee", path
-            elif index == 0 and name in ("bash", "sh", "zsh") and "-c" in rest[:-1]:
-                yield from edits(rest[rest.index("-c") + 1], shell)
-            elif index == 0 and PYTHON.match(name):
-                if "-c" in rest[:-1]:
-                    at = rest.index("-c")
-                    code, arguments = rest[at + 1], rest[at + 1:]
-                elif fed is not None and "-" in rest:
-                    code, arguments = fed, rest[rest.index("-"):]
-                elif fed is not None and all(w.startswith("-") for w in rest):
-                    code, arguments = fed, [""]
-                else:
-                    continue
-                for word in python_writes(code, [shell.expand(a) or "" for a in arguments]):
-                    for path in shell.paths(word):
-                        yield "inline Python", path
+                yield "inline Python", path
 
 
 def main():

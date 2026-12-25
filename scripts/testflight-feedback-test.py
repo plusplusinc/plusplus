@@ -38,6 +38,7 @@ case "$1" in
     find) grep -hF "$2" card-* 2> /dev/null ||
         echo "no item's title or body holds every one of: $2. Try fewer words." ;;
     add) n=$(($(ls | grep -c '^card-') + 1)); { echo "$3"; cat; } > "card-$n"; echo "PVTI_$n" ;;
+    status) [ ! -e no-status ] ;;
 esac
 """
 
@@ -138,6 +139,17 @@ class TestFlightFeedback(unittest.TestCase):
         picture, crashed = self.cards()
         self.assertTrue(picture.startswith("Sort the screenshot sent from build 412"), picture)
         self.assertTrue(crashed.startswith("Fix the crash TestFlight reported on a TestFlight build"), crashed)
+
+    def test_a_note_whose_move_to_maybe_failed_is_moved_by_the_next_run(self):
+        self.holds([note()], [])
+        (self.tmp / "no-status").touch()
+        with self.assertRaises(SystemExit):
+            self.run_it()
+        (self.tmp / "no-status").unlink()
+        for _ in range(2):  # and only once
+            self.run_it()
+        self.assertEqual(self.calls("status"), ["status PVTI_1 Maybe"] * 2)
+        self.assertEqual(len(self.cards()), 1)
 
     def test_a_dry_run_writes_nothing(self):
         self.holds([note()], [])

@@ -127,11 +127,21 @@ def kept():
     return Path(common).parent / ".slices" / "testflight"
 
 
+def to_maybe(folder):
+    """Moves the folder's card out of Definitely, where `add` puts it, as if it were decided on. The
+    file goes once it has moved, so a move that failed is made by the next run."""
+    owed = folder / "to-maybe"
+    run(BOARD, "status", owed.read_text().strip(), "Maybe")
+    owed.unlink()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry-run", action="store_true")
     dry_run = parser.parse_args().dry_run
     store = kept()
+    for owed in [] if dry_run else sorted(store.glob("*/to-maybe")):
+        to_maybe(owed.parent)
     found = submissions("feedback") + submissions("crashes")
     new = [one for one in found if not (store / one["id"] / "card").exists()]
     new.sort(key=lambda one: one.get("createdDate") or "")
@@ -160,7 +170,8 @@ def main():
         card = run(BOARD, "add", "--new", name, stdin=text).strip()
         (folder / "card").write_text(card + "\n")
         if submission["kind"] == "feedback":
-            run(BOARD, "status", card, "Maybe")
+            (folder / "to-maybe").write_text(card + "\n")
+            to_maybe(folder)
         print(f"filed {card}: {name}")
     if not filed:
         print(f"nothing new: TestFlight holds {len(found)} notes and crashes, all on the board"
