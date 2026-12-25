@@ -88,8 +88,11 @@ extension PhoneLinkTests {
 
         // The link back, with the phone locked so that a read would fail, loses none.
         health.heartRateZones.withLock { $0 = nil }
+        let plans = fake.states().count { $0.plan != nil }
         fake.watch.yield(.connected)
-        #expect(await eventually { fake.states().count { $0.plan != nil } >= 3 })
+        let id = try #require(session.workoutSession?.id)
+        try fake.watch.yield(.received(LinkMessage(session: id, body: .hello).encoded()))
+        #expect(await eventually { fake.states().count { $0.plan != nil } > plans })
         #expect(session.health.heartRateZones.count == 2)
 
         // Read again in the app, a read that fails leaves none, on the Watch too.

@@ -68,7 +68,7 @@ public struct HeartRateFollower: Sendable {
     private var basis: Basis?
     private var tracker: PlaceTracker?
     /// How many of the readings are heard or skipped, and the first and last of those.
-    private var count = 0
+    private var passed = 0
     private var ends: [HeartRate] = []
     /// Every reading heard, those heard again included, for the tests.
     private(set) var heard = 0
@@ -111,34 +111,34 @@ public struct HeartRateFollower: Sendable {
             self.basis = basis
             tracker = nil
             // The set's readings, from the last one before it, which still stands as it begins.
-            count = readings.lastIndex { $0.at <= now && session.clock(at: $0.at) <= began } ?? 0
+            passed = readings.lastIndex { $0.at <= now && session.clock(at: $0.at) <= began } ?? 0
         }
-        while count < readings.count, readings[count].at <= now {
-            let reading = readings[count]
+        while passed < readings.count, readings[passed].at <= now {
+            let reading = readings[passed]
             let at = session.clock(at: reading.at)
             // One heard late, from before the set still, stands in for the last before it.
             var next = at > began ? tracker : nil
             next = next ?? PlaceTracker(range: range, began: began)
             next?.hear(reading, clock: max(began, at))
             tracker = next
-            count += 1
+            passed += 1
             heard += 1
         }
-        ends = !isEmpty ? [readings[0], readings[count - 1]] : []
+        ends = passed > 0 ? [readings[0], readings[passed - 1]] : []
 
-        guard !isEmpty, var tracker,
-              now.timeIntervalSince(readings[count - 1].at) <= HeartRate.shownFor
+        guard passed > 0, var tracker,
+              now.timeIntervalSince(readings[passed - 1].at) <= HeartRate.shownFor
         else { return .noReading }
         // On a copy: a reading still to come may be from before `now`.
         tracker.wait(until: clock)
-        return .reading(beats: readings[count - 1].beats, tracker.place)
+        return .reading(beats: readings[passed - 1].beats, tracker.place)
     }
 
     /// Whether `readings` only added to those heard, none of which is past `now`.
     private func continues(_ readings: [HeartRate], at now: Date) -> Bool {
-        guard !isEmpty else { return true }
-        return readings.count >= count && [readings[0], readings[count - 1]] == ends
-            && readings[count - 1].at <= now
+        guard passed > 0 else { return true }
+        return readings.count >= passed && [readings[0], readings[passed - 1]] == ends
+            && readings[passed - 1].at <= now
     }
 }
 
