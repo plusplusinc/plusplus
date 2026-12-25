@@ -97,12 +97,8 @@ extension WorkoutScreen {
         press(liveKey.tap)
     }
 
-    /// What a tap on a key does, by finger or VoiceOver. A log as a jump, or a set taken
-    /// back, still fades in shows it whole first, so its motion starts from there.
+    /// What a tap on a key does, by finger or VoiceOver.
     func press(_ tap: WorkoutKey.Tap) {
-        if case .log = tap, isCrossfading, phase.isAtRest {
-            settleAtOnce()
-        }
         closeHeartRate()
         perform(tap)
     }
@@ -184,8 +180,7 @@ extension WorkoutScreen {
     }
 
     /// What a tap on the key, or on End, Skip rest, or +15 s, does. A log is stored through the
-    /// session
-    /// at once and shown through `play(_:leadingTo:)`.
+    /// session at once and shown through `play(_:leadingTo:)`.
     func perform(_ tap: WorkoutKey.Tap) {
         switch tap {
         case .start:
@@ -217,11 +212,16 @@ extension WorkoutScreen {
         }
     }
 
+    /// While a jump, or a set taken back, still fades in, a log, by a tap or a count running out,
+    /// shows it whole first, so its motion starts from there.
     private func log(
         _ set: PlannedSet,
         impact: WorkoutKey.Impact,
         leadingTo step: LiveWorkout.Step,
     ) {
+        if isCrossfading, phase.isAtRest {
+            settleAtOnce()
+        }
         if impact != .runOut, liveKey.countsAtRest {
             return logEarly(set, impact: impact, leadingTo: step)
         }

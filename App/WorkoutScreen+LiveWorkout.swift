@@ -248,16 +248,15 @@ extension WorkoutScreen {
     }
 
     /// One crossfade, for a jump, a set taken back, and with Reduce Motion Start, a move, and End:
-    /// the list as it was fades
-    /// out where it shows while the list changed fades in over it, scrolled to `y`, as Start
-    /// fades out if it goes. The changed list is a new view, so the old one stays on screen as
-    /// it fades: faded out first and in after, the screen showed empty between. The old one is
-    /// drawn lifted by as far as the scroll jumps, so it holds still, with what was under the
-    /// bar cut away (`TopClip`): scrolled to the top, the bar has no edge effect, and it showed
-    /// through. This is its first half, in the caller's turn: the list going out drawn lifted and
-    /// cut, where it shows, the list scrolled to `y` under it; the change follows on a later turn
-    /// of the run loop (`crossfade(_:meanwhile:)`): in the same update, the list went out with
-    /// neither.
+    /// the list as it was fades out where it shows while the list changed fades in over it,
+    /// scrolled to `y`, as Start fades out if it goes. The changed list is a new view, so the old
+    /// one stays on screen as it fades: faded out first and in after, the screen showed empty
+    /// between. The old one is drawn lifted by as far as the scroll jumps, so it holds still, with
+    /// what was under the bar cut away (`TopClip`): scrolled to the top, the bar has no edge
+    /// effect, and it showed through. This is its first half, in the caller's turn: the list going
+    /// out drawn lifted and cut, where it shows, the list scrolled to `y` under it; the change
+    /// follows on a later turn of the run loop (`crossfade(_:meanwhile:)`): in the same update, the
+    /// list went out with neither.
     func beginCrossfade(scrollingTo y: CGFloat) {
         let from = scrollBeat.scrolledY
         withTransaction(\.disablesAnimations, true) {

@@ -5,8 +5,7 @@ import WorkoutStore
 extension LaunchOptions {
     /// `-play <steps>`: with a workout in progress, what its screen does once it opens, in
     /// order, comma-separated: `wait:<seconds>`, `ms:<milliseconds>`, `log` for a tap on the key,
-    /// `jump:<row>`, from
-    /// 0, and `unlog` for the newest set.
+    /// `jump:<row>`, from 0, and `unlog` for the newest set.
     static var steps: [(name: String, value: Int?)] {
         (UserDefaults.standard.string(forKey: "play") ?? "").split(separator: ",").map { step in
             let parts = step.split(separator: ":")

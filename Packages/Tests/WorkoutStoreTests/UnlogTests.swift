@@ -44,6 +44,20 @@ struct UnlogTests {
         #expect(plank.unlogged(0, 1, at: 510).timedSet == plank.timedSet)
     }
 
+    @Test("A set taken back as a timed one runs out leaves its count, logged at its full time")
+    func asCountRunsOut() throws {
+        // Bench and push-up done, the plank counts from 506 to 536.
+        let done = try JumpFixture.plain().logged(4)
+        let count = SetCount(set: done.planned(2, 1), startClock: 506)
+        let unlogged = done.did(.beginCount(count), at: 506).unlogged(0, 1, at: 535.8)
+        let settled = try #require(unlogged.handling(.startLanded, at: JumpFixture.at(536)))
+        #expect(settled.workoutSession.count == count)
+        let logged = settled.logged(at: 536)
+        #expect(logged.workoutSession.sets.last?.planned == done.planned(2, 1))
+        #expect(logged.workoutSession.sets.last?.numbers.target == .time(seconds: 30))
+        #expect(!logged.workoutSession.sets.map(\.planned).contains(done.planned(0, 1)))
+    }
+
     @Test("A partner's earlier set comes after the current one")
     func partner() throws {
         let live = try JumpFixture.superset().logged(5)
