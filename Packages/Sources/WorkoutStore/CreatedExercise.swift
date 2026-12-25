@@ -136,14 +136,18 @@ extension Exercise {
 }
 
 extension Equipment {
-    /// The built-ins that hold a weight, the one that decides first: a bar over what else is held,
+    /// The built-ins that hold a weight, the one that decides first: a bar or a machine over what
+    /// is held,
     /// and a belt or vest last, since it adds to a lift that holds nothing.
     static let weighted: [Self] = [
-        .barbell, .ezBar, .trapBar, .dumbbells, .kettlebell, .medicineBall, .dipBelt, .weightVest,
+        .barbell, .ezBar, .trapBar, .smithMachine, .cableMachine, .weightMachine, .dumbbells,
+        .kettlebell, .medicineBall, .dipBelt, .weightVest,
     ]
 
     /// Those of them whose weight is plates or a stack alone (`Load.stack`).
-    fileprivate static let stacks: Set<Self> = [.dipBelt, .weightVest]
+    fileprivate static let stacks: Set<Self> = [
+        .smithMachine, .cableMachine, .weightMachine, .dipBelt, .weightVest,
+    ]
 
     /// The piece that holds the weight: the first of `weighted` in `equipment`, so a built-in
     /// wins; else the first, in `list`'s order, of someone's own with weight; nil for kit that
@@ -169,6 +173,9 @@ extension Equipment {
         case .kettlebell: StartingWeight(pounds: 20, kilograms: 8)
         case .ezBar: StartingWeight(pounds: 25, kilograms: 10)
         case .dipBelt, .weightVest: StartingWeight(pounds: 10, kilograms: 5)
+        case .smithMachine: StartingWeight(pounds: 45, kilograms: 20)
+        case .cableMachine: StartingWeight(pounds: 5, kilograms: 2.5)
+        case .weightMachine: StartingWeight(pounds: 20, kilograms: 10)
         default: nil
         }
     }

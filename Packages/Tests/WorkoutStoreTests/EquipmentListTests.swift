@@ -32,10 +32,13 @@ struct EquipmentListTests {
         )
         let list = Self.list.adding(lower)
         #expect(list.all == [
-            lower.id, .abWheel, .balanceBoard, .band, .barbell, .bench, .bicycle, Self.blocks.id,
-            .dipBars, .dipBelt, .dumbbells, .exerciseBike, .ezBar, .jumpRope, .kettlebell,
+            lower.id, .abWheel, .backExtensionBench, .balanceBoard, .band, .barbell, .bench,
+            .bicycle, Self.blocks.id,
+            .cableMachine, .dipBars, .dipBelt, .dumbbells, .elliptical, .exerciseBike, .ezBar,
+            .jumpRope, .kettlebell,
             .landmine, .medicineBall, .plyoBox, .pullUpBar, .rack, .rings, .rowingMachine,
-            .trapBar, Self.trx.id, .weightVest,
+            .smithMachine, .stairClimber, .trapBar, .treadmill, Self.trx.id, .weightMachine,
+            .weightVest,
         ])
         #expect(list.choices.first == EquipmentChoice.none)
         #expect(list.choices.last == .piece(.weightVest))
@@ -76,6 +79,7 @@ struct EquipmentListTests {
     func line() {
         #expect(Self.list.line(of: [.bench, .dumbbells]) == "Bench, dumbbells")
         #expect(Self.list.line(of: [.bench, .ezBar]) == "Bench, EZ bar")
+        #expect(Self.list.line(of: [.bench, .smithMachine]) == "Bench, Smith machine")
         #expect(Self.list.line(of: [Self.trx.id, .dumbbells]) == "Dumbbells, TRX")
         #expect(Self.list.line(of: [Self.blocks.id]) == "Blocks")
         // A piece the list doesn't have is left out.

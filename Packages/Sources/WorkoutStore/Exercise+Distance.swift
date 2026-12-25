@@ -1,9 +1,9 @@
 /// How an exercise covers ground, by its equipment: the unit its distances read in, where they
 /// start, and how fast it is taken to go. The one place that says any of the three.
 enum Course: Sendable {
-    /// A run, and anything but the built-in walk with none of the kit below.
+    /// A run, and anything but the built-in walks with none of the kit below.
     case foot
-    /// The built-in walk: a run's units and start, at a walk's pace.
+    /// The built-in walks: a run's units and start, at a walk's pace.
     case walk
     case bike
     case rower
@@ -65,23 +65,28 @@ extension ExercisePlan {
 }
 
 extension Exercise {
-    /// The built-in run's and walk's ids: with no equipment, nothing else tells them from a
-    /// jumping jack.
+    /// The built-in runs' and walks' ids: with no equipment, nothing else tells a run from a
+    /// jumping jack, nor one on a treadmill from a walk on it.
     static let runningID = "running"
     static let walkingID = "walking"
+    static let treadmillRunID = "treadmill-run"
+    static let treadmillWalkID = "treadmill-walk"
+    static let runIDs: Set<ID> = [runningID, treadmillRunID]
+    static let walkIDs: Set<ID> = [walkingID, treadmillWalkID]
 
     /// What its distances go by. A built-in's is the one it shipped with, so a row on a machine of
     /// one's own still reads in meters; Apple Health goes by the equipment it has now instead.
     var course: Course {
-        id == Self.walkingID
+        Self.walkIDs.contains(id)
             ? .walk : Course(equipment: (Self.builtIn(id: id) ?? self).equipment)
     }
 
     /// Whether it may be done outdoors, which the app doesn't ask: a run, a walk, a ride on a
     /// bicycle, and anything else that covers ground on no machine. By the equipment it has now.
     var mayBeOutdoors: Bool {
-        equipment.contains(.bicycle) || Course(equipment: equipment) == .foot
-            && ([Self.runningID, Self.walkingID].contains(id) || settings.measure == .distance)
+        guard !equipment.contains(.treadmill) else { return false }
+        return equipment.contains(.bicycle) || Course(equipment: equipment) == .foot
+            && (Self.runIDs.union(Self.walkIDs).contains(id) || settings.measure == .distance)
     }
 
     /// About how long a set of `target` takes, in seconds: a rep `WorkoutSummary.secondsPerRep`,

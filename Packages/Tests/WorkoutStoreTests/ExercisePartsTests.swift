@@ -43,18 +43,18 @@ struct ExercisePartsTests {
         }
     }
 
-    @Test("The totals: 123 reps, 27 time, 4 distance; 33 per side")
+    @Test("The totals: 156 reps, 29 time, 6 distance; 36 per side")
     func totals() {
         let all = Exercise.builtIn
-        #expect(all.count { $0.settings.measure == .reps } == 123)
-        #expect(all.count { $0.settings.measure == .time } == 27)
-        #expect(all.count { $0.settings.measure == .distance } == 4)
+        #expect(all.count { $0.settings.measure == .reps } == 156)
+        #expect(all.count { $0.settings.measure == .time } == 29)
+        #expect(all.count { $0.settings.measure == .distance } == 6)
         #expect(all.count { $0.load == .single } == 19)
         #expect(all.count { $0.load == .pair } == 27)
         #expect(all.count { $0.load == .bar } == 22)
-        #expect(all.count { $0.load == .stack } == 3)
-        #expect(all.count { $0.load == nil } == 83)
-        #expect(all.count(where: \.isPerSide) == 33)
+        #expect(all.count { $0.load == .stack } == 35)
+        #expect(all.count { $0.load == nil } == 88)
+        #expect(all.count(where: \.isPerSide) == 36)
     }
 
     @Test("A load goes with the kit that holds it, and starts at a weight that kit comes in")

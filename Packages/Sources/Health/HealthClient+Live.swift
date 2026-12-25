@@ -118,6 +118,8 @@ extension HealthActivity {
         case .cycling: .cycling
         case .running: .running
         case .walking: .walking
+        case .elliptical: .elliptical
+        case .stairClimbing: .stairClimbing
         case .rowing: .rowing
         case .jumpRope: .jumpRope
         case .flexibility: .flexibility

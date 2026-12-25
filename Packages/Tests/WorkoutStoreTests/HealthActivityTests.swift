@@ -24,6 +24,11 @@ struct HealthActivityTests {
         (["Running"], .running),
         (["Walking"], .walking),
         (["Walking", "Running"], .running),
+        (["Treadmill run", "Treadmill walk"], .running),
+        (["Treadmill walk", "Walking"], .walking),
+        (["Elliptical"], .elliptical),
+        (["Stair climber"], .stairClimbing),
+        (["Elliptical", "Stair climber"], .highIntensityIntervals),
         (["Rowing", "Hamstring stretch"], .rowing),
         (["Cycling"], .cycling),
         (["Cycling", "Stationary bike ride"], .cycling),
@@ -98,6 +103,7 @@ struct HealthActivityTests {
     @Test("Indoors unless a run or a bicycle ride is among what was logged", arguments: [
         (["push-up", "stationary-bike-ride"], true),
         (["rowing"], true),
+        (["treadmill-run", "treadmill-walk", "elliptical"], true),
         (["running"], false),
         (["cycling"], false),
         (["running", "cycling"], false),
@@ -143,6 +149,7 @@ struct HealthActivityTests {
     @Test("Indoors goes by the same equipment as the type")
     func movedIndoors() throws {
         #expect(try Self.health("running", on: [.exerciseBike]).isIndoors)
+        #expect(try Self.health("running", on: [.treadmill]).isIndoors)
         #expect(try !Self.health("cycling", on: []).isIndoors)
         #expect(try Self.health("cycling", on: [.exerciseBike]).isIndoors)
         #expect(try !Self.health("stationary-bike-ride", on: [.bicycle]).isIndoors)

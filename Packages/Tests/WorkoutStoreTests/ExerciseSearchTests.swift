@@ -31,6 +31,7 @@ struct ExerciseSearchTests {
             "Dumbbell bench press",
             "Incline barbell bench press",
             "Incline dumbbell press",
+            "Smith machine bench press",
         ])
         #expect(found("press pal") == ["Pallof press"])
     }

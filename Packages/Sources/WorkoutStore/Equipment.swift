@@ -38,6 +38,15 @@ public struct Equipment: Hashable, Sendable, RawRepresentable {
     public static let weightVest = Self(rawValue: "weight-vest")
     public static let plyoBox = Self(rawValue: "plyo-box")
     public static let abWheel = Self(rawValue: "ab-wheel")
+    public static let cableMachine = Self(rawValue: "cable-machine")
+    /// Any machine that does one lift, a leg press or a chest press: the exercise names it, so one
+    /// piece stands for them all and the Equipment filter isn't a list of machines.
+    public static let weightMachine = Self(rawValue: "weight-machine")
+    public static let smithMachine = Self(rawValue: "smith-machine")
+    public static let backExtensionBench = Self(rawValue: "back-extension-bench")
+    public static let treadmill = Self(rawValue: "treadmill")
+    public static let elliptical = Self(rawValue: "elliptical")
+    public static let stairClimber = Self(rawValue: "stair-climber")
 
     /// The pieces that ship, in the order an exercise's equipment is stored in (`Set.stored`);
     /// lists show them by name (`EquipmentList`).
@@ -83,6 +92,13 @@ public struct Equipment: Hashable, Sendable, RawRepresentable {
         Shipped(.weightVest, "Weight vest", "a weight vest"),
         Shipped(.plyoBox, "Plyo box", "a plyo box"),
         Shipped(.abWheel, "Ab wheel", "an ab wheel"),
+        Shipped(.cableMachine, "Cable machine", "a cable machine"),
+        Shipped(.weightMachine, "Weight machine", "a weight machine"),
+        Shipped(.smithMachine, "Smith machine", "a Smith machine"),
+        Shipped(.backExtensionBench, "Back extension bench", "a back extension bench"),
+        Shipped(.treadmill, "Treadmill", "a treadmill"),
+        Shipped(.elliptical, "Elliptical", "an elliptical"),
+        Shipped(.stairClimber, "Stair climber", "a stair climber"),
     ]
 
     struct Shipped {

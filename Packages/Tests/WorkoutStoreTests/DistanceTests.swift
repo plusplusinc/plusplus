@@ -120,10 +120,23 @@ struct DistanceTests {
         let offering = Exercise.builtIn
             .filter { list.measures(for: $0.id).contains(.distance) }
             .map(\.name)
-        #expect(offering == ["Cycling", "Rowing", "Running", "Stationary bike ride", "Walking"])
+        #expect(offering == [
+            "Cycling", "Rowing", "Running", "Stationary bike ride", "Treadmill run",
+            "Treadmill walk", "Walking",
+        ])
         #expect(list.measures(for: "push-up") == [.reps, .time])
         #expect(list.measures(for: nil) == Measure.allCases)
         #expect(list.measures(for: CreatedExercise.newID()) == Measure.allCases)
+    }
+
+    @Test("A walk on a treadmill is taken at a walk's pace, a run at a run's")
+    func treadmillPace() throws {
+        let mile = SetTarget.distance(Distance(1, .miles))
+        for (belt, ground) in [("Treadmill run", "Running"), ("Treadmill walk", "Walking")] {
+            let belt = try Exercise.builtIn(named: belt)
+            let ground = try Exercise.builtIn(named: ground)
+            #expect(belt.estimatedSeconds(of: mile) == ground.estimatedSeconds(of: mile))
+        }
     }
 
     @Test("The stationary bike stays timed, and by distance keeps the rest it shipped with")

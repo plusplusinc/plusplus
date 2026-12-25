@@ -4,10 +4,10 @@ import Testing
 
 @Suite("Exercises")
 struct ExerciseTests {
-    @Test("There are 154 built-in exercises with unique ids and names")
+    @Test("There are 191 built-in exercises with unique ids and names")
     func builtInCount() {
         let all = Exercise.builtIn
-        #expect(all.count == 154)
+        #expect(all.count == 191)
         #expect(Set(all.map(\.id)).count == all.count)
         #expect(Set(all.map(\.name)).count == all.count)
     }
@@ -43,7 +43,7 @@ struct ExerciseTests {
             #expect(tags.primary.isDisjoint(with: tags.secondary), "\(exercise.name)")
         }
         #expect(Exercise.builtIn.count { $0.tags.kind == .balance } == 1)
-        #expect(Exercise.builtIn.count { $0.tags.kind == .conditioning } == 12)
+        #expect(Exercise.builtIn.count { $0.tags.kind == .conditioning } == 16)
     }
 
     @Test("Built-ins are sorted A to Z")
@@ -117,10 +117,15 @@ struct ExerciseTests {
     @Test("Every equipment has a display name")
     func equipmentNames() {
         #expect(EquipmentList.builtIn.names(of: Equipment.builtIn) == [
-            "Ab wheel", "Balance board", "Band", "Barbell", "Bench", "Bicycle", "Dip bars",
-            "Dip belt", "Dumbbells", "Exercise bike", "EZ bar", "Jump rope", "Kettlebell",
+            "Ab wheel", "Back extension bench", "Balance board", "Band", "Barbell", "Bench",
+            "Bicycle",
+            "Cable machine", "Dip bars",
+            "Dip belt", "Dumbbells", "Elliptical", "Exercise bike", "EZ bar", "Jump rope",
+            "Kettlebell",
             "Landmine", "Medicine ball", "Plyo box", "Pull-up bar", "Rack", "Rings",
-            "Rowing machine", "Trap bar", "Weight vest",
+            "Rowing machine", "Smith machine", "Stair climber", "Trap bar", "Treadmill",
+            "Weight machine",
+            "Weight vest",
         ])
     }
 
@@ -130,9 +135,10 @@ struct ExerciseTests {
         #expect(presses == Exercise.builtIn.matching("press").map(\.name))
         #expect(Set(presses).isSuperset(of: ["Barbell bench press", "Pallof press"]))
         #expect(Exercise.builtIn.matching("squat").map(\.name) == [
-            "Band squat", "Barbell back squat", "Barbell front squat", "Bodyweight squat",
+            "Band squat", "Barbell back squat", "Barbell front squat", "Belt squat",
+            "Bodyweight squat",
             "Bulgarian split squat", "Deep squat hold", "Dumbbell goblet squat", "Goblet squat",
-            "Pistol squat", "Split squat",
+            "Hack squat", "Pistol squat", "Smith machine squat", "Split squat",
         ])
     }
 

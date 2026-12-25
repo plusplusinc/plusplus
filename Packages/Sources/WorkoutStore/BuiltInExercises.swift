@@ -14,8 +14,10 @@ extension Exercise {
     /// Each has only the plan parts that apply to it, set by hand rather than read from its
     /// equipment: its measure and default sets, reps, or time, what it holds, and whether it is
     /// done per side.
-    public static let builtIn: [Self] = (upperBody + legsAndCore + homeUpper + homeLower)
-        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    public static let builtIn: [Self] = (
+        upperBody + legsAndCore + homeUpper + homeLower + gymUpper + gymLower,
+    )
+    .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
 
     /// The built-in exercise with this id, as a stored row names it.
     public static func builtIn(id: String) -> Self? {

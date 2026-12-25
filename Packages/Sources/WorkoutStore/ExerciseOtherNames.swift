@@ -81,8 +81,8 @@ extension Exercise {
         "inchworm": ["Walkout"],
         "jump-rope": ["Skipping rope"],
         "stationary-bike-ride": ["Indoor cycling", "Exercise bike", "Spin bike"],
-        "running": ["Run", "Jogging", "Treadmill"],
-        "walking": ["Walk", "Treadmill walk"],
+        "running": ["Run", "Jogging"],
+        "walking": ["Walk"],
         "cycling": ["Bike ride", "Biking"],
         "rowing": ["Rowing machine", "Rower", "Erg"],
         // Core
