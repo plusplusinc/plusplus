@@ -83,6 +83,9 @@ public struct LiveHeartRateChart: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// How fast the dot pulses while the first reading is waited for, slower than any heart rate it
+    /// could be read as.
+    public static let lookingPace = 40
     /// The line's height, low enough to leave a rest's count in view under the card.
     private static let height: CGFloat = 60
     /// The most room the figures take.

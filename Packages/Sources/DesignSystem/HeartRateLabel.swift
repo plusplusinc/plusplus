@@ -51,10 +51,6 @@ public struct HeartRateLabel: View {
     private let face: HeartRateFace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// How fast the dot on the card's graph pulses while looking, slower than any heart rate it
-    /// could be read as.
-    public static let lookingPace = 40
-
     public init(_ face: HeartRateFace) {
         self.face = face
     }

@@ -175,7 +175,7 @@ private struct Drawing {
         }
         let rate: Int? = switch status {
         case let .live(reading): reading.beats
-        case .looking: HeartRateLabel.lookingPace
+        case .looking: LiveHeartRateChart.lookingPace
         case .none, .stopped, .missing, .notSetUp: nil
         }
         trace = LiveHeartRateTrace(
