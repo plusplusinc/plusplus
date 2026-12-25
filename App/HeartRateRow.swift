@@ -2,10 +2,10 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-/// The exercise sheet's Heart rate row, on a ride: Off, one of the person's zones in Apple Health,
-/// or a range of their own from its wheels. One never set shows as the zone it is held to. With no
-/// zones, Off and "Your own range" alone, with what zones need under them, and a zone chosen
-/// before reads Off.
+/// The exercise sheet's Target heart rate row, on a ride: Off, one of the person's zones in Apple
+/// Health, which a line under them says, or a range of their own from its wheels. One never set
+/// shows as the zone it is held to. With no zones, Off and "Your own range" alone, with what zones
+/// need under them, and a zone chosen before reads Off.
 struct HeartRateRow: View {
     @Binding var target: HeartRateTarget?
     /// The person's, the easiest first.
@@ -19,6 +19,11 @@ struct HeartRateRow: View {
 
     /// The choice that isn't a zone's number or 0, Off.
     private static let ownRange = -1
+    /// The row sets this ride's target alone; the zones are the person's, everywhere.
+    private static var zonesSource: String {
+        String(localized: "Your zones come from Apple Health.")
+    }
+
     /// Apps can't tell being refused from there being nothing to read, so it says both.
     private static var needsForZones: String {
         String(localized: """
@@ -39,7 +44,7 @@ struct HeartRateRow: View {
                 String(localized: "\($0.spoken(locale: locale)) beats per minute")
             } ?? String(localized: "Off"),
             choices: choices,
-            choicesNote: zones.isEmpty ? Self.needsForZones : nil,
+            choicesNote: zones.isEmpty ? Self.needsForZones : Self.zonesSource,
             picked: picked,
             low: wheels.low,
             high: wheels.high,
