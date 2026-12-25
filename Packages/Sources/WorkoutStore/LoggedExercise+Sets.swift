@@ -19,12 +19,25 @@ public struct ReviewedSet: Identifiable, Equatable, Sendable {
     /// sheet doesn't open: a set done a side at a time, one whose exercise has been deleted, or
     /// one with a weight of an exercise that holds none now.
     public let row: WorkoutExercise?
+    /// Its sides, left then right, each to be put right on its own; empty for a set done with no
+    /// side. No screen opens them yet.
+    public let sides: [ReviewedSide]
 
     /// What its sheet steps.
     public var parts: [PlanPart] {
         guard let row else { return [] }
         return [.target] + (row.plan.weight == nil ? [] : [.weight])
     }
+}
+
+/// One side of a set done a side at a time.
+public struct ReviewedSide: Identifiable, Equatable, Sendable {
+    /// The set on its side, which a correction names (`WorkoutSession.correcting(_:to:)`): the
+    /// whole set's `id` names neither side.
+    public let id: PlannedSet
+    /// A row of its exercise as it is now at the side's numbers, to put it right on; nil for an
+    /// exercise since deleted, or a weight of one that holds none now.
+    public let row: WorkoutExercise?
 }
 
 extension LoggedExercise {
@@ -46,13 +59,14 @@ extension LoggedExercise {
                 isLess: ways.contains(.less),
                 spoken: "\(title), " + round.spokenFigure(load: load, locale: locale)
                     + (spokenPlan ?? ""),
-                row: round.kept.count == 1 ? row(of: round.kept[0]) : nil,
+                row: round.keptSides.isEmpty ? row(of: round.kept[0]) : nil,
+                sides: round.keptSides.map { ReviewedSide(id: $0.planned, row: row(of: $0)) },
             )
         }
     }
 
     private func row(of set: LoggedSet) -> WorkoutExercise? {
-        guard let exercise, set.side == nil, exercise.load != nil || set.numbers.weight == nil
+        guard let exercise, exercise.load != nil || set.numbers.weight == nil
         else { return nil }
         return WorkoutExercise(
             id: set.row,
@@ -67,6 +81,11 @@ extension LoggedExercise {
 }
 
 extension LoggedRound {
+    /// Its sides, left then right; none for a set done with no side.
+    var keptSides: [LoggedSet] {
+        kept.filter { $0.side != nil }.sorted { $0.side == .left && $1.side != .left }
+    }
+
     /// The numbers it was planned at, in the units its own are in.
     var planned: SetNumbers {
         let numbers = counted.numbers
