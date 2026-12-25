@@ -189,6 +189,13 @@ nonisolated struct HeartRateSideLine: Equatable {
         add(0, at: rows.values.map(\.foot).max() ?? 0)
     }
 
+    /// A set's dot on its way to its row, at `end`.
+    private struct Dot {
+        let level: Double
+        let y: CGFloat
+        let end: CGFloat
+    }
+
     private mutating func add(_ level: Double, at y: CGFloat, isDot: Bool = false) {
         points.append(Point(level: level, y: y))
         dots.append(isDot)
@@ -198,21 +205,21 @@ nonisolated struct HeartRateSideLine: Equatable {
     /// the foot of what shows and stays where it meets its own row.
     private mutating func add(_ exercise: HeartRateSideTrace.Exercise, in row: Row) {
         let edge = row.center + max(row.openedFoot - row.center, 0) * row.openness
-        var last: (level: Double, y: CGFloat, end: CGFloat)?
+        var last: Dot?
         for set in exercise.sets {
             let end = row.openness > 0 ? row.sets[set.index] ?? row.center : row.center
             let y = min(end, max(edge, row.center))
             let share = end > row.center ? (y - row.center) / (end - row.center) : 0
             let level = exercise.level + (set.level - exercise.level) * share
             if let dip = set.dip {
-                let before = last ?? (level, y, end)
+                let before = last ?? Dot(level: level, y: y, end: end)
                 // As deep as the two dots are apart.
                 let apart = end > before.end ? (y - before.y) / (end - before.end) : 0
                 let between = (before.level + level) / 2
                 add(between + (dip - between) * apart, at: (before.y + y) / 2)
             }
             add(level, at: y, isDot: true)
-            last = (level, y, end)
+            last = Dot(level: level, y: y, end: end)
         }
     }
 }

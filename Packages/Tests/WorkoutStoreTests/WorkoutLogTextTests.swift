@@ -28,19 +28,21 @@ struct WorkoutLogTextTests {
 
     @Test("A change in a row's few words, only up or down, and in an opened one's sentence")
     func changes() {
-        let changes: [(change: Change, note: String?, sentence: String?)] = [
-            (.up(.weight(Fixture.pounds(15))), "up 15 lb", "15 lb more than last time"),
-            (.up(.reps(1)), "up 1 rep", "1 rep more than last time"),
-            (.up(.seconds(15)), "up 15s", "15s more than last time"),
-            (.down(.weight(Fixture.pounds(10))), "down 10 lb", "10 lb less than last time"),
-            (.down(.reps(2)), "down 2 reps", "2 reps fewer than last time"),
-            (.same, nil, "Same as last time"),
-            (.first, nil, "First time"),
-            (.changed, nil, nil),
+        let changes: [(change: Change, texts: [String?])] = [
+            (.up(.weight(Fixture.pounds(15))), ["up 15 lb", "15 lb more than last time"]),
+            (.up(.reps(1)), ["up 1 rep", "1 rep more than last time"]),
+            (.up(.seconds(15)), ["up 15s", "15s more than last time"]),
+            (.down(.weight(Fixture.pounds(10))), ["down 10 lb", "10 lb less than last time"]),
+            (.down(.reps(2)), ["down 2 reps", "2 reps fewer than last time"]),
+            (.same, [nil, "Same as last time"]),
+            (.first, [nil, "First time"]),
+            (.changed, [nil, nil]),
         ]
-        for (change, note, sentence) in changes {
-            #expect(plain(change.note(locale: locale)?.text) == note)
-            #expect(plain(change.sentence(locale: locale)) == sentence)
+        for (change, texts) in changes {
+            #expect([
+                plain(change.note(locale: locale)?.text),
+                plain(change.sentence(locale: locale)),
+            ] == texts, "\(change)")
         }
         #expect(Change.up(.seconds(15)).note(locale: locale)?.against == .more)
         #expect(Change.down(.seconds(15)).note(locale: locale)?.against == .less)

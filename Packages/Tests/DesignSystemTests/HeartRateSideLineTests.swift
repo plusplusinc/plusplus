@@ -73,7 +73,9 @@ struct HeartRateSideLineTests {
         }
     }
 
-    @Test("An exercise with no heart rate has no dot, and the line ends at the last row all the same")
+    @Test(
+        "An exercise with no heart rate has no dot, and the line ends at the last row all the same",
+    )
     func none() {
         let line = HeartRateSideLine(HeartRateSideTrace([trace.exercises[1]]), in: [
             "b": .init(center: 30, foot: 60),

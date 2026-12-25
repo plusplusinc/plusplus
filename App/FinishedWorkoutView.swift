@@ -44,8 +44,8 @@ struct FinishedWorkoutView: View {
     /// Whether that is known, or has been waited for long enough (`longestWait`): until then what
     /// the heart rate makes room for isn't shown, so nothing moves as it comes.
     @State private var isReady = false
-    /// Whether the heart rate's chart is open; nil until it is tapped.
-    @State private var isChartOpen: Bool?
+    /// Whether the heart rate's chart has been tapped open or shut, from how it starts.
+    @State private var isChartTurned = false
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var isNameFocused: Bool
     @Environment(\.locale) private var locale
@@ -131,9 +131,14 @@ struct FinishedWorkoutView: View {
         return ExerciseScroll(open: $open) {
             FoldStack {
                 title(workoutSession)
-                figures(workoutSession, heartRate, isChartOpen: isChartOpen ?? (logged.count == 1))
-                    .padding(.top, Spacing.lg)
-                    .opacity(isShown ? 1 : 0)
+                FinishedFigures(
+                    workoutSession: workoutSession,
+                    heartRate: heartRate,
+                    isChartTurned: $isChartTurned,
+                    startsOpen: logged.count == 1,
+                )
+                .padding(.top, Spacing.lg)
+                .opacity(isShown ? 1 : 0)
                 if place == .log, readings == nil, fromHealth == .offers {
                     offer(workoutSession)
                         .padding(.top, Spacing.lg)
@@ -142,7 +147,7 @@ struct FinishedWorkoutView: View {
             }
             // Where the workout's own title sits.
             .padding(.top, RailRowMetrics.verticalInset + (hasBar ? 0 : Self.barHeight))
-            .padding(.bottom, Spacing.sm)
+            .padding(.bottom, Spacing.md)
         } rows: {
             exercises(logged, of: workoutSession, heartRate)
                 .padding(.bottom, Spacing.lg)
@@ -202,44 +207,6 @@ struct FinishedWorkoutView: View {
             .foregroundStyle(.pp(.textSecondary))
             .accessibilityLabel(workoutSession.whenText(isSpoken: true, locale: locale))
             .opacity(hasArrived ? 1 : 0)
-        }
-    }
-
-    /// The large figures, and under them the chart, open or not.
-    private func figures(
-        _ workoutSession: WorkoutSession,
-        _ heartRate: FinishedHeartRate?,
-        isChartOpen: Bool,
-    ) -> some View {
-        let length = workoutSession.lengthFigure(locale: locale)
-        let sets = workoutSession.setsDone
-        let average = heartRate?.average.formatted(.number.locale(locale))
-        return FoldStack {
-            WorkoutFigures(
-                heartRate: average.map { average in
-                    .init(
-                        .init(average, "avg bpm"),
-                        spoken: "Average heart rate \(average) beats per minute",
-                        isOpen: isChartOpen,
-                    ) {
-                        withAnimation(reduceMotion ? nil : .unfold) {
-                            self.isChartOpen = !isChartOpen
-                        }
-                    }
-                },
-                length: .init(length.number, length.unit),
-                sets: .init(
-                    sets.formatted(.number.locale(locale)),
-                    sets == 1 ? "set" : "sets",
-                ),
-                spoken: workoutSession.spokenFigures(locale: locale),
-            )
-            Fold(isOpen: isChartOpen && heartRate != nil) {
-                if let heartRate {
-                    HeartRateChart(heartRate.chart)
-                        .padding(.top, Spacing.lg)
-                }
-            }
         }
     }
 

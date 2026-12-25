@@ -64,8 +64,6 @@ struct FinishedSnapshotTests {
         }
         .padding(.vertical, Spacing.md)
         .background(Color.pp(.background))
-        // The heart rate is drawn whole, not as it starts.
-        .transformEnvironment(\._accessibilityReduceMotion) { $0 = true }
     }
 
     private func row(
@@ -152,6 +150,8 @@ struct FinishedSnapshotTests {
         page(Self.trace) {
             figures(isOpen: true)
             HeartRateChart(HeartRateTrace.sample(["Bench press", "Pull-up", "Plank"]))
+                // Drawn whole, not as it starts.
+                .transformEnvironment(\._accessibilityReduceMotion) { $0 = true }
         } rows: {
             row("Barbell bench press", "3 × 5 reps · 145 lb", isOpen: true) { opened }
             row("Pull-up", "3 × 6 reps", .quiet("Next time 8 reps"))

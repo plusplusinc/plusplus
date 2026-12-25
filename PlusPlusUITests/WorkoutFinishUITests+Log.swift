@@ -127,7 +127,7 @@ extension WorkoutFinishUITests {
 
     /// In the opened workout, its exercise opens in place on its sets, and a set on its numbers,
     /// which change it there; a second tap shuts it. What a fix stores is
-    /// `AppSessionFinishedScreenTests`', and how the page moves, `HeartRateLinkTests`'.
+    /// `AppSessionFinishedScreenTests`', and how the page moves, `ScrollKeeperTests`'.
     private func fixesItsSet(of exercise: XCUIElement, in app: XCUIApplication) {
         XCTAssertEqual(exercise.value as? String, "Collapsed")
         exercise.tap()

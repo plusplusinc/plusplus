@@ -61,6 +61,15 @@ struct HeartRatesKeptTests {
         }
     }
 
+    @Test("Finished, what the phone had heard goes to its page, apart from the Watch's own")
+    func heardByTheFinish() throws {
+        let (session, id) = try started()
+        session.take(reading(10), for: id)
+        session.finish(at: start.addingTimeInterval(60))
+        #expect(session.finished?.heardHeartRates == [reading(10)])
+        #expect(session.finished?.heartRates == [])
+    }
+
     @Test("Apple Health fills only what the phone missed, in order, of this workout alone")
     func fills() async throws {
         let fixture = try HealthFixture()

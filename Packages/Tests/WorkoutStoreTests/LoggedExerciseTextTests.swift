@@ -89,12 +89,18 @@ struct LoggedExerciseTextTests {
         #expect(note(bench([(5, 55), (4, 50)])) == .init(text: "10\u{A0}lb over", against: .more))
         #expect(note(bench([(5, 55), (5, 30)]))
             == .init(text: "15\u{A0}lb under", against: .less))
-        #expect(note(bench([(5, 55), (5, 35)]))
-            == .init(text: "10\u{A0}lb under", against: .less), "Of two as far, the one short")
+        #expect(
+            note(bench([(5, 55), (5, 35)]))
+                == .init(text: "10\u{A0}lb under", against: .less),
+            "Of two as far, the one short",
+        )
         let pullUp = { done in sets("pull-up", done, planned: (6, nil)) }
         #expect(note(pullUp([(6, nil), (5, nil), (4, nil)]))
             == .init(text: "3\u{A0}reps short", against: .less))
-        #expect(note(pullUp([(6, nil), (7, nil)])) == .init(text: "1\u{A0}rep over", against: .more))
+        #expect(note(pullUp([(6, nil), (7, nil)])) == .init(
+            text: "1\u{A0}rep over",
+            against: .more,
+        ))
         #expect(note(pullUp([(5, nil), (7, nil)])) == nil, "They even out")
         let plank = exercise("plank", [
             Fixture.set("plank", .time(seconds: 45), planned: .time(seconds: 60)),

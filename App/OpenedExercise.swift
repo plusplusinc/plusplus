@@ -8,7 +8,8 @@ import WorkoutStore
 /// each of its sets, with the heart rate it was logged at, its numbers in purple and, where they
 /// went over or under the plan, an arrow; and right after Finish, what it asks for next time
 /// (`NextTime`). A tap on a set opens its numbers under it to put it right, in Log and, right after
-/// Finish, in a plan that took what was done. One set or number of next time's is open at a time. A set done one side at a time opens on its left, "Left" and "Right" over the
+/// Finish, in a plan that took what was done. One set or number of next time's is open at a time. A
+/// set done one side at a time opens on its left, "Left" and "Right" over the
 /// numbers picking which side they change (`SideChoice`), the same number open on both.
 struct OpenedExercise: View {
     /// What is open to change in it.
