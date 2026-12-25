@@ -19,6 +19,17 @@ public enum TrialLog {
     private static let file = Mutex(URL.documentsDirectory.appending(path: "lock-trial.log"))
     #endif
 
+    /// Whether the phone is locked and the app at the front, set by the app: this layer has no UI.
+    @MainActor public static var place: (() -> String)?
+
+    /// A heart rate from the Watch, read `date`, as it reaches the phone: how old it is by then,
+    /// and whether the phone was locked. Never the number, as the file goes into backups.
+    @MainActor
+    public static func noteHeartRate(readAt date: Date) {
+        let age = Int(Date.now.timeIntervalSince(date))
+        note("A heart rate, read \(age) s ago; \(place?() ?? "no card sent yet")")
+    }
+
     public static func note(_ text: String) {
         logger.notice("\(text, privacy: .public)")
         #if os(iOS)

@@ -26,6 +26,7 @@ extension WorkoutActivityKeeper {
 
     /// Notes the card just sent, and watches for sleep from the first one until the card ends.
     static func note(_ state: WorkoutActivityState) {
+        TrialLog.place = { place }
         sleepWatch = sleepWatch ?? Task { await watchSleep() }
         let shows = switch state.count?.kind {
         case .rest: "a rest"
