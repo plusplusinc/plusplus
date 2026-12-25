@@ -9,10 +9,11 @@ public struct WorkoutActivityUpdate: Equatable, Sendable {
     /// When the heart rate shown stops being fresh; nil with none shown.
     public var heartRateStale: Date?
 
-    /// When the activity goes stale: at the workout's next change, so the card moves on with the
-    /// app asleep, or, with none ahead, as its heart rate stops being fresh. There is one stale
-    /// date, so while a count runs with the app asleep, an old heart rate can stay until that
-    /// count ends.
+    /// The stale date the activity is given: the workout's next change, so the card moves on with
+    /// the app asleep, or, with none ahead, when its heart rate stops being fresh. The app, awake,
+    /// takes an old number off on time (`wake`); asleep, it stays until iOS redraws the stale card,
+    /// about 120 seconds after the last update at the soonest (seen in the simulator's log), or,
+    /// with a count running, until that count ends.
     public var staleDate: Date? {
         change ?? heartRateStale
     }
@@ -86,7 +87,7 @@ public struct WorkoutActivityPace: Sendable {
         }
         let takesHeartRateOff = update.state.heartRate == nil && sent.update.state.heartRate != nil
         guard update.isSameWorkout(as: sent.update), !takesHeartRateOff else { return now }
-        // The number showing never stays past its time, even with a newer one waiting.
+        // The wait never holds the number showing past its time.
         let gapEnd = sent.at + Self.heartRateGap
         return max(now, min(gapEnd, sent.update.heartRateStale ?? gapEnd))
     }
