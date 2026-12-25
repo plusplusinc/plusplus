@@ -81,6 +81,16 @@ struct WorkoutRestTests {
         #expect(try Self.rests(Self.superset()) == [0, 75, 0, 75, 0])
     }
 
+    @Test("A superset of one round still rests after it, before the next exercise's first set")
+    func oneRoundSuperset() throws {
+        var workout = try Self.superset()
+        for index in workout.exercises.indices {
+            workout.exercises[index].plan.sets = 1
+        }
+        // Bench 1, pull 1, push 1: the push-up's set is round 1 too, but no part of the superset.
+        #expect(Self.rests(workout) == [0, 75, 0])
+    }
+
     @Test("A set of a row the workout no longer has moves on to the next, onward")
     func stepFromMissingRow() throws {
         var workout = try Self.plain()

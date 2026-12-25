@@ -120,6 +120,12 @@ case "$MODE" in
         status=0
         swift test --package-path "$PACKAGE" --disable-xctest --quiet 2>&1 | tee "$log" ||
             status=$?
+        # `--quiet` drops the compiler's messages, so a package that doesn't compile fails with
+        # "error: Build failed" alone. Built again, which compiles only what failed, for them.
+        if grep -q '^error: Build failed' "$log"; then
+            swift build --package-path "$PACKAGE" --build-tests 2>&1 |
+                sed -n $'s/\x1b\\[[0-9;]*m//g; /: error: /p' | sort -u | tee -a "$log" || true
+        fi
         xcresult package "$log"
         wait "$scripts_pid" || { echo "xargs could not run the script tests" >&2; status=1; }
         report_script_tests "$scripts" || [ "$status" -ne 0 ] || status=1

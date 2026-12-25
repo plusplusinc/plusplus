@@ -88,6 +88,13 @@ class Arguments(unittest.TestCase):
         self.assertEqual(sizes, [])
         self.assertTrue(shot.endswith("/.build/screenshots/set-logging.png"), shot)
 
+    def test_what_follows_the_name_reaches_the_app_as_launch_arguments(self):
+        seeds = ["-resetStore", "YES", "-seedName", "Push day", "-seedWorkout", "2"]
+        arguments, sizes, shot = self.launch("seeded", *seeds)
+        self.assertEqual(arguments, seeds)
+        self.assertEqual(sizes, [])
+        self.assertTrue(shot.endswith("/.build/screenshots/seeded.png"), shot)
+
     def test_the_stress_workout_holds_each_case_at_a_large_text_size(self):
         arguments, sizes, shot = self.launch("--stress")
         options = dict(zip(arguments[::2], arguments[1::2]))
@@ -140,13 +147,56 @@ class Arguments(unittest.TestCase):
 
     def test_an_unknown_flag_or_a_stray_argument_prints_usage_and_builds_nothing(self):
         for args in (["--stres"], ["shot", "--stress"], ["--stress", "a", "b"],
-                     ["--stress", "--stress-started"], ["--stress", "--soon"]):
+                     ["--stress", "--stress-started"], ["--stress", "--soon"],
+                     ["-seedName", "Push", "shot"], ["shot", "other"],
+                     ["shot", "-seedName", "Push", "--stress"]):
             result = self.run_script(*args)
             self.assertEqual(result.returncode, 64, args)
             self.assertIn("scripts/run.sh --stress [name]", result.stderr, args)
             self.assertIn("sim.sh reset", result.stderr, args)
             self.assertNotIn("source", result.stderr, args)
             self.assertEqual(self.calls.read_text(), "", args)
+
+
+# A `swift` whose package doesn't compile: `swift test --quiet` says only that the build failed,
+# and `swift build` names the error, in color, twice.
+FAKE_SWIFT = """#!/bin/bash
+printf '%s ' "$@" >> "$CALLS"
+echo >> "$CALLS"
+if [ "$1" = test ]; then
+    echo "error: Build failed"
+    echo "error: fatalError"
+else
+    echo "Building for debugging..."
+    printf '/p/Tests/T.swift:3:31: \\033[1;31merror: \\033[1;39mcannot find %s in scope\\033[0;0m\\n' UUID UUID
+    echo "error: Build failed"
+fi
+exit 1
+"""
+
+
+class FastTests(unittest.TestCase):
+    def test_a_package_that_does_not_compile_fails_naming_the_compilers_errors(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "scripts").mkdir()
+            (root / "bin").mkdir()
+            for name in ("test.sh", "common.sh", "xcresult.py"):
+                shutil.copy2(SCRIPTS / name, root / "scripts" / name)
+            (root / "bin/swift").write_text(FAKE_SWIFT)
+            (root / "bin/swift").chmod(0o755)
+            calls = root / "calls"
+            result = subprocess.run(
+                [str(root / "scripts/test.sh")], capture_output=True, text=True, timeout=60,
+                env={"PATH": f"{root / 'bin'}:/usr/bin:/bin", "HOME": os.environ["HOME"],
+                     "CALLS": str(calls), "PLUSPLUS_NO_BUILD_SLOT": "1"})
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(
+                result.stdout.count("/p/Tests/T.swift:3:31: error: cannot find UUID in scope\n"), 1,
+                result.stdout + result.stderr)
+            self.assertTrue(result.stdout.strip().splitlines()[-1].startswith("tests FAILED (fast)"))
+            self.assertEqual([line.split()[0] for line in calls.read_text().splitlines()],
+                             ["test", "build"])
 
 
 # A run.sh stand-in for `scripts/sim.sh compare`: writes a screenshot saying which commit made it
