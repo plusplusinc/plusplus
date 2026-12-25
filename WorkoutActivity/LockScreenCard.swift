@@ -3,13 +3,13 @@ import WidgetKit
 
 /// The workout on the Lock Screen, laid out as the workout screen's current exercise is: the
 /// exercise's name with the workout's time at the line's end, the set bars, the caption line
-/// saying where the set stands, then what matters now, large, always in the same place and at
-/// one size: the set's numbers, each with its unit beside it, or a count, a rest's with "rest"
-/// beside it; and at that row's end, small, what's next, "next rest 2:30". Resting, the name is
-/// already the next set's and what's next says what it asks for, so a rest run out to 0:00
-/// with the app asleep still reads right. Resting before another exercise, the title is
-/// "Rest", one bar fills over the rest in place of the set bars, and what's next names the
-/// exercise with its numbers under it. Paused, only the workout's time changes.
+/// saying where the set stands, with a fresh heart rate at its end, then what matters now, large,
+/// always in the same place and at one size: the set's numbers, each with its unit beside it, or
+/// a count, a rest's with "rest" beside it; and at that row's end, small, what's next, "next rest
+/// 2:30". Resting, the name is already the next set's and what's next says what it asks for, so a
+/// rest run out to 0:00 with the app asleep still reads right. Resting before another exercise,
+/// the title is "Rest", one bar fills over the rest in place of the set bars, and what's next
+/// names the exercise with its numbers under it. Paused, only the workout's time changes.
 /// After the last set there is nothing large, and the card is only as tall as what it says.
 struct LockScreenCard: View {
     let state: WorkoutActivityState
@@ -17,8 +17,13 @@ struct LockScreenCard: View {
     /// camera there.
     var inIsland = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 36
     @ScaledMetric(relativeTo: .body) private var markLift: CGFloat = 0.66
+
+    /// The largest text at which a rest before another exercise, the tallest card, has room for
+    /// a line more in the 160 pt the system gives a Lock Screen card.
+    private static let largestRestText = DynamicTypeSize.large
 
     /// The large row's size in the island, which has less height than the card.
     @ScaledMetric(relativeTo: .largeTitle) private var islandSize: CGFloat = 30
@@ -58,12 +63,8 @@ struct LockScreenCard: View {
             } else {
                 ActivityBars(bars: state.bars)
             }
-            // No line at all for an exercise of one set, which has no place to say.
-            let caption = state.caption
-            if !inIsland, !caption.characters.isEmpty {
-                Text(caption)
-                    .smallText()
-                    .lineLimit(1)
+            if !inIsland {
+                captionLine
             }
             if !state.isFinishing {
                 largeRow(size: inIsland ? islandSize : size)
@@ -79,6 +80,36 @@ struct LockScreenCard: View {
         Text(state.title)
             .font(.body.weight(.semibold))
             .foregroundStyle(Ink.primary)
+            .lineLimit(1)
+    }
+
+    /// Where the set stands, and a fresh heart rate at the line's end, left out where the two
+    /// don't fit, as at the largest text sizes. An exercise of one set has no place to say, nor
+    /// a rest before another exercise: the heart rate alone, or no line at all. That rest's three
+    /// lines of what's next leave the line no height past `largestRestText`.
+    @ViewBuilder
+    private var captionLine: some View {
+        let caption = state.caption
+        if let beats = state.heartRate,
+           !state.isRestBeforeExercise || textSize <= Self.largestRestText
+        {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    cardCaption
+                    Spacer(minLength: caption.characters.isEmpty ? 0 : 8)
+                    HeartRateText(beats: beats)
+                        .font(.footnote)
+                }
+                cardCaption
+            }
+        } else if !caption.characters.isEmpty {
+            cardCaption
+        }
+    }
+
+    private var cardCaption: some View {
+        Text(state.caption)
+            .smallText()
             .lineLimit(1)
     }
 
