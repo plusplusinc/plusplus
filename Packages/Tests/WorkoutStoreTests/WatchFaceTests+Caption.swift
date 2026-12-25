@@ -13,6 +13,14 @@ extension WatchFaceTests {
         }
     }
 
+    @Test("A ride of several sets reads its place, where the page shows its target in its stead")
+    func ridePlaceSpoken() throws {
+        let (live, now) = WatchFixture.rideInSets.live
+        let face = try #require(live.watchFace(at: now))
+        #expect(face.spokenCaption == "Set 1 of 3")
+        #expect(face.bars == [[.current], [.toDo], [.toDo]])
+    }
+
     @Test("A set up: its number green, the rest gray, heard with \"Set\"")
     func captionSet() throws {
         let face = try Self.face(.set)
