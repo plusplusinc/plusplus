@@ -32,8 +32,12 @@ struct AppSessionUpcomingTests {
     }
 
     /// Every day at one minute to midnight, Push then Pull, a reminder ten minutes before.
-    private func session(on open: Workout? = nil) async -> AppSession {
-        let reminders = WorkoutReminders(client: fake.client, defaults: defaults)
+    /// `clock` is what the reminders go by.
+    private func session(
+        on open: Workout? = nil,
+        clock: @escaping () -> Date = { .now },
+    ) async -> AppSession {
+        let reminders = WorkoutReminders(client: fake.client, defaults: defaults, now: clock)
         await reminders.choose(.tenMinutes)
         let session = AppSession(
             workout: open ?? push,
@@ -113,6 +117,21 @@ struct AppSessionUpcomingTests {
         await session.newDay(weightUnit: .pounds)
         await session.landReminders()
         #expect(fake.sets.withLock { $0.count } == sent)
+    }
+
+    @Test("Today's reminder is off from Start, and back once the workout is discarded")
+    func noneMidWorkout() async throws {
+        // Early in the day, so today's reminder is always still ahead.
+        let morning = Calendar.current.startOfDay(for: .now)
+        let session = await session(clock: { morning })
+        await read(session)
+        let all = try #require(fake.waiting)
+        #expect(all.first?.body == "Push")
+        session.start(on: push.id)
+        #expect(await eventually { fake.waiting == Array(all.dropFirst()) })
+        #expect(session.upcoming?.first?.name == "Push")
+        session.discard()
+        #expect(await eventually { fake.waiting == all })
     }
 
     @Test("The times set reach the store")

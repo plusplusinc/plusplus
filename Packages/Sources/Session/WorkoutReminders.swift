@@ -95,7 +95,7 @@ public final class WorkoutReminders {
         schedule()
     }
 
-    /// Takes the workouts coming, as the session hands them over at each change.
+    /// Takes the workouts to remind of, as the session hands them over at each change.
     func follow(_ upcoming: [UpcomingWorkout]) {
         self.upcoming = upcoming
         schedule()

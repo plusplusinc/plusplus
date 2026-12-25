@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import WorkoutStore
 
@@ -8,26 +9,33 @@ extension AppSession {
     /// a new time zone, and each return to the app). Observed rather than called for at each
     /// change, so none can be missed: it reads them all afresh, once the change is made, and
     /// several changes at once are one.
+    ///
+    /// The reminders follow it, and a workout's start and end too: today's doesn't come while one
+    /// is in progress, and is back once it ends without finishing, if its time is still ahead.
     func followUpcoming() {
-        let worked = withObservationTracking {
-            workedOutUpcoming
+        let (worked, isInProgress) = withObservationTracking {
+            (workedOutUpcoming, isInProgress)
         } onChange: { [weak self] in
             Task { @MainActor in self?.followUpcoming() }
         }
-        take(worked)
+        take(worked, isInProgress: isInProgress)
     }
 
     /// Once the reminders the system holds are those of everything changed so far, as the app
     /// leaves the front: it may be suspended next.
     public func landReminders() async {
-        take(workedOutUpcoming)
+        take(workedOutUpcoming, isInProgress: isInProgress)
         await reminders.landed()
     }
 
-    private func take(_ worked: [UpcomingWorkout]?) {
-        guard let worked, worked != upcoming else { return }
-        upcoming = worked
-        reminders.follow(worked)
+    private func take(_ worked: [UpcomingWorkout]?, isInProgress: Bool) {
+        guard let worked else { return }
+        if worked != upcoming {
+            upcoming = worked
+        }
+        reminders.follow(isInProgress ? worked.filter {
+            !Calendar.current.isDate($0.startsAt, inSameDayAs: now())
+        } : worked)
     }
 
     /// The workouts coming as everything stands; nil while the finishes or a workout's name are
