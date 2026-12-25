@@ -15,9 +15,9 @@ public enum HeartRateStanding: Equatable, Sendable {
         case tooHigh
     }
 
-    /// The beats past the target's edge that count. At 3, simulated half hours along an edge
-    /// changed place 13 times each on average; at 1, 32 times.
-    static let margin = 3
+    /// The beats past the target's edge that count. At 4, simulated half hours along an edge
+    /// changed place 6 times each on average; at 1, 32 times.
+    static let margin = 4
     /// The seconds `margin` past the target before it says so.
     static let outsideFor = 10.0
     /// The seconds into each set before it says too low, as the heart rate climbs.
