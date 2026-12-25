@@ -77,7 +77,8 @@ extension FinishedWorkoutTests {
 
         let sets = try Self.sets(finished, in: .kilograms)
         #expect(sets.map(\.done) == ["1.61\u{00A0}km", "3.22\u{00A0}km", "2\u{00A0}km"])
-        #expect(sets.map(\.planned) == [nil, "1.61\u{00A0}km", "1.61\u{00A0}km"])
+        #expect(sets.map(\.isMore) == [false, true, true])
+        #expect(sets[1].spoken.hasSuffix("planned 1.61 kilometers"))
     }
 
     @Test("Next time's distance set by hand lights a preset it matches, in either unit")
@@ -121,8 +122,7 @@ extension FinishedWorkoutTests {
         }
         let sets = try Self.sets(finished, in: .pounds)
         #expect(sets.map(\.done) == ["1\u{00A0}mi", "1.5\u{00A0}mi", "1\u{00A0}mi"])
-        #expect(sets.map(\.planned) == [nil, "1\u{00A0}mi", nil])
-        #expect(sets[1].isMore)
+        #expect(sets.map(\.isMore) == [false, true, false])
         #expect(sets[1].spoken == "Set 2, 1.5 miles, planned 1 mile")
         #expect(sets.allSatisfy { $0.editable.map(\.parts) == [[.target]] })
 

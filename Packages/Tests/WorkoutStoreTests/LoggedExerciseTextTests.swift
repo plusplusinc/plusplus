@@ -79,29 +79,48 @@ struct LoggedExerciseTextTests {
             == "8 × 65 lb · 8")
     }
 
-    @Test("Off its plan, only what differed is told, with every way it went")
-    func offPlan() throws {
-        func off(_ exercise: LoggedExercise) -> OffPlan? {
-            exercise.offPlan(locale: locale)
+    @Test("Against its plan in a word or two: a weight before reps, the farthest, else the total")
+    func planNote() {
+        func note(_ exercise: LoggedExercise) -> StandingNote? {
+            exercise.planNote(locale: locale)
         }
+        #expect(note(sets("pull-up", [(6, nil), (6, nil)])) == nil)
+        let bench = { done in sets("barbell-bench-press", done, planned: (5, 45)) }
+        #expect(note(bench([(5, 55), (4, 50)])) == .init(text: "10\u{A0}lb over", against: .more))
+        #expect(note(bench([(5, 55), (5, 30)]))
+            == .init(text: "15\u{A0}lb under", against: .less))
+        #expect(note(bench([(5, 55), (5, 35)]))
+            == .init(text: "10\u{A0}lb under", against: .less), "Of two as far, the one short")
+        let pullUp = { done in sets("pull-up", done, planned: (6, nil)) }
+        #expect(note(pullUp([(6, nil), (5, nil), (4, nil)]))
+            == .init(text: "3\u{A0}reps short", against: .less))
+        #expect(note(pullUp([(6, nil), (7, nil)])) == .init(text: "1\u{A0}rep over", against: .more))
+        #expect(note(pullUp([(5, nil), (7, nil)])) == nil, "They even out")
+        let plank = exercise("plank", [
+            Fixture.set("plank", .time(seconds: 45), planned: .time(seconds: 60)),
+        ])
+        #expect(note(plank) == .init(text: "15s short", against: .less))
+    }
+
+    @Test("Opened, the plan only where it differed, and the last time")
+    func review() {
+        func review(
+            _ exercise: LoggedExercise,
+            _ change: Change?,
+            plannedSets: Int? = nil,
+        ) -> ReviewText? {
+            exercise.reviewText(change: change, plannedSets: plannedSets, locale: locale)
+        }
+        let heavier = sets("barbell-bench-press", [(4, 55), (5, 55)], planned: (5, 45))
+        let text = review(heavier, .up(.weight(Fixture.pounds(5))))
+        #expect(plain(text?.text) == "Planned 5 reps · 45 lb. 5 lb more than last time.")
+        #expect(text?.spoken
+            == "Planned 5 reps, 45 pounds, over and under plan. Up 5 pounds")
         let asPlanned = sets("pull-up", [(6, nil), (6, nil)])
-        #expect(off(asPlanned) == nil)
-
-        let heavier = try #require(off(
-            sets("barbell-bench-press", [(5, 55), (5, 55)], planned: (5, 45)),
-        ))
-        #expect(plain(heavier.text) == "Planned 45 lb")
-        #expect(heavier.isMore && !heavier.isLess)
-
-        let fewer = try #require(off(sets("pull-up", [(6, nil), (5, nil)], planned: (6, nil))))
-        #expect(plain(fewer.text) == "Planned 6 reps")
-        #expect(!fewer.isMore && fewer.isLess)
-
-        let both = try #require(off(
-            sets("barbell-bench-press", [(4, 55), (5, 45)], planned: (5, 45)),
-        ))
-        #expect(plain(both.text) == "Planned 5 reps · 45 lb")
-        #expect(both.isMore && both.isLess)
+        #expect(review(asPlanned, .same)?.text == "Same as last time.")
+        #expect(review(asPlanned, nil) == nil)
+        #expect(plain(review(asPlanned, .first, plannedSets: 3)?.text)
+            == "Planned 3 sets. First time.")
     }
 
     @Test("Its row in words: what was done, and the plan only where it is told")
@@ -111,6 +130,12 @@ struct LoggedExerciseTextTests {
             == "Name. First time. 2 sets of 5 reps, 55 pounds")
         #expect(exercise.spoken(change: nil, showsPlan: true, locale: locale)
             == "Name. 2 sets of 5 reps, 55 pounds. Planned 45 pounds, over plan")
+        #expect(sets("pull-up", [(6, nil)]).spoken(
+            change: nil,
+            showsPlan: true,
+            plannedSets: 2,
+            locale: locale,
+        ) == "Name. 6 reps. Planned 2 sets")
     }
 
     @Test("A set opens on its own numbers, or its sides on theirs; a deleted exercise's, on none")

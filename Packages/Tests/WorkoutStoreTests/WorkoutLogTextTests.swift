@@ -26,17 +26,24 @@ struct WorkoutLogTextTests {
             == "10 reps at 50 pounds per side")
     }
 
-    @Test("A change: up, down, same, first")
+    @Test("A change in a row's few words, only up or down, and in an opened one's sentence")
     func changes() {
-        #expect(plain(Change.up(.weight(Fixture.pounds(15))).text(locale: locale)) == "+15 lb")
-        #expect(Change.up(.reps(3, withWeight: false)).text(locale: locale) == "+3")
-        #expect(plain(Change.up(.reps(2, withWeight: true)).text(locale: locale)) == "+2 reps")
-        #expect(Change.up(.seconds(15)).text(locale: locale) == "+0:15")
-        #expect(plain(Change.down(.weight(Fixture.pounds(10))).text(locale: locale))
-            == "\u{2212}10 lb")
-        #expect(Change.same.text(locale: locale) == "Same")
-        #expect(Change.first.text(locale: locale) == "First time")
-        #expect(Change.changed.text(locale: locale) == nil)
+        let changes: [(change: Change, note: String?, sentence: String?)] = [
+            (.up(.weight(Fixture.pounds(15))), "up 15 lb", "15 lb more than last time"),
+            (.up(.reps(1)), "up 1 rep", "1 rep more than last time"),
+            (.up(.seconds(15)), "up 15s", "15s more than last time"),
+            (.down(.weight(Fixture.pounds(10))), "down 10 lb", "10 lb less than last time"),
+            (.down(.reps(2)), "down 2 reps", "2 reps fewer than last time"),
+            (.same, nil, "Same as last time"),
+            (.first, nil, "First time"),
+            (.changed, nil, nil),
+        ]
+        for (change, note, sentence) in changes {
+            #expect(plain(change.note(locale: locale)?.text) == note)
+            #expect(plain(change.sentence(locale: locale)) == sentence)
+        }
+        #expect(Change.up(.seconds(15)).note(locale: locale)?.against == .more)
+        #expect(Change.down(.seconds(15)).note(locale: locale)?.against == .less)
     }
 
     @Test("A set done a side at a time reads both, and both spoken")
@@ -61,7 +68,7 @@ struct WorkoutLogTextTests {
             == "Thursday, November 19, 51 minutes")
         let pullUp = workoutSession.loggedExercises(in: .builtIn)[0]
         #expect(pullUp.spoken(
-            change: .up(.reps(2, withWeight: false)),
+            change: .up(.reps(2)),
             showsPlan: true,
             locale: locale,
         ) == "Name. Up 2 reps. 2 sets: 8 and 6 reps")

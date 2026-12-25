@@ -58,7 +58,7 @@ struct TopSetTests {
         let time = top(.time(seconds: 30), nil)
         #expect(time.change(from: eight135) == .changed)
         let more = top(.reps(10), Fixture.pounds(135))
-        #expect(more.change(from: eight135) == .up(.reps(2, withWeight: true)))
+        #expect(more.change(from: eight135) == .up(.reps(2)))
     }
 
     @Test("Bodyweight to weighted is a gain of the weight")

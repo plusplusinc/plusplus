@@ -18,38 +18,22 @@ struct HeartRateSnapshotTests {
             .transformEnvironment(\._accessibilityReduceMotion) { $0 = true }
     }
 
-    @Test("The heart rate: whole, one of a superset lit, and lit in its compact form")
-    func lit() {
+    @Test("Whole, a superset's set picked, one exercise's, a long name's, and hardly moving")
+    func chart() {
         let superset = HeartRateTrace.sample(
             ["Pull-up", "Dumbbell bench press", "Kettlebell swing"],
             sets: 5,
             takesTurns: true,
         )
+        let plank = HeartRateTrace.sample(["Plank"])
+        let long = HeartRateTrace.sample(["Half-kneeling landmine press with rotation"])
         assertThemedSnapshots(
             of: screen {
                 HeartRateChart(superset)
-                HeartRateChart(superset, lit: "Dumbbell bench press")
-                HeartRateChart(superset, lit: "Dumbbell bench press", shrink: 1)
-                HeartRateChart(HeartRateTrace.sample(["Plank"]), lit: "Plank")
-                HeartRateChart(
-                    HeartRateTrace.sample(["Half-kneeling landmine press with rotation"]),
-                    lit: "Half-kneeling landmine press with rotation",
-                )
-            },
-            width: Self.screenWidth,
-            includingLight: true,
-        )
-    }
-
-    @Test("The heart rate, hardly moving, and compact with a set picked")
-    func flatAndSmall() throws {
-        let trace = HeartRateTrace.sample(["Pull-up", "Dumbbell bench press"])
-        let picked = try #require(trace.marks.mark(nearest: 0.6))
-        assertThemedSnapshots(
-            of: screen {
+                HeartRateChart(superset, picked: superset.marks[7])
+                HeartRateChart(plank, picked: plank.marks[0])
+                HeartRateChart(long, picked: long.marks[1])
                 HeartRateChart(.flatSample)
-                HeartRateChart(trace, picked: picked, shrink: 1)
-                    .frame(width: 340)
             },
             width: Self.screenWidth,
             includingLight: true,

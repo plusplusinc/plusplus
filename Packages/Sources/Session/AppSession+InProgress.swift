@@ -19,6 +19,8 @@ extension AppSession {
         var finished = ended
         finished.workoutName = shownName
         finished.healthActivity = HealthActivity(logged: finished.sets, in: exercises)
+        // They go as the workout does.
+        let heard = heartRates
         change(.save(finished))
         // Another screen follows a finish, the Watch's too, so Add exercise goes with the
         // workout, or the next workout shown would come up with it open.
@@ -35,7 +37,11 @@ extension AppSession {
         if trip == nil || trip?.place == .log {
             justFinished = finished.id
         }
-        self.finished = FinishedWorkout(workoutSession: finished, workout: current)
+        self.finished = FinishedWorkout(
+            workoutSession: finished,
+            workout: current,
+            heardHeartRates: heard,
+        )
         deleteIfCleared()
         health.offerAtFinish()
         catchUpHealth()

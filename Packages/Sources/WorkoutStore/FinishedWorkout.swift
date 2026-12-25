@@ -29,9 +29,18 @@ public struct FinishedWorkout: Equatable, Sendable {
     /// `HeartRateReadings` draws it.
     public private(set) var heartRates: [HeartRate] = []
 
-    public init(workoutSession: WorkoutSession, workout: Workout) {
+    /// What the phone had heard of it by the finish, to draw until the Watch's own comes, which
+    /// is whole.
+    public let heardHeartRates: [HeartRate]
+
+    public init(
+        workoutSession: WorkoutSession,
+        workout: Workout,
+        heardHeartRates: [HeartRate] = [],
+    ) {
         self.workoutSession = workoutSession
         self.workout = workout
+        self.heardHeartRates = heardHeartRates
     }
 
     /// The exercises done at other numbers than planned, in the workout's order.

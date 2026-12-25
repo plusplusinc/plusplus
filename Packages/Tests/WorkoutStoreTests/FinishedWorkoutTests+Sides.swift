@@ -90,7 +90,7 @@ extension FinishedWorkoutTests {
         #expect(first.done == "8/10\u{00A0}×\u{00A0}20\u{00A0}lb\(wholeSide)")
         #expect(first.isLess && !first.isMore)
         #expect(exercise.topSet == TopSet(numbers(8)))
-        #expect(exercise.offPlan(locale: locale)?.isLess == true)
+        #expect(exercise.planNote(locale: locale)?.against == .less)
     }
 
     @Test("Sides at two weights count as the lighter, whatever its reps")
@@ -114,7 +114,7 @@ extension FinishedWorkoutTests {
             return WorkoutLog(workoutSessions: [corrected, earlier])
                 .exercises(of: corrected, in: .builtIn).first?.change
         }
-        #expect(change(.left, to: 8) == .down(.reps(2, withWeight: true)))
+        #expect(change(.left, to: 8) == .down(.reps(2)))
         #expect(change(.right, to: 12) == .same)
     }
 

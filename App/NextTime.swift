@@ -20,7 +20,6 @@ struct NextTime: View {
         let part: PlanPart
     }
 
-    @Environment(\.pageScroll) private var pageScroll
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -79,10 +78,7 @@ struct NextTime: View {
             id: { TileID(row: row, part: $0) },
             partners: finished.workout.partnerNames(of: row),
             word: WorkoutExercise.progressWord(inRounds: finished.workout.goesInRounds(row)),
-            onOpen: { part in
-                editor = part.map { .next(row, $0) }
-                pageScroll.fix(nil)
-            },
+            onOpen: { editor = $0.map { .next(row, $0) } },
         )
     }
 }

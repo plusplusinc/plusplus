@@ -31,7 +31,7 @@ struct LoggedExerciseTests {
         let log = WorkoutLog(workoutSessions: [oldest, after, opened, before])
         let rows = log.exercises(of: opened, in: .builtIn)
         #expect(rows.map(\.exercise.id) == ["pull-up", "plank"])
-        #expect(rows.map(\.change) == [.up(.reps(2, withWeight: false)), .first])
+        #expect(rows.map(\.change) == [.up(.reps(2)), .first])
     }
 
     @Test("Each exercise's change is from the newest workout with it, however far back")
@@ -50,7 +50,7 @@ struct LoggedExerciseTests {
             Fixture.set("goblet-squat", .reps(8)),
         ])
         #expect(log.exercises(of: opened, in: .builtIn).map(\.change)
-            == [.up(.reps(2, withWeight: false)), .up(.seconds(10)), .first])
+            == [.up(.reps(2)), .up(.seconds(10)), .first])
     }
 
     @Test("One exercise in two rows reads once, with both rows' rounds")

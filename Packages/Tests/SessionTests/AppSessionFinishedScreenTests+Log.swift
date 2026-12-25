@@ -41,7 +41,7 @@ extension AppSessionFinishedScreenTests {
         workout.exercises[0].plan.sets = 1
         let session = try await finished(workout)
         session.showFinished()
-        #expect(session.finished?.isAsPlanned == true)
+        #expect(session.finished?.differences().isEmpty == true)
         var plan = workout.exercises[0].plan
         plan.weight = Weight(450, .pounds)
         session.setNext(workout.exercises[0].id, plan)

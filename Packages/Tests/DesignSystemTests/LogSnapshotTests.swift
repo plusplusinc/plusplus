@@ -129,42 +129,6 @@ struct LogSnapshotTests {
         }
         assertThemedSnapshots(of: view, width: Self.screenWidth)
     }
-
-    @Test("A workout opened: a gain in green, Same, First time, a drop, and a note")
-    func exercises() {
-        let view = screen {
-            LogRow(
-                "Dumbbell bench press",
-                tag: .gain("+5 lb"),
-                figures: "10 × 30 lb/side · 10 × 30 lb/side · 10 × 30 lb/side",
-                spoken: "Dumbbell bench press",
-            )
-            .overlay(alignment: .bottom) { RowLine() }
-            LogRow(
-                "Barbell back squat",
-                tag: .quiet("Same"),
-                figures: "5 × 185 lb · 5 × 185 lb",
-                spoken: "Barbell back squat",
-            )
-            .overlay(alignment: .bottom) { RowLine() }
-            LogRow(
-                "Chin-up",
-                tag: .quiet("First time"),
-                figures: "6 · 6",
-                spoken: "Chin-up",
-            )
-            .overlay(alignment: .bottom) { RowLine() }
-            LogRow(
-                "Side plank",
-                tag: .quiet("\u{2212}0:05"),
-                figures: "0:40/0:45 · 0:45/0:45",
-                detail: "Per side. Set 1 planned at 0:45.",
-                spoken: "Side plank",
-            )
-            .overlay(alignment: .bottom) { RowLine() }
-        }
-        assertThemedSnapshots(of: view, width: Self.screenWidth)
-    }
 }
 
 #endif

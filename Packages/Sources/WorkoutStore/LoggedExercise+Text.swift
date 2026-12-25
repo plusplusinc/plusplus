@@ -2,13 +2,10 @@ import Foundation
 
 // How an exercise a finished workout did reads in the workout's list.
 
-/// Where an exercise's sets differed from their plan: what the plan asked for, and which way or
-/// ways they went.
-public struct OffPlan: Equatable, Sendable {
-    /// "Planned 6 reps", "Planned 45 lb", or both, "Planned 6 reps · 45 lb": only what differed.
-    public let text: String
-    public let isMore: Bool
-    public let isLess: Bool
+/// What an exercise's plan asked for where its sets differed from it.
+struct OffPlan: Equatable {
+    /// "6 reps", "45 lb", or both: only what differed.
+    let parts: [String]
     /// "Planned 6 reps, 45 pounds, over plan".
     let spoken: String
 }
@@ -42,7 +39,7 @@ extension LoggedExercise {
     }
 
     /// Where its sets differed from their plan; nil with every one as planned.
-    public func offPlan(locale: Locale = .current) -> OffPlan? {
+    func offPlan(locale: Locale = .current) -> OffPlan? {
         let ways = rounds.reduce(into: Set<AgainstPlan>()) { $0.formUnion($1.ways) }
         guard !ways.isEmpty else { return nil }
         let planned = rounds.map(\.planned)
@@ -59,19 +56,19 @@ extension LoggedExercise {
         let way = ways.count > 1 ? "over and under plan"
             : ways.contains(.more) ? "over plan" : "under plan"
         return OffPlan(
-            text: "Planned " + texts.joined(separator: " · "),
-            isMore: ways.contains(.more),
-            isLess: ways.contains(.less),
+            parts: texts,
             spoken: "Planned \((spoken + [way]).joined(separator: ", "))",
         )
     }
 
     /// Its row for VoiceOver: "Dumbbell row. Up 5 pounds. 3 sets of 10 reps per side, 25
     /// pounds", and with `showsPlan` and sets off it, ". Planned 20 pounds, over plan"; the
-    /// change left out for nil.
+    /// change left out for nil. With fewer sets than `plannedSets` it says that too, "Planned 3
+    /// sets".
     public func spoken(
         change: Change?,
         showsPlan: Bool,
+        plannedSets: Int? = nil,
         locale: Locale = .current,
     ) -> String {
         let done = isAlike
@@ -81,6 +78,9 @@ extension LoggedExercise {
             name,
             change?.spokenText(locale: locale),
             done,
+            showsPlan ? plannedSets.map {
+                "Planned " + counted($0, "set", "sets", locale: locale)
+            } : nil,
             showsPlan ? offPlan(locale: locale)?.spoken : nil,
         ]
         .compactMap(\.self)

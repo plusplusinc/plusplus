@@ -162,7 +162,7 @@ struct WeightShownTests {
         let kilograms = Weight(10, .kilograms).shown(in: .pounds)
         let earlier = TopSet(SetNumbers(target: .reps(8), weight: kilograms))
         let later = TopSet(SetNumbers(target: .reps(12), weight: Weight(22, .pounds)))
-        #expect(later.change(from: earlier) == .up(.reps(4, withWeight: true)))
+        #expect(later.change(from: earlier) == .up(.reps(4)))
     }
 
     @Test("A weight past the most pounds a plan holds is edited from that most, never lost")

@@ -72,18 +72,16 @@ extension FinishedSnapshotTests {
     func sets() {
         assertThemedSnapshots(
             of: VStack(spacing: 0) {
-                ReviewSetRow("Set 1", done: "8 × 135 lb", spoken: "Set 1") { }
+                ReviewSetRow("Set 1", beats: "126 bpm", done: "8 × 135 lb", spoken: "Set 1") { }
                 ReviewSetRow(
                     "Set 2",
                     done: "6 × 135 lb",
-                    planned: "8 × 135 lb",
                     standings: [.less],
                     spoken: "Set 2",
                 ) { }
                 ReviewSetRow(
                     "Set 3",
                     done: "6 × 145 lb",
-                    planned: "8 × 135 lb",
                     standings: [.more, .less],
                     spoken: "Set 3",
                 )

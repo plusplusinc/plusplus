@@ -3,12 +3,12 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// What an exercise of a finished workout opens in place (`FinishedWorkoutView`): each of its
-/// sets, its numbers in purple and, where they went over or under the plan, an arrow and the
-/// plan's own; and right after Finish, what it asks for next time (`NextTime`). A tap on a set
-/// opens its numbers under it to put it right, in Log and, right after Finish, in a plan that
-/// took what was done; the chart picks it out meanwhile. One set or number of next time's is
-/// open at a time. A set done one side at a time opens on its left, "Left" and "Right" over the
+/// What an exercise of a finished workout opens in place (`FinishedWorkoutView`): in a sentence,
+/// what its plan asked for where that isn't what was done, and how it stands against the last time;
+/// each of its sets, with the heart rate it was logged at, its numbers in purple and, where they
+/// went over or under the plan, an arrow; and right after Finish, what it asks for next time
+/// (`NextTime`). A tap on a set opens its numbers under it to put it right, in Log and, right after
+/// Finish, in a plan that took what was done. One set or number of next time's is open at a time. A set done one side at a time opens on its left, "Left" and "Right" over the
 /// numbers picking which side they change (`SideChoice`), the same number open on both.
 struct OpenedExercise: View {
     /// What is open to change in it.
@@ -30,8 +30,8 @@ struct OpenedExercise: View {
     let exercise: LoggedExercise
     /// The workout just finished, where there is a next time to set.
     let finished: FinishedWorkout?
-    /// Each set's mark in the chart.
-    let marks: [PlannedSet: Int]
+    let review: ReviewText?
+    let heartRate: HeartRateLevels.Exercise?
 
     @State private var editor: Editor?
     /// The side picked of each set done one side at a time, by the whole set; none for its first.
@@ -45,8 +45,15 @@ struct OpenedExercise: View {
         let sets = exercise.sets(locale: locale)
         VStack(alignment: .leading, spacing: Spacing.md) {
             FoldStack {
-                ForEach(sets) { set in
-                    row(set)
+                if let review {
+                    Text(AttributedString.monoNumbers(review.text, font: .ppRowDetailNumber))
+                        .font(.ppRowDetail)
+                        .foregroundStyle(.pp(.textSecondary))
+                        .accessibilityLabel(review.spoken)
+                        .padding(.bottom, Spacing.sm)
+                }
+                ForEach(Array(sets.enumerated()), id: \.element.id) { index, set in
+                    row(set, index)
                 }
             }
             if let finished, !finished.rowsToSet(of: exercise.id).isEmpty {
@@ -60,19 +67,21 @@ struct OpenedExercise: View {
         }
     }
 
-    private func row(_ set: ReviewedSet) -> some View {
+    private func row(_ set: ReviewedSet, _ index: Int) -> some View {
         let isOpen = openSet == set.id
+        let beats = heartRate?.sets.first { $0.set == set.id }
         let shown = set.editable.first { $0.id == sides[set.id] } ?? set.editable.first
         return FoldStack {
             ReviewSetRow(
                 set.title,
+                beats: beats?.text(locale: locale),
                 done: set.done,
-                planned: set.planned,
                 standings: (set.isMore ? [.more] : []) + (set.isLess ? [.less] : []),
-                spoken: set.spoken,
+                spoken: set.spoken + (beats.map { ", " + $0.spoken(locale: locale) } ?? ""),
                 isExpanded: isOpen,
                 open: shown == nil ? nil : { toggle(set) },
             )
+            .heartRateSet(index)
             Fold(isOpen: isOpen) {
                 if let shown {
                     VStack(spacing: Spacing.sm) {
@@ -96,7 +105,6 @@ struct OpenedExercise: View {
                 }
             }
         }
-        .overlay(alignment: .top) { RowLine() }
         .shownInScroll(as: set.id)
     }
 
@@ -132,7 +140,6 @@ struct OpenedExercise: View {
     /// Opens a set on its first number, as one tap is to change it, or shuts it.
     private func toggle(_ set: ReviewedSet) {
         let opens = openSet != set.id
-        pageScroll.fix(opens ? marks[set.id] : nil)
         pageScroll.grow(opens ? set.id : nil) {
             if opens {
                 sides[set.id] = nil

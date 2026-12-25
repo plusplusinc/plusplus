@@ -6,7 +6,7 @@ import WorkoutStore
 /// what the exercise's own sheet has (`PlanValueRow`): next time's (`NextTime`), or what one set
 /// was logged at (`OpenedExercise`). Every change is saved as it is made, a ruler's drag at the
 /// lift and as it comes to rest. The page scrolls along with a stepper that opens, only as far as
-/// it takes to show it and its tile, clear of the heart rate and of Done.
+/// it takes to show it and its tile, clear of Done.
 struct NumberTiles: View {
     /// The row at the numbers; a change to its plan is the numbers' change.
     @Binding var item: WorkoutExercise

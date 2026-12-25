@@ -73,16 +73,11 @@ struct HeartRateStretchesTests {
         )
     }
 
-    @Test("An exercise's average and highest are over its own stretches")
+    @Test("An exercise's stretches are out of the workout's length")
     func exercises() throws {
-        let beats = try finished().heartRate.byExercise()
-        let bench = try #require(beats["barbell-bench-press"])
-        #expect(bench.average == 100)
-        #expect(bench.highest == 100)
-        #expect(bench.stretches == [0 ... 0.5])
-        let pullUp = try #require(beats["pull-up"])
-        #expect(pullUp.average == 150)
-        #expect(pullUp.detail(locale: locale) == "avg 150 · high 150 bpm")
+        let stretches = try finished().heartRate.byExercise()
+        #expect(stretches["barbell-bench-press"] == [0 ... 0.5])
+        #expect(stretches["pull-up"]?.count == 1)
     }
 
     @Test("Each set is on the line where it was logged, with its words and beats")

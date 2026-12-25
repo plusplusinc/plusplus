@@ -62,17 +62,15 @@ struct FinishedWorkoutTests {
         }
     }
 
-    @Test("Done as planned: nothing differs, nothing is asked, and it says so")
+    @Test("Done as planned: nothing differs, nothing is asked")
     func asPlanned() throws {
         let finished = try finished(Workout(name: "Upper", exercises: [bench(), pullUp()]))
         #expect(finished.differences(locale: locale).isEmpty)
         #expect(finished.notDone.isEmpty)
         #expect(finished.next == finished.workout)
-        #expect(finished.isAsPlanned)
-        #expect(finished.workoutSession.exercisesText(locale: locale) == "2 exercises")
     }
 
-    @Test("Done over a plan then edited to match: nothing to choose, and not all as planned")
+    @Test("Done over a plan then edited to match: nothing to choose, and over the plan it had")
     func planEditedToMatch() throws {
         let before = try finished(Workout(name: "", exercises: [bench()])) { _, _, planned in
             SetNumbers(target: planned.target, weight: Weight(145, .pounds))
@@ -81,7 +79,9 @@ struct FinishedWorkoutTests {
         edited.exercises[0].plan.weight = Weight(145, .pounds)
         let finished = FinishedWorkout(workoutSession: before.workoutSession, workout: edited)
         #expect(finished.differences(locale: locale).isEmpty)
-        #expect(!finished.isAsPlanned)
+        let exercise = try #require(finished.workoutSession.loggedExercises(in: .builtIn).first)
+        #expect(finished.planNote(of: exercise, locale: locale)
+            == .init(text: "10\u{00A0}lb over", against: .more))
     }
 
     @Test("More weight on every set reads as one number, and the plan takes it")
@@ -146,6 +146,10 @@ struct FinishedWorkoutTests {
         let difference = try #require(finished.differences(locale: locale).first)
         #expect(difference.parts.map(\.planned) == ["3\u{00A0}sets"])
         #expect(difference.parts.map(\.doneText) == ["2\u{00A0}sets"])
+        let exercise = try #require(finished.workoutSession.loggedExercises(in: .builtIn).first)
+        #expect(finished.setsPlanned(of: exercise) == 3)
+        #expect(finished.planNote(of: exercise, locale: locale)
+            == .init(text: "1\u{00A0}set short", against: .less))
         finished.adopt(difference.id, true)
         #expect(finished.next.exercises[0].plan.sets == 2)
         #expect(finished.next.exercises[0].plan.weight == Weight(135, .pounds))
@@ -170,8 +174,6 @@ struct FinishedWorkoutTests {
         )
         #expect(finished.differences(locale: locale).isEmpty)
         #expect(finished.notDoneText(locale: locale) == "Not done: Pull-up, Plank")
-        #expect(!finished.isAsPlanned)
-        #expect(finished.workoutSession.exercisesText(locale: locale) == "1 exercise")
     }
 
     @Test("A superset cut short asks once, and its rounds change for every row in it")

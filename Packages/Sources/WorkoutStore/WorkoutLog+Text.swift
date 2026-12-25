@@ -1,10 +1,8 @@
 import Foundation
 
 // How Log reads: its figures, changes, and lines, and the sentences VoiceOver reads for them. A
-// time is a clock, "0:45", as a change in it is, "+0:15". Every number keeps its unit beside it
-// with a no-break space, so a line never breaks between them.
-
-private let minus = "\u{2212}"
+// time is a clock, "0:45", and a change in it, "15s". Every number keeps its unit beside it with a
+// no-break space, so a line never breaks between them.
 
 extension TopSet {
     /// "10 × 50 lb", "10 × 25 lb/side" on a pair, "10" with no weight, "0:45", "0:45 × 20 lb".
@@ -85,13 +83,24 @@ extension SetTarget {
 }
 
 extension Change {
-    /// "+15 lb", "+0:15", "+3", "+2 reps", "Same", "First time", "−10 lb"; nil for `.changed`.
-    public func text(locale: Locale = .current) -> String? {
+    /// "up 15 lb", "down 2 reps"; nil with neither.
+    public func note(locale: Locale = .current) -> StandingNote? {
+        switch self {
+        case let .up(gain): .init(text: "up " + gain.text(locale: locale), against: .more)
+        case let .down(gain): .init(text: "down " + gain.text(locale: locale), against: .less)
+        case .first, .same, .changed: nil
+        }
+    }
+
+    /// "15 lb more than last time", "2 reps fewer than last time", "Same as last time", "First
+    /// time"; nil for `.changed`.
+    func sentence(locale: Locale) -> String? {
         switch self {
         case .first: "First time"
-        case .same: "Same"
-        case let .up(gain): "+" + gain.text(locale: locale)
-        case let .down(gain): minus + gain.text(locale: locale)
+        case .same: "Same as last time"
+        case let .up(gain): gain.text(locale: locale) + " more than last time"
+        case let .down(gain):
+            gain.text(locale: locale) + (gain.isCounted ? " fewer" : " less") + " than last time"
         case .changed: nil
         }
     }
@@ -112,18 +121,21 @@ extension Gain {
     func text(locale: Locale) -> String {
         switch self {
         case let .weight(weight): weight.text(locale: locale)
-        case let .reps(reps, false): reps.localized(locale)
-        case let .reps(reps, true):
+        case let .reps(reps):
             counted(reps, "rep", "reps", locale: locale).replacing(" ", with: noBreakSpace)
-        case let .seconds(seconds): SetTarget.clock(seconds, locale: locale)
+        case let .seconds(seconds): TimeText.text(seconds: seconds, locale: locale)
         case let .distance(distance): distance.text(locale: locale)
         }
+    }
+
+    fileprivate var isCounted: Bool {
+        if case .reps = self { true } else { false }
     }
 
     func spokenText(locale: Locale) -> String {
         switch self {
         case let .weight(weight): weight.spokenText(locale: locale)
-        case let .reps(reps, _): counted(reps, "rep", "reps", locale: locale)
+        case let .reps(reps): counted(reps, "rep", "reps", locale: locale)
         case let .seconds(seconds): TimeText.spoken(seconds: seconds, locale: locale)
         case let .distance(distance): distance.spokenText(locale: locale)
         }

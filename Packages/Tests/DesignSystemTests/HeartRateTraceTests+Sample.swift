@@ -46,9 +46,6 @@ extension HeartRateTrace {
             exercises: exercises.enumerated().map { index, name in
                 .init(
                     id: name,
-                    name: name,
-                    detail: "avg 138 · high 160 bpm",
-                    spoken: "",
                     stretches: order.enumerated().filter { $1 == index }
                         .map { Double($0.offset) * width ... Double($0.offset + 1) * width },
                 )

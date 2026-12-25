@@ -17,7 +17,7 @@ extension FinishedWorkoutTests {
         finished.setNext(row.id, plan)
         #expect(finished.next.exercises[0].plan == plan)
         #expect(finished.next.exercises[1] == finished.workout.exercises[1])
-        #expect(finished.isAsPlanned, "what was done is as it was")
+        #expect(finished.differences(locale: locale).isEmpty, "what was done is as it was")
         let text = finished.nextText(of: row.exercise.id, locale: locale)
         #expect(text == .init(text: "140\u{00A0}lb", spoken: "140 pounds"))
 

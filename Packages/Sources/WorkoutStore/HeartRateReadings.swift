@@ -51,25 +51,6 @@ public struct HeartRateSet: Equatable, Sendable {
     }
 }
 
-/// The part of a workout's heart rate that one exercise drove.
-public struct ExerciseHeartRate: Equatable, Sendable {
-    /// Where on the line, in order; a superset's exercise, done by turns, has several.
-    public let stretches: [ClosedRange<Double>]
-    public let average: Int
-    public let highest: Int
-
-    /// "avg 138 · high 160 bpm".
-    public func detail(locale: Locale = .current) -> String {
-        "avg \(average.localized(locale)) · high \(highest.localized(locale)) bpm"
-    }
-
-    /// "Heart rate 138 on average, 160 at its highest", for VoiceOver.
-    public func spoken(locale: Locale = .current) -> String {
-        "Heart rate \(average.localized(locale)) on average, "
-            + "\(highest.localized(locale)) at its highest"
-    }
-}
-
 /// The heart rate read through a workout session, placed over it from its start, 0, to its end, 1,
 /// pauses left out: the line, and where on it each set and exercise stands. One still running is
 /// placed as if it had ended now (`LiveHeartRate`).
@@ -219,28 +200,15 @@ public struct HeartRateReadings: Equatable, Sendable {
             .map(\.element)
     }
 
-    /// What each exercise drove of the heart rate (`HeartRateStretches`), with its average and
-    /// highest over it; none for one with no reading in it.
-    public func byExercise() -> [Exercise.ID: ExerciseHeartRate] {
+    /// Where on the line each exercise drove the heart rate (`HeartRateStretches`), in order; a
+    /// superset's, done by turns, has several.
+    public func byExercise() -> [Exercise.ID: [ClosedRange<Double>]] {
         let logs = workoutSession.sets.map {
             (exercise: $0.exerciseID, at: workoutSession.clock(at: $0.loggedAt))
         }
         let length = length
-        return HeartRateStretches.of(logs, length: length).compactMapValues { stretches in
-            let beats = readings.compactMap { reading in
-                let at = workoutSession.clock(at: reading.at)
-                // One right where two meet is the earlier's.
-                let isOwn = stretches.contains {
-                    $0.contains(at) && (at > $0.lowerBound || at == 0)
-                }
-                return isOwn ? reading.beatsPerMinute : nil
-            }
-            guard let highest = beats.max() else { return nil }
-            return ExerciseHeartRate(
-                stretches: stretches.map { $0.lowerBound / length ... $0.upperBound / length },
-                average: Self.average(beats),
-                highest: Int(highest.rounded()),
-            )
+        return HeartRateStretches.of(logs, length: length).mapValues { stretches in
+            stretches.map { $0.lowerBound / length ... $0.upperBound / length }
         }
     }
 }

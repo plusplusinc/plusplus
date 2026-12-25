@@ -32,22 +32,9 @@ extension WorkoutSession {
         "\(spokenLength(locale: locale)), "
             + counted(setsDone, "set", "sets", locale: locale)
     }
-
-    /// "3 exercises", over the list of them.
-    public func exercisesText(locale: Locale = .current) -> String {
-        counted(Set(sets.map(\.exerciseID)).count, "exercise", "exercises", locale: locale)
-    }
 }
 
 extension FinishedWorkout {
-    /// Whether every set of the workout was done, each at its plan's numbers.
-    public var isAsPlanned: Bool {
-        // The sets too: a plan edited mid-workout to what was done differs in nothing now, while
-        // the sets before the edit still show over or under theirs.
-        differences().isEmpty && notDone.isEmpty
-            && workoutSession.sets.allSatisfy { $0.againstPlan.allSatisfy { $0 == .same } }
-    }
-
     /// "Not done: Face pull, Plank"; nil with every exercise done.
     public func notDoneText(locale: Locale = .current) -> String? {
         let names = notDone

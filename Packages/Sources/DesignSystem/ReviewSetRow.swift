@@ -1,33 +1,32 @@
 import SwiftUI
 
-/// A set in the review of a finished workout: "Set 1", and trailing, its numbers as done in
-/// purple, with an arrow where they went over or under the plan, and the plan's own under them in
-/// gray. Where the two don't fit side by side the numbers go under. With `open` a tap opens the
-/// set, to put it right, its title in the text's own color while it is open (`isExpanded`);
-/// VoiceOver reads the row as one element, `spoken`.
+/// A set in the review of a finished workout: "Set 1", small after it the heart rate it was
+/// logged at, and trailing, its numbers as done in purple, with an arrow where they went over or
+/// under the plan. Where the two don't fit side by side the numbers go under. With `open` a tap
+/// opens the set, to put it right, its title in the text's own color while it is open
+/// (`isExpanded`); VoiceOver reads the row as one element, `spoken`.
 public struct ReviewSetRow: View {
     private let title: String
+    private let beats: String?
     private let done: String
-    private let planned: String?
     private let standings: [PlanStanding]
     private let spoken: String
     private let isExpanded: Bool
     private let open: (() -> Void)?
 
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
+    /// `beats` is as "126 bpm".
     public init(
         _ title: String,
+        beats: String? = nil,
         done: String,
-        planned: String? = nil,
         standings: [PlanStanding] = [],
         spoken: String,
         isExpanded: Bool = false,
         open: (() -> Void)? = nil,
     ) {
         self.title = title
+        self.beats = beats
         self.done = done
-        self.planned = planned
         self.standings = standings
         self.spoken = spoken
         self.isExpanded = isExpanded
@@ -50,30 +49,22 @@ public struct ReviewSetRow: View {
 
     private var row: some View {
         LineOrStack(spacing: Spacing.xs) {
-            Text(AttributedString.monoNumbers(title, font: .ppRowDetailNumber))
-                .font(.ppRowDetail)
-                .foregroundStyle(.pp(isExpanded ? .textPrimary : .textSecondary))
-            VStack(alignment: figuresAlignment, spacing: Spacing.xs) {
-                Text(figures)
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
+                Text(AttributedString.monoNumbers(title, font: .ppRowDetailNumber))
                     .font(.ppRowDetail)
-                if let planned {
-                    Text(AttributedString.monoNumbers(
-                        "Planned \(planned)",
-                        font: .ppCaptionNumber,
-                    ))
-                    .font(.ppCaption)
-                    .foregroundStyle(.pp(.textSecondary))
+                    .foregroundStyle(.pp(isExpanded ? .textPrimary : .textSecondary))
+                if let beats {
+                    Text(AttributedString.monoNumbers(beats, font: .ppCaptionNumber))
+                        .font(.ppCaption)
+                        .foregroundStyle(.pp(.textSecondary))
                 }
             }
+            Text(figures)
+                .font(.ppRowDetail)
         }
         .padding(.vertical, Spacing.sm)
         .frame(maxWidth: .infinity, minHeight: Touch.minimum, alignment: .leading)
         .contentShape(.rect)
-    }
-
-    /// Trailing at the screen's edge, leading once the text is large enough to put them under.
-    private var figuresAlignment: HorizontalAlignment {
-        dynamicTypeSize.isAccessibilitySize ? .leading : .trailing
     }
 
     private var figures: AttributedString {
@@ -98,11 +89,10 @@ private struct ReviewSetStyle: ButtonStyle {
 
 #Preview {
     VStack(spacing: 0) {
-        ReviewSetRow("Set 1", done: "8 × 135 lb", spoken: "Set 1") { }
+        ReviewSetRow("Set 1", beats: "126 bpm", done: "8 × 135 lb", spoken: "Set 1") { }
         ReviewSetRow(
             "Set 2",
             done: "7 × 145 lb",
-            planned: "8 × 135 lb",
             standings: [.more, .less],
             spoken: "Set 2",
         ) { }

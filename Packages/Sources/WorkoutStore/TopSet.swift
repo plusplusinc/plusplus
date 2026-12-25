@@ -47,7 +47,7 @@ public struct TopSet: Equatable, Sendable {
         guard amount != 0 else { return .same }
         let gain: Gain
         switch now.target {
-        case .reps: gain = .reps(abs(amount), withWeight: now.weight != nil)
+        case .reps: gain = .reps(abs(amount))
         case .time: gain = .seconds(abs(amount))
         case let .distance(distance):
             // In the later set's unit, as a weight's; two that read the same are the same here.
@@ -69,22 +69,12 @@ public enum Change: Equatable, Sendable {
     case down(Gain)
     /// Each in its own measure, as one in reps and the other in time; shows nothing.
     case changed
-
-    public var isUp: Bool {
-        if case .up = self {
-            true
-        } else {
-            false
-        }
-    }
 }
 
 /// How much a top set moved: a weight, reps, seconds, or a distance.
 public enum Gain: Equatable, Sendable {
     case weight(Weight)
-    /// `withWeight` when the set also carries a weight, so the figure says "reps" and can't be
-    /// read as pounds.
-    case reps(Int, withWeight: Bool)
+    case reps(Int)
     case seconds(Int)
     case distance(Distance)
 }

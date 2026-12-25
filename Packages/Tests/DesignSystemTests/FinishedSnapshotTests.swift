@@ -42,67 +42,82 @@ struct FinishedSnapshotTests {
             .transformEnvironment(\._accessibilityReduceMotion) { $0 = true }
     }
 
-    private static let figures = WorkoutFigures(
-        length: .init("42", "minutes"),
-        sets: .init("9", "sets"),
-        spoken: "42 minutes",
-    )
+    private func figures(isOpen: Bool = false) -> WorkoutFigures {
+        WorkoutFigures(
+            heartRate: .init(.init("126", "avg bpm"), spoken: "", isOpen: isOpen) { },
+            length: .init("42", "minutes"),
+            sets: .init("9", "sets"),
+            spoken: "42 minutes",
+        )
+    }
+
+    /// The page: what is over its list, then the list, as wide as the page.
+    private func page(
+        _ trace: HeartRateSideTrace?,
+        @ViewBuilder header: () -> some View,
+        @ViewBuilder rows: () -> some View,
+    ) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            VStack(alignment: .leading, spacing: Spacing.lg, content: header)
+                .padding(.horizontal, Spacing.md)
+            HeartRateList(trace, rows: rows)
+        }
+        .padding(.vertical, Spacing.md)
+        .background(Color.pp(.background))
+        // The heart rate is drawn whole, not as it starts.
+        .transformEnvironment(\._accessibilityReduceMotion) { $0 = true }
+    }
 
     private func row(
         _ name: String,
-        _ tag: LogTag? = nil,
         _ figures: String,
-        planned: String? = nil,
-        _ standings: [PlanStanding] = [],
-        next: String? = nil,
+        _ note: ExerciseNote? = nil,
         isOpen: Bool = false,
-        isLined: Bool = true,
+        @ViewBuilder opened: () -> some View = { EmptyView() },
     ) -> some View {
-        LogRow(
+        ExerciseRow(
             name,
-            tag: tag,
+            name: name,
             figures: figures,
-            detail: planned,
-            standings: standings,
-            next: next,
+            note: note,
             spoken: name,
-            opening: .inPlace(isOpen: isOpen),
-        ) { }
-            .overlay(alignment: .bottom) { RowLine().opacity(isLined ? 1 : 0) }
+            isOpen: isOpen,
+            opened: opened,
+        )
     }
 
-    /// On its card, as if it was open or the chart had it lit.
-    private func onCard(_ row: some View) -> some View {
-        row
-            .environment(\.isOnCard, true)
-            .background { ExerciseCardFill() }
-    }
+    private static let trace = HeartRateSideTrace([
+        .init(id: "Barbell bench press", level: 0.6, sets: [
+            .init(index: 0, level: 0.35, dip: nil),
+            .init(index: 1, level: 0.65, dip: 0),
+            .init(index: 2, level: 0.8, dip: 0.15),
+        ]),
+        .init(id: "Pull-up", level: 1, sets: [.init(index: 0, level: 1, dip: nil)]),
+        .init(id: "Plank", level: 0.1, sets: [.init(index: 0, level: 0.1, dip: nil)]),
+    ])
 
-    /// Open: its sets, the second open on its numbers, and next time's.
+    /// Its sentence, its sets, the second open on its numbers, and next time's.
     private var opened: some View {
-        onCard(VStack(alignment: .leading, spacing: 0) {
-            row(
-                "Barbell bench press",
-                .gain("+10 lb"),
-                "3 × 5 reps · 145 lb",
-                planned: "Planned 135 lb",
-                [.more],
-                isOpen: true,
-                isLined: false,
-            )
-            ForEach(1 ..< 4) { set in
-                ReviewSetRow(
-                    "Set \(set)",
-                    done: "5 × 145 lb",
-                    planned: "5 × 135 lb",
-                    standings: [.more],
-                    spoken: "Set \(set)",
-                    isExpanded: set == 2,
-                ) { }
-                    .overlay(alignment: .top) { RowLine() }
-                if set == 2 {
-                    tiles(open: 1, weight: "145 lb")
-                        .padding(.bottom, Spacing.sm)
+        VStack(alignment: .leading, spacing: Spacing.md) {
+            FoldStack {
+                Text("Planned 135 lb. 10 lb more than last time.")
+                    .font(.ppRowDetail)
+                    .foregroundStyle(.pp(.textSecondary))
+                    .padding(.bottom, Spacing.sm)
+                ForEach(0 ..< 3) { set in
+                    ReviewSetRow(
+                        "Set \(set + 1)",
+                        beats: "\(118 + 8 * set) bpm",
+                        done: "5 × 145 lb",
+                        standings: [.more],
+                        spoken: "",
+                        isExpanded: set == 1,
+                    ) { }
+                        .heartRateSet(set)
+                    if set == 1 {
+                        tiles(open: 1, weight: "145 lb")
+                            .padding(.bottom, Spacing.sm)
+                    }
                 }
             }
             VStack(alignment: .leading, spacing: Spacing.sm) {
@@ -112,8 +127,7 @@ struct FinishedSnapshotTests {
                 PlanChoice("Bench press", parts: [Self.more], lit: .planned) { _ in }
                 tiles(open: nil)
             }
-            .padding(.vertical, Spacing.md)
-        })
+        }
     }
 
     func tiles(open: Int?, weight: RowValue = "135 lb") -> some View {
@@ -133,22 +147,19 @@ struct FinishedSnapshotTests {
         }
     }
 
-    /// Right after Finish: one exercise open, one lit, and one asking for more next time.
+    /// Right after Finish: one exercise open, and one asking for more next time.
     private var after: some View {
-        screen {
-            Self.figures
+        page(Self.trace) {
+            figures(isOpen: true)
             HeartRateChart(HeartRateTrace.sample(["Bench press", "Pull-up", "Plank"]))
-            VStack(alignment: .leading, spacing: 0) {
-                ExercisesHeading("3 exercises", trailing: "Since last time")
-                    .padding(.bottom, Spacing.sm)
-                opened
-                row("Pull-up", .quiet("Same"), "3 × 6 reps", next: "8 reps", isLined: false)
-                onCard(row("Plank", .quiet("First time"), "3 × 45s", isLined: false))
-            }
+        } rows: {
+            row("Barbell bench press", "3 × 5 reps · 145 lb", isOpen: true) { opened }
+            row("Pull-up", "3 × 6 reps", .quiet("Next time 8 reps"))
+            row("Plank", "3 × 45s")
         }
     }
 
-    @Test("Right after Finish: one open on its sets and next time, one lit, one with a next time")
+    @Test("Right after Finish: the chart open, one exercise open on its sets and next time")
     func afterFinish() {
         assertThemedSnapshots(of: after, width: Self.screenWidth, includingLight: true)
     }
@@ -162,58 +173,60 @@ struct FinishedSnapshotTests {
         )
     }
 
-    @Test("In Log, every one off its plan: over, under, and both ways")
-    func allOffPlan() {
+    private var shut: some View {
+        page(HeartRateSideTrace([
+            Self.trace.exercises[0],
+            Self.trace.exercises[1],
+            .init(
+                id: "Single-leg Romanian deadlift with a dumbbell",
+                level: 0.4,
+                sets: [.init(index: 0, level: 0.4, dip: nil)],
+            ),
+        ])) {
+            figures()
+        } rows: {
+            row("Barbell bench press", "3 × 5 reps · 55 lb", .more("10 lb over"))
+            row("Pull-up", "6, 5, 4 reps", .less("3 reps short"))
+            // No heart rate: no dot.
+            row("Plank", "3 × 45s")
+            row(
+                "Single-leg Romanian deadlift with a dumbbell",
+                "8, 8, 6 reps per side · 65 lb",
+                .quiet("Next time 60 lb"),
+            )
+        }
+    }
+
+    @Test("Every one shut: over, under, as planned with no heart rate, and a long one")
+    func allShut() {
+        assertThemedSnapshots(of: shut, width: Self.screenWidth, includingLight: true)
+    }
+
+    @Test("The same on the narrowest phone")
+    func narrow() {
+        assertThemedSnapshots(of: shut, width: 320, atLargestSize: false)
+    }
+
+    @Test("The same right to left: the line down the other side, its gray at the edge")
+    func rightToLeft() {
         assertThemedSnapshots(
-            of: screen {
-                Self.figures
-                VStack(alignment: .leading, spacing: 0) {
-                    ExercisesHeading("3 exercises", trailing: "Since last time")
-                        .padding(.bottom, Spacing.sm)
-                        .overlay(alignment: .bottom) { RowLine() }
-                    row(
-                        "Barbell bench press",
-                        .gain("+10 lb"),
-                        "3 × 5 reps · 55 lb",
-                        planned: "Planned 45 lb",
-                        [.more],
-                    )
-                    row(
-                        "Pull-up",
-                        .quiet("\u{2212}2"),
-                        "6, 5, 4 reps",
-                        planned: "Planned 6 reps",
-                        [.less],
-                    )
-                    row(
-                        "Single-leg Romanian deadlift with a dumbbell",
-                        .quiet("First time"),
-                        "8, 8, 6 reps per side · 65 lb",
-                        planned: "Planned 7 reps per side",
-                        [.more, .less],
-                    )
-                }
-            },
+            of: shut.environment(\.layoutDirection, .rightToLeft),
             width: Self.screenWidth,
-            includingLight: true,
+            atLargestSize: false,
         )
     }
 
-    @Test("A short one with no heart rate, all as planned: the third column stays empty")
+    @Test("A short one with no heart rate: rows full width, and the third column empty")
     func withoutHeartRate() {
         assertThemedSnapshots(
-            of: screen {
+            of: page(nil) {
                 WorkoutFigures(
                     length: .init("48", "seconds"),
                     sets: .init("1", "set"),
                     spoken: "48 seconds",
                 )
-                VStack(alignment: .leading, spacing: 0) {
-                    ExercisesHeading("1 exercise", note: "all as planned")
-                        .padding(.bottom, Spacing.sm)
-                        .overlay(alignment: .bottom) { RowLine() }
-                    row("Plank", .quiet("First time"), "45s")
-                }
+            } rows: {
+                row("Plank", "45s", .less("15s short"))
             },
             width: Self.screenWidth,
             includingLight: true,

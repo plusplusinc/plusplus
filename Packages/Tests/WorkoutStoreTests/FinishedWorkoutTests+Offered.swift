@@ -167,11 +167,10 @@ extension FinishedWorkoutTests {
         let exercise = try #require(finished.workoutSession.loggedExercises(in: .builtIn).first)
         let sets = exercise.sets(locale: locale)
         #expect(sets.map(\.title) == ["Set 1", "Set 2", "Set 3"])
-        #expect(sets.map(\.planned) == [
-            nil, "8\u{00A0}×\u{00A0}135\u{00A0}lb", nil,
-        ])
+        #expect(sets.map(\.isLess) == [false, true, false])
+        #expect(sets[1].spoken
+            == "Set 2, 6 reps at 135 pounds, planned 8 reps at 135 pounds")
         #expect(sets[1].done == "6\u{00A0}×\u{00A0}135\u{00A0}lb")
-        #expect(sets[1].isLess)
         #expect(sets.allSatisfy { $0.editable.map(\.parts) == [[.target, .weight]] })
     }
 
@@ -285,7 +284,7 @@ extension FinishedWorkoutTests {
             finished.workoutSession.loggedExercises(in: DistanceTests.list(.kilograms)).first,
         )
         .sets(locale: locale)
-        #expect(sets.allSatisfy { !$0.done.contains("lb") && $0.planned?.contains("lb") != true })
+        #expect(sets.allSatisfy { !$0.done.contains("lb") && !$0.spoken.contains("pound") })
 
         finished.adopt(difference.id, true)
         let next = finished.next.exercises[0]

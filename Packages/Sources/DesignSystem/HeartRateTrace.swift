@@ -34,23 +34,10 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
     /// An exercise and the stretches of the line it drove.
     public struct Exercise: Equatable, Identifiable, Sendable {
         public let id: String
-        let name: String
-        let detail: String
-        let spoken: String
         let stretches: [ClosedRange<Double>]
 
-        /// `detail` is "avg 138 · high 160 bpm".
-        public init(
-            id: String,
-            name: String,
-            detail: String,
-            spoken: String,
-            stretches: [ClosedRange<Double>],
-        ) {
+        public init(id: String, stretches: [ClosedRange<Double>]) {
             self.id = id
-            self.name = name
-            self.detail = detail
-            self.spoken = spoken
             self.stretches = stretches
         }
     }

@@ -13,10 +13,8 @@ struct HeartRateHeading: View {
     let marks: [HeartRateTrace.Mark]
     let exercises: [HeartRateTrace.Exercise]
     let picked: HeartRateTrace.Mark?
-    let lit: HeartRateTrace.Exercise?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
@@ -30,9 +28,6 @@ struct HeartRateHeading: View {
                     .hidden()
             }
             ForEach(exercises) { exercise in
-                line(name(exercise.name), detail: exercise.detail)
-                    .hidden()
-                // A set's figures are narrower, and leave the name wider.
                 if let mark = marks.first(where: { $0.exercise == exercise.id }) {
                     line(name(mark.name), detail: mark.detail)
                         .hidden()
@@ -44,18 +39,13 @@ struct HeartRateHeading: View {
                 line(name(picked.name), detail: picked.detail)
                     .id(picked.id)
                     .transition(.identity)
-            } else if let lit {
-                line(name(lit.name), detail: lit.detail)
-                    .id(lit.id)
-                    .transition(.opacity)
             } else {
                 resting(figures, under: title)
                     .transition(.opacity)
             }
         }
         .foregroundStyle(.pp(.textPrimary))
-        .animation(reduceMotion || picked != nil ? nil : .fade, value: lit?.id)
-        // Under a finger at once, whatever scrolls the list to its row.
+        // Under a finger at once.
         .transaction(value: picked?.id) { $0.animation = nil }
     }
 
@@ -92,7 +82,7 @@ struct HeartRateHeading: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.sm))
         return layout {
             title
-                // At the accessibility sizes the chart scrolls away with the page, which has room.
+                // At the accessibility sizes there is room, as the page scrolls.
                 // With no exercises to make room for, as in a workout still running, one line.
                 .lineLimit(isStacked ? nil : exercises.isEmpty ? 1 : 2)
                 // One longer than two lines, a little smaller rather than cut.

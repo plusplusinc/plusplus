@@ -8,8 +8,6 @@ public struct ReviewedSet: Identifiable, Equatable, Sendable {
     public let title: String
     /// "10 × 35 lb", or where its sides differ, both, "10/8 × 35/30 lb".
     public let done: String
-    /// "10 × 40 lb", where it was done at other numbers than planned; else nil.
-    public let planned: String?
     /// Whether any of its numbers went over its plan's, and whether any fell short.
     public let isMore: Bool
     public let isLess: Bool
@@ -43,20 +41,17 @@ extension LoggedExercise {
             let logged = round.ordered
             let lone = logged.count == 1 ? logged[0].side : nil
             let ways = round.ways
-            let planned = ways.isEmpty ? nil : TopSet(round.planned)
-            let spokenPlan = planned.map {
-                ", planned " + $0.spokenFigure(load: load, locale: locale)
-            }
+            let spokenPlan = ways.isEmpty ? "" : ", planned "
+                + TopSet(round.planned).spokenFigure(load: load, locale: locale)
             return ReviewedSet(
                 id: round.sides[0].planned.wholeSet,
                 title: number + (lone.map { " · \($0.text)" } ?? ""),
                 done: round.figure(load: load, locale: locale),
-                planned: planned?.figure(load: load, locale: locale),
                 isMore: ways.contains(.more),
                 isLess: ways.contains(.less),
                 spoken: number + (lone.map { ", \($0.rawValue)" } ?? "") + ", "
                     + round.spokenFigure(load: load, locale: locale)
-                    + (spokenPlan ?? ""),
+                    + spokenPlan,
                 editable: logged.compactMap { set in
                     row(of: set).map { EditableSet(id: set.planned, row: $0) }
                 },

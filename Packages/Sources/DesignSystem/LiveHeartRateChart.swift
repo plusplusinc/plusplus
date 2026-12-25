@@ -125,7 +125,6 @@ public struct LiveHeartRateChart: View {
                 marks: trace.marks,
                 exercises: [],
                 picked: picked,
-                lit: nil,
             ),
             spoken: title,
             restingValue: restingValue,

@@ -192,10 +192,4 @@ extension LogScreen {
     static func name(of workoutSession: WorkoutSession) -> String {
         workoutSession.workoutName.isEmpty ? WorkoutNamer.unnamed : workoutSession.workoutName
     }
-
-    /// A gain in green; anything else in gray; nothing for a change of measure.
-    static func tag(_ change: Change, locale: Locale) -> LogTag? {
-        guard let text = change.text(locale: locale) else { return nil }
-        return change.isUp ? .gain(text) : .quiet(text)
-    }
 }
