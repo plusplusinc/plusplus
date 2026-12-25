@@ -6,12 +6,18 @@ commands it refuses and which it lets go.
 
 No command here is run, only read by the hook.
 """
+import contextlib
+import importlib.util
+import io
 import json
+import os
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 HOOK = ROOT / ".claude" / "hooks" / "no-scripted-edits.py"
@@ -73,30 +79,55 @@ ALLOWED = {
 }
 
 
+SPEC = importlib.util.spec_from_file_location("no_scripted_edits", HOOK)
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+def call(command, folder=ROOT):
+    return json.dumps({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(folder)})
+
+
 def hook(command, folder=ROOT):
-    call = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(folder)}
-    return subprocess.run([sys.executable, "-I", str(HOOK)], input=json.dumps(call),
-                          capture_output=True, text=True, timeout=30)
+    """The hook's exit code and stderr, run in this process: a Python started per command took
+    most of this file's time."""
+    stderr = io.StringIO()
+    with mock.patch.object(sys, "stdin", io.StringIO(call(command, folder))), \
+            contextlib.redirect_stderr(stderr):
+        return MODULE.main(), stderr.getvalue()
 
 
 class Decisions(unittest.TestCase):
     def test_a_scripted_edit_is_refused_and_told_to_use_edit(self):
         for name, command in REFUSED.items():
             with self.subTest(name):
-                result = hook(command)
-                self.assertEqual(result.returncode, 2, result.stderr)
-                self.assertIn("Make the change with Edit", result.stderr)
+                code, stderr = hook(command)
+                self.assertEqual(code, 2, stderr)
+                self.assertIn("Make the change with Edit", stderr)
 
     def test_everything_else_goes_through_silently(self):
         for name, command in ALLOWED.items():
             with self.subTest(name):
-                result = hook(command)
-                self.assertEqual((result.returncode, result.stderr), (0, ""))
+                self.assertEqual(hook(command), (0, ""))
 
     def test_another_repository_is_not_its_business(self):
         with tempfile.TemporaryDirectory() as folder:
             subprocess.run(["git", "init", "-q", folder], check=True)
-            self.assertEqual(hook("echo hello > note.md", folder).returncode, 0)
+            self.assertEqual(hook("echo hello > note.md", folder), (0, ""))
+
+
+class Wiring(unittest.TestCase):
+    def test_every_agent_that_edits_runs_it_as_the_definition_says(self):
+        """Run by its definition's own command: a moved or unexecutable hook would refuse nothing."""
+        for agent in ("builder", "edit", "verifier"):
+            with self.subTest(agent):
+                definition = (ROOT / ".claude" / "agents" / f"{agent}.md").read_text()
+                command = re.search(r"^ +command: (.*no-scripted-edits.*)$", definition, re.M)
+                self.assertIsNotNone(command, f"{agent}.md has no hook")
+                result = subprocess.run(
+                    ["/bin/sh", "-c", command[1]], input=call(REFUSED["sed"]), text=True,
+                    capture_output=True, env=os.environ | {"CLAUDE_PROJECT_DIR": str(ROOT)})
+                self.assertEqual(result.returncode, 2, result.stderr)
 
 
 if __name__ == "__main__":
