@@ -33,7 +33,7 @@ struct EquipmentListTests {
         let list = Self.list.adding(lower)
         #expect(list.all == [
             lower.id, .balanceBoard, .band, .barbell, .bench, .bicycle, Self.blocks.id, .dumbbells,
-            .exerciseBike, .jumpRope, .kettlebell, .medicineBall, .pullUpBar, .rings,
+            .exerciseBike, .jumpRope, .kettlebell, .medicineBall, .pullUpBar, .rack, .rings,
             .rowingMachine, Self.trx.id,
         ])
         #expect(list.choices.first == EquipmentChoice.none)

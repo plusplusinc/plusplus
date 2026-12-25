@@ -15,7 +15,7 @@ struct ExerciseTests {
         ("Band row", "Band"),
         ("Band shoulder dislocate", "Band"),
         ("Band-assisted pull-up", "Band, pull-up bar"),
-        ("Barbell back squat", "Barbell"),
+        ("Barbell back squat", "Barbell, rack"),
         ("Barbell bench press", "Barbell, bench"),
         ("Barbell deadlift", "Barbell"),
         ("Barbell overhead press", "Barbell"),
@@ -181,7 +181,8 @@ struct ExerciseTests {
     func equipmentNames() {
         #expect(EquipmentList.builtIn.names(of: Equipment.builtIn) == [
             "Balance board", "Band", "Barbell", "Bench", "Bicycle", "Dumbbells", "Exercise bike",
-            "Jump rope", "Kettlebell", "Medicine ball", "Pull-up bar", "Rings", "Rowing machine",
+            "Jump rope", "Kettlebell", "Medicine ball", "Pull-up bar", "Rack", "Rings",
+            "Rowing machine",
         ])
     }
 

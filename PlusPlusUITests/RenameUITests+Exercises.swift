@@ -127,7 +127,7 @@ extension RenameUITests {
             )
             searchShowsTheFirstMatch(in: app)
             app.choose("Legs", under: "Muscle")
-            app.pickerRows["Barbell back squat, Barbell"].tap()
+            app.pickerRows["Barbell back squat, Barbell, rack"].tap()
             XCTAssertTrue(search.disappears(), "The pick left the picker open")
             XCTAssertEqual(app.exerciseCount(becoming: 2), 2, "The pick added no row")
             _ = app.openPicker()
@@ -321,7 +321,11 @@ extension XCUIApplication {
             query: nil,
             id: "balance-board-hold",
         ),
-        BuiltInRow(label: "Barbell back squat, Barbell", query: nil, id: "barbell-back-squat"),
+        BuiltInRow(
+            label: "Barbell back squat, Barbell, rack",
+            query: nil,
+            id: "barbell-back-squat",
+        ),
         BuiltInRow(label: "Biceps curl, Dumbbells", query: "biceps", id: "biceps-curl"),
         BuiltInRow(label: "Push-up", query: "pushup", id: "push-up"),
         BuiltInRow(
@@ -329,7 +333,11 @@ extension XCUIApplication {
             query: nil,
             id: "balance-board-hold",
         ),
-        BuiltInRow(label: "Barbell back squat, Barbell", query: nil, id: "barbell-back-squat"),
+        BuiltInRow(
+            label: "Barbell back squat, Barbell, rack",
+            query: nil,
+            id: "barbell-back-squat",
+        ),
     ]
 
     /// The rows `testRenameAtDefaultSize` seeds, and the one it then adds through search: the

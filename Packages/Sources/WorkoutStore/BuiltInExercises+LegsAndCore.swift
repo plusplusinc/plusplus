@@ -14,10 +14,12 @@ extension Exercise {
             tags: .init(.squat, [.quads, .glutes], [.abs]),
         ),
         Self(
+            // The one barbell lift that needs a rack: a press can start from the floor, and many
+            // benches hold the bar themselves.
             id: "barbell-back-squat",
             name: "Barbell back squat",
             muscleGroups: [.legs],
-            equipment: [.barbell],
+            equipment: [.barbell, .rack],
             plan: .init(sets: 3, target: .reps(5)),
             load: .bar,
             tags: .init(.squat, [.quads, .glutes], [.hamstrings, .lowerBack]),

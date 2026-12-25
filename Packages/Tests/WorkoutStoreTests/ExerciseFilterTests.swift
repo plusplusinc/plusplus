@@ -94,6 +94,9 @@ struct ExerciseFilterTests {
         #expect(shown.contains("Biceps curl"))
         #expect(!shown.contains("Dumbbell row"))
         #expect(!shown.contains("Push-up"))
+        let barbell = names(ExerciseFilter(equipment: [.piece(.barbell)]))
+        #expect(barbell.contains("Barbell deadlift"))
+        #expect(!barbell.contains("Barbell back squat"), "It needs a rack too")
     }
 
     @Test("Arms lists the pulls the biceps help with: a face pull and a row on a machine")
