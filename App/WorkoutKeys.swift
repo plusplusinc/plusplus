@@ -70,7 +70,7 @@ private struct EndWorkoutDialog: ViewModifier {
                 }
             },
         ) {
-            // On top, farthest from the thumb and apart from Keep going.
+            // On top, farthest from the thumb.
             if !isLeftOpen || !offersFinish {
                 Button("Discard workout", role: .destructive) { asked?.discard() }
             }
