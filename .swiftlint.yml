@@ -104,9 +104,9 @@ custom_rules:
     severity: error
   workout_store_imports:
     name: "WorkoutStore imports"
-    included: "Packages/Sources/WorkoutStore/.*"
+    included: "Packages/Sources/(WorkoutStore|LiveActivity)/.*"
     regex: '^import (SwiftUI|UIKit)\b'
-    message: "WorkoutStore has no UI dependencies"
+    message: "WorkoutStore and LiveActivity have no UI dependencies"
     severity: error
   session_imports:
     name: "Session imports"

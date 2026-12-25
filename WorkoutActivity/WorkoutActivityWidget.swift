@@ -1,8 +1,8 @@
 import ActivityKit
-import DesignSystem
+import ColorTokens
+import LiveActivity
 import SwiftUI
 import WidgetKit
-import WorkoutStore
 
 /// The workout's Live Activity: the Lock Screen card, the Dynamic Island in its three sizes,
 /// and the Watch's Smart Stack card. No buttons: a tap anywhere opens the app on its workout.

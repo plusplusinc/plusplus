@@ -1,5 +1,5 @@
 ---
-paths: ["App/**", "Packages/Sources/DesignSystem/**", "WorkoutActivity/**", "PlusPlusWatch Watch App/**"]
+paths: ["App/**", "Packages/Sources/DesignSystem/**", "Packages/Sources/ColorTokens/**", "WorkoutActivity/**", "PlusPlusWatch Watch App/**"]
 ---
 
 # SwiftUI and design system

@@ -30,15 +30,15 @@ targets are the layers. A target cannot import what it does not list, so the com
 the arrows; SwiftLint custom rules catch the imports and idioms it cannot.
 
 ```
-App ──> DesignSystem   (SwiftUI only, no domain code)
+App ──> DesignSystem ──> ColorTokens   (SwiftUI only, no domain code)
  ├────> Session ──> WorkoutStore   (the open workout and its logged sets, observable; no UI)
  │         └────> Health ──> WorkoutStore   (Apple Health, via HealthKit)
  ├────> Health
- └────> WorkoutStore   (domain types, SwiftData, and workout naming; no UI)
+ └────> WorkoutStore ──> LiveActivity   (domain types, SwiftData, workout naming; no UI)
+WorkoutActivity (the widget) ──> ColorTokens, LiveActivity
 ```
 
-`Session` and `Health` ship inside the `WorkoutStore` product, so the app links them with no
-project change.
+`Session` and `Health` ship inside the `WorkoutStore` product.
 
 **These arrows are the rule, not a description.** New code goes in the lowest layer that can
 hold it, and a new layer gets a target when it has code. Nothing imports `App`.

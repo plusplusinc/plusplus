@@ -1,6 +1,6 @@
-import DesignSystem
+import ColorTokens
+import LiveActivity
 import SwiftUI
-import WorkoutStore
 
 extension WorkoutActivityState {
     /// The color of the island's key line: green while a set is up, gray while resting, paused

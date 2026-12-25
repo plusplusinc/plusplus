@@ -1,7 +1,7 @@
-import DesignSystem
+import ColorTokens
+import LiveActivity
 import SwiftUI
 import WidgetKit
-import WorkoutStore
 
 /// The workout on the Lock Screen, laid out as the workout screen's current exercise is: the
 /// exercise's name with the workout's time at the line's end, the set bars, the caption line

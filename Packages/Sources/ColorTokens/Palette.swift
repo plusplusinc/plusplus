@@ -3,10 +3,10 @@ import SwiftUI
 /// Void's value for every `ColorToken` (dark with `isVoid` on), on the screen and on a
 /// sheet, worked out from a ground and PlusPlus dark's text, active, done, and arriving colors.
 /// PlusPlus's own are the asset catalog's colorsets.
-nonisolated struct Palette: Sendable {
+package nonisolated struct Palette: Sendable {
     private let colors: [ColorToken: Color.Resolved]
 
-    subscript(_ token: ColorToken) -> Color.Resolved {
+    package subscript(_ token: ColorToken) -> Color.Resolved {
         colors[token] ?? Color.Resolved(red: 0, green: 0, blue: 0, opacity: 0)
     }
 
@@ -17,7 +17,7 @@ nonisolated struct Palette: Sendable {
     /// A sheet over Void stands on iOS's own sheet gray, a clear step up from the black
     /// screen, with every neutral on it stepped from that: in the screen's black a sheet had no
     /// edge, and a card on it none either.
-    static let voidSheet = Self(ground: 0x1C1C1E)
+    package static let voidSheet = Self(ground: 0x1C1C1E)
 
     /// The two with Increase Contrast on.
     static let voidIncreased = Self(ground: 0x000000, isIncreased: true)
