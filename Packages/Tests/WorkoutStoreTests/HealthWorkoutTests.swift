@@ -65,6 +65,38 @@ struct HealthWorkoutTests {
     }
 
     @Test(
+        "A pause made in the first set's Start in, heard with a set logged, counts from the start",
+        arguments: [
+            // Resumed once the time had started.
+            (97.0, 160.0, [(100.0, 160.0)]),
+            // Resumed before it.
+            (97, 99, []),
+            // Still paused at Finish.
+            (97, nil, [(100, 400)]),
+        ] as [(Double, Double?, [(Double, Double)])],
+    )
+    func pauseBeforeStartHeardLate(
+        start: Double,
+        end: Double?,
+        kept: [(Double, Double)],
+    ) throws {
+        let row = try WorkoutExercise.builtIn("Push-up")
+        var logged = Self.started()
+            .logging(PlannedSet(row: row.id, round: 1, side: nil), of: row, at: Self.at(120))
+            .pausing(at: Self.at(start))
+        if let end {
+            logged = logged.resuming(at: Self.at(end))
+        }
+        let finished = logged.finishing(at: Self.at(400))
+        let workout = try HealthWorkout(finished, in: .builtIn)
+        #expect(workout.start == Self.at(100))
+        #expect(workout.pauses == kept.map { start, end in
+            DateInterval(start: Self.at(start), end: Self.at(end))
+        })
+        #expect(Self.length(workout) == finished.elapsed(at: Self.at(400)))
+    }
+
+    @Test(
         "A workout whose pauses don't account for its time paused goes nowhere",
         arguments: [
             // Paused before the store kept times: its length alone.

@@ -197,15 +197,18 @@ public struct WorkoutSession: Identifiable, Equatable, Sendable {
     }
 
     /// With `pause` kept among the pauses resumed, joined with any it overlaps; one before the
-    /// time has started moves the start on instead (`resuming(at:)`). Unchanged once finished, or
-    /// by a pause of no length, as a Finish at the moment its pause began leaves (`EndAsk`).
+    /// time has started moves the start on instead (`resuming(at:)`). With a set logged the start
+    /// stays, so a pause from before it, heard late from the other device, counts from the start.
+    /// Unchanged once finished, or by a pause of no length, as a Finish at the moment its pause
+    /// began leaves (`EndAsk`).
     private func keeping(_ pause: DateInterval) -> Self {
         guard isInProgress, pause.duration > 0 else { return self }
         var kept = self
         if !isTimeStarted(at: pause.start) {
             kept.startedAt += pause.duration
-        } else {
-            kept.pauses = Self.merging(pause, into: pauses)
+        } else if pause.end > startedAt {
+            let counted = DateInterval(start: max(pause.start, startedAt), end: pause.end)
+            kept.pauses = Self.merging(counted, into: pauses)
             // The kept pauses summed as `healthWithheld` sums them, so its `==` holds; a moment
             // paused on both devices counts once.
             kept.pausedSeconds = unkeptPausedSeconds + Self.total(kept.pauses)
