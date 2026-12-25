@@ -5,7 +5,8 @@ public enum HeartRateStanding: Equatable, Sendable {
     /// No reading fresh enough to say (`HeartRate.shownFor`).
     case noReading
     /// The newest reading's beats a minute, and where they put the person. `beats` can be outside
-    /// the target while `place` is still in range: only `outsideFor` makes it too low or too high.
+    /// the target while `place` is still in range: only `margin` past it for `outsideFor` makes it
+    /// too low or too high.
     case reading(beats: Int, Place)
 
     public enum Place: Equatable, Sendable {
@@ -14,7 +15,10 @@ public enum HeartRateStanding: Equatable, Sendable {
         case tooHigh
     }
 
-    /// The seconds outside the target, with no reading back inside, before it says so.
+    /// The beats past the target's edge that count. At 3, simulated half hours along an edge
+    /// changed place 13 times each on average; at 1, 32 times.
+    static let margin = 3
+    /// The seconds `margin` past the target before it says so.
     static let outsideFor = 10.0
     /// The seconds into each set before it says too low, as the heart rate climbs.
     static let warmsUpFor = 90.0
@@ -51,18 +55,30 @@ extension LiveWorkout {
         else { return .noReading }
 
         let place = range.place(of: newest.beats)
-        // Back to the first of the readings on this side in a row. One after a gap long enough to
-        // have shown no reading starts its own wait.
-        var first = newest
+        // The readings on this side in a row. One after a gap long enough to have shown no reading
+        // starts its own wait.
+        var run = [newest]
         for reading in heard.dropFirst() {
             guard range.place(of: reading.beats) == place,
-                  first.at.timeIntervalSince(reading.at) <= HeartRate.shownFor
+                  run[run.count - 1].at.timeIntervalSince(reading.at) <= HeartRate.shownFor
             else { break }
-            first = reading
+            run.append(reading)
         }
-        let outside = clock - max(began, workoutSession.clock(at: first.at))
-        let isWarmingUp = place == .tooLow && clock - began < HeartRateStanding.warmsUpFor
-        let isSaid = outside >= HeartRateStanding.outsideFor && !isWarmingUp
+        let quietUntil = began + (place == .tooLow ? HeartRateStanding.warmsUpFor : 0)
+        // Said once `margin` past for long enough, it stays said through the rest of the run,
+        // nearer the edge or not.
+        var isSaid = false
+        var farSince: Double?
+        func say(at clock: Double) {
+            guard let farSince, clock >= quietUntil else { return }
+            isSaid = isSaid || clock - farSince >= HeartRateStanding.outsideFor
+        }
+        for reading in run.reversed() {
+            let heardAt = max(began, workoutSession.clock(at: reading.at))
+            say(at: heardAt)
+            farSince = range.isFar(reading.beats) ? farSince ?? heardAt : nil
+        }
+        say(at: clock)
         return .reading(beats: newest.beats, isSaid ? place : .inRange)
     }
 
@@ -74,6 +90,12 @@ extension LiveWorkout {
 }
 
 extension HeartRateRange {
+    /// Whether `beats` is `HeartRateStanding.margin` or more outside.
+    fileprivate func isFar(_ beats: Int) -> Bool {
+        low.map { $0 - beats >= HeartRateStanding.margin } == true
+            || high.map { beats - $0 >= HeartRateStanding.margin } == true
+    }
+
     fileprivate func place(of beats: Int) -> HeartRateStanding.Place {
         if let low, beats < low {
             .tooLow
