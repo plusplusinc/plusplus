@@ -109,6 +109,41 @@ struct SegmentTitle: View {
     }
 }
 
+/// A choice's name over its numbers, a line for each of `lines`, written in the number font it is
+/// given. Numbers too long for their part are set smaller, then wrap. One element to VoiceOver,
+/// for a label of its own.
+struct SegmentNumbers<Line>: View {
+    let title: String
+    let lines: [Line]
+    let isPicked: Bool
+    let text: (_ line: Line, _ number: Font) -> AttributedString
+
+    var body: some View {
+        VStack(spacing: Spacing.xxs) {
+            Text(title)
+                .font(.ppCaption)
+                .foregroundStyle(.pp(isPicked ? .textPrimary : .textSecondary))
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                ViewThatFits(in: .horizontal) {
+                    Text(text(line, .ppRowTitleNumber))
+                        .font(.ppRowTitle)
+                        .lineLimit(1)
+                    let smaller = Text(text(line, .ppRowDetailNumber.weight(.semibold)))
+                        .font(.ppRowDetail.weight(.semibold))
+                    smaller
+                        .lineLimit(1)
+                    smaller
+                        .multilineTextAlignment(.center)
+                }
+            }
+        }
+        .padding(Spacing.sm)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .animation(.fade, value: isPicked)
+        .accessibilityElement(children: .ignore)
+    }
+}
+
 #Preview {
     @Previewable @State var isVariable = true
     SegmentedChoice(

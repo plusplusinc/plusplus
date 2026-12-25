@@ -14,10 +14,16 @@ public struct LoggedRound: Equatable, Sendable {
         return whole.isEmpty ? sides : whole
     }
 
-    /// The set the round counts as: its lesser side, fewer reps, less time, or less far, since "per
-    /// side" claims both sides did it; a round with one side logged counts as that side.
+    /// `kept`, left before right, whichever was logged first.
+    var ordered: [LoggedSet] {
+        kept.sorted { $0.side == .left && $1.side == .right }
+    }
+
+    /// The set the round counts as: its lesser side, by the order top sets go in, the lighter,
+    /// then the one with fewer reps, less time, or less far, since "per side" claims both sides
+    /// did it; a round with one side logged counts as that side.
     public var counted: LoggedSet {
-        kept.min { $0.numbers.target.amount < $1.numbers.target.amount } ?? sides[0]
+        kept.min { TopSet.isBelow(TopSet($0.numbers), TopSet($1.numbers)) } ?? sides[0]
     }
 
     /// The round's top set.

@@ -48,6 +48,26 @@ extension FinishedSnapshotTests {
         )
     }
 
+    @Test("A set's two sides, the left picked and the right, at one weight and at two")
+    func sides() {
+        func choice(_ right: String, picked: Int) -> some View {
+            SideChoice(
+                [
+                    .init(id: 0, name: "Left", numbers: "10 × 30 lb", spoken: ""),
+                    .init(id: 1, name: "Right", numbers: right, spoken: ""),
+                ],
+                picked: picked,
+            ) { _ in }
+        }
+        assertThemedSnapshots(
+            of: screen {
+                choice("8 × 30 lb", picked: 0)
+                choice("8 × 27.5 lb", picked: 1)
+            },
+            width: Self.screenWidth,
+        )
+    }
+
     @Test("An exercise's sets: one as planned, one under, and one over and under")
     func sets() {
         assertThemedSnapshots(

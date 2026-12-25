@@ -16,7 +16,7 @@ extension LiveWorkout {
             amount = next
         }
         guard amount != start else { return nil }
-        // Back on the plan's number, it is the plan's outright, in the unit it was set in.
+        // Back on the number it follows, it follows it again, in the unit that was set in.
         var turned = amount == marks.planned ? planned : item
         if amount != marks.planned {
             if part == .target, case .reps = item.plan.target {
@@ -39,13 +39,13 @@ extension LiveWorkout {
             .left(from: item.amount(of: part)) ?? 0 ... 0
     }
 
-    /// `set`'s row at the set's numbers, and as the set is planned, where the phone's sheet for
-    /// it steps `part`.
+    /// `set`'s row at the set's numbers, and at those it follows (`numbersFollowed(by:of:)`), where
+    /// the phone's sheet for it steps `part`.
     private func turnable(
         _ part: PlanPart,
         of set: PlannedSet,
     ) -> (item: WorkoutExercise, planned: WorkoutExercise)? {
         guard sheetParts(of: set).contains(part), let row = row(of: set) else { return nil }
-        return (row.at(set, in: self), row.at(round: set.round))
+        return (row.at(set, in: self), row.at(numbersFollowed(by: set, of: row)))
     }
 }

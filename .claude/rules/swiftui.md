@@ -88,7 +88,7 @@ of the types that draw it, with its timings in named constants. Change them with
   `ExerciseForm`, `EquipmentChecklist`, `EquipmentEditor`, `BarSearchField` (`BarSearchPhase`), `FilterBar`, `ChipSheet`, `FilterButtonRow`, `CreateLabel`.
 - The title, its length (`NameAndLength`), and a generated name typing in: `TitleTextView`, `EditableTitle+Typing.swift`,
   `SuggestionTiming`. The exercise sheet: `ValueRow`, `ValueRuler` (`RulerScale`), `TimePiece`,
-  `PlanValueRow`, each set's own `SetSteps`, `SegmentedChoice`, `PiecedValue`, `ExerciseSheet.swift`, its note `NoteCard` and `NoteSheet`; a set's own, `SetSheet`. The current exercise's
+  `PlanValueRow`, each set's `SetSteps`, `SegmentedChoice`, `SideChoice`, `PiecedValue`, `ExerciseSheet.swift`, its note `NoteCard` and `NoteSheet`; a set's own, `SetSheet`. The current exercise's
   numbers: `CurrentFigures`, sized by `CurrentFigure`; `LoggedSets`.
 - Settings: `SettingsSheet` (`AppearanceChoice`, `UnitsChoice`, `HealthChoice`), `AppWeightUnit`, `AboutScreen`, `SettingRow`, `ChoiceRow`, `InfoRow`, `AppearancePicture`, `PhoneScheme`,
   `Appearance`, `Look`, `Palette`, `sheetGround(filled:)`.

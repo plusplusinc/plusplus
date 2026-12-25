@@ -34,7 +34,7 @@ struct DistanceLogTests {
         ))
         #expect(own.workoutSession.sets.first?.numbers == farther)
         #expect(own.workoutSession.sets.first?.plannedNumbers.target == Self.mile)
-        #expect(own.line(of: set.row).map { $0.numbers.lineLabel(locale: Self.locale).full }
+        #expect(own.line(of: set.row).map { $0.label(resting: false, locale: Self.locale).full }
             == ["2", "1"])
     }
 

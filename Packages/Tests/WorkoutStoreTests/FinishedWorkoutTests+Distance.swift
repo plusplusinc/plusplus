@@ -124,11 +124,11 @@ extension FinishedWorkoutTests {
         #expect(sets.map(\.planned) == [nil, "1\u{00A0}mi", nil])
         #expect(sets[1].isMore)
         #expect(sets[1].spoken == "Set 2, 1.5 miles, planned 1 mile")
-        #expect(sets.allSatisfy { $0.parts == [.target] })
+        #expect(sets.allSatisfy { $0.editable.map(\.parts) == [[.target]] })
 
         // As its sheet does: a row at the set's numbers, stepped, and put back in the workout.
         let set = sets[1].id
-        var item = try #require(sets[1].row)
+        var item = try #require(sets[1].editable.first?.row)
         #expect(item.label(of: .target) == "Distance")
         item.step(.target, by: .up)
         finished.workoutSession = finished.workoutSession

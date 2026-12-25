@@ -18,10 +18,11 @@ struct LineTests {
         ))
         let line = live.line(of: first.row)
         #expect(line.map(\.state) == [.logged, .current, .toCome])
-        #expect(line.map { $0.numbers.lineLabel(locale: Self.locale).full }
+        #expect(line.map { $0.label(resting: false, locale: Self.locale).full }
             == ["8×35", "10×35", "10×35"])
         #expect(line.map(\.set) == [first, SetNumbersTests.set(bench, round: 2), nil])
-        #expect(line[0].numbers.spoken(locale: Self.locale) == "8 reps, 35 pounds")
+        #expect(line[0].spoken(resting: false, locale: Self.locale)
+            == "logged, 8 reps, 35 pounds")
     }
 
     @Test("Labels read reps and weight, reps alone, a time, and a time with a weight")
@@ -50,7 +51,7 @@ struct LineTests {
         let first = try #require(logged.line(of: row.id).first)
         #expect(first.state == .logged)
         #expect(first.set != nil)
-        #expect(first.numbers.lineLabel(locale: Self.locale).full == "0:30")
+        #expect(first.label(resting: false, locale: Self.locale).full == "0:30")
 
         var carry = try WorkoutExercise.builtIn("Farmer\u{2019}s carry") { $0.sets = 2 }
         carry.plan.target = .time(seconds: 30)

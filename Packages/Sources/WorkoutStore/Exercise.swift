@@ -23,7 +23,7 @@ public struct Exercise: Identifiable, Equatable, Sendable {
     /// bar.
     let startsAt: StartingWeight?
     /// Whether each side is its own set. A move that alternates within a set is not per side.
-    public let isPerSide: Bool
+    public private(set) var isPerSide: Bool
     /// What it does, finer than its group, for naming a workout.
     let tags: ExerciseTags
     /// How it rests: from its tags for a built-in, from its group for one known only by that.
@@ -62,6 +62,14 @@ public struct Exercise: Identifiable, Equatable, Sendable {
         self.tags = tags
         self.restKind = restKind ?? RestKind(tags: tags)
         self.note = note.trimmedNote
+    }
+
+    /// It as one side of a set does it, whose numbers are that side's own: "10 reps", not "10 reps
+    /// per side".
+    var onOneSide: Self {
+        var side = self
+        side.isPerSide = false
+        return side
     }
 
     /// The values a new row starts with, a weight in `unit` included for an exercise that holds
