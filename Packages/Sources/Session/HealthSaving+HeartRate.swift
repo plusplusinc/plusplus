@@ -13,8 +13,8 @@ public enum HealthHeartRate: Equatable, Sendable {
     case readings([HeartRate])
 }
 
-/// Reading heart rate for the workouts already done. Saving workouts and reading heart rate are
-/// two permissions; the one sheet that asks to save asks for both.
+/// Reading heart rate for the workouts already done. Saving workouts, reading heart rate, and
+/// attaching it to them are three permissions; the one sheet that asks to save asks for all.
 extension HealthSaving {
     /// Notes that the Watch app has sent this phone a heart rate, so asking for more is worth it.
     /// Only that it has: no reading is kept.
@@ -72,9 +72,50 @@ extension HealthSaving {
             Logger.session.error("Apple Health's heart rate ask didn't come up: \(error)")
         }
     }
+
+    /// Brings up Apple's sheet for heart rate, once ever on this device, for someone who let the
+    /// app save workouts before it asked to attach heart rate to them, and returns whether it
+    /// did. Kept as asked just before the sheet goes up, so the app closed under it doesn't bring
+    /// it back. Nothing is kept while there is nothing to ask, or once `isRightMoment`, looked at
+    /// last, no longer holds.
+    ///
+    /// The sheet can cost what was allowed before. On iOS 27.3's simulator it can't be swiped
+    /// away, and from the moment it is up the app can't read heart rate until it is answered:
+    /// closed under it, Log offers to ask again (`HealthHeartRate.offers`); answered with Don't
+    /// Allow, reading stays off, and only Apple's settings turn it back on.
+    func askToAttach(while isRightMoment: () -> Bool) async -> Bool {
+        guard !isAsking, !defaults.bool(forKey: Self.askedToAttachKey) else { return false }
+        isAsking = true
+        defer { isAsking = false }
+        await refreshed()
+        guard access == .on, await client.asksToAttachHeartRate(), isRightMoment() else {
+            return false
+        }
+        defaults.set(true, forKey: Self.askedToAttachKey)
+        await askForHeartRate()
+        return true
+    }
 }
 
 extension AppSession {
+    /// Whether the screen after a workout done with the Watch is up and still: the Watch's
+    /// heart rate came for it, no trip is under way, and no workout has started since.
+    public var showsFinishWithWatch: Bool {
+        screen == .finished && trip == nil && !isInProgress
+            && finished?.heartRates.isEmpty == false
+    }
+
+    /// Asks, once ever, to attach heart rate to the workouts in Apple Health, on the screen after
+    /// one done with the Watch, then catches up: allowed, the workout just finished gets its own
+    /// (`HeartRateWait`). Refused, workouts go on saving without, and the app can no longer read
+    /// heart rate from Health either (`HealthSaving.askToAttach(while:)`).
+    public func askToAttachHeartRate() async {
+        guard showsFinishWithWatch,
+              await health.askToAttach(while: { showsFinishWithWatch })
+        else { return }
+        catchUpHealth()
+    }
+
     /// What Apple Health has of the heart rate through `workoutSession`, start to end.
     public func healthHeartRate(of workoutSession: WorkoutSession) async -> HealthHeartRate {
         guard let end = workoutSession.endedAt, end > workoutSession.startedAt else {
@@ -98,7 +139,7 @@ extension AppSession {
         heartRates.fillGaps(from: read.filter { $0.at >= start && $0.at <= now })
     }
 
-    /// Asks to read heart rate, from the page of a workout that has none to show
+    /// Asks to read heart rate, and to attach it, from the page of a workout that has none to show
     /// (`HealthHeartRate.offers`).
     public func askForHeartRate() async {
         await health.askForHeartRate()

@@ -18,8 +18,18 @@ struct FinishedScreen: View {
     let session: AppSession
 
     @State private var hasArrived = false
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    /// How long the page is seen before Apple's sheet may cover it.
+    private static let seenFor: Duration = .seconds(1)
+
+    /// Whether Apple's sheet may come up over it. Nothing on this page brings up a sheet, and
+    /// Log's prompt isn't here.
+    private var mayAsk: Bool {
+        scenePhase == .active && session.showsFinishWithWatch
+    }
 
     var body: some View {
         NavigationStack {
@@ -48,6 +58,10 @@ struct FinishedScreen: View {
                     #endif
                 }
             }
+        }
+        .task(id: mayAsk) {
+            guard mayAsk, await (try? Task.sleep(for: Self.seenFor)) != nil else { return }
+            await session.askToAttachHeartRate()
         }
     }
 

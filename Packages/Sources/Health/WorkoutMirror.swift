@@ -39,8 +39,9 @@ public struct WorkoutMirror: Sendable {
     /// Watch: runs the prepared workout session, its time counted from the date given, and its
     /// builder, which reports heart rate (`MirrorEvent.heartRate`); nothing where it already runs.
     public var run: @Sendable (Date) async -> Void
-    /// Watch: ends the workout session and discards what it collected, heart rate included: the
-    /// phone saves the workout to Apple Health from its own times.
+    /// Watch: ends the workout session and discards its workout: the phone saves the workout to
+    /// Apple Health from its own times. The heart rate collected stays in Health, for the phone
+    /// to attach once it gets there.
     public var end: @Sendable () async -> Void
     /// Watch: takes back a workout session the system kept through a relaunch, and mirrors it
     /// again; false with none.
