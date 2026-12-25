@@ -50,6 +50,9 @@ struct ExerciseSearchTests {
         ("one arm row", "Dumbbell row"),
         ("chest fly", "Dumbbell fly"),
         ("lying tricep extension", "Skull crusher"),
+        ("rope pushdown", "Triceps pushdown"),
+        ("pec deck", "Machine chest fly"),
+        ("stairmaster", "Stair climber"),
     ])
     func otherNames(query: String, name: String) {
         #expect(found(query).contains(name))
