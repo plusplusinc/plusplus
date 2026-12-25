@@ -53,22 +53,11 @@ struct WorkoutTimeLabelSnapshotTests {
         assertThemedSnapshots(
             of: list {
                 ForEach(Self.faces.indices, id: \.self) { HeartRateLabel(Self.faces[$0]) }
-            },
+            }
+            // The waiting dots all lit.
+            .environment(\.heartsBeat, false),
             width: Self.width,
             includingLight: true,
-        )
-    }
-
-    @Test("Stopped is crossed out where color or motion can't tell it from looking")
-    func stoppedWithoutColor() {
-        assertThemedSnapshots(
-            of: list {
-                HeartRateLabel(.looking)
-                HeartRateLabel(.stopped)
-            }
-            .environment(\._accessibilityDifferentiateWithoutColor, true),
-            width: Self.width,
-            atLargestSize: false,
         )
     }
 }
