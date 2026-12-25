@@ -7,15 +7,13 @@ extension PhoneLink {
         guard isConnected, running != nil else { return }
         isAnswered = false
         sayHello()
-        refreshHeartRateZones()
     }
 
-    /// Reads the zones a ride's target may name, and sends the plan again where they changed: the
-    /// Watch has only the beats a minute they came to.
-    func refreshHeartRateZones() {
-        Task { [weak self, health = session?.health] in
-            guard await health?.refreshHeartRateZones() == true else { return }
-            self?.sendPlanAgain()
-        }
+    /// Reads the zones a ride's target may name where there are none, as on a launch by the Watch
+    /// in the background. Not where there are: read with the phone locked, they would be lost
+    /// mid-ride, and the app reads them each time it comes to the front.
+    func readMissingHeartRateZones() {
+        guard let health = session?.health, health.heartRateZones.isEmpty else { return }
+        Task { await health.refreshHeartRateZones() }
     }
 }

@@ -156,8 +156,6 @@ struct WorkoutHeartRate: View {
         .task(id: scenePhase) {
             if scenePhase == .active {
                 await session.health.refreshAsksForHeartRate()
-                // A ride's target may name one, with no Watch in the workout yet.
-                await session.health.refreshHeartRateZones()
             }
         }
     }

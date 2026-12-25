@@ -4,12 +4,14 @@ import SwiftUI
 /// A ride's heart rate target in its sheet, looking and opening as the `ValueRow`s beside it do:
 /// "121–138" with "Zone 2" under the label, or "Off". Open, it holds a choice of Off and the
 /// zones, and under it two wheels for the low and the high (`RangeWheels`), turning to a zone
-/// picked. A wheel turned by hand reports its value, and the choice then has none picked.
+/// picked. A wheel turned by hand reports its value, and the choice then has none picked. Where
+/// the choices lack some, `choicesNote` under them says what those need.
 public struct HeartRateTargetRow: View {
     let note: String?
     let value: String
     let spokenValue: String
     let choices: [Choice]
+    let choicesNote: String?
     let picked: Int?
     let low: Int
     let high: Int
@@ -41,6 +43,7 @@ public struct HeartRateTargetRow: View {
         value: String,
         spokenValue: String,
         choices: [Choice],
+        choicesNote: String? = nil,
         picked: Int?,
         low: Int,
         high: Int,
@@ -56,6 +59,7 @@ public struct HeartRateTargetRow: View {
         self.value = value
         self.spokenValue = spokenValue
         self.choices = choices
+        self.choicesNote = choicesNote
         self.picked = picked
         self.low = low
         self.high = high
@@ -136,6 +140,14 @@ public struct HeartRateTargetRow: View {
                     .accessibilityLabel(choice?.spoken ?? "")
             }
             .dynamicTypeSize(...(choices.count < 3 ? .accessibility5 : Self.largestInARow))
+            if let choicesNote {
+                Text(choicesNote)
+                    .font(.ppRowDetail)
+                    .foregroundStyle(.pp(.textSecondary))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, ValueRowFill.inset - ValueRowFill.controlInset)
+            }
             RangeWheels(
                 lower: low,
                 upper: high,

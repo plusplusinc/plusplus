@@ -98,7 +98,8 @@ public struct ExercisePlan: Equatable, Sendable {
     public var distanceBySet = SetValues<Double>()
     /// Amounts in `weight`'s unit.
     public var weightBySet = SetValues<Double>()
-    /// The heart rate to hold. Nil only for an exercise that isn't a ride.
+    /// The heart rate to hold, `.neverSet` until someone sets it. Nil only for an exercise that
+    /// isn't a ride.
     public var heartRateTarget: HeartRateTarget?
     /// After each set, the last included, which is the way to the next exercise.
     public var rest: Rest

@@ -47,8 +47,8 @@ final class FakeHealth: Sendable {
     let heartRates = Mutex<[HeartRate]?>([])
     /// The stretch of each read.
     let heartRateReads = Mutex<[DateInterval]>([])
-    /// The person's zones.
-    let heartRateZones = Mutex<[HeartRateRange]>([])
+    /// The person's zones, or nil to throw at a read.
+    let heartRateZones = Mutex<[HeartRateRange]?>([])
     /// Whether the next save waits for `release()`.
     let holdsNext = Mutex(false)
     private let held = Mutex<CheckedContinuation<Void, Never>?>(nil)
@@ -180,7 +180,10 @@ final class FakeHealth: Sendable {
                 guard let heartRates = self.heartRates.withLock({ $0 }) else { throw SaveFailed() }
                 return heartRates
             },
-            heartRateZones: { self.heartRateZones.withLock { $0 } },
+            heartRateZones: {
+                guard let zones = self.heartRateZones.withLock({ $0 }) else { throw SaveFailed() }
+                return zones
+            },
         )
     }
 }

@@ -15,7 +15,9 @@ extension WorkoutScreen {
         return RideHeartRate(
             session: session,
             live: shown,
+            row: id,
             range: range,
+            kept: rideHold,
             isShown: isDoing,
             isSpoken: isSpoken,
         )
@@ -33,21 +35,22 @@ extension WorkoutScreen {
 
 /// A ride's `HeartRateBar`, read each second while its set runs, as its rule waits on the clock
 /// (`LiveWorkout.heartRateStanding(_:in:at:)`). A view of its own, so a reading draws it again and
-/// not the whole workout screen.
+/// not the whole workout screen. It is on the screen twice, seen and spoken, both drawn from the
+/// one `RideHold`, whose seconds the one seen keeps.
 struct RideHeartRate: View {
     let session: AppSession
     let live: LiveWorkout
+    let row: WorkoutExercise.ID
     let range: HeartRateRange
+    let kept: RideHold
     /// Whether the set runs. Not, it fades as it last stood.
     let isShown: Bool
     let isSpoken: Bool
 
-    @State private var second = Date.now
-    @State private var last = KeptHold()
     @Environment(\.locale) private var locale
 
     var body: some View {
-        let bar = HeartRateBar(hold(at: max(second, .now)))
+        let bar = HeartRateBar(hold)
         ZStack {
             if isSpoken {
                 // The element alone, where the row's own bar can't be one.
@@ -60,27 +63,39 @@ struct RideHeartRate: View {
         .animation(.fade, value: isShown)
         .accessibilityShown(isShown && isSpoken)
         .task(id: isShown) {
-            while isShown, !Task.isCancelled {
-                second = .now
+            while isShown, !isSpoken, !Task.isCancelled {
+                kept.second = .now
                 try? await Task.sleep(for: .seconds(1))
             }
         }
     }
 
-    private func hold(at now: Date) -> HeartRateHold {
-        if isShown || last.hold == nil {
-            last.hold = HeartRateHold(
-                range,
-                live.heartRateStanding(
-                    readings(at: now),
-                    in: session.health.heartRateZones,
-                    at: now,
-                ),
-                isPaused: live.workoutSession.isPaused,
-                locale: locale,
-            )
+    private var hold: HeartRateHold {
+        let drawn = RideHold.Drawn(
+            second: kept.second,
+            readings: session.heartRates.count,
+            newest: session.heartRates.last,
+            row: row,
+            range: range,
+            workoutSession: live.workoutSession,
+        )
+        if let last = kept.last, last.drawn == drawn || !isShown && last.drawn.row == row {
+            return last.hold
         }
-        return last.hold ?? HeartRateHold(range, nil, isPaused: false, locale: locale)
+        let now = max(kept.second, .now)
+        let hold = HeartRateHold(
+            range,
+            kept.follower.standing(
+                of: live,
+                readings(at: now),
+                in: session.health.heartRateZones,
+                at: now,
+            ),
+            isPaused: live.workoutSession.isPaused,
+            locale: locale,
+        )
+        kept.last = (drawn, hold)
+        return hold
     }
 
     private func readings(at now: Date) -> [HeartRate] {
@@ -93,9 +108,24 @@ struct RideHeartRate: View {
     }
 }
 
-/// The bar last drawn, read, not observed, so keeping it redraws nothing.
-private final class KeptHold {
-    var hold: HeartRateHold?
+/// A ride's bar as last worked out, which every view of it draws, so a second or a reading is
+/// worked out once. Only `second` is observed: keeping the rest redraws nothing.
+@Observable
+final class RideHold {
+    /// The last second kept, which draws the bar again.
+    var second = Date.now
+    @ObservationIgnored var follower = HeartRateFollower()
+    @ObservationIgnored var last: (drawn: Drawn, hold: HeartRateHold)?
+
+    /// What a bar was worked out from.
+    struct Drawn: Equatable {
+        let second: Date
+        let readings: Int
+        let newest: HeartRate?
+        let row: WorkoutExercise.ID
+        let range: HeartRateRange
+        let workoutSession: WorkoutSession
+    }
 }
 
 extension HeartRateHold {

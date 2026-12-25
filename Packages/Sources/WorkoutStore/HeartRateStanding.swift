@@ -50,27 +50,95 @@ extension LiveWorkout {
         in zones: [HeartRateRange],
         at now: Date,
     ) -> HeartRateStanding? {
-        let clock = workoutSession.clock(at: now)
-        let began = currentSetBegan
-        guard let range = heartRateRange(in: zones), clock >= began else { return nil }
-        let heard = readings.reversed().drop { $0.at > now }
-        guard let newest = heard.first, now.timeIntervalSince(newest.at) <= HeartRate.shownFor
-        else { return .noReading }
-
-        // The set's readings, from the last one before it, which still stands as it begins.
-        let set = heard.prefix { workoutSession.clock(at: $0.at) > began }.count + 1
-        var tracker = PlaceTracker(range: range, began: began)
-        for reading in heard.prefix(set).reversed() {
-            tracker.hear(reading, clock: max(began, workoutSession.clock(at: reading.at)))
-        }
-        tracker.wait(until: clock)
-        return .reading(beats: newest.beats, tracker.place)
+        var follower = HeartRateFollower()
+        return follower.standing(of: self, readings, in: zones, at: now)
     }
 
     /// The clock as the current set begins: its "Start in" over, or, with none, the rest before it.
-    private var currentSetBegan: Double {
+    fileprivate var currentSetBegan: Double {
         setCount?.startClock ?? rest()?.leaveClock
             ?? workoutSession.sets.last?.clockWhenLogged ?? 0
+    }
+}
+
+/// Works out `LiveWorkout.heartRateStanding(_:in:at:)` again and again as a set runs, hearing each
+/// reading once. It starts the set over only where something under what it has heard changed: the
+/// target, the set, a pause, or the readings themselves.
+public struct HeartRateFollower: Sendable {
+    private var basis: Basis?
+    private var tracker: PlaceTracker?
+    /// How many of the readings are heard or skipped, and the first and last of those.
+    private var count = 0
+    private var ends: [HeartRate] = []
+    /// Every reading heard, those heard again included, for the tests.
+    private(set) var heard = 0
+
+    public init() { }
+
+    /// What a heard reading's place on the workout's clock, and its judging, came from.
+    private struct Basis: Equatable, Sendable {
+        let range: HeartRateRange
+        let began: Double
+        let startedAt: Date
+        let pausedAt: Date?
+        let pausedSeconds: Double
+        let pauses: [DateInterval]
+        let endedAt: Date?
+        let hasSets: Bool
+    }
+
+    public mutating func standing(
+        of live: LiveWorkout,
+        _ readings: [HeartRate],
+        in zones: [HeartRateRange],
+        at now: Date,
+    ) -> HeartRateStanding? {
+        let session = live.workoutSession
+        let clock = session.clock(at: now)
+        let began = live.currentSetBegan
+        guard let range = live.heartRateRange(in: zones), clock >= began else { return nil }
+        let basis = Basis(
+            range: range,
+            began: began,
+            startedAt: session.startedAt,
+            pausedAt: session.pausedAt,
+            pausedSeconds: session.pausedSeconds,
+            pauses: session.pauses,
+            endedAt: session.endedAt,
+            hasSets: !session.sets.isEmpty,
+        )
+        if self.basis != basis || !continues(readings, at: now) {
+            self.basis = basis
+            tracker = nil
+            // The set's readings, from the last one before it, which still stands as it begins.
+            count = readings.lastIndex { $0.at <= now && session.clock(at: $0.at) <= began } ?? 0
+        }
+        while count < readings.count, readings[count].at <= now {
+            let reading = readings[count]
+            let at = session.clock(at: reading.at)
+            // One heard late, from before the set still, stands in for the last before it.
+            var next = at > began ? tracker : nil
+            next = next ?? PlaceTracker(range: range, began: began)
+            next?.hear(reading, clock: max(began, at))
+            tracker = next
+            count += 1
+            heard += 1
+        }
+        ends = !isEmpty ? [readings[0], readings[count - 1]] : []
+
+        guard !isEmpty, var tracker,
+              now.timeIntervalSince(readings[count - 1].at) <= HeartRate.shownFor
+        else { return .noReading }
+        // On a copy: a reading still to come may be from before `now`.
+        tracker.wait(until: clock)
+        return .reading(beats: readings[count - 1].beats, tracker.place)
+    }
+
+    /// Whether `readings` only added to those heard, none of which is past `now`.
+    private func continues(_ readings: [HeartRate], at now: Date) -> Bool {
+        guard !isEmpty else { return true }
+        return readings.count >= count && [readings[0], readings[count - 1]] == ends
+            && readings[count - 1].at <= now
     }
 }
 

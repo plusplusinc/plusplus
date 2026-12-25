@@ -50,19 +50,18 @@ extension HealthSaving {
         }
     }
 
-    /// Reads the person's zones, and returns whether they changed. A read that fails keeps those
-    /// of the last.
-    @discardableResult
-    public func refreshHeartRateZones() async -> Bool {
+    /// Reads the person's zones. A read that fails leaves none, as those of the last may no longer
+    /// be theirs, or allowed; one called off, as by a sheet closing, changes nothing.
+    public func refreshHeartRateZones() async {
+        var zones: [HeartRateRange] = []
         do {
-            let zones = try await client.heartRateZones()
-            guard zones != heartRateZones else { return false }
-            heartRateZones = zones
-            return true
+            zones = try await client.heartRateZones()
         } catch {
             Logger.session.error("Apple Health's heart rate zones didn't load: \(error)")
-            return false
         }
+        guard !Task.isCancelled, zones != heartRateZones else { return }
+        heartRateZones = zones
+        onHeartRateZones?()
     }
 
     /// Brings up Apple's sheet for heart rate alone.

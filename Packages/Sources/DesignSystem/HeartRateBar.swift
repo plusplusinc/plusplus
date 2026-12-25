@@ -93,6 +93,8 @@ public struct HeartRateBar: View {
         let outline: CGFloat
         let number: CGFloat
         let textStyle: Font.TextStyle
+        /// The page's own color, which the empty slot shows.
+        let page: Color
 
         public static let phone = Self(
             slot: CGSize(width: 132, height: 40),
@@ -101,6 +103,7 @@ public struct HeartRateBar: View {
             outline: 2,
             number: 20,
             textStyle: .title3,
+            page: .pp(.background),
         )
         public static let watch = Self(
             slot: CGSize(width: 62, height: 28),
@@ -109,6 +112,8 @@ public struct HeartRateBar: View {
             outline: 2,
             number: 13,
             textStyle: .footnote,
+            // The Watch's pages are black, not its palette's ground.
+            page: .black,
         )
     }
 
@@ -183,7 +188,7 @@ public struct HeartRateBar: View {
     private var slot: some View {
         // Circular ends: the default's smoothed ones meet the line's sides in a visible corner.
         Capsule(style: .circular)
-            .fill(.pp(place == .inRange ? .accent : .background))
+            .fill(place == .inRange ? .pp(.accent) : measures.page)
             .overlay {
                 Capsule(style: .circular).strokeBorder(
                     .pp(isQuiet ? .toDo : place == .inRange ? .accent : .accentThin),

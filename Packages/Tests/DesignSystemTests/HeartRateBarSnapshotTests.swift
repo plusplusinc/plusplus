@@ -34,10 +34,13 @@ struct HeartRateBarSnapshotTests {
     @Test("The Watch's size")
     func watch() {
         assertThemedSnapshots(
-            of: screen {
+            // Over black, as the Watch's pages are.
+            of: VStack(spacing: Spacing.lg) {
                 HeartRateBar(.sample(129), measures: .watch, showsTarget: false)
                 HeartRateBar(.sample(112, .tooLow), measures: .watch, showsTarget: false)
-            },
+            }
+            .padding(Spacing.md)
+            .background(.black),
             width: 200,
             atLargestSize: false,
         )

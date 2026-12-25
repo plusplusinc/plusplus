@@ -19,6 +19,8 @@ struct WatchMiddle: View {
     var set: PlannedSet?
     var isQuiet = false
     var countLeft: Double?
+    /// The largest share of its full size a timed set's count is drawn at.
+    var countScale: CGFloat = 1
     /// The figures in words, one for each (`WatchFace.spokenFigures`).
     var spokenFigures: [String] = []
     /// What each figure is to the crown (`WatchFace.turns`) and called, and the one that has it.
@@ -118,7 +120,7 @@ struct WatchMiddle: View {
                 }
             case let .timed(time):
                 ShrunkToFit { scale in
-                    count(time, scale: scale)
+                    count(time, scale: scale * countScale)
                 }
             case let .allLogged(count, detail):
                 // Fitted high only, so its words are measured at the page's width: fitted

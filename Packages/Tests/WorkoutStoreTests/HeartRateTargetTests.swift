@@ -12,12 +12,14 @@ struct HeartRateTargetTests {
         HeartRateRange(low: 133, high: nil),
     ]
 
-    @Test("A ride starts on zone 2, and nothing else has a target")
+    @Test("A ride starts with none set, held to zone 2, and nothing else has a target")
     func starts() {
         for exercise in Exercise.builtIn {
             let target = exercise.defaultPlan(in: .pounds).heartRateTarget
-            #expect(target == (exercise.course == .bike ? .zone(2) : nil), "\(exercise.name)")
+            #expect(target == (exercise.course == .bike ? .neverSet : nil), "\(exercise.name)")
         }
+        #expect(HeartRateTarget.neverSet.range(in: Self.zones) == Self.zones[1])
+        #expect(HeartRateTarget.neverSet.range(in: []) == nil)
     }
 
     @Test("A zone is the person's own, and one they don't have is no target")
@@ -73,6 +75,18 @@ struct HeartRateTargetTests {
         #expect(merged.sets == 4)
         #expect(merged.heartRateTarget == Self.own)
         #expect(edited.merging(meanwhile, since: base) == merged)
+        #expect(base.merging(meanwhile, since: base).heartRateTarget == .neverSet)
+    }
+
+    @Test(
+        "A ride reread through a changed list of exercises has its target, or none set, still",
+        arguments: [HeartRateTarget.neverSet, .zone(2), .off],
+    )
+    func rereads(target: HeartRateTarget) throws {
+        var row = try DistanceTests.row("cycling", in: .pounds)
+        row.plan.heartRateTarget = target
+        let read = Workout(exercises: [row]).read(as: ExerciseList(created: []))
+        #expect(read.exercises.map(\.plan.heartRateTarget) == [target])
     }
 
     @Test("A ride added again starts at the target it was last set to")
@@ -84,6 +98,14 @@ struct HeartRateTargetTests {
         let start = row.exercise
             .startingPlan(in: .pounds, lastSet: last, lastLogged: nil, on: nil)
         #expect(start.heartRateTarget == .off)
+
+        // Another ride's sets changed, its target never set, leaves the one last set.
+        let sets = LastNumbers(row.plan, setAt: .now, keeping: last)
+        #expect(sets.numbers.heartRateTarget == .off)
+        let never = LastNumbers(row.plan, setAt: .now)
+        #expect(never.numbers.heartRateTarget == nil)
+        #expect(row.exercise.startingPlan(in: .pounds, lastSet: never, lastLogged: nil, on: nil)
+            .heartRateTarget == .neverSet)
     }
 
     /// `workout` as the Watch reads it.
@@ -96,6 +118,7 @@ struct HeartRateTargetTests {
     func wire() throws {
         var ride = try DistanceTests.row("cycling", in: .pounds)
         let targets: [(HeartRateTarget?, HeartRateRange?)] = [
+            (.neverSet, Self.zones[1]),
             (.zone(1), Self.zones[0]),
             (.zone(2), Self.zones[1]),
             (.zone(3), Self.zones[2]),

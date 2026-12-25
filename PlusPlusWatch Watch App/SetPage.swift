@@ -57,12 +57,13 @@ struct SetPage: View {
                 .watchPart(.progress)
             }
         } middle: {
-            MiddleOverBar(hold: hold) {
+            MiddleOverBar(hold: hold) { countScale in
                 WatchMiddle(
                     middle: middle,
                     set: face.set,
                     isQuiet: face.isQuiet,
                     countLeft: face.countLeft,
+                    countScale: countScale,
                     spokenFigures: face.spokenFigures,
                     turns: face.turns,
                     turnNames: face.turnNames,

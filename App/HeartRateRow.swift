@@ -3,8 +3,9 @@ import SwiftUI
 import WorkoutStore
 
 /// The exercise sheet's Heart rate row, on a ride: Off, one of the person's zones in Apple Health,
-/// or a range of their own from its wheels. With no zones, Off and "Your own range" alone, and a
-/// zone chosen before reads Off.
+/// or a range of their own from its wheels. One never set shows as the zone it is held to. With no
+/// zones, Off and "Your own range" alone, with what zones need under them, and a zone chosen
+/// before reads Off.
 struct HeartRateRow: View {
     @Binding var target: HeartRateTarget?
     /// The person's, the easiest first.
@@ -18,6 +19,13 @@ struct HeartRateRow: View {
 
     /// The choice that isn't a zone's number or 0, Off.
     private static let ownRange = -1
+    /// Apps can't tell being refused from there being nothing to read, so it says both.
+    private static var needsForZones: String {
+        String(localized: """
+        To use zones, add your date of birth in Apple Health and let PlusPlus read your heart rate.
+        """)
+    }
+
     /// The wheels' range until a zone or a range has been shown.
     private static let start = HeartRateRange(low: 120, high: 140)
 
@@ -31,6 +39,7 @@ struct HeartRateRow: View {
                 String(localized: "\($0.spoken(locale: locale)) beats per minute")
             } ?? String(localized: "Off"),
             choices: choices,
+            choicesNote: zones.isEmpty ? Self.needsForZones : nil,
             picked: picked,
             low: wheels.low,
             high: wheels.high,
@@ -47,15 +56,15 @@ struct HeartRateRow: View {
     /// The range the wheels show.
     private var shown: HeartRateRange {
         target?.range(in: zones) ?? lastRange
-            ?? HeartRateTarget.zone(2).range(in: zones) ?? Self.start
+            ?? HeartRateTarget.neverSet.range(in: zones) ?? Self.start
     }
 
     private var note: String? {
         guard target?.range(in: zones) != nil else { return nil }
-        return switch target {
+        return switch target?.held {
         case let .zone(number): Self.name(ofZone: number, locale: locale)
         case .range: String(localized: "Your own range")
-        case .off, nil: nil
+        case .off, .neverSet, nil: nil
         }
     }
 
@@ -80,10 +89,10 @@ struct HeartRateRow: View {
 
     private var picked: Int? {
         guard target?.range(in: zones) != nil else { return 0 }
-        return switch target {
+        return switch target?.held {
         case let .zone(number): number
         case .range: zones.isEmpty ? Self.ownRange : nil
-        case .off, nil: 0
+        case .off, .neverSet, nil: 0
         }
     }
 

@@ -34,7 +34,7 @@ extension PlanNumbers {
             secondsBySet: plan.secondsBySet,
             distanceBySet: plan.distanceBySet,
             weightBySet: plan.weightBySet,
-            heartRateTarget: plan.heartRateTarget,
+            heartRateTarget: plan.heartRateTarget == .neverSet ? nil : plan.heartRateTarget,
         )
         switch plan.target {
         case let .reps(count): reps = count
