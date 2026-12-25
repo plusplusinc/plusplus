@@ -81,14 +81,14 @@ of the types that draw it, with its timings in named constants. Change them with
   `WorkoutActivity/`, which links no package: its colorsets copy `DesignSystem`'s. What they
   show is `LiveWorkout.activityState(at:locale:)`'s.
 - Drawer, Workouts: `SideDrawer`, `DrawerPhase`, `DrawerSwipe`, `DrawerMenu`, `DrawerButtonStyle`,
-  `WorkoutsScreen`, `WorkoutRow`, `LengthSheet`, `NeedsHeader`. The drawer's mark and a trip through it: `drawerMarks()`, `DrawerTripMotion`,
-  `AppSession.show(_:after:throughDrawer:markWait:)`. Routine: `WeekScreen`, `DayToggles`, `OrderRow`, `RowArrival`, `OrderTurn`, `WorkoutNext`, `WorkoutScreen+Week.swift` (`NextMenu`).
+  `WorkoutsScreen`, `WorkoutRow`, `LengthSheet`, `NeedsHeader`. The drawer's mark and its trip: `drawerMarks()`, `DrawerTripMotion`,
+  `AppSession.show(_:after:throughDrawer:markWait:)`. Routine: `WeekScreen`, `DayToggles`, `OrderRow`, `RowArrival`, `OrderTurn`, `WorkoutNext`, `NextMenu`; times, `DayTimes`, `TimeSheet` (`FittingSheet`), `TimeCards.swift`, `ClockWheel`.
 - Log: `LogScreen`, `+Calendar`, `+List`, `FinishedWorkoutView`, `OpenedExercise`, `HeartRateScroll`, `Fold`, `DayCalendar`, `DayGrid`, `LogRow`,
   `PillButtonStyle`, `WorkoutLog`, `LogWeeks`, `PromptRow`, `QuietOffer`, `CutAway`. Add exercise, Customize: `ExercisePicker`, `ExerciseListView`, `CustomizeScreen`,
   `ExerciseForm`, `EquipmentChecklist`, `EquipmentEditor`, `BarSearchField` (`BarSearchPhase`), `FilterBar`, `ChipSheet`, `FilterButtonRow`, `CreateLabel`.
 - The title, its length (`NameAndLength`), and a generated name typing in: `TitleTextView`, `EditableTitle+Typing.swift`,
   `SuggestionTiming`. The exercise sheet: `ValueRow`, `ValueRuler` (`RulerScale`), `TimePiece`,
-  `PlanValueRow`, each set's own `SetSteps`, `SegmentedChoice`, `PiecedValue`, `ExerciseSheet.swift`, its note `NoteCard` and `NoteSheet`; a set's own, `SetSheet` (`SheetFit`). The current exercise's
+  `PlanValueRow`, each set's own `SetSteps`, `SegmentedChoice`, `PiecedValue`, `ExerciseSheet.swift`, its note `NoteCard` and `NoteSheet`; a set's own, `SetSheet`. The current exercise's
   numbers: `CurrentFigures`, sized by `CurrentFigure`; `LoggedSets`.
 - Settings: `SettingsSheet` (`AppearanceChoice`, `UnitsChoice`, `HealthChoice`), `AppWeightUnit`, `AboutScreen`, `SettingRow`, `ChoiceRow`, `InfoRow`, `AppearancePicture`, `PhoneScheme`,
   `Appearance`, `Look`, `Palette`, `sheetGround(filled:)`.

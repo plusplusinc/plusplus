@@ -5,18 +5,19 @@ import UIKit
 final class BackgroundLanding {
     private var task = UIBackgroundTaskIdentifier.invalid
 
-    /// Runs `writes`, with iOS asked to hold off suspending the app until they have landed.
-    static func land(_ writes: @escaping @MainActor () async -> Void) {
+    /// Runs `writes`, with iOS asked to hold off suspending the app until they have landed. iOS
+    /// logs `name` for one that never does.
+    static func land(_ name: String, _ writes: @escaping @MainActor () async -> Void) {
         let landing = BackgroundLanding()
-        landing.begin()
+        landing.begin(name)
         Task {
             await writes()
             landing.end()
         }
     }
 
-    private func begin() {
-        task = UIApplication.shared.beginBackgroundTask(withName: "Save edits") { self.end() }
+    private func begin(_ name: String) {
+        task = UIApplication.shared.beginBackgroundTask(withName: name) { self.end() }
     }
 
     /// Ends the task once, whether the writes landed or the time ran out first.

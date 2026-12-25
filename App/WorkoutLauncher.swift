@@ -1,6 +1,7 @@
 import DesignSystem
 import Health
 import OSLog
+import Reminders
 import Session
 import SwiftUI
 import WorkoutStore
@@ -71,13 +72,15 @@ struct WorkoutLauncher: View {
             // A ruler's value still held saves as the app starts to leave the front: it may not
             // come back. The notification arrives 10 to 20 ms before the scene phase changes
             // (measured on iOS 27.2); both come about 0.3 s after Home is pressed. iOS is asked
-            // to hold off suspending the app until every write sent has landed.
+            // to hold off suspending the app until every write sent has landed, and apart from
+            // them, so neither waits for the other, until the reminders have.
             .onReceive(
                 NotificationCenter.default
                     .publisher(for: UIApplication.willResignActiveNotification),
             ) { _ in
                 session.saveHeld()
-                BackgroundLanding.land { await session.landWritesForLeaving() }
+                BackgroundLanding.land("Save edits") { await session.landWritesForLeaving() }
+                BackgroundLanding.land("Send reminders") { await session.landReminders() }
             }
             .onChange(of: scenePhase) { _, phase in
                 // Fed every phase, the background included, or it never knows the app left.
@@ -91,6 +94,8 @@ struct WorkoutLauncher: View {
                     }
                     // A rest or count may have moved on while the app was away.
                     activity?.refresh()
+                    // Notifications may have been turned on or off in iOS Settings.
+                    Task { await session.reminders.refresh() }
                     Task {
                         // What stopped a write, such as full storage, may be over.
                         await session.retryWrites()
@@ -140,6 +145,7 @@ struct WorkoutLauncher: View {
                     // screen opens on the workout.
                     session.catchUp()
                     link = link(to: session)
+                    session.followReminderTaps { UIApplication.shared.isCovered }
                     activity = WorkoutActivityKeeper(session: session)
                     // On the Workouts list, after a finish, the list is read before the first
                     // frame, so it never shows empty and then fills.
@@ -155,6 +161,7 @@ struct WorkoutLauncher: View {
                     // After the first frame, so HealthKit stays off the way to it: a finish
                     // whose save never happened, as with the app closed right after, goes now.
                     session.catchUpHealth()
+                    await session.reminders.refresh()
                 }
         }
     }
@@ -198,6 +205,16 @@ struct WorkoutLauncher: View {
         #endif
     }
 
+    /// The system's notifications; none for a launch from an empty store, as the UI tests start,
+    /// whose plan is no one's.
+    private var reminderClient: ReminderClient {
+        #if DEBUG
+        resetsStore ? .unavailable : .live
+        #else
+        .live
+        #endif
+    }
+
     /// Today; in a debug build, `-today` can set another day (`LaunchOptions.today`).
     private var now: () -> Date {
         #if DEBUG
@@ -224,6 +241,8 @@ struct WorkoutLauncher: View {
             #if DEBUG
             if resetsStore {
                 try await LaunchOptions.resetStore(opened, weightUnit: weightUnit, namer: namer)
+                // An earlier launch's, of workouts now gone, which this one won't replace.
+                try await ReminderClient.live.replace([])
             }
             #endif
             return try await AppSession(
@@ -232,6 +251,7 @@ struct WorkoutLauncher: View {
                 now: now(),
                 namer: namer,
                 health: HealthSaving(client: healthClient),
+                reminders: WorkoutReminders(client: reminderClient),
             )
         } catch is Store.SavedByNewerVersion {
             Logger.app.error("A newer version saved the store: asking for the update")
@@ -241,6 +261,15 @@ struct WorkoutLauncher: View {
         }
         store = nil
         return nil
+    }
+}
+
+extension UIApplication {
+    /// Whether a sheet, an alert, or a dialog is up over the app, whichever screen showed it.
+    fileprivate var isCovered: Bool {
+        connectedScenes.compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .contains { $0.rootViewController?.presentedViewController != nil }
     }
 }
 

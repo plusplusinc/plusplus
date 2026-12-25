@@ -1,6 +1,7 @@
 import DesignSystem
 import Health
 import OSLog
+import Reminders
 import Session
 import SwiftUI
 import WorkoutStore
@@ -21,11 +22,13 @@ struct PlusPlusApp: App {
         namer = LaunchOptions.usesFallbackNames ? .muscleGroupsOnly : .standard
         resetsStore = LaunchOptions.resetsStore
         // A fresh start forgets the appearance and weight unit chosen too, before they are read,
-        // and the removals Health is owed and the offer of Log's prompt to sync, so a UI test's
-        // never reach a later launch.
+        // the removals Health is owed, the offer of Log's prompt to sync, and the reminder, so a UI
+        // test's never reach a later launch.
         // A launch argument (`-appearance light`) still answers, from its own domain.
         if resetsStore {
-            for key in Look.keys + HealthSaving.keys + [AppWeightUnit.key] {
+            for key in Look.keys + HealthSaving.keys + WorkoutReminders.keys
+                + [AppWeightUnit.key]
+            {
                 UserDefaults.standard.removeObject(forKey: key)
             }
         }
@@ -41,6 +44,8 @@ struct PlusPlusApp: App {
         // At launch, before anything else, so a mirrored session the Watch starts is never
         // missed (Apple's `workoutSessionMirroringStartHandler`).
         WorkoutMirror.listen()
+        // Before the launch ends too, so the tap on a reminder that launched the app is heard.
+        ReminderClient.listen()
     }
 
     var body: some Scene {

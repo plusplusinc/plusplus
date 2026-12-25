@@ -5,7 +5,8 @@ import WorkoutStore
 
 /// Routine, the drawer's place between Workouts and Log: the days you train and the workouts
 /// in the order they come up (`WeekPlan`). Under the large title, `daysGap` below it, the days
-/// on the page's ground, then `daysGap` again to the Workouts card, and under it the order's
+/// on the page's ground, close under them their times (`DayTimes`), which open their sheet
+/// (`TimeSheet`), then `daysGap` again to the Workouts card, and under it the order's
 /// card, with no headings; VoiceOver hears "Days" as a header before the days, and each card's
 /// name, "Workouts", "Order" (`Card`). The days: seven round toggles in the phone's week, its
 /// first day first as Log's calendar, today ringed in green outside its circle, each tap the
@@ -91,6 +92,8 @@ struct WeekScreen: View {
     @State private var held: [Workout]?
     /// Shuffle's turn on or off (`choose(_:)`).
     @State var shuffleTurn = OrderTurn<WeekPlan.Ordering>()
+    @State var isSettingTime = false
+    @Environment(\.locale) var locale
     @Environment(\.weightUnit) private var weightUnit
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
@@ -144,7 +147,9 @@ struct WeekScreen: View {
                                 session.toggleTrainingDay(day)
                             }
                         }
-                        .padding(.bottom, Self.daysGap)
+                        .padding(.bottom, Spacing.sm)
+                        dayTimes
+                            .padding(.bottom, Self.daysGap)
                         listCard(hasRows: lastShown != nil) {
                             // With Reduce Motion, a new order from the switch crossfades in its
                             // place: the stacks overlap as one goes and the other comes.
@@ -287,6 +292,7 @@ struct WeekScreen: View {
                 .presentationDetents([.medium, .large], selection: $addDetent)
                 .sheetGround(filled: false)
             }
+            .sheet(isPresented: $isSettingTime) { TimeSheet(session: session) }
         }
         .endWorkoutDialog(choosing: $pushedEnd, session: session)
         // Routine left, which a push over it isn't: a created workout's row still waits then.

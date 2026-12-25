@@ -1,3 +1,4 @@
+import DesignSystem
 import SwiftUI
 
 /// The height a sheet stands at to fit its content, and the one it left for it.
@@ -16,10 +17,72 @@ struct SheetFit: Equatable {
     }
 }
 
-extension View {
-    /// Stands this sheet at `fit`'s height, moving there in the animation that changes it.
-    func sheetFits(_ fit: SheetFit) -> some View {
-        modifier(FittedSheet(shown: fit.height ?? 0, fit: fit))
+/// A sheet as tall as what it holds, with an inline title, the system's Close, and the drag
+/// indicator: it grows and shrinks with its content, in the motion of the row that opens or
+/// closes in it, and scrolls only where the screen is too short for it: to its end as
+/// `needsEnd` turns true, when something to act on has come in there.
+struct FittingSheet<Content: View>: View {
+    let title: String
+    var needsEnd = false
+    @ViewBuilder let content: Content
+
+    @State private var fitted = SheetFit()
+    @State private var position = ScrollPosition()
+    /// `needsEnd` has turned true, and the sheet hasn't come to its new height: scrolled to before
+    /// then, the end is where it was.
+    @State private var owesEnd = false
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                content.padding(Spacing.md)
+            }
+            .scrollPosition($position)
+            .onChange(of: needsEnd) { owesEnd = needsEnd }
+            .scrollBounceBehavior(.basedOnSize)
+            .onScrollGeometryChange(for: CGFloat?.self, of: fittingHeight) { _, height in
+                fit(height)
+            }
+            .background(Color.pp(.background))
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .close) { dismiss() }
+                }
+            }
+        }
+        .modifier(FittedSheet(shown: fitted.height ?? 0, fit: fitted))
+        .presentationDragIndicator(.visible)
+        .sheetGround()
+    }
+
+    /// The height inside the sheet's safe area that fits its content: the bar's, which insets the
+    /// scroll view, and the content's. Nothing here is the sheet's own height, which differs
+    /// from its scroll view's for a layout pass as it changes, and fitted by the two it went to
+    /// a height neither asked for. Nil before the scroll view has its room.
+    private func fittingHeight(_ geometry: ScrollGeometry) -> CGFloat? {
+        guard geometry.containerSize.height > 0 else { return nil }
+        return geometry.contentSize.height + geometry.contentInsets.top
+    }
+
+    /// Takes the sheet to `height`: at once the first time, before it has risen far, and with
+    /// Reduce Motion, as its rows open; else in the motion of the row that opened or closed. The
+    /// content's size is the open row's from the first frame of its animation, so the sheet moves
+    /// with it.
+    private func fit(_ height: CGFloat?) {
+        guard let height else { return }
+        withAnimation(fitted.height == nil || reduceMotion ? nil : .tapChange) {
+            fitted.move(to: height)
+        } completion: {
+            guard owesEnd else { return }
+            owesEnd = false
+            withAnimation(reduceMotion ? nil : .tapChange) {
+                position.scrollTo(edge: .bottom)
+            }
+        }
     }
 }
 

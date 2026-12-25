@@ -31,22 +31,22 @@ the arrows; SwiftLint custom rules catch the imports and idioms it cannot.
 
 ```
 App ──> DesignSystem   (SwiftUI only, no domain code)
- ├────> Session ──> WorkoutStore   (the open workout and its logged sets, observable; no UI)
- │         └────> Health ──> WorkoutStore   (Apple Health, via HealthKit)
- ├────> Health
+ ├────> Session ──> WorkoutStore   (the open workout and its sets, observable; no UI)
+ │         ├────> Health ──> WorkoutStore   (Apple Health, via HealthKit)
+ │         └────> Reminders ──> WorkoutStore   (local notifications)
+ ├────> Health, Reminders
  └────> WorkoutStore   (domain types, SwiftData, and workout naming; no UI)
 ```
 
-`Session` and `Health` ship inside the `WorkoutStore` product, so the app links them with no
-project change.
+`Session`, `Health`, and `Reminders` ship inside the `WorkoutStore` product, so the app links
+them.
 
-**These arrows are the rule, not a description.** New code goes in the lowest layer that can
+**These arrows are the rule.** New code goes in the lowest layer that can
 hold it, and a new layer gets a target when it has code. Nothing imports `App`.
 
 Plain SwiftUI, no view-model layer: views hold presentation logic, `@Observable` stores hold
 state, stateless services hold side effects, free functions hold the math. The app,
-`DesignSystem`, and `Session` are main-actor by default; `WorkoutStore` and `Health` are
-nonisolated.
+`DesignSystem`, and `Session` are main-actor by default; the rest are nonisolated.
 
 ## How we work
 

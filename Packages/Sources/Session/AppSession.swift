@@ -2,6 +2,7 @@ import Foundation
 import Health
 import Observation
 import OSLog
+import Reminders
 import WorkoutStore
 
 /// The workout open on screen, which screen shows, the switch to another workout, and the
@@ -113,6 +114,9 @@ public final class AppSession {
     /// The week planned on Week (`AppSession+Week.swift`), and its saves, each after the last.
     public internal(set) var weekPlan = WeekPlan()
     @ObservationIgnored var weekPlanSave: Task<Void, Never>?
+    /// The workouts coming in the next 14 days, each at its day's time, by day; nil until they are
+    /// known. Changes only where they differ, whatever changed (`followUpcoming()`).
+    public internal(set) var upcoming: [UpcomingWorkout]?
     /// Today, for the week plan and Log; a launch argument sets another day. `newDay()` redraws
     /// with it.
     public var now: () -> Date = { .now }
@@ -136,13 +140,15 @@ public final class AppSession {
 
     /// Saving finished workouts to Apple Health.
     public let health: HealthSaving
+    /// Reminders before the workouts coming.
+    public let reminders: WorkoutReminders
     /// Nil only in previews and tests: switching works in memory, and nothing saves. The app
     /// opens no session without a store (`init(opening:weightUnit:now:namer:health:defaults:)`).
     @ObservationIgnored let store: Store?
     /// Every write to it, and those it refused, made again until they land.
     @ObservationIgnored let writes: StoreWrites
     /// Names a workout session after its workout, at Start and again at Finish.
-    @ObservationIgnored private let namer: WorkoutNamer
+    @ObservationIgnored let namer: WorkoutNamer
     /// Where every change to the workout goes, to be saved one at a time in the order they
     /// happened, so an older version can never land last. Only the newest unsaved one waits.
     @ObservationIgnored var saves: AsyncStream<WorkoutSave>.Continuation
@@ -169,10 +175,12 @@ public final class AppSession {
         store: Store?,
         namer: WorkoutNamer,
         health: HealthSaving = HealthSaving(client: .unavailable),
+        reminders: WorkoutReminders = WorkoutReminders(client: .unavailable),
         defaults: UserDefaults = .standard,
     ) {
         self.namer = namer
         self.health = health
+        self.reminders = reminders
         opened = workout
         current = workout
         leftOpenMemory = LeftOpenMemory(defaults: defaults)
@@ -184,6 +192,8 @@ public final class AppSession {
         (saves, saving) = Self.startSaving(through: writes)
         workoutSessionWrites = Self.startWritingWorkoutSessions(through: writes)
         writes.onLateWorkoutSession = { [weak self] in self?.catchUpHealth() }
+        // Once whoever makes the session has set it up, its week plan with it.
+        Task { [weak self] in self?.followUpcoming() }
     }
 
     /// Every saved workout, the open one as it is now, in alphabetical order of the names they
@@ -293,7 +303,8 @@ public final class AppSession {
     }
 
     /// Pushes a saved workout onto the Workouts screen, or onto Week from its order, where back
-    /// returns, marked opened, so a relaunch opens it. The open one shows
+    /// returns, or, from `.workout`, at the root, as a launch does; marked opened, so a relaunch
+    /// opens it. The open one shows
     /// as it is now, edits included, and is marked opened too: after a finish it is still the one
     /// held. One the store can't read, as with the phone's storage full, opens as it is listed.
     public func open(
@@ -301,7 +312,11 @@ public final class AppSession {
         weightUnit: WeightUnit,
         from place: Showing = .workouts,
     ) async {
-        let pushed: Screen = place == .week ? .weekWorkout : .pushedWorkout
+        let pushed: Screen = switch place {
+        case .week: .weekWorkout
+        case .workout: .workout
+        case .workouts, .log, .finished: .pushedWorkout
+        }
         guard !isSwitching else { return }
         guard id != current.id else {
             show(current, on: pushed)

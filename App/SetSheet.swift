@@ -23,35 +23,15 @@ struct SetSheet: View {
     /// The row as a ruler's drag has it, until the drag lifts: each change is a store write and
     /// a message to the Watch, and neither queue drops the older ones.
     @State private var hold = RulerHold<WorkoutExercise>()
-    @State private var fitted = SheetFit()
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                content
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .onScrollGeometryChange(for: CGFloat?.self, of: fittingHeight) { _, height in
-                fit(height)
-            }
-            .background(Color.pp(.background))
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .close) { dismiss() }
-                }
-            }
-        }
-        .onAppear { open = opensOn }
-        .onChange(of: item) { hold.landed() }
-        // Swiped down while a ruler coasts: what it showed last goes out.
-        .onDisappear { rulerMoved(.resting) }
-        .sheetFits(fitted)
-        .presentationDragIndicator(.visible)
-        .sheetGround()
+        FittingSheet(title: title) { content }
+            .onAppear { open = opensOn }
+            .onChange(of: item) { hold.landed() }
+            // Swiped down while a ruler coasts: what it showed last goes out.
+            .onDisappear { rulerMoved(.resting) }
     }
 
     private var content: some View {
@@ -69,26 +49,6 @@ struct SetSheet: View {
             .frame(maxWidth: .infinity)
             .padding(.top, Spacing.xs)
         }
-        .padding(Spacing.md)
-    }
-
-    /// The height inside the sheet's safe area that fits its content: the bar's, which insets the
-    /// scroll view, and the content's. Nothing here is the sheet's own height, which differs
-    /// from its scroll view's for a layout pass as it changes, and fitted by the two it went to
-    /// a height neither asked for. Nil before the scroll view has its room.
-    private func fittingHeight(_ geometry: ScrollGeometry) -> CGFloat? {
-        guard geometry.containerSize.height > 0 else { return nil }
-        return geometry.contentSize.height + geometry.contentInsets.top
-    }
-
-    /// Takes the sheet to `height`: at once the first time, before it has risen far, then in the
-    /// motion of the row that opened or closed. The content's size is the open row's from the
-    /// first frame of its animation, so the sheet moves with it.
-    private func fit(_ height: CGFloat?) {
-        guard let height else { return }
-        withAnimation(fitted.height == nil ? nil : .tapChange) {
-            fitted.move(to: height)
-        }
     }
 
     private func valueRow(_ part: PlanPart) -> some View {
@@ -97,7 +57,7 @@ struct SetSheet: View {
             part: part,
             isOpen: open == part,
             onToggle: {
-                withAnimation(.tapChange) {
+                withAnimation(reduceMotion ? nil : .tapChange) {
                     open = open == part ? nil : part
                 }
             },

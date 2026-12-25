@@ -80,8 +80,10 @@ final nonisolated class WeekUITests: XCTestCase {
             XCTAssertEqual(rows.count, 3, "The empty workout stayed in the order")
         }
         removeAddAndDelete(in: app)
-        XCTContext.runActivity(named: "Shuffle, tapped, stays chosen after a relaunch") { _ in
+        setTime(in: app)
+        XCTContext.runActivity(named: "Shuffle and the time stay as set after a relaunch") { _ in
             shuffleSurvivesRelaunch(app)
+            XCTAssertEqual(app.buttons["week.time"].value as? String, Self.timesSet)
         }
         shuffleHoldMovesNothing(in: app)
     }
