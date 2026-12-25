@@ -66,6 +66,9 @@ extension PhoneLink {
     /// A mirrored session came up, for the running workout, or went. The first for a workout gives
     /// its first heart rate as long to come as at Start.
     func noteLink(isUp: Bool, in session: AppSession?) {
+        #if DEBUG
+        TrialLog.note("The Watch's session \(isUp ? "came up" : "went")")
+        #endif
         session?.heartRateSource.isConnected = isUp
         guard isUp else { return }
         if bringUp.connected != running?.id {

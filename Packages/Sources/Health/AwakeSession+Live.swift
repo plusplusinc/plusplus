@@ -137,6 +137,9 @@ private final class AwakeRelay: NSObject, HKWorkoutSessionDelegate, Sendable {
         date _: Date,
     ) {
         Logger.awake.notice("Session state \(fromState.rawValue) to \(toState.rawValue)")
+        #if DEBUG
+        TrialLog.note("The phone's session: state \(fromState.rawValue) to \(toState.rawValue)")
+        #endif
         switch toState {
         case .running: Task { await AwakeLink.shared.ran(workoutSession) }
         case .ended: Task { await AwakeLink.shared.lost(workoutSession) }
@@ -146,6 +149,9 @@ private final class AwakeRelay: NSObject, HKWorkoutSessionDelegate, Sendable {
 
     func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: any Error) {
         Logger.awake.error("The phone's workout session failed: \(error)")
+        #if DEBUG
+        TrialLog.note("The phone's session FAILED: \(error)")
+        #endif
         let isTakenOver = (error as? HKError)?.code == .errorAnotherWorkoutSessionStarted
         Task {
             await AwakeLink.shared.lost(workoutSession, isTakenOver: isTakenOver)

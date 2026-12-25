@@ -35,6 +35,9 @@ final class WorkoutActivityKeeper {
     private var sending: Task<Void, Never>?
     /// The wake for the next change no write makes (`LiveWorkout.activityChange(after:)`).
     private var wake: Task<Void, Never>?
+    #if DEBUG
+    static var sleepWatch: Task<Void, Never>?
+    #endif
 
     init(session: AppSession) {
         self.session = session
@@ -83,6 +86,9 @@ final class WorkoutActivityKeeper {
                 attributes: WorkoutActivityAttributes(workoutSessionID: workoutSession.id),
                 content: content,
             )
+            #if DEBUG
+            Self.note(content.state)
+            #endif
             running = Running(id: started.id, workoutSessionID: workoutSession.id)
             shown = state
         } catch {
@@ -104,6 +110,9 @@ final class WorkoutActivityKeeper {
     @concurrent private static func end(_ id: String) async {
         await WorkoutActivity.activities.first { $0.id == id }?
             .end(nil, dismissalPolicy: .immediate)
+        #if DEBUG
+        await noteEnd()
+        #endif
     }
 
     @concurrent private static func update(
@@ -111,6 +120,9 @@ final class WorkoutActivityKeeper {
         to content: ActivityContent<WorkoutActivityState>,
     ) async {
         await WorkoutActivity.activities.first { $0.id == id }?.update(content)
+        #if DEBUG
+        await note(content.state)
+        #endif
     }
 
     private func send(_ work: @escaping @MainActor () async -> Void) {
