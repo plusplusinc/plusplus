@@ -33,15 +33,15 @@ extension LaunchOptions {
     }
 
     /// `-seedWeekTimes 1080`, with `-seedWeek`: the time every workout starts, in minutes after
-    /// midnight; `-seedWeekTimes 1080,3:420,7:540`, Tuesday's and Saturday's own too.
+    /// midnight, else 6:00 AM; `-seedWeekTimes 1080,3:420,7:540`, Tuesday's and Saturday's own
+    /// too.
     private static var seededTimes: WorkoutTimes {
         let entries = (UserDefaults.standard.string(forKey: "seedWeekTimes") ?? "")
             .split(separator: ",").map { $0.split(separator: ":").compactMap { Int($0) } }
         let days = entries.filter { $0.count == 2 }.map { ($0[0], $0[1]) }
-        let usual = entries.first { $0.count == 1 }?.first
         return WorkoutTimes(
-            days.isEmpty ? (usual == nil ? .none : .constant) : .variable,
-            usual: usual,
+            days.isEmpty ? .constant : .variable,
+            usual: entries.first { $0.count == 1 }?.first ?? WorkoutTimes.start,
             byDay: Dictionary(days, uniquingKeysWith: { first, _ in first }),
         )
     }

@@ -4,10 +4,9 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// When workouts start, opened from the times under Routine's days: None, one time for every
-/// training day, or one for each, picked on its tile, set on a clock's wheel in five-minute steps
-/// (`TimeCard`); and, once there is a time, how long before it a reminder comes (`ReminderCard`).
-/// None to a time brings back the times last set, or starts at 6:00 PM. A time is saved as the
+/// When workouts start, opened from the times under Routine's days: one time for every training
+/// day, or one for each, picked on its tile, set on a clock's wheel in five-minute steps
+/// (`TimeCard`); and how long before it a reminder comes (`ReminderCard`). A time is saved as the
 /// wheel settles, or, still turning, as the sheet closes or the app leaves the front, the one it
 /// shows then (`WorkoutLauncher` holds off suspension until it is stored). iOS asks to allow
 /// notifications the first time a reminder is chosen, and only then; refused, the card says so and
@@ -26,14 +25,10 @@ struct TimeSheet: View {
     }
 
     var body: some View {
-        let isTimed = times.choice != .none
-        FittingSheet(
-            title: "Time",
-            needsEnd: isTimed && session.reminders.status == .refused,
-        ) {
+        FittingSheet(title: "Time", needsEnd: session.reminders.status == .refused) {
             VStack(spacing: Spacing.sm) {
                 TimeCard(
-                    choices: [(.none, "None"), (.constant, "Constant"), (.variable, "Variable")],
+                    choices: [(.constant, "Constant"), (.variable, "Variable")],
                     selection: choice,
                     days: days.map { day in
                         .init(
@@ -46,12 +41,9 @@ struct TimeSheet: View {
                     picked: Binding { day?.weekday } set: { day in
                         withAnimation(reduceMotion ? nil : .tapChange) { pickedDay = day }
                     },
-                    wheel: isTimed ? wheel : nil,
+                    wheel: wheel,
                 )
-                if isTimed {
-                    reminder
-                        .transition(.opacity)
-                }
+                reminder
             }
         }
     }
@@ -62,14 +54,13 @@ struct TimeSheet: View {
         Binding { times.choice } set: { choice in
             withAnimation(reduceMotion ? nil : .tapChange) {
                 var new = times
-                new.choose(choice)
+                new.choice = choice
                 session.setTimes(new)
             }
         }
     }
 
-    /// The training days, each with its own time to set; none but while Variable. With no day
-    /// chosen, Variable sets the one they would all take.
+    /// The training days, each with its own time to set; none but while Variable.
     private var days: [TrainingDay] {
         times.choice == .variable
             ? TrainingDay.chosen(session.weekPlan.trainingDays, in: .current) : []
@@ -91,7 +82,7 @@ struct TimeSheet: View {
     }
 
     private func time(on day: Int?) -> Int {
-        day.flatMap(times.time) ?? times.usual ?? WorkoutTimes.start
+        day.map(times.time) ?? times.usual
     }
 
     /// Sets `day`'s own time, or the one for all: whichever the wheel was for, though another

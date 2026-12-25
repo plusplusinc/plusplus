@@ -33,7 +33,7 @@ public struct WeekPlan: Equatable, Sendable {
     /// next until a workout is finished (`heldFirst(after:)`). Nil before.
     public internal(set) var shuffle: Shuffle?
 
-    /// When in the day the workouts start; none until set.
+    /// When in the day the workouts start.
     public var times: WorkoutTimes
 
     public init(

@@ -15,7 +15,7 @@ private enum PlanToV30: SchemaMigrationPlan {
 }
 
 extension StoreUpgradeTests {
-    @Test("A V30 store holding one of everything opens as it was, no time set, then keeps times")
+    @Test("A V30 store holding one of everything opens as it was, at 6:00 AM, then keeps times")
     func upgradeBeforeTimes() async throws {
         let folder = FileManager.default.temporaryDirectory
             .appending(path: "StoreUpgrade-\(UUID().uuidString)")
@@ -50,12 +50,11 @@ extension StoreUpgradeTests {
             times: WorkoutTimes(),
         ))
 
-        // Every day matching the usual time is still one for each, and Constant and None keep
-        // every time set.
+        // Every day matching the usual time is still one for each, and Constant keeps every time
+        // set.
         for times in [
             WorkoutTimes(.variable, usual: 1080, byDay: [2: 1080, 4: 1080, 6: 1080]),
             WorkoutTimes(.constant, usual: 0, byDay: [1: 540, 7: 1439]),
-            WorkoutTimes(.none, usual: 420, byDay: [1: 540]),
             WorkoutTimes(),
         ] {
             plan.times = times

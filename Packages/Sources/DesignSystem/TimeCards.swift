@@ -1,43 +1,23 @@
 #if os(iOS)
 import SwiftUI
 
-/// When workouts start: the choice, None, Constant, or Variable, and under it the clock's wheel.
-/// Where each day has its own time, a tile for each training day sits between them, its short name
-/// and its time, the one the wheel sets filled. With no time the card is the choice alone. The
-/// tiles share one line, their times shrinking alike to fit, and three to a line at the
-/// accessibility sizes. VoiceOver reads a tile as its day and time, selected while picked.
+/// When workouts start: the choice, Constant or Variable, and under it the clock's wheel. Where
+/// each day has its own time, the training days' tiles (`DayTiles`) sit between them, the one the
+/// wheel sets filled.
 public struct TimeCard<Choice: Hashable>: View {
-    /// A training day's tile.
-    public struct Day: Identifiable {
-        /// The Calendar weekday number, 1 (Sunday) to 7.
-        public let id: Int
-        let short: String
-        let name: String
-        let time: ClockTime
-
-        public init(id: Int, short: String, name: String, time: ClockTime) {
-            self.id = id
-            self.short = short
-            self.name = name
-            self.time = time
-        }
-    }
-
     private let choices: [(value: Choice, title: String)]
     private let selection: Binding<Choice>
-    private let days: [Day]
+    private let days: [DayTile]
     private let picked: Binding<Int?>
-    private let wheel: ClockWheel?
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    private let wheel: ClockWheel
 
-    /// `days` is empty where one time is for them all, and `wheel` nil where there is none.
-    /// `picked` is the day `wheel` sets.
+    /// `days` is empty where one time is for them all. `picked` is the day `wheel` sets.
     public init(
         choices: [(value: Choice, title: String)],
         selection: Binding<Choice>,
-        days: [Day],
+        days: [DayTile],
         picked: Binding<Int?>,
-        wheel: ClockWheel?,
+        wheel: ClockWheel,
     ) {
         self.choices = choices
         self.selection = selection
@@ -51,21 +31,18 @@ public struct TimeCard<Choice: Hashable>: View {
             StackingChoice(label: "Time", choices: choices, selection: selection)
                 .padding(ValueRowFill.controlInset)
             if !days.isEmpty {
-                tiles
+                DayTiles(days: days, picked: picked)
                     .padding(.horizontal, ValueRowFill.controlInset)
                     .padding(.top, Spacing.xs)
                     .transition(.opacity)
             }
-            if let wheel {
-                // A wheel for each time set: one still turning lands on its own.
-                ZStack {
-                    wheel
-                        .id(picked.wrappedValue)
-                        .transition(.opacity)
-                }
-                .padding(.vertical, Spacing.sm)
-                .transition(.opacity)
+            // A wheel for each time set: one still turning lands on its own.
+            ZStack {
+                wheel
+                    .id(picked.wrappedValue)
+                    .transition(.opacity)
             }
+            .padding(.vertical, Spacing.sm)
         }
         .frame(maxWidth: .infinity)
         .valueRowFill()
@@ -80,8 +57,33 @@ public struct TimeCard<Choice: Hashable>: View {
         let choice: Choice
         let day: Int?
     }
+}
 
-    @ViewBuilder private var tiles: some View {
+/// A training day and its time, as its tile shows them.
+public struct DayTile: Identifiable {
+    /// The Calendar weekday number, 1 (Sunday) to 7.
+    public let id: Int
+    let short: String
+    let name: String
+    let time: ClockTime
+
+    public init(id: Int, short: String, name: String, time: ClockTime) {
+        self.id = id
+        self.short = short
+        self.name = name
+        self.time = time
+    }
+}
+
+/// A tile for each training day, its short name and its time, the picked one filled. They share
+/// one line, their times shrinking alike to fit, and go three to a line at the accessibility
+/// sizes. VoiceOver reads a tile as its day and time, selected while picked.
+struct DayTiles: View {
+    let days: [DayTile]
+    @Binding var picked: Int?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
         if dynamicTypeSize.isAccessibilitySize {
             let column = GridItem(.flexible(), spacing: Spacing.xs)
             LazyVGrid(columns: [column, column, column], spacing: Spacing.xs) {
@@ -94,9 +96,9 @@ public struct TimeCard<Choice: Hashable>: View {
         }
     }
 
-    private func tile(_ day: Day) -> some View {
-        let isPicked = day.id == picked.wrappedValue
-        return Button { picked.wrappedValue = day.id } label: {
+    private func tile(_ day: DayTile) -> some View {
+        let isPicked = day.id == picked
+        return Button { picked = day.id } label: {
             VStack(spacing: Spacing.xs) {
                 Text(day.short)
                     .font(.ppButton)
@@ -220,14 +222,14 @@ private struct StackingChoice<Value: Hashable>: View {
     ScrollView {
         VStack(spacing: Spacing.sm) {
             TimeCard(
-                choices: ["None", "Constant", "Variable"].map { ($0, $0) },
+                choices: ["Constant", "Variable"].map { ($0, $0) },
                 selection: $choice.animation(.tapChange),
                 days: choice == "Variable" ? [
                     .init(id: 2, short: "Mon", name: "Monday", time: evening),
                     .init(id: 3, short: "Tue", name: "Tuesday", time: evening),
                 ] : [],
                 picked: $picked.animation(.tapChange),
-                wheel: choice == "None" ? nil : ClockWheel(
+                wheel: ClockWheel(
                     label: "Tuesday",
                     minutes: 1080,
                     step: 5,

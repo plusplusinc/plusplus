@@ -41,7 +41,6 @@ extension AppSession {
     /// The workouts coming as everything stands; nil while the finishes or a workout's name are
     /// still to be read, so nothing is taken for gone at a launch.
     private var workedOutUpcoming: [UpcomingWorkout]? {
-        guard weekPlan.hasTime else { return [] }
         guard let finishes = readFinishes else { return nil }
         let listed = saved.withOpen(current)
         var isNamed = true
