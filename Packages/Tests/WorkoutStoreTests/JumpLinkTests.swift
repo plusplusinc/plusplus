@@ -45,6 +45,29 @@ struct JumpLinkTests {
         #expect(heard.order == ["2.1", "2.2", "1.1", "1.2"])
     }
 
+    @Test("Heard after a set of the exercise jumped to, it goes in at its time, and all stands")
+    func laterLog() throws {
+        let live = try JumpFixture.plain().logged(1)
+        let jumped = live.jumped(2, at: 200).logged(at: 300)
+        let running = jumped.did(.skipRest, at: 301)
+        let count = SetCount(set: jumped.planned(2, 2), startClock: 306)
+        let counting = running.did(.beginCount(count), at: 306)
+        let late = LinkAction(seq: 1, at: JumpFixture.at(199), action: .log(live.planned(0, 2)))
+        for before in [jumped, counting] {
+            var heard = before
+            heard.workoutSession = try #require(before.applying(late))
+            #expect(heard.workoutSession.sets.map(\.planned) == [
+                live.planned(0, 1), live.planned(0, 2), live.planned(2, 1),
+            ])
+            #expect(heard.current == "2.2")
+            #expect(heard.workoutSession.count == before.workoutSession.count)
+            #expect(heard.workoutSession.jump == before.workoutSession.jump)
+            #expect(heard.rest() == before.rest())
+            // Heard twice, it changes nothing more.
+            #expect(heard.applying(late) == heard.workoutSession)
+        }
+    }
+
     @Test("A count begun on the Watch after a jump is logged by a Finish the phone heard first")
     func lateCount() throws {
         let jumped = try JumpFixture.plain().logged(1).jumped(2, at: 200)

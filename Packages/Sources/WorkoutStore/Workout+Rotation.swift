@@ -91,17 +91,22 @@ public struct RowProgress: Equatable, Sendable {
     /// Which of its sets are done, from 0: the first `done`, but where an earlier one was taken
     /// back.
     public var doneSets: Set<Int>
+    /// Which have their left side alone done: the set `sidesDone` is of, and, where an earlier one
+    /// was taken back, a later one.
+    public var halfSets: Set<Int>
 
     public init(
         done: Int = 0,
         total: Int = 0,
         sidesDone: Int? = nil,
         doneSets: Set<Int>? = nil,
+        halfSets: Set<Int>? = nil,
     ) {
         self.done = done
         self.total = total
         self.sidesDone = sidesDone
         self.doneSets = doneSets ?? Set(0 ..< max(done, 0))
+        self.halfSets = halfSets ?? (sidesDone == 1 ? [done] : [])
     }
 
     /// As it stands once the set in progress is done, on every side.
@@ -112,6 +117,7 @@ public struct RowProgress: Equatable, Sendable {
             total: total,
             sidesDone: sidesDone.map { _ in 0 },
             doneSets: doneSets.union([set]),
+            halfSets: halfSets.subtracting([set]),
         )
     }
 }
@@ -214,6 +220,7 @@ extension Workout {
             total: item.plan.sets,
             sidesDone: sides > 1 ? sidesIn.first { $0 < sides } ?? 0 : nil,
             doneSets: Set(sidesIn.indices.filter { sidesIn[$0] == sides }),
+            halfSets: Set(sidesIn.indices.filter { sidesIn[$0] > 0 && sidesIn[$0] < sides }),
         )
     }
 

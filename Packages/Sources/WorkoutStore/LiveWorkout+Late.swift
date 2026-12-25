@@ -109,6 +109,19 @@ extension LiveWorkout {
     }
 }
 
+extension WorkoutSession {
+    /// With the set just logged put in at its time: one the other device logged before it heard of
+    /// a jump, and heard here after a set of the exercise jumped to. The rest, the count, and what
+    /// is up stay those after the newest set.
+    func withLastSetInTime() -> Self {
+        var session = self
+        guard let late = session.sets.popLast() else { return self }
+        let index = session.sets.lastIndex { $0.loggedAt <= late.loggedAt }.map { $0 + 1 } ?? 0
+        session.sets.insert(late, at: index)
+        return session
+    }
+}
+
 extension LinkAction {
     /// `actions`, sent together in order, and the numbers of the pauses a Continue among them
     /// ends. Each is kept whole, from that Continue (`LiveWorkout.isOwnPause(_:)`), and not

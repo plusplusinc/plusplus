@@ -85,6 +85,8 @@ struct WorkoutScreen: View {
     @State var leavingExercise: Exercise.ID?
     /// While the list crossfades, when nothing in it animates but its fade.
     @State var isCrossfading = false
+    /// How many crossfades have begun, so one cut off clears `isCrossfading` only as the last.
+    @State var crossfades = 0
     /// Crossfading up to the list's top, how much of the list going out was under the bar, which
     /// is cut away as it fades.
     @State var underBarCut: CGFloat = 0

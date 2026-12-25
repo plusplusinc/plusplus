@@ -53,4 +53,12 @@ struct JumpOfferTests {
         #expect(bars == RowProgress(done: 1, total: 3, doneSets: [1]))
         #expect(bars.afterSet == RowProgress(done: 2, total: 3))
     }
+
+    @Test("With the first set taken back, a later one keeps its left side done")
+    func halfBars() throws {
+        let live = try JumpFixture.sides().logged(3)
+        let unlogged = live.did(.unlog(live.planned(0, 1)), at: 400)
+        let bars = try #require(unlogged.bars(of: live.workout.exercises[0].id))
+        #expect(bars == RowProgress(total: 2, sidesDone: 0, doneSets: [], halfSets: [1]))
+    }
 }

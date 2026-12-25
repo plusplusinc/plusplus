@@ -282,6 +282,9 @@ extension LiveWorkout {
             at: endClock.map(workoutSession.date(ofClock:)) ?? now,
         )
         guard logged.sets.count > workoutSession.sets.count else { return workoutSession }
+        if set != currentSet, let last = workoutSession.sets.last, last.loggedAt > now {
+            return logged.withLastSetInTime()
+        }
         if let timed {
             let last = logged.sets.count - 1
             logged.sets[last].numbers.target = .time(seconds: timed.done(atClock: clock))

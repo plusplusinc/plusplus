@@ -39,6 +39,8 @@ extension WorkoutScreen {
                 scrollToCurrent()
             }
             settleWayBack()
+            // A rest that ended inside the fade goes on now.
+            endRest()
         }
     }
 

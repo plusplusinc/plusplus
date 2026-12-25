@@ -9,6 +9,8 @@ public struct SetProgress: Equatable {
     public var sidesDone: Int?
     /// Which sets are done, from 0: the first `done`, but where an earlier one was taken back.
     public var doneSets: Set<Int>
+    /// Which have their left side alone done.
+    public var halfSets: Set<Int>
     public var spoken: String
 
     public init(
@@ -16,12 +18,14 @@ public struct SetProgress: Equatable {
         total: Int,
         sidesDone: Int? = nil,
         doneSets: Set<Int>? = nil,
+        halfSets: Set<Int>? = nil,
         spoken: String,
     ) {
         self.done = done
         self.total = total
         self.sidesDone = sidesDone
         self.doneSets = doneSets ?? Set(0 ..< max(done, 0))
+        self.halfSets = halfSets ?? []
         self.spoken = spoken
     }
 
@@ -32,7 +36,8 @@ public struct SetProgress: Equatable {
 
     /// Whether the side at `side`, 0 the left and 1 the right, of the set at `index` is done.
     func isDone(set index: Int, side: Int) -> Bool {
-        doneSets.contains(index) || index == firstLeft && side < sidesDone ?? 0
+        doneSets.contains(index) || side == 0 && halfSets.contains(index)
+            || index == firstLeft && side < sidesDone ?? 0
     }
 }
 

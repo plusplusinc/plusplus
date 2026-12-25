@@ -161,6 +161,7 @@ extension WorkoutScreen {
             total: progress.total,
             sidesDone: progress.sidesDone,
             doneSets: progress.doneSets,
+            halfSets: progress.halfSets,
             spoken: spokenProgress(done: progress.done, total: progress.total, locale: locale),
         )
     }

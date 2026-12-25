@@ -247,7 +247,8 @@ extension WorkoutScreen {
         withAnimation(.keyRise) { _ = step() }
     }
 
-    /// With Reduce Motion, one crossfade, for Start, a move, and End: the list as it was fades
+    /// One crossfade, for a jump, a set taken back, and with Reduce Motion Start, a move, and End:
+    /// the list as it was fades
     /// out where it shows while the list changed fades in over it, scrolled to `y`, as Start
     /// fades out if it goes. The changed list is a new view, so the old one stays on screen as
     /// it fades: faded out first and in after, the screen showed empty between. The old one is
@@ -261,6 +262,7 @@ extension WorkoutScreen {
         let from = scrollBeat.scrolledY
         withTransaction(\.disablesAnimations, true) {
             isCrossfading = true
+            crossfades += 1
             growthLift = y - from
             underBarCut = max(from - y, 0)
             scrollPosition.scrollTo(y: y)
@@ -270,11 +272,12 @@ extension WorkoutScreen {
     /// The crossfade itself, on a later turn than `beginCrossfade(scrollingTo:)`: the changed
     /// list fading in over the one going out, with `meanwhile` playing as it fades. Returns once
     /// the fade has finished, as its animation's completion reports; throws if the sequence
-    /// awaiting it was cancelled, and then clears nothing.
+    /// awaiting it was cancelled, `isCrossfading` then cleared unless another has begun.
     func crossfade(
         _ change: () -> Void,
         meanwhile: () async throws -> Void = { },
     ) async throws {
+        let run = crossfades
         let (finished, finish) = AsyncStream<Void>.makeStream()
         withAnimation(Self.crossfadeCurve) {
             listChanges += 1
@@ -284,10 +287,17 @@ extension WorkoutScreen {
         } completion: {
             finish.finish()
         }
-        try await meanwhile()
-        // Ends as the fade finishes, or at once if the sequence is cancelled.
-        for await _ in finished { }
-        try Task.checkCancellation()
+        do {
+            try await meanwhile()
+            // Ends as the fade finishes, or at once if the sequence is cancelled.
+            for await _ in finished { }
+            try Task.checkCancellation()
+        } catch {
+            if crossfades == run {
+                isCrossfading = false
+            }
+            throw error
+        }
         withTransaction(\.disablesAnimations, true) { isCrossfading = false }
         letRoomGo()
     }
@@ -348,7 +358,7 @@ extension WorkoutScreen {
     /// spring's tail.
     static let endBeat = 0.4
     static let endCurve = Animation.timingCurve(0.25, 0.1, 0.25, 1, duration: endBeat)
-    /// With Reduce Motion, the list crossfading into a workout or out of one.
+    /// The list crossfading (`beginCrossfade(scrollingTo:)`).
     static let crossfadeDuration = 0.35
     static let crossfadeCurve = Animation.easeInOut(duration: crossfadeDuration)
     /// The pause between Start's scroll to the top landing and the row growing.
