@@ -23,7 +23,7 @@ struct PlanValueTests {
     @Test("Each part reads under its label, saying when it's per side")
     func shown() throws {
         #expect(try Self.values(Self.row("Bulgarian split squat"))
-            == ["Sets 3", "Reps 10 per side", "Weight 20 lb/side"])
+            == ["Sets 3", "Reps 10 per side", "Weight 10 lb/side"])
         #expect(try Self.values(Self.row("Barbell bench press"))
             == ["Sets 3", "Reps 5", "Weight 45 lb"])
         #expect(try Self.values(Self.row("Pigeon stretch") { $0.target = .time(seconds: 150) })
@@ -35,7 +35,7 @@ struct PlanValueTests {
     func spoken() throws {
         let split = try Self.row("Bulgarian split squat")
         #expect(split.exercise.planParts.map { split.spokenValue(of: $0, locale: Self.locale) }
-            == ["3 sets", "10 reps per side", "20 pounds per side"])
+            == ["3 sets", "10 reps per side", "10 pounds per side"])
         let stretch = try Self.row("Pigeon stretch")
         #expect(stretch.spokenValue(of: .sets, locale: Self.locale) == "1 set")
         #expect(stretch.spokenValue(of: .target, locale: Self.locale) == "1 minute per side")

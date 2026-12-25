@@ -46,7 +46,7 @@ struct ExercisePartsTests {
         Parts("Calf stretch", 1, .time(seconds: 30), nil, true),
         Parts("Cat-cow", 1, .reps(10), nil, false),
         Parts("Child\u{2019}s pose", 1, .time(seconds: 60), nil, false),
-        Parts("Chin-up", 3, .reps(6), nil, false),
+        Parts("Chin-up", 3, .reps(3), nil, false),
         Parts("Cross-body shoulder stretch", 1, .time(seconds: 30), nil, true),
         Parts("Cycling", 1, .distance(Distance(5, .miles)), nil, false),
         Parts("Dead bug", 3, .reps(10), nil, false),

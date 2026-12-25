@@ -67,7 +67,7 @@ extension Exercise {
             equipment: [.dumbbells, .bench],
             plan: .init(sets: 3, target: .reps(10)),
             load: .pair,
-            startsAt: StartingWeight(pounds: 20, kilograms: 8),
+            startsAt: StartingWeight(pounds: 15, kilograms: 6),
             tags: .init(.push, [.chest, .frontDelts], [.triceps]),
         ),
         Self(
@@ -108,7 +108,7 @@ extension Exercise {
             name: "Chin-up",
             muscleGroups: [.back],
             equipment: [.pullUpBar],
-            plan: .init(sets: 3, target: .reps(6)),
+            plan: .init(sets: 3, target: .reps(3)),
             tags: .init(.pull, [.lats, .biceps], [.upperBack, .forearms], nearMax: true),
         ),
         Self(
@@ -316,7 +316,7 @@ extension Exercise {
             equipment: [.dumbbells],
             plan: .init(sets: 3, target: .reps(12)),
             load: .pair,
-            startsAt: StartingWeight(pounds: 15, kilograms: 6),
+            startsAt: StartingWeight(pounds: 10, kilograms: 4),
             tags: .init(.pull, [.biceps, .forearms], singleJoint: true),
         ),
         Self(

@@ -11,7 +11,7 @@ struct StartingPlanTests {
     private static let earlier = Fixture.now.addingTimeInterval(-60)
     private static let later = Fixture.now.addingTimeInterval(60)
 
-    /// The Bulgarian split squat, a pair of dumbbells done a side at a time: 3 × 10 at 20 lb.
+    /// The Bulgarian split squat, a pair of dumbbells done a side at a time: 3 × 10 at 10 lb.
     private let squat: Exercise
     /// A row of it at 4 × 8, 30 lb.
     private let row: WorkoutExercise
