@@ -74,9 +74,9 @@ struct LoggedExerciseTextTests {
             Fixture.set("plank", round: 1, .reps(10)),
             Fixture.set("plank", round: 2, .time(seconds: 45)),
         ])
-        #expect(plain(mixed.doneText(locale: locale)) == "10 · 0:45")
+        #expect(plain(mixed.doneText(locale: locale)) == "10 reps · 45s")
         #expect(plain(sets("goblet-squat", [(8, 65), (8, nil)]).doneText(locale: locale))
-            == "8 × 65 lb · 8")
+            == "8 × 65 lb · 8 reps")
     }
 
     @Test("Against its plan in a word or two: a weight before reps, the farthest, else the total")
@@ -108,27 +108,6 @@ struct LoggedExerciseTextTests {
         #expect(note(plank) == .init(text: "15s short", against: .less))
     }
 
-    @Test("Opened, the plan only where it differed, and the last time")
-    func review() {
-        func review(
-            _ exercise: LoggedExercise,
-            _ change: Change?,
-            plannedSets: Int? = nil,
-        ) -> ReviewText? {
-            exercise.reviewText(change: change, plannedSets: plannedSets, locale: locale)
-        }
-        let heavier = sets("barbell-bench-press", [(4, 55), (5, 55)], planned: (5, 45))
-        let text = review(heavier, .up(.weight(Fixture.pounds(5))))
-        #expect(plain(text?.text) == "Planned 5 reps · 45 lb. 5 lb more than last time.")
-        #expect(text?.spoken
-            == "Planned 5 reps, 45 pounds, over and under plan. Up 5 pounds")
-        let asPlanned = sets("pull-up", [(6, nil), (6, nil)])
-        #expect(review(asPlanned, .same)?.text == "Same as last time.")
-        #expect(review(asPlanned, nil) == nil)
-        #expect(plain(review(asPlanned, .first, plannedSets: 3)?.text)
-            == "Planned 3 sets. First time.")
-    }
-
     @Test("Its row in words: what was done, and the plan only where it is told")
     func spoken() {
         let exercise = sets("barbell-bench-press", [(5, 55), (5, 55)], planned: (5, 45))
@@ -144,7 +123,7 @@ struct LoggedExerciseTextTests {
         ) == "Name. 6 reps. Planned 2 sets")
     }
 
-    @Test("A set opens on its own numbers, or its sides on theirs; a deleted exercise's, on none")
+    @Test("A set is put right at its own numbers, or its sides at theirs; a deleted one's, never")
     func rows() {
         let bench = sets("barbell-bench-press", [(5, 55)], planned: (5, 45)).sets(locale: locale)
         #expect(bench[0].editable.map(\.row.plan.weight) == [Fixture.pounds(55)])

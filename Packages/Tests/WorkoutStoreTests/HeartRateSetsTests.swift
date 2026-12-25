@@ -2,42 +2,10 @@ import Foundation
 import Testing
 @testable import WorkoutStore
 
-@Suite("A finished workout's heart rate, by set and by exercise")
-struct HeartRateStretchesTests {
+@Suite("A finished workout's heart rate, by set")
+struct HeartRateSetsTests {
     private let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
     private let locale = Locale(identifier: "en_US")
-
-    @Test("A set owns the time from the one before it, moved on by a third of the gap to the next")
-    func gaps() {
-        let stretches = HeartRateStretches.of(
-            [("a", 60), ("b", 120), ("c", 300)],
-            length: 330,
-        )
-        // A third of 60 is 20; a third of 180 is past the most, 30; the last goes on to the end.
-        #expect(stretches["a"] == [0 ... 80])
-        #expect(stretches["b"] == [80 ... 150])
-        #expect(stretches["c"] == [150 ... 330])
-    }
-
-    @Test("Sets in a row of one exercise join up; a superset's take turns")
-    func joined() {
-        let stretches = HeartRateStretches.of(
-            [("a", 30), ("a", 60), ("b", 90), ("c", 120), ("b", 150), ("c", 180)],
-            length: 400,
-        )
-        #expect(stretches["a"] == [0 ... 70])
-        #expect(stretches["b"] == [70 ... 100, 130 ... 160])
-        // The rest of the workout after the last set's lag is no one's.
-        #expect(stretches["c"] == [100 ... 130, 160 ... 210])
-    }
-
-    @Test("Nothing logged, one set, and sets logged at one moment")
-    func edges() {
-        #expect(HeartRateStretches.of([], length: 60).isEmpty)
-        #expect(HeartRateStretches.of([("a", 10)], length: 20) == ["a": [0 ... 20]])
-        let together = HeartRateStretches.of([("a", 10), ("b", 10)], length: 20)
-        #expect(together == ["a": [0 ... 10], "b": [10 ... 20]])
-    }
 
     /// Bench then pull-ups, three sets each a minute apart, at 100 then 150 beats.
     private func finished(
@@ -71,13 +39,6 @@ struct HeartRateStretchesTests {
             ),
             session.loggedExercises(in: .builtIn),
         )
-    }
-
-    @Test("An exercise's stretches are out of the workout's length")
-    func exercises() throws {
-        let stretches = try finished().heartRate.byExercise()
-        #expect(stretches["barbell-bench-press"] == [0 ... 0.5])
-        #expect(stretches["pull-up"]?.count == 1)
     }
 
     @Test("Each set is on the line where it was logged, with its words and beats")

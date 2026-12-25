@@ -21,12 +21,40 @@ struct HeartRateTraceTests {
                     at: CGPoint(x: mark.x, y: 0),
                 )
             },
-            exercises: [],
             spoken: "",
         )
     }
 
-    @Test("A finger picks the nearest set, off either end too, or the nearest of one exercise's")
+    @Test("Reading it: the line's own height at the finger, off either end too, and whose it is")
+    func reading() {
+        let trace = HeartRateTrace(
+            runs: [
+                [CGPoint(x: 0.1, y: 0), CGPoint(x: 0.3, y: 1)],
+                [CGPoint(x: 0.7, y: 0.5), CGPoint(x: 0.9, y: 0.5)],
+            ],
+            lines: [],
+            figures: [],
+            marks: [],
+            times: [
+                .init(exercise: "Row", set: "set 1", start: 0),
+                .init(exercise: "Row", set: "set 2", start: 0.25),
+                .init(exercise: "Curl", set: "set 1", start: 0.6),
+            ],
+            range: 100 ... 160,
+            spoken: "",
+        )
+        func read(_ x: Double) -> [Int] {
+            trace.reading(at: x).map { [$0.beats, $0.time] } ?? []
+        }
+        #expect(read(0.2) == [130, 0])
+        #expect(read(0.25) == [145, 1], "A set's time starts where it does")
+        #expect(read(-1) == [100, 0])
+        #expect(read(2) == [130, 2])
+        #expect(read(0.45) == [160, 1], "In a gap, the nearer end of the line")
+        #expect(self.trace([]).reading(at: 0.5) == nil, "No sets to name")
+    }
+
+    @Test("A finger picks the nearest set, off either end too")
     func nearest() {
         let trace = trace([("a", 0.1), ("b", 0.4), ("a", 0.8)])
         #expect(trace.marks.mark(nearest: 0.2)?.id == 0)
@@ -46,7 +74,6 @@ struct HeartRateTraceTests {
             marks: marks.enumerated().map {
                 .init(id: $0, exercise: "", name: "", detail: "", spoken: "", at: $1)
             },
-            exercises: [],
             spoken: "",
         )
         return HeartRateDrawn(trace, width: 370)

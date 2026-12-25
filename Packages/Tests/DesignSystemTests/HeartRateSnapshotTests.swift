@@ -18,29 +18,26 @@ struct HeartRateSnapshotTests {
             .transformEnvironment(\._accessibilityReduceMotion) { $0 = true }
     }
 
-    /// Scrolled so that the second of three rows shows, and half of the third.
-    private static let scrolled: HeartRateLight = {
-        let light = HeartRateLight()
-        light.show(RowsOnScreen(top: 1, bottom: 2.5, blend: 1))
-        return light
-    }()
-
-    @Test("Whole, scrolled, one open, one of a superset, a workout of one, and hardly moving")
-    func chart() {
-        let trace = HeartRateTrace.sample(["Squat", "Pull-up", "Plank"])
-        let superset = HeartRateTrace.sample(
-            ["Pull-up", "Dumbbell bench press", "Kettlebell swing"],
-            sets: 5,
-            takesTurns: true,
-        )
+    @Test("A finger on it: a short name, and a long one that is cut before its set")
+    func reading() {
+        let trace = HeartRateTrace.sample([
+            "Pull-up", "Half-kneeling single-arm landmine press with rotation",
+        ])
         assertThemedSnapshots(
             of: screen {
-                HeartRateChart(trace)
-                HeartRateChart(trace, light: Self.scrolled)
-                // Whatever the scroll.
-                HeartRateChart(trace, open: "Pull-up", light: Self.scrolled)
-                HeartRateChart(superset, open: "Dumbbell bench press")
-                HeartRateChart(.sample(["Plank"]), open: "Plank")
+                HeartRateChart(trace, readingAt: 0.2)
+                HeartRateChart(trace, readingAt: 0.9)
+            },
+            width: Self.screenWidth,
+            includingLight: true,
+        )
+    }
+
+    @Test("A workout's, and one that hardly moves")
+    func chart() {
+        assertThemedSnapshots(
+            of: screen {
+                HeartRateChart(.sample(["Squat", "Pull-up", "Plank"]))
                 HeartRateChart(.flatSample)
             },
             width: Self.screenWidth,

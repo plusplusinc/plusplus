@@ -1,19 +1,9 @@
 import Foundation
 
-// How Log reads: its figures, changes, and lines, and the sentences VoiceOver reads for them. A
-// time is a clock, "0:45", and a change in it, "15s". Every number keeps its unit beside it with a
-// no-break space, so a line never breaks between them.
+// How Log reads: its figures, changes, and lines, and the sentences VoiceOver reads for them. Every
+// number keeps its unit beside it with a no-break space, so a line never breaks between them.
 
 extension TopSet {
-    /// "10 × 50 lb", "10 × 25 lb/side" on a pair, "10" with no weight, "0:45", "0:45 × 20 lb".
-    public func figure(load: Load?, locale: Locale = .current) -> String {
-        Self.figure(
-            amount: numbers.target.figureText(locale: locale),
-            weight: numbers.weight?.text(locale: locale),
-            load: load,
-        )
-    }
-
     /// "10 reps at 50 pounds", "10 reps at 25 pounds per side", "45 seconds".
     public func spokenFigure(load: Load?, locale: Locale = .current) -> String {
         let amount = numbers.target.spokenText(locale: locale)
@@ -21,29 +11,30 @@ extension TopSet {
         let perSide = load == .pair ? " per side" : ""
         return "\(amount) at \(weight.spokenText(locale: locale))\(perSide)"
     }
-
-    static func figure(amount: String, weight: String?, load: Load?) -> String {
-        guard let weight else { return amount }
-        let side = load == .pair ? wholeSide : ""
-        return "\(amount)\(noBreakSpace)×\(noBreakSpace)\(weight)\(side)"
-    }
 }
 
 extension LoggedRound {
-    /// As its top set reads, but with sides that differ, both, left then right: "0:48/1:00",
-    /// "10/8 × 30 lb", "10/8 × 30/25 lb".
+    /// "10 × 50 lb", "10 × 25 lb/side" on a pair, "10 reps" with no weight, "45s", "45s × 20 lb";
+    /// with sides that differ, both, left then right: "48s/1m", "10/8 reps", "10/8 × 30/25 lb".
     public func figure(load: Load?, locale: Locale = .current) -> String {
         let numbers = ordered.map(\.numbers)
         let weights = numbers.compactMap(\.weight)
         // The unit once, after the last.
         let texts = weights.dropLast().map { $0.number(locale: locale) }
             + weights.suffix(1).map { $0.text(locale: locale) }
+        guard let last = texts.last else {
+            let targets = numbers.map(\.target)
+            let whole = targets.map { $0.text(locale: locale) }
+            // The unit once here too, "10/8 reps".
+            return Set(whole).count == 1 ? bothSides(whole)
+                : (targets.dropLast().map { $0.recordText(locale: locale) } + whole.suffix(1))
+                .joined(separator: "/")
+        }
         let isOneWeight = Set(weights.map { $0.number(locale: locale) }).count < 2
-        return TopSet.figure(
-            amount: bothSides(numbers.map { $0.target.figureText(locale: locale) }),
-            weight: isOneWeight ? texts.last : texts.joined(separator: "/"),
-            load: load,
-        )
+        return bothSides(numbers.map { $0.target.recordText(locale: locale) })
+            + "\(noBreakSpace)×\(noBreakSpace)" +
+            (isOneWeight ? last : texts.joined(separator: "/"))
+            + (load == .pair ? wholeSide : "")
     }
 
     /// "left 10 reps at 30 pounds, right 8 reps at 30 pounds" where the sides differ, else as its
@@ -76,6 +67,11 @@ extension SetTarget {
         }
     }
 
+    /// "10" for reps, "45s" for a time, "1.5 mi" for a distance.
+    fileprivate func recordText(locale: Locale) -> String {
+        if case let .reps(reps) = self { reps.localized(locale) } else { text(locale: locale) }
+    }
+
     /// "0:45", "1:00", "12:30".
     static func clock(_ seconds: Int, locale: Locale) -> String {
         Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond).locale(locale))
@@ -89,19 +85,6 @@ extension Change {
         case let .up(gain): .init(text: "up " + gain.text(locale: locale), against: .more)
         case let .down(gain): .init(text: "down " + gain.text(locale: locale), against: .less)
         case .first, .same, .changed: nil
-        }
-    }
-
-    /// "15 lb more than last time", "2 reps fewer than last time", "Same as last time", "First
-    /// time"; nil for `.changed`.
-    func sentence(locale: Locale) -> String? {
-        switch self {
-        case .first: "First time"
-        case .same: "Same as last time"
-        case let .up(gain): gain.text(locale: locale) + " more than last time"
-        case let .down(gain):
-            gain.text(locale: locale) + (gain.isCounted ? " fewer" : " less") + " than last time"
-        case .changed: nil
         }
     }
 
@@ -126,10 +109,6 @@ extension Gain {
         case let .seconds(seconds): TimeText.text(seconds: seconds, locale: locale)
         case let .distance(distance): distance.text(locale: locale)
         }
-    }
-
-    fileprivate var isCounted: Bool {
-        if case .reps = self { true } else { false }
     }
 
     func spokenText(locale: Locale) -> String {

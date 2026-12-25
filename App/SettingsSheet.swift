@@ -258,28 +258,6 @@ private struct SwitchRow: View {
     }
 }
 
-/// A group's label on Settings: the headings' style, as "Also needs" is (`NeedsHeader`), a step
-/// above its control.
-private struct GroupLabel: View {
-    let title: LocalizedStringKey
-
-    init(_ title: LocalizedStringKey) {
-        self.title = title
-    }
-
-    var body: some View {
-        Text(title)
-            .font(.ppRowDetail)
-            .fontWeight(.semibold)
-            .foregroundStyle(.pp(.textSecondary))
-            .accessibilityAddTraits(.isHeader)
-            // In by a card's own inset (`settingsCard()`), so it starts where the card's
-            // content does.
-            .padding(.leading, Spacing.md)
-            .padding(.bottom, Spacing.sm)
-    }
-}
-
 /// A Settings group's divider, as the exercise sheet's are (`ValueRow`): two pixels thick.
 struct CardSeparator: View {
     @Environment(\.displayScale) private var displayScale

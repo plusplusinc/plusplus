@@ -18,6 +18,8 @@ struct FinishedScreen: View {
     let session: AppSession
 
     @State private var hasArrived = false
+    /// Whether an exercise's sheet is up.
+    @State private var isExerciseOpen = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
@@ -25,10 +27,9 @@ struct FinishedScreen: View {
     /// How long the page is seen before Apple's sheet may cover it.
     private static let seenFor: Duration = .seconds(1)
 
-    /// Whether Apple's sheet may come up over it. Nothing on this page brings up a sheet, and
-    /// Log's prompt isn't here.
+    /// Whether Apple's sheet may come up over it: not over an exercise's. Log's prompt isn't here.
     private var mayAsk: Bool {
-        scenePhase == .active && session.showsFinishWithWatch
+        scenePhase == .active && session.showsFinishWithWatch && !isExerciseOpen
     }
 
     var body: some View {
@@ -42,6 +43,7 @@ struct FinishedScreen: View {
                     place: .afterFinish,
                     finished: finished,
                     hasArrived: hasArrived,
+                    onExerciseOpen: { isExerciseOpen = $0 },
                 )
                 .primaryKeyBar(isPresented: true) {
                     Button("Done", action: done)

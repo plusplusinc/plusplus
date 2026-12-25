@@ -35,6 +35,50 @@ extension AppSessionFinishedScreenTests {
         #expect(stored.first { $0.id == id }.map(weight) == 45)
     }
 
+    @Test("Sets done at different numbers: next time takes each, and goes back to the plan")
+    func adoptEachSet() async throws {
+        let row = workout.exercises[0]
+        let session = try await finished()
+        session.showFinished()
+        // Every set done, each a rep under the one before.
+        let sets = (1 ... row.plan.sets).map { PlannedSet(row: row.id, round: $0, side: nil) }
+        let start = try #require(session.finished?.workoutSession.startedAt)
+        let ended = try #require(session.finished?.workoutSession)
+        _ = await session.join(sets.enumerated().dropFirst().map { index, set in
+            LinkAction(
+                seq: index,
+                at: start.addingTimeInterval(100 + Double(index)),
+                action: .log(set),
+            )
+        }, to: ended)
+        let planned = row.plannedNumbers(round: 1)
+        for (index, set) in sets.enumerated() {
+            session.correct(set, to: SetNumbers(
+                target: .reps(20 - index),
+                weight: planned.weight,
+            ))
+        }
+        func reps(_ plan: WorkoutExercise?) -> [SetTarget]? {
+            plan.map { plan in sets.map { plan.plannedNumbers(round: $0.round).target } }
+        }
+        let done = sets.indices.map { SetTarget.reps(20 - $0) }
+
+        session.adopt(row.id, true)
+        #expect(reps(session.current.exercises[0]) == done)
+        #expect(session.finished?.preset(of: row.id) == .done)
+        await session.writesLanded()
+        let saved = try await fixture.store().workout(workout.id, weightUnit: .pounds)
+        #expect(reps(saved?.exercises[0]) == done)
+
+        session.adopt(row.id, false)
+        #expect(session.current.exercises[0].plan == row.plan)
+        #expect(session.finished?.preset(of: row.id) == .planned)
+        await session.writesLanded()
+        let back = try await fixture.store().workout(workout.id, weightUnit: .pounds)
+        #expect(reps(back?.exercises[0]) == sets.map { _ in planned.target })
+        #expect(back?.exercises[0].isVariable(.target) == false)
+    }
+
     @Test("One done as planned asks for more next time, there when the workout is next opened")
     func setNextOnPlan() async throws {
         var workout = workout

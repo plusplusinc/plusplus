@@ -12,23 +12,15 @@ struct SegmentedChoice<Value: Hashable, Part: View>: View {
     let label: String
     let values: [Value]
     let selection: Value?
-    /// Whether it is in a row's fill, and not on the row's own ground.
+    /// Whether it is in a row's fill, its track the screen's color, or on the screen itself.
     var isInRow = true
     /// One over another, for parts too wide at the accessibility sizes.
     var isStacked = false
     let pick: (Value) -> Void
     @ViewBuilder let part: (_ value: Value, _ isPicked: Bool) -> Part
 
-    @Environment(\.isOnCard) private var isOnCard
     @Namespace private var parts
     @ScaledMetric(relativeTo: .subheadline) private var height: CGFloat = 32
-
-    /// The screen's color in a row's fill, and `well` out of one; on a card, the card's own in a
-    /// row's fill there, and the screen's out of one.
-    private var track: ColorToken {
-        guard isOnCard else { return isInRow ? .background : .well }
-        return isInRow ? .surface : .background
-    }
 
     private static var inset: CGFloat {
         Spacing.xxs
@@ -66,7 +58,7 @@ struct SegmentedChoice<Value: Hashable, Part: View>: View {
             .animation(.fade, value: selection == nil)
         }
         .padding(Self.inset)
-        .background(Color.pp(track), in: .rect(cornerRadius: Radius.key))
+        .background(Color.pp(isInRow ? .background : .well), in: .rect(cornerRadius: Radius.key))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
     }

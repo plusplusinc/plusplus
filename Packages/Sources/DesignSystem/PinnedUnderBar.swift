@@ -9,15 +9,16 @@ extension View {
     ///
     /// For a scroll view with the system's top edge effect hidden: it knows the navigation bar
     /// alone, so its hard edge drew a line over the row, and its soft one blurred the row's top.
-    public func pinnedUnderBar() -> some View {
+    /// While `isOn` is false it scrolls away with the rest.
+    public func pinnedUnderBar(_ isOn: Bool = true) -> some View {
         // Each part is moved on its own, over the row's laid-out frame, not inside a moved view,
         // whose frame would read as already moved.
-        visualEffect { row, place in row.offset(y: place.scrolledPast) }
+        visualEffect { row, place in row.offset(y: isOn ? place.scrolledPast : 0) }
             .background {
                 Color.pp(.background)
                     .visualEffect { ground, place in
                         ground.scaleEffect(
-                            y: 1 + place.scrolledPast / max(place.size.height, 1),
+                            y: 1 + (isOn ? place.scrolledPast : 0) / max(place.size.height, 1),
                             anchor: .top,
                         )
                     }
@@ -36,7 +37,7 @@ extension View {
                     .visualEffect { fade, place in
                         fade
                             .offset(y: place.scrolledPast)
-                            .opacity(min(place.scrolledPast / Spacing.md, 1))
+                            .opacity(isOn ? min(place.scrolledPast / Spacing.md, 1) : 0)
                     }
                     .allowsHitTesting(false)
             }
@@ -44,10 +45,11 @@ extension View {
 
     /// What is laid out above a `pinnedUnderBar()` row, a large title: blurs and fades as it
     /// slides under the navigation bar, as the system's hidden edge effect would have it, gone
-    /// once it is all under.
-    public func fadesUnderBar() -> some View {
+    /// once it is all under, or `within` that far.
+    public func fadesUnderBar(_ isOn: Bool = true, within: CGFloat = .infinity) -> some View {
         visualEffect { title, place in
-            let under = min(place.scrolledPast / max(place.size.height, 1), 1)
+            let under = isOn ? min(place.scrolledPast / max(min(place.size.height, within), 1), 1) :
+                0
             return title
                 .blur(radius: under * Spacing.sm)
                 .opacity(1 - under)

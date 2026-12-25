@@ -83,7 +83,7 @@ of the types that draw it, with its timings in named constants. Change them with
 - Drawer, Workouts: `SideDrawer`, `DrawerPhase`, `DrawerSwipe`, `DrawerMenu`, `DrawerButtonStyle`,
   `WorkoutsScreen`, `WorkoutRow`, `LengthSheet`, `NeedsHeader`. The drawer's mark and its trip: `drawerMarks()`, `DrawerTripMotion`,
   `AppSession.show(_:after:throughDrawer:markWait:)`. Routine: `RoutineScreen`, `DayToggles`, `OrderRow`, `RowArrival`, `OrderTurn`, `WorkoutNext`, `NextMenu`; times, `DayTimes`, `TimeSheet` (`FittingSheet`), `TimeCards.swift`, `ClockWheel`.
-- Log: `LogScreen`, `+Calendar`, `+List`, `FinishedWorkoutView`, `OpenedExercise`, `ExerciseScroll`, `HeartRateChart`, `Fold`, `DayCalendar`, `DayGrid`, `LogRow`,
+- Log: `LogScreen`, `+Calendar`, `+List`, `FinishedWorkoutView`, `FinishedExerciseSheet`, `ExerciseScroll`, `HeartRateChart`, `DayCalendar`, `DayGrid`, `LogRow`,
   `PillButtonStyle`, `WorkoutLog`, `LogWeeks`, `PromptRow`, `QuietOffer`, `CutAway`. Add exercise, Customize: `ExercisePicker`, `ExerciseListView`, `CustomizeScreen`,
   `ExerciseForm`, `EquipmentChecklist`, `EquipmentEditor`, `BarSearchField` (`BarSearchPhase`), `FilterBar`, `ChipSheet`, `FilterButtonRow`, `CreateLabel`.
 - The title, its length (`NameAndLength`), and a generated name typing in: `TitleTextView`, `EditableTitle+Typing.swift`,

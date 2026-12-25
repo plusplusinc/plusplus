@@ -6,59 +6,52 @@ import Testing
 import UIKit
 @testable import DesignSystem
 
-/// A finished workout's page in a hosted window, its chart read from the pixels at its trailing
+/// A finished workout's page in a hosted window, its chart found by the pixels at its trailing
 /// edge, where its numbers are and nothing else of the page is.
 @MainActor
 @Suite("A finished workout's page as it scrolls")
 struct ExerciseScrollTests {
-    @Observable
     final class Page {
-        var open: String?
         /// How often a row has been worked out.
         @ObservationIgnored var rowBodies = 0
     }
 
-    private static let names = (1 ... 12).map { "Exercise \($0)" }
+    private static let names = (1 ... 20).map { "Exercise \($0)" }
 
     private struct Row: View {
         let name: String
         let page: Page
-        /// What each of the page's own updates changes for its rows.
-        @Environment(\.pageScroll) private var pageScroll
 
         var body: some View {
             page.rowBodies += 1
-            return ExerciseRow(
-                name,
-                name: name,
-                figures: "3 × 5",
-                spoken: name,
-                isOpen: page.open == name,
-            ) { Color.clear.frame(height: 200) }
+            return ExerciseRow(name: name, figures: "3 × 5", spoken: name) { }
         }
     }
 
     private struct Host: View {
-        @Bindable var page: Page
+        let page: Page
 
         var body: some View {
-            ExerciseScroll(.sample(ExerciseScrollTests.names), open: $page.open) {
+            ExerciseScroll(.sample(ExerciseScrollTests.names)) {
                 // A whole number of points, so the chart is on the same pixels held or not.
                 Color.clear.frame(height: 160)
             } rows: {
-                FoldStack {
+                VStack(spacing: Spacing.sm) {
                     ForEach(ExerciseScrollTests.names, id: \.self) { Row(name: $0, page: page) }
                 }
             }
             .background(Color.pp(.background))
+            // The line is there whole, not as it starts.
+            .transaction { $0.disablesAnimations = true }
         }
     }
 
     /// Where the chart's first number or word is, in pixels down the window, and which rows of
-    /// pixels from there down have any.
+    /// pixels from there down have any; and all the chart's pixels across those rows.
     private struct Chart: Equatable {
         var top: Int
         var rows: [Bool]
+        var pixels: [[UInt8]]
     }
 
     /// The chart's words and numbers' height, short of its foot.
@@ -88,10 +81,16 @@ struct ExerciseScrollTests {
             return strip.max().map { Int($0) - Int(strip.min() ?? 0) > 40 } ?? false
         }
         let top = try #require(rows.firstIndex(of: true), "No chart drawn")
-        return Chart(top: top, rows: Array(rows[top...].prefix(Self.read)))
+        return Chart(
+            top: top,
+            rows: Array(rows[top...].prefix(Self.read)),
+            pixels: (top ..< top + Self.read).map {
+                Array(pixels[($0 * width) ..< (($0 + 1) * width)])
+            },
+        )
     }
 
-    @Test("The chart is as high at rest, on the way up, held at the bar, and with one open")
+    @Test("The chart is the same to the pixel at rest, on the way up, and held")
     func chartNeverChanges() throws {
         let page = Page()
         let window = UIWindow.sceneless(
@@ -109,10 +108,12 @@ struct ExerciseScrollTests {
         }
         let rest = try chart(at: 0)
         #expect(rest.rows.contains(false), "Read as solid")
-        #expect(try chart(at: 40) == Chart(top: rest.top - 40, rows: rest.rows))
+        let rising = try chart(at: 40)
+        #expect(rising.top == rest.top - 40)
+        #expect(rising.pixels == rest.pixels)
 
         let held = try chart(at: 300)
-        #expect(held.rows == rest.rows)
+        #expect(held.pixels == rest.pixels)
         #expect(held.top < rest.top - 40)
         let bodies = page.rowBodies
         for y in stride(from: CGFloat(310), through: 400, by: 10) {
@@ -121,11 +122,6 @@ struct ExerciseScrollTests {
         #expect(page.rowBodies == bodies, "A scroll works no row out again")
         let past = scroll.contentSize.height + 200
         #expect(try chart(at: past) == held, "Pulled past the page's end")
-
-        _ = try chart(at: 300)
-        withTransaction(\.disablesAnimations, true) { page.open = Self.names[5] }
-        window.settle()
-        #expect(try self.chart(in: window) == held, "With one open")
         #expect(try chart(at: 0) == rest)
     }
 }

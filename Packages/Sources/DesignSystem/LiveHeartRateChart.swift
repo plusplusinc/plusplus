@@ -256,7 +256,6 @@ private struct LiveHeartRatePlot: View, Animatable {
                     at: level(mark.place.x, mark.place.y),
                 )
             },
-            exercises: [],
             spoken: "",
         )
     }

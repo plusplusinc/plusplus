@@ -43,12 +43,11 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
         // Read once: a set's sheet works its row out on each read of the binding.
         let row = item
         let isVariable = row.isVariable(part)
-        let ruler = ruler(row) { item.set(part, to: $0) }
+        let ruler = row.ruler(of: part, locale: locale) { item.set(part, to: $0) }
         ValueRow(
             label: label ?? row.label(of: part),
             note: note,
             value: value(of: row, dialed: isOpen && ruler != nil),
-            openValue: value(of: row, dialed: ruler != nil),
             number: row.amount(of: part),
             tag: tag,
             showsTag: showsTag,
@@ -85,7 +84,7 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
                     spokenValue: set.spokenValue(of: part, locale: locale),
                     canDecrease: set.canStep(part, by: .down),
                     canIncrease: set.canStep(part, by: .up),
-                    ruler: ruler(set) { amount in
+                    ruler: set.ruler(of: part, locale: locale) { amount in
                         if isVariable {
                             item.set(part, round: round, to: amount)
                         } else {
@@ -115,42 +114,6 @@ struct PlanValueRow<Accessory: View, Footer: View>: View {
                 : row.value(of: part, locale: locale),
         )
     }
-
-    /// The weight, a timed set's time, a distance, or a rest, dragged on a ruler in its open row;
-    /// `set` takes each value it passes.
-    private func ruler(
-        _ row: WorkoutExercise,
-        set: @escaping (Double) -> Void,
-    ) -> ValueRuler? {
-        switch part {
-        case .weight:
-            guard let range = row.weightRange else { return nil }
-            let locale = locale
-            return ValueRuler(
-                value: row.amount(of: .weight),
-                range: range,
-                label: { $0.formatted(.number.precision(.fractionLength(0 ... 1)).locale(locale)) },
-                onChange: set,
-            )
-        case .target:
-            return switch row.shownTarget {
-            case .reps:
-                nil
-            case let .time(seconds):
-                .time(seconds, range: WorkoutExercise.timeRange, locale: locale) {
-                    set(Double($0))
-                }
-            case let .distance(distance):
-                .distance(distance.amount, in: distance.unit, locale: locale, set: set)
-            }
-        case .rest:
-            return .time(row.rest, range: WorkoutExercise.restRange, locale: locale) {
-                set(Double($0))
-            }
-        case .sets:
-            return nil
-        }
-    }
 }
 
 extension PlanValueRow where Accessory == EmptyView, Footer == EmptyView {
@@ -179,6 +142,43 @@ extension PlanValueRow where Accessory == EmptyView, Footer == EmptyView {
             accessory: nil,
             footer: nil,
         )
+    }
+}
+
+extension WorkoutExercise {
+    /// Its weight, a timed set's time, a distance, or a rest, dragged on a ruler; `set` takes each
+    /// value it passes. Nil for a part with none.
+    func ruler(
+        of part: PlanPart,
+        locale: Locale,
+        set: @escaping (Double) -> Void,
+    ) -> ValueRuler? {
+        switch part {
+        case .weight:
+            weightRange.map { range in
+                ValueRuler(
+                    value: amount(of: .weight),
+                    range: range,
+                    label: {
+                        $0.formatted(.number.precision(.fractionLength(0 ... 1)).locale(locale))
+                    },
+                    onChange: set,
+                )
+            }
+        case .target:
+            switch shownTarget {
+            case .reps:
+                nil
+            case let .time(seconds):
+                .time(seconds, range: Self.timeRange, locale: locale) { set(Double($0)) }
+            case let .distance(distance):
+                .distance(distance.amount, in: distance.unit, locale: locale, set: set)
+            }
+        case .rest:
+            .time(rest, range: Self.restRange, locale: locale) { set(Double($0)) }
+        case .sets:
+            nil
+        }
     }
 }
 

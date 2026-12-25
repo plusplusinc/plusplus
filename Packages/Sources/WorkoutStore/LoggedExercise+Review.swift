@@ -1,18 +1,11 @@
 import Foundation
 
-// How an exercise stands in a finished workout's list, in a word or two, against its plan or the
-// last time, and in a sentence once it is open.
+// How an exercise stands in a finished workout's list, in a word or two, against its plan.
 
 /// Which way an exercise went, and by how much: "10 lb over", "3 reps short", "up 5 lb".
 public struct StandingNote: Equatable, Sendable {
     public let text: String
     public let against: AgainstPlan
-}
-
-/// Words, and as VoiceOver says them.
-public struct ReviewText: Equatable, Sendable {
-    public let text: String
-    public let spoken: String
 }
 
 extension LoggedExercise {
@@ -45,34 +38,6 @@ extension LoggedExercise {
         }
         guard let total = Gain.total(gains) else { return nil }
         return note(total.gain, total.isMore, "short")
-    }
-
-    /// What its plan asked for, where it was done at other numbers, and how it stands against the
-    /// last time: "Planned 45 lb. 10 lb more than last time." `plannedSets` is how many the plan
-    /// asked for where fewer were done. Nil with nothing to say.
-    public func reviewText(
-        change: Change?,
-        plannedSets: Int? = nil,
-        locale: Locale = .current,
-    ) -> ReviewText? {
-        let offPlan = offPlan(locale: locale)
-        let sets = plannedSets.map { counted($0, "set", "sets", locale: locale) }
-        let planned = [sets?.replacing(" ", with: noBreakSpace)].compactMap(\.self)
-            + (offPlan?.parts ?? [])
-        let texts = [
-            planned.isEmpty ? nil : "Planned " + planned.joined(separator: " · "),
-            change?.sentence(locale: locale),
-        ].compactMap(\.self)
-        let spoken = [
-            sets.map { "Planned \($0)" },
-            offPlan?.spoken,
-            change?.spokenText(locale: locale),
-        ].compactMap(\.self)
-        guard !texts.isEmpty else { return nil }
-        return ReviewText(
-            text: texts.map { $0 + "." }.joined(separator: " "),
-            spoken: spoken.joined(separator: ". "),
-        )
     }
 }
 

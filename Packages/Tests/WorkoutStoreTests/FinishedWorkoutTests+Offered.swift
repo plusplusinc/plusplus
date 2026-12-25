@@ -17,7 +17,7 @@ extension FinishedWorkoutTests {
             SetNumbers(target: .time(seconds: round == 1 ? 0 : 45), weight: nil)
         }
         let difference = try #require(finished.differences(locale: locale).first)
-        #expect(difference.parts.first?.done.map(\.text) == ["0:00", "0:45"])
+        #expect(difference.parts.first?.done == "0s, 45s")
         finished.adopt(difference.id, true)
         let next = finished.next.exercises[0]
         #expect(next.plannedNumbers(round: 1).target == .time(seconds: 60))
@@ -48,7 +48,7 @@ extension FinishedWorkoutTests {
             workoutSession: logged.finishing(at: start.addingTimeInterval(20)),
             workout: workout,
         )
-        #expect(early.differences(locale: locale).first?.parts.first?.doneText == "0:12")
+        #expect(early.differences(locale: locale).first?.parts.first?.done == "12s")
     }
 
     @Test("A superset done for fewer rounds says rounds")
@@ -61,11 +61,11 @@ extension FinishedWorkoutTests {
         let finished = finished(workout, isLogged: { _, round in round < 3 })
         let part = try #require(finished.differences(locale: locale).first?.parts.first)
         #expect(part.planned == "3\u{00A0}rounds")
-        #expect(part.doneText == "2\u{00A0}rounds")
+        #expect(part.done == "2\u{00A0}rounds")
     }
 
-    @Test("A set is marked against the plan shown beside it, one edited after the set included")
-    func againstThePlanShown() throws {
+    @Test("The plan is the one at the finish, one edited after the set included")
+    func planAtTheFinish() throws {
         let workout = try Workout(name: "", exercises: [.builtIn("Pull-up") {
             $0.sets = 2
             $0.target = .reps(10)
@@ -77,8 +77,8 @@ extension FinishedWorkoutTests {
         edited.exercises[0].plan.target = .reps(15)
         let finished = FinishedWorkout(workoutSession: before.workoutSession, workout: edited)
         let part = try #require(finished.differences(locale: locale).first?.parts.first)
-        #expect(part.planned == "15\u{00A0}reps")
-        #expect(part.done.map(\.against) == [.less, .same])
+        #expect(part.planned == "15, 15\u{00A0}reps")
+        #expect(part.done == "12, 15\u{00A0}reps")
     }
 
     @Test("Next time's numbers can be any, and a preset is lit only while they match it")
@@ -168,8 +168,8 @@ extension FinishedWorkoutTests {
         let sets = exercise.sets(locale: locale)
         #expect(sets.map(\.title) == ["Set 1", "Set 2", "Set 3"])
         #expect(sets.map(\.isLess) == [false, true, false])
-        #expect(sets[1].spoken
-            == "Set 2, 6 reps at 135 pounds, planned 8 reps at 135 pounds")
+        #expect(sets[1].spoken == "Set 2, 6 reps at 135 pounds")
+        #expect(sets.map(\.spokenPlan) == ["", ", planned 8 reps at 135 pounds", ""])
         #expect(sets[1].done == "6\u{00A0}×\u{00A0}135\u{00A0}lb")
         #expect(sets.allSatisfy { $0.editable.map(\.parts) == [[.target, .weight]] })
     }
@@ -277,9 +277,8 @@ extension FinishedWorkoutTests {
         }
         let difference = try #require(finished.differences(locale: locale).first)
         let part = try #require(difference.parts.first)
-        #expect(part.planned == "61.2\u{00A0}kg")
-        #expect(part.done.map(\.text) == ["61.2", "65", "65"])
-        #expect(part.done.map(\.against) == [.same, .more, .more])
+        #expect(part.planned == "61.2, 61.2, 61.2\u{00A0}kg")
+        #expect(part.done == "61.2, 65, 65\u{00A0}kg")
         let sets = try #require(
             finished.workoutSession.loggedExercises(in: DistanceTests.list(.kilograms)).first,
         )
