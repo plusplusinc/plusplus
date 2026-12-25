@@ -36,6 +36,9 @@ struct FinishedWorkoutView: View {
     var hasArrived = true
 
     @State private var open: Exercise.ID?
+    /// Whether the end leaves room for `savingNotice(isShown:)`: from the first refused write on,
+    /// so the end holds still as the notice goes.
+    @State private var leavesNoticeRoom = false
     /// What Apple Health has, read as the page shows and gone with it.
     @State private var fromHealth = HealthHeartRate.nothing
     @Environment(\.scenePhase) private var scenePhase
@@ -110,9 +113,19 @@ struct FinishedWorkoutView: View {
             // Where the workout's own title sits.
             .padding(.top, RailRowMetrics.verticalInset + (hasBar ? 0 : Self.barHeight))
         } rows: {
-            exercises(logged, of: workoutSession, beats: beats, marks: chart?.marks ?? [:])
-                .padding(.bottom, Spacing.lg)
-                .opacity(hasArrived ? 1 : 0)
+            VStack(alignment: .leading, spacing: 0) {
+                exercises(logged, of: workoutSession, beats: beats, marks: chart?.marks ?? [:])
+                    .padding(.bottom, Spacing.lg)
+                    .opacity(hasArrived ? 1 : 0)
+                if leavesNoticeRoom {
+                    FloatingButtonRoom()
+                }
+            }
+        }
+        .onChange(of: place == .afterFinish && session.isUnsaved(id), initial: true) {
+            if $1 {
+                leavesNoticeRoom = true
+            }
         }
         .background { Color.pp(.background).ignoresSafeArea() }
         // Named for the back button's menu, its place in the bar empty: the name is the page's.

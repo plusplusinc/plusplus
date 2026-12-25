@@ -326,8 +326,9 @@ struct WorkoutScreen: View {
         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
             tappedList(at: tap.location)
         })
+        // Under the heart rate's card, which opens over it.
+        .savingNotice(isShown: session.isOpenWorkoutUnsaved, hasRoomUnderBar: barShowsWorkout)
         .overlay(alignment: .top) { heartRateCard }
-        .savingNotice(isShown: session.isOpenWorkoutUnsaved)
         .primaryKeyBar(
             isPresented: showsKey,
             face: liveKey.role,

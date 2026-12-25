@@ -6,7 +6,8 @@ import WorkoutStore
 extension WorkoutScreen {
     /// The current exercise's own space above its label, part of its row, so where the list
     /// lands on the row, just under the bar, everything above it is under the bar and the space
-    /// between shows only the background.
+    /// between shows only the background, or, at the accessibility sizes, that the workout isn't
+    /// being saved (`savingNotice(isShown:hasRoomUnderBar:)`), which has to fit in it.
     static let currentTopSpace = Spacing.lg
 
     /// From Start's press until the first exercise has grown: the key is Start's.
