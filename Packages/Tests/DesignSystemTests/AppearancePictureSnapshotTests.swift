@@ -11,7 +11,8 @@ import Testing
 struct AppearancePictureSnapshotTests {
     /// Each tiny phone in its own look whatever the page's, the chosen one outlined and
     /// checked, and with Void on the dark phone true black. At AX5 the phones stop growing and
-    /// the names grow.
+    /// the names grow. In light too, where the check, cut out of its green, was the card's white
+    /// at 1.8:1, with every dark reference matching.
     @Test("Light, and Dark chosen, plain and with Void")
     func pictures() {
         let pictures = VStack(spacing: Spacing.md) {
@@ -28,7 +29,7 @@ struct AppearancePictureSnapshotTests {
         .background(Color.pp(.surface))
         .padding(Spacing.md)
         .background(Color.pp(.background))
-        assertThemedSnapshots(of: pictures, width: 390)
+        assertThemedSnapshots(of: pictures, width: 390, includingLight: true)
     }
 }
 
