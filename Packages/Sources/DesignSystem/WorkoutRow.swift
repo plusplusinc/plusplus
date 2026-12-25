@@ -95,10 +95,11 @@ public struct WorkoutRow: View {
 
     /// When a workout comes up next, on its own line under the rest, at its leading edge.
     public enum Next: Hashable, Sendable {
-        /// Up now, in green: "Today".
-        case up(String)
-        /// A day to come, in gray: "Thursday", "Next Wednesday", "Wednesday, Dec 16".
-        case coming(String)
+        /// Up now, in green: "Today", with its time where one is given: "Today, 6:00 PM".
+        case up(String, at: String? = nil)
+        /// A day to come, in gray: "Thursday", "Next Wednesday", "Wednesday, Dec 16", with its
+        /// time as `up`'s.
+        case coming(String, at: String? = nil)
         /// In no routine's schedule, in the same gray.
         case notScheduled
         /// Finished today, in purple, as what's done is: "Done today".
@@ -106,9 +107,19 @@ public struct WorkoutRow: View {
 
         var words: String {
             switch self {
-            case let .up(words), let .coming(words): words
+            case let .up(words, _), let .coming(words, _): words
             case .notScheduled: "Not scheduled"
             case .doneToday: "Done today"
+            }
+        }
+
+        /// Its words, and its time after them, the time's numbers in SF Mono.
+        var text: AttributedString {
+            switch self {
+            case let .up(words, time?), let .coming(words, time?):
+                AttributedString(words)
+                    + .monoNumbers(", \(time)", font: .ppRowDetailNumber.weight(weight))
+            default: AttributedString(words)
             }
         }
 
@@ -162,7 +173,7 @@ public struct WorkoutRow: View {
                 // The words roll to new ones, whole, their color with them, at a day's tap, a
                 // finish, or as a new order moves the row.
                 ZStack(alignment: .leading) {
-                    Text(next.words)
+                    Text(next.text)
                         .font(.ppRowDetail.weight(next.weight))
                         .foregroundStyle(.pp(next.color))
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)

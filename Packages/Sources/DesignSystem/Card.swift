@@ -6,10 +6,11 @@ import SwiftUI
 /// all above and below: the rows give their own room. No caption shows; VoiceOver hears the
 /// card's `name` as a header before its rows.
 public struct Card<Content: View>: View {
-    private let name: String
+    private let name: String?
     private let content: Content
 
-    public init(_ name: String, @ViewBuilder content: () -> Content) {
+    /// `name` is nil where the card is one row, which says what it is itself.
+    public init(_ name: String?, @ViewBuilder content: () -> Content) {
         self.name = name
         self.content = content()
     }
@@ -17,7 +18,7 @@ public struct Card<Content: View>: View {
     public var body: some View {
         // One stack, so the card is one ground under every row, not one each.
         VStack(alignment: .leading, spacing: 0) {
-            SpokenHeader(name)
+            name.map(SpokenHeader.init)
             content
         }
         .padding(.horizontal, Spacing.md)

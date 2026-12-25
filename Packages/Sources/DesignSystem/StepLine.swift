@@ -47,7 +47,7 @@ struct StepLine: View, Equatable {
                 .disabled(!line.canIncrease)
         }
         .accessibilityElement(children: isVariable ? .ignore : .contain)
-        .accessibilityLabel(isVariable ? line.name : "")
+        .accessibilityLabel(isVariable ? line.spokenName : "")
         .accessibilityValue(isVariable ? line.spokenValue : "")
         .accessibilityAddTraits(isVariable && isPicked ? .isSelected : [])
         // Without its own, a double tap goes to the line's middle, which can be on its − key.

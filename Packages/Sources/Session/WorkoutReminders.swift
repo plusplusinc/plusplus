@@ -24,6 +24,8 @@ public final class WorkoutReminders {
     public private(set) var lead: ReminderLead
     /// As of the last read; nil until the first.
     private var access: ReminderAccess?
+    /// A choice is being made, iOS's prompt perhaps up.
+    private var isChoosing = false
 
     @ObservationIgnored let client: ReminderClient
     @ObservationIgnored private let defaults: UserDefaults
@@ -65,10 +67,18 @@ public final class WorkoutReminders {
         }
     }
 
+    /// The choice as a screen shows it picked: off while none can come and nothing says so, as on
+    /// a new phone, where the choice came over and the permission didn't.
+    public var shownLead: ReminderLead {
+        isChoosing || status != .off ? lead : .off
+    }
+
     /// Chooses how long before. The one place iOS is asked for permission: at the first choice
     /// but off, its prompt comes up, and this returns once it is answered. Refused, the choice is
     /// kept, so reminders start once notifications are turned on in iOS Settings.
     public func choose(_ lead: ReminderLead) async {
+        isChoosing = true
+        defer { isChoosing = false }
         self.lead = lead
         defaults.set(lead.rawValue, forKey: Self.leadKey)
         await refresh()

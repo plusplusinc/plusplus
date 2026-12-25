@@ -82,7 +82,7 @@ struct AppSessionUpcomingTests {
         #expect(session.upcoming?.first?.name == "Push")
         let calendar = Calendar.current
 
-        session.setUsualTime(1080)
+        session.setTimes(WorkoutTimes(usual: 1080))
         #expect(await eventually {
             session.upcoming?.first.map { calendar.component(.hour, from: $0.startsAt) } == 18
         })
@@ -102,7 +102,7 @@ struct AppSessionUpcomingTests {
             session.upcoming?.first.map { $0.startsAt > tomorrow } == true
         })
         #expect(session.upcoming?.first?.workoutID == pull.id)
-        session.setUsualTime(nil)
+        session.setTimes(WorkoutTimes())
         #expect(await eventually { session.upcoming == [] })
     }
 
@@ -137,12 +137,11 @@ struct AppSessionUpcomingTests {
     @Test("The times set reach the store")
     func timesStored() async throws {
         let session = await session()
-        session.setUsualTime(1080)
-        session.setTime(540, on: 7)
-        session.setTimeByDay(true)
+        let times = WorkoutTimes(usual: 1080, byDay: [7: 540], isByDay: true)
+        session.setTimes(times)
         await session.weekPlanLanded()
         let stored = try await Store(modelContainer: container).weekPlan()
-        #expect(stored.times == WorkoutTimes(usual: 1080, byDay: [7: 540], isByDay: true))
+        #expect(stored.times == times)
     }
 
     @Test("A reminder's tap opens the workout up on the workout screen, from anywhere")

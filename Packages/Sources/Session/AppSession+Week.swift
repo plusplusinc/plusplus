@@ -57,22 +57,9 @@ extension AppSession {
         }
     }
 
-    /// Sets the usual time workouts start, in minutes after midnight, or, with nil, none
-    /// (`WorkoutTimes`).
-    public func setUsualTime(_ time: Int?) {
-        editWeekPlan { $0.times.setUsual(time) }
-    }
-
-    /// Gives the weekday `day` its own time, in minutes after midnight, or, with nil, the usual
-    /// one again. It counts only while each day has its own (`setTimeByDay(_:)`).
-    public func setTime(_ time: Int?, on day: Int) {
-        editWeekPlan { $0.times.set(time, on: day) }
-    }
-
-    /// Gives each training day its own time, the usual one until changed, or one time to all,
-    /// each day's own kept for when it is turned back.
-    public func setTimeByDay(_ isByDay: Bool) {
-        editWeekPlan { $0.times.isByDay = isByDay }
+    /// Sets when workouts start.
+    public func setTimes(_ times: WorkoutTimes) {
+        editWeekPlan { $0.times = times }
     }
 
     /// Puts the order in the order of `ids`, the rows as dropped on Routine, the top one next

@@ -51,6 +51,7 @@ struct WorkoutRemindersTests {
         await reminders.choose(.tenMinutes)
         await reminders.landed()
         #expect(reminders.status == .refused)
+        #expect(reminders.shownLead == .tenMinutes)
         #expect(fake.waiting == [])
         fake.access.withLock { $0 = .allowed }
         await reminders.refresh()
@@ -72,6 +73,8 @@ struct WorkoutRemindersTests {
         await relaunched.refresh()
         await relaunched.landed()
         #expect(relaunched.status == .off)
+        // Not picked where none can come.
+        #expect(relaunched.shownLead == .off)
         #expect(fake.asks.withLock { $0 } == 0)
         #expect(fake.waiting == [])
     }
