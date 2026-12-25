@@ -171,7 +171,7 @@ extension XCUIApplication {
 
     /// Pauses the workout if it runs, since End shows only then, taps End, and waits for its
     /// dialog: with a set logged, it offers Finish workout; with none, it says so and offers only
-    /// Discard workout.
+    /// Discard workout. An alert, never a popover, which covers the keys and leaves Keep going out.
     func openEndDialog(withSetsLogged isLogged: Bool = false) {
         if workoutTime.label == "Pause" {
             workoutTime.tap()
@@ -179,7 +179,10 @@ extension XCUIApplication {
         XCTAssertTrue(endKey.appears(within: 3), "Paused, the workout showed no End")
         XCTAssertTrue(endKey.settles(), "End kept moving")
         endKey.tap()
-        XCTAssertTrue(buttons["Discard workout"].appears(), "No dialog")
+        let dialog = alerts["End this workout?"]
+        XCTAssertTrue(dialog.appears(), "End asked in no centered alert")
+        XCTAssertTrue(dialog.buttons["Discard workout"].exists, "No Discard")
+        XCTAssertTrue(dialog.buttons["Keep going"].exists, "No Keep going")
         if isLogged {
             XCTAssertTrue(buttons["Finish workout"].exists, "No Finish with sets logged")
         } else {

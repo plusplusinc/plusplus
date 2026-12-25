@@ -44,6 +44,7 @@ extension TitleWrappingUITests {
                 try auditBelowTheBar(
                     in: app,
                     systemTexts: ["End this workout?", "Nothing has been logged yet."],
+                    unnamedChrome: true,
                 )
                 // Discarded from the dialog already open.
                 app.buttons["Discard workout"].tap()
