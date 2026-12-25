@@ -1,3 +1,4 @@
+import Calendars
 import DesignSystem
 import Health
 import OSLog
@@ -73,7 +74,7 @@ struct WorkoutLauncher: View {
             // come back. The notification arrives 10 to 20 ms before the scene phase changes
             // (measured on iOS 27.2); both come about 0.3 s after Home is pressed. iOS is asked
             // to hold off suspending the app until every write sent has landed, and apart from
-            // them, so neither waits for the other, until the reminders have.
+            // them, so none waits for another, until the reminders and the calendar have.
             .onReceive(
                 NotificationCenter.default
                     .publisher(for: UIApplication.willResignActiveNotification),
@@ -81,6 +82,7 @@ struct WorkoutLauncher: View {
                 session.saveHeld()
                 BackgroundLanding.land("Save edits") { await session.landWritesForLeaving() }
                 BackgroundLanding.land("Send reminders") { await session.landReminders() }
+                BackgroundLanding.land("Update calendar") { await session.landCalendar() }
             }
             // A ride's target may name one, and they may have changed in the Health app meanwhile.
             .task(id: scenePhase == .active) {
@@ -100,8 +102,10 @@ struct WorkoutLauncher: View {
                     }
                     // A rest or count may have moved on while the app was away.
                     activity?.refresh()
-                    // Notifications may have been turned on or off in iOS Settings.
+                    // Notifications and calendar access may have changed in iOS Settings, and the
+                    // calendar in Calendar.
                     Task { await session.reminders.refresh() }
+                    session.calendar.refresh()
                     Task {
                         // What stopped a write, such as full storage, may be over.
                         await session.retryWrites()
@@ -168,6 +172,7 @@ struct WorkoutLauncher: View {
                     // whose save never happened, as with the app closed right after, goes now.
                     session.catchUpHealth()
                     await session.reminders.refresh()
+                    session.calendar.refresh()
                 }
         }
     }
@@ -221,6 +226,15 @@ struct WorkoutLauncher: View {
         #endif
     }
 
+    /// The phone's calendars; none for a launch from an empty store, for the same reason.
+    private var calendarClient: CalendarClient {
+        #if DEBUG
+        resetsStore ? .unavailable : .live
+        #else
+        .live
+        #endif
+    }
+
     /// Today; in a debug build, `-today` can set another day (`LaunchOptions.today`).
     private var now: () -> Date {
         #if DEBUG
@@ -258,6 +272,7 @@ struct WorkoutLauncher: View {
                 namer: namer,
                 health: HealthSaving(client: healthClient),
                 reminders: WorkoutReminders(client: reminderClient),
+                calendar: WorkoutCalendar(client: calendarClient),
             )
         } catch is Store.SavedByNewerVersion {
             Logger.app.error("A newer version saved the store: asking for the update")

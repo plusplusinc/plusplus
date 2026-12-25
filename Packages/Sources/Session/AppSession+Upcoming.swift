@@ -1,3 +1,4 @@
+import Calendars
 import Foundation
 import Observation
 import WorkoutStore
@@ -11,24 +12,31 @@ extension AppSession {
     /// several changes at once are one.
     ///
     /// The reminders follow it, and a workout's start and end too: today's doesn't come while one
-    /// is in progress, and is back once it ends without finishing, if its time is still ahead.
+    /// is in progress, and is back once it ends without finishing, if its time is still ahead. The
+    /// calendar follows it once the finishes are read, with none coming too: a day trained keeps
+    /// its event.
     func followUpcoming() {
-        let (worked, isInProgress) = withObservationTracking {
-            (workedOutUpcoming, isInProgress)
+        let (worked, trained, isInProgress) = withObservationTracking {
+            (workedOutUpcoming, trainedAt, isInProgress)
         } onChange: { [weak self] in
             Task { @MainActor in self?.followUpcoming() }
         }
-        take(worked, isInProgress: isInProgress)
+        take(worked, trainedAt: trained, isInProgress: isInProgress)
     }
 
-    /// Once the reminders the system holds are those of everything changed so far, as the app
-    /// leaves the front: it may be suspended next.
-    public func landReminders() async {
-        take(workedOutUpcoming, isInProgress: isInProgress)
+    /// Once the reminders the system holds and the calendar are those of everything changed so
+    /// far, as the app leaves the front: it may be suspended next.
+    public func landUpcoming() async {
+        take(workedOutUpcoming, trainedAt: trainedAt, isInProgress: isInProgress)
         await reminders.landed()
+        await calendar.landed()
     }
 
-    private func take(_ worked: [UpcomingWorkout]?, isInProgress: Bool) {
+    private func take(
+        _ worked: [UpcomingWorkout]?,
+        trainedAt: Set<Date>?,
+        isInProgress: Bool,
+    ) {
         guard let worked else { return }
         if worked != upcoming {
             upcoming = worked
@@ -36,6 +44,17 @@ extension AppSession {
         reminders.follow(isInProgress ? worked.filter {
             !Calendar.current.isDate($0.startsAt, inSameDayAs: now())
         } : worked)
+        if let trainedAt {
+            calendar.follow(CalendarPlan(upcoming: worked, trainedAt: trainedAt))
+        }
+    }
+
+    /// When each finished workout began, and the one in progress, which counts for its day before
+    /// it is finished; nil until the finishes are read.
+    private var trainedAt: Set<Date>? {
+        readFinishes.map { finishes in
+            Set(finishes.map(\.startedAt) + [workoutSession?.startedAt].compactMap(\.self))
+        }
     }
 
     /// The workouts coming as everything stands; nil while the finishes or a workout's name are
@@ -48,13 +67,15 @@ extension AppSession {
             finishes: finishes,
             now: now(),
             calendar: .current,
-        ) { id in
-            guard let workout = listed.first(where: { $0.id == id }) else {
-                isNamed = false
-                return WorkoutNamer.unnamed
-            }
-            return namer.listedName(of: workout)
-        }
+            minutes: { id in listed.first { $0.id == id }?.minutes ?? 0 },
+            name: { id in
+                guard let workout = listed.first(where: { $0.id == id }) else {
+                    isNamed = false
+                    return WorkoutNamer.unnamed
+                }
+                return namer.listedName(of: workout)
+            },
+        )
         return isNamed || hasReadSaved ? upcoming : nil
     }
 

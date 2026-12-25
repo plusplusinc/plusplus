@@ -128,6 +128,12 @@ custom_rules:
     regex: '^import UserNotifications\b'
     message: "Only the Reminders target talks to UserNotifications; everything above it uses ReminderClient"
     severity: error
+  event_kit_imports:
+    name: "EventKit imports"
+    excluded: "Packages/Sources/Calendars/.*"
+    regex: '^import EventKit\b'
+    message: "Only the Calendars target talks to EventKit; everything above it uses CalendarClient"
+    severity: error
   design_system_imports:
     name: "DesignSystem imports"
     included: "Packages/Sources/DesignSystem/.*"

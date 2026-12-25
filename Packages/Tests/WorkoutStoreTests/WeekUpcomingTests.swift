@@ -21,7 +21,13 @@ struct WeekUpcomingTests {
         at now: Date,
         calendar: Calendar = Week.calendar,
     ) -> [UpcomingWorkout] {
-        plan.upcoming(finishes: finishes, now: now, calendar: calendar) { _ in "" }
+        plan.upcoming(
+            finishes: finishes,
+            now: now,
+            calendar: calendar,
+            minutes: { _ in 0 },
+            name: { _ in "" },
+        )
     }
 
     @Test("Two weeks of training days, each at the usual time, the first alone next")
