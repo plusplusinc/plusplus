@@ -21,6 +21,7 @@ struct WorkoutNext {
     private let isWaiting: Bool
     private let days: [Workout.ID: Date]
     private let doneToday: Set<Workout.ID>
+    private let times: WorkoutTimes
     private let now: Date
     private let calendar: Calendar
 
@@ -37,6 +38,7 @@ struct WorkoutNext {
         isWaiting = isSet && upNext == nil
         days = upNext == nil ? [:] : outlook.days
         doneToday = upNext == nil ? [] : Set(outlook.doneToday)
+        times = plan.times
         now = session.now()
         self.calendar = calendar
     }
@@ -57,6 +59,29 @@ struct WorkoutNext {
             .coming(UpNext.dayWords(on: day, now: now, calendar: calendar)),
             UpNext.coming(on: day, now: now, calendar: calendar),
         )
+    }
+
+    /// Routine's line for `id`: `line(of:)`, with the time after its day where that day has one,
+    /// "Today, 6:00 PM", and VoiceOver, "Up Thursday, 6:00 PM".
+    func timedLine(
+        of id: Workout.ID,
+        locale: Locale,
+    ) -> (next: WorkoutRow.Next, spoken: String)? {
+        guard let line = line(of: id) else { return nil }
+        func time(on day: Date) -> String? {
+            times.time(on: calendar.component(.weekday, from: day))
+                .map { WorkoutTimes.text(of: $0, locale: locale) }
+        }
+        switch line.next {
+        case let .up(words, _):
+            guard let time = time(on: now) else { return line }
+            return (.up(words, at: time), "\(line.spoken), \(time)")
+        case let .coming(words, _):
+            guard let time = days[id].flatMap(time) else { return line }
+            return (.coming(words, at: time), "\(line.spoken), \(time)")
+        case .notScheduled, .doneToday:
+            return line
+        }
     }
 
     /// The workout screen's line for `id`: `line(of:)`, or "Not scheduled" while no day is

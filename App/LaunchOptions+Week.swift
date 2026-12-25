@@ -32,6 +32,19 @@ extension LaunchOptions {
         min(max(UserDefaults.standard.integer(forKey: "seedWeekExtra"), 0), extraWorkouts.count)
     }
 
+    /// `-seedWeekTimes 1080`, with `-seedWeek`: the time every workout starts, in minutes after
+    /// midnight; `-seedWeekTimes 1080,3:420,7:540`, Tuesday's and Saturday's own too.
+    private static var seededTimes: WorkoutTimes {
+        let entries = (UserDefaults.standard.string(forKey: "seedWeekTimes") ?? "")
+            .split(separator: ",").map { $0.split(separator: ":").compactMap { Int($0) } }
+        let days = entries.filter { $0.count == 2 }.map { ($0[0], $0[1]) }
+        return WorkoutTimes(
+            usual: entries.first { $0.count == 1 }?.first,
+            byDay: Dictionary(days, uniquingKeysWith: { first, _ in first }),
+            isByDay: !days.isEmpty,
+        )
+    }
+
     private static let extraWorkouts: [(String, [String])] = [
         ("Core and carries before work", ["plank", "farmers-carry", "dead-bug"]),
         ("Hotel room circuit", ["push-up", "bodyweight-squat", "glute-bridge"]),
@@ -62,7 +75,10 @@ extension LaunchOptions {
             ids[name] = workout.id
             order.append(workout.id)
         }
-        try await store.save(WeekPlan(trainingDays: [2, 3, 5, 6, 7], order: order), at: edited)
+        try await store.save(
+            WeekPlan(trainingDays: [2, 3, 5, 6, 7], order: order, times: seededTimes),
+            at: edited,
+        )
         let done = UserDefaults.standard.string(forKey: "seedWeekDone") ?? ""
         for entry in done.split(separator: ",") {
             let parts = entry.split(separator: "@").map(String.init)
