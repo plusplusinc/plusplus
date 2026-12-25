@@ -39,7 +39,7 @@ public struct HeartRateSummary: Equatable, Sendable {
         let beats = readings.map(\.beatsPerMinute)
         guard let low = beats.min(), let high = beats.max() else { return nil }
         self.low = Int(low.rounded())
-        average = FinishedWorkout.average(beats)
+        average = HeartRateReadings.average(beats)
         self.high = Int(high.rounded())
     }
 
@@ -59,6 +59,22 @@ public struct HeartRateSummary: Equatable, Sendable {
     }
 }
 
+extension HeartRate {
+    /// Whole minutes since it was read.
+    public func minutes(at now: Date) -> Int {
+        Int(now.timeIntervalSince(at) / 60)
+    }
+
+    /// "last reading 2 min ago", or "last reading 40s ago" under a minute.
+    public func agoText(at now: Date, locale: Locale = .current) -> String {
+        let minutes = minutes(at: now)
+        let seconds = max(Int(now.timeIntervalSince(at)), 0)
+        return minutes == 0
+            ? "last reading \(seconds.localized(locale))s ago"
+            : "last reading \(minutes.localized(locale)) min ago"
+    }
+}
+
 extension LiveWorkout {
     /// Its heart rate at `now` from `readings`, with the sets of `exercises`, each out of how many
     /// are planned. While the newest reading `isFresh` the line runs level on to now; once it
@@ -72,7 +88,7 @@ extension LiveWorkout {
     ) -> LiveHeartRate {
         let soFar = soFar(with: readings, at: now)
         let place = soFar.place(of: workoutSession.pausedAt ?? now)
-        let taken = soFar.heartRates
+        let taken = soFar.readings
         let beats = taken.map(\.beatsPerMinute)
         let scale = HeartRateScale(widening: LiveHeartRate.usualRange, over: beats)
         let point = { (at: Double, beats: Double) in
@@ -93,7 +109,7 @@ extension LiveWorkout {
             gaps.append(.init(from: last, to: place))
         }
         let line = HeartRateLine(marks: [], runs: Self.joined(runs, upTo: place))
-        let sets = soFar.heartRateSets(
+        let sets = soFar.sets(
             of: exercises,
             on: line,
             planned: plannedSets,
@@ -114,26 +130,26 @@ extension LiveWorkout {
             range: scale.range,
             lines: scale.lines,
             sets: sets,
-            summary: length >= LiveHeartRate.summarizedAfter ? .init(of: taken) : nil,
+            summary: length >= LiveHeartRate.summarizedAfter ? soFar.summary : nil,
         )
     }
 
-    /// The workout as if it had finished at `now`, with its heart rate of `readings`, drawn over
-    /// five minutes at least. Readings taken in the pause it is in are left out, as a finished
-    /// workout's are: a pause has no length. One from Start's countdown stands at the start until
-    /// the first after it.
-    func soFar(with readings: [HeartRate], at now: Date) -> FinishedWorkout {
+    /// `readings` over the workout as if it had finished at `now`, drawn over five minutes at
+    /// least. Those taken in the pause it is in are left out, as a finished workout's are: a pause
+    /// has no length. One from Start's countdown stands at the start until the first after it.
+    private func soFar(with readings: [HeartRate], at now: Date) -> HeartRateReadings {
         let pausedAt = workoutSession.pausedAt ?? .distantFuture
         var ended = workoutSession
         ended.endedAt = max(now, workoutSession.startedAt)
-        var soFar = FinishedWorkout(workoutSession: ended, workout: workout)
-        soFar.leastLength = LiveHeartRate.leastSeconds
-        soFar.take(readings.filter { $0.at <= pausedAt })
-        if soFar.heartRates.isEmpty, var early = readings.last(where: { $0.at < ended.startedAt }) {
-            early.at = ended.startedAt
-            soFar.take([early])
+        let over = { [ended] (readings: [HeartRate]) in
+            HeartRateReadings(readings, of: ended, leastLength: LiveHeartRate.leastSeconds)
         }
-        return soFar
+        let soFar = over(readings.filter { $0.at <= pausedAt })
+        guard soFar.readings.isEmpty,
+              var early = readings.last(where: { $0.at < ended.startedAt })
+        else { return soFar }
+        early.at = ended.startedAt
+        return over([early])
     }
 
     /// `runs` as one, level over the gaps between them and on to `end`, for sets to sit on.

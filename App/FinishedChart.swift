@@ -8,18 +8,16 @@ struct FinishedChart {
     let trace: HeartRateTrace
     let marks: [PlannedSet: Int]
 
-    /// `finished`'s heart rate with the sets of `exercises` on it, and what each drove, `beats`;
-    /// nil with too little of it to draw.
+    /// `heartRate` with the sets of `exercises` on it, and what each drove, `beats`; nil with too
+    /// little of it to draw.
     init?(
-        _ finished: FinishedWorkout,
+        _ heartRate: HeartRateReadings,
         exercises: [LoggedExercise],
         beats: [Exercise.ID: ExerciseHeartRate],
         locale: Locale,
     ) {
-        guard let line = finished.heartRateLine,
-              let summary = HeartRateSummary(of: finished.heartRates)
-        else { return nil }
-        let sets = finished.heartRateSets(of: exercises, on: line, locale: locale)
+        guard let line = heartRate.line, let summary = heartRate.summary else { return nil }
+        let sets = heartRate.sets(of: exercises, on: line, locale: locale)
         marks = Dictionary(
             sets.enumerated().map { ($1.set, $0) },
         ) { first, _ in first }

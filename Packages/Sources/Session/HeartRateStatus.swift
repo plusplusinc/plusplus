@@ -81,10 +81,31 @@ public nonisolated struct HeartRateSignals: Equatable, Sendable {
     }
 }
 
-extension HeartRate {
-    /// Whole minutes since it was read.
-    public nonisolated func minutes(at now: Date) -> Int {
-        Int(now.timeIntervalSince(at) / 60)
+extension HeartRateStatus {
+    /// The card's title over the chart.
+    public var title: String {
+        switch self {
+        case .looking(isConnected: false): "Connecting to your Watch"
+        case .looking(isConnected: true): "Waiting for your heart rate"
+        case .none, .live, .stopped, .missing, .notSetUp: "Heart rate"
+        }
+    }
+
+    /// How VoiceOver reads the button, after "Heart rate, ".
+    public func spoken(at now: Date, locale: Locale = .current) -> String {
+        switch self {
+        case .none: ""
+        case .looking: "connecting"
+        case let .live(reading): "\(reading.beats.localized(locale)) beats per minute"
+        case let .stopped(reading):
+            switch reading.minutes(at: now) {
+            case 0: "no reading for under a minute"
+            case 1: "no reading for 1 minute"
+            case let minutes: "no reading for \(minutes.localized(locale)) minutes"
+            }
+        case .missing: "not available"
+        case .notSetUp: "set up"
+        }
     }
 }
 
