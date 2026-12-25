@@ -9,8 +9,8 @@ import WorkoutStore
 extension WorkoutScreen {
     /// The key as the workout stands: what it says, which the bar swaps as its kind changes
     /// (`primaryKeyBar`), and what a tap does.
-    var liveKey: WorkoutKey {
-        WorkoutKey(
+    var liveKey: LiveWorkoutKey {
+        LiveWorkoutKey(
             stored: live,
             shown: shown,
             phase: phase,
@@ -26,7 +26,7 @@ extension WorkoutScreen {
     /// Skip rest, filling as the rest runs, and +15 s (`CountKeys`), and back as the rest ends;
     /// paused, for End and Continue, or End and Finish workout.
     @ViewBuilder
-    func key(_ role: WorkoutKey.Role, isOut: Bool) -> some View {
+    func key(_ role: LiveWorkoutKey.Role, isOut: Bool) -> some View {
         if role == .rest {
             CountKeys(
                 text: spokenKey(role),
@@ -52,7 +52,7 @@ extension WorkoutScreen {
         }
     }
 
-    private func mainKey(_ role: WorkoutKey.Role, isOut: Bool) -> some View {
+    private func mainKey(_ role: LiveWorkoutKey.Role, isOut: Bool) -> some View {
         Button {
             if !isOut {
                 tapKey()
@@ -60,11 +60,11 @@ extension WorkoutScreen {
         } label: { keyLabel(role) }
             .accessibilityLabel(spokenKey(role))
             // Not on Start, which the tests find by its label.
-            .accessibilityIdentifier(role == .start ? "" : "workout.key")
+            .accessibilityIdentifier(role == .start ? "" : "liveWorkout.key")
     }
 
     @ViewBuilder
-    private func keyLabel(_ role: WorkoutKey.Role) -> some View {
+    private func keyLabel(_ role: LiveWorkoutKey.Role) -> some View {
         switch role {
         case .start:
             Label("Start", systemImage: "play.fill")
@@ -78,7 +78,7 @@ extension WorkoutScreen {
         }
     }
 
-    private func spokenKey(_ role: WorkoutKey.Role) -> String {
+    private func spokenKey(_ role: LiveWorkoutKey.Role) -> String {
         switch role {
         case .start: String(localized: "Start")
         case let .log(text), let .count(text): text
@@ -89,7 +89,7 @@ extension WorkoutScreen {
         }
     }
 
-    /// A tap on the key, as `WorkoutKey.tap` says. Nothing while a row's sheet is up: it covers
+    /// A tap on the key, as `LiveWorkoutKey.tap` says. Nothing while a row's sheet is up: it covers
     /// the key, but a tap as it began to rise, as after Create, reached the key and started or
     /// logged behind it. While the key swaps, `key` drops the tap.
     func tapKey() {
@@ -98,13 +98,13 @@ extension WorkoutScreen {
     }
 
     /// What a tap on a key does, by finger or VoiceOver.
-    func press(_ tap: WorkoutKey.Tap) {
+    func press(_ tap: LiveWorkoutKey.Tap) {
         closeHeartRate()
         perform(tap)
     }
 
     /// +15 s on the rest running: the key's fill steps back at once and the countdown turns; the
-    /// dot stays put. Only when `WorkoutKey.extendRest(by:)` says so.
+    /// dot stays put. Only when `LiveWorkoutKey.extendRest(by:)` says so.
     private func extendRest(by seconds: Int) {
         withAnimation(SetMotion.restRoll) {
             session.extendRest(by: seconds)
@@ -113,11 +113,12 @@ extension WorkoutScreen {
 
     /// Skip rest: the tap is stored with the rest (`LiveWorkout.skippingRest(at:)`),
     /// its count holding the time it had left at the tap for `LiveWorkout.skipHold`
-    /// (`WorkoutRest.shownLeft(atClock:)`), then ending as one that ran out does, as the rest's
+    /// (`LiveWorkoutRest.shownLeft(atClock:)`), then ending as one that ran out does, as the rest's
     /// watch says (`watchRest()`). Its keys go at the tap, on the swap a rest's end moves the key
     /// on (`SetMotion.restSwap`), the + going down with them: taken out with no animation, the +
-    /// dropped on one frame. Only when `WorkoutKey.skipRest` says so, and nothing where the rest
-    /// takes no taps (`WorkoutRest.takesTaps(atClock:)`), as the store skips nothing then.
+    /// dropped on one frame. Only when `LiveWorkoutKey.skipRest` says so, and nothing where the
+    /// rest takes no taps (`LiveWorkoutRest.takesTaps(atClock:)`), as the store skips nothing
+    /// then.
     private func skipRest() {
         let now = Date.now
         guard let resting, let workoutSession = session.workoutSession,
@@ -137,17 +138,18 @@ extension WorkoutScreen {
     }
 
     /// A pause or a resume, `change`, with the key's motion for it. Where it
-    /// brings the key in or takes it away (`WorkoutKey.pauseMovesKey`), as in a set's "Start in",
-    /// Continue comes up in and goes down out on the swap that brings the set's key in as "Start
-    /// in" ends (`SetMotion.restSwap`), the + riding on it; with Reduce Motion, the bar fades
-    /// it. Elsewhere the key changes kind, which the bar swaps on its own.
+    /// brings the key in or takes it away (`LiveWorkoutKey.pauseMovesKey`), as in a set's "Start
+    /// in", Continue comes up in and goes down out on the swap that brings the set's key in as
+    /// "Start in" ends (`SetMotion.restSwap`), the + riding on it; with Reduce Motion, the bar
+    /// fades it. Elsewhere the key changes kind, which the bar swaps on its own.
     func movingKey(_ change: () -> Void) {
         withAnimation(liveKey.pauseMovesKey ? SetMotion.restSwap : nil, change)
     }
 
     /// The fill of Skip rest: running while the rest runs, held where it stood while paused, in
     /// its own color, seen only as the keys swap out for Continue; held where it stood where End
-    /// came mid-rest, or at a skip's tap, as the keys leave (`WorkoutRest.shownLeft(atClock:)`);
+    /// came mid-rest, or at a skip's tap, as the keys leave
+    /// (`LiveWorkoutRest.shownLeft(atClock:)`);
     /// else full, as the keys leave once the rest is over. A skip with under `skipHold` left
     /// runs past its end in its hold while its count holds the time at the tap, so the fill
     /// reads what the count shows, not what is left.
@@ -181,7 +183,7 @@ extension WorkoutScreen {
 
     /// What a tap on the key, or on End, Skip rest, or +15 s, does. A log is stored through the
     /// session at once and shown through `play(_:leadingTo:)`.
-    func perform(_ tap: WorkoutKey.Tap) {
+    func perform(_ tap: LiveWorkoutKey.Tap) {
         switch tap {
         case .start:
             pressStart()
@@ -216,7 +218,7 @@ extension WorkoutScreen {
     /// the exercise left.
     private func log(
         _ set: PlannedSet,
-        impact: WorkoutKey.Impact,
+        impact: LiveWorkoutKey.Impact,
         leadingTo step: LiveWorkout.Step,
     ) {
         guard live?.currentSet == set else { return }
@@ -256,8 +258,8 @@ extension WorkoutScreen {
         else {
             return
         }
-        let way: WorkoutKey.WayBack? = if let place = currentPlace, place.isScrolledAway,
-                                          currentID != nil
+        let way: LiveWorkoutKey.WayBack? = if let place = currentPlace, place.isScrolledAway,
+                                              currentID != nil
         {
             place.isAbove ? .up : .down
         } else {

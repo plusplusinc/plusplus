@@ -51,7 +51,7 @@ public struct SetOpening: Equatable, Sendable {
 
 extension AppSession {
     /// Changes `set` to `numbers`: a logged set's numbers as done, or what the set whose turn it
-    /// is will be logged at (`WorkoutAction.change`). The row's plan stays.
+    /// is will be logged at (`LiveWorkoutAction.change`). The row's plan stays.
     public func change(_ set: PlannedSet, to numbers: SetNumbers, at now: Date = .now) {
         send(.did(.change(set, to: numbers)), at: now)
     }

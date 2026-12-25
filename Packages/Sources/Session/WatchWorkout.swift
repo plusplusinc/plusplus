@@ -6,7 +6,7 @@ import WorkoutStore
 
 /// The workout on the Watch: its copy of the phone's workout and the wrist's taps on it
 /// (`LinkedWorkout`), what time does to it, and the link to the phone. Everything the Watch
-/// changes is an action (`WorkoutAction`), so the phone hears each one.
+/// changes is an action (`LiveWorkoutAction`), so the phone hears each one.
 @Observable
 public final class WatchWorkout {
     /// The workout, once the phone's first state has come, or the demo's.
@@ -196,7 +196,7 @@ public final class WatchWorkout {
     // MARK: Taps
 
     /// The wrist did `action`: shown at once, kept, and sent to the phone.
-    public func tap(_ action: WorkoutAction) {
+    public func tap(_ action: LiveWorkoutAction) {
         let date = now()
         let end = endAsk?.finish(of: live?.workoutSession, at: date)
         act(action, followsSession: false, at: action == .finish ? end ?? date : date)
@@ -204,7 +204,7 @@ public final class WatchWorkout {
 
     /// `action`, from the wrist or, with `followsSession`, from the workout session, which is
     /// then already where the action takes it.
-    func act(_ action: WorkoutAction, followsSession: Bool, at date: Date) {
+    func act(_ action: LiveWorkoutAction, followsSession: Bool, at date: Date) {
         guard stopped == nil, var linked, let before = linked.live else { return }
         linked.act(action, at: date)
         self.linked = linked
@@ -224,7 +224,7 @@ public final class WatchWorkout {
         }
     }
 
-    private func finishOnWrist(_ before: LiveWorkout, action: WorkoutAction, at date: Date) {
+    private func finishOnWrist(_ before: LiveWorkout, action: LiveWorkoutAction, at date: Date) {
         // A discard leaves no finished page: "No workout running", as one from the phone does.
         ended = nil
         if action == .discard {

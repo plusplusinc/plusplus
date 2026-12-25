@@ -61,17 +61,17 @@ of the types that draw it, with its timings in named constants. Change them with
 
 - Start, End, and the current exercise: `WorkoutScreen+LiveWorkout.swift`, `CurrentExercise.swift`,
   `RowLabel.swift` (`RowFocus`, `SetLine`, `CaptionLine`), `GrowingName`, `RailStack`, `RailEntry` (joining a rail).
-  Their beats are `WorkoutPhase`'s `starting` and `ending`, on a log's `SequenceTask`; Start's scroll to the top waits on `ScrollBeat.settled(after:orWhen:)`.
-- The key at the bottom: `WorkoutKey`, `WorkoutScreen+Key.swift`,
+  Their beats are `LiveWorkoutPhase`'s `starting` and `ending`, on a log's `SequenceTask`; Start's scroll to the top waits on `ScrollBeat.settled(after:orWhen:)`.
+- The key at the bottom: `LiveWorkoutKey`, `WorkoutScreen+Key.swift`,
   `PrimaryKeyButtonStyle.swift`, `PrimaryKeyBar.swift`. A finish: `WorkoutScreen+Ending.swift`, `+LeftOpen.swift`, `FinishBurst`; after it: `FinishedScreen`. The key's swap as its kind changes:
   `KeyTray`, drawn by `KeyTravel`.
 - Logging a set and moving on to the next exercise: `WorkoutScreen+Logging.swift` (`play(_:leadingTo:)`,
   the one entry that shows a stored log), `SetMotion`, `RailPulse`, `SetBeat` in `RailRow.swift`.
   Where a workout is and what a log leads to are `LiveWorkout`'s, and where the screen is in
-  showing a log `WorkoutPhase`'s, both in `WorkoutStore`; its timed beats run on the screen's
+  showing a log `LiveWorkoutPhase`'s, both in `WorkoutStore`; its timed beats run on the screen's
   `SequenceTask`.
 - Heart rate: `HeartRateButton`, `HeartMark`, `HeartRateCard`; a ride's target, `HeartRateBar`, `HeartRateTargetRow`.
-- Rests: `WorkoutScreen+Resting.swift`, `+RestDrawn.swift`, `RestBlock`, `SlotCount`, `WorkoutRest`. "Start in"
+- Rests: `WorkoutScreen+Resting.swift`, `+RestDrawn.swift`, `RestBlock`, `SlotCount`, `LiveWorkoutRest`. "Start in"
   and a timed set's count: `WorkoutScreen+Timing.swift`, `TimedSet`; keys, `CountKeys`.
 - Dragging a row, and supersets: `RailDrag`, `RailLiftGesture`, `RailAutoscroll`, `LoopPen`
   (`LoopHeads.swift`), `RailPairing`, `RailWell.swift`, `RailRegroup`, `RailStrokes.swift`.
@@ -113,7 +113,7 @@ The code at each named spot works around it.
 - Time a beat from the animation's start with `Task.sleep(for:tolerance: .zero)`, not from
   `withAnimation`'s completion, which fires a few frames after the motion stops. A logged set's
   beats sleep to deadlines from the sequence's start (`beat(until:)`).
-- Enter a logged set's `WorkoutPhase` in the tap's own transaction, never with animations
+- Enter a logged set's `LiveWorkoutPhase` in the tap's own transaction, never with animations
   disabled: disabled, the last set's room went at once and the list jumped to its top
   (`play(_:leadingTo:)`).
 - A value that has to change inside a motion's animated transaction is state of its own, not
@@ -148,7 +148,7 @@ The code at each named spot works around it.
   elements update only with its host's state, so their state lives there (`BarSearchField`'s
   `phase`). A
   `TimelineView` in a navigation bar item looped layout with a count,
-  stalling it: the time key ticks from a task (`WorkoutTimeKey`).
+  stalling it: the time key ticks from a task (`LiveWorkoutTimeKey`).
 - iOS 27 draws every `confirmationDialog` as a popover, its arrow at its view, without
   its cancel button; a centered question is an `alert`.
 - A horizontal scroll view's offset set before the room around its content is laid out stays on

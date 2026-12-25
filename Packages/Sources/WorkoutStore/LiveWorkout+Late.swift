@@ -21,7 +21,7 @@ extension LiveWorkout {
         return action.action.logged?.logged
     }
 
-    /// Whether `action`, from the other device, holds more than its `WorkoutAction` says, so
+    /// Whether `action`, from the other device, holds more than its `LiveWorkoutAction` says, so
     /// only `applying(_:)` below applies it: a Continue for that device's own pause, or a set
     /// logged in a row gone here.
     public func isAppliedWhole(_ action: LinkAction) -> Bool {

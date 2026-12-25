@@ -104,7 +104,7 @@ private struct EndWorkoutDialog: ViewModifier {
 /// or hides what is known of it (`HeartRateCard`): the newest reading, or that one is being
 /// looked for, has stopped, isn't coming, or takes setting up (`HeartRateStatus`). With no Watch
 /// to read one, or Apple Health off, there is nothing there.
-struct WorkoutHeartRate: View {
+struct LiveWorkoutHeartRate: View {
     let session: AppSession
     let live: LiveWorkout
     /// Whether the bar shows it, without which its heart keeps still.
@@ -135,7 +135,7 @@ struct WorkoutHeartRate: View {
                 )
                 .touchRegion(touches)
                 .environment(\.heartsBeat, isShown)
-                .accessibilityIdentifier("workout.heartRate")
+                .accessibilityIdentifier("liveWorkout.heartRate")
                 .accessibilityFocused($isFocused)
                 .transition(.opacity)
             }
@@ -182,9 +182,9 @@ final class KeptStatus {
 }
 
 /// The workout's time, in the bar, which a tap pauses or resumes, flashing the icon of what it
-/// did (`WorkoutTimeLabel.Flash`). It ticks on the elapsed time's whole seconds while running,
+/// did (`LiveWorkoutTimeLabel.Flash`). It ticks on the elapsed time's whole seconds while running,
 /// and draws once while paused.
-struct WorkoutTimeKey: View {
+struct LiveWorkoutTimeKey: View {
     let workoutSession: WorkoutSession
     /// The screen's pause or resume (`WorkoutScreen.togglePause()`), which animates the key.
     let togglePause: () -> Void
@@ -193,7 +193,7 @@ struct WorkoutTimeKey: View {
     /// The moment the time is drawn for: now, as each whole second of it comes (`tick()`).
     @State private var shownAt = Date.now
     /// The icon the last tap is flashing.
-    @State private var flash: WorkoutTimeLabel.Flash?
+    @State private var flash: LiveWorkoutTimeLabel.Flash?
 
     var body: some View {
         Button {
@@ -205,12 +205,12 @@ struct WorkoutTimeKey: View {
         // A tap mid-flash changes the icon, which starts the time again.
         .task(id: flash) {
             guard flash != nil,
-                  await (try? Task.sleep(for: .seconds(WorkoutTimeLabel.Flash.length))) != nil
+                  await (try? Task.sleep(for: .seconds(LiveWorkoutTimeLabel.Flash.length))) != nil
             else { return }
             flash = nil
         }
         .hiddenBehindDrawer()
-        .accessibilityIdentifier("workout.time")
+        .accessibilityIdentifier("liveWorkout.time")
         .task(id: Ticking(clockStart: workoutSession.clockStart, runs: workoutSession.runs)) {
             await tick()
         }
@@ -237,7 +237,7 @@ struct WorkoutTimeKey: View {
 
     private func label(at date: Date) -> some View {
         let elapsed = workoutSession.elapsed(at: date)
-        return WorkoutTimeLabel(
+        return LiveWorkoutTimeLabel(
             WorkoutSession.elapsedText(elapsed, locale: locale),
             isPaused: workoutSession.isPaused,
             flash: flash,

@@ -13,8 +13,8 @@ struct LiveWorkoutCueTests {
         var clock: Double = 0
 
         init(_ workout: Workout) throws {
-            live = try #require(WorkoutSituationTests.started(workout)
-                .handling(.startLanded, at: WorkoutSituationTests.start))
+            live = try #require(LiveWorkoutSituationTests.started(workout)
+                .handling(.startLanded, at: LiveWorkoutSituationTests.start))
         }
 
         func date(_ clock: Double) -> Date {
@@ -26,7 +26,7 @@ struct LiveWorkoutCueTests {
         }
 
         /// Sends `event` at `clock`.
-        mutating func send(_ event: WorkoutEvent, atClock clock: Double) throws {
+        mutating func send(_ event: LiveWorkoutEvent, atClock clock: Double) throws {
             self.clock = clock
             live = try #require(live.handling(event, at: date(clock)))
         }

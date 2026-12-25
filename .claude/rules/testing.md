@@ -165,7 +165,7 @@ not the one the last test saved, and with `-noUIKitAnimations YES`; the relaunch
 `-fallbackNames YES`, muscle-group names, which a test can predict where the standard names
 follow the workout's fresh id; and `-seedExercises <id,id,…>` with `-seedName <name>` starts
 from a workout of those built-in exercises, `-seedSets <n>` giving each that many sets and
-`-seedWorkout <n>` starting it with its first `n` sets logged (all `LaunchOptions`,
+`-seedLiveWorkout <n>` starting it with its first `n` sets logged (all `LaunchOptions`,
 Debug only). A test that needs both a seeded workout and a new one launches into the seeded
 one and pushes the new one from Workouts (`openNewWorkout()`), not a second launch.
 With UIKit's animations off, the keyboard and sheets appear at once, and XCTest's wait for

@@ -53,7 +53,7 @@ struct HeartRateCard: View {
             picked = nil
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("workout.heartRateCard")
+        .accessibilityIdentifier("liveWorkout.heartRateCard")
         .accessibilityFocused($isFocused)
         .accessibilityAction(.escape, escape)
         .onAppear { isFocused = true }

@@ -29,7 +29,7 @@ extension WorkoutScreen {
                         .transition(.opacity)
                 }
                 if let timed {
-                    WorkoutHeartRate(
+                    LiveWorkoutHeartRate(
                         session: session,
                         live: LiveWorkout(workout: workout, workoutSession: timed),
                         isShown: barIsLive,
@@ -66,7 +66,7 @@ extension WorkoutScreen {
                     .allowsHitTesting(timed == nil)
                     .accessibilityShown(timed == nil)
                 if let timed {
-                    WorkoutTimeKey(workoutSession: timed) {
+                    LiveWorkoutTimeKey(workoutSession: timed) {
                         closeHeartRate()
                         togglePause()
                     }

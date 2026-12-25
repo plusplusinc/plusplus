@@ -211,7 +211,8 @@ public final class AppSession {
     }
 
     /// Saves a change to the open workout, dropping a count whose set's measure it flips and,
-    /// with the workout screen at rest, beginning the count due after it (`WorkoutEvent.edited`).
+    /// with the workout screen at rest, beginning the count due after it
+    /// (`LiveWorkoutEvent.edited`).
     public func save(_ workout: Workout) {
         send(.edited(workout, isOnTheWay: isScreenOnTheWay))
     }

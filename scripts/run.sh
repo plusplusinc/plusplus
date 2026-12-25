@@ -59,7 +59,7 @@ case "${1:-}" in
         TEXT_SIZE=$STRESS_TEXT_SIZE
         NAME="${2:-${1#--}}"
         # Started with no set logged: it opens on the first exercise as current.
-        [ "$1" = --stress ] || ARGS+=(-seedWorkout 0)
+        [ "$1" = --stress ] || ARGS+=(-seedLiveWorkout 0)
         ;;
     -*)
         usage

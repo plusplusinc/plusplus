@@ -63,7 +63,7 @@ struct WorkoutScreen: View {
     /// While the current exercise is scrolled away, which way the key points back to it,
     /// held while a finger is on the list and following the row as the list coasts once it lifts
     /// (`settleWayBack()`); none while it logs.
-    @State var keyWayBack: WorkoutKey.WayBack?
+    @State var keyWayBack: LiveWorkoutKey.WayBack?
     /// The key's logs of a set, each with a medium impact, and of a side, each with a light one.
     @State var setLogs = 0
     @State var sideLogs = 0
@@ -133,7 +133,7 @@ struct WorkoutScreen: View {
     /// Where the workout is in its sequence: out of one, starting, at rest, showing a set just
     /// logged (`play(_:leadingTo:)`), or ending. Every change to it lands in a transaction the
     /// screen names.
-    @State var phase: WorkoutPhase
+    @State var phase: LiveWorkoutPhase
     /// The timed beats of the sequence playing, Start's, a logged set's, or End's, which End and
     /// the screen going away stop.
     @State var sequence = SequenceTask()
@@ -165,7 +165,7 @@ struct WorkoutScreen: View {
         _finishBeats = finishBeats
         _shownWorkout = State(initialValue: session.opened)
         _opensOnCurrent = State(initialValue: session.workoutSession != nil)
-        _phase = State(initialValue: WorkoutPhase(
+        _phase = State(initialValue: LiveWorkoutPhase(
             resuming: session.workoutSession
                 .map { LiveWorkout(workout: session.opened, workoutSession: $0) },
             at: .now,

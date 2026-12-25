@@ -135,7 +135,7 @@ extension XCUIApplication {
 extension XCUIApplication {
     /// The workout's time key, labeled Pause or Resume, its value the time in words.
     var workoutTime: XCUIElement {
-        buttons["workout.time"]
+        buttons["liveWorkout.time"]
     }
 
     /// The key at the bottom while a workout runs, labeled by its role: Log set, Log last set,
@@ -143,7 +143,7 @@ extension XCUIApplication {
     /// never by the label
     /// Finish workout, which End's dialog also offers.
     var workoutKey: XCUIElement {
-        buttons["workout.key"]
+        buttons["liveWorkout.key"]
     }
 
     /// How long a set's key can take to come up: through Start's grow or a move, then the set's

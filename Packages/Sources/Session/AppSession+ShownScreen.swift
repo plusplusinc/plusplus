@@ -6,9 +6,9 @@ import WorkoutStore
 public struct ShownScreen {
     public let id: UUID
     /// Plays an action from the Watch as a tap would.
-    let play: (WorkoutAction, Date) -> Void
+    let play: (LiveWorkoutAction, Date) -> Void
     /// Whether it is on its way to a set now (Start, a log's beats, a rest, a move, End): an
-    /// edit then leaves the count due to its landing (`WorkoutEvent.edited`).
+    /// edit then leaves the count due to its landing (`LiveWorkoutEvent.edited`).
     let isOnTheWay: () -> Bool
     /// Shows an exercise change's edit of the open workout, and stores it (the closure) in the
     /// same write, so nothing on it draws the edit's count against the workout before it.
@@ -18,7 +18,7 @@ public struct ShownScreen {
         id: UUID,
         isOnTheWay: @escaping () -> Bool = { false },
         show: @escaping (Workout, () -> Void) -> Void = { $1() },
-        play: @escaping (WorkoutAction, Date) -> Void,
+        play: @escaping (LiveWorkoutAction, Date) -> Void,
     ) {
         self.id = id
         self.play = play

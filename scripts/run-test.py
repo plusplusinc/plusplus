@@ -89,7 +89,7 @@ class Arguments(unittest.TestCase):
         self.assertTrue(shot.endswith("/.build/screenshots/set-logging.png"), shot)
 
     def test_what_follows_the_name_reaches_the_app_as_launch_arguments(self):
-        seeds = ["-resetStore", "YES", "-seedName", "Push day", "-seedWorkout", "2"]
+        seeds = ["-resetStore", "YES", "-seedName", "Push day", "-seedLiveWorkout", "2"]
         arguments, sizes, shot = self.launch("seeded", *seeds)
         self.assertEqual(arguments, seeds)
         self.assertEqual(sizes, [])
@@ -104,7 +104,7 @@ class Arguments(unittest.TestCase):
                          "dumbbell-bench-press,bulgarian-split-squat,romanian-deadlift,side-plank")
         self.assertEqual(options["-seedSuperset"], "0,1")
         self.assertEqual(options["-seedTime"], "1100")
-        self.assertNotIn("-seedWorkout", options)
+        self.assertNotIn("-seedLiveWorkout", options)
         self.assertEqual(sizes, ["extra-extra-large"])
         self.assertTrue(shot.endswith("/.build/screenshots/stress.png"), shot)
 
@@ -112,7 +112,7 @@ class Arguments(unittest.TestCase):
         plain, _, _ = self.launch("--stress")
         self.calls.write_text("")
         started, sizes, shot = self.launch("--stress-started")
-        self.assertEqual(started, plain + ["-seedWorkout", "0"])
+        self.assertEqual(started, plain + ["-seedLiveWorkout", "0"])
         self.assertEqual(sizes, ["extra-extra-large"])
         self.assertTrue(shot.endswith("/.build/screenshots/stress-started.png"), shot)
         self.calls.write_text("")

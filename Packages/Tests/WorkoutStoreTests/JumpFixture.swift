@@ -79,7 +79,7 @@ extension LiveWorkout {
         return "\(row).\(set.round)\(side)"
     }
 
-    func did(_ action: WorkoutAction, at seconds: Double) -> LiveWorkout {
+    func did(_ action: LiveWorkoutAction, at seconds: Double) -> LiveWorkout {
         handling(.did(action), at: JumpFixture.at(seconds)) ?? self
     }
 

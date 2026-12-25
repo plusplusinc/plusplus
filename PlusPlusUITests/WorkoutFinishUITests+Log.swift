@@ -172,17 +172,17 @@ extension WorkoutFinishUITests {
     }
 
     /// Run last, on a launch into the workout under way with its one set logged
-    /// (`-seedWorkout 1`), so the dialog offers Finish at once. That a finish goes to Log by the
-    /// drawer, from a workout pushed from the list too, and what interrupts it at each step, are
-    /// `AppSessionDrawerTripTests`'; Log's Go to Workouts is
-    /// `TitleWrappingUITests`'. This is the wire from the system dialog's Finish workout, which
-    /// only the running app composes, to the same finish as the key's.
+    /// (`-seedLiveWorkout 1`), so the dialog offers Finish at once. That a finish goes to Log by
+    /// the drawer, from a workout pushed from the list too, and what interrupts it at each step,
+    /// are `AppSessionDrawerTripTests`'; Log's Go to Workouts is `TitleWrappingUITests`'. This is
+    /// the wire from the system dialog's Finish workout, which only the running app composes, to
+    /// the same finish as the key's.
     func dialogFinishGoesToLog(named name: String, in app: XCUIApplication) {
         XCTContext.runActivity(named: "End's Finish, then Done, goes to Log") { _ in
             app.launchSeeding(
                 ["plank"],
                 named: name,
-                arguments: ["-seedSets", "1", "-seedWorkout", "1"],
+                arguments: ["-seedSets", "1", "-seedLiveWorkout", "1"],
             )
             XCTAssertTrue(app.workoutKey.appears(), "The workout's key never came up")
             XCTAssertEqual(
@@ -195,7 +195,7 @@ extension WorkoutFinishUITests {
                 .matching(NSPredicate(
                     format: "label == %@ AND identifier != %@",
                     "Finish workout",
-                    "workout.key",
+                    "liveWorkout.key",
                 ))
                 .firstMatch
             XCTAssertTrue(finish.settles(), "The dialog kept moving")

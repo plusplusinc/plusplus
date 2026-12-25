@@ -15,7 +15,7 @@ extension LiveWorkoutLateTests {
         let set = PlannedSet(row: plank.exercises[0].id, round: 1, side: nil)
         let finished = WorkoutSession(workoutID: plank.id, workoutName: "", startedAt: start)
             .finishing(at: start + 600)
-        let count = WorkoutAction.beginCount(SetCount(set: set, startClock: startClock))
+        let count = LiveWorkoutAction.beginCount(SetCount(set: set, startClock: startClock))
         // 20 s into the set, or still in its "Start in".
         let joined = LiveWorkout(workout: plank, workoutSession: finished).joining([
             LinkAction(seq: 1, at: start + 5, action: count),

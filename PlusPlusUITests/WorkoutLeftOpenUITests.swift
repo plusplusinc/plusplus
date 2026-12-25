@@ -10,7 +10,7 @@ import XCTest
 /// `nonisolated` because XCTestCase's initializers are; the test drives the UI on the main actor.
 final nonisolated class WorkoutLeftOpenUITests: XCTestCase {
     /// One set logged five hours ago, of three.
-    private static let leftOpen = ["-seedSets", "3", "-seedWorkout", "1", "-seedAgo", "18000"]
+    private static let leftOpen = ["-seedSets", "3", "-seedLiveWorkout", "1", "-seedAgo", "18000"]
     private static let question = "Are you done with this workout?"
 
     @MainActor

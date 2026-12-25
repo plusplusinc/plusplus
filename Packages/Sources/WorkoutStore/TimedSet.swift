@@ -36,7 +36,7 @@ public enum CountStage: Sendable {
     case counting
 }
 
-/// A timed set counting on the workout's clock, so a pause stops it, as `WorkoutRest` does: a
+/// A timed set counting on the workout's clock, so a pause stops it, as `LiveWorkoutRest` does: a
 /// short "Start in" count until `startClock`, then the set's own for `length`.
 public struct TimedSet: Equatable, Sendable {
     public let set: PlannedSet
@@ -215,11 +215,11 @@ extension LiveWorkout {
 
     /// The workout with the current set's count begun at `now`, when it has none of its own:
     /// with the "Start in" due before it (`startIn(before:)`) from where the rest before
-    /// it moved on, its 0:00 held (`WorkoutRest.leaveClock`), when that just happened, else from
-    /// now. A timed set with none due counts from the rest's move on, when that just happened,
-    /// else opens on `startIn` from now; a reps set with none due begins nothing. Every "Start
-    /// in" holds 0:00 for `startInHold` before the set begins. A count kept for no set goes. The
-    /// rest of the workout is unchanged until the rest before the set moves on. Left open
+    /// it moved on, its 0:00 held (`LiveWorkoutRest.leaveClock`), when that just happened, else
+    /// from now. A timed set with none due counts from the rest's move on, when that just
+    /// happened, else opens on `startIn` from now; a reps set with none due begins nothing. Every
+    /// "Start in" holds 0:00 for `startInHold` before the set begins. A count kept for no set goes.
+    /// The rest of the workout is unchanged until the rest before the set moves on. Left open
     /// (`LeftOpen`), none begins until the person keeps going: a timed set's count would run out
     /// and log itself behind the question, and the hours would be the workout's.
     func beginningCount(at now: Date) -> WorkoutSession {
@@ -255,8 +255,8 @@ extension LiveWorkout {
     /// was resumed since: a count can't end in a pause, and the gap to its log is time away from
     /// the count, the phone locked or the app gone, so a pause resumed inside it isn't expected;
     /// one would put the time of day late by its length. The key takes no log during a set's
-    /// "Start in" (`WorkoutPhase.takesLog`). The next set's count is not begun here: with no rest
-    /// before it, its "Start in" begins as the screen lands on it, so all of it is seen
+    /// "Start in" (`LiveWorkoutPhase.takesLog`). The next set's count is not begun here: with no
+    /// rest before it, its "Start in" begins as the screen lands on it, so all of it is seen
     /// (`beginningCount(at:)`). `done` is what the set was done at (`WorkoutSession.logging`);
     /// where a count ran, its time is the count's, and `done` gives the weight.
     public func logging(
@@ -336,7 +336,7 @@ extension LiveWorkout {
         return extended
     }
 
-    /// The workout as time alone leaves it at `now` (`WorkoutEvent.timePassed`): a timed set
+    /// The workout as time alone leaves it at `now` (`LiveWorkoutEvent.timePassed`): a timed set
     /// whose count is over logged at its full time, as of its end; then, where a rest before the
     /// current set is over, that set's count begun. One set, never a chain. A set with no rest
     /// before it waits for a screen to come to rest on it, so all of its "Start in" is seen.

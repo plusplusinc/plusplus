@@ -242,7 +242,7 @@ struct JumpClockTests {
         let done = last.logged(at: 200)
         #expect(done.rests(after: set, leadingTo: step))
         #expect(done.rests(at: 210))
-        #expect(WorkoutPhase(resuming: done, at: JumpFixture.at(210)).resting?.isBack == true)
+        #expect(LiveWorkoutPhase(resuming: done, at: JumpFixture.at(210)).resting?.isBack == true)
     }
 
     @Test("Back into a superset from another exercise holds no round of its own")

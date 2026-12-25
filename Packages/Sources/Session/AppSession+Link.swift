@@ -7,7 +7,7 @@ import WorkoutStore
 extension AppSession {
     /// An action from the Watch: handed to the workout screen when one shows, so it plays as a
     /// tap would, else sent here.
-    public func receive(_ action: WorkoutAction, at date: Date) {
+    public func receive(_ action: LiveWorkoutAction, at date: Date) {
         if let shownScreen {
             shownScreen.play(action, date)
         } else {

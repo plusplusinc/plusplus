@@ -13,7 +13,7 @@ struct LiveWorkoutLateTests {
 
     /// A tap on the wrist, seconds from the start; a Continue names the pause it ends.
     private struct Tap {
-        var action: WorkoutAction
+        var action: LiveWorkoutAction
         var at: Double
         var since: Double?
     }
@@ -98,7 +98,7 @@ struct LiveWorkoutLateTests {
         let set = PlannedSet(row: plank.exercises[0].id, round: 1, side: nil)
         let started = WorkoutSession(workoutID: plank.id, workoutName: "", startedAt: Self.start)
         let live = LiveWorkout(workout: plank, workoutSession: started)
-        let count = WorkoutAction.beginCount(SetCount(set: set, startClock: 5))
+        let count = LiveWorkoutAction.beginCount(SetCount(set: set, startClock: 5))
         let late = Self.wrist([Tap(action: count, at: 5)])
 
         let inTime = live.applying(late[0]).flatMap {
@@ -173,7 +173,7 @@ struct LiveWorkoutLateTests {
     @Test("A wrist Finish or Discard heard after the phone's Finish changes nothing")
     func endsAfterFinishChangeNothing() {
         let finished = Self.finished()
-        for end in [WorkoutAction.finish, .discard] {
+        for end in [LiveWorkoutAction.finish, .discard] {
             #expect(finished.joining(Self.wrist([Tap(action: end, at: 300)]))
                 == finished.workoutSession)
         }

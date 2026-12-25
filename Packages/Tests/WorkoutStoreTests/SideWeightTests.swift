@@ -28,7 +28,10 @@ struct SideWeightTests {
         SetNumbers(target: .reps(reps), weight: Weight(pounds, .pounds))
     }
 
-    private static func did(_ action: WorkoutAction, _ live: LiveWorkout) throws -> LiveWorkout {
+    private static func did(
+        _ action: LiveWorkoutAction,
+        _ live: LiveWorkout,
+    ) throws -> LiveWorkout {
         try #require(live.handling(.did(action), at: SetNumbersTests.at(10)))
     }
 

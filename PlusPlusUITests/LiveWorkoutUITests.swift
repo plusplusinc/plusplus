@@ -140,7 +140,7 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
                     "Pull-up did not land under the bar: \(top)",
                 )
                 attach(named: "workout-moved-on")
-                // Pull-up's "Start in" shows no key (`WorkoutKey.waitsToStart`), but Log set,
+                // Pull-up's "Start in" shows no key (`LiveWorkoutKey.waitsToStart`), but Log set,
                 // leaving on the move, stays in the tree about 0.8 s after the tap, as the row
                 // lands: read then, it passed for Pull-up's key, and the next read found none.
                 XCTAssertTrue(

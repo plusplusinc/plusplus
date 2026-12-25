@@ -88,10 +88,10 @@ extension WorkoutScreen {
             .font(.ppRowDetail)
             .foregroundStyle(.pp(.textSecondary))
             .lineLimit(1)
-            .accessibilityIdentifier("workout.setsDone")
+            .accessibilityIdentifier("liveWorkout.setsDone")
     }
 
-    /// Whether the sets done are in the day's place (`WorkoutPhase.showsSetsDone`), so nothing
+    /// Whether the sets done are in the day's place (`LiveWorkoutPhase.showsSetsDone`), so nothing
     /// draws the day.
     private var isNextLineAway: Bool {
         phase.showsSetsDone

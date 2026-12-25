@@ -58,7 +58,7 @@ enum LaunchOptions {
     /// `-seedSuperset` joins the seeded rows from one index to another, from 0, into a
     /// superset ("1,2"), for a workout to step through one.
     /// `-seedSets` gives every seeded row that many sets, for a test that needs fewer logs to
-    /// reach a workout's end. `-seedWorkout <n>` also starts the seeded workout, with its
+    /// reach a workout's end. `-seedLiveWorkout <n>` also starts the seeded workout, with its
     /// first `n` sets logged as taps would, so the app opens mid-workout through the relaunch
     /// path, on the next set: none of them starts a rest.
     static var seededWorkout: SeededWorkout? {
@@ -72,7 +72,7 @@ enum LaunchOptions {
             superset: ends.count == 2 && ends[0] < ends[1] ? ends[0] ... ends[1] : nil,
             // At least a set per row, and no fewer than none logged.
             sets: defaults.string(forKey: "seedSets").flatMap { Int($0) }.map { max($0, 1) },
-            loggedSets: defaults.string(forKey: "seedWorkout").flatMap { Int($0) }
+            loggedSets: defaults.string(forKey: "seedLiveWorkout").flatMap { Int($0) }
                 .map { max($0, 0) },
             time: defaults.string(forKey: "seedTime").flatMap { Int($0) }.map { max($0, 1) },
             varies: defaults.bool(forKey: "seedVaried"),
@@ -129,7 +129,7 @@ enum LaunchOptions {
 }
 
 /// The workout, and the workout session on it, that `-seedExercises`, `-seedName`,
-/// `-seedSuperset`, `-seedSets`, `-seedVaried`, and `-seedWorkout` ask for.
+/// `-seedSuperset`, `-seedSets`, `-seedVaried`, and `-seedLiveWorkout` ask for.
 struct SeededWorkout {
     let name: String
     let exercises: [Exercise]

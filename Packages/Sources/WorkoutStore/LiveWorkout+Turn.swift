@@ -5,7 +5,7 @@ extension LiveWorkout {
     /// What turning `part` of `set` by `steps` does to it: a mark a step (`CrownMarks`), each the
     /// same however fast the turn, stopping at its limit. Nil where that changes nothing, or
     /// `set` doesn't offer it (`sheetParts(of:)`).
-    public func turning(_ part: PlanPart, of set: PlannedSet, by steps: Int) -> WorkoutAction? {
+    public func turning(_ part: PlanPart, of set: PlannedSet, by steps: Int) -> LiveWorkoutAction? {
         guard let (item, planned) = turnable(part, of: set),
               let marks = item.crownMarks(of: part, planned: planned.amount(of: part))
         else { return nil }

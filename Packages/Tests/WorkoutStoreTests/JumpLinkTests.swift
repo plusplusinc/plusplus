@@ -24,7 +24,7 @@ struct JumpLinkTests {
     func actions() throws {
         let live = try JumpFixture.sides()
         for action in [
-            WorkoutAction.jump(to: live.workout.exercises[1].id),
+            LiveWorkoutAction.jump(to: live.workout.exercises[1].id),
             .unlog(live.planned(0, 1)),
             .unlog(live.planned(0, 1, .right)),
         ] {

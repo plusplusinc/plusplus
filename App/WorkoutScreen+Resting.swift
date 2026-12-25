@@ -28,14 +28,13 @@ import WorkoutStore
 /// and +15 s beside it (`CountKeys`), the + above it staying put. There is no bar under the
 /// countdown. Skip rest ends the rest at the tap (`skipRest()`): its keys go, the + riding down
 /// with them to sit low, and its count holds the time it had left a quarter second
-/// (`LiveWorkout.skipHold`), then as it goes, never 0:00 (`WorkoutRest.shownLeft(atClock:)`), and
-/// the screen moves on as at a rest's end; +15 s steps the fill back and turns the countdown,
-/// the dot staying put. A pause holds the countdown, white, and swaps the keys for Continue
-/// (`WorkoutKey.continueWorkout`), the fill held, purple, as they go. Taps on them while the rest
-/// is
-/// still coming in, as a double tap's second on Log set, through 0:00's hold, or after a skip,
-/// do nothing. With Reduce Motion, each move is one crossfade, the dot at the word through the
-/// rest.
+/// (`LiveWorkout.skipHold`), then as it goes, never 0:00 (`LiveWorkoutRest.shownLeft(atClock:)`),
+/// and the screen moves on as at a rest's end; +15 s steps the fill back and turns the
+/// countdown, the dot staying put. A pause holds the countdown, white, and swaps the keys for
+/// Continue (`LiveWorkoutKey.continueWorkout`), the fill held, purple, as they go. Taps on them
+/// while the rest is still coming in, as a double tap's second on Log set, through 0:00's hold,
+/// or after a skip, do nothing. With Reduce Motion, each move is one crossfade, the dot at the
+/// word through the rest.
 ///
 /// Between two sets of one plain exercise, the rest takes the figures' slot (`SlotCount`); done one
 /// side at a time, after a set's second side, never between its sides. From the tap, everything
@@ -45,7 +44,7 @@ import WorkoutStore
 /// A rest runs on the workout's clock from its log, its taps kept with the set logged
 /// (`LiveWorkout.extendingRest(by:at:)`, `skippingRest(at:)`), so a pause stops it, and a
 /// relaunch or a return from the background opens in it, drawn and settled, at the time left, or
-/// past its end on the next set (`WorkoutPhase(resuming:at:)`).
+/// past its end on the next set (`LiveWorkoutPhase(resuming:at:)`).
 /// VoiceOver hears "Rest" and its length at the log, "Rest, 1 minute", and the set up at its end
 /// (`announce(_:due:)`); its focus stays on the key, which swaps for Skip rest and +15 s. It reads
 /// the countdown as its own element, with the time left, and the keys as "Skip rest", its value
@@ -57,14 +56,15 @@ extension WorkoutScreen {
     }
 
     /// The rest running after the last set, as stored, while the screen rests.
-    var resting: WorkoutRest? {
+    var resting: LiveWorkoutRest? {
         isResting ? live?.rest() : nil
     }
 
     /// The rest as drawn, with the workout it runs on: the one running, or the one End came in
-    /// until the list leaves it (`WorkoutPhase.drawnRest`). None while its set is not yet drawn,
-    /// as at its log: the rest found then was the one before, and Skip rest filled from it.
-    var drawnResting: (rest: WorkoutRest, workoutSession: WorkoutSession)? {
+    /// until the list leaves it (`LiveWorkoutPhase.drawnRest`). None while its set is not yet
+    /// drawn, as at its log: the rest found then was the one before, and Skip rest filled from
+    /// it.
+    var drawnResting: (rest: LiveWorkoutRest, workoutSession: WorkoutSession)? {
         guard let drawn = phase.drawnRest, let shown,
               let rest = shown.rest(after: drawn.set)
         else { return nil }
@@ -264,7 +264,7 @@ extension WorkoutScreen {
 
     /// The row a rest between exercises is drawn in, `workoutSession` holding the set it follows:
     /// the row left, under its label; before a superset's next round, the first member's, above it.
-    func restRow(of rest: WorkoutPhase.Resting, in workoutSession: WorkoutSession)
+    func restRow(of rest: LiveWorkoutPhase.Resting, in workoutSession: WorkoutSession)
         -> WorkoutExercise.ID?
     {
         restRow(after: rest.set, isBack: rest.isBack, in: workoutSession)
@@ -321,7 +321,7 @@ extension WorkoutScreen {
         )
     }
 
-    /// Sleeps to where the screen moves on (`WorkoutRest.leaveClock`), once 0:00 has held
+    /// Sleeps to where the screen moves on (`LiveWorkoutRest.leaveClock`), once 0:00 has held
     /// a second, or a skip's time a quarter second, then ends the rest; never while paused. Before
     /// another exercise it wakes at 0:00 too, to note the hold (`isRestUp`). A rest
     /// gone while the screen rests, its row's rest set to 0 or the row deleted, ends at once. The

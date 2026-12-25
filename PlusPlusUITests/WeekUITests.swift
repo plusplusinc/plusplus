@@ -113,7 +113,7 @@ final nonisolated class WeekUITests: XCTestCase {
         XCTAssertEqual(line.label, "Up today")
         app.buttons["Start"].tap()
         XCTAssertTrue(line.disappears(within: 3), "The line stayed through Start")
-        let sets = app.staticTexts["workout.setsDone"]
+        let sets = app.staticTexts["liveWorkout.setsDone"]
         XCTAssertTrue(sets.appears(within: 3), "No sets done in the line's place")
         XCTAssertTrue(sets.label.hasPrefix("0 of "), "The sets done read \(sets.label)")
     }

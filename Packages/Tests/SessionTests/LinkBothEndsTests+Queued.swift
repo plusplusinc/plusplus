@@ -14,7 +14,7 @@ extension LinkBothEndsTests {
     /// its app taking the mirrored sends and doing nothing yet), the wrist does `action`. Not
     /// before `wristEndLimit` is up, the Watch ends its workout session and queues what it
     /// holds. What it held.
-    func wristEndsUnheard(_ action: WorkoutAction, asleep: Bool = false) async throws
+    func wristEndsUnheard(_ action: LiveWorkoutAction, asleep: Bool = false) async throws
         -> [LinkAction]
     {
         await session.refreshLog()

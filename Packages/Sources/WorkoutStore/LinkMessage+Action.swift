@@ -1,6 +1,6 @@
 import Foundation
 
-/// A `WorkoutAction` on the wire. Each field but `kind` is optional and left out when nil, so
+/// A `LiveWorkoutAction` on the wire. Each field but `kind` is optional and left out when nil, so
 /// a field added later leaves what an older build sends, and reads, as it was.
 public struct WireAction: Codable, Equatable, Sendable {
     var kind: String
@@ -23,7 +23,7 @@ public struct WireAction: Codable, Equatable, Sendable {
     /// without the field takes both, as the wrist showed them.
     var only: String?
 
-    init(_ action: WorkoutAction) {
+    init(_ action: LiveWorkoutAction) {
         switch action {
         case let .log(set, done): kind = "log"
             self.set = WireSet(set)
@@ -51,7 +51,7 @@ public struct WireAction: Codable, Equatable, Sendable {
     }
 
     /// The action, or nil for a kind this build does not know.
-    public var action: WorkoutAction? {
+    public var action: LiveWorkoutAction? {
         switch kind {
         case "log": set.map { .log($0.planned, done: numbers) }
         case "change":

@@ -78,7 +78,7 @@ public struct LinkedWorkout: Codable, Equatable, Sendable {
     }
 
     /// The wrist did `action` at `date`: numbered, held, and shown at once.
-    public mutating func act(_ action: WorkoutAction, at date: Date) {
+    public mutating func act(_ action: LiveWorkoutAction, at date: Date) {
         var wanted = action
         if case let .log(set, nil) = action, let live, live.workoutSession.ownNumbers?.set == set,
            let numbers = live.numbers(of: set)

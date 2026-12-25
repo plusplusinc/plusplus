@@ -4,7 +4,7 @@ import Foundation
 /// what is next (`WorkoutSession.jump`, `Workout.setsLeft`), never the workout's own order or plan.
 extension LiveWorkout {
     /// `applying(_:at:)` for the two; unchanged for any other action.
-    func goingElsewhere(by action: WorkoutAction, at now: Date) -> WorkoutSession {
+    func goingElsewhere(by action: LiveWorkoutAction, at now: Date) -> WorkoutSession {
         switch action {
         case let .jump(row): jumping(to: row, at: now)
         case let .unlog(set): unlogging(set, at: now)

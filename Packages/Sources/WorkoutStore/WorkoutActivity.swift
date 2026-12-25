@@ -120,7 +120,7 @@ extension LiveWorkout {
     /// numbers, the count having their place; before another exercise, its name with its
     /// numbers under it.
     private func activityResting(
-        _ rest: WorkoutRest,
+        _ rest: LiveWorkoutRest,
         clock: Double,
         locale: Locale,
     ) -> WorkoutActivityState {
@@ -185,7 +185,7 @@ extension LiveWorkout {
     /// The count of the timed set after `rest`, from where the screen begins it as the rest
     /// moves on (`beginningCount(at:)`), past any "Start in" due, or where a skip already began
     /// it. Nil before a reps set, and while paused, when the rest's end has no date.
-    private func activityFollowing(_ rest: WorkoutRest) -> WorkoutActivityState.Count? {
+    private func activityFollowing(_ rest: LiveWorkoutRest) -> WorkoutActivityState.Count? {
         guard !workoutSession.isPaused, let length = timedLength(of: rest.next) else { return nil }
         let start = timedSet?.set == rest.next
             ? timedSet?.startClock ?? rest.leaveClock

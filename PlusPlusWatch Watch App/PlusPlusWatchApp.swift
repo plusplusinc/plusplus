@@ -204,7 +204,7 @@ struct LiveWorkoutPages: View {
     var keepGoing: () -> Void = { }
     /// The crown turned a number of a set by steps.
     var turn: (PlanPart, PlannedSet, Int) -> Void = { _, _, _ in }
-    let act: (WorkoutAction) -> Void
+    let act: (LiveWorkoutAction) -> Void
     @Environment(\.forcesDim) private var forcesDim
     /// The last second of the workout's clock, wrist up.
     @State private var second = Date.now
@@ -360,7 +360,7 @@ extension EnvironmentValues {
 
 extension SetPageTap {
     /// The action the key asks of `live`.
-    func action(on live: LiveWorkout) -> WorkoutAction {
+    func action(on live: LiveWorkout) -> LiveWorkoutAction {
         switch self {
         case .log, .logEarly: live.currentSet.map { .log($0) } ?? .resume
         case .skipRest: .skipRest

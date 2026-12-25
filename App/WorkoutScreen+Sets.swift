@@ -44,7 +44,7 @@ extension WorkoutScreen {
             }
         }
         // A set marked done reads as logged on its own row, which stays current
-        // (`WorkoutPhase.marked`): its bar and label purple, no bar green.
+        // (`LiveWorkoutPhase.marked`): its bar and label purple, no bar green.
         let marks = markedSet?.row == item.id
         focus.sets = setMarks(
             of: item,

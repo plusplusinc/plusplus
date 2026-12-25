@@ -74,7 +74,7 @@ public struct CountKeys: View {
             Text(verbatim: text)
         }
         .buttonStyle(.countKey(filling: filling))
-        .accessibilityIdentifier("workout.key")
+        .accessibilityIdentifier("liveWorkout.key")
         .accessibilityValue(value(at: date) ?? "")
     }
 

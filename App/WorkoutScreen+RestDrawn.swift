@@ -52,13 +52,13 @@ extension WorkoutScreen {
     }
 
     /// Where `rest`'s count stands: running to its end, on `workoutSession`'s clock running on
-    /// from now, or still (`WorkoutRest.shownLeft(atClock:)`): skipped, paused, ended, or
+    /// from now, or still (`LiveWorkoutRest.shownLeft(atClock:)`): skipped, paused, ended, or
     /// `stopped`, the list having left the workout End took, whose going holds it, not a pause it
-    /// ended in; or where it stood at `end`, End's choice (`WorkoutPhase.drawnEnd`), as the list
-    /// shrinks out of that workout: running on through the shrink, the count went on with a
+    /// ended in; or where it stood at `end`, End's choice (`LiveWorkoutPhase.drawnEnd`), as the
+    /// list shrinks out of that workout: running on through the shrink, the count went on with a
     /// second's roll as it went.
     static func countState(
-        of rest: WorkoutRest,
+        of rest: LiveWorkoutRest,
         on workoutSession: WorkoutSession,
         stopped: Bool = false,
         end: Date? = nil,
