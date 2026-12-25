@@ -158,18 +158,18 @@ extension StoreFailedWriteTests {
         #expect(try await relaunched.owedToHealth().map(\.id) == [finished.id])
     }
 
-    @Test("A week plan change that fails leaves the plan as it was stored")
-    func saveWeekPlan() async throws {
-        let plan = WeekPlan(trainingDays: [2, 4], seed: 1)
+    @Test("A routine change that fails leaves the plan as it was stored")
+    func saveRoutine() async throws {
+        let plan = Routine(trainingDays: [2, 4], seed: 1)
         let store = relaunch()
         try await store.save(plan, at: Self.at(1))
         try refuseSaves()
         await #expect(throws: (any Error).self) {
-            try await store.save(WeekPlan(trainingDays: [3], seed: 1), at: Self.at(2))
+            try await store.save(Routine(trainingDays: [3], seed: 1), at: Self.at(2))
         }
-        #expect(try await store.weekPlan() == plan)
+        #expect(try await store.routine() == plan)
         let relaunched = try await saveSomethingElse(through: store, at: 3)
-        #expect(try await relaunched.weekPlan() == plan)
+        #expect(try await relaunched.routine() == plan)
     }
 
     @Test("Emptying the store that fails leaves everything in it")

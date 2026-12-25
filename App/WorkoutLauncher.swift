@@ -68,7 +68,7 @@ struct WorkoutLauncher: View {
             // A trip through the drawer that the app leaves partway lands where it was going,
             // closed. Back at the front, Apple Health gets what it is owed, for saving turned
             // on in the Health app or the system's settings meanwhile, the Watch is asked for
-            // what it holds, and what is up in the week is drawn for today, as it is at midnight
+            // what it holds, and what is up in the routine is drawn for today, as it is at midnight
             // with the app open.
             // A ruler's value still held saves as the app starts to leave the front: it may not
             // come back. The notification arrives 10 to 20 ms before the scene phase changes
@@ -148,7 +148,7 @@ struct WorkoutLauncher: View {
                     // With a plan, the finishes are read before the first frame, so the line
                     // under the workout up shows with it rather than after; the whole log, its
                     // sets with it, only after.
-                    if !session.weekPlan.order.isEmpty, !session.weekPlan.trainingDays.isEmpty {
+                    if !session.routine.order.isEmpty, !session.routine.trainingDays.isEmpty {
                         await session.refreshFinishes()
                     }
                     // A timed set that ran out while the app was away is logged, before the
@@ -184,8 +184,8 @@ struct WorkoutLauncher: View {
             OpenWorkoutScreen(session: session, namer: namer, finishBeats: $finishBeats)
         case .workouts, .pushedWorkout:
             WorkoutsScreen(session: session, namer: namer, finishBeats: $finishBeats)
-        case .week, .weekWorkout:
-            WeekScreen(session: session, namer: namer, finishBeats: $finishBeats)
+        case .routine, .routineWorkout:
+            RoutineScreen(session: session, namer: namer, finishBeats: $finishBeats)
         case .log, .workoutSession:
             LogScreen(session: session)
         case .finished:

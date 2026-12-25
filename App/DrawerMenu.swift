@@ -3,7 +3,7 @@ import Session
 import SwiftUI
 import WorkoutStore
 
-/// What ++ opens: the app's title, then Workouts, Week, and Log, each showing in place of the
+/// What ++ opens: the app's title, then Workouts, Routine, and Log, each showing in place of the
 /// screen showing. The place showing is marked; while a workout shows, Workouts is, since an open
 /// workout is one of them, so a drawer never opens with no place marked.
 ///
@@ -58,9 +58,9 @@ struct DrawerMenu: View {
                     // An open workout is one of the Workouts, so it marks their row too.
                     .buttonStyle(.drawer(isSelected: marksWorkouts(showing)))
                     Button("Routine", systemImage: "calendar") {
-                        go(to: .week, from: showing)
+                        go(to: .routine, from: showing)
                     }
-                    .buttonStyle(.drawer(isSelected: showing == .week))
+                    .buttonStyle(.drawer(isSelected: showing == .routine))
                     Button("Log", systemImage: "book.closed") {
                         go(to: .log, from: showing)
                     }
@@ -103,7 +103,7 @@ struct DrawerMenu: View {
     private func marksWorkouts(_ showing: AppSession.Showing) -> Bool {
         switch showing {
         case .workouts, .workout, .finished: true
-        case .week, .log: false
+        case .routine, .log: false
         }
     }
 
@@ -115,7 +115,7 @@ struct DrawerMenu: View {
             // wait for: the list shows under the closing drawer at once.
             switch place {
             case .workouts: session.showWorkouts()
-            case .week: session.showWeek()
+            case .routine: session.showRoutine()
             case .log: session.showLog()
             case .workout, .finished: session.closeDrawer()
             }

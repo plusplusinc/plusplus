@@ -1,6 +1,6 @@
 import Foundation
 
-/// The workout next in the week's order (`WeekPlan.upNext(finishes:now:calendar:)`).
+/// The workout next in the routine's order (`Routine.upNext(finishes:now:calendar:)`).
 public struct UpNext: Equatable, Sendable {
     public let workoutID: Workout.ID
     /// The start of the first day it is up; nil when no days are chosen.

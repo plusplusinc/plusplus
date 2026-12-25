@@ -55,7 +55,7 @@ seconds +15 s added (`timeAdded`), and (V13) its rest's skip (`restSkippedAt`); 
 It keeps the count under way (`SetCount`, V12), the current set's own numbers (V21), and a jump (V32).
 Discard and Log's Delete delete it and its sets. Launch's order is `Store.launch`'s doc
 comment. `StoredWeekPlan` holds Routine's days, order, ordering, draw, (V27) the pass carried, and (V31) times;
-`WeekPlan` works out what is up.
+`Routine` works out what is up.
 
 A row's `exerciseID` resolves through `ExerciseList`, the customized built-ins (V10) and V8's `StoredExercise`s, each
 with a `note` (V22) that Clear keeps and a `kind` (V23); a row

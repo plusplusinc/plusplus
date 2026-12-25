@@ -23,7 +23,7 @@ struct TimeSheet: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var times: WorkoutTimes {
-        session.weekPlan.times
+        session.routine.times
     }
 
     var body: some View {
@@ -69,7 +69,7 @@ struct TimeSheet: View {
     /// The training days, each with its own time to set; none but while Variable.
     private var days: [DayToggles.Day] {
         guard times.choice == .variable else { return [] }
-        let chosen = session.weekPlan.trainingDays
+        let chosen = session.routine.trainingDays
         return DayToggles.week(in: calendar).filter { chosen.contains($0.weekday) }
     }
 

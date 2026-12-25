@@ -49,7 +49,7 @@ struct AppSessionUpcomingTests {
             calendar: calendar,
             defaults: defaults,
         )
-        session.setWeekPlan(WeekPlan(
+        session.setRoutine(Routine(
             trainingDays: days,
             order: [push.id, pull.id],
             times: WorkoutTimes(.constant, usual: 1439),
@@ -176,8 +176,8 @@ struct AppSessionUpcomingTests {
         let session = await session()
         let times = WorkoutTimes(.variable, usual: 1080, byDay: [7: 540])
         session.setTimes(times)
-        await session.weekPlanLanded()
-        let stored = try await Store(modelContainer: container).weekPlan()
+        await session.routineLanded()
+        let stored = try await Store(modelContainer: container).routine()
         #expect(stored.times == times)
     }
 

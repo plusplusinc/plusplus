@@ -4,7 +4,7 @@ import Testing
 @testable import WorkoutStore
 
 /// Back on the day the launch opened its workout.
-extension AppSessionWeekTests {
+extension AppSessionRoutineTests {
     @Test("Back the same day, the workout launch opened, untouched, stays")
     func sameDayKeeps() async throws {
         // Wednesday at 9 p.m.: Pull is up from tomorrow, and a launch now would open it.

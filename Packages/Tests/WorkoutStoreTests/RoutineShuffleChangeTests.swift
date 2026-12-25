@@ -15,19 +15,19 @@ extension Seeded {
 /// Shuffle's pass through a change on Routine, in any pass: a workout added takes a place among
 /// those still to come, each as likely, one removed drops out, and the rest keep their order.
 @Suite("What Shuffle keeps through an add or a remove")
-struct WeekShuffleChangeTests {
-    typealias Week = WeekFixture
+struct RoutineShuffleChangeTests {
+    typealias Week = RoutineFixture
 
     /// A plan and its finishes, a day apart, with the workouts still to come in the pass as
     /// the plan has shown them: a pass's first deal is read from the plan, and from then on
     /// each finish takes its workout out, one already out changing nothing.
     private struct Walk {
-        var plan: WeekPlan
+        var plan: Routine
         var finishes: [WorkoutFinish] = []
         var day = 23
         var rest: [UUID]
 
-        init(plan: WeekPlan) {
+        init(plan: Routine) {
             self.plan = plan
             rest = []
             rest = coming(plan.order.count)
@@ -64,7 +64,7 @@ struct WeekShuffleChangeTests {
         let ids = Self.ids(6)
         var repeated = 0
         for seed in UInt64(0) ..< 40 {
-            var walk = Walk(plan: WeekPlan(
+            var walk = Walk(plan: Routine(
                 trainingDays: Set(1 ... 7),
                 order: Array(ids.prefix(5)),
                 seed: seed,
@@ -93,7 +93,7 @@ struct WeekShuffleChangeTests {
     func offAndOnAfterAdd() {
         let ids = Self.ids(3)
         for seed in UInt64(0) ..< 200 {
-            var plan = WeekPlan(trainingDays: Set(1 ... 7), order: Array(ids.prefix(2)), seed: seed)
+            var plan = Routine(trainingDays: Set(1 ... 7), order: Array(ids.prefix(2)), seed: seed)
                 .choosing(.shuffle, finishes: [], now: Week.nov(23, 6))
             plan.add(ids[2], finishes: [], now: Week.nov(23, 7))
             let shown = plan.rows(finishes: [], now: Week.nov(23, 8), calendar: Week.calendar)
@@ -125,7 +125,7 @@ struct WeekShuffleChangeTests {
         var second = [Int](repeating: 0, count: 7 - done)
         for _ in 0 ..< 600 {
             let ids = draws.ids(7)
-            var walk = Walk(plan: WeekPlan(
+            var walk = Walk(plan: Routine(
                 trainingDays: Set(1 ... 7),
                 order: Array(ids.prefix(5)),
                 seed: draws.next(),
@@ -149,7 +149,7 @@ struct WeekShuffleChangeTests {
         var places = [Int](repeating: 0, count: 3)
         for seed in UInt64(0) ..< 1500 {
             var walk = Walk(
-                plan: WeekPlan(trainingDays: Set(1 ... 7), order: ids, seed: seed)
+                plan: Routine(trainingDays: Set(1 ... 7), order: ids, seed: seed)
                     .choosing(.shuffle, finishes: [], now: Week.nov(23, 6)),
             )
             walk.finish(walk.rest[0])
@@ -169,7 +169,7 @@ struct WeekShuffleChangeTests {
         let pool = draws.ids(12)
         for run in 0 ..< 60 {
             let size = Int.random(in: 3 ... 6, using: &draws)
-            var walk = Walk(plan: WeekPlan(
+            var walk = Walk(plan: Routine(
                 trainingDays: Set(1 ... 7),
                 order: Array(pool.prefix(size)),
                 seed: draws.next(),

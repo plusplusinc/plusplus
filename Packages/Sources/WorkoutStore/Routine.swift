@@ -1,11 +1,12 @@
 import Foundation
 
-/// The week planned on Routine: the days you train, the workouts, and how their order comes
-/// around, Loop or Shuffle (`Ordering`). On each day you train, the next workout is up, and a
+/// The days and workouts planned on Routine: the days you train, the workouts, and how their
+/// order comes around, Loop or Shuffle (`Ordering`). On each day you train, the next workout is up,
+/// and a
 /// missed one stays up until it is done (`upNext(finishes:now:calendar:)`). Only these, their
 /// times, and Shuffle's draw are stored; what comes next is worked out each time from them
 /// and the finished workouts, through one function (`coming(after:count:)`).
-public struct WeekPlan: Equatable, Sendable {
+public struct Routine: Equatable, Sendable {
     /// How the workouts' order comes around.
     public enum Ordering: String, Sendable {
         /// In the order listed, around again.
@@ -25,7 +26,7 @@ public struct WeekPlan: Equatable, Sendable {
 
     /// What Shuffle draws from, before it is ever chosen too, so the schedule choosing it
     /// gives is the same launch after launch. A plan gets one as the store first reads it, or
-    /// as one is made where none was stored (`Store.weekPlan()`), and keeps it.
+    /// as one is made where none was stored (`Store.routine()`), and keeps it.
     public private(set) var seed: UInt64?
 
     /// Shuffle's draw, from the first time Shuffle was chosen or the order changed on Routine:
@@ -320,7 +321,7 @@ public struct WeekPlan: Equatable, Sendable {
     }
 }
 
-/// A finished time through a workout, as the week plan reads it: which workout, when it began,
+/// A finished time through a workout, as the routine reads it: which workout, when it began,
 /// and when it ended. Finish workout makes one; Discard does not.
 public struct WorkoutFinish: Equatable, Sendable {
     public let workoutID: Workout.ID
@@ -337,7 +338,7 @@ public struct WorkoutFinish: Equatable, Sendable {
 }
 
 extension WorkoutLog {
-    /// Each finished workout, as the week plan reads it.
+    /// Each finished workout, as the routine reads it.
     public var finishes: [WorkoutFinish] {
         workoutSessions.compactMap { workoutSession in
             workoutSession.endedAt.map {

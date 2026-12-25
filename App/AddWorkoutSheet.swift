@@ -186,7 +186,7 @@ struct AddWorkoutSheet: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("week.create")
+        .accessibilityIdentifier("routine.create")
     }
 
     private func row(_ workout: Workout, summary: WorkoutSummary?, fullBar: Int) -> some View {
@@ -208,7 +208,7 @@ struct AddWorkoutSheet: View {
         .accessibilityLabel(name)
         .accessibilityValue(summary?.spoken(equipment) ?? "")
         .accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier("week.addable")
+        .accessibilityIdentifier("routine.addable")
         .workoutRowHold {
             deleting = workout
             isAskingToDelete = true

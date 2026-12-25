@@ -3,34 +3,35 @@ import OSLog
 import SwiftData
 
 extension Store {
-    /// The week planned on Week, its order holding only saved workouts; an empty plan if none
-    /// was ever saved. Either way it has Shuffle's seed (`WeekPlan.seed`): a stored plan
+    /// The days and workouts planned on Routine, its order holding only saved workouts; an empty
+    /// plan if none was ever saved. Either way it has Shuffle's seed (`Routine.seed`): a stored
+    /// plan
     /// without one, from before seeds were stored, is given one here and saved with it, so
     /// Shuffle's schedule holds from this read on; an empty one is given one to save with its
     /// first change. A seed that doesn't save is logged, and given again at the next read.
-    public func weekPlan() throws -> WeekPlan {
+    public func routine() throws -> Routine {
         guard let stored = try storedWeekPlan() else {
-            return WeekPlan(seed: .random(in: .min ... .max))
+            return Routine(seed: .random(in: .min ... .max))
         }
-        var plan = stored.weekPlan
+        var plan = stored.routine
         if stored.shuffleSeed == nil {
             plan.giveSeed(.random(in: .min ... .max))
             do {
                 try saveOrRollback { stored.write(plan) }
             } catch {
-                Logger.storage.error("The week plan's seed didn't save: \(error)")
+                Logger.storage.error("The routine's seed didn't save: \(error)")
             }
         }
         let saved = try Set(modelContext.fetch(FetchDescriptor<StoredWorkout>()).map(\.id))
         return plan.keeping(saved)
     }
 
-    /// Saves the week plan, edited at `now`, its order holding only saved workouts and `open`,
-    /// the workouts open as it changed, which may not be saved yet, so a workout made on Week
-    /// keeps its place once its own first save lands, before or after this one. `weekPlan()`
+    /// Saves the routine, edited at `now`, its order holding only saved workouts and `open`,
+    /// the workouts open as it changed, which may not be saved yet, so a workout made on Routine
+    /// keeps its place once its own first save lands, before or after this one. `routine()`
     /// reads back only saved workouts, so one never saved, or deleted, shows nowhere.
     public func save(
-        _ weekPlan: WeekPlan,
+        _ routine: Routine,
         at now: Date = .now,
         keeping open: Set<Workout.ID> = [],
     ) throws {
@@ -43,12 +44,12 @@ extension Store {
                 modelContext.insert(new)
                 return new
             }()
-            target.write(weekPlan.keeping(saved))
+            target.write(routine.keeping(saved))
             target.editedAt = now
         }
     }
 
-    /// Every finished workout as the week plan reads it: its workout, its start, and its end, in
+    /// Every finished workout as the routine reads it: its workout, its start, and its end, in
     /// the log's order (`finishedWorkoutSessions()`), reading nothing else. All that what is up
     /// and its line need, so launch reads these before its first frame and the whole log after.
     public func finishes() throws -> [WorkoutFinish] {
@@ -68,14 +69,14 @@ extension Store {
     }
 
     /// Takes a workout deleted out of the stored order, unsaved: the delete's own save takes it.
-    func dropFromWeekPlan(_ id: Workout.ID) throws {
+    func dropFromRoutine(_ id: Workout.ID) throws {
         guard let stored = try storedWeekPlan() else { return }
-        var plan = stored.weekPlan
+        var plan = stored.routine
         plan.remove(id)
         stored.write(plan)
     }
 
-    /// The workout the week plan has next, up today or not, until it is done, whatever was
+    /// The workout the routine has next, up today or not, until it is done, whatever was
     /// opened or edited since; launch opens it. Marked opened at `now`, so the Workouts list puts
     /// it first and, should the plan stop having it next, launch's own rule finds it. Nil with
     /// no days chosen or no workout in the order. A
@@ -87,7 +88,7 @@ extension Store {
     ) throws -> StoredWorkout? {
         guard let stored = try storedWeekPlan() else { return nil }
         let finishes = try finishes()
-        let plan = stored.weekPlan.keeping(Set(workouts.map(\.id)))
+        let plan = stored.routine.keeping(Set(workouts.map(\.id)))
         guard let upNext = plan.upNext(finishes: finishes, now: now, calendar: calendar),
               upNext.upFrom != nil,
               let up = workouts.first(where: { $0.id == upNext.workoutID })

@@ -2,13 +2,13 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-extension WeekScreen {
+extension RoutineScreen {
     /// Adds a workout from the sheet to the order's end, its row waiting unseen as the sheet
     /// starts down, then entering as soon as its place is in sight and uncovered.
     func add(_ id: Workout.ID) {
         let added = ContinuousClock.now
         arrival.wait(for: id)
-        session.addToWeek(id)
+        session.addToRoutine(id)
         isAdding = false
         // The light impact at the tap, not as the row lands (Dave, 2026-12-03).
         landings += 1
@@ -26,8 +26,8 @@ extension WeekScreen {
     func create(named name: String) {
         isAdding = false
         arrival.wait { [session] in
-            await session.startNewInWeek(named: name)
-            return session.screen == .weekWorkout ? session.opened.id : nil
+            await session.startNewInRoutine(named: name)
+            return session.screen == .routineWorkout ? session.opened.id : nil
         }
     }
 
@@ -54,7 +54,7 @@ extension WeekScreen {
             // it; only the row fades in (`ReorderStack`).
             on: reduceMotion ? nil : .scroll,
             for: .seconds(Motion.scroll),
-            isListed: { [session] in session.weekPlan.order.contains($0) },
+            isListed: { [session] in session.routine.order.contains($0) },
             scroll: scrollToArrival,
             landed: {
                 if landsWithImpact {
@@ -100,9 +100,9 @@ extension WeekScreen {
 
     /// The list's content, where a row's place is measured for the list's scroll.
     /// Nonisolated, as both are read in `ArrivalPlace`, from a Sendable geometry closure.
-    nonisolated static let listSpace = "week.list"
+    nonisolated static let listSpace = "routine.list"
     /// The page's content, where it is measured for the page's scroll.
-    nonisolated static let pageSpace = "week.page"
+    nonisolated static let pageSpace = "routine.page"
 }
 
 /// Where the arriving row's place is: the room the whole row takes once it has entered, from its
@@ -113,8 +113,8 @@ nonisolated struct ArrivalPlace: Equatable, Sendable {
 
     /// The place of the row `proxy` lays out.
     init(_ proxy: GeometryProxy) {
-        let list = proxy.frame(in: .named(WeekScreen.listSpace))
-        let page = proxy.frame(in: .named(WeekScreen.pageSpace))
+        let list = proxy.frame(in: .named(RoutineScreen.listSpace))
+        let page = proxy.frame(in: .named(RoutineScreen.pageSpace))
         inList = list.minY ... list.maxY
         onPage = page.minY ... page.maxY
     }

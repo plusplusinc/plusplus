@@ -5,11 +5,11 @@ import Testing
 @testable import Session
 @testable import WorkoutStore
 
-/// The week plan through the session: a change is stored, a deleted workout leaves the order,
+/// The routine through the session: a change is stored, a deleted workout leaves the order,
 /// what is up follows the log, and the workout screen's Add to routine puts a workout last. A
 /// relaunch is a second store over the same container.
-@Suite("Session week plan")
-struct AppSessionWeekTests {
+@Suite("Session routine")
+struct AppSessionRoutineTests {
     private let container: ModelContainer
     /// With a row, so it can start.
     let push = Workout(
@@ -38,30 +38,30 @@ struct AppSessionWeekTests {
         AppSession(workout: push, store: relaunch(), namer: .muscleGroupsOnly)
     }
 
-    @Test("Each change to the week plan is stored, the last landing last")
+    @Test("Each change to the routine is stored, the last landing last")
     func changesStored() async throws {
         let session = session()
-        session.setWeekPlan(WeekPlan(trainingDays: [2]))
-        session.setWeekPlan(WeekPlan(trainingDays: [2], order: [push.id]))
-        let before = session.weekPlan
+        session.setRoutine(Routine(trainingDays: [2]))
+        session.setRoutine(Routine(trainingDays: [2], order: [push.id]))
+        let before = session.routine
         // A late save of the plan before the last, still on its way behind the saves before it:
         // only the saves' order keeps it from landing over the last, which, sent at once,
         // would land first.
-        let landed = session.weekPlanSave
+        let landed = session.routineSave
         let store = relaunch()
         let late = Task {
             await landed?.value
             try? await store.save(before)
         }
-        session.weekPlanSave = late
-        var changed = session.weekPlan
+        session.routineSave = late
+        var changed = session.routine
         changed.trainingDays.insert(4)
         changed.add(pull.id)
         changed.reorder([pull.id, push.id])
-        session.setWeekPlan(changed)
+        session.setRoutine(changed)
         await late.value
-        await session.weekPlanLanded()
-        let stored = try await relaunch().weekPlan()
+        await session.routineLanded()
+        let stored = try await relaunch().routine()
         #expect(stored.trainingDays == [2, 4])
         #expect(stored.order == [pull.id, push.id])
     }
@@ -69,11 +69,11 @@ struct AppSessionWeekTests {
     @Test("A deleted workout leaves the order on screen and in the store")
     func deleteLeavesOrder() async throws {
         let session = session()
-        session.setWeekPlan(WeekPlan(trainingDays: [2], order: [push.id, pull.id]))
-        await session.weekPlanLanded()
+        session.setRoutine(Routine(trainingDays: [2], order: [push.id, pull.id]))
+        await session.routineLanded()
         await session.delete(pull.id)
-        #expect(session.weekPlan.order == [push.id])
-        #expect(try await relaunch().weekPlan().order == [push.id])
+        #expect(session.routine.order == [push.id])
+        #expect(try await relaunch().routine().order == [push.id])
     }
 
     @Test("A delete before the list was ever read takes only that workout out of the order")
@@ -81,71 +81,71 @@ struct AppSessionWeekTests {
         let legs = Workout(name: "Legs")
         try await relaunch().save(legs, at: Date(timeIntervalSinceReferenceDate: 1))
         let session = session()
-        session.setWeekPlan(WeekPlan(trainingDays: [2], order: [push.id, pull.id, legs.id]))
-        await session.weekPlanLanded()
+        session.setRoutine(Routine(trainingDays: [2], order: [push.id, pull.id, legs.id]))
+        await session.routineLanded()
         await session.delete(pull.id)
-        #expect(session.weekPlan.order == [push.id, legs.id])
-        #expect(try await relaunch().weekPlan().order == [push.id, legs.id])
+        #expect(session.routine.order == [push.id, legs.id])
+        #expect(try await relaunch().routine().order == [push.id, legs.id])
     }
 
     @Test("The open workout cleared to nothing leaves the order once the list is read")
     func clearedOpenWorkout() async {
         let cleared = Workout()
         let session = AppSession(workout: cleared, store: relaunch(), namer: .muscleGroupsOnly)
-        session.setWeekPlan(WeekPlan(trainingDays: [2], order: [cleared.id, push.id]))
+        session.setRoutine(Routine(trainingDays: [2], order: [cleared.id, push.id]))
         await session.refreshRecent(weightUnit: .pounds)
-        #expect(session.weekPlan.order == [push.id])
+        #expect(session.routine.order == [push.id])
     }
 
-    @Test("A workout opened from Week pushes onto Week, and back returns to Week")
-    func openFromWeek() async {
+    @Test("A workout opened from Routine pushes onto Routine, and back returns to Routine")
+    func openFromRoutine() async {
         let session = session()
-        session.showWeek()
-        await session.open(pull.id, weightUnit: .pounds, from: .week)
-        #expect(session.screen == .weekWorkout)
+        session.showRoutine()
+        await session.open(pull.id, weightUnit: .pounds, from: .routine)
+        #expect(session.screen == .routineWorkout)
         #expect(session.current.id == pull.id)
         session.popWorkout()
-        #expect(session.screen == .week)
+        #expect(session.screen == .routine)
     }
 
-    @Test("A workout made on Week goes at the end of the order, and leaves it if left empty")
-    func newOnWeekLeftEmpty() async throws {
+    @Test("A workout made on Routine goes at the end of the order, and leaves it if left empty")
+    func newOnRoutineLeftEmpty() async throws {
         let session = session()
-        session.setWeekPlan(WeekPlan(trainingDays: [2], order: [push.id]))
-        session.showWeek()
-        await session.startNewInWeek()
+        session.setRoutine(Routine(trainingDays: [2], order: [push.id]))
+        session.showRoutine()
+        await session.startNewInRoutine()
         let made = session.current
-        #expect(session.screen == .weekWorkout)
+        #expect(session.screen == .routineWorkout)
         #expect(made.isEmpty)
-        #expect(session.weekPlan.order == [push.id, made.id])
+        #expect(session.routine.order == [push.id, made.id])
         // A read of the list while it is open keeps it, empty as it is.
         await session.refreshRecent(weightUnit: .pounds)
-        #expect(session.weekPlan.order == [push.id, made.id])
+        #expect(session.routine.order == [push.id, made.id])
         session.popWorkout()
-        #expect(session.screen == .week)
-        #expect(session.weekPlan.order == [push.id])
+        #expect(session.screen == .routine)
+        #expect(session.routine.order == [push.id])
         await session.writesLanded()
-        await session.weekPlanLanded()
-        #expect(try await relaunch().weekPlan().order == [push.id])
+        await session.routineLanded()
+        #expect(try await relaunch().routine().order == [push.id])
     }
 
-    @Test("A workout made on Week and built stays at the end of the order through a relaunch")
-    func newOnWeekBuilt() async throws {
+    @Test("A workout made on Routine and built stays at the end of the order through a relaunch")
+    func newOnRoutineBuilt() async throws {
         let session = session()
-        session.setWeekPlan(WeekPlan(trainingDays: [2], order: [push.id]))
-        session.showWeek()
-        await session.startNewInWeek()
+        session.setRoutine(Routine(trainingDays: [2], order: [push.id]))
+        session.showRoutine()
+        await session.startNewInRoutine()
         // The plan's save, holding the new workout, lands before the workout's first save.
-        await session.weekPlanLanded()
+        await session.routineLanded()
         var built = session.current
         let pushUp = try #require(Exercise.builtIn(id: "push-up"))
         built.exercises = [WorkoutExercise(exercise: pushUp, weightUnit: .pounds)]
         session.save(built)
         session.popWorkout()
-        #expect(session.weekPlan.order == [push.id, built.id])
+        #expect(session.routine.order == [push.id, built.id])
         await session.writesLanded()
-        await session.weekPlanLanded()
-        #expect(try await relaunch().weekPlan().order == [push.id, built.id])
+        await session.routineLanded()
+        #expect(try await relaunch().routine().order == [push.id, built.id])
     }
 
     /// Launched on a Wednesday onto Push, the latest edited, with no routine yet; a routine
@@ -165,12 +165,12 @@ struct AppSessionWeekTests {
             weightUnit: .pounds, now: wednesday, calendar: calendar,
         )
         #expect(launch.workout?.id == push.id)
-        let plan = WeekPlan(trainingDays: [5], order: [pull.id])
+        let plan = Routine(trainingDays: [5], order: [pull.id])
         try await relaunch().save(plan)
         let session = AppSession(
             launch: launch,
             today: wednesday,
-            weekPlan: plan,
+            routine: plan,
             store: relaunch(),
             namer: .muscleGroupsOnly,
             health: HealthSaving(client: .unavailable),
@@ -195,7 +195,7 @@ struct AppSessionWeekTests {
         let link = try PhoneLink(
             session: session,
             mirror: fake.mirror,
-            defaults: #require(UserDefaults(suiteName: "AppSessionWeekTests.\(UUID())")),
+            defaults: #require(UserDefaults(suiteName: "AppSessionRoutineTests.\(UUID())")),
         )
         session.start(on: pull.id)
         #expect(session.workoutSession?.workoutID == pull.id)
@@ -239,26 +239,26 @@ struct AppSessionWeekTests {
 
     @Test("At a new day away from the workout screen, the workout up is not marked opened")
     func newDayAwayMarksNothing() async throws {
-        let session = try await newDayAfterLaunch { $0.showWeek() }
+        let session = try await newDayAfterLaunch { $0.showRoutine() }
         #expect(session.current.id == push.id)
         let recent = try await relaunch().workoutsByRecency(weightUnit: .pounds)
         #expect(recent.first?.id == push.id)
     }
 
-    @Test("The open workout deleted from Week's Add workout leaves the screen on Week")
-    func deleteOpenOnWeek() async {
+    @Test("The open workout deleted from Routine's Add workout leaves the screen on Routine")
+    func deleteOpenOnRoutine() async {
         let session = session()
-        session.showWeek()
+        session.showRoutine()
         await session.delete(push.id)
-        #expect(session.screen == .week)
+        #expect(session.screen == .routine)
         #expect(session.current.id != push.id)
     }
 
     @Test("What is up waits for the log, and moves on at the finish of the one up")
     func upNextFollowsLog() async {
         let session = session()
-        let everyDay = WeekPlan(trainingDays: Set(1 ... 7), order: [push.id, pull.id])
-        session.setWeekPlan(everyDay)
+        let everyDay = Routine(trainingDays: Set(1 ... 7), order: [push.id, pull.id])
+        session.setRoutine(everyDay)
         #expect(session.upNext == nil)
         await session.refreshLog()
         #expect(session.upNext?.workoutID == push.id)
@@ -271,20 +271,20 @@ struct AppSessionWeekTests {
     @Test("Add to routine on the workout screen puts it last, stored, and stays on the workout")
     func addFromWorkoutScreen() async throws {
         let session = session()
-        session.setWeekPlan(WeekPlan(trainingDays: [2], order: [pull.id]))
+        session.setRoutine(Routine(trainingDays: [2], order: [pull.id]))
         let screen = session.screen
-        session.addToWeek(push.id)
-        #expect(session.weekPlan.order == [pull.id, push.id])
+        session.addToRoutine(push.id)
+        #expect(session.routine.order == [pull.id, push.id])
         #expect(session.screen == screen)
-        await session.weekPlanLanded()
-        #expect(try await relaunch().weekPlan().order == [pull.id, push.id])
+        await session.routineLanded()
+        #expect(try await relaunch().routine().order == [pull.id, push.id])
     }
 
     @Test("Add to routine on a workout already in the order moves nothing")
     func addFromWorkoutScreenInOrder() {
         let session = session()
-        session.setWeekPlan(WeekPlan(trainingDays: [2], order: [push.id, pull.id]))
-        session.addToWeek(push.id)
-        #expect(session.weekPlan.order == [push.id, pull.id])
+        session.setRoutine(Routine(trainingDays: [2], order: [push.id, pull.id]))
+        session.addToRoutine(push.id)
+        #expect(session.routine.order == [push.id, pull.id])
     }
 }

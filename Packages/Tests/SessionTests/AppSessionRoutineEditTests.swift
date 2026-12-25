@@ -6,8 +6,8 @@ import Testing
 
 /// Routine's edits through the session against what is stored: Push, Pull, and Legs saved, and
 /// Push finished a day ago. A relaunch is a second store over the same container.
-@Suite("Session week plan edits")
-struct AppSessionWeekEditTests {
+@Suite("Session routine edits")
+struct AppSessionRoutineEditTests {
     private let container: ModelContainer
     private let push = Workout(name: "Push")
     private let pull = Workout(name: "Pull")
@@ -36,13 +36,13 @@ struct AppSessionWeekEditTests {
     @Test("A Loop drop made before the log is read keeps the rows as dropped once it is")
     func dropBeforeLogRead() async {
         let session = session()
-        session.setWeekPlan(WeekPlan(trainingDays: [2], order: [push.id, pull.id, legs.id]))
+        session.setRoutine(Routine(trainingDays: [2], order: [push.id, pull.id, legs.id]))
         // Unread, the rows are the order as stored; Legs dragged to the top.
         #expect(session.log == nil)
-        session.reorderWeek([legs.id, push.id, pull.id])
+        session.reorderRoutine([legs.id, push.id, pull.id])
         await session.refreshLog()
         // Read, Push's finish came before the drop, so Legs is still held next.
-        #expect(session.weekOutlook().rows == [legs.id, push.id, pull.id])
+        #expect(session.routineOutlook().rows == [legs.id, push.id, pull.id])
     }
 
     /// A day `days` ago.
@@ -55,24 +55,24 @@ struct AppSessionWeekEditTests {
         for seed in UInt64(0) ..< 12 {
             // Shuffle on from two days ago, so Push, done yesterday, is out of the pass. The draw
             // is made here: turning Shuffle on would never deal Push, Loop's next, first.
-            let plan = WeekPlan(
+            let plan = Routine(
                 trainingDays: [2],
                 order: [push.id, pull.id],
                 ordering: .shuffle,
-                shuffle: WeekPlan.Shuffle(seed: seed, round: 1, roundStart: ago(2)),
+                shuffle: Routine.Shuffle(seed: seed, round: 1, roundStart: ago(2)),
             )
             let adding = session()
-            adding.setWeekPlan(plan)
-            adding.addToWeek(legs.id)
+            adding.setRoutine(plan)
+            adding.addToRoutine(legs.id)
             await adding.refreshLog()
-            #expect(adding.weekOutlook().rows.first != push.id, "seed \(seed)")
+            #expect(adding.routineOutlook().rows.first != push.id, "seed \(seed)")
 
             let removing = session()
-            removing.setWeekPlan(plan)
-            removing.addToWeek(legs.id)
-            removing.removeFromWeek(legs.id)
+            removing.setRoutine(plan)
+            removing.addToRoutine(legs.id)
+            removing.removeFromRoutine(legs.id)
             await removing.refreshLog()
-            #expect(removing.weekOutlook().rows.first == pull.id, "seed \(seed)")
+            #expect(removing.routineOutlook().rows.first == pull.id, "seed \(seed)")
         }
     }
 
@@ -87,7 +87,7 @@ struct AppSessionWeekEditTests {
             for workout in workouts {
                 try await store.save(workout)
             }
-            let plan = WeekPlan(
+            let plan = Routine(
                 trainingDays: Set(1 ... 7),
                 order: workouts.map(\.id),
                 seed: seed,
@@ -100,16 +100,16 @@ struct AppSessionWeekEditTests {
             }
             let session = session()
             session.finishesBeforeLog = finishes
-            session.setWeekPlan(plan)
-            let next = session.weekOutlook().rows
+            session.setRoutine(plan)
+            let next = session.routineOutlook().rows
             // Without its finish, the one done again would end the pass, and leave the next.
             await session.delete(pass[4])
-            await session.weekPlanLanded()
+            await session.routineLanded()
             #expect(
-                session.weekOutlook().rows == next.filter { $0 != pass[4] },
+                session.routineOutlook().rows == next.filter { $0 != pass[4] },
                 "seed \(seed)",
             )
-            #expect(try await store.weekPlan() == session.weekPlan, "seed \(seed)")
+            #expect(try await store.routine() == session.routine, "seed \(seed)")
         }
     }
 }

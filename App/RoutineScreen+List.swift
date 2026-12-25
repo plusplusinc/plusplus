@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-extension WeekScreen {
+extension RoutineScreen {
     /// The Workouts card: `rows` in a scroll view of their own, which the page caps
     /// (`CappedStack`) so Shuffle's card stays on the screen, then "Add workout", fixed at the
     /// card's foot under a line across the card's whole width, there only while a row `hasRows`
@@ -63,11 +63,11 @@ extension WeekScreen {
             "keep at it",
             "once more into the fray",
             "\u{1F4C8}",
-        ] + (session.weekPlan.ordering == .shuffle ? ["I don't know. Let's find out."] : [])
+        ] + (session.routine.ordering == .shuffle ? ["I don't know. Let's find out."] : [])
     }
 
     func reorder(_ ids: [Workout.ID]) {
-        session.reorderWeek(ids)
+        session.reorderRoutine(ids)
     }
 
     /// Moves the workout at `place` in `movable`, the order's workouts, one place with
@@ -122,7 +122,7 @@ extension WeekScreen {
                 .animation(reduceMotion ? .fade : .railChange, value: hasRows)
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { addRowHeight = $0 }
-        .accessibilityIdentifier("week.add")
+        .accessibilityIdentifier("routine.add")
     }
 }
 
@@ -155,7 +155,7 @@ struct PullWords {
         var generator = SystemRandomNumberGenerator()
         if new.top, !old.top, isTouched {
             above = PastEndNote.pick(
-                among: WeekScreen.wordsAbove,
+                among: RoutineScreen.wordsAbove,
                 after: lastAbove,
                 using: &generator,
             )

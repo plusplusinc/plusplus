@@ -115,13 +115,14 @@ public final class AppSession {
     /// The workout screen showing the open workout (`attach(_:)`).
     @ObservationIgnored var shownScreen: ShownScreen?
 
-    /// The week planned on Week (`AppSession+Week.swift`), and its saves, each after the last.
-    public internal(set) var weekPlan = WeekPlan()
-    @ObservationIgnored var weekPlanSave: Task<Void, Never>?
+    /// The days and workouts planned on Routine (`AppSession+Routine.swift`), and its saves, each
+    /// after the last.
+    public internal(set) var routine = Routine()
+    @ObservationIgnored var routineSave: Task<Void, Never>?
     /// The workouts coming in the next 14 days, each at its day's time, by day; nil until they are
     /// known. Changes only where they differ, whatever changed (`followUpcoming()`).
     public internal(set) var upcoming: [UpcomingWorkout]?
-    /// Today, for the week plan and Log; a launch argument sets another day. `newDay()` redraws
+    /// Today, for the routine and Log; a launch argument sets another day. `newDay()` redraws
     /// with it.
     public var now: () -> Date = { .now }
     /// The saved workouts as of the last read, with each workout left since.
@@ -200,7 +201,7 @@ public final class AppSession {
         (saves, saving) = Self.startSaving(through: writes)
         workoutSessionWrites = Self.startWritingWorkoutSessions(through: writes)
         writes.onLateWorkoutSession = { [weak self] in self?.catchUpHealth() }
-        // Once whoever makes the session has set it up, its week plan with it.
+        // Once whoever makes the session has set it up, its routine with it.
         Task { [weak self] in self?.followUpcoming() }
     }
 
@@ -311,7 +312,7 @@ public final class AppSession {
         onWorkoutChange.forEach { $0(write) }
     }
 
-    /// Pushes a saved workout onto the Workouts screen, or onto Week from its order, where back
+    /// Pushes a saved workout onto the Workouts screen, or onto Routine from its order, where back
     /// returns, or, from `.workout`, at the root, as a launch does; marked opened, so a relaunch
     /// opens it. The open one shows
     /// as it is now, edits included, and is marked opened too: after a finish it is still the one
@@ -322,7 +323,7 @@ public final class AppSession {
         from place: Showing = .workouts,
     ) async {
         let pushed: Screen = switch place {
-        case .week: .weekWorkout
+        case .routine: .routineWorkout
         case .workout: .workout
         case .workouts, .log, .finished: .pushedWorkout
         }

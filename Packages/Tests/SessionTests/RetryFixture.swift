@@ -88,7 +88,7 @@ extension AppSession {
     /// Every write sent so far made or refused, without the try again leaving the app makes.
     func writesTried() async {
         await writesLanded()
-        await weekPlanLanded()
+        await routineLanded()
     }
 
     /// Logs the set up next.

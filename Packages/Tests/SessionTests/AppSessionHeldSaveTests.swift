@@ -157,8 +157,8 @@ struct AppSessionHeldSaveTests {
         session.holdSaves(false)
     }
 
-    @Test("Leaving the front lands a moving edit's held step and the week plan's change")
-    func leavingLandsHeldAndWeek() async throws {
+    @Test("Leaving the front lands a moving edit's held step and the routine's change")
+    func leavingLandsHeldAndRoutine() async throws {
         let (session, workout) = try await benchSession()
         session.holdSaves(true)
         for weight in [60.0, 60.5, 61] {
@@ -167,7 +167,7 @@ struct AppSessionHeldSaveTests {
         session.toggleTrainingDay(2)
         await session.landWritesForLeaving()
         #expect(try await storedWeight(workout.id) == 61)
-        #expect(try await relaunch().weekPlan().trainingDays == [2])
+        #expect(try await relaunch().routine().trainingDays == [2])
         session.holdSaves(false)
     }
 

@@ -210,14 +210,14 @@ extension AppSession {
     /// moving edit's held step, then returns once every write sent has landed. The store's queue
     /// can hold a write behind a long read, as of the log. After any switch or exercise change
     /// under way, and as one, so none lands its edits at the same time: the workout's edits, the
-    /// week plan's, the workout session's writes, every write the store refused once more, then
+    /// routine's, the workout session's writes, every write the store refused once more, then
     /// any other store call already made.
     public func landWritesForLeaving() async {
         await afterSwitching()
         isSwitching = true
         defer { isSwitching = false }
         await finishSaving()
-        await weekPlanLanded()
+        await routineLanded()
         await workoutSessionWritesLanded()
         await writes.retryNow()
         await store?.callsLanded()

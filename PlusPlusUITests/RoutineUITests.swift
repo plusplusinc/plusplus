@@ -1,21 +1,21 @@
 import XCTest
 
-/// The week plan on screen, in the drawings' week (`-seedWeek`): Push, Pull, and Legs on
+/// The routine on screen, in the drawings' week (`-seedRoutine`): Push, Pull, and Legs on
 /// Monday, Tuesday, Thursday, Friday, and Saturday, with today set by `-today`. What is up on
-/// each day is `WeekPlanTests`', and launch's choice among workouts `StoreWeekTests`'; this
-/// checks that launch lands on it with its line, and that Week shows the same; and that a row's
-/// hold, swipe, and tap each reach only their own action, back and Create workout's push coming
-/// back to Week. What the order keeps through them is `AppSessionWeekTests`'.
+/// each day is `RoutineTests`', and launch's choice among workouts `StoreRoutineTests`'; this
+/// checks that launch lands on it with its line, and that Routine shows the same; and that a
+/// row's hold, swipe, and tap each reach only their own action, back and Create workout's push
+/// coming back to Routine. What the order keeps through them is `AppSessionRoutineTests`'.
 ///
 /// `nonisolated` because XCTestCase's initializers are; the test drives the UI on the main actor.
-final nonisolated class WeekUITests: XCTestCase {
+final nonisolated class RoutineUITests: XCTestCase {
     @MainActor
     func launch(on day: String, done: String, more: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
             "-appearance", "dark", "-resetStore", "YES", "-noUIKitAnimations", "YES",
-            "-seedWeek", "YES", "-today", day, "-seedWeekDone", done,
+            "-seedRoutine", "YES", "-today", day, "-seedRoutineDone", done,
         ] + more
         app.launch()
         XCTAssertTrue(app.workoutTitle.appears(within: 10), "No title after launch")
@@ -43,7 +43,7 @@ final nonisolated class WeekUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Thursday"].exists, "No day toggles")
         XCTAssertTrue(app.buttons["Thursday"].isSelected, "Thursday isn't on")
         XCTAssertFalse(app.buttons["Wednesday"].isSelected, "Wednesday is on")
-        attach(named: "week")
+        attach(named: "routine")
         XCTContext.runActivity(named: "Held and dragged onto Pull, Legs is on top and up") { _ in
             app.buttons["2, Legs"].press(forDuration: 0.8, thenDragTo: pull)
             // Legs, Pull, Push, as dropped: the top row is next, up since the same Tuesday.
@@ -70,29 +70,29 @@ final nonisolated class WeekUITests: XCTestCase {
             XCTAssertTrue(app.buttons["2, Pull"].appears(), "Back didn't return to Routine")
         }
         XCTContext.runActivity(named: "Create workout opens one; left empty, it isn't kept") { _ in
-            app.buttons["week.add"].tap()
-            app.buttons["week.create"].tap()
+            app.buttons["routine.add"].tap()
+            app.buttons["routine.create"].tap()
             XCTAssertTrue(app.buttons["BackButton"].appears(), "Create workout opened nothing")
             XCTAssertEqual(app.workoutTitle.value(becoming: "New workout"), "New workout")
             app.tapBack()
             XCTAssertTrue(app.buttons["2, Pull"].appears(), "Back didn't return to Routine")
-            let rows = app.buttons.matching(identifier: "week.row")
+            let rows = app.buttons.matching(identifier: "routine.row")
             XCTAssertEqual(rows.count, 3, "The empty workout stayed in the order")
         }
         removeAddAndDelete(in: app)
         setTime(in: app)
         XCTContext.runActivity(named: "Shuffle and the time stay as set after a relaunch") { _ in
             shuffleSurvivesRelaunch(app)
-            XCTAssertEqual(app.buttons["week.time"].value as? String, Self.timesSet)
+            XCTAssertEqual(app.buttons["routine.time"].value as? String, Self.timesSet)
         }
         shuffleHoldMovesNothing(in: app)
     }
 
     /// Shuffle's tap reaches the plan, and the plan's Shuffle the store. What it draws is
-    /// `WeekShuffleTests`', and every stored field's round trip `StoreWeekTests`'.
+    /// `RoutineShuffleTests`', and every stored field's round trip `StoreRoutineTests`'.
     @MainActor
     private func shuffleSurvivesRelaunch(_ app: XCUIApplication) {
-        let shuffle = app.switches["week.shuffle"]
+        let shuffle = app.switches["routine.shuffle"]
         XCTAssertEqual(shuffle.value as? String, "0", "Shuffle starts on")
         shuffle.switches.firstMatch.tap()
         XCTAssertEqual(shuffle.value(becoming: "1"), "1", "The tap didn't turn Shuffle on")
@@ -123,7 +123,7 @@ final nonisolated class WeekUITests: XCTestCase {
     /// "Not scheduled" offers Add to routine, which stays on Core, its line turning to the day it
     /// now comes up, with Core last on Routine; on Legs, opened from Workouts and up today, it
     /// offers View routine, which lands on Routine by way of the drawer. Where the add goes and
-    /// what Routine takes is `AppSessionWeekTests`'.
+    /// what Routine takes is `AppSessionRoutineTests`'.
     @MainActor
     func testLineMenus() {
         let app = launch(

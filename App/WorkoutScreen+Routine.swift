@@ -52,7 +52,7 @@ extension WorkoutScreen {
     @ViewBuilder var nextLine: some View {
         if !workout.exercises.isEmpty {
             let line = isNextLineAway ? keptNextLine.line : workedOutNextLine
-            let isInRoutine = session.weekPlan.order.contains(workout.id)
+            let isInRoutine = session.routine.order.contains(workout.id)
             let isShown = phase == .idle && line != nil
             // Drawn through Start's beats and End's, when the list has it out of sight or is
             // bringing it back; only at rest does it take a tap.
@@ -117,20 +117,20 @@ extension WorkoutScreen {
     /// over Routine. With VoiceOver it goes straight there, as the drawer's other trips do. On a
     /// workout pushed onto Routine, Routine is under it: back returns there.
     private func goToRoutine() {
-        guard session.screen != .weekWorkout else {
+        guard session.screen != .routineWorkout else {
             session.popWorkout()
             return
         }
         if voiceOver {
-            session.showWeek()
+            session.showRoutine()
         } else {
-            session.showThroughDrawer(.week, after: Self.menuGone, reduceMotion: reduceMotion)
+            session.showThroughDrawer(.routine, after: Self.menuGone, reduceMotion: reduceMotion)
         }
     }
 
     /// Add to routine, staying on the workout (Dave, 2026-12-03): a light impact at the tap,
     /// and once the menu has folded away (`menuGone`) the workout goes last in the order
-    /// (`AppSession.addToWeek(_:)`) and the button's words roll from "Not scheduled" to the day
+    /// (`AppSession.addToRoutine(_:)`) and the button's words roll from "Not scheduled" to the day
     /// it now comes up, its capsule resizing with them, which says it took. Its menu then
     /// offers View routine.
     private func addToRoutine() {
@@ -139,7 +139,7 @@ extension WorkoutScreen {
         Task {
             try? await Task.sleep(for: Self.menuGone, tolerance: .zero)
             withAnimation(reduceMotion ? .fade : .roll) {
-                session.addToWeek(id)
+                session.addToRoutine(id)
             }
         }
     }

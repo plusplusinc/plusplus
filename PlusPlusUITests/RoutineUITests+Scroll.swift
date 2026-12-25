@@ -6,13 +6,17 @@ import XCTest
 /// and the hold's autoscroll inside the card; where the card's height is capped is
 /// `CappedStackTests`'.
 @MainActor
-extension WeekUITests {
+extension RoutineUITests {
     /// Six workouts, Pull up next on top and Push, done last, at the bottom, out of sight.
     func testLongOrderScrollsInsideItsCard() {
-        let app = launch(on: "2026-11-25", done: "Push@2026-11-23", more: ["-seedWeekExtra", "3"])
+        let app = launch(
+            on: "2026-11-25",
+            done: "Push@2026-11-23",
+            more: ["-seedRoutineExtra", "3"],
+        )
         app.openDrawer(andTap: "Routine")
-        let shuffle = app.switches["week.shuffle"]
-        let add = app.buttons["week.add"]
+        let shuffle = app.switches["routine.shuffle"]
+        let add = app.buttons["routine.add"]
         XCTAssertTrue(shuffle.appears(), "No Shuffle on Routine")
         let screen = app.windows.firstMatch.frame
         XCTAssertLessThanOrEqual(shuffle.frame.maxY, screen.maxY, "Shuffle is below the screen")
@@ -21,7 +25,7 @@ extension WeekUITests {
         XCTAssertFalse(push.isHittable, "Push shows, so the card wasn't capped")
         let shuffleTop = shuffle.frame.minY
         // The card's top: under the days' times.
-        let cardTop = app.buttons["week.time"].frame.maxY + 24
+        let cardTop = app.buttons["routine.time"].frame.maxY + 24
         XCTContext.runActivity(named: "A swipe in the card scrolls the rows, not the page") { _ in
             app.buttons["2, Legs"].swipeUp()
             XCTAssertTrue(push.settles(), "The rows kept moving")

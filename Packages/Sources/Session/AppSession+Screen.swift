@@ -9,10 +9,10 @@ extension AppSession {
         case workouts
         /// The open workout, pushed onto the Workouts screen from its list.
         case pushedWorkout
-        /// Week: the days you train and the order of the workouts.
-        case week
-        /// The open workout, pushed onto Week from its order, or made from its Add workout.
-        case weekWorkout
+        /// Routine: the days you train and the order of the workouts.
+        case routine
+        /// The open workout, pushed onto Routine from its order, or made from its Add workout.
+        case routineWorkout
         /// Log, its list showing.
         case log
         /// A finished workout session, pushed onto Log from its list.
@@ -24,8 +24,8 @@ extension AppSession {
         /// drawer.
         public var isPushed: Bool {
             switch self {
-            case .pushedWorkout, .weekWorkout, .workoutSession: true
-            case .workout, .workouts, .week, .log, .finished: false
+            case .pushedWorkout, .routineWorkout, .workoutSession: true
+            case .workout, .workouts, .routine, .log, .finished: false
             }
         }
     }
@@ -187,28 +187,28 @@ extension AppSession {
     func land(on place: Showing) {
         switch place {
         case .workouts: screen = .workouts
-        case .week: screen = .week
+        case .routine: screen = .routine
         case .log: screen = .log
         case .finished: screen = .finished
         case .workout: break
         }
     }
 
-    /// Pops the workout pushed onto the Workouts screen or Week, showing that screen again,
+    /// Pops the workout pushed onto the Workouts screen or Routine, showing that screen again,
     /// as its back button and back swipe do. A push goes through `open`, `startNew`, or
-    /// `startNewInWeek`. Add exercise goes with the workout, and so does New's ask to open it: a
+    /// `startNewInRoutine`. Add exercise goes with the workout, and so does New's ask to open it: a
     /// sheet set as a back swipe ends, with nothing left to show it, would otherwise come up over
     /// the next workout shown. Refused while a workout is in progress, which nothing leaves until
     /// it ends. Through a trip, the pop goes ahead, and the trip still lands on its place; through
-    /// its lead no touch reaches the app to ask (`isHeldStill`). A workout left empty on Week
-    /// leaves its order (`leaveWeekIfEmpty()`).
+    /// its lead no touch reaches the app to ask (`isHeldStill`). A workout left empty on Routine
+    /// leaves its order (`leaveRoutineIfEmpty()`).
     public func popWorkout() {
         guard workoutSession == nil else { return }
         switch screen {
         case .pushedWorkout: screen = .workouts
-        case .weekWorkout:
-            screen = .week
-            leaveWeekIfEmpty()
+        case .routineWorkout:
+            screen = .routine
+            leaveRoutineIfEmpty()
         default: return
         }
         opensAddExerciseOnShow = false
@@ -266,9 +266,9 @@ extension AppSession {
     public var showing: Showing {
         switch screen {
         case .workouts: .workouts
-        case .week: .week
+        case .routine: .routine
         case .log, .workoutSession: .log
-        case .workout, .pushedWorkout, .weekWorkout: .workout
+        case .workout, .pushedWorkout, .routineWorkout: .workout
         case .finished: .finished
         }
     }
@@ -291,7 +291,7 @@ extension AppSession {
 
     public enum Showing {
         case workouts
-        case week
+        case routine
         case log
         case workout
         /// The screen after a workout, which the drawer marks as it does a workout.

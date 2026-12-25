@@ -75,7 +75,7 @@ extension StoreUpgradeTests {
         #expect(workout.exercises.map(\.plan) == [plan])
         let finished = try await store.finishedWorkoutSessions()
         #expect(finished.first?.sets.map(\.numbers.weight) == [Weight(50, .pounds)])
-        let week = try await store.weekPlan()
+        let week = try await store.routine()
         #expect(week.order == [workoutID])
         #expect(week.shuffle?.carried == [workoutID])
 

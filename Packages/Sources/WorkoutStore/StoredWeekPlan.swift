@@ -2,20 +2,24 @@ import Foundation
 
 typealias StoredWeekPlan = StoreSchemaV31.StoredWeekPlan
 
+/// `Routine` as the shipped schemas name it. Their text never changes: `scripts/device.sh`
+/// compares it with what is on the phone, and refuses a build whose text differs.
+typealias WeekPlan = Routine
+
 extension StoredWeekPlan {
     /// `shuffleRound` with a seed and no draw: Shuffle never chosen.
     static let noDraw = -1
 
     /// The plan as stored; a day, id, or time this build can't read is left out.
-    var weekPlan: WeekPlan {
+    var routine: Routine {
         let seed = shuffleSeed.map { UInt64(bitPattern: Int64($0)) }
-        return WeekPlan(
+        return Routine(
             trainingDays: Set(trainingDays.split(separator: ",").compactMap { Int($0) }),
             order: Self.ids(workoutOrder),
-            ordering: WeekPlan.Ordering(rawValue: ordering) ?? .loop,
+            ordering: Routine.Ordering(rawValue: ordering) ?? .loop,
             seed: seed,
             shuffle: seed.flatMap { seed in
-                shuffleRound < 0 ? nil : WeekPlan.Shuffle(
+                shuffleRound < 0 ? nil : Routine.Shuffle(
                     seed: seed,
                     round: shuffleRound,
                     roundStart: shuffleRoundStart,
@@ -28,7 +32,7 @@ extension StoredWeekPlan {
 
     /// Sets only the fields that changed. A plan with no seed keeps the one stored, and an
     /// ordering, a time, or a choice of times this build can't read stays until it is changed here.
-    func write(_ plan: WeekPlan) {
+    func write(_ plan: Routine) {
         update(
             \.trainingDays,
             to: plan.trainingDays.sorted().map(String.init).joined(separator: ","),

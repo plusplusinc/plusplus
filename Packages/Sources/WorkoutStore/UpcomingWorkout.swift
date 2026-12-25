@@ -1,7 +1,7 @@
 import Foundation
 
-/// A workout the week plan has coming, at its day's time
-/// (`WeekPlan.upcoming(finishes:now:calendar:days:minutes:name:)`).
+/// A workout the routine has coming, at its day's time
+/// (`Routine.upcoming(finishes:now:calendar:days:minutes:name:)`).
 public struct UpcomingWorkout: Equatable, Sendable {
     /// When it starts: the day's time, on that day.
     public let startsAt: Date

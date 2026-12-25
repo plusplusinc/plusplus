@@ -2,19 +2,19 @@ import Foundation
 import Testing
 import WorkoutStore
 
-/// Shuffle's rule, in a week you train every day from Monday Nov 23, 2026 (`WeekFixture`'s
+/// Shuffle's rule, in a week you train every day from Monday Nov 23, 2026 (`RoutineFixture`'s
 /// calendar): a deck the seed deals, each workout once a pass, the one just done never first in
 /// the next.
 @Suite("What Shuffle puts next")
-struct WeekShuffleTests {
-    typealias Week = WeekFixture
+struct RoutineShuffleTests {
+    typealias Week = RoutineFixture
 
     private static let seven = (0 ..< 7).map { _ in UUID() }
     private static let five = Array(seven.prefix(5))
 
     /// The plan with `order`, every day chosen, started Nov 23 at 7, on Loop with `seed`.
-    private func planned(_ order: [UUID] = five, seed: UInt64) -> WeekPlan {
-        WeekPlan(trainingDays: Set(1 ... 7), order: order, seed: seed)
+    private func planned(_ order: [UUID] = five, seed: UInt64) -> Routine {
+        Routine(trainingDays: Set(1 ... 7), order: order, seed: seed)
     }
 
     /// `planned(_:seed:)` with Shuffle chosen on Nov 23 at 7, `finishes` done.
@@ -22,12 +22,12 @@ struct WeekShuffleTests {
         _ order: [UUID] = five,
         seed: UInt64 = 7,
         finishes: [WorkoutFinish] = [],
-    ) -> WeekPlan {
+    ) -> Routine {
         planned(order, seed: seed).choosing(.shuffle, finishes: finishes, now: Week.nov(23, 7))
     }
 
     private func coming(
-        _ plan: WeekPlan,
+        _ plan: Routine,
         _ finishes: [WorkoutFinish] = [],
         on day: Int = 23,
         count: Int,
@@ -196,7 +196,7 @@ struct WeekShuffleTests {
     }
 
     /// The plan's rows on Nov `day` at 9.
-    private func rows(_ plan: WeekPlan, _ finishes: [WorkoutFinish] = [], on day: Int = 23)
+    private func rows(_ plan: Routine, _ finishes: [WorkoutFinish] = [], on day: Int = 23)
         -> [UUID]
     {
         plan.rows(finishes: finishes, now: Week.nov(day, 9), calendar: Week.calendar)

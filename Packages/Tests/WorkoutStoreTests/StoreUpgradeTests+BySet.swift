@@ -21,7 +21,7 @@ extension StoreUpgradeTests {
 
     /// A store in V25's shape, as two people's are: a workout of bench, 4 × 10 at 35 lb, joined
     /// to a curl at 12.5 kg, both on a superset's rest, then a plank of 45 s with its rest set by
-    /// hand; a week plan; a finished session, and one in progress with bench's first set logged at
+    /// hand; a routine; a finished session, and one in progress with bench's first set logged at
     /// 8 and its second holding 7 reps.
     private static func writeV25(at url: URL) throws -> V25Store {
         let ids = V25Store()
@@ -134,7 +134,7 @@ extension StoreUpgradeTests {
         let finished = try await store.finishedWorkoutSessions()
         #expect(finished.map(\.id) == [ids.finishedID])
         #expect(finished.first?.sets.map(\.numbers.target) == [.reps(8)])
-        #expect(try await store.weekPlan().order == [ids.workoutID])
+        #expect(try await store.routine().order == [ids.workoutID])
 
         // And it keeps sets that differ once saved, through a second open.
         workout.exercises[0].setVariable(true, .target)

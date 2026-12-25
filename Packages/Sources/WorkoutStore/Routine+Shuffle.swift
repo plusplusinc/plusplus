@@ -1,6 +1,6 @@
 import Foundation
 
-extension WeekPlan {
+extension Routine {
     /// Shuffle's deck: the workouts dealt in a random order, done first to last, each once a
     /// pass, then dealt again, the one just done never first in the new pass.
     ///

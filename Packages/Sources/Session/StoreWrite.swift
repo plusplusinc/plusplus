@@ -19,6 +19,7 @@ enum StoreWrite {
         /// The workout last opened, for the next launch to open it.
         case opened
         case workoutSession(WorkoutSession.ID)
+        /// The routine; named as it is saved (`UnsavedEnds`).
         case weekPlan
         /// A created exercise.
         case exercise(Exercise.ID)

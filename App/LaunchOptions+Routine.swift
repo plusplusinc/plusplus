@@ -3,40 +3,40 @@ import Foundation
 import WorkoutStore
 
 extension LaunchOptions {
-    /// `-today 2026-11-25`: the app takes that day, at 9:00, as today for what the week plan
-    /// has up, at launch, on Week, and under the workout's name, and for Log's calendar.
+    /// `-today 2026-11-25`: the app takes that day, at 9:00, as today for what the routine
+    /// has up, at launch, on Routine, and under the workout's name, and for Log's calendar.
     static var today: Date? {
         UserDefaults.standard.string(forKey: "today").flatMap(day(_:)).map {
             $0.addingTimeInterval(9 * 3600)
         }
     }
 
-    /// `-seedWeek YES`, with `resetsStore`: the drawings' week, three workouts, Push, Pull, and
+    /// `-seedRoutine YES`, with `resetsStore`: the drawings' week, three workouts, Push, Pull, and
     /// Legs, edited a week before today, in that order on Monday, Tuesday, Thursday, Friday, and
-    /// Saturday. `-seedWeekDone Push@2026-11-23,Pull@2026-11-25` finishes each named workout
+    /// Saturday. `-seedRoutineDone Push@2026-11-23,Pull@2026-11-25` finishes each named workout
     /// at 18:00 on its day.
-    static var seedsWeek: Bool {
-        UserDefaults.standard.bool(forKey: "seedWeek")
+    static var seedsRoutine: Bool {
+        UserDefaults.standard.bool(forKey: "seedRoutine")
     }
 
-    /// `-seedWeekLong YES`, with `-seedWeek`: the three named as the maintainer's are, as long as
-    /// names get, in place of Push, Pull, and Legs, which `-seedWeekDone` still names them by,
-    /// and each opening with his stretches (`warmUp`).
+    /// `-seedRoutineLong YES`, with `-seedRoutine`: the three named as the maintainer's are, as
+    /// long as names get, in place of Push, Pull, and Legs, which `-seedRoutineDone` still names
+    /// them by, and each opening with his stretches (`warmUp`).
     private static var seedsLongNames: Bool {
-        UserDefaults.standard.bool(forKey: "seedWeekLong")
+        UserDefaults.standard.bool(forKey: "seedRoutineLong")
     }
 
-    /// `-seedWeekExtra 2`, with `-seedWeek`: as many more workouts after the three, up to three,
-    /// so the order runs past what Routine's card shows at once.
+    /// `-seedRoutineExtra 2`, with `-seedRoutine`: as many more workouts after the three, up to
+    /// three, so the order runs past what Routine's card shows at once.
     private static var extraCount: Int {
-        min(max(UserDefaults.standard.integer(forKey: "seedWeekExtra"), 0), extraWorkouts.count)
+        min(max(UserDefaults.standard.integer(forKey: "seedRoutineExtra"), 0), extraWorkouts.count)
     }
 
-    /// `-seedWeekTimes 1080`, with `-seedWeek`: the time every workout starts, in minutes after
-    /// midnight, else 6:00 AM; `-seedWeekTimes 1080,3:420,7:540`, Tuesday's and Saturday's own
-    /// too.
+    /// `-seedRoutineTimes 1080`, with `-seedRoutine`: the time every workout starts, in minutes
+    /// after midnight, else 6:00 AM; `-seedRoutineTimes 1080,3:420,7:540`, Tuesday's and Saturday's
+    /// own too.
     private static var seededTimes: WorkoutTimes {
-        let entries = (UserDefaults.standard.string(forKey: "seedWeekTimes") ?? "")
+        let entries = (UserDefaults.standard.string(forKey: "seedRoutineTimes") ?? "")
             .split(separator: ",").map { $0.split(separator: ":").compactMap { Int($0) } }
         let days = entries.filter { $0.count == 2 }.map { ($0[0], $0[1]) }
         return WorkoutTimes(
@@ -58,13 +58,13 @@ extension LaunchOptions {
         "Legs": "Foundation builder",
     ]
 
-    static func seedWeek(_ store: Store, weightUnit: WeightUnit) async throws {
+    static func seedRoutine(_ store: Store, weightUnit: WeightUnit) async throws {
         let edited = (today ?? .now).addingTimeInterval(-7 * 86400)
         var ids: [String: Workout.ID] = [:]
         var order: [Workout.ID] = []
         let long = seedsLongNames
         // The three, long-named and warmed up when asked, then the extras as they are.
-        let seeded = weekWorkouts.map { name, rows in
+        let seeded = routineWorkouts.map { name, rows in
             (name, long ? longNames[name] ?? name : name, long ? warmUp + rows : rows)
         } + extraWorkouts.prefix(extraCount).map { name, rows in (name, name, rows) }
         for (name, shown, rows) in seeded {
@@ -77,10 +77,10 @@ extension LaunchOptions {
             order.append(workout.id)
         }
         try await store.save(
-            WeekPlan(trainingDays: [2, 3, 5, 6, 7], order: order, times: seededTimes),
+            Routine(trainingDays: [2, 3, 5, 6, 7], order: order, times: seededTimes),
             at: edited,
         )
-        let done = UserDefaults.standard.string(forKey: "seedWeekDone") ?? ""
+        let done = UserDefaults.standard.string(forKey: "seedRoutineDone") ?? ""
         for entry in done.split(separator: ",") {
             let parts = entry.split(separator: "@").map(String.init)
             guard parts.count == 2, let id = ids[parts[0]],
@@ -98,7 +98,7 @@ extension LaunchOptions {
 
     private static let warmUp = ["forward-arm-circles", "backward-arm-circles", "inchworm"]
 
-    private static let weekWorkouts: [(String, [String])] = [
+    private static let routineWorkouts: [(String, [String])] = [
         ("Push", ["barbell-bench-press", "overhead-press", "triceps-extension"]),
         ("Pull", ["barbell-row", "pull-up", "biceps-curl"]),
         ("Legs", ["barbell-back-squat", "romanian-deadlift", "walking-lunge-alternating"]),

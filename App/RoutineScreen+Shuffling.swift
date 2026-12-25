@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import WorkoutStore
 
-extension WeekScreen {
+extension RoutineScreen {
     /// Turns Shuffle on or off in two moves, one after the other (`OrderTurn`). On, the grips go
     /// first, their room closing (`OrderRow`, `.railChange`), then the rows move to Shuffle's
     /// fresh deal. Off, the rows move back to the loop's order first, then the grips come back.
@@ -13,7 +13,7 @@ extension WeekScreen {
     /// the move starts (`rollsWords(on:)`). The switch flips at the tap; the plan changes as the
     /// rows move. No haptic: the switch is the tap. With Reduce Motion, all at once: nothing
     /// rises, and the new order crossfades in on `.fade`.
-    func choose(_ ordering: WeekPlan.Ordering) {
+    func choose(_ ordering: Routine.Ordering) {
         shuffleTurn.play(
             to: ordering,
             gripsGoFirst: ordering == .shuffle,

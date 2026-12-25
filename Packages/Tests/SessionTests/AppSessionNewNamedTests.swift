@@ -38,15 +38,15 @@ struct AppSessionNewNamedTests {
     @Test("From Routine, it stays in the order when left with no exercise")
     func fromRoutine() async throws {
         let session = AppSession(workout: saved, store: store, namer: .muscleGroupsOnly)
-        session.setWeekPlan(WeekPlan(trainingDays: [2], order: [saved.id]))
-        session.showWeek()
-        await session.startNewInWeek(named: "Leg day")
+        session.setRoutine(Routine(trainingDays: [2], order: [saved.id]))
+        session.showRoutine()
+        await session.startNewInRoutine(named: "Leg day")
         let made = session.current
-        #expect(session.screen == .weekWorkout)
+        #expect(session.screen == .routineWorkout)
         session.popWorkout()
         await session.writesLanded()
-        await session.weekPlanLanded()
-        #expect(try await store.weekPlan().order == [saved.id, made.id])
+        await session.routineLanded()
+        #expect(try await store.routine().order == [saved.id, made.id])
         #expect(try await store.workout(made.id, weightUnit: .pounds)?.name == "Leg day")
     }
 }
