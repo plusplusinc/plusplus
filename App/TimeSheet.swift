@@ -10,7 +10,8 @@ import WorkoutStore
 /// wheel settles, or, still turning, as the sheet closes or the app leaves the front, the one it
 /// shows then (`WorkoutLauncher` holds off suspension until it is stored). iOS asks to allow
 /// notifications the first time a reminder is chosen, and only then; refused, the card says so and
-/// goes to iOS Settings. The sheet is as tall as what it holds, growing and shrinking with it.
+/// goes to iOS Settings; so does the card under it, which keeps the workouts coming in Calendar
+/// (`CalendarCard`). The sheet is as tall as what it holds, growing and shrinking with it.
 struct TimeSheet: View {
     let session: AppSession
 
@@ -26,7 +27,10 @@ struct TimeSheet: View {
     }
 
     var body: some View {
-        FittingSheet(title: "Time", needsEnd: session.reminders.status == .refused) {
+        FittingSheet(
+            title: "Time",
+            needsEnd: session.reminders.status == .refused || session.calendar.status == .refused,
+        ) {
             VStack(spacing: Spacing.sm) {
                 TimeCard(
                     choices: [(.constant, "Constant"), (.variable, "Variable")],
@@ -45,6 +49,7 @@ struct TimeSheet: View {
                     wheel: wheel,
                 )
                 reminder
+                calendar
             }
         }
     }
@@ -118,6 +123,23 @@ struct TimeSheet: View {
         }
         .animation(reduceMotion ? nil : .tapChange, value: reminders.shownLead)
         .animation(reduceMotion ? nil : .tapChange, value: reminders.status)
+    }
+
+    // MARK: The calendar
+
+    private var calendar: some View {
+        let calendar = session.calendar
+        return CalendarCard(
+            isOn: Binding { calendar.isShownOn } set: { isOn in
+                Task { await calendar.choose(isOn) }
+            },
+            isRefused: calendar.status == .refused,
+        ) {
+            if let settings = URL(string: UIApplication.openSettingsURLString) {
+                openURL(settings)
+            }
+        }
+        .animation(reduceMotion ? nil : .tapChange, value: calendar.status)
     }
 }
 
