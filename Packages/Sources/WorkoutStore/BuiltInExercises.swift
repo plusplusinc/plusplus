@@ -57,7 +57,7 @@ extension Exercise {
             equipment: [.dumbbells, .bench],
             plan: .init(sets: 3, target: .reps(10)),
             load: .pair,
-            startsAt: StartingWeight(pounds: 25, kilograms: 10),
+            startsAt: StartingWeight(pounds: 15, kilograms: 6),
             tags: .init(.push, [.chest], [.triceps, .frontDelts]),
         ),
         Self(
@@ -84,7 +84,7 @@ extension Exercise {
             name: "Ring dip",
             muscleGroups: [.chest],
             equipment: [.rings],
-            plan: .init(sets: 3, target: .reps(8)),
+            plan: .init(sets: 3, target: .reps(3)),
             tags: .init(.push, [.chest, .triceps], [.frontDelts], nearMax: true),
         ),
         Self(
@@ -100,7 +100,7 @@ extension Exercise {
             name: "Pull-up",
             muscleGroups: [.back],
             equipment: [.pullUpBar],
-            plan: .init(sets: 3, target: .reps(6)),
+            plan: .init(sets: 3, target: .reps(3)),
             tags: .init(.pull, [.lats], [.biceps, .upperBack, .forearms], nearMax: true),
         ),
         Self(
@@ -137,6 +137,7 @@ extension Exercise {
             equipment: [.barbell],
             plan: .init(sets: 3, target: .reps(8)),
             load: .bar,
+            startsAt: StartingWeight(pounds: 65, kilograms: 30),
             tags: .init(.pull, [.upperBack, .lats], [.biceps, .rearDelts, .lowerBack]),
         ),
         Self(
@@ -208,7 +209,7 @@ extension Exercise {
             equipment: [.dumbbells],
             plan: .init(sets: 3, target: .reps(12)),
             load: .pair,
-            startsAt: StartingWeight(pounds: 10, kilograms: 4),
+            startsAt: StartingWeight(pounds: 5, kilograms: 2),
             tags: .init(nil, [.sideDelts]),
         ),
         Self(
@@ -305,7 +306,7 @@ extension Exercise {
             equipment: [.dumbbells],
             plan: .init(sets: 3, target: .reps(12)),
             load: .pair,
-            startsAt: StartingWeight(pounds: 15, kilograms: 6),
+            startsAt: StartingWeight(pounds: 10, kilograms: 4),
             tags: .init(.pull, [.biceps], [.forearms], singleJoint: true),
         ),
         Self(

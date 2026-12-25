@@ -10,7 +10,7 @@ extension Exercise {
             equipment: [.kettlebell],
             plan: .init(sets: 3, target: .reps(10)),
             load: .single,
-            startsAt: StartingWeight(pounds: 35, kilograms: 16),
+            startsAt: StartingWeight(pounds: 20, kilograms: 8),
             tags: .init(.squat, [.quads, .glutes], [.abs]),
         ),
         Self(
@@ -40,7 +40,7 @@ extension Exercise {
             equipment: [.dumbbells],
             plan: .init(sets: 3, target: .reps(10)),
             load: .pair,
-            startsAt: StartingWeight(pounds: 20, kilograms: 8),
+            startsAt: StartingWeight(pounds: 10, kilograms: 4),
             perSide: true,
             tags: .init(.lunge, [.quads, .glutes], [.hamstrings]),
         ),
@@ -82,6 +82,7 @@ extension Exercise {
             equipment: [.barbell],
             plan: .init(sets: 3, target: .reps(5)),
             load: .bar,
+            startsAt: StartingWeight(pounds: 95, kilograms: 40),
             tags: .init(
                 .hinge,
                 [.glutes, .hamstrings, .lowerBack],
@@ -95,7 +96,7 @@ extension Exercise {
             equipment: [.kettlebell],
             plan: .init(sets: 3, target: .reps(15)),
             load: .single,
-            startsAt: StartingWeight(pounds: 35, kilograms: 16),
+            startsAt: StartingWeight(pounds: 25, kilograms: 12),
             tags: .init(.hinge, [.glutes, .hamstrings], [.lowerBack, .abs], .conditioning),
         ),
         Self(
@@ -211,7 +212,7 @@ extension Exercise {
             equipment: [.dumbbells],
             plan: .init(sets: 3, target: .reps(10)),
             load: .pair,
-            startsAt: StartingWeight(pounds: 20, kilograms: 8),
+            startsAt: StartingWeight(pounds: 10, kilograms: 4),
             perSide: true,
             tags: .init(.lunge, [.quads, .glutes], [.hamstrings]),
         ),

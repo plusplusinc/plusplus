@@ -79,10 +79,10 @@ struct ExercisePartsTests {
         Parts("Pallof press", 3, .reps(10), nil, true),
         Parts("Pigeon stretch", 1, .time(seconds: 60), nil, true),
         Parts("Plank", 3, .time(seconds: 30), nil, false),
-        Parts("Pull-up", 3, .reps(6), nil, false),
+        Parts("Pull-up", 3, .reps(3), nil, false),
         Parts("Push-up", 3, .reps(10), nil, false),
         Parts("Reverse lunge", 3, .reps(10), .pair, true),
-        Parts("Ring dip", 3, .reps(8), nil, false),
+        Parts("Ring dip", 3, .reps(3), nil, false),
         Parts("Ring push-up", 3, .reps(10), nil, false),
         Parts("Romanian deadlift", 3, .reps(10), .pair, false),
         Parts("Rowing", 1, .distance(Distance(500, .meters)), nil, false),
@@ -136,13 +136,16 @@ struct ExercisePartsTests {
                 exercise.defaultPlan(in: .kilograms).weight,
             )
             #expect((pounds == nil) == (exercise.load == nil), "\(exercise.name)")
-            #expect(
-                (exercise.startsAt == nil) == (exercise.load != .single && exercise.load != .pair),
-                "\(exercise.name)",
-            )
-            if exercise.load == .bar {
-                #expect(pounds == Weight(45, .pounds), "\(exercise.name)")
-                #expect(kilograms == Weight(20, .kilograms), "\(exercise.name)")
+            #expect(exercise.load != nil || exercise.startsAt == nil, "\(exercise.name)")
+            if exercise.load == .single || exercise.load == .pair {
+                #expect(exercise.startsAt != nil, "\(exercise.name)")
+            }
+            if exercise.load == .bar, let pounds, let kilograms {
+                // The bar, and a pair of plates or none: 5 lb or 2.5 kg each at the lightest.
+                #expect(pounds.amount >= 45, "\(exercise.name)")
+                #expect((pounds.amount - 45).truncatingRemainder(dividingBy: 10) == 0)
+                #expect(kilograms.amount >= 20, "\(exercise.name)")
+                #expect((kilograms.amount - 20).truncatingRemainder(dividingBy: 5) == 0)
             }
             if let pounds, let kilograms, exercise.load != .bar {
                 #expect(pounds.amount.truncatingRemainder(dividingBy: 5) == 0, "\(exercise.name)")
@@ -162,6 +165,16 @@ struct ExercisePartsTests {
                 "\(exercise.name)",
             )
         }
+    }
+
+    @Test("A bar starts empty, unless it is pulled from the floor", arguments: [
+        ("Barbell back squat", 45.0, 20.0), ("Barbell bench press", 45, 20),
+        ("Barbell overhead press", 45, 20), ("Barbell deadlift", 95, 40), ("Barbell row", 65, 30),
+    ])
+    func barStarts(name: String, pounds: Double, kilograms: Double) throws {
+        let exercise = try Exercise.builtIn(named: name)
+        #expect(exercise.defaultPlan(in: .pounds).weight == Weight(pounds, .pounds))
+        #expect(exercise.defaultPlan(in: .kilograms).weight == Weight(kilograms, .kilograms))
     }
 
     @Test("Waiter carry and Medicine ball toss start at 10 lb", arguments: [

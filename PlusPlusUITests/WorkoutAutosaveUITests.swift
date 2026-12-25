@@ -111,18 +111,18 @@ final nonisolated class WorkoutAutosaveUITests: XCTestCase {
             app.exerciseRows.element(boundBy: 2).tap()
             let reps = app.buttons["Reps"]
             XCTAssertTrue(reps.appears(), "Tapping a row opened no sheet")
-            XCTAssertEqual(reps.value as? String, "6 reps")
+            XCTAssertEqual(reps.value as? String, "3 reps")
             reps.tap()
             let increase = app.buttons["Increase"]
             XCTAssertTrue(increase.appears(), "Tapping Reps opened no stepper")
             increase.tapAtCenter()
             increase.tapAtCenter()
-            XCTAssertEqual(reps.value(becoming: "8 reps"), "8 reps")
+            XCTAssertEqual(reps.value(becoming: "5 reps"), "5 reps")
             app.buttons["Variable"].tap()
             let second = app.descendants(matching: .any)["Set 2"]
             XCTAssertTrue(second.appears(), "Variable opened no line for each set")
             second.buttons["Increase"].tapAtCenter()
-            let varied = "8, 9, and 8 reps"
+            let varied = "5, 6, and 5 reps"
             XCTAssertEqual(reps.value(becoming: varied), varied)
             attach(named: "sheet-stepped")
             app.buttons["Close"].tap()
@@ -131,8 +131,8 @@ final nonisolated class WorkoutAutosaveUITests: XCTestCase {
                 app.exerciseRowLabels,
                 [
                     "Barbell bench press, 3 sets of 5 reps, 45 pounds",
-                    "Pull-up, 3 sets of 6 reps",
-                    "Pull-up, 3 sets: 8, 9, and 8 reps",
+                    "Pull-up, 3 sets of 3 reps",
+                    "Pull-up, 3 sets: 5, 6, and 5 reps",
                 ],
             )
         }
@@ -154,9 +154,9 @@ final nonisolated class WorkoutAutosaveUITests: XCTestCase {
     /// The rows after `moveARow` and `joinASuperset`: the first two a superset with 4 rounds,
     /// the added one at the last set's number.
     private static let joined = [
-        "Pull-up, 4 sets: 8, 9, 8, and 8 reps",
+        "Pull-up, 4 sets: 5, 6, 5, and 5 reps",
         "Barbell bench press, 4 sets of 5 reps, 45 pounds",
-        "Pull-up, 3 sets of 6 reps",
+        "Pull-up, 3 sets of 3 reps",
     ]
 
     /// Two rows joined by a node share their rounds, which a member's sheet says and steps for

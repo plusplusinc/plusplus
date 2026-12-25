@@ -263,8 +263,8 @@ final nonisolated class LiveWorkoutUITests: XCTestCase {
                 XCTAssertEqual(title.value as? String, renamed)
                 XCTAssertTrue(
                     app.exerciseRows.element(boundBy: 1).label
-                        .hasPrefix("Pull-up, Set 2 of 3, 5 reps"),
-                    "The relaunch did not come back on Pull-up's second set, stepped to 5",
+                        .hasPrefix("Pull-up, Set 2 of 3, 2 reps"),
+                    "The relaunch did not come back on Pull-up's second set, stepped to 2",
                 )
                 XCTAssertEqual(app.workoutKey.label, "Log set", "The key after a relaunch")
                 XCTAssertEqual(app.exerciseNames, [

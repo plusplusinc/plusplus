@@ -113,7 +113,7 @@ struct StorePlanTests {
         try await store.save(workout)
 
         let reopened = try #require(try await relaunch().launch(weightUnit: .pounds).workout)
-        #expect(reopened.exercises.map(\.plan.target) == [.reps(6), .reps(8)])
+        #expect(reopened.exercises.map(\.plan.target) == [.reps(3), .reps(8)])
     }
 
     @Test("A row's plan is stored even when it is the default")
@@ -152,7 +152,7 @@ struct StorePlanTests {
         }
         let plan = try #require(try await relaunch().launch(weightUnit: .pounds).workout?.exercises
             .first?.plan)
-        #expect(plan == ExercisePlan(sets: 3, target: .reps(8), weight: Weight(15, .pounds)))
+        #expect(plan == ExercisePlan(sets: 3, target: .reps(8), weight: Weight(10, .pounds)))
     }
 
     @Test("Stored seconds on a reps exercise, and zero or negative values, read as defaults")

@@ -19,8 +19,8 @@ public struct Exercise: Identifiable, Equatable, Sendable {
     private let plan: ExercisePlan
     /// What a set holds, or nil for no weight at all.
     public let load: Load?
-    /// The weight a new row starts at, for a load other than a bar, which starts at the empty
-    /// bar.
+    /// The weight a new row starts at. Nil for a bar that starts empty, as each does but one
+    /// pulled from the floor, where an empty bar sits too low.
     let startsAt: StartingWeight?
     /// Whether each side is its own set. A move that alternates within a set is not per side.
     public let isPerSide: Bool
@@ -65,8 +65,9 @@ public struct Exercise: Identifiable, Equatable, Sendable {
     }
 
     /// The values a new row starts with, a weight in `unit` included for an exercise that holds
-    /// one, or in its own `weightUnit` where it has one: the empty bar for a bar, else a light,
-    /// safe start in the steps real kit comes in. A distance starts where its course does.
+    /// one, or in its own `weightUnit` where it has one: the empty bar for a bar, unless it
+    /// is pulled from the floor, else a light, safe start in the steps real kit comes in. A
+    /// distance starts where its course does.
     /// Its rest is unset, so it follows its target, unless its shipped plan sets one.
     public func defaultPlan(in unit: WeightUnit) -> ExercisePlan {
         var plan = plan
@@ -83,7 +84,7 @@ public struct Exercise: Identifiable, Equatable, Sendable {
         let unit = weightUnit ?? unit
         return switch load {
         case nil: nil
-        case .bar: .emptyBar(unit)
+        case .bar: startsAt?.weight(in: unit) ?? .emptyBar(unit)
         case let .some(load): startsAt?.weight(in: unit) ?? Weight(load.step(in: unit), unit)
         }
     }

@@ -58,7 +58,7 @@ extension RenameUITests {
                 "Band pull-apart, 3 sets of 15 reps",
                 "Balance board hold, 3 sets of 30 seconds",
                 "Barbell back squat, 3 sets of 5 reps, 45 pounds",
-                "Biceps curl, 3 sets of 12 reps, 15 pounds per side",
+                "Biceps curl, 3 sets of 12 reps, 10 pounds per side",
                 "Balance board hold, 3 sets of 30 seconds",
                 "Barbell back squat, 3 sets of 5 reps, 45 pounds",
                 "Push-up, 3 sets of 10 reps",

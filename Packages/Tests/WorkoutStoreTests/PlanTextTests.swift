@@ -52,7 +52,7 @@ struct PlanTextTests {
         )
         let exercise = Exercise(created: created)
         let row = WorkoutExercise(exercise: exercise, plan: exercise.defaultPlan(in: .pounds))
-        #expect(Self.detail(row) == "3 × 10 reps per side · 10 lb")
+        #expect(Self.detail(row) == "3 × 10 reps per side · 5 lb")
     }
 
     @Test("Numbers and units are joined by a no-break space, the sets count bare")
@@ -69,8 +69,8 @@ struct PlanTextTests {
             == "3 × 1 rep per side · 20 lb")
         #expect(try Self.detail(Self.row("Goblet squat", weight: Weight(35, .pounds)))
             == "3 × 10 reps · 35 lb")
-        #expect(try Self.detail(Self.row("Pull-up")) == "3 × 6 reps")
-        #expect(try Self.detail(Self.row("Goblet squat")) == "3 × 10 reps · 35 lb")
+        #expect(try Self.detail(Self.row("Pull-up")) == "3 × 3 reps")
+        #expect(try Self.detail(Self.row("Goblet squat")) == "3 × 10 reps · 20 lb")
         #expect(try Self.detail(Self.row("Farmer\u{2019}s carry", weight: Weight(50, .pounds)))
             == "3 × 30s · 50 lb/side")
         #expect(try Self.detail(Self.row("Push-up", weight: Weight(10, .pounds))) == "3 × 10 reps")
@@ -138,7 +138,7 @@ struct PlanTextTests {
         #expect(try Self.row("Plank", sets: 1, target: .time(seconds: 150))
             .spokenDetail(locale: Self.locale) == "2 minutes, 30 seconds")
         #expect(try Self.row("Goblet squat").spokenDetail(locale: Self.locale)
-            == "3 sets of 10 reps, 35 pounds")
+            == "3 sets of 10 reps, 20 pounds")
         #expect(try Self.row("Barbell bench press", weight: Weight(20, .kilograms))
             .spokenDetail(locale: Self.locale) == "3 sets of 5 reps, 20 kilograms")
     }

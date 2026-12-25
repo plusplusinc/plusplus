@@ -97,7 +97,7 @@ struct HeartRateStretchesTests {
         #expect(sets[0].name == "Barbell bench press")
         #expect(sets[3].detail(locale: locale) == "Set 1 of 3 · 150 bpm")
         #expect(sets[3].spoken(locale: locale)
-            .hasPrefix("Pull-up, set 1 of 3, 6 reps, 150 beats per minute"))
+            .hasPrefix("Pull-up, set 1 of 3, 3 reps, 150 beats per minute"))
     }
 
     @Test("A set logged while the Watch read nothing has no place on the line")

@@ -47,7 +47,7 @@ struct PlanValueTests {
         row.step(.sets, by: .up)
         row.step(.target, by: .down)
         row.step(.weight, by: .up)
-        #expect(row.plan == ExercisePlan(sets: 4, target: .reps(11), weight: Weight(20, .pounds)))
+        #expect(row.plan == ExercisePlan(sets: 4, target: .reps(11), weight: Weight(15, .pounds)))
         var plank = try Self.row("Plank")
         plank.step(.target, by: .up)
         #expect(plank.plan.target == .time(seconds: 35))
@@ -64,8 +64,8 @@ struct PlanValueTests {
             return row.plan.weight
         }
         #expect(try stepped("Overhead press") == Weight(8, .kilograms))
-        #expect(try stepped("Goblet squat") == Weight(18, .kilograms))
-        #expect(try stepped("Barbell row") == Weight(22.5, .kilograms))
+        #expect(try stepped("Goblet squat") == Weight(10, .kilograms))
+        #expect(try stepped("Barbell row") == Weight(32.5, .kilograms))
     }
 
     @Test("Steps stop at the stored limits, a time at 5 s, a weight at zero, a bar's too")

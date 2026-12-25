@@ -21,20 +21,20 @@ extension LiveWorkoutUITests {
         XCTContext
             .runActivity(named: "A set changes in its own sheet; the name opens the plan's") { _ in
                 let pullUp = app.exerciseRows.element(boundBy: 1)
-                app.buttons["Set 1, logged, 6 reps"].tap()
+                app.buttons["Set 1, logged, 3 reps"].tap()
                 let first = app.staticTexts["Set 1 of 3"]
                 XCTAssertTrue(first.appears(), "The logged set opened no sheet")
                 app.buttons["Close"].tap()
                 XCTAssertTrue(first.disappears(), "Close left the sheet up")
 
-                app.buttons["6 reps"].tap()
+                app.buttons["3 reps"].tap()
                 XCTAssertTrue(app.staticTexts["Set 2 of 3"].appears(), "The reps opened no sheet")
                 let decrease = app.buttons["Decrease"]
                 XCTAssertTrue(decrease.appears(), "The set's sheet opened on no stepper")
                 decrease.tapAtCenter()
-                XCTAssertEqual(app.buttons["Reps"].value(becoming: "5 reps"), "5 reps")
+                XCTAssertEqual(app.buttons["Reps"].value(becoming: "2 reps"), "2 reps")
                 app.buttons["Close"].tap()
-                let stepped = "Pull-up, Set 2 of 3, 5 reps"
+                let stepped = "Pull-up, Set 2 of 3, 2 reps"
                 let label = reading(pullUp.label, until: { $0.hasPrefix(stepped) }, within: 2)
                 XCTAssertTrue(label.hasPrefix(stepped), "The row reads \(label)")
 
@@ -45,7 +45,7 @@ extension LiveWorkoutUITests {
                     "The name opened no sheet",
                 )
                 let reps = app.buttons["Reps"]
-                XCTAssertEqual(reps.value as? String, "6 reps", "The set's change reached the plan")
+                XCTAssertEqual(reps.value as? String, "3 reps", "The set's change reached the plan")
                 // The note, written in its own sheet on the real keyboard; Return starts a new
                 // line and keeps writing, and the checkmark saves it with the line it left trimmed.
                 let note = app.textViews["Note"]

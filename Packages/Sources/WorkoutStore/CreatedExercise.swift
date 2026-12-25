@@ -154,7 +154,8 @@ extension Equipment {
     /// created among it.
     var lightStart: StartingWeight? {
         switch self {
-        case .dumbbells, .medicineBall: StartingWeight(pounds: 10, kilograms: 4)
+        case .dumbbells: StartingWeight(pounds: 5, kilograms: 2)
+        case .medicineBall: StartingWeight(pounds: 10, kilograms: 4)
         case .kettlebell: StartingWeight(pounds: 20, kilograms: 8)
         default: nil
         }

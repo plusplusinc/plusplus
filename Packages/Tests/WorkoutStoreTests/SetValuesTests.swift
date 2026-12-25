@@ -5,7 +5,7 @@ import Testing
 /// through a row.
 @Suite("A plan by set")
 struct SetValuesTests {
-    /// Goblet squat, 3 sets, Variable at 12, 10, 8 reps and 30, 35, 40 lb; Constant, 10 at 35 lb.
+    /// Goblet squat, 3 sets, Variable at 12, 10, 8 reps and 30, 35, 40 lb; Constant, 10 at 20 lb.
     static func varied() throws -> WorkoutExercise {
         try WorkoutExercise.builtIn("Goblet squat") {
             $0.repsBySet = SetValues(isVariable: true, values: [12, 10, 8])
@@ -39,7 +39,7 @@ struct SetValuesTests {
     func remembers() throws {
         var row = try Self.varied()
         row.setVariable(false, .weight)
-        #expect(Self.weights(row) == [35, 35, 35])
+        #expect(Self.weights(row) == [20, 20, 20])
         row.step(.weight, by: .up)
         row.setVariable(true, .weight)
         #expect(Self.weights(row) == [30, 35, 40])

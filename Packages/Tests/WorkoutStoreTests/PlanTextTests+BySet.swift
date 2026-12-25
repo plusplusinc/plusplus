@@ -65,9 +65,9 @@ extension PlanTextTests {
     @Test("Variable with every set alike reads as Constant at that number")
     func alike() throws {
         #expect(try Self.lines(Self.row("Goblet squat", reps: [8, 8, 8])) == [
-            "3 × 8 reps · 35 lb",
-            "3 sets of 8 reps, 35 pounds",
-            "3 × 8 × 35 lb",
+            "3 × 8 reps · 20 lb",
+            "3 sets of 8 reps, 20 pounds",
+            "3 × 8 × 20 lb",
         ])
     }
 }
