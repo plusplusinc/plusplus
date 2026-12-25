@@ -1,4 +1,5 @@
 import Foundation
+import Health
 import WorkoutStore
 
 /// The Watch's actions on the phone: each sent as a tap's is (`send(_:at:)`), by the same rule
@@ -18,6 +19,9 @@ extension AppSession {
     /// from before this one's start. One a later reading overtook on the way is kept for the
     /// graph, and not shown as the newest.
     func take(_ reading: HeartRate, for id: UUID?) {
+        #if DEBUG
+        TrialLog.noteHeartRate(readAt: reading.at)
+        #endif
         guard let live, id == live.workoutSession.id else { return }
         if reading.at >= live.heartRateStart {
             heartRates.keep(reading)
