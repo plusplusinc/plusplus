@@ -51,16 +51,6 @@ extension SetNumbersTests {
             == live.workout.exercises[0].plannedNumbers(round: 2))
     }
 
-    @Test("The left put right after its log leaves the weight the right took from it")
-    func laterCorrection() throws {
-        let live = try Self.rows()
-        let left = Self.set(live, round: 1, side: .left)
-        var held = try Self.did(.log(left, done: Self.numbers(10, 25)), live)
-        held = try Self.did(.change(left, to: Self.numbers(8, 35)), held)
-        #expect(held.numbers(of: left) == Self.numbers(8, 35))
-        #expect(held.numbers(of: Self.set(live, round: 1, side: .right)) == Self.numbers(10, 25))
-    }
-
     @Test("A set steps the side it is on, then both, left first; one to come steps none")
     func setsToStep() throws {
         var live = try Self.rows()

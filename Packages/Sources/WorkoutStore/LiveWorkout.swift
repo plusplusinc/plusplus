@@ -113,11 +113,13 @@ public struct LiveWorkout: Equatable, Sendable {
         var hidden = self
         while let last = hidden.workoutSession.sets.last, unshown.contains(last.planned) {
             hidden.workoutSession.sets.removeLast()
-            // As a change would hold them: only where they differ from the plan.
+            // As a change would hold them: only where they differ from those it follows.
+            let followed = row(of: last.planned)
+                .map { hidden.numbersFollowed(by: last.planned, of: $0) }
             hidden.workoutSession.ownNumbers = SetOwnNumbers(
                 set: last.planned,
                 numbers: last.numbers,
-                over: last.plannedNumbers,
+                over: followed ?? last.plannedNumbers,
             )
         }
         return hidden
