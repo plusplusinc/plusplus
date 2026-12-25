@@ -18,6 +18,21 @@ struct HeartRateSnapshotTests {
             .transformEnvironment(\._accessibilityReduceMotion) { $0 = true }
     }
 
+    @Test("A finger on it: a short name, and a long one that is cut before its set")
+    func reading() {
+        let trace = HeartRateTrace.sample([
+            "Pull-up", "Half-kneeling single-arm landmine press with rotation",
+        ])
+        assertThemedSnapshots(
+            of: screen {
+                HeartRateChart(trace, readingAt: 0.2)
+                HeartRateChart(trace, readingAt: 0.9)
+            },
+            width: Self.screenWidth,
+            includingLight: true,
+        )
+    }
+
     @Test("A workout's, and one that hardly moves")
     func chart() {
         assertThemedSnapshots(

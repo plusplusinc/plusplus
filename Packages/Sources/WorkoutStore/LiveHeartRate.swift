@@ -108,7 +108,11 @@ extension LiveWorkout {
         if !isFresh, let last = runs.last?.last {
             gaps.append(.init(from: last, to: place))
         }
-        let line = HeartRateLine(marks: [], runs: Self.joined(runs, upTo: place))
+        let line = HeartRateLine(
+            marks: [],
+            range: scale.range,
+            runs: Self.joined(runs, upTo: place),
+        )
         let sets = soFar.sets(
             of: exercises,
             on: line,

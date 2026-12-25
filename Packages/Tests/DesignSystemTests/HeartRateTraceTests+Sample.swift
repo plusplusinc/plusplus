@@ -41,6 +41,14 @@ extension HeartRateTrace {
                     at: place,
                 )
             },
+            times: order.enumerated().map { index, exercise in
+                .init(
+                    exercise: exercises[exercise],
+                    set: "set \(index % sets + 1)",
+                    start: Double(index) * width,
+                )
+            },
+            range: 95 ... 160,
             spoken: "Heart rate",
         )
     }

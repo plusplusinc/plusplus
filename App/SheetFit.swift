@@ -17,13 +17,18 @@ struct SheetFit: Equatable {
     }
 }
 
-/// A sheet as tall as what it holds, with an inline title, the system's Close, and the drag
-/// indicator: it grows and shrinks with its content, in the motion of the row that opens or
-/// closes in it, and scrolls only where the screen is too short for it: to its end as
+/// A sheet as tall as what it holds, with an inline title, a long one on two lines, the system's
+/// Close, and the drag indicator. While it shows a step of its own, `onDone` puts the app's
+/// checkmark in Close's place, which goes back from it. It grows and shrinks with its content, in
+/// the motion of the row that opens or
+/// closes in it (`motion`), and scrolls only where the screen is too short for it: to its end as
 /// `needsEnd` turns true, when something to act on has come in there.
 struct FittingSheet<Content: View>: View {
     let title: String
     var needsEnd = false
+    /// The motion its content is changing in.
+    var motion = Animation.tapChange
+    var onDone: (() -> Void)?
     @ViewBuilder let content: Content
 
     @State private var fitted = SheetFit()
@@ -49,10 +54,25 @@ struct FittingSheet<Content: View>: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .close) { dismiss() }
+                // As the exercise's own sheet has its name (`ExerciseSheet`).
+                ToolbarItem(placement: .principal) {
+                    BalancedText(title, lineLimit: 2)
+                        .font(.ppBarTitle)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityShowsLargeContentViewer()
+                }
+                if let onDone {
+                    ToolbarItem(placement: .confirmationAction) {
+                        SaveButton(action: onDone)
+                    }
+                } else {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(role: .close) { dismiss() }
+                    }
                 }
             }
+            // What it goes to starts at its top.
+            .onChange(of: onDone == nil) { position.scrollTo(edge: .top) }
         }
         .modifier(FittedSheet(shown: fitted.height ?? 0, fit: fitted))
         .presentationDragIndicator(.visible)
@@ -74,7 +94,7 @@ struct FittingSheet<Content: View>: View {
     /// with it.
     private func fit(_ height: CGFloat?) {
         guard let height else { return }
-        withAnimation(fitted.height == nil || reduceMotion ? nil : .tapChange) {
+        withAnimation(fitted.height == nil || reduceMotion ? nil : motion) {
             fitted.move(to: height)
         } completion: {
             guard owesEnd else { return }

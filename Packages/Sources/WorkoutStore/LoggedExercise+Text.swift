@@ -2,14 +2,6 @@ import Foundation
 
 // How an exercise a finished workout did reads in the workout's list.
 
-/// What an exercise's plan asked for where its sets differed from it.
-struct OffPlan: Equatable {
-    /// "6 reps", "45 lb", or both: only what differed.
-    let parts: [String]
-    /// "Planned 6 reps, 45 pounds, over plan".
-    let spoken: String
-}
-
 extension LoggedExercise {
     var load: Load? {
         exercise?.load
@@ -38,8 +30,9 @@ extension LoggedExercise {
             && Set(numbers.map { $0.weight == nil }).count == 1
     }
 
-    /// Where its sets differed from their plan; nil with every one as planned.
-    func offPlan(locale: Locale = .current) -> OffPlan? {
+    /// What its plan asked for where its sets differed from it, for VoiceOver: "Planned 6 reps, 45
+    /// pounds, over plan"; nil with every one as planned.
+    func offPlan(locale: Locale = .current) -> String? {
         let ways = rounds.reduce(into: Set<AgainstPlan>()) { $0.formUnion($1.ways) }
         guard !ways.isEmpty else { return nil }
         let planned = rounds.map(\.planned)
@@ -48,17 +41,11 @@ extension LoggedExercise {
             target: differs.contains { $0.target != .same },
             weight: differs.contains { $0.weight != .same },
         )
-        let line = planned.lineParts(qualifier, counted: false, locale: locale)
-        let texts = (shows.target ? Array(line.prefix(1)) : [])
-            + (shows.weight ? Array(line.dropFirst()) : [])
         let spoken = (shows.target ? [planned.spokenText(of: .target, locale: locale)] : [])
             + (shows.weight ? [planned.spokenText(of: .weight, locale: locale)] : [])
         let way = ways.count > 1 ? "over and under plan"
             : ways.contains(.more) ? "over plan" : "under plan"
-        return OffPlan(
-            parts: texts,
-            spoken: "Planned \((spoken + [way]).joined(separator: ", "))",
-        )
+        return "Planned \((spoken + [way]).joined(separator: ", "))"
     }
 
     /// Its row for VoiceOver: "Dumbbell row. Up 5 pounds. 3 sets of 10 reps per side, 25
@@ -81,7 +68,7 @@ extension LoggedExercise {
             showsPlan ? plannedSets.map {
                 "Planned " + counted($0, "set", "sets", locale: locale)
             } : nil,
-            showsPlan ? offPlan(locale: locale)?.spoken : nil,
+            showsPlan ? offPlan(locale: locale) : nil,
         ]
         .compactMap(\.self)
         .joined(separator: ". ")

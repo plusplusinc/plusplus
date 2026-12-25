@@ -84,7 +84,7 @@ struct FinishedWorkoutTests {
             == .init(text: "10\u{00A0}lb over", against: .more))
     }
 
-    @Test("More weight on every set reads as one number, and the plan takes it")
+    @Test("More weight on every set lists every set's, and the plan takes it")
     func moreWeight() throws {
         var finished = try finished(Workout(name: "", exercises: [bench()])) { _, _, planned in
             SetNumbers(target: planned.target, weight: Weight(145, .pounds))
@@ -92,10 +92,8 @@ struct FinishedWorkoutTests {
         let difference = try #require(finished.differences(locale: locale).first)
         let part = try #require(difference.parts.first)
         #expect(difference.parts.count == 1)
-        #expect(part.planned == "135\u{00A0}lb")
-        #expect(part.done == [.init(text: "145", against: .more)])
-        #expect(part.doneText == "145\u{00A0}lb")
-        #expect(part.direction == .more)
+        #expect(part.planned == "135, 135, 135\u{00A0}lb")
+        #expect(part.done == "145, 145, 145\u{00A0}lb")
 
         #expect(finished.next == finished.workout, "the plan stays until asked")
         finished.adopt(difference.id, true)
@@ -113,10 +111,8 @@ struct FinishedWorkoutTests {
         }
         let difference = try #require(finished.differences(locale: locale).first)
         let part = try #require(difference.parts.first)
-        #expect(part.planned == "8\u{00A0}reps")
-        #expect(part.done.map(\.text) == ["8", "7", "6"])
-        #expect(part.done.map(\.against) == [.same, .less, .less])
-        #expect(part.direction == .less)
+        #expect(part.planned == "8, 8, 8\u{00A0}reps")
+        #expect(part.done == "8, 7, 6\u{00A0}reps")
 
         finished.adopt(difference.id, true)
         let next = finished.next.exercises[0]
@@ -125,14 +121,14 @@ struct FinishedWorkoutTests {
         ])
     }
 
-    @Test("Up on one value and down on the other reads both, each its own way")
+    @Test("Up on one value and down on the other reads both")
     func upAndDown() throws {
         let finished = try finished(Workout(name: "", exercises: [bench()])) { _, _, _ in
             SetNumbers(target: .reps(6), weight: Weight(155, .pounds))
         }
-        let parts = try #require(finished.differences(locale: locale).first).parts
-        #expect(parts.map(\.doneText) == ["6\u{00A0}reps", "155\u{00A0}lb"])
-        #expect(parts.map(\.direction) == [.less, .more])
+        let difference = try #require(finished.differences(locale: locale).first)
+        #expect(difference.done == "6, 6, 6\u{00A0}reps · 155, 155, 155\u{00A0}lb")
+        #expect(difference.planned == "8, 8, 8\u{00A0}reps · 135, 135, 135\u{00A0}lb")
         let exercise = try #require(finished.workoutSession.loggedExercises(in: .builtIn).first)
         #expect(exercise.sets(locale: locale).allSatisfy { $0.isMore && $0.isLess })
     }
@@ -145,7 +141,7 @@ struct FinishedWorkoutTests {
         )
         let difference = try #require(finished.differences(locale: locale).first)
         #expect(difference.parts.map(\.planned) == ["3\u{00A0}sets"])
-        #expect(difference.parts.map(\.doneText) == ["2\u{00A0}sets"])
+        #expect(difference.parts.map(\.done) == ["2\u{00A0}sets"])
         let exercise = try #require(finished.workoutSession.loggedExercises(in: .builtIn).first)
         #expect(finished.setsPlanned(of: exercise) == 3)
         #expect(finished.planNote(of: exercise, locale: locale)
@@ -161,9 +157,8 @@ struct FinishedWorkoutTests {
             SetNumbers(target: .time(seconds: 45), weight: nil)
         }
         let part = try #require(finished.differences(locale: locale).first?.parts.first)
-        #expect(part.planned == "1:00")
-        #expect(part.doneText == "0:45")
-        #expect(part.direction == .less)
+        #expect(part.planned == "1m")
+        #expect(part.done == "45s")
     }
 
     @Test("An exercise with no set done is named, not asked about")

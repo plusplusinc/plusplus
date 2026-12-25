@@ -16,14 +16,18 @@ import WorkoutStore
 /// The heart rate is the Watch's own right after Finish, else what Apple Health has of it, or in
 /// Log a line that offers to ask.
 ///
-/// A tap on an exercise opens it in place, one at a time, on its sets to put right and, after
-/// Finish, next time's numbers (`OpenedExercise`). After Finish, an exercise with no set done is
-/// named at the end; Log can't know of one.
+/// Exercises done as a superset sit together under that label. A tap on one opens its sheet
+/// (`FinishedExerciseSheet`), its sets to put right and, after Finish, next time's numbers. After
+/// Finish, an exercise with no set done is named at the end; Log can't know of one.
 struct FinishedWorkoutView: View {
     /// Where it shows.
     enum Place {
         case afterFinish
         case log
+    }
+
+    struct OpenedExercise: Identifiable {
+        let id: Exercise.ID
     }
 
     let session: AppSession
@@ -35,8 +39,11 @@ struct FinishedWorkoutView: View {
     let finished: FinishedWorkout?
     /// Whether all but the name has come in.
     var hasArrived = true
+    /// Told as an exercise's sheet comes up and goes.
+    var onExerciseOpen: (Bool) -> Void = { _ in }
 
-    @State private var open: Exercise.ID?
+    @State var opened: OpenedExercise?
+    @State private var isTitleUnderBar = false
     /// What Apple Health has, read as the page shows and gone with it.
     @State private var fromHealth = HealthHeartRate.nothing
     /// Whether that is known, or has been waited for long enough (`longestWait`): until then what
@@ -44,7 +51,7 @@ struct FinishedWorkoutView: View {
     @State private var isReady = false
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var isNameFocused: Bool
-    @Environment(\.locale) private var locale
+    @Environment(\.locale) var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Longer than Apple Health takes to answer, but where it is stuck.
@@ -88,7 +95,7 @@ struct FinishedWorkoutView: View {
             withAnimation(.fade) { isReady = true }
             return
         }
-        withAnimation(reduceMotion ? nil : .unfold, change)
+        withAnimation(reduceMotion ? nil : .tapChange, change)
     }
 
     /// The Watch's readings right after its finish; until they come, or where none do, the more of
@@ -121,66 +128,77 @@ struct FinishedWorkoutView: View {
         let logged = workoutSession.loggedExercises(in: session.exercises)
         let readings = heartRate(of: workoutSession)
         let heartRate = readings.flatMap {
-            FinishedHeartRate($0, exercises: logged, locale: locale)
+            FinishedHeartRate(
+                $0,
+                exercises: logged,
+                workout: workout(of: workoutSession),
+                locale: locale,
+            )
         }
         let isShown = hasArrived && isReady
-        return ExerciseScroll(heartRate?.chart, isChartShown: isShown, open: $open) {
-            FoldStack {
-                title(workoutSession)
-                figures(workoutSession)
-                    .padding(.top, Spacing.lg)
+        return ExerciseScroll(heartRate?.chart, isChartShown: isShown) {
+            title(workoutSession)
+                // Where the workout's own title sits.
+                .padding(.top, RailRowMetrics.verticalInset + (hasBar ? 0 : Self.barHeight))
+                .padding(.bottom, Spacing.lg)
+                .marksTitle(underBar: $isTitleUnderBar)
+            figures(workoutSession)
+                .padding(.bottom, Spacing.md)
+                .opacity(isShown ? 1 : 0)
+            if place == .log, readings == nil, fromHealth == .offers {
+                offer(workoutSession)
+                    .padding(.top, Spacing.sm)
+                    .padding(.bottom, Spacing.md)
                     .opacity(isShown ? 1 : 0)
-                if place == .log, readings == nil, fromHealth == .offers {
-                    offer(workoutSession)
-                        .padding(.top, Spacing.lg)
-                        .opacity(isShown ? 1 : 0)
-                }
             }
-            // Where the workout's own title sits.
-            .padding(.top, RailRowMetrics.verticalInset + (hasBar ? 0 : Self.barHeight))
-            .padding(.bottom, Spacing.md)
         } rows: {
             exercises(logged, of: workoutSession, heartRate)
+                // As far under what is over it as that is under what is over it: the chart has
+                // its own room.
+                .padding(.top, heartRate == nil ? Spacing.sm : 0)
                 .padding(.bottom, Spacing.lg)
                 .opacity(isShown ? 1 : 0)
         }
         // The Watch's own coming in place of what the phone had heard.
-        .animation(reduceMotion ? nil : .unfold, value: finished?.heartRates.count)
+        .animation(reduceMotion ? nil : .tapChange, value: finished?.heartRates.count)
         .background { Color.pp(.background).ignoresSafeArea() }
-        // Named for the back button's menu, its place in the bar empty: the name is the page's.
         .navigationTitle(LogScreen.name(of: workoutSession))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)
+        // The name in the bar only once the page's own is under it.
+        .toolbar {
+            ToolbarItem(placement: .principal) { barTitle(workoutSession) }
+        }
         .toolbarVisibility(hasBar ? .automatic : .hidden, for: .navigationBar)
         .onAppear {
             if place == .afterFinish, !hasArrived {
                 isNameFocused = true
             }
         }
+        .onChange(of: opened != nil) { onExerciseOpen($1) }
+        .sheet(item: $opened) { opened in
+            FinishedExerciseSheet(
+                session: session,
+                id: id,
+                place: place,
+                exercise: opened.id,
+                finished: place == .afterFinish ? finished : nil,
+                heartRate: heartRate?.beats[opened.id],
+            )
+        }
     }
 
-    private func exercises(
-        _ logged: [LoggedExercise],
-        of workoutSession: WorkoutSession,
-        _ heartRate: FinishedHeartRate?,
-    ) -> some View {
-        let changes = session.log.map { log in
-            Dictionary(
-                log.exercises(of: workoutSession, in: session.exercises)
-                    .map { ($0.exercise.id, $0.change) },
-            ) { first, _ in first }
-        } ?? [:]
-        return FoldStack {
-            ForEach(logged) { exercise in
-                row(exercise, change: changes[exercise.id], heartRate?.beats[exercise.id])
-            }
-            if place == .afterFinish, let notDone = finished?.notDoneText(locale: locale) {
-                Text(notDone)
-                    .font(.ppRowDetail)
-                    .foregroundStyle(.pp(.textSecondary))
-                    .padding(.top, Spacing.md)
-            }
-        }
+    /// The workout it was done from: as at the finish, or in Log as it is now, if it still is.
+    func workout(of workoutSession: WorkoutSession) -> Workout? {
+        place == .afterFinish ? finished?.workout
+            : session.listed.first { $0.id == workoutSession.workoutID }
+    }
+
+    private func barTitle(_ workoutSession: WorkoutSession) -> some View {
+        Text(LogScreen.name(of: workoutSession))
+            .font(.ppBarTitle)
+            .lineLimit(1)
+            .opacity(isTitleUnderBar ? 1 : 0)
+            .accessibilityHidden(!isTitleUnderBar)
     }
 
     private func title(_ workoutSession: WorkoutSession) -> some View {
@@ -212,75 +230,5 @@ struct FinishedWorkoutView: View {
             ),
             spoken: workoutSession.spokenFigures(locale: locale),
         )
-    }
-
-    private func row(
-        _ exercise: LoggedExercise,
-        change: Change?,
-        _ heartRate: HeartRateBeats.Exercise?,
-    ) -> some View {
-        let isOpen = open == exercise.id
-        let finished = place == .afterFinish ? finished : nil
-        let next = finished?.nextText(of: exercise.id, locale: locale)
-        let standing = finished.map { $0.planNote(of: exercise, locale: locale) }
-            ?? change?.note(locale: locale)
-        let plannedSets = finished?.setsPlanned(of: exercise)
-        let spoken = [
-            // Open, its sets say how they went.
-            exercise.spoken(
-                change: change,
-                showsPlan: !isOpen,
-                plannedSets: plannedSets,
-                locale: locale,
-            ),
-            isOpen ? nil : next.map { "Next time \($0.spoken)" },
-            heartRate?.spoken(locale: locale),
-        ]
-        .compactMap(\.self)
-        .joined(separator: ". ")
-        return ExerciseRow(
-            exercise.id,
-            name: exercise.name,
-            figures: exercise.doneText(locale: locale),
-            note: next.map { .quiet("Next time \($0.text)") }
-                ?? standing.flatMap { ExerciseNote($0, in: place) },
-            spoken: spoken,
-            isOpen: isOpen,
-        ) {
-            OpenedExercise(
-                session: session,
-                id: id,
-                place: place,
-                exercise: exercise,
-                finished: finished,
-                review: exercise.reviewText(
-                    change: change,
-                    plannedSets: plannedSets,
-                    locale: locale,
-                ),
-                heartRate: heartRate,
-            )
-        }
-    }
-}
-
-extension ExerciseNote {
-    /// Less than the plan asked for is yellow; less than last time, which nobody asked for, gray.
-    fileprivate init?(_ note: StandingNote, in place: FinishedWorkoutView.Place) {
-        switch note.against {
-        case .same: return nil
-        case .more: self = .more(note.text)
-        case .less: self = place == .log ? .quiet(note.text) : .less(note.text)
-        }
-    }
-}
-
-extension PlanStanding {
-    init(_ against: AgainstPlan) {
-        self = switch against {
-        case .same: .same
-        case .more: .more
-        case .less: .less
-        }
     }
 }

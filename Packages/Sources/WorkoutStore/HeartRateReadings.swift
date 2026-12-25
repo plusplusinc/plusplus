@@ -17,6 +17,8 @@ public struct HeartRateLine: Equatable, Sendable {
 
     /// Two or three, lowest first.
     public let marks: [Mark]
+    /// The heart rates at the foot and the top of what is drawn.
+    public let range: ClosedRange<Double>
     /// The line, broken where the Watch stopped reading for a while.
     public let runs: [[Point]]
 }
@@ -99,7 +101,7 @@ public struct HeartRateReadings: Equatable, Sendable {
     private static let farthestFromLine: TimeInterval = 30
 
     /// The seconds it lasted, pauses left out; never zero, to divide by.
-    private var length: Double {
+    var length: Double {
         max(
             workoutSession.clock(at: workoutSession.endedAt ?? workoutSession.startedAt),
             leastLength,
@@ -121,6 +123,7 @@ public struct HeartRateReadings: Equatable, Sendable {
         let scale = HeartRateScale(low ... highest)
         return HeartRateLine(
             marks: scale.lines.map { .init(beats: $0, level: scale.level(Double($0))) },
+            range: scale.range,
             runs: runs.map { run in
                 run.map { point in
                     HeartRateLine.Point(

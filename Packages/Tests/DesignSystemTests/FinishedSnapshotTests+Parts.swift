@@ -5,43 +5,49 @@ import SwiftUI
 import Testing
 @testable import DesignSystem
 
-/// What an exercise of a finished workout opens, part by part.
+/// What an exercise's sheet holds, part by part.
 extension FinishedSnapshotTests {
-    @Test("Next time's tiles: shut, one open on its stepper, and too wide to sit side by side")
-    func nextTimeTiles() {
+    @Test("What was done: as planned, under, over and under, and none with a heart rate")
+    func record() {
         assertThemedSnapshots(
             of: screen {
-                tiles(open: nil)
-                tiles(open: 1)
-                ValueTiles(count: 2) {
-                    ForEach(0 ..< 2) { index in
-                        ValueRow(
-                            label: ["Reps", "Weight"][index],
-                            value: ["12, 10, 8, 8, 6", "102.5, 105, 107.5, 110, 112.5 lb"][index],
-                            spokenValue: "",
-                            isOpen: index == 0,
-                            canDecrease: true,
-                            canIncrease: true,
-                            onToggle: { },
-                            onStep: { _ in },
-                        )
-                    }
-                }
+                SetRecord([
+                    .init(id: 1, title: "Set 1", beats: "98 bpm", done: "8 × 135 lb", spoken: ""),
+                    .init(
+                        id: 2,
+                        title: "Set 2",
+                        beats: "126 bpm",
+                        done: "10 × 137.5 lb",
+                        standings: [.more],
+                        spoken: "",
+                    ),
+                    .init(
+                        id: 3,
+                        title: "Set 3",
+                        done: "6 × 145 lb",
+                        standings: [.more, .less],
+                        spoken: "",
+                    ),
+                ])
+                SetRecord([
+                    .init(id: 1, title: "Set 1", done: "8 reps", spoken: ""),
+                    .init(id: 2, title: "Set 2 · Left", done: "10/8 reps", spoken: ""),
+                ])
             },
             width: Self.screenWidth,
             includingLight: true,
         )
     }
 
-    @Test("Next time: each preset picked, neither, two values, and five sets")
-    func choices() {
+    @Test("Under next time's numbers: use what you did, and back to a plan of two values")
+    func offers() {
         assertThemedSnapshots(
             of: screen {
-                PlanChoice("Bench press", parts: [Self.more], lit: .done) { _ in }
-                PlanChoice("Pull-up", parts: [Self.less], lit: .planned) { _ in }
-                PlanChoice("Row", parts: [Self.less, Self.more], lit: nil) { _ in }
-                PlanChoice("Press", parts: [Self.less, Self.more], lit: .done) { _ in }
-                PlanChoice("Curl", parts: [Self.fiveSets], lit: nil) { _ in }
+                PlanOffer("Use what you did", numbers: "6, 5, 4\u{00A0}reps") { }
+                PlanOffer(
+                    "Go back to the plan",
+                    numbers: "8, 8, 8, 8, 8\u{00A0}reps · 135, 135, 135, 135, 135\u{00A0}lb",
+                ) { }
             },
             width: Self.screenWidth,
             includingLight: true,
@@ -68,26 +74,34 @@ extension FinishedSnapshotTests {
         )
     }
 
-    @Test("An exercise's sets: one as planned, one under, and one over and under")
-    func sets() {
+    @Test("Sets being put right: a card for each number, the first line picked, and two sides")
+    func editSets() {
+        func card(_ label: String, _ values: [String], ruler: Bool) -> some View {
+            SetLinesCard(
+                label: label,
+                lines: values.enumerated().map { index, value in
+                    .init(
+                        id: index + 1,
+                        name: "Set \(index + 1)",
+                        value: value,
+                        number: Double(index),
+                        spokenValue: value,
+                        canDecrease: true,
+                        canIncrease: true,
+                        ruler: ruler ? ValueRuler(value: 135, range: 0 ... 1000) { _ in } : nil,
+                    )
+                },
+            ) { _, _ in }
+        }
         assertThemedSnapshots(
-            of: VStack(spacing: 0) {
-                ReviewSetRow("Set 1", beats: "126 bpm", done: "8 × 135 lb", spoken: "Set 1") { }
-                ReviewSetRow(
-                    "Set 2",
-                    done: "6 × 135 lb",
-                    standings: [.less],
-                    spoken: "Set 2",
-                ) { }
-                ReviewSetRow(
-                    "Set 3",
-                    done: "6 × 145 lb",
-                    standings: [.more, .less],
-                    spoken: "Set 3",
-                )
-            }
-            .padding(Spacing.md)
-            .background(Color.pp(.background)),
+            of: screen {
+                SideChoice(
+                    [.init(id: 0, name: "Left"), .init(id: 1, name: "Right")],
+                    picked: 1,
+                ) { _ in }
+                card("Reps", ["8", "10", "6"], ruler: false)
+                card("Weight", ["135.0", "137.5", "145.0"], ruler: true)
+            },
             width: Self.screenWidth,
             includingLight: true,
         )

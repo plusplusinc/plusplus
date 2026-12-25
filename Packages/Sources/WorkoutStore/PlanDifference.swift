@@ -29,40 +29,27 @@ extension SetNumbers {
 /// was done, and the plan that would ask for what was done next time. Only the numbers that
 /// differ are in it.
 public struct PlanDifference: Identifiable, Equatable, Sendable {
-    /// One of the plan's values that differs: its sets, its target, or its weight.
+    /// One of the plan's values that differs: its sets, or its target or its weight, with every
+    /// set's number in it, the same or not: "8, 8, 8 reps".
     public struct Part: Equatable, Sendable {
-        /// As planned: "135 lb", or each set's where they vary, "12, 10, 8 reps".
         public let planned: String
-        /// As done, one number where every set's is the same, else each set's.
-        public let done: [Number]
-        /// After the last number, " reps", " mi", " lb/side"; empty for a time.
-        public let unit: String
-    }
-
-    public struct Number: Equatable, Sendable {
-        public let text: String
-        public let against: AgainstPlan
+        public let done: String
     }
 
     /// Its row in the workout.
     public let id: WorkoutExercise.ID
-    public let name: String
     public let parts: [Part]
     /// Its row's plan, asking for what was done.
     let plan: ExercisePlan
-}
 
-extension PlanDifference.Part {
-    /// "145 lb", "10, 9, 8 reps".
-    public var doneText: String {
-        done.map(\.text).joined(separator: ", ") + unit
+    /// All of what was planned that wasn't done: "8, 8, 8 reps · 135, 135, 135 lb".
+    public var planned: String {
+        parts.map(\.planned).joined(separator: " · ")
     }
 
-    /// Which way all of it went where each number that differs went the same way; nil where some
-    /// went up and some down.
-    public var direction: AgainstPlan? {
-        let ways = Set(done.map(\.against)).subtracting([.same])
-        return ways.count == 1 ? ways.first : nil
+    /// All of what was done in its place: "2 sets · 6, 5 reps".
+    public var done: String {
+        parts.map(\.done).joined(separator: " · ")
     }
 }
 
@@ -125,8 +112,8 @@ extension WorkoutSession {
             parts.append(.init(
                 planned: counted(row.plan.sets, word, word + "s", locale: locale)
                     .replacing(" ", with: noBreakSpace),
-                done: [.init(text: rounds.localized(locale), against: .less)],
-                unit: noBreakSpace + (rounds == 1 ? word : word + "s"),
+                done: counted(rounds, word, word + "s", locale: locale)
+                    .replacing(" ", with: noBreakSpace),
             ))
         }
         let numbers = RowNumbers(row: row, done: done, sets: plan.sets, locale: locale)
@@ -137,7 +124,7 @@ extension WorkoutSession {
             parts.append(weight)
         }
         guard !parts.isEmpty else { return nil }
-        return PlanDifference(id: row.id, name: row.exercise.name, parts: parts, plan: plan)
+        return PlanDifference(id: row.id, parts: parts, plan: plan)
     }
 }
 
@@ -184,13 +171,6 @@ private struct RowNumbers {
         done.sorted { $0.key < $1.key }.map(\.value)
     }
 
-    /// How each round done stands against the plan it is shown beside, the one at the finish.
-    private var standings: [(target: AgainstPlan, weight: AgainstPlan)] {
-        done.sorted { $0.key < $1.key }.map { round, numbers in
-            numbers.done.against(row.plannedNumbers(round: round))
-        }
-    }
-
     /// What `value` reads in each round of next time's plan: as done, or as planned for one not
     /// done, or done at an amount no plan holds, as a timed set logged at 0 s.
     private func next(
@@ -225,19 +205,21 @@ private struct RowNumbers {
         plan = plan.measured(in: target.distanceUnit)
         plan.setTargets(next)
         return .init(
-            planned: Self.joined(planned.map(figure)) + unit(after: planned),
-            done: Self.merged(zip(rounds, standings).map { round, standing in
-                .init(text: figure(shown(round.done)), against: standing.target)
-            }),
-            unit: unit(after: rounds.map { shown($0.done) }),
+            planned: listed(planned),
+            done: listed(rounds.map { shown($0.done) }),
         )
     }
 
-    /// An amount of the row's measure, alone: "10", "0:45", "1.5".
+    /// Every one of `amounts`, "12, 10, 8 reps".
+    private func listed(_ amounts: [Double]) -> String {
+        amounts.map(figure).joined(separator: ", ") + unit(after: amounts)
+    }
+
+    /// An amount of the row's measure, alone: "10", "45s", "1.5".
     private func figure(_ amount: Double) -> String {
         switch row.shownTarget {
         case .reps: Int(amount).localized(locale)
-        case .time: SetTarget.clock(Int(amount), locale: locale)
+        case .time: TimeText.text(seconds: Int(amount), locale: locale)
         case let .distance(distance):
             Distance(amount, distance.unit).number(locale: locale)
         }
@@ -268,26 +250,13 @@ private struct RowNumbers {
         if !plan.weightBySet.isVariable {
             plan.weight = Weight(next[0], unit)
         }
-        let text = { (amount: Double) in Weight(amount, unit).number(locale: locale) }
+        let listed = { (amounts: [Double]) in
+            amounts.map { Weight($0, unit).number(locale: locale) }.joined(separator: ", ")
+        }
         let suffix = noBreakSpace + unit.rawValue + (row.exercise.load == .pair ? wholeSide : "")
         return .init(
-            planned: Self.joined(planned.map(text)) + suffix,
-            done: Self.merged(zip(rounds, standings).map { round, standing in
-                .init(text: text(shown(round.done)), against: standing.weight)
-            }),
-            unit: suffix,
+            planned: listed(planned) + suffix,
+            done: listed(rounds.map { shown($0.done) }) + suffix,
         )
-    }
-
-    /// One number where all are the same, else each: "10", "12, 10, 8".
-    private static func joined(_ numbers: [String]) -> String {
-        Set(numbers).count == 1 ? numbers[0] : numbers.joined(separator: ", ")
-    }
-
-    private static func merged(_ numbers: [PlanDifference.Number]) -> [PlanDifference.Number] {
-        guard let first = numbers.first, numbers.allSatisfy({ $0 == first }) else {
-            return numbers
-        }
-        return [first]
     }
 }

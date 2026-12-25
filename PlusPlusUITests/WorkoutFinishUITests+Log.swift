@@ -53,7 +53,8 @@ extension WorkoutFinishUITests {
             }
     }
 
-    /// The one exercise, done as planned, asks for more next time, and its row says so once shut.
+    /// The one exercise, done as planned, asks for more next time in its sheet, and its card says
+    /// so.
     /// What that stores is `AppSessionFinishedScreenTests`'.
     private func setsNextTime(in app: XCUIApplication) {
         // The workout's own row of the same name goes before Done comes.
@@ -76,8 +77,7 @@ extension WorkoutFinishUITests {
         XCTAssertTrue(more.appears(), "The number opened no stepper")
         XCTAssertTrue(more.settles(), "The stepper kept moving")
         more.tap()
-        plank.tap()
-        XCTAssertTrue(more.disappears(), "A second tap left the exercise open")
+        closeSheet(in: app)
         XCTAssertTrue(plank.label.contains("Next time"), "It reads \(plank.label)")
     }
 
@@ -125,28 +125,39 @@ extension WorkoutFinishUITests {
         dialogFinishGoesToLog(named: name, in: app)
     }
 
-    /// In the opened workout, its exercise opens in place on its sets, and a set on its numbers,
-    /// which change it there; a second tap shuts it. What a fix stores is
-    /// `AppSessionFinishedScreenTests`', and how the page moves, `ScrollKeeperTests`'.
+    /// In the opened workout, its exercise's sheet reads its sets, and Edit there changes one, kept
+    /// as it is made. What a fix stores is `AppSessionFinishedScreenTests`'.
     private func fixesItsSet(of exercise: XCUIElement, in app: XCUIApplication) {
-        XCTAssertEqual(exercise.value as? String, "Collapsed")
+        let before = exercise.label
         exercise.tap()
-        let set = app.buttons
-            .matching(NSPredicate(format: "label BEGINSWITH %@", "Set 1"))
+        let edit = app.buttons["Edit"]
+        XCTAssertTrue(edit.appears(), "Tapping the exercise shows no sheet")
+        XCTAssertTrue(edit.settles(), "The sheet kept moving")
+        let set = app.staticTexts
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Set 1, "))
             .firstMatch
-        XCTAssertTrue(set.appears(), "Tapping the exercise shows no sets")
-        XCTAssertTrue(set.settles(), "The set kept moving")
-        XCTAssertEqual(exercise.value as? String, "Expanded")
-        let before = set.label
-        set.tap()
+        XCTAssertTrue(set.exists, "The sheet reads no set")
+        let done = set.label
+        XCTAssertFalse(app.staticTexts["Next time"].exists, "Log offers a next time")
+        edit.tap()
         let more = app.buttons["Increase"].firstMatch
-        XCTAssertTrue(more.appears(), "The set opened no numbers")
+        XCTAssertTrue(more.appears(), "Edit shows no numbers")
         XCTAssertTrue(more.settles(), "The numbers kept moving")
         more.tap()
-        XCTAssertNotEqual(set.label, before, "The set reads as it did")
-        XCTAssertFalse(app.staticTexts["Next time"].exists, "Log offers a next time")
-        exercise.tap()
-        XCTAssertTrue(set.disappears(), "A second tap left the exercise open")
+        let back = app.buttons["Done"]
+        XCTAssertTrue(back.exists, "Editing has no way back")
+        back.tap()
+        XCTAssertTrue(set.appears(), "Done did not go back to the sets")
+        XCTAssertNotEqual(set.label, done, "The set reads as it did")
+        closeSheet(in: app)
+        XCTAssertNotEqual(exercise.label, before, "The exercise reads as it did")
+    }
+
+    private func closeSheet(in app: XCUIApplication) {
+        let close = app.buttons["Close"]
+        XCTAssertTrue(close.settles(), "The sheet kept moving")
+        close.tap()
+        XCTAssertTrue(close.disappears(), "The sheet stayed up")
     }
 
     /// The system's swipe actions and alert, composed on Log's scroll view, show only in the

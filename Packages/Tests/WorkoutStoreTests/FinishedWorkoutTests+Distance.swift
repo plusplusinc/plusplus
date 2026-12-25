@@ -15,7 +15,7 @@ extension FinishedWorkoutTests {
         SetNumbers(target: .distance(Distance(amount, unit)), weight: nil)
     }
 
-    @Test("Farther on every set reads as one distance, and the plan takes it and gives it back")
+    @Test("Farther on every set lists every set's, and the plan takes it and gives it back")
     func farther() throws {
         var finished = try finished(Workout(name: "", exercises: [run(1)])) { _, _, _ in
             went(1.5, .miles)
@@ -23,9 +23,8 @@ extension FinishedWorkoutTests {
         let difference = try #require(finished.differences(locale: locale).first)
         let part = try #require(difference.parts.first)
         #expect(difference.parts.count == 1)
-        #expect(part.planned == "1\u{00A0}mi")
-        #expect(part.doneText == "1.5\u{00A0}mi")
-        #expect(part.direction == .more)
+        #expect(part.planned == "1, 1, 1\u{00A0}mi")
+        #expect(part.done == "1.5, 1.5, 1.5\u{00A0}mi")
 
         finished.adopt(difference.id, true)
         #expect(finished.next.exercises[0].plan.target == .distance(Distance(1.5, .miles)))
@@ -42,9 +41,7 @@ extension FinishedWorkoutTests {
         }
         let difference = try #require(finished.differences(locale: locale).first)
         let part = try #require(difference.parts.first)
-        #expect(part.doneText == "1, 1.5, 0.8\u{00A0}mi")
-        #expect(part.done.map(\.against) == [.same, .more, .less])
-        #expect(part.direction == nil)
+        #expect(part.done == "1, 1.5, 0.8\u{00A0}mi")
         let sets = try Self.sets(finished, in: .pounds)
         #expect(sets.map(\.isMore) == [false, true, false])
         #expect(sets.map(\.isLess) == [false, false, true])
@@ -66,9 +63,8 @@ extension FinishedWorkoutTests {
         }
         let difference = try #require(finished.differences(locale: locale).first)
         let part = try #require(difference.parts.first)
-        #expect(part.planned == "1.61\u{00A0}km")
-        #expect(part.doneText == "1.61, 3.22, 2\u{00A0}km")
-        #expect(part.done.map(\.against) == [.same, .more, .more])
+        #expect(part.planned == "1.61, 1.61, 1.61\u{00A0}km")
+        #expect(part.done == "1.61, 3.22, 2\u{00A0}km")
 
         finished.adopt(difference.id, true)
         let next = finished.next.exercises[0]
@@ -78,7 +74,7 @@ extension FinishedWorkoutTests {
         let sets = try Self.sets(finished, in: .kilograms)
         #expect(sets.map(\.done) == ["1.61\u{00A0}km", "3.22\u{00A0}km", "2\u{00A0}km"])
         #expect(sets.map(\.isMore) == [false, true, true])
-        #expect(sets[1].spoken.hasSuffix("planned 1.61 kilometers"))
+        #expect(sets[1].spokenPlan.hasSuffix("planned 1.61 kilometers"))
     }
 
     @Test("Next time's distance set by hand lights a preset it matches, in either unit")
@@ -123,7 +119,8 @@ extension FinishedWorkoutTests {
         let sets = try Self.sets(finished, in: .pounds)
         #expect(sets.map(\.done) == ["1\u{00A0}mi", "1.5\u{00A0}mi", "1\u{00A0}mi"])
         #expect(sets.map(\.isMore) == [false, true, false])
-        #expect(sets[1].spoken == "Set 2, 1.5 miles, planned 1 mile")
+        #expect(sets[1].spoken == "Set 2, 1.5 miles")
+        #expect(sets[1].spokenPlan == ", planned 1 mile")
         #expect(sets.allSatisfy { $0.editable.map(\.parts) == [[.target]] })
 
         // As its sheet does: a row at the set's numbers, stepped, and put back in the workout.

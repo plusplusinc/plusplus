@@ -73,7 +73,7 @@ struct DistanceLogTests {
         ])
         let run = try #require(session.loggedExercises(in: DistanceTests.list(.pounds)).first)
         #expect(run.topSet.numbers.target == Self.twoMiles)
-        #expect(run.offPlan(locale: Self.locale)?.parts == ["2\u{a0}mi"])
+        #expect(run.offPlan(locale: Self.locale) == "Planned 2 miles, under plan")
 
         let mile = TopSet(SetNumbers(target: Self.mile, weight: nil))
         let gained = run.topSet.change(from: mile)

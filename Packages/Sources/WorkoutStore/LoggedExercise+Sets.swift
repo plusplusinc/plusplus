@@ -11,9 +11,11 @@ public struct ReviewedSet: Identifiable, Equatable, Sendable {
     /// Whether any of its numbers went over its plan's, and whether any fell short.
     public let isMore: Bool
     public let isLess: Bool
-    /// "Set 1, 10 reps at 35 pounds, planned 10 reps at 40 pounds".
+    /// "Set 1, 10 reps at 35 pounds".
     public let spoken: String
-    /// What a tap on it opens to put right: the set, or each side it was logged on, left then
+    /// ", planned 10 reps at 40 pounds", or empty as planned.
+    public let spokenPlan: String
+    /// What of it can be put right: the set, or each side it was logged on, left then
     /// right. Empty where nothing can be: one whose exercise has been deleted, or one with a
     /// weight of an exercise that holds none now.
     public let editable: [EditableSet]
@@ -25,11 +27,27 @@ public struct EditableSet: Identifiable, Equatable, Sendable {
     /// (`WorkoutSession.correcting(_:to:)`): a pair's whole set names neither side.
     public let id: PlannedSet
     /// A row of its exercise as it is now at the set's numbers.
-    public let row: WorkoutExercise
+    public var row: WorkoutExercise
 
-    /// What its sheet steps.
+    /// The numbers it has.
     public var parts: [PlanPart] {
         [.target] + (row.plan.weight == nil ? [] : [.weight])
+    }
+}
+
+extension [EditableSet] {
+    /// These with each value `edited` changed from `base`, as a plan's are
+    /// (`ExercisePlan.merging(_:since:)`), and their own for the rest, a set only in some of the
+    /// three included.
+    public func merging(_ edited: Self, since base: Self) -> Self {
+        map { set in
+            guard let edited = edited.first(where: { $0.id == set.id }),
+                  let base = base.first(where: { $0.id == set.id })
+            else { return set }
+            var set = set
+            set.row.plan = set.row.plan.merging(edited.row.plan, since: base.row.plan)
+            return set
+        }
     }
 }
 
@@ -50,8 +68,8 @@ extension LoggedExercise {
                 isMore: ways.contains(.more),
                 isLess: ways.contains(.less),
                 spoken: number + (lone.map { ", \($0.rawValue)" } ?? "") + ", "
-                    + round.spokenFigure(load: load, locale: locale)
-                    + spokenPlan,
+                    + round.spokenFigure(load: load, locale: locale),
+                spokenPlan: spokenPlan,
                 editable: logged.compactMap { set in
                     row(of: set).map { EditableSet(id: set.planned, row: $0) }
                 },

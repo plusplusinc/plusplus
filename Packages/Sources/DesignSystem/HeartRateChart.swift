@@ -2,8 +2,13 @@ import SwiftUI
 
 /// A finished workout's heart rate, from its start, leading, to its end, trailing: one line over
 /// faint lines at round heart rates with their numbers (`HeartRateGrid`), under "Heart rate" and
-/// its lowest, average, and highest. It is only looked at: whatever the page does under it, it
-/// stays the same.
+/// its lowest, average, and highest. Whatever the page does under it, it stays the same.
+///
+/// A finger held on it reads it: a thin line and a dot where the finger is, and over it, in place
+/// of
+/// the title and the figures, whose time that was, "Dumbbell row, set 2", and "150 bpm", with a
+/// tick
+/// from one set to the next. All of it goes as the finger lifts.
 ///
 /// It draws itself once, from the start to the end; with Reduce Motion it is there already.
 /// VoiceOver reads it as one element and steps through its sets with a swipe up or down.
@@ -12,11 +17,16 @@ public struct HeartRateChart: View {
     /// The set VoiceOver has stepped to.
     @State private var stepped: HeartRateTrace.Mark.ID?
     @State private var isDrawn = false
+    /// What the finger on it reads.
+    @State private var reading: HeartRateReading?
     private var room = HeartRateRoom()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
 
-    init(_ trace: HeartRateTrace) {
+    /// `readingAt` has a finger on it there, for a picture of that.
+    init(_ trace: HeartRateTrace, readingAt x: Double? = nil) {
         self.trace = trace
+        _reading = State(initialValue: x.flatMap(trace.reading(at:)))
     }
 
     /// How long it takes to draw: unhurried, as nothing waits on it.
@@ -25,8 +35,18 @@ public struct HeartRateChart: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             HeartRateHeading(figures: trace.figures)
+                .opacity(reading == nil ? 1 : 0)
+                .overlay(alignment: .leadingFirstTextBaseline) {
+                    if let reading {
+                        ReadingLine(
+                            time: trace.times[reading.time],
+                            beats: reading.beats.formatted(.number.locale(locale)) + " bpm",
+                        )
+                    }
+                }
             plot
         }
+        .sensoryFeedback(.picked, trigger: reading?.time) { $0 != nil && $1 != nil }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(trace.spoken)
         .accessibilityValue(
@@ -41,8 +61,11 @@ public struct HeartRateChart: View {
         }
     }
 
+    /// Its line starts at the page's own edge, with only its own width to keep whole.
+    private static let side = HeartRateMetrics.line / 2
+
     private var plot: some View {
-        HeartRateShape(runs: trace.runs)
+        HeartRateShape(runs: trace.runs, side: Self.side)
             .stroke(.pp(.textPrimary), style: HeartRatePlot.stroke(HeartRateMetrics.line))
             .padding(room.insets)
             .mask(alignment: .leading) {
@@ -55,8 +78,77 @@ public struct HeartRateChart: View {
             .background {
                 HeartRateGrid(lines: trace.lines, insets: room.insets, digit: room.digit)
             }
+            .overlay {
+                if let reading {
+                    finger(at: reading.place)
+                }
+            }
             .frame(height: HeartRateMetrics.height + room.insets.top + room.insets.bottom)
+            .contentShape(.rect)
+            .modifier(HeartRateTouch(
+                trailing: room.insets.trailing,
+                side: Self.side,
+                pick: { reading = trace.reading(at: $0) },
+                lift: { reading = nil },
+                forget: { reading = nil },
+            ))
             .onAppear { isDrawn = true }
+    }
+
+    private func finger(at place: CGPoint) -> some View {
+        GeometryReader { proxy in
+            let room = CGRect(origin: .zero, size: proxy.size).inset(by: room.insets)
+            let point = room.point(place, side: Self.side)
+            Rectangle()
+                .fill(.pp(.textSecondary))
+                .frame(width: 1, height: proxy.size.height)
+                .position(x: point.x, y: proxy.size.height / 2)
+            HeartRateDot(radius: HeartRateMetrics.dot(of: 0), color: .textPrimary)
+                .position(point)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Whose time a finger on the chart is in, and the heart rate there, on one line: a long name is
+/// cut
+/// before the set and the heart rate are, or at the accessibility sizes wraps, both under it.
+private struct ReadingLine: View {
+    let time: HeartRateTrace.Time
+    let beats: String
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let rate = Text(AttributedString.monoNumbers(beats, font: .ppRowTitleNumber))
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(time.exercise).lineLimit(2)
+                    Text(AttributedString.monoNumbers(
+                        "\(time.set.localizedCapitalized), \(beats)",
+                        font: .ppRowTitleNumber,
+                    ))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    Text(time.exercise).lineLimit(1)
+                    Text(AttributedString.monoNumbers(
+                        ", \(time.set)",
+                        font: .ppRowTitleNumber,
+                    ))
+                    .fixedSize()
+                    Spacer(minLength: Spacing.md)
+                    rate.fixedSize()
+                }
+            }
+        }
+        .font(.ppRowTitle)
+        .foregroundStyle(.pp(.textPrimary))
+        // Under a finger at once.
+        .transaction { $0.animation = nil }
     }
 }
 
