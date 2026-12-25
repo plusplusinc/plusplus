@@ -96,6 +96,13 @@ struct ExerciseFilterTests {
         #expect(!shown.contains("Push-up"))
     }
 
+    @Test("Arms lists the pulls the biceps help with: a face pull and a row on a machine")
+    func armsAlongTheWay() {
+        let shown = names(ExerciseFilter(muscleGroups: [.arms]))
+        #expect(shown.contains("Face pull"))
+        #expect(shown.contains("Rowing"))
+    }
+
     @Test("Bodyweight exercises show only with No equipment chosen")
     func bodyweight() {
         let alone = list.filtered(by: ExerciseFilter(equipment: [.none]), matching: "").matches

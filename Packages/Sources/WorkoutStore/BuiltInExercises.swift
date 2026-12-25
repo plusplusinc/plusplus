@@ -223,12 +223,13 @@ extension Exercise {
             tags: .init(.carry, [.frontDelts, .sideDelts, .upperBack], [.triceps, .abs, .obliques]),
         ),
         Self(
+            // Not single-joint: the elbows bend as the shoulders pull, so the biceps help.
             id: "face-pull",
             name: "Face pull",
             muscleGroups: [.shoulders],
             equipment: [.band],
             plan: .init(sets: 3, target: .reps(15)),
-            tags: .init(.pull, [.rearDelts, .upperBack], singleJoint: true),
+            tags: .init(.pull, [.rearDelts, .upperBack], [.biceps]),
         ),
         Self(
             id: "incline-reverse-fly",

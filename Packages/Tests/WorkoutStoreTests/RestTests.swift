@@ -47,6 +47,9 @@ struct RestTests {
         #expect(try Self.rest("Push-up", .reps(15)) == 45)
         #expect(try Self.rest("Band pull-apart", .reps(15)) == 45)
         #expect(try Self.rest("Band pull-apart", .reps(5)) == 60)
+        // A face pull bends the elbows too, so it rests as a pull, not as a pull-apart.
+        #expect(try Self.rest("Face pull", .reps(15)) == 45)
+        #expect(try Self.rest("Face pull", .reps(5)) == 90)
     }
 
     @Test("Pull-up, chin-up, and ring dip rest as loaded lifts, not a row shorter")

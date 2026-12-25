@@ -277,7 +277,12 @@ extension Exercise {
             muscleGroups: [.legs],
             equipment: [.rowingMachine],
             plan: .coveringGround(rest: .byHand(seconds: 60)),
-            tags: .init(nil, [.quads, .glutes], [.hamstrings, .lats], .conditioning),
+            tags: .init(
+                nil,
+                [.quads, .glutes],
+                [.hamstrings, .lats, .upperBack, .biceps],
+                .conditioning,
+            ),
         ),
         Self(
             id: "burpee",
