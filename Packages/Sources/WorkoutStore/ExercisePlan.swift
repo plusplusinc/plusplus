@@ -199,10 +199,12 @@ extension Exercise {
     }
 }
 
-/// A value a workout row's sheet steps: one of its plan, or, in a superset, the rest after each
+/// A value a workout row's sheet sets: one of its plan, or, in a superset, the rest after each
 /// round, shared with its partners.
 public enum SheetPart: Hashable, Sendable {
     case plan(PlanPart)
+    /// The heart rate to hold, on a ride.
+    case heartRate
     case restAfterRound
 }
 

@@ -178,7 +178,7 @@ private struct StillWristDown: ViewModifier {
 }
 
 extension View {
-    fileprivate func stillWristDown() -> some View {
+    func stillWristDown() -> some View {
         modifier(StillWristDown())
     }
 }

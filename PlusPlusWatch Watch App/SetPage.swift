@@ -23,6 +23,8 @@ struct SetPage: View {
     let face: WatchFace
     /// The heart rate at the trailing inset (`captionLine`, `CaptionHeartRate`).
     var heartRate = HeartRate.Shown.noReading
+    /// The heart rate against a ride's target, while its set runs (`MiddleOverBar`).
+    var hold: HeartRateHold?
     /// The set's numbers, tapped and then changed by the crown (`TakenNumber`).
     var turning = NumberTurning()
     let tap: (SetPageTap) -> Void
@@ -32,6 +34,8 @@ struct SetPage: View {
     /// Whether the count shows its word over it (`CountLabeled`), the line the heart rate under
     /// the caption goes on.
     @State private var countLabeled = false
+    /// Whether the ride's bar has room, and so shows.
+    @State private var barShown = false
 
     var body: some View {
         WatchScreen(clipsUnderClock: true, topGap: WatchPage.captionGap, keyGap: keyGap) {
@@ -53,18 +57,21 @@ struct SetPage: View {
                 .watchPart(.progress)
             }
         } middle: {
-            WatchMiddle(
-                middle: middle,
-                set: face.set,
-                isQuiet: face.isQuiet,
-                countLeft: face.countLeft,
-                spokenFigures: face.spokenFigures,
-                turns: face.turns,
-                turnNames: face.turnNames,
-                taken: taken,
-                tapFigure: { turning.tap($0, on: face) },
-                stepFigure: turning.turn,
-            )
+            MiddleOverBar(hold: hold) {
+                WatchMiddle(
+                    middle: middle,
+                    set: face.set,
+                    isQuiet: face.isQuiet,
+                    countLeft: face.countLeft,
+                    spokenFigures: face.spokenFigures,
+                    turns: face.turns,
+                    turnNames: face.turnNames,
+                    taken: taken,
+                    tapFigure: { turning.tap($0, on: face) },
+                    stepFigure: turning.turn,
+                )
+            }
+            .onPreferenceChange(RideBarShown.self) { barShown = $0 }
             .onPreferenceChange(CountLabeled.self) { countLabeled = $0 }
             .watchSwap(on: MiddleKind(face))
             .overlay(alignment: Self.underAlignment) { heartRateUnder }
@@ -115,10 +122,27 @@ struct SetPage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: Self.trailingBaseline) {
                 if !heartRateBelow {
-                    CaptionHeartRate(shown: heartRate)
+                    captionEnd
                 }
             }
             .background { lastLineMeasure }
+    }
+
+    /// The heart rate; while the ride's bar shows it, the target's numbers, or nothing for one set,
+    /// whose caption is the target whole (`captionText`).
+    @ViewBuilder private var captionEnd: some View {
+        if let shownHold {
+            if face.bars.count > 1 {
+                RideTargetText.numbers(shownHold).ppWatchFont(.caption).fixedSize()
+                    .accessibilityHidden(true)
+            }
+        } else {
+            CaptionHeartRate(shown: heartRate)
+        }
+    }
+
+    private var shownHold: HeartRateHold? {
+        barShown ? hold : nil
     }
 
     private static let trailingBaseline = Alignment(
@@ -159,7 +183,7 @@ struct SetPage: View {
                 .onGeometryChange(for: CGSize.self, of: \.size) { fit.oneLine = $0 }
             captionText.tracking(CaptionFit.closeTracking).fixedSize()
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { fit.oneLineClose = $0 }
-            CaptionHeartRate(shown: heartRate)
+            captionEnd
                 // Hidden, so held still as wrist down: its waiting dots don't light in turn
                 // unseen, and dimming doesn't change its width.
                 .environment(\.forcesDim, true)
@@ -173,10 +197,15 @@ struct SetPage: View {
             // hold this one to its height.
             captionText.fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { fit.alone = $0 }
-            Text("\(captionText) \(String(repeating: "0", count: heartRate.digits + 2))")
+            Text("\(captionText) \(String(repeating: "0", count: endDigits + 2))")
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { fit.roomy = $0 }
         }
+    }
+
+    private var endDigits: Int {
+        guard let shownHold else { return heartRate.digits }
+        return face.bars.count > 1 ? shownHold.target.count : 0
     }
 
     private var heartRateBelow: Bool {
@@ -202,7 +231,10 @@ struct SetPage: View {
     }
 
     private var captionText: Text {
-        Self.text(of: shownRuns)
+        if let shownHold, face.bars.count == 1 {
+            return RideTargetText.whole(shownHold)
+        }
+        return Self.text(of: shownRuns)
     }
 
     private static func text(of runs: [WatchFace.CaptionRun]) -> Text {
@@ -340,36 +372,6 @@ private enum MiddleKind: Hashable {
         case let .count(label, _): self = .count(label: label)
         case .timed: self = .timed
         case .allLogged: self = .allLogged
-        }
-    }
-}
-
-/// The exercise's set bars, full width: one a set, or a pair for a set done a side at a time.
-/// A bar's color fades on the change that turns it.
-struct WatchBars: View {
-    let bars: [[WatchFace.Bar]]
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(bars.indices, id: \.self) { set in
-                HStack(spacing: 2) {
-                    ForEach(bars[set].indices, id: \.self) { side in
-                        Capsule()
-                            .fill(Self.color(of: bars[set][side]))
-                            .frame(height: 3)
-                    }
-                }
-            }
-        }
-        .watchAnimation(WatchMotion.change, value: bars)
-        .accessibilityHidden(true)
-    }
-
-    static func color(of bar: WatchFace.Bar) -> Color {
-        switch bar {
-        case .done: .pp(.done)
-        case .current: .pp(.accent)
-        case .toDo: .pp(.toDo)
         }
     }
 }

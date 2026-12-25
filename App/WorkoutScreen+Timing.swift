@@ -182,7 +182,7 @@ extension WorkoutScreen {
 
     /// The current set's status as drawn, Start's beats included, which the key leaves out
     /// (`WorkoutKey.statusOfSet`).
-    private var drawnStatus: StatusOfSet? {
+    var drawnStatus: StatusOfSet? {
         phase.statusOfSet(shown: shown, stored: live, at: phase.drawnMoment)
     }
 

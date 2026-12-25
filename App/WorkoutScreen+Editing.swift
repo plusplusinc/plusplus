@@ -84,6 +84,7 @@ extension WorkoutScreen {
                 partners: workout.partnerNames(of: id),
                 parts: workout.sheetParts(of: id),
                 rounds: roundSteps(of: id),
+                heartRateZones: session.health.heartRateZones,
                 customize: {
                     let exercise = item.wrappedValue.exercise.id
                     CustomizeScreen(
@@ -119,6 +120,11 @@ extension WorkoutScreen {
                 },
                 opensEditingNote: opened.editsNote,
             )
+            .task {
+                if item.wrappedValue.plan.heartRateTarget != nil {
+                    await session.health.refreshHeartRateZones()
+                }
+            }
         }
     }
 

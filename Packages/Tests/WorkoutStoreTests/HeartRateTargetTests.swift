@@ -30,6 +30,38 @@ struct HeartRateTargetTests {
         #expect(Self.own.range(in: []) == HeartRateRange(low: 118, high: 136))
     }
 
+    @Test("A range reads with one end or both")
+    func reads() {
+        let locale = Locale(identifier: "en_US")
+        #expect(Self.zones.map { $0.text(locale: locale) } == ["≤ 113", "114–132", "≥ 133"])
+        #expect(Self.zones.map { $0.spoken(locale: locale) }
+            == ["113 or less", "114 to 132", "133 or more"])
+    }
+
+    @Test("A wheel turned past the other pushes it, so the low stays below the high")
+    func turns() {
+        let range = HeartRateRange(low: 118, high: 136)
+        #expect(range.turning(low: 125) == HeartRateRange(low: 125, high: 136))
+        #expect(range.turning(low: 136) == HeartRateRange(low: 136, high: 137))
+        #expect(range.turning(high: 110) == HeartRateRange(low: 109, high: 110))
+        for low in HeartRateRange.lows {
+            #expect(HeartRateRange.highs.contains(range.turning(low: low).wheels.high))
+        }
+        for high in HeartRateRange.highs {
+            #expect(HeartRateRange.lows.contains(range.turning(high: high).wheels.low))
+        }
+    }
+
+    @Test("Only a ride's sheet has Heart rate, after its time and before its rest")
+    func sheetParts() throws {
+        let ride = try WorkoutExercise.builtIn("Stationary bike ride")
+        let plank = try WorkoutExercise.builtIn("Plank")
+        let workout = Workout(exercises: [ride, plank])
+        #expect(workout.sheetParts(of: ride.id)
+            == [.plan(.sets), .plan(.target), .heartRate, .plan(.rest)])
+        #expect(!workout.sheetParts(of: plank.id).contains(.heartRate))
+    }
+
     @Test("An edit's target lands on a plan changed meanwhile, and stays through another's")
     func merges() throws {
         let base = try DistanceTests.row("cycling", in: .pounds).plan

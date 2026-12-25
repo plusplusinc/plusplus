@@ -52,7 +52,8 @@ extension HealthSaving {
 
     /// Reads the person's zones, and returns whether they changed. A read that fails keeps those
     /// of the last.
-    func refreshHeartRateZones() async -> Bool {
+    @discardableResult
+    public func refreshHeartRateZones() async -> Bool {
         do {
             let zones = try await client.heartRateZones()
             guard zones != heartRateZones else { return false }
