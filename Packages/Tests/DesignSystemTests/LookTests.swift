@@ -6,7 +6,8 @@ import Testing
 /// The person's appearance is kept on the device and read as the app launches. A second `Look`
 /// on the same defaults is a relaunch. The stored values are the two people's data: one that
 /// names no look opens as Dark rather than failing, and what earlier builds stored opens as the
-/// same choice, never as a new install's Automatic.
+/// same choice, never as a new install's Automatic. With nothing stored, an update opens as a new
+/// install does.
 @Suite("Look")
 struct LookTests {
     private let suite = "LookTests-\(UUID().uuidString)"
