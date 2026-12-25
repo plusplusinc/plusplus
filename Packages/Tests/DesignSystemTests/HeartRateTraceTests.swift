@@ -37,20 +37,6 @@ struct HeartRateTraceTests {
         #expect(self.trace([]).marks.mark(nearest: 0.5) == nil)
     }
 
-    @Test("A stretch of the line is cut where it starts and ends, and skips its breaks")
-    func stretches() {
-        #expect(HeartRateTrace.runs([run], in: [0.25 ... 0.75]) == [[
-            CGPoint(x: 0.25, y: 0.5), CGPoint(x: 0.5, y: 1), CGPoint(x: 0.75, y: 0.5),
-        ]])
-        let broken = [
-            [CGPoint(x: 0, y: 0), CGPoint(x: 0.2, y: 0)],
-            [CGPoint(x: 0.6, y: 0), CGPoint(x: 1, y: 0)],
-        ]
-        #expect(HeartRateTrace.runs(broken, in: [0.1 ... 0.7]).map { $0.map(\.x) }
-            == [[0.1, 0.2], [0.6, 0.7]])
-        #expect(HeartRateTrace.runs(broken, in: [0.3 ... 0.5]).isEmpty)
-    }
-
     /// A line up to a sharp peak and down again, twice, with a set logged at each of `marks`.
     private func drawn(_ line: [CGPoint], _ marks: [CGPoint]) -> HeartRateDrawn {
         let trace = HeartRateTrace(

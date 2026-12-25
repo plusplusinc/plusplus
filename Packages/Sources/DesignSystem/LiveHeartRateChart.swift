@@ -70,15 +70,15 @@ public nonisolated struct LiveHeartRateTrace: Equatable, Sendable {
     }
 }
 
-/// A running workout's heart rate, low: the gray line and purple set dots of the after-workout
-/// chart (`HeartRateChart`), and a red dot at now, which the line runs level to and which beats
+/// A running workout's heart rate, low: a gray line with a purple dot on it where each set was
+/// logged, and a red dot at now, which the line runs level to and which beats
 /// softly, in brightness only. Before the first reading the dot is there alone, gray, pulsing
 /// slowly (`lookingPace`), and turns red as the reading comes. A reading eases the dot and the
 /// line's end to it, and one past the faint lines' range eases the range wider.
 /// Where readings stopped, a gray dot stays, with a dotted line on to now.
 ///
 /// The heading over it is its title and the workout's figures; a finger on the chart picks the
-/// set nearest it, which it then names, as in the after-workout chart (`HeartRatePicker`).
+/// set nearest it, which it then names (`HeartRatePicker`).
 public struct LiveHeartRateChart: View {
     private let trace: LiveHeartRateTrace
     private let title: String
@@ -123,7 +123,6 @@ public struct LiveHeartRateChart: View {
                 figures: figures,
                 room: Self.room,
                 marks: trace.marks,
-                exercises: [],
                 picked: picked,
             ),
             spoken: title,
@@ -199,7 +198,6 @@ private struct LiveHeartRatePlot: View, Animatable {
             }
             HeartRatePlot(
                 trace: drawn,
-                lit: nil,
                 picked: picked,
                 isTouched: isTouched,
                 insets: insets,

@@ -42,27 +42,30 @@ struct FinishedSnapshotTests {
             .transformEnvironment(\._accessibilityReduceMotion) { $0 = true }
     }
 
-    private func figures(isOpen: Bool = false) -> WorkoutFigures {
-        WorkoutFigures(
-            heartRate: .init(.init("126", "avg bpm"), spoken: "", isOpen: isOpen) { },
-            length: .init("42", "minutes"),
-            sets: .init("9", "sets"),
-            spoken: "42 minutes",
-        )
-    }
+    private static let figures = WorkoutFigures(
+        length: .init("42", "minutes"),
+        sets: .init("9", "sets"),
+        spoken: "42 minutes",
+    )
 
-    /// The page: what is over its list, then the list, as wide as the page.
+    /// The page as `ExerciseScroll` has it at rest: its figures, its chart, and its list.
     private func page(
-        _ trace: HeartRateSideTrace?,
-        @ViewBuilder header: () -> some View,
+        _ trace: HeartRateTrace?,
+        open: String? = nil,
+        figures: WorkoutFigures = Self.figures,
         @ViewBuilder rows: () -> some View,
     ) -> some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
-            VStack(alignment: .leading, spacing: Spacing.lg, content: header)
-                .padding(.horizontal, Spacing.md)
-            HeartRateList(trace, rows: rows)
+            figures
+            if let trace {
+                HeartRateChart(trace, open: open)
+                    .padding(.top, Spacing.sm)
+                    // Drawn whole, not as it starts.
+                    .transformEnvironment(\._accessibilityReduceMotion) { $0 = true }
+            }
+            FoldStack(rows: rows)
         }
-        .padding(.vertical, Spacing.md)
+        .padding(Spacing.md)
         .background(Color.pp(.background))
     }
 
@@ -84,16 +87,6 @@ struct FinishedSnapshotTests {
         )
     }
 
-    private static let trace = HeartRateSideTrace([
-        .init(id: "Barbell bench press", level: 0.6, sets: [
-            .init(index: 0, level: 0.35, dip: nil),
-            .init(index: 1, level: 0.65, dip: 0),
-            .init(index: 2, level: 0.8, dip: 0.15),
-        ]),
-        .init(id: "Pull-up", level: 1, sets: [.init(index: 0, level: 1, dip: nil)]),
-        .init(id: "Plank", level: 0.1, sets: [.init(index: 0, level: 0.1, dip: nil)]),
-    ])
-
     /// Its sentence, its sets, the second open on its numbers, and next time's.
     private var opened: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
@@ -111,7 +104,6 @@ struct FinishedSnapshotTests {
                         spoken: "",
                         isExpanded: set == 1,
                     ) { }
-                        .heartRateSet(set)
                     if set == 1 {
                         tiles(open: 1, weight: "102.5 lb")
                             .padding(.bottom, Spacing.sm)
@@ -147,19 +139,17 @@ struct FinishedSnapshotTests {
 
     /// Right after Finish: one exercise open, and one asking for more next time.
     private var after: some View {
-        page(Self.trace) {
-            figures(isOpen: true)
-            HeartRateChart(HeartRateTrace.sample(["Bench press", "Pull-up", "Plank"]))
-                // Drawn whole, not as it starts.
-                .transformEnvironment(\._accessibilityReduceMotion) { $0 = true }
-        } rows: {
+        page(
+            .sample(["Barbell bench press", "Pull-up", "Plank"]),
+            open: "Barbell bench press",
+        ) {
             row("Barbell bench press", "3 × 5 reps · 145 lb", isOpen: true) { opened }
             row("Pull-up", "3 × 6 reps", .quiet("Next time 8 reps"))
             row("Plank", "3 × 45s")
         }
     }
 
-    @Test("Right after Finish: the chart open, one exercise open on its sets and next time")
+    @Test("Right after Finish: one exercise open on its sets and next time, and lit on the chart")
     func afterFinish() {
         assertThemedSnapshots(of: after, width: Self.screenWidth, includingLight: true)
     }
@@ -174,20 +164,9 @@ struct FinishedSnapshotTests {
     }
 
     private var shut: some View {
-        page(HeartRateSideTrace([
-            Self.trace.exercises[0],
-            Self.trace.exercises[1],
-            .init(
-                id: "Single-leg Romanian deadlift with a dumbbell",
-                level: 0.4,
-                sets: [.init(index: 0, level: 0.4, dip: nil)],
-            ),
-        ])) {
-            figures()
-        } rows: {
+        page(.sample(["Barbell bench press", "Pull-up", "Plank"])) {
             row("Barbell bench press", "3 × 5 reps · 55 lb", .more("10 lb over"))
             row("Pull-up", "6, 5, 4 reps", .less("3 reps short"))
-            // No heart rate: no dot.
             row("Plank", "3 × 45s")
             row(
                 "Single-leg Romanian deadlift with a dumbbell",
@@ -197,7 +176,7 @@ struct FinishedSnapshotTests {
         }
     }
 
-    @Test("Every one shut: over, under, as planned with no heart rate, and a long one")
+    @Test("Every one shut, the whole line lit: over, under, as planned, and a long one")
     func allShut() {
         assertThemedSnapshots(of: shut, width: Self.screenWidth, includingLight: true)
     }
@@ -207,7 +186,7 @@ struct FinishedSnapshotTests {
         assertThemedSnapshots(of: shut, width: 320, atLargestSize: false)
     }
 
-    @Test("The same right to left: the line down the other side, its gray at the edge")
+    @Test("The same right to left: the line starts at the right, its numbers at the left")
     func rightToLeft() {
         assertThemedSnapshots(
             of: shut.environment(\.layoutDirection, .rightToLeft),
@@ -216,16 +195,14 @@ struct FinishedSnapshotTests {
         )
     }
 
-    @Test("A short one with no heart rate: rows full width, and the third column empty")
+    @Test("A short one with no heart rate: no chart")
     func withoutHeartRate() {
         assertThemedSnapshots(
-            of: page(nil) {
-                WorkoutFigures(
-                    length: .init("48", "seconds"),
-                    sets: .init("1", "set"),
-                    spoken: "48 seconds",
-                )
-            } rows: {
+            of: page(nil, figures: WorkoutFigures(
+                length: .init("48", "seconds"),
+                sets: .init("1", "set"),
+                spoken: "48 seconds",
+            )) {
                 row("Plank", "45s", .less("15s short"))
             },
             width: Self.screenWidth,

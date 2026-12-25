@@ -40,22 +40,21 @@ public struct ExerciseRow<Opened: View>: View {
         RailStack {
             Button { pageScroll.toggle(id) } label: { row }
                 .buttonStyle(ExerciseRowStyle())
+                // The press lets go as the row opens, and its fade would carry the row's words to
+                // where they go in its own time, apart from the page: seen with Reduce Motion.
+                .geometryGroup()
                 .accessibilityLabel(spoken)
                 .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
                 .accessibilityHint(isOpen ? "Hides its sets" : "Shows its sets")
-                .tellsPlace(\.header, .center, of: id)
             Fold(isOpen: isOpen) {
                 opened
                     .padding(.bottom, Spacing.md)
                     .tellsHeight(of: .opened)
-                    .tellsPlace(\.opened, .bounds, of: id)
             }
-            .tellsPlace(\.fold, .bounds, of: id)
         }
         .environment(\.exerciseInScroll, id)
         .exerciseCard(isOpen: isOpen)
         .shownInScroll(as: id)
-        .tellsPlace(\.row, .bounds, of: id)
     }
 
     private var row: some View {

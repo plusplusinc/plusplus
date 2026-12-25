@@ -1,40 +1,18 @@
 import SwiftUI
 
-/// The line and its dots, in the room `insets` leave.
+/// A running workout's line and its dots, in the room `insets` leave.
 struct HeartRatePlot: View {
     let trace: HeartRateTrace
-    let lit: String?
     let picked: HeartRateTrace.Mark.ID?
     /// Whether a finger is on it, with a line up and down through the set picked.
     let isTouched: Bool
     let insets: EdgeInsets
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorSchemeContrast) private var contrast
-
-    /// At once under a finger, to keep up with it.
-    private var fade: Animation? {
-        reduceMotion || isTouched ? nil : .fade
-    }
-
-    /// What isn't lit, while something is.
-    private var dim: Double {
-        contrast == .increased ? 0.6 : 0.35
-    }
-
     var body: some View {
         ZStack {
             HeartRateShape(runs: trace.runs)
-                .stroke(.pp(.rail), style: Self.stroke(2))
+                .stroke(.pp(.rail), style: Self.stroke(HeartRateMetrics.line))
                 .padding(insets)
-                .animation(fade) { $0.opacity(lit == nil ? 1 : max(dim, 0.6)) }
-            // Each always here, so only its fade moves and the line follows its room at once.
-            ForEach(trace.exercises) { exercise in
-                HeartRateShape(runs: HeartRateTrace.runs(trace.runs, in: exercise.stretches))
-                    .stroke(.pp(.textPrimary), style: Self.stroke(3.5))
-                    .padding(insets)
-                    .animation(fade) { $0.opacity(lit == exercise.id ? 1 : 0) }
-            }
             GeometryReader { proxy in
                 let room = CGRect(origin: .zero, size: proxy.size)
                     .inset(by: insets)
@@ -50,13 +28,9 @@ struct HeartRatePlot: View {
                 }
                 ForEach(trace.marks) { mark in
                     let isPicked = mark.id == picked
-                    HeartRateDot(
-                        radius: isPicked ? radius + 2.5 : radius,
-                        opacity: lit == nil || lit == mark.exercise || isPicked ? 1 : dim,
-                        fade: fade,
-                    )
-                    .position(room.point(drawn.dots[mark.id] ?? mark.place))
-                    .zIndex(isPicked ? 2 : lit == mark.exercise ? 1 : 0)
+                    HeartRateDot(radius: isPicked ? radius + 2.5 : radius)
+                        .position(room.point(drawn.dots[mark.id] ?? mark.place))
+                        .zIndex(isPicked ? 2 : 0)
                 }
             }
         }
@@ -68,10 +42,8 @@ struct HeartRatePlot: View {
 }
 
 /// A set on the line, ringed in the screen's own color to part it from the line and its neighbors.
-private struct HeartRateDot: View {
+struct HeartRateDot: View {
     let radius: CGFloat
-    let opacity: Double
-    let fade: Animation?
 
     var body: some View {
         let ring = HeartRateMetrics.ring
@@ -79,7 +51,6 @@ private struct HeartRateDot: View {
             Circle().fill(.pp(.background))
             Circle().fill(.pp(.done))
                 .padding(ring)
-                .animation(fade) { $0.opacity(opacity) }
         }
         .frame(width: 2 * (radius + ring), height: 2 * (radius + ring))
     }

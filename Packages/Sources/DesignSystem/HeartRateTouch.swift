@@ -14,6 +14,7 @@ struct HeartRateTouch: ViewModifier {
     let forget: () -> Void
 
     @State private var width: CGFloat = 1
+    @Environment(\.layoutDirection) private var layoutDirection
 
     func body(content: Content) -> some View {
         content
@@ -23,9 +24,11 @@ struct HeartRateTouch: ViewModifier {
             #endif
     }
 
+    /// The line starts at the right in a right-to-left layout, and `x` is always from the left.
     private func share(_ x: CGFloat) -> Double {
         let side = HeartRateMetrics.dot(of: 0)
-        return Double((x - side) / max(width - trailing - 2 * side, 1))
+        let along = layoutDirection == .rightToLeft ? width - x : x
+        return Double((along - side) / max(width - trailing - 2 * side, 1))
     }
 }
 

@@ -7,16 +7,15 @@ import WorkoutStore
 /// (`FinishedScreen`), where what differed from the plan can change next time's, and opened from
 /// Log, where the plan is only told.
 ///
-/// From the top: its name and when it was; in large figures its average heart rate, where there is
-/// any, its length, and its sets; and each exercise once, in the order first done, with what was
-/// done in purple and at most one note trailing. Right after Finish the note is how it went against
-/// its plan, or once next time asks for something else, that; in Log it is how it moved since the
-/// last time.
+/// From the top: its name and when it was; its length and its sets in large figures; its heart
+/// rate, where there is any, which stays at the bar as the rest scrolls; and each exercise once, in
+/// the order first done, with what was done in purple and at most one note trailing. Right after
+/// Finish the note is how it went against its plan, or once next time asks for something else,
+/// that; in Log it is how it moved since the last time.
 ///
 /// The heart rate is the Watch's own right after Finish, else what Apple Health has of it, or in
-/// Log a line that offers to ask. It runs down the list's leading side (`HeartRateList`), and a tap
-/// on its average opens the chart of it under the figures (`HeartRateChart`). A workout of one
-/// exercise has no line, and its chart is open from the start.
+/// Log a line that offers to ask. Its chart lights the part of the line whose exercises are on the
+/// screen, or the one open (`HeartRateChart`).
 ///
 /// A tap on an exercise opens it in place, one at a time, on its sets to put right and, after
 /// Finish, next time's numbers (`OpenedExercise`). After Finish, an exercise with no set done is
@@ -44,8 +43,6 @@ struct FinishedWorkoutView: View {
     /// Whether that is known, or has been waited for long enough (`longestWait`): until then what
     /// the heart rate makes room for isn't shown, so nothing moves as it comes.
     @State private var isReady = false
-    /// Whether the heart rate's chart has been tapped open or shut, from how it starts.
-    @State private var isChartTurned = false
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var isNameFocused: Bool
     @Environment(\.locale) private var locale
@@ -128,17 +125,12 @@ struct FinishedWorkoutView: View {
             FinishedHeartRate($0, exercises: logged, locale: locale)
         }
         let isShown = hasArrived && isReady
-        return ExerciseScroll(open: $open) {
+        return ExerciseScroll(heartRate?.chart, isChartShown: isShown, open: $open) {
             FoldStack {
                 title(workoutSession)
-                FinishedFigures(
-                    workoutSession: workoutSession,
-                    heartRate: heartRate,
-                    isChartTurned: $isChartTurned,
-                    startsOpen: logged.count == 1,
-                )
-                .padding(.top, Spacing.lg)
-                .opacity(isShown ? 1 : 0)
+                figures(workoutSession)
+                    .padding(.top, Spacing.lg)
+                    .opacity(isShown ? 1 : 0)
                 if place == .log, readings == nil, fromHealth == .offers {
                     offer(workoutSession)
                         .padding(.top, Spacing.lg)
@@ -179,9 +171,9 @@ struct FinishedWorkoutView: View {
                     .map { ($0.exercise.id, $0.change) },
             ) { first, _ in first }
         } ?? [:]
-        return HeartRateList(heartRate?.side) {
+        return FoldStack {
             ForEach(logged) { exercise in
-                row(exercise, change: changes[exercise.id], heartRate?.levels[exercise.id])
+                row(exercise, change: changes[exercise.id], heartRate?.beats[exercise.id])
             }
             if place == .afterFinish, let notDone = finished?.notDoneText(locale: locale) {
                 Text(notDone)
@@ -210,10 +202,23 @@ struct FinishedWorkoutView: View {
         }
     }
 
+    private func figures(_ workoutSession: WorkoutSession) -> some View {
+        let length = workoutSession.lengthFigure(locale: locale)
+        let sets = workoutSession.setsDone
+        return WorkoutFigures(
+            length: .init(length.number, length.unit),
+            sets: .init(
+                sets.formatted(.number.locale(locale)),
+                sets == 1 ? "set" : "sets",
+            ),
+            spoken: workoutSession.spokenFigures(locale: locale),
+        )
+    }
+
     private func row(
         _ exercise: LoggedExercise,
         change: Change?,
-        _ heartRate: HeartRateLevels.Exercise?,
+        _ heartRate: HeartRateBeats.Exercise?,
     ) -> some View {
         let isOpen = open == exercise.id
         let finished = place == .afterFinish ? finished : nil

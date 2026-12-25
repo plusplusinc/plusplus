@@ -1,18 +1,15 @@
 import SwiftUI
 
-/// The words over the chart: what is picked out in it, else its title and `figures`, on one line
-/// where they fit, else under the title, one to a line at the accessibility sizes. A name too long
-/// to sit
-/// beside its figures takes two lines, and where any of the workout's would, the heading always
-/// has room for two, so it is one height whatever it says.
+/// The words over a heart rate chart: its title and `figures`, on one line where they fit, else
+/// the figures under the title, one to a line at the accessibility sizes; or a running workout's
+/// set picked out in it. It is one height whichever it says.
 struct HeartRateHeading: View {
     var title = Self.usualTitle
     let figures: [String]
     /// The widest the figures get, whose room is there before they are.
     var room: [String] = []
-    let marks: [HeartRateTrace.Mark]
-    let exercises: [HeartRateTrace.Exercise]
-    let picked: HeartRateTrace.Mark?
+    var marks: [HeartRateTrace.Mark] = []
+    var picked: HeartRateTrace.Mark?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -22,16 +19,9 @@ struct HeartRateHeading: View {
             // A longer title comes with no figures, so it needs no room beside them.
             resting(room.isEmpty ? figures : room, under: Self.usualTitle)
                 .hidden()
-            // With no exercises, as in a workout still running, any set's.
-            if exercises.isEmpty, let mark = marks.first {
+            if let mark = marks.first {
                 line(name(mark.name), detail: mark.detail)
                     .hidden()
-            }
-            ForEach(exercises) { exercise in
-                if let mark = marks.first(where: { $0.exercise == exercise.id }) {
-                    line(name(mark.name), detail: mark.detail)
-                        .hidden()
-                }
             }
             if let picked {
                 // A new view for each set, at once, to keep up with the finger: one kept showed
@@ -82,10 +72,8 @@ struct HeartRateHeading: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.sm))
         return layout {
             title
-                // At the accessibility sizes there is room, as the page scrolls.
-                // With no exercises to make room for, as in a workout still running, one line.
-                .lineLimit(isStacked ? nil : exercises.isEmpty ? 1 : 2)
-                // One longer than two lines, a little smaller rather than cut.
+                .lineLimit(isStacked ? nil : 1)
+                // One longer than that, a little smaller rather than cut.
                 .minimumScaleFactor(0.75)
             if !isStacked {
                 Spacer(minLength: 0)

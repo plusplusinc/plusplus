@@ -1,4 +1,4 @@
-import CoreGraphics
+import SwiftUI
 
 /// What a `HeartRateChart` draws: a workout's heart rate from its start, 0 across, to its end, 1,
 /// and from the bottom of its scale, 0 up, to the top, 1.
@@ -31,7 +31,7 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
         }
     }
 
-    /// An exercise and the stretches of the line it drove.
+    /// An exercise and the stretches of the line it drove, in order.
     public struct Exercise: Equatable, Identifiable, Sendable {
         public let id: String
         let stretches: [ClosedRange<Double>]
@@ -60,6 +60,7 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
     /// The workout's own figures, as they read, on one line where they fit it.
     let figures: [String]
     let marks: [Mark]
+    /// In their list's order.
     let exercises: [Exercise]
     let spoken: String
 
@@ -79,29 +80,6 @@ public nonisolated struct HeartRateTrace: Equatable, Sendable {
         self.exercises = exercises
         self.spoken = spoken
     }
-
-    /// The line over `stretches` alone, cut at their ends.
-    static func runs(_ runs: [[CGPoint]], in stretches: [ClosedRange<Double>]) -> [[CGPoint]] {
-        stretches.flatMap { stretch in
-            runs.compactMap { run -> [CGPoint]? in
-                guard let first = run.first, let last = run.last else { return nil }
-                let start = max(stretch.lowerBound, first.x)
-                let end = min(stretch.upperBound, last.x)
-                guard start < end else { return nil }
-                return [point(on: run, at: start)]
-                    + run.filter { $0.x > start && $0.x < end }
-                    + [point(on: run, at: end)]
-            }
-        }
-    }
-
-    private static func point(on run: [CGPoint], at x: Double) -> CGPoint {
-        guard let after = run.firstIndex(where: { $0.x >= x }) else { return run[run.count - 1] }
-        guard after > 0 else { return run[0] }
-        let (one, other) = (run[after - 1], run[after])
-        let share = other.x > one.x ? (x - one.x) / (other.x - one.x) : 1
-        return CGPoint(x: x, y: one.y + (other.y - one.y) * share)
-    }
 }
 
 extension [HeartRateTrace.Mark] {
@@ -115,6 +93,17 @@ extension [HeartRateTrace.Mark] {
         let place = picked.flatMap { mark in firstIndex { $0.id == mark.id } }
         let next = place.map { $0 + steps } ?? (steps > 0 ? 0 : count - 1)
         return indices.contains(next) ? self[next] : nil
+    }
+
+    nonisolated func step(
+        _ direction: AccessibilityAdjustmentDirection,
+        from picked: Element?,
+    ) -> Element? {
+        switch direction {
+        case .increment: step(1, from: picked)
+        case .decrement: step(-1, from: picked)
+        @unknown default: nil
+        }
     }
 
     /// "3 sets", for VoiceOver.

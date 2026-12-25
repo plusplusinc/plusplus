@@ -32,7 +32,7 @@ struct OpenedExercise: View {
     /// The workout just finished, where there is a next time to set.
     let finished: FinishedWorkout?
     let review: ReviewText?
-    let heartRate: HeartRateLevels.Exercise?
+    let heartRate: HeartRateBeats.Exercise?
 
     @State private var editor: Editor?
     /// The side picked of each set done one side at a time, by the whole set; none for its first.
@@ -53,8 +53,8 @@ struct OpenedExercise: View {
                         .accessibilityLabel(review.spoken)
                         .padding(.bottom, Spacing.sm)
                 }
-                ForEach(Array(sets.enumerated()), id: \.element.id) { index, set in
-                    row(set, index)
+                ForEach(sets) { set in
+                    row(set)
                 }
             }
             if let finished, !finished.rowsToSet(of: exercise.id).isEmpty {
@@ -68,7 +68,7 @@ struct OpenedExercise: View {
         }
     }
 
-    private func row(_ set: ReviewedSet, _ index: Int) -> some View {
+    private func row(_ set: ReviewedSet) -> some View {
         let isOpen = openSet == set.id
         let beats = heartRate?.sets.first { $0.set == set.id }
         let shown = set.editable.first { $0.id == sides[set.id] } ?? set.editable.first
@@ -82,7 +82,6 @@ struct OpenedExercise: View {
                 isExpanded: isOpen,
                 open: shown == nil ? nil : { toggle(set) },
             )
-            .heartRateSet(index)
             Fold(isOpen: isOpen) {
                 if let shown {
                     VStack(spacing: Spacing.sm) {
