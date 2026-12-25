@@ -187,7 +187,16 @@ struct WorkoutLauncher: View {
             return PhoneLink(session: session, mirror: watch.mirror, queue: watch.queue)
         }
         #endif
-        return PhoneLink(session: session, mirror: .live, queue: .live)
+        return PhoneLink(session: session, mirror: .live, queue: .live, awake: awake)
+    }
+
+    /// None beside a fake Health, whose permission says nothing about HealthKit's.
+    private var awake: AwakeSession {
+        #if DEBUG
+        LaunchOptions.healthClient == nil ? .live : .unavailable
+        #else
+        .live
+        #endif
     }
 
     private var healthClient: HealthClient {
