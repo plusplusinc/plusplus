@@ -30,7 +30,7 @@ struct PlanReaderTests {
         Push day
         Bench press 3x5
         Felt great about this one!
-        20 min AMRAP
+        Finish with a 10-min AMRAP of burpees
         """)
         #expect(plan.workouts.map(\.name) == ["Push day"])
         #expect(plan.workouts.first?.rows.map(\.text) == ["Bench press 3x5"])

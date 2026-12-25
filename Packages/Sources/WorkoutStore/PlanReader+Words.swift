@@ -87,7 +87,9 @@ enum PlanWords {
         let talk: Set = [
             "if", "you", "your", "i", "we", "it", "this", "that", "these", "when", "once", "after",
             "before", "aim", "add", "increase", "try", "keep", "make", "take", "use", "start",
-            "sleep", "eat", "drink", "week", "weeks", "goal", "here", "here's", "great", "hi",
+            "finish", "finally", "want", "sleep", "eat", "drink", "week", "weeks", "goal", "here",
+            "here's",
+            "great", "hi",
             "there", "do", "perform", "repeat", "stop", "work", "wait", "progress", "warm-up",
             "warmup", "warm", "cooldown", "total", "time", "duration", "deload", "note", "focus",
             "day", "days", "hold", "squeeze", "pause", "lower", "drive", "go", "rest", "min",

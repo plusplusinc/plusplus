@@ -88,7 +88,8 @@ extension PlanWords {
         guard !text.contains(/^\d+\s*rounds?\s+for\s+time\b/.ignoresCase()) else { return false }
         return text.contains(#/
             \b(?:emom|e2mom|tabata|for\x20time|every\x20minute\x20on\x20the\x20minute)\b|
-            ^(?:\d+[\x20-]?min\w*\s+)?amrap\b
+            \d+[\x20-]?min\w*\s+amrap\b|
+            ^amrap\b
             (?!\s+(?!in|for|of|the|as|to|with)[a-z])
         /#.ignoresCase())
     }
