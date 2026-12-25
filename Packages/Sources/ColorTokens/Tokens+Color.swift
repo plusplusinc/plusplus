@@ -101,7 +101,7 @@ extension Color {
     /// `Color.pp(.textPrimary)`. Call sites never reference a literal color. It resolves where
     /// it is drawn, from the environment (`isVoid`, the color scheme), so a choice changed
     /// at the root redraws every view under it with no change of identity.
-    public static func pp(_ token: ColorToken) -> Color {
+    public nonisolated static func pp(_ token: ColorToken) -> Color {
         Color(TokenColor(token: token))
     }
 }

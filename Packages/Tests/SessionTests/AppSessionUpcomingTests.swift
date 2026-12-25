@@ -109,6 +109,34 @@ struct AppSessionUpcomingTests {
         #expect(phone.titles == ["Push"])
     }
 
+    @Test("Every training day of the two weeks from today has its event, and no other day")
+    func calendarHoldsEveryTrainingDay() async throws {
+        let phone = FakeCalendars(.allowed)
+        let trained: Set = [2, 3, 5, 6, 7]
+        let session = await session(
+            calendar: WorkoutCalendar(client: phone.client, defaults: defaults),
+            days: trained,
+        )
+        // Midweek, noon on Wed, Nov 25, 2026, so today isn't a training day.
+        let calendar = Calendar.current
+        let noon = try #require(calendar.date(
+            from: DateComponents(year: 2026, month: 11, day: 25, hour: 12),
+        ))
+        session.now = { noon }
+        await read(session)
+        await session.calendar.choose(true)
+        await session.landCalendar()
+        let today = calendar.startOfDay(for: noon)
+        let days = (0 ..< 14)
+            .compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+            .filter { trained.contains(calendar.component(.weekday, from: $0)) }
+        let events = try #require(phone.ours.first?.events.map(\.event.startsAt).sorted())
+        #expect(days.count == 10)
+        #expect(events == days.compactMap {
+            calendar.date(bySettingHour: 23, minute: 59, second: 0, of: $0)
+        })
+    }
+
     @Test("A change to the plan, a name, the finishes, or the day reaches it with no call")
     func followsEveryChange() async throws {
         let session = await session()

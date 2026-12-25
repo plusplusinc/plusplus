@@ -75,6 +75,20 @@ public struct WorkoutCalendarWriter: Sendable {
         await keep(written.updated(own: own, by: changes, clearing: past) + placed(added))
     }
 
+    /// The calendar with an id as it is now, read back after a write: nil unless every workout
+    /// coming in `plan` has its event in it, among those this install wrote.
+    public func saved(
+        _ plan: CalendarPlan,
+        in id: String,
+        written: [PlacedEvent],
+        now: Date,
+    ) async -> ListedCalendar? {
+        let own = await written.own(among: client.events(id, reach(from: now)))
+        let starts = Set(own.map(\.event.startsAt))
+        guard plan.upcoming.allSatisfy({ starts.contains($0.startsAt) }) else { return nil }
+        return await client.calendars().first { $0.id == id }
+    }
+
     /// Deletes the calendar, or, where anything else is in it, only the app's events. False where
     /// the calendar isn't found, so it is still to be deleted.
     public func remove(

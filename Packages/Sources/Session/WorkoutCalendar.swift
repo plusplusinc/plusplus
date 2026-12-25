@@ -12,6 +12,14 @@ public enum CalendarStatus: Sendable {
     case refused
 }
 
+/// How the last write of the workouts coming went, as the screen shows it.
+public enum CalendarSave: Equatable, Sendable {
+    /// They were all found in the calendar after it: its name and its color as they are in
+    /// Calendar, and when the next of them starts.
+    case saved(name: String, color: CalendarColor, next: Date)
+    case failed
+}
+
 /// The workouts coming, kept in a calendar of the app's own: whether they are, chosen on this
 /// device and kept on it with the calendar's id and its events', as iOS's permission is; the ask
 /// for that permission; and the calendar, kept to the plan the session hands over
@@ -30,6 +38,9 @@ public final class WorkoutCalendar {
     private var isMissing = false
     /// As of the last read; nil until the first.
     private var access: CalendarAccess?
+    /// How the last write went; nil before the first since it was turned on, and with no workout
+    /// coming.
+    private var lastSave: CalendarSave?
     /// How many choices to turn it on are waiting on iOS's prompt.
     private var asking = 0
 
@@ -79,6 +90,14 @@ public final class WorkoutCalendar {
         asking > 0 || status == .on
     }
 
+    /// Whether the workouts coming are in the calendar, read from it after each write and never
+    /// taken from the switch. Nil while there is nothing to say: it is off or refused, its first
+    /// write is under way, or no workout is coming. A write that fails with another to follow at
+    /// once isn't shown as failed.
+    public var save: CalendarSave? {
+        status == .on ? lastSave : nil
+    }
+
     /// Turns it on or off. The one place iOS is asked for permission: turned on without it, its
     /// prompt comes up, and this returns once it is answered. Refused, the choice is kept, so the
     /// calendar starts once access is given in iOS Settings. Off, the calendar is deleted.
@@ -98,6 +117,7 @@ public final class WorkoutCalendar {
         keep(isOn)
         makesAnother = isOn
         isMissing = false
+        lastSave = nil
         refresh()
     }
 
@@ -159,8 +179,13 @@ public final class WorkoutCalendar {
     }
 
     private func writeOnce() async {
-        guard access == .allowed else { return }
+        guard access == .allowed else {
+            // Allowed again, it says nothing until it has looked.
+            lastSave = nil
+            return
+        }
         let writer = WorkoutCalendarWriter(client: client)
+        var save: CalendarSave?
         do {
             if !isOn {
                 guard let id else { return }
@@ -169,14 +194,23 @@ public final class WorkoutCalendar {
                     written = []
                 }
             } else if let plan {
-                try await write(plan, with: writer)
+                save = try await write(plan, with: writer)
             }
         } catch {
             Logger.session.error("The calendar wasn't written: \(error)")
+            save = .failed
+        }
+        // Something changed meanwhile, so the write that follows at once has the answer.
+        if !isStale, save != lastSave {
+            lastSave = save
         }
     }
 
-    private func write(_ plan: CalendarPlan, with writer: WorkoutCalendarWriter) async throws {
+    /// Writes `plan`, and returns what the calendar then holds; nil with nothing to say.
+    private func write(
+        _ plan: CalendarPlan,
+        with writer: WorkoutCalendarWriter,
+    ) async throws -> CalendarSave? {
         let choice = choices
         let place = await writer.place(
             for: plan,
@@ -198,10 +232,16 @@ public final class WorkoutCalendar {
             case .refused: keep(false)
             }
         }
-        guard case let .found(found) = place else { return }
+        guard case let .found(found) = place else { return nil }
         try await writer
             .write(plan, in: found, written: written, now: now()) { @MainActor [weak self] in
                 self?.written = $0
             }
+        guard let next = plan.upcoming.first else { return nil }
+        guard let saved = await writer.saved(plan, in: found, written: written, now: now()) else {
+            Logger.session.error("The calendar was written, but not every workout is in it")
+            return .failed
+        }
+        return .saved(name: saved.title, color: saved.color, next: next.startsAt)
     }
 }
