@@ -24,8 +24,8 @@ public final class WorkoutReminders {
     public private(set) var lead: ReminderLead
     /// As of the last read; nil until the first.
     private var access: ReminderAccess?
-    /// A choice is being made, iOS's prompt perhaps up.
-    private var isChoosing = false
+    /// How many choices are being made, iOS's prompt perhaps up for one.
+    private var choosing = 0
 
     @ObservationIgnored let client: ReminderClient
     @ObservationIgnored private let defaults: UserDefaults
@@ -70,25 +70,32 @@ public final class WorkoutReminders {
     /// The choice as a screen shows it picked: off while none can come and nothing says so, as on
     /// a new phone, where the choice came over and the permission didn't.
     public var shownLead: ReminderLead {
-        isChoosing || status != .off ? lead : .off
+        choosing > 0 || status != .off ? lead : .off
     }
 
     /// Chooses how long before. The one place iOS is asked for permission: at the first choice
     /// but off, its prompt comes up, and this returns once it is answered. Refused, the choice is
     /// kept, so reminders start once notifications are turned on in iOS Settings.
+    ///
+    /// It reads iOS's answer itself, and goes by that whatever a `refresh()` meanwhile reads: the
+    /// prompt coming up and going has the app come back to the front, which refreshes.
     public func choose(_ lead: ReminderLead) async {
-        isChoosing = true
-        defer { isChoosing = false }
+        choosing += 1
+        defer { choosing -= 1 }
         self.lead = lead
         defaults.set(lead.rawValue, forKey: Self.leadKey)
-        await refresh()
-        guard self.lead != .off, access == .notAsked else { return }
-        do {
-            try await client.ask()
-        } catch {
-            Logger.session.error("Notifications weren't asked for: \(error)")
+        var answer = await client.access()
+        if self.lead != .off, answer == .notAsked {
+            do {
+                try await client.ask()
+            } catch {
+                Logger.session.error("Notifications weren't asked for: \(error)")
+            }
+            answer = await client.access()
         }
-        await refresh()
+        // One still being read may be from before the prompt was answered.
+        readsBegun += 1
+        take(answer)
     }
 
     /// Reads iOS's answer again, and brings what is scheduled to it, at launch and as the app
@@ -99,14 +106,21 @@ public final class WorkoutReminders {
         let read = readsBegun
         let answer = await client.access()
         guard read == readsBegun else { return }
+        take(answer)
+    }
+
+    private func take(_ answer: ReminderAccess) {
         if access != answer {
             access = answer
         }
         schedule()
     }
 
-    /// Takes the workouts to remind of, as the session hands them over at each change.
+    /// Takes the workouts to remind of, as the session hands them over at each change to what
+    /// they are worked out from, an edit to the open workout too: the same ones as before, with
+    /// their reminders sent, need nothing.
     func follow(_ upcoming: [UpcomingWorkout]) {
+        guard upcoming != self.upcoming || sent == nil else { return }
         self.upcoming = upcoming
         schedule()
     }

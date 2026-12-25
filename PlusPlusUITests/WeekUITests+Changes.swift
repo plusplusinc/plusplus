@@ -70,6 +70,27 @@ extension WeekUITests {
             }
     }
 
+    /// Routine's Time row, from None to 6:05 PM in its sheet. How times step and show is
+    /// `WorkoutTimesTests`'.
+    func setTime(in app: XCUIApplication) {
+        XCTContext.runActivity(named: "Time, set in its sheet, shows on its row") { _ in
+            let time = app.buttons["week.time"]
+            XCTAssertEqual(time.value as? String, "None")
+            time.tap()
+            let constant = app.buttons["Constant"]
+            XCTAssertTrue(constant.appears(), "Time opened no sheet")
+            XCTAssertTrue(constant.settles(), "The sheet kept rising")
+            constant.tap()
+            let increase = app.buttons["Increase"]
+            XCTAssertTrue(increase.appears(), "Constant opened no keys")
+            XCTAssertTrue(increase.settles(), "The keys kept moving")
+            increase.tapAtCenter()
+            app.buttons["Close"].tap()
+            XCTAssertTrue(constant.disappears(), "Close left the sheet up")
+            XCTAssertEqual(time.value(becoming: "6:05\u{A0}PM"), "6:05\u{A0}PM")
+        }
+    }
+
     /// With Shuffle on, a row held and dragged over the next moves nothing and opens nothing.
     func shuffleHoldMovesNothing(in app: XCUIApplication) {
         XCTContext.runActivity(named: "With Shuffle on, a hold and drag moves nothing") { _ in

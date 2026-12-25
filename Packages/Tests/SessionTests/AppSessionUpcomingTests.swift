@@ -158,6 +158,40 @@ struct AppSessionUpcomingTests {
         #expect(session.screen == .workout)
     }
 
+    @Test("A tap while something covers the app opens nothing, and the next one after it does")
+    func tapUnderCover() async {
+        let session = await session(on: pull)
+        await read(session)
+        var covers = [true]
+        session.followReminderTaps { covers.popLast() ?? false }
+        fake.tap()
+        #expect(await eventually { covers.isEmpty })
+        #expect(session.current.id == pull.id)
+        fake.tap()
+        #expect(await eventually { session.current.id == push.id })
+    }
+
+    @Test("A tap on a finished workout's page, just finished or in Log, opens the one up next")
+    func tapFromFinished() async throws {
+        let session = await session()
+        await read(session)
+        session.start(on: push.id)
+        let done = try #require(session.workoutSession?.id)
+        session.finish()
+        session.showFinished()
+        #expect(session.screen == .finished)
+        await session.openWorkoutUp()
+        #expect(session.current.id == pull.id)
+        #expect(session.screen == .workout)
+        #expect(!session.isDrawerLocked)
+
+        session.openWorkoutSession(done)
+        #expect(session.screen == .workoutSession(done))
+        await session.openWorkoutUp()
+        #expect(session.current.id == pull.id)
+        #expect(session.screen == .workout)
+    }
+
     @Test("A tap leaves the workout up as it shows, pushed or not")
     func tapLeavesOneShowing() async {
         let session = await session()

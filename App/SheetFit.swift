@@ -28,6 +28,9 @@ struct FittingSheet<Content: View>: View {
 
     @State private var fitted = SheetFit()
     @State private var position = ScrollPosition()
+    /// `needsEnd` has turned true, and the sheet hasn't come to its new height: scrolled to before
+    /// then, the end is where it was.
+    @State private var owesEnd = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -37,13 +40,7 @@ struct FittingSheet<Content: View>: View {
                 content.padding(Spacing.md)
             }
             .scrollPosition($position)
-            .onChange(of: needsEnd) {
-                if needsEnd {
-                    withAnimation(reduceMotion ? nil : .tapChange) {
-                        position.scrollTo(edge: .bottom)
-                    }
-                }
-            }
+            .onChange(of: needsEnd) { owesEnd = needsEnd }
             .scrollBounceBehavior(.basedOnSize)
             .onScrollGeometryChange(for: CGFloat?.self, of: fittingHeight) { _, height in
                 fit(height)
@@ -78,6 +75,12 @@ struct FittingSheet<Content: View>: View {
         guard let height else { return }
         withAnimation(fitted.height == nil ? nil : .tapChange) {
             fitted.move(to: height)
+        } completion: {
+            guard owesEnd else { return }
+            owesEnd = false
+            withAnimation(reduceMotion ? nil : .tapChange) {
+                position.scrollTo(edge: .bottom)
+            }
         }
     }
 }

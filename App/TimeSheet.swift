@@ -29,10 +29,21 @@ struct TimeSheet: View {
     }
 
     var body: some View {
-        FittingSheet(title: "Time", needsEnd: session.reminders.status == .refused) {
+        let isTimed = times.choice != .none
+        FittingSheet(
+            title: "Time",
+            needsEnd: isTimed && session.reminders.status == .refused,
+        ) {
             VStack(spacing: Spacing.sm) {
-                TimesCard(choice: choice, lines: lines, onStep: step)
-                if times.choice != .none {
+                TimesCard(
+                    choices: [(.none, "None"), (.constant, "Constant"), (.variable, "Variable")],
+                    selection: choice,
+                    isOpen: isTimed,
+                    isByDay: isByDay,
+                    lines: lines,
+                    onStep: step,
+                )
+                if isTimed {
                     reminder
                         .transition(.opacity)
                 }
@@ -57,27 +68,37 @@ struct TimeSheet: View {
 
     // MARK: The times
 
-    private var choice: Binding<TimeChoice> {
-        Binding { TimeChoice(times.choice) } set: { choice in
+    private var choice: Binding<WorkoutTimes.Choice> {
+        Binding { times.choice } set: { choice in
             withAnimation(reduceMotion ? nil : .tapChange) {
                 var new = times
-                new.choose(.init(choice))
+                new.choose(choice)
                 change(to: new)
             }
         }
     }
 
+    private var days: [TrainingDay] {
+        TrainingDay.chosen(session.weekPlan.trainingDays, in: .current)
+    }
+
+    /// Whether each day shows its own time: while Variable, unless no day is chosen, when the one
+    /// they would all take shows, as Routine's row has it.
+    private var isByDay: Bool {
+        times.choice == .variable && !session.weekPlan.trainingDays.isEmpty
+    }
+
     /// The training days, each at its own time while Variable. One time shows on a line whose
     /// name doesn't, so with no day chosen it still has one.
     private var lines: [SetSteps.Line] {
-        let isVariable = times.choice == .variable
-        let days = TrainingDay.chosen(session.weekPlan.trainingDays, in: .current)
-        guard !isVariable, days.isEmpty else {
-            return days.enumerated().map { index, day in
-                line(index + 1, named: day.short, spoken: day.name, on: day.weekday)
-            }
+        let lines = days.enumerated().map { index, day in
+            line(index + 1, named: day.short, spoken: day.name, on: day.weekday)
         }
-        return [line(1, named: "", spoken: "", on: nil)]
+        return lines.isEmpty ? [line(1, named: "", spoken: "", on: nil)] : lines
+    }
+
+    private func time(on day: Int?) -> Int {
+        day.flatMap(times.time) ?? times.usual ?? WorkoutTimes.start
     }
 
     private func line(
@@ -86,7 +107,7 @@ struct TimeSheet: View {
         spoken: String,
         on day: Int?,
     ) -> SetSteps.Line {
-        let time = day.flatMap(times.time) ?? times.usual ?? WorkoutTimes.start
+        let time = time(on: day)
         let text = WorkoutTimes.text(of: time, locale: locale)
         return SetSteps.Line(
             id: id,
@@ -103,10 +124,8 @@ struct TimeSheet: View {
     }
 
     private func step(_ line: SetSteps.Line.ID, _ key: StepKey) {
-        let days = TrainingDay.chosen(session.weekPlan.trainingDays, in: .current)
-        let day = days.indices.contains(line - 1) ? days[line - 1].weekday : nil
-        let time = day.flatMap(times.time) ?? times.usual ?? WorkoutTimes.start
-        if let next = WorkoutTimes.stepped(time, by: StepDirection(key)) {
+        let day = isByDay ? days[line - 1].weekday : nil
+        if let next = WorkoutTimes.stepped(time(on: day), by: StepDirection(key)) {
             set(next, on: day)
         }
     }
@@ -154,26 +173,6 @@ struct TimeSheet: View {
         }
         .animation(reduceMotion ? nil : .tapChange, value: reminders.shownLead)
         .animation(reduceMotion ? nil : .tapChange, value: reminders.status)
-    }
-}
-
-extension TimeChoice {
-    fileprivate init(_ choice: WorkoutTimes.Choice) {
-        self = switch choice {
-        case .none: .none
-        case .constant: .constant
-        case .variable: .variable
-        }
-    }
-}
-
-extension WorkoutTimes.Choice {
-    fileprivate init(_ choice: TimeChoice) {
-        self = switch choice {
-        case .none: .none
-        case .constant: .constant
-        case .variable: .variable
-        }
     }
 }
 

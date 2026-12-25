@@ -36,10 +36,19 @@ extension StoreUpgradeTests {
         try await Self.expectGarage(store.workoutsByRecency(weightUnit: .pounds).last, ids)
         #expect(try await store.finishedWorkoutSessions() == [sessions[0], sessions[1]])
         var plan = try await store.weekPlan()
-        #expect(plan.trainingDays == [2, 4, 6])
-        #expect(plan.order == [ids.garageID, ids.shortID])
-        #expect(plan.shuffle?.round == 2)
-        #expect(plan.times == WorkoutTimes())
+        #expect(plan == WeekPlan(
+            trainingDays: [2, 4, 6],
+            order: [ids.garageID, ids.shortID],
+            ordering: .shuffle,
+            seed: 11,
+            shuffle: WeekPlan.Shuffle(
+                seed: 11,
+                round: 2,
+                roundStart: StoreWholeFixture.at(41),
+                carried: nil,
+            ),
+            times: WorkoutTimes(),
+        ))
 
         // Every day matching the usual time is still one for each, and Constant and None keep
         // every time set.

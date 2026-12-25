@@ -43,6 +43,29 @@ struct WorkoutRemindersTests {
         #expect(fake.waiting == [])
     }
 
+    @Test(
+        "The first choice asks though a refresh overtakes it, and one from before the answer loses",
+    )
+    func chooseOverRefreshes() async {
+        let fake = FakeReminders(.notAsked)
+        // The choice's first read, and a refresh begun after it.
+        let (first, refresh) = (Hold(), Hold())
+        fake.holds.withLock { $0 = [first, refresh] }
+        let reminders = reminders(fake)
+        let choice = Task { await reminders.choose(.tenMinutes) }
+        #expect(await eventually { fake.holds.withLock { $0.count } == 1 })
+        let overtaking = Task { await reminders.refresh() }
+        #expect(await eventually { fake.holds.withLock { $0.isEmpty } })
+        first.letGo()
+        await choice.value
+        #expect(fake.asks.withLock { $0 } == 1)
+        #expect(reminders.status == .on)
+        refresh.letGo()
+        await overtaking.value
+        #expect(reminders.status == .on)
+        #expect(reminders.shownLead == .tenMinutes)
+    }
+
     @Test("Refused, it says so and schedules none, until turned on in iOS Settings")
     func refused() async {
         let fake = FakeReminders(.notAsked)
@@ -94,6 +117,30 @@ struct WorkoutRemindersTests {
         await reminders.landed()
         #expect(fake.sets.withLock { $0.count } == sent)
         await reminders.refresh()
+        await reminders.landed()
+        #expect(fake.sets.withLock { $0.count } == sent + 1)
+    }
+
+    @Test("The same workouts coming are not worked into reminders again, unless the send failed")
+    func followsOnlyChanges() async {
+        let fake = FakeReminders(.allowed)
+        var clockReads = 0
+        let reminders = WorkoutReminders(client: fake.client, defaults: defaults) {
+            clockReads += 1
+            return .now
+        }
+        reminders.follow(upcoming)
+        await reminders.choose(.tenMinutes)
+        await reminders.landed()
+        let before = clockReads
+        #expect(before > 0)
+        reminders.follow(upcoming)
+        #expect(clockReads == before)
+        fake.failsNext.withLock { $0 = true }
+        await reminders.choose(.fiveMinutes)
+        await reminders.landed()
+        let sent = fake.sets.withLock { $0.count }
+        reminders.follow(upcoming)
         await reminders.landed()
         #expect(fake.sets.withLock { $0.count } == sent + 1)
     }

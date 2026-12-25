@@ -29,13 +29,22 @@ struct TimeSnapshotTests {
         .background(Color.pp(.background))
     }
 
+    private enum Choice {
+        case none
+        case constant
+        case variable
+    }
+
     private func times(
-        _ choice: TimeChoice,
+        _ choice: Choice,
         onStep: @escaping (Int, StepKey) -> Void = { _, _ in },
     ) -> some View {
         let days = [("Mon", "Monday", 1080.0), ("Tue", "Tuesday", 420), ("Thu", "Thursday", 1080)]
         return TimesCard(
-            choice: .constant(choice),
+            choices: [(.none, "None"), (.constant, "Constant"), (.variable, "Variable")],
+            selection: .constant(choice),
+            isOpen: choice != .none,
+            isByDay: choice == .variable,
             lines: days.enumerated().map { index, day in
                 let time = choice == .variable ? day.2 : 1080
                 let text = time == 420 ? "7:00\u{A0}AM" : "6:00\u{A0}PM"
@@ -169,6 +178,26 @@ struct TimeSnapshotTests {
         // None: no key and no ruler left behind.
         let none = try AccessibilityTree.nodes(of: times(.none).frame(width: Self.width))
         #expect(none.allSatisfy { !["Decrease", "Increase"].contains($0.accessibilityLabel) })
+    }
+
+    /// Made anew, the title fades in over itself as the one before fades out.
+    @Test("From no time to one, the title stays the view it was")
+    func titleStays() throws {
+        let host = UIHostingController(rootView: times(.none))
+        let window = UIWindow.sceneless(hosting: host, at: .large)
+        defer { window.isHidden = true }
+        try AccessibilityTree.whileOn {
+            let title = {
+                window.settle()
+                return AccessibilityTree.nodes(under: host.view)
+                    .first { $0.accessibilityLabel == "Every training day" }
+            }
+            let before = try #require(title())
+            host.rootView = times(.constant)
+            let after = try #require(title())
+            #expect(after.accessibilityValue == "6:00\u{A0}PM")
+            #expect(after === before)
+        }
     }
 }
 

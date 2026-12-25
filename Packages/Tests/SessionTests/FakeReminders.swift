@@ -14,6 +14,8 @@ final class FakeReminders: Sendable {
     let sets = Mutex<[[Reminder]]>([])
     /// Whether the next set is refused.
     let failsNext = Mutex(false)
+    /// What the next reads of the permission wait on, one each, answering as it was when asked.
+    let holds = Mutex<[Hold]>([])
     private let taps: AsyncStream<Void>
     private let tapped: AsyncStream<Void>.Continuation
 
@@ -32,7 +34,11 @@ final class FakeReminders: Sendable {
 
     var client: ReminderClient {
         ReminderClient(
-            access: { self.access.withLock { $0 } },
+            access: {
+                let answer = self.access.withLock { $0 }
+                await self.holds.withLock { $0.isEmpty ? nil : $0.removeFirst() }?.waited()
+                return answer
+            },
             ask: {
                 self.asks.withLock { $0 += 1 }
                 let answer = self.answer.withLock { $0 }

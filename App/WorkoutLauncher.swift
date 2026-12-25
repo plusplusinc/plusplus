@@ -243,6 +243,8 @@ struct WorkoutLauncher: View {
             #if DEBUG
             if resetsStore {
                 try await LaunchOptions.resetStore(opened, weightUnit: weightUnit, namer: namer)
+                // An earlier launch's, of workouts now gone, which this one won't replace.
+                try await ReminderClient.live.replace([])
             }
             #endif
             return try await AppSession(
