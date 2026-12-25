@@ -41,9 +41,9 @@ public nonisolated struct HeartRateSideTrace: Equatable, Sendable {
 nonisolated enum HeartRateSide {
     /// Where the line is slowest, in line with the page's words over the list, and fastest.
     static let slowest = Spacing.md
-    static let fastest: CGFloat = 52
+    static let fastest: CGFloat = 44
     /// Where the rows' card starts, clear of the fastest dot, and their words.
-    static let card: CGFloat = 60
+    static let card: CGFloat = 52
     static let words = card + Spacing.sm
     static let dot: CGFloat = 5
     static let ring: CGFloat = 2

@@ -1,11 +1,10 @@
 import SwiftUI
 
 /// An exercise's `ValueRow`s as tiles side by side, each its label and its value on one line, all
-/// one size.
+/// one size, but for one whose words need more than its share, which takes it from the others.
 /// The open one's stepper sits under them at the full width, on a fill of its own, the tile
-/// outlined to say whose it is. Where any tile's words don't fit its share of the width, open or
-/// shut, each takes the whole width, its stepper right under it. One alone, and any number of them
-/// at the
+/// outlined to say whose it is. Where their words don't all fit in one row, open or shut, each
+/// takes the whole width, its stepper right under it. One alone, and any number of them at the
 /// accessibility sizes, are plain rows.
 public struct ValueTiles<Rows: View>: View {
     private let count: Int
@@ -58,28 +57,45 @@ nonisolated struct TileLayout: Layout {
         }
     }
 
+    /// How wide each tile is in one row, given how wide its words need it: the same, but for one
+    /// that needs more, which has just that. Nil where they don't fit.
+    static func columns(_ needed: [CGFloat], in width: CGFloat, spacing: CGFloat) -> [CGFloat]? {
+        let room = width - spacing * CGFloat(needed.count - 1)
+        guard !needed.isEmpty, needed.reduce(0, +) <= room else { return nil }
+        // Each round sets aside the ones over an even share of what is left.
+        var wide: Set<Int> = []
+        while true {
+            let left = room - wide.map { needed[$0] }.reduce(0, +)
+            let share = left / CGFloat(max(needed.count - wide.count, 1))
+            let more = needed.indices.filter { !wide.contains($0) && needed[$0] > share }
+            if more.isEmpty {
+                return needed.indices.map { wide.contains($0) ? needed[$0] : share }
+            }
+            wide.formUnion(more)
+        }
+    }
+
     /// Each one's frame, in the order handed over, the last ending lowest.
     private func frames(_ width: CGFloat, _ subviews: Subviews) -> [CGRect] {
         let tiles = stride(from: 0, to: subviews.count, by: 2)
-        let count = CGFloat(tiles.underestimatedCount)
-        let column = max((width - spacing * (count - 1)) / max(count, 1), 0)
-        let isRow = tiles.allSatisfy {
-            subviews[$0].sizeThatFits(.unspecified).width <= column
+        let columns = Self.columns(
+            tiles.map { subviews[$0].sizeThatFits(.unspecified).width },
+            in: width,
+            spacing: spacing,
+        )
+        let isRow = columns != nil
+        let sizes = tiles.enumerated().map { place, index in
+            subviews[index].sizeThatFits(.init(width: columns?[place] ?? width, height: nil))
         }
-        let offer = ProposedViewSize(width: isRow ? column : width, height: nil)
-        let tallest = isRow
-            ? tiles.map { subviews[$0].sizeThatFits(offer).height }.max() ?? 0 : nil
+        let tallest = sizes.map(\.height).max() ?? 0
         var frames: [CGRect] = []
+        var x: CGFloat = 0
         var y: CGFloat = 0
         for (place, index) in tiles.enumerated() {
-            let size = subviews[index].sizeThatFits(offer)
-            if isRow {
-                frames.append(CGRect(
-                    x: CGFloat(place) * (column + spacing),
-                    y: 0,
-                    width: column,
-                    height: tallest ?? size.height,
-                ))
+            let size = sizes[place]
+            if let columns {
+                frames.append(CGRect(x: x, y: 0, width: columns[place], height: tallest))
+                x += columns[place] + spacing
             } else {
                 y += place > 0 ? spacing : 0
                 frames.append(CGRect(x: 0, y: y, width: width, height: size.height))
@@ -87,7 +103,7 @@ nonisolated struct TileLayout: Layout {
             }
             guard subviews.indices.contains(index + 1) else { continue }
             if isRow {
-                y = max(y, tallest ?? 0)
+                y = max(y, tallest)
             }
             // A shut stepper takes no room, nor a gap over it.
             let height = subviews[index + 1]

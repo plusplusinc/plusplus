@@ -113,7 +113,7 @@ struct FinishedSnapshotTests {
                     ) { }
                         .heartRateSet(set)
                     if set == 1 {
-                        tiles(open: 1, weight: "145 lb")
+                        tiles(open: 1, weight: "102.5 lb")
                             .padding(.bottom, Spacing.sm)
                     }
                 }

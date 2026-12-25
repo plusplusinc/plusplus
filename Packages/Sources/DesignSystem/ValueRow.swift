@@ -140,7 +140,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
     private var header: some View {
         let stacked = dynamicTypeSize.isAccessibilitySize
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.sm))
-            : AnyLayout(HStackLayout(spacing: Spacing.sm))
+            : AnyLayout(HStackLayout(spacing: isTile ? 0 : Spacing.sm))
         return layout {
             VStack(alignment: .leading, spacing: Spacing.xxs) {
                 Text(label)
@@ -153,7 +153,7 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
                 }
             }
             if !stacked {
-                Spacer(minLength: isTile ? 0 : nil)
+                Spacer(minLength: isTile ? Spacing.sm : nil)
             }
             // The tag sits before the value in a row, on its far side from the label. Stacked, it
             // takes its own line under the value, so its reserved room never narrows the value
@@ -199,7 +199,8 @@ public struct ValueRow<Accessory: View, Footer: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         // The same room above and below whether or not there's a note.
-        .padding(Self.inset)
+        .padding(.vertical, Self.inset)
+        .padding(.horizontal, isTile ? ValueRowFill.tileInset : Self.inset)
         // Everything in it goes where the row goes, a number arriving as the row moves included.
         // On the header, whose width holds, not on the value: a value's own leading edge moves as
         // numbers come and go, and took the ones coming and going with it, across the row.

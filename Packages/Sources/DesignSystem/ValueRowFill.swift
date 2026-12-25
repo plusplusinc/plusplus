@@ -4,6 +4,8 @@ import SwiftUI
 /// sheet's rows (`NoteCard`) sits on the same, so the two read as one stack.
 enum ValueRowFill {
     static let inset = Spacing.md
+    /// A tile's words' from its sides, closer for two tiles to fit beside each other.
+    static let tileInset = Spacing.md - Spacing.xs
     /// The controls' own inset, at which a key's corners are concentric with the fill's.
     static let controlInset = Spacing.sm
     /// The height of the − and + keys where one pair stands alone.
