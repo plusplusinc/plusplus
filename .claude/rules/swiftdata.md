@@ -19,7 +19,7 @@ time. Every `@Model` follows these from the start:
 
 `Store` is the one `@ModelActor`, opened by `Store.open` with its own schema, versioned: every
 stored shape shipped so far is a `VersionedSchema` (`RoutineSchemaV1` to `V14`, then
-`StoreSchemaV15` to `V31`), and `StoreMigrationPlan` runs a lightweight stage between each but
+`StoreSchemaV15` to `V32`), and `StoreMigrationPlan` runs a lightweight stage between each but
 the two moving rows to renamed models, since a plain rename drops them silently. Staged
 migration refuses a store whose shape matches none of the plan's versions, so a shipped version
 never changes: a stored change is a new version, a new stage, and a test that opens the last
