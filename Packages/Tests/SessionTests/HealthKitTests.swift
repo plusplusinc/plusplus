@@ -22,6 +22,7 @@ struct HealthKitTests {
         (.highIntensityIntervals, .highIntensityIntervalTraining),
         (.cycling, .cycling),
         (.running, .running),
+        (.walking, .walking),
         (.rowing, .rowing),
         (.jumpRope, .jumpRope),
         (.flexibility, .flexibility),

@@ -10,8 +10,11 @@ struct ExerciseTests {
         ("Balance board hold", "Balance board"),
         ("Band external rotation", "Band"),
         ("Band internal rotation", "Band"),
+        ("Band lat pulldown", "Band"),
         ("Band pull-apart", "Band"),
+        ("Band row", "Band"),
         ("Band shoulder dislocate", "Band"),
+        ("Band-assisted pull-up", "Band, pull-up bar"),
         ("Barbell back squat", "Barbell"),
         ("Barbell bench press", "Barbell, bench"),
         ("Barbell deadlift", "Barbell"),
@@ -27,12 +30,15 @@ struct ExerciseTests {
         ("Child\u{2019}s pose", nil),
         ("Chin-up", "Pull-up bar"),
         ("Cross-body shoulder stretch", nil),
+        ("Crunch", nil),
         ("Cycling", "Bicycle"),
         ("Dead bug", nil),
         ("Dead hang", "Pull-up bar"),
         ("Decline push-up", "Bench"),
         ("Doorway chest stretch", nil),
         ("Dumbbell bench press", "Bench, dumbbells"),
+        ("Dumbbell fly", "Bench, dumbbells"),
+        ("Dumbbell goblet squat", "Dumbbells"),
         ("Dumbbell row", "Bench, dumbbells"),
         ("Face pull", "Band"),
         ("Farmer\u{2019}s carry", "Dumbbells"),
@@ -42,6 +48,7 @@ struct ExerciseTests {
         ("Hammer curl", "Dumbbells"),
         ("Hamstring stretch", nil),
         ("Hanging knee raise", "Pull-up bar"),
+        ("Hip thrust", "Barbell, bench"),
         ("Inchworm", nil),
         ("Incline dumbbell press", "Bench, dumbbells"),
         ("Incline push-up", "Bench"),
@@ -52,6 +59,7 @@ struct ExerciseTests {
         ("Kettlebell swing", "Kettlebell"),
         ("Kneeling hip flexor stretch", nil),
         ("Lateral raise", "Dumbbells"),
+        ("Lying leg raise", nil),
         ("Medicine ball toss", "Medicine ball"),
         ("Mountain climber", nil),
         ("Overhead press", "Dumbbells"),
@@ -67,20 +75,23 @@ struct ExerciseTests {
         ("Rowing", "Rowing machine"),
         ("Running", nil),
         ("Side plank", nil),
+        ("Skull crusher", "Bench, dumbbells"),
         ("Stationary bike ride", "Exercise bike"),
         ("Step-up", "Bench, dumbbells"),
         ("Thoracic rotation", nil),
         ("Triceps extension", "Dumbbells"),
         ("Turkish get-up", "Kettlebell"),
+        ("Two-arm dumbbell row", "Dumbbells"),
         ("Waiter carry", "Dumbbells"),
+        ("Walking", nil),
         ("Walking lunge", "Dumbbells"),
         ("World\u{2019}s greatest stretch", nil),
     ]
 
-    @Test("There are 69 built-in exercises with unique ids and names")
+    @Test("There are 80 built-in exercises with unique ids and names")
     func builtInCount() {
         let all = Exercise.builtIn
-        #expect(all.count == 69)
+        #expect(all.count == 80)
         #expect(Set(all.map(\.id)).count == all.count)
         #expect(Set(all.map(\.name)).count == all.count)
     }
@@ -100,7 +111,7 @@ struct ExerciseTests {
             #expect(tags.primary.isDisjoint(with: tags.secondary), "\(exercise.name)")
         }
         #expect(Exercise.builtIn.count { $0.tags.kind == .balance } == 1)
-        #expect(Exercise.builtIn.count { $0.tags.kind == .conditioning } == 9)
+        #expect(Exercise.builtIn.count { $0.tags.kind == .conditioning } == 10)
     }
 
     @Test("Built-ins are sorted A to Z")
@@ -124,7 +135,8 @@ struct ExerciseTests {
             "Thoracic rotation",
             "Doorway chest stretch", "Cross-body shoulder stretch",
             "Bodyweight squat", "Inchworm", "Jumping jacks", "Burpee", "Mountain climber",
-            "Forward arm circles", "Backward arm circles", "Running",
+            "Forward arm circles", "Backward arm circles", "Running", "Walking", "Crunch",
+            "Lying leg raise",
         ])
     }
 
@@ -198,7 +210,8 @@ struct ExerciseTests {
     @Test("Search ignores spaces, hyphens, and apostrophes of either kind")
     func punctuation() {
         for query in ["pullup", "pull up", "PULL-UP", "Pull\u{2010}up"] {
-            #expect(Exercise.builtIn.matching(query).map(\.name) == ["Pull-up"])
+            #expect(Exercise.builtIn.matching(query).map(\.name)
+                == ["Band-assisted pull-up", "Pull-up"])
         }
         #expect(Exercise.builtIn.matching("push up").map(\.name) == [
             "Decline push-up", "Incline push-up", "Push-up", "Ring push-up",

@@ -1,8 +1,10 @@
 /// How an exercise covers ground, by its equipment: the unit its distances read in, where they
 /// start, and how fast it is taken to go. The one place that says any of the three.
 enum Course: Sendable {
-    /// A run, a walk, and anything with none of the kit below.
+    /// A run, and anything but the built-in walk with none of the kit below.
     case foot
+    /// The built-in walk: a run's units and start, at a walk's pace.
+    case walk
     case bike
     case rower
 
@@ -29,8 +31,8 @@ enum Course: Sendable {
     /// Where a new row's distance starts.
     func start(app: WeightUnit) -> Distance {
         let amount: Double = switch (self, app) {
-        case (.foot, .pounds): 1
-        case (.foot, .kilograms): 2
+        case (.foot, .pounds), (.walk, .pounds): 1
+        case (.foot, .kilograms), (.walk, .kilograms): 2
         case (.bike, .pounds): 5
         case (.bike, .kilograms): 10
         case (.rower, _): 500
@@ -38,11 +40,12 @@ enum Course: Sendable {
         return Distance(amount, unit(app: app))
     }
 
-    /// An easy pace, for estimating how long a set takes: about 10 minutes a mile on foot, 20 km
-    /// an hour on a bike, and 2:30 for 500 m on a rowing machine.
+    /// An easy pace, for estimating how long a set takes: about 10 minutes a mile running, 20
+    /// walking, 20 km an hour on a bike, and 2:30 for 500 m on a rowing machine.
     private var secondsPerKilometer: Double {
         switch self {
         case .foot: 375
+        case .walk: 750
         case .bike: 180
         case .rower: 300
         }
@@ -62,20 +65,23 @@ extension ExercisePlan {
 }
 
 extension Exercise {
-    /// The built-in run's id: with no equipment, nothing else tells it from a jumping jack.
+    /// The built-in run's and walk's ids: with no equipment, nothing else tells them from a
+    /// jumping jack.
     static let runningID = "running"
+    static let walkingID = "walking"
 
     /// What its distances go by. A built-in's is the one it shipped with, so a row on a machine of
     /// one's own still reads in meters; Apple Health goes by the equipment it has now instead.
     var course: Course {
-        Course(equipment: (Self.builtIn(id: id) ?? self).equipment)
+        id == Self.walkingID
+            ? .walk : Course(equipment: (Self.builtIn(id: id) ?? self).equipment)
     }
 
-    /// Whether it may be done outdoors, which the app doesn't ask: a run, a ride on a bicycle,
-    /// and anything else that covers ground on no machine. By the equipment it has now.
+    /// Whether it may be done outdoors, which the app doesn't ask: a run, a walk, a ride on a
+    /// bicycle, and anything else that covers ground on no machine. By the equipment it has now.
     var mayBeOutdoors: Bool {
         equipment.contains(.bicycle) || Course(equipment: equipment) == .foot
-            && (id == Self.runningID || settings.measure == .distance)
+            && ([Self.runningID, Self.walkingID].contains(id) || settings.measure == .distance)
     }
 
     /// About how long a set of `target` takes, in seconds: a rep `WorkoutSummary.secondsPerRep`,
@@ -108,7 +114,8 @@ extension ExerciseList {
     }
 
     /// What the exercise `id`'s sets can be measured in. Distance is for covering ground, so of
-    /// the built-ins only a run, a ride, or a row offers it (the maintainer's call, 2026-12-23);
+    /// the built-ins only a run, a walk, a ride, or a row offers it (the maintainer's call,
+    /// 2026-12-23);
     /// one someone created can have any.
     public func measures(for id: Exercise.ID?) -> [Measure] {
         guard let shipped = id.flatMap(Exercise.builtIn(id:)),

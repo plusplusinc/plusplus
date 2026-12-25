@@ -31,8 +31,11 @@ struct ExercisePartsTests {
         Parts("Balance board hold", 3, .time(seconds: 30), nil, false),
         Parts("Band external rotation", 2, .reps(15), nil, true),
         Parts("Band internal rotation", 2, .reps(15), nil, true),
+        Parts("Band lat pulldown", 3, .reps(12), nil, false),
         Parts("Band pull-apart", 3, .reps(15), nil, false),
+        Parts("Band row", 3, .reps(12), nil, false),
         Parts("Band shoulder dislocate", 1, .reps(10), nil, false),
+        Parts("Band-assisted pull-up", 3, .reps(6), nil, false),
         Parts("Barbell back squat", 3, .reps(5), .bar, false),
         Parts("Barbell bench press", 3, .reps(5), .bar, false),
         Parts("Barbell deadlift", 3, .reps(5), .bar, false),
@@ -48,12 +51,15 @@ struct ExercisePartsTests {
         Parts("Child\u{2019}s pose", 1, .time(seconds: 60), nil, false),
         Parts("Chin-up", 3, .reps(3), nil, false),
         Parts("Cross-body shoulder stretch", 1, .time(seconds: 30), nil, true),
+        Parts("Crunch", 3, .reps(12), nil, false),
         Parts("Cycling", 1, .distance(Distance(5, .miles)), nil, false),
         Parts("Dead bug", 3, .reps(10), nil, false),
         Parts("Dead hang", 3, .time(seconds: 30), nil, false),
         Parts("Decline push-up", 3, .reps(10), nil, false),
         Parts("Doorway chest stretch", 1, .time(seconds: 60), nil, false),
         Parts("Dumbbell bench press", 3, .reps(10), .pair, false),
+        Parts("Dumbbell fly", 3, .reps(12), .pair, false),
+        Parts("Dumbbell goblet squat", 3, .reps(10), .single, false),
         Parts("Dumbbell row", 3, .reps(10), .single, true),
         Parts("Face pull", 3, .reps(15), nil, false),
         Parts("Farmer\u{2019}s carry", 3, .time(seconds: 30), .pair, false),
@@ -63,6 +69,7 @@ struct ExercisePartsTests {
         Parts("Hammer curl", 3, .reps(12), .pair, false),
         Parts("Hamstring stretch", 1, .time(seconds: 60), nil, true),
         Parts("Hanging knee raise", 3, .reps(10), nil, false),
+        Parts("Hip thrust", 3, .reps(10), .bar, false),
         Parts("Inchworm", 1, .reps(8), nil, false),
         Parts("Incline dumbbell press", 3, .reps(10), .pair, false),
         Parts("Incline push-up", 3, .reps(10), nil, false),
@@ -73,6 +80,7 @@ struct ExercisePartsTests {
         Parts("Kettlebell swing", 3, .reps(15), .single, false),
         Parts("Kneeling hip flexor stretch", 1, .time(seconds: 60), nil, true),
         Parts("Lateral raise", 3, .reps(12), .pair, false),
+        Parts("Lying leg raise", 3, .reps(10), nil, false),
         Parts("Medicine ball toss", 3, .reps(10), .single, false),
         Parts("Mountain climber", 3, .time(seconds: 30), nil, false),
         Parts("Overhead press", 3, .reps(10), .pair, false),
@@ -88,12 +96,15 @@ struct ExercisePartsTests {
         Parts("Rowing", 1, .distance(Distance(500, .meters)), nil, false),
         Parts("Running", 1, .distance(Distance(1, .miles)), nil, false),
         Parts("Side plank", 3, .time(seconds: 30), nil, true),
+        Parts("Skull crusher", 3, .reps(12), .pair, false),
         Parts("Stationary bike ride", 1, .time(seconds: 600), nil, false),
         Parts("Step-up", 3, .reps(10), .pair, true),
         Parts("Thoracic rotation", 1, .reps(10), nil, true),
         Parts("Triceps extension", 3, .reps(12), .single, false),
         Parts("Turkish get-up", 3, .reps(1), .single, true),
+        Parts("Two-arm dumbbell row", 3, .reps(10), .pair, false),
         Parts("Waiter carry", 3, .time(seconds: 30), .single, true),
+        Parts("Walking", 1, .distance(Distance(1, .miles)), nil, false),
         Parts("Walking lunge", 3, .reps(10), .pair, true),
         Parts("World\u{2019}s greatest stretch", 1, .reps(5), nil, true),
     ]
@@ -115,16 +126,16 @@ struct ExercisePartsTests {
         }
     }
 
-    @Test("The totals: 47 reps, 19 time, 3 distance; 7 one weight, 14 pairs, 5 bars; 18 per side")
+    @Test("The totals: 57 reps, 19 time, 4 distance; 8 one weight, 17 pairs, 6 bars; 18 per side")
     func totals() {
         let all = Exercise.builtIn
-        #expect(all.count { $0.settings.measure == .reps } == 47)
+        #expect(all.count { $0.settings.measure == .reps } == 57)
         #expect(all.count { $0.settings.measure == .time } == 19)
-        #expect(all.count { $0.settings.measure == .distance } == 3)
-        #expect(all.count { $0.load == .single } == 7)
-        #expect(all.count { $0.load == .pair } == 14)
-        #expect(all.count { $0.load == .bar } == 5)
-        #expect(all.count { $0.load == nil } == 43)
+        #expect(all.count { $0.settings.measure == .distance } == 4)
+        #expect(all.count { $0.load == .single } == 8)
+        #expect(all.count { $0.load == .pair } == 17)
+        #expect(all.count { $0.load == .bar } == 6)
+        #expect(all.count { $0.load == nil } == 49)
         #expect(all.count(where: \.isPerSide) == 18)
     }
 

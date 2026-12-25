@@ -23,6 +23,16 @@ extension Exercise {
             tags: .init(.squat, [.quads, .glutes], [.hamstrings, .lowerBack]),
         ),
         Self(
+            id: "dumbbell-goblet-squat",
+            name: "Dumbbell goblet squat",
+            muscleGroups: [.legs],
+            equipment: [.dumbbells],
+            plan: .init(sets: 3, target: .reps(10)),
+            load: .single,
+            startsAt: StartingWeight(pounds: 20, kilograms: 8),
+            tags: .init(.squat, [.quads, .glutes], [.abs]),
+        ),
+        Self(
             id: "bulgarian-split-squat",
             name: "Bulgarian split squat",
             muscleGroups: [.legs],
@@ -107,6 +117,15 @@ extension Exercise {
             tags: .init(.hinge, [.glutes], [.hamstrings]),
         ),
         Self(
+            id: "hip-thrust",
+            name: "Hip thrust",
+            muscleGroups: [.legs],
+            equipment: [.barbell, .bench],
+            plan: .init(sets: 3, target: .reps(10)),
+            load: .bar,
+            tags: .init(.hinge, [.glutes], [.hamstrings, .quads]),
+        ),
+        Self(
             id: "balance-board-hold",
             name: "Balance board hold",
             muscleGroups: [.legs],
@@ -176,6 +195,20 @@ extension Exercise {
             muscleGroups: [.core],
             plan: .init(sets: 3, target: .reps(10)),
             tags: .init(.hold, [.abs], [.hipFlexors]),
+        ),
+        Self(
+            id: "crunch",
+            name: "Crunch",
+            muscleGroups: [.core],
+            plan: .init(sets: 3, target: .reps(12)),
+            tags: .init(nil, [.abs]),
+        ),
+        Self(
+            id: "lying-leg-raise",
+            name: "Lying leg raise",
+            muscleGroups: [.core],
+            plan: .init(sets: 3, target: .reps(10)),
+            tags: .init(nil, [.abs, .hipFlexors]),
         ),
         Self(
             id: "hanging-knee-raise",
@@ -256,12 +289,19 @@ extension Exercise {
             tags: .init(nil, [.quads, .glutes], [.hamstrings, .calves], .conditioning),
         ),
         Self(
-            // Its rest is set, as the stationary bike's is, and so are the next two's.
+            // Its rest is set, as the stationary bike's is, and so are the next three's.
             id: runningID,
             name: "Running",
             muscleGroups: [.legs],
             plan: .coveringGround(rest: .byHand(seconds: 60)),
             tags: .init(nil, [.quads, .hamstrings, .calves], [.glutes], .conditioning),
+        ),
+        Self(
+            id: walkingID,
+            name: "Walking",
+            muscleGroups: [.legs],
+            plan: .coveringGround(rest: .byHand(seconds: 60)),
+            tags: .init(nil, [.calves, .quads], [.hamstrings, .glutes], .conditioning),
         ),
         Self(
             id: "cycling",

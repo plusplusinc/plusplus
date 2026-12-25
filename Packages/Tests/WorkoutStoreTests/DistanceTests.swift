@@ -112,13 +112,15 @@ struct DistanceTests {
         #expect(run.plannedNumbers(round: 2).target == .distance(Distance(1.5, .miles)))
     }
 
-    @Test("Only a run, a ride, and a row offer distance; a created exercise offers all three")
+    @Test(
+        "Only a run, a walk, a ride, and a row offer distance; a created exercise offers all three",
+    )
     func measures() {
         let list = Self.list(.pounds)
         let offering = Exercise.builtIn
             .filter { list.measures(for: $0.id).contains(.distance) }
             .map(\.name)
-        #expect(offering == ["Cycling", "Rowing", "Running", "Stationary bike ride"])
+        #expect(offering == ["Cycling", "Rowing", "Running", "Stationary bike ride", "Walking"])
         #expect(list.measures(for: "push-up") == [.reps, .time])
         #expect(list.measures(for: nil) == Measure.allCases)
         #expect(list.measures(for: CreatedExercise.newID()) == Measure.allCases)

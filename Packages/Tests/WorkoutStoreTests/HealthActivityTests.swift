@@ -22,6 +22,8 @@ struct HealthActivityTests {
         (["Stationary bike ride", "Jump rope"], .highIntensityIntervals),
         // A run, a row, and a ride on either bike.
         (["Running"], .running),
+        (["Walking"], .walking),
+        (["Walking", "Running"], .running),
         (["Rowing", "Hamstring stretch"], .rowing),
         (["Cycling"], .cycling),
         (["Cycling", "Stationary bike ride"], .cycling),

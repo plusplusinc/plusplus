@@ -117,6 +117,7 @@ extension HealthActivity {
         case .highIntensityIntervals: .highIntensityIntervalTraining
         case .cycling: .cycling
         case .running: .running
+        case .walking: .walking
         case .rowing: .rowing
         case .jumpRope: .jumpRope
         case .flexibility: .flexibility

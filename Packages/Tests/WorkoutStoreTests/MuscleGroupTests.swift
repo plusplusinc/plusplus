@@ -7,11 +7,12 @@ struct MuscleGroupTests {
     func builtInGroups() {
         let expected: [MuscleGroup: Set<String>] = [
             .chest: [
-                "Push-up", "Ring push-up", "Dumbbell bench press", "Incline dumbbell press",
-                "Barbell bench press", "Ring dip", "Doorway chest stretch", "Incline push-up",
-                "Decline push-up",
+                "Dumbbell fly", "Push-up", "Ring push-up", "Dumbbell bench press",
+                "Incline dumbbell press", "Barbell bench press", "Ring dip",
+                "Doorway chest stretch", "Incline push-up", "Decline push-up",
             ],
             .back: [
+                "Band-assisted pull-up", "Two-arm dumbbell row", "Band lat pulldown", "Band row",
                 "Pull-up", "Chin-up", "Inverted row", "Dumbbell row", "Barbell row", "Dead hang",
                 "Child\u{2019}s pose", "Cat-cow", "Thoracic rotation", "Farmer\u{2019}s carry",
             ],
@@ -21,19 +22,20 @@ struct MuscleGroupTests {
                 "Incline reverse fly", "Band external rotation", "Band internal rotation",
                 "Forward arm circles", "Backward arm circles", "Waiter carry",
             ],
-            .arms: ["Biceps curl", "Hammer curl", "Triceps extension"],
+            .arms: ["Skull crusher", "Biceps curl", "Hammer curl", "Triceps extension"],
             .legs: [
-                "Goblet squat", "Barbell back squat", "Bulgarian split squat", "Reverse lunge",
-                "Step-up", "Calf raise", "Romanian deadlift", "Barbell deadlift",
-                "Kettlebell swing", "Glute bridge", "Balance board hold",
-                "Kneeling hip flexor stretch", "Hamstring stretch", "Pigeon stretch",
-                "Calf stretch", "World\u{2019}s greatest stretch", "Walking lunge",
-                "Bodyweight squat", "Inchworm", "Jumping jacks", "Burpee", "Medicine ball toss",
-                "Jump rope", "Stationary bike ride", "Running", "Cycling", "Rowing",
+                "Hip thrust", "Walking", "Dumbbell goblet squat", "Goblet squat",
+                "Barbell back squat", "Bulgarian split squat", "Reverse lunge", "Step-up",
+                "Calf raise", "Romanian deadlift", "Barbell deadlift", "Kettlebell swing",
+                "Glute bridge", "Balance board hold", "Kneeling hip flexor stretch",
+                "Hamstring stretch", "Pigeon stretch", "Calf stretch",
+                "World\u{2019}s greatest stretch", "Walking lunge", "Bodyweight squat", "Inchworm",
+                "Jumping jacks", "Burpee", "Medicine ball toss", "Jump rope",
+                "Stationary bike ride", "Running", "Cycling", "Rowing",
             ],
             .core: [
-                "Plank", "Side plank", "Dead bug", "Hanging knee raise", "Pallof press",
-                "Turkish get-up", "Mountain climber",
+                "Lying leg raise", "Crunch", "Plank", "Side plank", "Dead bug",
+                "Hanging knee raise", "Pallof press", "Turkish get-up", "Mountain climber",
             ],
         ]
         #expect(Exercise.builtIn.allSatisfy { $0.muscleGroups.count == 1 })
