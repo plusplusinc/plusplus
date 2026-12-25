@@ -27,7 +27,7 @@ extension StoredWeekPlan {
     }
 
     /// Sets only the fields that changed. A plan with no seed keeps the one stored, and an
-    /// ordering or a time this build can't read stays until it is changed here.
+    /// ordering, a time, or a choice of times this build can't read stays until it is changed here.
     func write(_ plan: WeekPlan) {
         update(
             \.trainingDays,
@@ -50,9 +50,9 @@ extension StoredWeekPlan {
             return parts.count == 2 ? (parts[0], parts[1]) : nil
         }
         return WorkoutTimes(
+            WorkoutTimes.Choice(rawValue: timeChoice) ?? .none,
             usual: usualTime,
             byDay: Dictionary(days, uniquingKeysWith: { first, _ in first }),
-            isByDay: isTimeByDay,
         )
     }
 
@@ -66,7 +66,7 @@ extension StoredWeekPlan {
                 .map { "\($0.key):\($0.value)" }
                 .joined(separator: ",")
         }
-        update(\.isTimeByDay, to: times.isByDay)
+        update(\.timeChoice, to: times.choice, unreadAs: .none)
     }
 
     /// Ids joined by commas; one this build can't read is left out.

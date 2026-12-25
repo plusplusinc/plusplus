@@ -186,16 +186,33 @@ struct StoreLaterValuesTests {
         #expect(try stored(StoredWeekPlan.self).ordering == "shuffle")
     }
 
+    @Test("A choice of times from a later version reads as None, and stays until one is made")
+    func weekTimeChoice() async throws {
+        try await relaunch().save(WeekPlan(trainingDays: [2]))
+        try stored(StoredWeekPlan.self) {
+            $0.usualTime = 1080
+            $0.timeChoice = "by-workout"
+        }
+        var plan = try await relaunch().weekPlan()
+        #expect(plan.times == WorkoutTimes(usual: 1080))
+        plan.trainingDays = [2, 4]
+        try await relaunch().save(plan)
+        #expect(try stored(StoredWeekPlan.self).timeChoice == "by-workout")
+        plan.times.choose(.constant)
+        try await relaunch().save(plan)
+        #expect(try stored(StoredWeekPlan.self).timeChoice == "constant")
+    }
+
     @Test("A time out of range reads as none, and stays as stored until that time is changed")
     func weekTimes() async throws {
         try await relaunch().save(WeekPlan(trainingDays: [2]))
         try stored(StoredWeekPlan.self) {
             $0.usualTime = 5000
             $0.dayTimes = "2:540,3:-1,4,9:60"
-            $0.isTimeByDay = true
+            $0.timeChoice = "variable"
         }
         var plan = try await relaunch().weekPlan()
-        #expect(plan.times == WorkoutTimes(byDay: [2: 540], isByDay: true))
+        #expect(plan.times == WorkoutTimes(.variable, byDay: [2: 540]))
         plan.trainingDays = [2, 4]
         try await relaunch().save(plan)
         let kept = try stored(StoredWeekPlan.self)

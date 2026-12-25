@@ -41,10 +41,12 @@ extension StoreUpgradeTests {
         #expect(plan.shuffle?.round == 2)
         #expect(plan.times == WorkoutTimes())
 
-        // Every day matching the usual time is still one for each, and one off keeps its own.
+        // Every day matching the usual time is still one for each, and Constant and None keep
+        // every time set.
         for times in [
-            WorkoutTimes(usual: 1080, byDay: [2: 1080, 4: 1080, 6: 1080], isByDay: true),
-            WorkoutTimes(usual: 0, byDay: [1: 540, 7: 1439], isByDay: false),
+            WorkoutTimes(.variable, usual: 1080, byDay: [2: 1080, 4: 1080, 6: 1080]),
+            WorkoutTimes(.constant, usual: 0, byDay: [1: 540, 7: 1439]),
+            WorkoutTimes(.none, usual: 420, byDay: [1: 540]),
             WorkoutTimes(),
         ] {
             plan.times = times

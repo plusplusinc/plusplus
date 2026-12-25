@@ -49,7 +49,7 @@ struct AppSessionUpcomingTests {
         session.setWeekPlan(WeekPlan(
             trainingDays: Set(1 ... 7),
             order: [push.id, pull.id],
-            times: WorkoutTimes(usual: 1439),
+            times: WorkoutTimes(.constant, usual: 1439),
         ))
         return session
     }
@@ -82,7 +82,7 @@ struct AppSessionUpcomingTests {
         #expect(session.upcoming?.first?.name == "Push")
         let calendar = Calendar.current
 
-        session.setTimes(WorkoutTimes(usual: 1080))
+        session.setTimes(WorkoutTimes(.constant, usual: 1080))
         #expect(await eventually {
             session.upcoming?.first.map { calendar.component(.hour, from: $0.startsAt) } == 18
         })
@@ -102,7 +102,8 @@ struct AppSessionUpcomingTests {
             session.upcoming?.first.map { $0.startsAt > tomorrow } == true
         })
         #expect(session.upcoming?.first?.workoutID == pull.id)
-        session.setTimes(WorkoutTimes())
+        // None, though the time is kept.
+        session.setTimes(WorkoutTimes(usual: 1080))
         #expect(await eventually { session.upcoming == [] })
     }
 
@@ -137,7 +138,7 @@ struct AppSessionUpcomingTests {
     @Test("The times set reach the store")
     func timesStored() async throws {
         let session = await session()
-        let times = WorkoutTimes(usual: 1080, byDay: [7: 540], isByDay: true)
+        let times = WorkoutTimes(.variable, usual: 1080, byDay: [7: 540])
         session.setTimes(times)
         await session.weekPlanLanded()
         let stored = try await Store(modelContainer: container).weekPlan()

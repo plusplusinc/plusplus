@@ -1,31 +1,50 @@
 import Foundation
 
-/// When in the day a week plan's workouts start: one time for every training day, or one for
-/// each. Times are minutes after midnight on the clock wherever the person is, so 6:00 PM stays
-/// 6:00 PM in another time zone and through a clock change.
+/// When in the day a week plan's workouts start: at no time, one time for every training day, or
+/// one for each (`Choice`). Times are minutes after midnight on the clock wherever the person is,
+/// so 6:00 PM stays 6:00 PM in another time zone and through a clock change.
 ///
 /// A day without a time of its own takes the usual one, so a training day just turned on needs no
-/// rule. Which way the times are set is a choice of its own, not read from whether they match, and
-/// the days' own times are kept while one time serves every day, and while a day is off, for when
-/// they come back.
+/// rule. The choice is stored as made, not read from the times: they are all kept whichever is
+/// chosen, and while a day is off, for when they come back.
 public struct WorkoutTimes: Equatable, Sendable {
-    /// The time for every training day, or, with `isByDay`, for each without its own; nil for none.
+    public enum Choice: String, Sendable {
+        case none
+        /// One time for every training day.
+        case constant
+        /// A time for each.
+        case variable
+    }
+
+    public private(set) var choice: Choice
+    /// The time for every training day while Constant, and for each without its own while
+    /// Variable.
     public private(set) var usual: Int?
-    /// Each day's own time, by calendar weekday number, 1 (Sunday) to 7; read only with `isByDay`.
+    /// Each day's own time, by calendar weekday number, 1 (Sunday) to 7; read only while Variable.
     public private(set) var byDay: [Int: Int]
-    /// Whether each training day has its own time, or one serves them all.
-    public var isByDay: Bool
 
     /// A time outside the day, or for no weekday, is none.
-    public init(usual: Int? = nil, byDay: [Int: Int] = [:], isByDay: Bool = false) {
+    public init(_ choice: Choice = .none, usual: Int? = nil, byDay: [Int: Int] = [:]) {
+        self.choice = choice
         self.usual = usual.flatMap(Self.valid)
         self.byDay = byDay.filter { Self.weekdays.contains($0.key) && Self.valid($0.value) != nil }
-        self.isByDay = isByDay
     }
 
     /// The time on the weekday `day`, training day or not; nil for none.
     public func time(on day: Int) -> Int? {
-        isByDay ? byDay[day] ?? usual : usual
+        switch choice {
+        case .none: nil
+        case .constant: usual
+        case .variable: byDay[day] ?? usual
+        }
+    }
+
+    /// Makes the choice, at the times last set, the usual one `start` where none ever was.
+    public mutating func choose(_ choice: Choice) {
+        self.choice = choice
+        if choice != .none, usual == nil {
+            usual = Self.start
+        }
     }
 
     /// Sets the usual time, or none.

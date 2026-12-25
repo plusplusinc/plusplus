@@ -4,24 +4,24 @@ import WorkoutStore
 
 @Suite("The times as the Time sheet sets and shows them")
 struct WorkoutTimesTests {
-    @Test("A first choice starts at 6:00 PM, and None brings the days' own times back after it")
+    @Test("A first choice starts at 6:00 PM; None has no time, and a choice after it has them back")
     func choosing() {
         var times = WorkoutTimes()
         #expect(times.choice == .none)
         times.choose(.constant)
-        #expect(times == WorkoutTimes(usual: 1080))
+        #expect(times == WorkoutTimes(.constant, usual: 1080))
+        times.setUsual(540)
         times.choose(.variable)
         times.set(420, on: 3)
-        #expect(times.choice == .variable)
         times.choose(.none)
-        #expect(times.choice == .none)
+        #expect(times.time(on: 2) == nil)
         #expect(times.time(on: 3) == nil)
-        times.choose(.variable, startingAt: 540)
-        #expect(times.time(on: 2) == 540)
-        #expect(times.time(on: 3) == 420)
-        // Set already, a choice leaves the usual time.
-        times.choose(.constant, startingAt: 60)
-        #expect(times.usual == 540)
+        #expect(times.usual(among: [2, 3]) == nil)
+        times.choose(.constant)
+        #expect(times.time(on: 3) == 540)
+        times.choose(.none)
+        times.choose(.variable)
+        #expect(times == WorkoutTimes(.variable, usual: 540, byDay: [3: 420]))
     }
 
     @Test("A step lands on the next five minutes, and stops at the day's ends")
@@ -36,7 +36,7 @@ struct WorkoutTimesTests {
 
     @Test("The one time shown for all is the usual, or the most common once no day has it")
     func usualAmong() {
-        let times = WorkoutTimes(usual: 1080, byDay: [2: 420, 3: 420, 5: 540], isByDay: true)
+        let times = WorkoutTimes(.variable, usual: 1080, byDay: [2: 420, 3: 420, 5: 540])
         #expect(times.usual(among: [2, 3, 5, 6]) == 1080)
         #expect(times.usual(among: [2, 3, 5]) == 420)
         #expect(times.usual(among: [3, 5]) == 420)

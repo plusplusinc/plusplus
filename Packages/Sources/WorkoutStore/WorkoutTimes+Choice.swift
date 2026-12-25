@@ -1,29 +1,7 @@
 import Foundation
 
-/// The times as the Time sheet sets them.
+/// The times as the Time sheet steps them and Routine shows them.
 extension WorkoutTimes {
-    public enum Choice: Sendable {
-        case none
-        /// One time for every training day.
-        case constant
-        /// A time for each.
-        case variable
-    }
-
-    public var choice: Choice {
-        if isByDay, usual != nil || !byDay.isEmpty {
-            return .variable
-        }
-        return usual == nil ? .none : .constant
-    }
-
-    /// Makes the choice. Going from none, the usual time is `start`; the days' own come back as
-    /// they were.
-    public mutating func choose(_ choice: Choice, startingAt start: Int = Self.start) {
-        setUsual(choice == .none ? nil : usual ?? start)
-        isByDay = choice == .variable
-    }
-
     /// 6:00 PM, where a time begins when none was set.
     public static let start = 18 * 60
 
@@ -42,10 +20,11 @@ extension WorkoutTimes {
     }
 
     /// The time to show for the training `days` as one: the usual, or, where every one of them has
-    /// another, the one most have, the earliest where as many have two.
+    /// another, the one most have, the earliest where as many have two; nil while None.
     public func usual(among days: Set<Int>) -> Int? {
+        guard choice != .none else { return nil }
         let times = days.compactMap(time(on:))
-        guard isByDay, !times.isEmpty, !times.contains(where: { $0 == usual }) else { return usual }
+        guard !times.isEmpty, !times.contains(where: { $0 == usual }) else { return usual }
         return Dictionary(grouping: times, by: \.self)
             .max { ($0.value.count, $1.key) < ($1.value.count, $0.key) }?.key
     }

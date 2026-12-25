@@ -40,12 +40,12 @@ enum StoreSchemaV31: VersionedSchema {
         var shuffleCarried: String?
         // `WeekPlan.times`, in minutes after midnight; one outside the day reads as none, and a
         // save leaves it as it is until that field changes.
+        // Both are kept whatever `timeChoice` is.
         var usualTime: Int?
-        /// Each weekday's own time as "day:minutes", joined by commas, by day; kept while
-        /// `isTimeByDay` is off.
+        /// Each weekday's own time as "day:minutes", joined by commas, by day.
         var dayTimes = ""
-        /// Whether each day has its own time, kept apart so days that all match stay so set.
-        var isTimeByDay = false
+        /// `WorkoutTimes.Choice`'s raw value; unknown reads as None.
+        var timeChoice = WorkoutTimes.Choice.none.rawValue
 
         init(id: UUID) {
             self.id = id

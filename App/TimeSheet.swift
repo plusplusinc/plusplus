@@ -6,8 +6,8 @@ import WorkoutStore
 
 /// When workouts start, opened from Routine's Time row: None, one time for every training day, or
 /// one for each (`TimesCard`), in five-minute steps on the keys and the ruler; and, once there is
-/// a time, how long before it a reminder comes (`ReminderCard`). None to a time starts at the one
-/// this sheet last had, else at 6:00 PM. Changes take at once, a ruler's as the finger lifts and
+/// a time, how long before it a reminder comes (`ReminderCard`). None to a time brings back the
+/// times last set, or starts at 6:00 PM. Changes take at once, a ruler's as the finger lifts and
 /// as it rests, as in the exercise's sheet. iOS asks to allow notifications the first time a
 /// reminder is chosen, and only then; refused, the card says so and goes to iOS Settings. The
 /// sheet is as tall as what it holds, growing and shrinking with it.
@@ -16,8 +16,6 @@ struct TimeSheet: View {
 
     /// The times as a ruler's drag has them, until it lifts.
     @State private var hold = RulerHold<WorkoutTimes>()
-    /// The usual time as None was chosen, for a change of mind.
-    @State private var lastUsual: Int?
     @Environment(\.locale) private var locale
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -63,10 +61,7 @@ struct TimeSheet: View {
         Binding { TimeChoice(times.choice) } set: { choice in
             withAnimation(reduceMotion ? nil : .tapChange) {
                 var new = times
-                if choice == .none {
-                    lastUsual = new.usual
-                }
-                new.choose(.init(choice), startingAt: lastUsual ?? WorkoutTimes.start)
+                new.choose(.init(choice))
                 change(to: new)
             }
         }
@@ -110,8 +105,8 @@ struct TimeSheet: View {
     private func step(_ line: SetSteps.Line.ID, _ key: StepKey) {
         let days = TrainingDay.chosen(session.weekPlan.trainingDays, in: .current)
         let day = days.indices.contains(line - 1) ? days[line - 1].weekday : nil
-        let time = day.flatMap(times.time) ?? times.usual
-        if let next = time.flatMap({ WorkoutTimes.stepped($0, by: StepDirection(key)) }) {
+        let time = day.flatMap(times.time) ?? times.usual ?? WorkoutTimes.start
+        if let next = WorkoutTimes.stepped(time, by: StepDirection(key)) {
             set(next, on: day)
         }
     }

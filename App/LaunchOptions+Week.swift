@@ -38,10 +38,11 @@ extension LaunchOptions {
         let entries = (UserDefaults.standard.string(forKey: "seedWeekTimes") ?? "")
             .split(separator: ",").map { $0.split(separator: ":").compactMap { Int($0) } }
         let days = entries.filter { $0.count == 2 }.map { ($0[0], $0[1]) }
+        let usual = entries.first { $0.count == 1 }?.first
         return WorkoutTimes(
-            usual: entries.first { $0.count == 1 }?.first,
+            days.isEmpty ? (usual == nil ? .none : .constant) : .variable,
+            usual: usual,
             byDay: Dictionary(days, uniquingKeysWith: { first, _ in first }),
-            isByDay: !days.isEmpty,
         )
     }
 
