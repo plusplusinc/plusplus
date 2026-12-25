@@ -77,6 +77,7 @@ public final class PhoneLink {
         opened = running?.id
         session.onWorkoutChange.append { [weak self] write in self?.workoutChanged(write) }
         session.onLogRead.append { [weak self] in self?.answerAskedBeforeLog() }
+        session.health.onHeartRateZones = { [weak self] in self?.sendPlanAgain() }
         let events = mirror.events
         listening = Task { [weak self] in
             for await event in events {
@@ -132,7 +133,7 @@ public final class PhoneLink {
             isAnswered = false
             sendsPlan = true
             sayHello()
-            refreshHeartRateZones()
+            readMissingHeartRateZones()
         case let .received(data):
             let message = LinkMessage.decoded(from: data)
             // Read on its own beat, it answers no hello.

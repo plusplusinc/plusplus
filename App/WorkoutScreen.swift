@@ -145,6 +145,7 @@ struct WorkoutScreen: View {
     /// next begins with it closed.
     @State var heartRateOpenIn: WorkoutSession.ID?
     @State var heartRateTouches = TouchRegions()
+    @State var rideHold = RideHold()
     /// Counts VoiceOver's escapes from that card.
     @State var heartRateEscapes = 0
     @Environment(\.locale) var locale

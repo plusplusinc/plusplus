@@ -80,11 +80,23 @@ extension PhoneLinkTests {
             sent()?.heartRateTarget == .range(HeartRateRange(low: 114, high: 132))
         })
 
-        health.heartRateZones.withLock { $0[1] = HeartRateRange(low: 118, high: 136) }
-        link.comeForward()
+        health.heartRateZones.withLock { $0?[1] = HeartRateRange(low: 118, high: 136) }
+        await session.health.refreshHeartRateZones()
         #expect(await eventually {
             sent()?.heartRateTarget == .range(HeartRateRange(low: 118, high: 136))
         })
+
+        // The link back, with the phone locked so that a read would fail, loses none.
+        health.heartRateZones.withLock { $0 = nil }
+        fake.watch.yield(.connected)
+        #expect(await eventually { fake.states().count { $0.plan != nil } >= 3 })
+        #expect(session.health.heartRateZones.count == 2)
+
+        // Read again in the app, a read that fails leaves none, on the Watch too.
+        await session.health.refreshHeartRateZones()
+        #expect(session.health.heartRateZones.isEmpty)
+        #expect(await eventually { sent().map { $0.heartRateTarget == nil } == true })
+        _ = link
     }
 
     @Test("A stray or overtaken heart rate is dropped, and none answers the phone's hello")

@@ -210,6 +210,7 @@ struct WorkoutPages: View {
     @State private var second = Date.now
     /// The number of the current set the crown has.
     @State private var taken: TakenNumber?
+    @State private var follower = KeptFollower()
     @Environment(\.isLuminanceReduced) private var isWristDown
     @Environment(\.locale) private var locale
 
@@ -305,7 +306,7 @@ struct WorkoutPages: View {
             SetPage(
                 face: face,
                 heartRate: shownHeartRate(at: date),
-                hold: live.heartRateHold(heartRates, at: date, locale: locale),
+                hold: live.heartRateHold(heartRates, by: follower, at: date, locale: locale),
                 turning: turning(on: face),
             ) { tap in
                 act(tap.action(on: live))

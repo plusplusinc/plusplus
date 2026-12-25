@@ -84,6 +84,12 @@ struct WorkoutLauncher: View {
                     await session.landReminders()
                 }
             }
+            // A ride's target may name one, and they may have changed in the Health app meanwhile.
+            .task(id: scenePhase == .active) {
+                if scenePhase == .active {
+                    await session.health.refreshHeartRateZones()
+                }
+            }
             .onChange(of: scenePhase) { _, phase in
                 // Fed every phase, the background included, or it never knows the app left.
                 let comesBack = sceneReturn.comesBack(at: phase)

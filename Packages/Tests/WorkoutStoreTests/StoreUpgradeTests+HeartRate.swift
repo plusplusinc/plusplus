@@ -39,7 +39,7 @@ extension StoreUpgradeTests {
 
         var ride = try #require(try await store.workout(rideID, weightUnit: .pounds))
         #expect(ride.exercises.map(\.plan.sets) == [3])
-        #expect(ride.exercises.map(\.plan.heartRateTarget) == [.zone(2)])
+        #expect(ride.exercises.map(\.plan.heartRateTarget) == [.neverSet])
         ride.exercises[0].plan.heartRateTarget = .range(HeartRateRange(low: 118, high: 136))
         try await store.save(ride)
         let reopened = try await Self.current(at: url).workout(rideID, weightUnit: .pounds)

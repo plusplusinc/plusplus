@@ -6,10 +6,16 @@ extension LiveWorkout {
     /// The heart rate against the current set's target, for the set page while a ride's set runs;
     /// nil on any other set, and through a rest or "Start in". The phone sends a target as its
     /// beats a minute, so no zones are needed to read it.
-    func heartRateHold(_ readings: [HeartRate], at now: Date, locale: Locale) -> HeartRateHold? {
+    /// `follower` is the page's own, which hears each reading once.
+    func heartRateHold(
+        _ readings: [HeartRate],
+        by follower: KeptFollower,
+        at now: Date,
+        locale: Locale,
+    ) -> HeartRateHold? {
         guard case .doing = situation(at: now),
               let range = heartRateRange(in: []),
-              let standing = heartRateStanding(readings, in: [], at: now)
+              let standing = follower.follower.standing(of: self, readings, in: [], at: now)
         else { return nil }
         var reading: HeartRateHold.Reading?
         if case let .reading(beats, place) = standing {
@@ -32,12 +38,28 @@ extension LiveWorkout {
     }
 }
 
-/// The set page's middle with the ride's `HeartRateBar` under it, where both fit with the count
-/// at its full height; else the middle alone, as on the 40 mm SE. `RideBarShown` says which, so
+/// The follower as it was last left, read, not observed, so keeping it redraws nothing.
+final class KeptFollower {
+    var follower = HeartRateFollower()
+}
+
+/// The set page's middle with the ride's `HeartRateBar` under it, the count a little smaller so it
+/// stands clear of the caption over it, where both fit with the count at that height; else the
+/// middle alone, as on the 40 mm SE. `RideBarShown` says which, so
 /// the caption keeps the heart rate where the bar is left off.
 struct MiddleOverBar<Middle: View>: View {
     let hold: HeartRateHold?
-    @ViewBuilder let middle: Middle
+    /// The middle, its count drawn at a share of its full size.
+    @ViewBuilder let middle: (CGFloat) -> Middle
+
+    /// The count's size over the bar, and the room that gives over it, on top of the page's own.
+    private static var countScale: CGFloat {
+        0.88
+    }
+
+    private static var roomOver: CGFloat {
+        4
+    }
 
     /// Between the count's ink and the slot.
     private static var gap: CGFloat {
@@ -49,15 +71,16 @@ struct MiddleOverBar<Middle: View>: View {
             // Fitted high only: the count shrinks to the page's width in either.
             ViewThatFits(in: .vertical) {
                 VStack(alignment: .leading, spacing: Self.gap) {
-                    middle
+                    middle(Self.countScale)
                     HeartRateBar(hold, measures: .watch, showsTarget: false)
                         .stillWristDown()
                 }
+                .padding(.top, Self.roomOver)
                 .preference(key: RideBarShown.self, value: true)
-                middle
+                middle(1)
             }
         } else {
-            middle
+            middle(1)
         }
     }
 }

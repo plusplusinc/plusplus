@@ -3,19 +3,26 @@ import Foundation
 /// The heart rate a ride is held to: none, one of the person's zones in Apple Health, or a range
 /// of their own.
 public enum HeartRateTarget: Equatable, Sendable {
+    /// Not chosen, so held to `standard`, and stored as nothing, so that can change.
+    case neverSet
     case off
     /// By its number as people say it, the easiest 1.
     case zone(Int)
     case range(HeartRateRange)
 
-    /// What a ride that never set one reads as.
-    static let neverSet = Self.zone(2)
+    /// What a ride that never set one is held to.
+    static let standard = Self.zone(2)
+
+    /// What it holds the ride to: itself, or `standard` for one never set.
+    public var held: Self {
+        self == .neverSet ? .standard : self
+    }
 
     /// The beats a minute it means with `zones`, the person's, the easiest first; nil when off, or
     /// for a zone they don't have.
     public func range(in zones: [HeartRateRange]) -> HeartRateRange? {
-        switch self {
-        case .off: nil
+        switch held {
+        case .off, .neverSet: nil
         case let .zone(number): zones.indices.contains(number - 1) ? zones[number - 1] : nil
         case let .range(range): range
         }
@@ -88,16 +95,17 @@ extension HeartRateTarget {
         }
     }
 
-    /// Its zone as stored, 0 for off; nil for a range, which is stored as its low and high.
+    /// Its zone as stored, 0 for off; nil for a range, which is stored as its low and high, and
+    /// for one never set.
     var storedZone: Int? {
         switch self {
         case .off: 0
         case let .zone(number): number
-        case .range: nil
+        case .range, .neverSet: nil
         }
     }
 
-    /// The range set by hand; nil for off or a zone.
+    /// The range set by hand; nil for any other.
     var ownRange: HeartRateRange? {
         if case let .range(range) = self { range } else { nil }
     }

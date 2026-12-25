@@ -33,11 +33,28 @@ extension StoreLaterValuesTests {
         #expect(try await relaunch().lastNumbers()["cycling"]?.numbers.heartRateTarget == target)
     }
 
-    @Test("A ride with none stored reads as zone 2")
+    @Test("A ride with no target stored still has none after an edit to its sets")
     func heartRateNeverSet() async throws {
-        let workout = try await save(nil)
-        #expect(try stored(StoredWorkoutExercise.self).heartRateZone == nil)
-        #expect(try await reread(workout).heartRateTarget == .zone(2))
+        var workout = try await save(.neverSet)
+        workout.exercises[0].plan = try await reread(workout)
+        #expect(workout.exercises[0].plan.heartRateTarget == .neverSet)
+        workout.exercises[0].plan.sets = 4
+        let last = LastNumbers(workout.exercises[0].plan, setAt: .now)
+        try await relaunch().save(workout, lastNumbers: ["cycling": last])
+
+        let row = try stored(StoredWorkoutExercise.self)
+        #expect(row.sets == 4)
+        #expect((row.heartRateZone, row.heartRateLow, row.heartRateHigh) == (nil, nil, nil))
+        let numbers = try stored(StoredLastNumbers.self)
+        #expect(numbers.sets == 4)
+        #expect((numbers.heartRateZone, numbers.heartRateLow, numbers.heartRateHigh)
+            == (nil, nil, nil))
+        #expect(try await reread(workout).heartRateTarget == .neverSet)
+
+        // Zone 2 chosen is stored, though it is the default.
+        workout.exercises[0].plan.heartRateTarget = .zone(2)
+        try await relaunch().save(workout)
+        #expect(try stored(StoredWorkoutExercise.self).heartRateZone == 2)
     }
 
     @Test("A change of sets leaves a target this version can't read; a new target wins")
@@ -45,7 +62,7 @@ extension StoreLaterValuesTests {
         var workout = try await save(.zone(3))
         try stored(StoredWorkoutExercise.self) { $0.heartRateZone = 12 }
         workout.exercises[0].plan = try await reread(workout)
-        #expect(workout.exercises[0].plan.heartRateTarget == .zone(2))
+        #expect(workout.exercises[0].plan.heartRateTarget == .neverSet)
         workout.exercises[0].plan.sets = 4
         try await relaunch().save(workout)
         #expect(try stored(StoredWorkoutExercise.self).heartRateZone == 12)

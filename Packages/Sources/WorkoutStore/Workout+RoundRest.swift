@@ -18,10 +18,9 @@ extension Rest {
 
 extension Workout {
     /// The parts `id`'s sheet steps, in order: a plain row's plan, a ride's heart rate, then its
-    /// rest; a
-    /// superset member's the same, but its superset's rest after each round, its own rest kept,
-    /// unread, for
-    /// when it leaves. Every row has a rest, a one-set row's and a one-round superset's too.
+    /// rest; a superset member's the same, but its superset's rest after each round, its own rest
+    /// kept, unread, for when it leaves. Every row has a rest, a one-set row's and a one-round
+    /// superset's too.
     public func sheetParts(of id: WorkoutExercise.ID) -> [SheetPart] {
         guard let row = exercises.first(where: { $0.id == id }) else { return [] }
         let plan = row.exercise.planParts.map(SheetPart.plan)

@@ -164,6 +164,7 @@ public struct RowLabel: View {
                             figures: focus.figures,
                             rest: setRest,
                             under: focus.showsSetLine(bars, size: dynamicTypeSize) ? focus : nil,
+                            time: focus.time,
                         )
                         .part(.figures)
                         // None for a set done a side at a time, as it has no set line: its mark
@@ -232,7 +233,6 @@ public struct RowLabel: View {
                         FocusCaption(
                             focus: focus,
                             isResting: setRest?.isResting == true,
-                            startInTime: setRest?.startInTime,
                         )
                     }
                 }
