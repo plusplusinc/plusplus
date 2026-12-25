@@ -185,9 +185,12 @@ extension XCUIApplication {
         XCTAssertTrue(dialog.buttons["Discard workout"].exists, "No Discard")
         XCTAssertTrue(dialog.buttons["Keep going"].exists, "No Keep going")
         if isLogged {
-            XCTAssertTrue(buttons["Finish workout"].exists, "No Finish with sets logged")
+            XCTAssertTrue(dialog.buttons["Finish workout"].exists, "No Finish with sets logged")
         } else {
-            XCTAssertFalse(buttons["Finish workout"].exists, "Finish offered with no set done")
+            XCTAssertFalse(
+                dialog.buttons["Finish workout"].exists,
+                "Finish offered with no set done",
+            )
             XCTAssertTrue(staticTexts["Nothing has been logged yet."].exists, "No message")
         }
     }

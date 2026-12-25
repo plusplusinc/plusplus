@@ -116,8 +116,8 @@ struct WorkoutsScreen: View {
                         .padding(.bottom, Spacing.md)
                         .fadesUnderBar()
                         .marksTitle(underBar: $isTitleUnderBar)
-                    // Pinned under the bar once the title scrolls away, as Add exercise's, over the
-                    // rows. "Also needs" headings are rows that scroll under it.
+                    // Pinned under the bar once the title scrolls away, over the rows. "Also needs"
+                    // headings are rows that scroll under it.
                     WorkoutsFilterBar(filter: announcedFilter, equipment: equipment) {
                         UIApplication.shared.dropKeyboard()
                         choosing = $0
