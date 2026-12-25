@@ -31,11 +31,13 @@ struct AppSessionUpcomingTests {
         )
     }
 
-    /// Every day at one minute to midnight, Push then Pull, a reminder ten minutes before.
-    /// `clock` is what the reminders go by.
+    /// Every day, or `days`, at one minute to midnight, Push then Pull, a reminder ten minutes
+    /// before. `clock` is what the reminders go by.
     private func session(
         on open: Workout? = nil,
         clock: @escaping () -> Date = { .now },
+        calendar: WorkoutCalendar = WorkoutCalendar(client: .unavailable),
+        days: Set<Int> = Set(1 ... 7),
     ) async -> AppSession {
         let reminders = WorkoutReminders(client: fake.client, defaults: defaults, now: clock)
         await reminders.choose(.tenMinutes)
@@ -44,10 +46,11 @@ struct AppSessionUpcomingTests {
             store: Store(modelContainer: container),
             namer: .muscleGroupsOnly,
             reminders: reminders,
+            calendar: calendar,
             defaults: defaults,
         )
         session.setWeekPlan(WeekPlan(
-            trainingDays: Set(1 ... 7),
+            trainingDays: days,
             order: [push.id, pull.id],
             times: WorkoutTimes(.constant, usual: 1439),
         ))
@@ -57,22 +60,52 @@ struct AppSessionUpcomingTests {
     private func read(_ session: AppSession) async {
         await session.refreshRecent(weightUnit: .pounds)
         await session.refreshLog()
-        await session.landReminders()
+        await session.landUpcoming()
     }
 
     @Test("Until the finishes and the names are read, what was scheduled stays")
     func waitsForReads() async {
         let session = await session()
-        await session.landReminders()
+        await session.landUpcoming()
         #expect(session.upcoming == nil)
         await session.refreshLog()
-        await session.landReminders()
+        await session.landUpcoming()
         #expect(session.upcoming == nil)
         #expect(fake.waiting == nil)
         await session.refreshRecent(weightUnit: .pounds)
         #expect(await eventually { session.upcoming?.count == 14 })
-        await session.landReminders()
+        await session.landUpcoming()
         #expect(fake.waiting?.isEmpty == false)
+    }
+
+    @Test(
+        "The calendar waits for the reads too, with no training days as well, and keeps a day done",
+    )
+    func calendarFollows() async {
+        let phone = FakeCalendars(.allowed)
+        let calendar = WorkoutCalendar(client: phone.client, defaults: defaults)
+        let session = await session(calendar: calendar)
+        await read(session)
+        await calendar.choose(true)
+        await session.landUpcoming()
+        #expect(phone.titles?.count == 14)
+        #expect(phone.titles?.prefix(2) == ["Push", "Pull"])
+        session.start(on: push.id)
+        session.finish()
+        await session.writesLanded()
+        await session.landUpcoming()
+        // Today's Push stays, and the days after it were right already.
+        #expect(phone.titles?.prefix(2) == ["Push", "Pull"])
+
+        let relaunched = await self.session(
+            calendar: WorkoutCalendar(client: phone.client, defaults: defaults),
+            days: [],
+        )
+        relaunched.calendar.refresh()
+        await relaunched.landUpcoming()
+        #expect(phone.titles?.count == 14)
+        await read(relaunched)
+        #expect(phone.titles == ["Push"])
     }
 
     @Test("A change to the plan, a name, the finishes, or the day reaches it with no call")
@@ -118,7 +151,7 @@ struct AppSessionUpcomingTests {
         edited.exercises += Self.workout("").exercises
         session.save(edited)
         await session.newDay(weightUnit: .pounds)
-        await session.landReminders()
+        await session.landUpcoming()
         #expect(fake.sets.withLock { $0.count } == sent)
     }
 

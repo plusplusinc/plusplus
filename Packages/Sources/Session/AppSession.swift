@@ -1,3 +1,4 @@
+import Calendars
 import Foundation
 import Health
 import Observation
@@ -142,6 +143,8 @@ public final class AppSession {
     public let health: HealthSaving
     /// Reminders before the workouts coming.
     public let reminders: WorkoutReminders
+    /// The workouts coming, kept in Calendar once turned on.
+    public let calendar: WorkoutCalendar
     /// Nil only in previews and tests: switching works in memory, and nothing saves. The app
     /// opens no session without a store (`init(opening:weightUnit:now:namer:health:defaults:)`).
     @ObservationIgnored let store: Store?
@@ -176,11 +179,13 @@ public final class AppSession {
         namer: WorkoutNamer,
         health: HealthSaving = HealthSaving(client: .unavailable),
         reminders: WorkoutReminders = WorkoutReminders(client: .unavailable),
+        calendar: WorkoutCalendar = WorkoutCalendar(client: .unavailable),
         defaults: UserDefaults = .standard,
     ) {
         self.namer = namer
         self.health = health
         self.reminders = reminders
+        self.calendar = calendar
         opened = workout
         current = workout
         leftOpenMemory = LeftOpenMemory(defaults: defaults)

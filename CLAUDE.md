@@ -7,7 +7,7 @@ and who owns what are in `docs/principles.md`: the maintainer owns the product a
 decisions, and the lead owns the codebase, whose worth is how quickly and safely it turns
 product intent into excellent behavior.
 
-This file is the constitution: loaded every session, kept short. Detail lives in
+This file is the constitution, kept short. Detail lives in
 `.claude/rules/*.md`, which load when you touch matching files (read the one for an area before
 planning work in it), and in `docs/`. If this file and a rules file disagree, this file wins.
 
@@ -33,13 +33,13 @@ the arrows; SwiftLint custom rules catch the imports and idioms it cannot.
 App ──> DesignSystem   (SwiftUI only, no domain code)
  ├────> Session ──> WorkoutStore   (the open workout and its sets, observable; no UI)
  │         ├────> Health ──> WorkoutStore   (Apple Health, via HealthKit)
- │         └────> Reminders ──> WorkoutStore   (local notifications)
- ├────> Health, Reminders
+ │         ├────> Reminders ──> WorkoutStore   (local notifications)
+ │         └────> Calendars ──> WorkoutStore   (EventKit)
+ ├────> Health, Reminders, Calendars
  └────> WorkoutStore   (domain types, SwiftData, and workout naming; no UI)
 ```
 
-`Session`, `Health`, and `Reminders` ship inside the `WorkoutStore` product, so the app links
-them.
+`Session`, `Health`, `Reminders`, and `Calendars` ship in the `WorkoutStore` product.
 
 **These arrows are the rule.** New code goes in the lowest layer that can
 hold it, and a new layer gets a target when it has code. Nothing imports `App`.

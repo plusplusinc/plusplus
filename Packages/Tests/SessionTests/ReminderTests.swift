@@ -23,8 +23,20 @@ struct ReminderTests {
     }
 
     private static let upcoming = [
-        UpcomingWorkout(startsAt: nov(24, 18), workoutID: UUID(), isNext: true, name: "Pull"),
-        UpcomingWorkout(startsAt: nov(26, 0, 5), workoutID: UUID(), isNext: false, name: "Legs"),
+        UpcomingWorkout(
+            startsAt: nov(24, 18),
+            workoutID: UUID(),
+            isNext: true,
+            name: "Pull",
+            minutes: 45,
+        ),
+        UpcomingWorkout(
+            startsAt: nov(26, 0, 5),
+            workoutID: UUID(),
+            isNext: false,
+            name: "Legs",
+            minutes: 45,
+        ),
     ]
 
     private static func reminders(

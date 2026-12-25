@@ -1,7 +1,7 @@
 import Foundation
 
 /// A workout the week plan has coming, at its day's time
-/// (`WeekPlan.upcoming(finishes:now:calendar:days:name:)`).
+/// (`WeekPlan.upcoming(finishes:now:calendar:days:minutes:name:)`).
 public struct UpcomingWorkout: Equatable, Sendable {
     /// When it starts: the day's time, on that day.
     public let startsAt: Date
@@ -11,12 +11,15 @@ public struct UpcomingWorkout: Equatable, Sendable {
     public let isNext: Bool
     /// The name the workout shows in a list.
     public let name: String
+    /// How long it takes, as its row reads (`Workout.minutes`).
+    public let minutes: Int
 
-    public init(startsAt: Date, workoutID: Workout.ID, isNext: Bool, name: String) {
+    public init(startsAt: Date, workoutID: Workout.ID, isNext: Bool, name: String, minutes: Int) {
         self.startsAt = startsAt
         self.workoutID = workoutID
         self.isNext = isNext
         self.name = name
+        self.minutes = minutes
     }
 
     /// Its start's time, "6:00 PM", or "18:00" where the clock is set so.
