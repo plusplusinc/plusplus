@@ -72,17 +72,15 @@ struct WorkoutLauncher: View {
             // A ruler's value still held saves as the app starts to leave the front: it may not
             // come back. The notification arrives 10 to 20 ms before the scene phase changes
             // (measured on iOS 27.2); both come about 0.3 s after Home is pressed. iOS is asked
-            // to hold off suspending the app until every write sent has landed, and the reminders
-            // that follow them.
+            // to hold off suspending the app until every write sent has landed, and apart from
+            // them, so neither waits for the other, until the reminders have.
             .onReceive(
                 NotificationCenter.default
                     .publisher(for: UIApplication.willResignActiveNotification),
             ) { _ in
                 session.saveHeld()
-                BackgroundLanding.land {
-                    await session.landWritesForLeaving()
-                    await session.landReminders()
-                }
+                BackgroundLanding.land("Save edits") { await session.landWritesForLeaving() }
+                BackgroundLanding.land("Send reminders") { await session.landReminders() }
             }
             .onChange(of: scenePhase) { _, phase in
                 // Fed every phase, the background included, or it never knows the app left.
