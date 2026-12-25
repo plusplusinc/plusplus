@@ -117,6 +117,12 @@ nonisolated struct HeartRateSource: Equatable {
 }
 
 extension AppSession {
+    /// Whether a workout's heart rate can come at all: a Watch with the app, and Apple Health not
+    /// off. Apart from `heartRateSignals`, which every reading changes.
+    public var canReadHeartRate: Bool {
+        heartRateSource.hasWatch && health.access != .off && health.access != .unavailable
+    }
+
     /// What the workout in progress's heart rate status is worked out from; nil with none.
     public var heartRateSignals: HeartRateSignals? {
         live.map { live in

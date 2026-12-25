@@ -10,6 +10,9 @@ public enum HeartRateStanding: Equatable, Sendable {
     case reading(beats: Int, Place)
 
     public enum Place: Equatable, Sendable {
+        /// Outside, with no reading in range yet this set, or since too low, too high, or no
+        /// reading, and not said to be too low or too high.
+        case notReached
         case inRange
         case tooLow
         case tooHigh
@@ -54,38 +57,70 @@ extension LiveWorkout {
         guard let newest = heard.first, now.timeIntervalSince(newest.at) <= HeartRate.shownFor
         else { return .noReading }
 
-        let place = range.place(of: newest.beats)
-        // The readings on this side in a row. One after a gap long enough to have shown no reading
-        // starts its own wait.
-        var run = [newest]
-        for reading in heard.dropFirst() {
-            guard range.place(of: reading.beats) == place,
-                  run[run.count - 1].at.timeIntervalSince(reading.at) <= HeartRate.shownFor
-            else { break }
-            run.append(reading)
+        // The set's readings, from the last one before it, which still stands as it begins.
+        let set = heard.prefix { workoutSession.clock(at: $0.at) > began }.count + 1
+        var tracker = PlaceTracker(range: range, began: began)
+        for reading in heard.prefix(set).reversed() {
+            tracker.hear(reading, clock: max(began, workoutSession.clock(at: reading.at)))
         }
-        let quietUntil = began + (place == .tooLow ? HeartRateStanding.warmsUpFor : 0)
-        // Said once `margin` past for long enough, it stays said through the rest of the run,
-        // nearer the edge or not.
-        var isSaid = false
-        var farSince: Double?
-        func say(at clock: Double) {
-            guard let farSince, clock >= quietUntil else { return }
-            isSaid = isSaid || clock - farSince >= HeartRateStanding.outsideFor
-        }
-        for reading in run.reversed() {
-            let heardAt = max(began, workoutSession.clock(at: reading.at))
-            say(at: heardAt)
-            farSince = range.isFar(reading.beats) ? farSince ?? heardAt : nil
-        }
-        say(at: clock)
-        return .reading(beats: newest.beats, isSaid ? place : .inRange)
+        tracker.wait(until: clock)
+        return .reading(beats: newest.beats, tracker.place)
     }
 
     /// The clock as the current set begins: its "Start in" over, or, with none, the rest before it.
     private var currentSetBegan: Double {
         setCount?.startClock ?? rest()?.leaveClock
             ?? workoutSession.sets.last?.clockWhenLogged ?? 0
+    }
+}
+
+/// Follows a set's readings, in order, to where they put the person.
+private struct PlaceTracker {
+    let range: HeartRateRange
+    /// The workout's clock as the set began.
+    let began: Double
+    private(set) var place = HeartRateStanding.Place.notReached
+    /// The side of the range the last reading was on; nil in it.
+    private var side: HeartRateStanding.Place?
+    /// The clock at the first of the readings `margin` past that side in a row.
+    private var farSince: Double?
+    private var last: Date?
+
+    init(range: HeartRateRange, began: Double) {
+        self.range = range
+        self.began = began
+    }
+
+    mutating func hear(_ reading: HeartRate, clock: Double) {
+        if let last, reading.at.timeIntervalSince(last) > HeartRate.shownFor {
+            // After a gap long enough to have shown no reading, it starts over.
+            (place, side, farSince) = (.notReached, nil, nil)
+        } else {
+            wait(until: clock)
+        }
+        last = reading.at
+        guard let outside = range.side(of: reading.beats) else {
+            (place, side, farSince) = (.inRange, nil, nil)
+            return
+        }
+        if outside != side {
+            farSince = nil
+            // Straight past the range: no longer too low, and not in range either.
+            if place != .inRange {
+                place = .notReached
+            }
+        }
+        side = outside
+        farSince = range.isFar(reading.beats) ? farSince ?? clock : nil
+    }
+
+    /// Says too low or too high once `margin` past for long enough; it then stays said, nearer the
+    /// edge or not, until a reading in range.
+    mutating func wait(until clock: Double) {
+        guard let side, let farSince, clock - farSince >= HeartRateStanding.outsideFor,
+              side != .tooLow || clock - began >= HeartRateStanding.warmsUpFor
+        else { return }
+        place = side
     }
 }
 
@@ -96,13 +131,14 @@ extension HeartRateRange {
             || high.map { beats - $0 >= HeartRateStanding.margin } == true
     }
 
-    fileprivate func place(of beats: Int) -> HeartRateStanding.Place {
+    /// The side of it `beats` is on; nil in it.
+    fileprivate func side(of beats: Int) -> HeartRateStanding.Place? {
         if let low, beats < low {
             .tooLow
         } else if let high, beats > high {
             .tooHigh
         } else {
-            .inRange
+            nil
         }
     }
 }

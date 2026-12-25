@@ -31,7 +31,7 @@ public final class WatchWorkout {
     @ObservationIgnored var sentHeartRate: (session: UUID, reading: HeartRate)?
     /// Every reading since the last Start, sent to the phone once it has finished the workout
     /// (`sendHeartRates(of:)`). In memory alone: a relaunch keeps those from then on.
-    @ObservationIgnored var heartRates: [HeartRate] = []
+    @ObservationIgnored public internal(set) var heartRates: [HeartRate] = []
 
     let mirror: WorkoutMirror
     /// The second way to the phone, for what the wrist holds once no workout session links the

@@ -1,3 +1,5 @@
+import Foundation
+
 /// The heart rate a ride is held to: none, one of the person's zones in Apple Health, or a range
 /// of their own.
 public enum HeartRateTarget: Equatable, Sendable {
@@ -29,6 +31,45 @@ public struct HeartRateRange: Equatable, Sendable {
     public init(low: Int?, high: Int?) {
         self.low = low
         self.high = high
+    }
+
+    /// "121–138"; "≤ 119" or "≥ 161" with one end.
+    public func text(locale: Locale = .current) -> String {
+        switch (low?.localized(locale), high?.localized(locale)) {
+        case let (low?, high?): "\(low)–\(high)"
+        case let (nil, high?): "≤ \(high)"
+        case let (low?, nil): "≥ \(low)"
+        case (nil, nil): ""
+        }
+    }
+
+    /// "121 to 138", for VoiceOver.
+    public func spoken(locale: Locale = .current) -> String {
+        switch (low?.localized(locale), high?.localized(locale)) {
+        case let (low?, high?): String(localized: "\(low) to \(high)")
+        case let (nil, high?): String(localized: "\(high) or less")
+        case let (low?, nil): String(localized: "\(low) or more")
+        case (nil, nil): ""
+        }
+    }
+
+    /// The lows and highs a range set by hand can have, a low always under some high.
+    public static let lows = Array(PlanLimits.heartRate.dropLast())
+    public static let highs = Array(PlanLimits.heartRate.dropFirst())
+
+    /// Both ends for a pair of wheels: an open one at the wheel's own end.
+    public var wheels: (low: Int, high: Int) {
+        (low ?? PlanLimits.heartRate.lowerBound, high ?? PlanLimits.heartRate.upperBound)
+    }
+
+    /// With `low` turned, its high pushed up to stay above it.
+    public func turning(low: Int) -> Self {
+        Self(low: low, high: max(wheels.high, low + 1))
+    }
+
+    /// With `high` turned, its low pushed down to stay below it.
+    public func turning(high: Int) -> Self {
+        Self(low: min(wheels.low, high - 1), high: high)
     }
 }
 

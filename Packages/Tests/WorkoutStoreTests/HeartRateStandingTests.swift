@@ -58,7 +58,7 @@ struct HeartRateStandingTests {
     @Test("1 to 3 beats outside neither start a wait nor end what is said")
     func nearTheEdge() throws {
         let live = try Self.ride()
-        let near = stride(from: 200.0, through: 300, by: 5).map { ($0, 143.0) }
+        let near = [(195.0, 140.0)] + stride(from: 200.0, through: 300, by: 5).map { ($0, 143.0) }
         #expect(Self.standing(live, near, at: 300) == .reading(beats: 143, .inRange))
         // One further out, then back near the edge, isn't 10 s of it.
         let spike = near + [(305, 144), (310, 143), (315, 143)]
@@ -70,14 +70,14 @@ struct HeartRateStandingTests {
 
         // Near the low edge as the first 90 s end, though far below it before.
         let climbed = stride(from: 0.0, through: 80, by: 5).map { ($0, 100.0) } + [(85, 117)]
-        #expect(Self.standing(live, climbed, at: 95) == .reading(beats: 117, .inRange))
+        #expect(Self.standing(live, climbed, at: 95) == .reading(beats: 117, .notReached))
     }
 
     @Test("Too low stays quiet for each set's first 90 s; too high doesn't")
     func warmingUp() throws {
         let live = try Self.ride()
         let low = stride(from: 0.0, through: 90, by: 5).map { ($0, 100.0) }
-        #expect(Self.standing(live, low, at: 89.9) == .reading(beats: 100, .inRange))
+        #expect(Self.standing(live, low, at: 89.9) == .reading(beats: 100, .notReached))
         #expect(Self.standing(live, low, at: 90) == .reading(beats: 100, .tooLow))
         #expect(Self.standing(live, [(0, 150)], at: 10) == .reading(beats: 150, .tooHigh))
 
@@ -88,7 +88,8 @@ struct HeartRateStandingTests {
         let began = try #require(logged.setCount?.startClock)
         let steady = stride(from: 1700.0, through: began + 90, by: 5).map { ($0, 100.0) }
         #expect(Self.standing(logged, steady, at: began - 1) == nil)
-        #expect(Self.standing(logged, steady, at: began + 89) == .reading(beats: 100, .inRange))
+        #expect(Self.standing(logged, steady, at: began + 89)
+            == .reading(beats: 100, .notReached))
         #expect(Self.standing(logged, steady, at: began + 90) == .reading(beats: 100, .tooLow))
     }
 
@@ -98,12 +99,12 @@ struct HeartRateStandingTests {
         live.workoutSession = live.workoutSession.pausing(at: Self.at(60))
             .resuming(at: Self.at(360))
         let low = stride(from: 0.0, through: 400, by: 5).map { ($0, 100.0) }
-        #expect(Self.standing(live, low, at: 389) == .reading(beats: 100, .inRange))
+        #expect(Self.standing(live, low, at: 389) == .reading(beats: 100, .notReached))
         #expect(Self.standing(live, low, at: 390) == .reading(beats: 100, .tooLow))
 
         // Too high from 5 s before the pause, so for 5 s more after it.
         let high = [(55.0, 150.0)] + stride(from: 60.0, through: 370, by: 5).map { ($0, 150.0) }
-        #expect(Self.standing(live, high, at: 364) == .reading(beats: 150, .inRange))
+        #expect(Self.standing(live, high, at: 364) == .reading(beats: 150, .notReached))
         #expect(Self.standing(live, high, at: 365) == .reading(beats: 150, .tooHigh))
     }
 
@@ -113,7 +114,7 @@ struct HeartRateStandingTests {
         let low = stride(from: 100.0, through: 200, by: 5).map { ($0, 110.0) }
         #expect(Self.standing(live, low, at: 200) == .reading(beats: 110, .tooLow))
         let crossed = low + [(205, 150)]
-        #expect(Self.standing(live, crossed, at: 205) == .reading(beats: 150, .inRange))
+        #expect(Self.standing(live, crossed, at: 205) == .reading(beats: 150, .notReached))
         #expect(Self.standing(live, crossed, at: 215) == .reading(beats: 150, .tooHigh))
     }
 
@@ -124,8 +125,28 @@ struct HeartRateStandingTests {
         #expect(Self.standing(live, [(100, 150)], at: 130) == .reading(beats: 150, .tooHigh))
         #expect(Self.standing(live, [(100, 150)], at: 131) == .noReading)
         let back = [(100.0, 150.0), (140, 150)]
-        #expect(Self.standing(live, back, at: 149) == .reading(beats: 150, .inRange))
+        #expect(Self.standing(live, back, at: 149) == .reading(beats: 150, .notReached))
         #expect(Self.standing(live, back, at: 150) == .reading(beats: 150, .tooHigh))
+    }
+
+    @Test("Outside before any reading in range is not reached; in range once, it stays until said")
+    func notReached() throws {
+        let live = try Self.ride()
+        let near = [(100.0, 118.0), (105, 119)]
+        #expect(Self.standing(live, near, at: 105) == .reading(beats: 119, .notReached))
+        let reached = near + [(110, 120)]
+        #expect(Self.standing(live, reached, at: 110) == .reading(beats: 120, .inRange))
+        // To one side, then straight over to the other, neither said.
+        let across = reached + [(115, 119), (120, 141)]
+        #expect(Self.standing(live, across, at: 120) == .reading(beats: 141, .inRange))
+
+        // In range in the set before, but not when this one begins.
+        var logged = try TimedSetTests.logged(Self.ride(sets: 2), at: 1800)
+        let rest = try #require(logged.rest())
+        logged.workoutSession = logged.beginningCount(at: Self.at(rest.leaveClock))
+        let began = try #require(logged.setCount?.startClock)
+        let fell = [(began - 6, 130.0), (began - 1, 115)]
+        #expect(Self.standing(logged, fell, at: began + 1) == .reading(beats: 115, .notReached))
     }
 
     @Test("No target: off, a zone they don't have, or a timed set of 90 s or less")
