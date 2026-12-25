@@ -4,8 +4,8 @@ import SwiftUI
 /// A ride's heart rate target in its sheet, looking and opening as the `ValueRow`s beside it do:
 /// "121–138" with "Zone 2" under the label, or "Off". Open, it holds a choice of Off and the
 /// zones, and under it two wheels for the low and the high (`RangeWheels`), turning to a zone
-/// picked. A wheel turned by hand reports its value, and the choice then has none picked. Where
-/// the choices lack some, `choicesNote` under them says what those need.
+/// picked. A wheel turned by hand reports its value, and the choice then has none picked.
+/// `choicesNote`, under the choices, says where the zones come from, or what they need.
 public struct HeartRateTargetRow: View {
     let note: String?
     let value: String
@@ -94,7 +94,7 @@ public struct HeartRateTargetRow: View {
             : AnyLayout(HStackLayout(spacing: Spacing.sm))
         return layout {
             VStack(alignment: .leading, spacing: Spacing.xxs) {
-                Text("Heart rate")
+                Text("Target heart rate")
                     .font(.ppRowTitle)
                     .foregroundStyle(.pp(.textPrimary))
                 if let note {
@@ -114,7 +114,7 @@ public struct HeartRateTargetRow: View {
         .contentShape(.rect)
         .onTapGesture(perform: onToggle)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(note.map { "Heart rate, \($0)" } ?? "Heart rate")
+        .accessibilityLabel(note.map { "Target heart rate, \($0)" } ?? "Target heart rate")
         .accessibilityValue(spokenValue)
         .accessibilityHint(isOpen ? "Closes its choices." : "Opens its choices.")
         .accessibilityAddTraits(.isButton)
@@ -128,7 +128,7 @@ public struct HeartRateTargetRow: View {
     private var controls: some View {
         VStack(spacing: Spacing.sm) {
             SegmentedChoice(
-                label: "Heart rate",
+                label: "Target heart rate",
                 values: choices.map(\.id),
                 selection: picked,
                 // Words, not zones' numbers, are too wide side by side.
