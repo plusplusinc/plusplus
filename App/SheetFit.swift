@@ -17,12 +17,29 @@ struct SheetFit: Equatable {
     }
 }
 
+/// The room a sheet leaves around its content and its title.
+private nonisolated struct SheetRoom: Equatable {
+    /// The Home indicator's room is under the content: all it needs there, as more on top of that
+    /// read as a gap under its last card, three times the one beside it.
+    var isAboveIndicator = true
+    /// The widest a title goes and is still centered in the sheet, with a button on one side
+    /// alone: wider, the bar centers it in what the button leaves. Nil until measured.
+    var title: CGFloat?
+
+    init() { }
+
+    init(_ sheet: GeometryProxy) {
+        isAboveIndicator = sheet.safeAreaInsets.bottom > 0
+        title = max(0, sheet.size.width - 2 * (Spacing.md + Touch.minimum + Spacing.md))
+    }
+}
+
 /// A sheet as tall as what it holds, with an inline title, a long one on two lines, the system's
 /// Close, and the drag indicator. While it shows a step of its own, `onDone` puts the app's
 /// checkmark in Close's place, which goes back from it. It grows and shrinks with its content, in
-/// the motion of the row that opens or
-/// closes in it (`motion`), and scrolls only where the screen is too short for it: to its end as
-/// `needsEnd` turns true, when something to act on has come in there.
+/// the motion of the row that opens or closes in it (`motion`), and scrolls only where the screen
+/// is too short for it: to its end as `needsEnd` turns true, when something to act on has come in
+/// there.
 struct FittingSheet<Content: View>: View {
     let title: String
     var needsEnd = false
@@ -33,6 +50,7 @@ struct FittingSheet<Content: View>: View {
 
     @State private var fitted = SheetFit()
     @State private var position = ScrollPosition()
+    @State private var room = SheetRoom()
     /// `needsEnd` has turned true, and the sheet hasn't come to its new height: scrolled to before
     /// then, the end is where it was.
     @State private var owesEnd = false
@@ -42,7 +60,9 @@ struct FittingSheet<Content: View>: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                content.padding(Spacing.md)
+                content
+                    .padding([.horizontal, .top], Spacing.md)
+                    .padding(.bottom, room.isAboveIndicator ? 0 : Spacing.md)
             }
             .scrollPosition($position)
             .onChange(of: needsEnd) { owesEnd = needsEnd }
@@ -56,7 +76,7 @@ struct FittingSheet<Content: View>: View {
             .toolbar {
                 // As the exercise's own sheet has its name (`ExerciseSheet`).
                 ToolbarItem(placement: .principal) {
-                    BalancedText(title, lineLimit: 2)
+                    BalancedText(title, lineLimit: 2, maxWidth: room.title)
                         .font(.ppBarTitle)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityShowsLargeContentViewer()
@@ -74,6 +94,7 @@ struct FittingSheet<Content: View>: View {
             // What it goes to starts at its top.
             .onChange(of: onDone == nil) { position.scrollTo(edge: .top) }
         }
+        .onGeometryChange(for: SheetRoom.self, of: SheetRoom.init) { room = $0 }
         .modifier(FittedSheet(shown: fitted.height ?? 0, fit: fitted))
         .presentationDragIndicator(.visible)
         .sheetGround()

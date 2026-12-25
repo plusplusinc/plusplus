@@ -34,7 +34,8 @@ struct NextTime: View {
                             rows(item)
                         }
                         if let difference = differences.first(where: { $0.id == row }) {
-                            offer(difference)
+                            // Set apart from the rows, as it changes them all.
+                            offer(difference).padding(.top, Spacing.sm)
                         }
                     }
                 }

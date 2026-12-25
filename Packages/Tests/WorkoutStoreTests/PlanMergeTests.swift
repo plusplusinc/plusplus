@@ -36,4 +36,21 @@ struct PlanMergeTests {
         meanwhile.target = .reps(8)
         #expect(meanwhile.merging(Self.base, since: Self.base) == meanwhile)
     }
+
+    @Test("Of a finished exercise's sets, the edited one lands, and one changed meanwhile stays")
+    func setsMerge() throws {
+        let row = try WorkoutExercise.builtIn("Barbell bench press")
+        let base = (0 ..< 3).map {
+            EditableSet(id: PlannedSet(row: row.id, round: $0, side: nil), row: row)
+        }
+        var edited = base
+        edited[0].row.plan.target = .reps(6)
+        var meanwhile = base
+        meanwhile[0].row.plan.weight = Weight(95, .pounds)
+        meanwhile[1].row.plan.target = .reps(4)
+        meanwhile.removeLast()
+        var expected = meanwhile
+        expected[0].row.plan.target = .reps(6)
+        #expect(meanwhile.merging(edited, since: base) == expected)
+    }
 }

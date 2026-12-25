@@ -110,9 +110,9 @@ public struct HeartRateChart: View {
     }
 }
 
-/// Whose time a finger on the chart is in, and the heart rate there, on one line: a long name is
-/// cut
-/// before the set and the heart rate are, or at the accessibility sizes wraps, both under it.
+/// Whose time a finger on the chart is in, and the heart rate there, on one line, at the size of
+/// the exercises' names below: a long name is cut before the set and the heart rate are, or at the
+/// accessibility sizes wraps, both under it.
 private struct ReadingLine: View {
     let time: HeartRateTrace.Time
     let beats: String
