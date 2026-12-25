@@ -33,6 +33,7 @@ struct FinishedScreen: View {
                     finished: finished,
                     hasArrived: hasArrived,
                 )
+                .savingNotice(isShown: session.isUnsaved(workoutSession.id))
                 .primaryKeyBar(isPresented: true) {
                     Button("Done", action: done)
                 }

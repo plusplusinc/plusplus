@@ -141,6 +141,9 @@ public final class AppSession {
     @ObservationIgnored let store: Store?
     /// Every write to it, and those it refused, made again until they land.
     @ObservationIgnored let writes: StoreWrites
+    /// What the store lacks because it refused the last write of it (`StoreWrites.waiting`),
+    /// observed where that isn't.
+    var unsaved: Set<StoreWrite.Key> = []
     /// Names a workout session after its workout, at Start and again at Finish.
     @ObservationIgnored private let namer: WorkoutNamer
     /// Where every change to the workout goes, to be saved one at a time in the order they
@@ -184,6 +187,7 @@ public final class AppSession {
         (saves, saving) = Self.startSaving(through: writes)
         workoutSessionWrites = Self.startWritingWorkoutSessions(through: writes)
         writes.onLateWorkoutSession = { [weak self] in self?.catchUpHealth() }
+        writes.onWaitingChange = { [weak self] in self?.unsaved = $0 }
     }
 
     /// Every saved workout, the open one as it is now, in alphabetical order of the names they

@@ -77,6 +77,24 @@ public struct FloatingButtonRoom: View {
     }
 }
 
+/// Clear room as wide as a floating button, and no height, for what floats beside it.
+struct FloatingButtonWidth: View {
+    var body: some View {
+        RoomFill()
+            .dynamicTypeSize(...FloatingButton.largestTextSize)
+            .accessibilityHidden(true)
+    }
+
+    private struct RoomFill: View {
+        @ScaledMetric(relativeTo: FloatingButton.textStyle) private var width = FloatingButton
+            .diameter
+
+        var body: some View {
+            Color.clear.frame(width: width, height: 0)
+        }
+    }
+}
+
 /// `floating` in the floating style at its low place, `sides` in from the screen's sides and its
 /// bottom `bottom` up from the safe area's, where a key's ledge's bottom is, drawn `lift` above
 /// it, under no animation of its own: the lift is worked out from the key as drawn that frame

@@ -11,5 +11,11 @@ extension LaunchOptions {
     static var failedLaunches: Int {
         UserDefaults.standard.integer(forKey: "failLaunches")
     }
+
+    /// `-refuseSaves YES`: once launched, the store refuses every save, as with the phone's storage
+    /// full, so the line that says so can be looked at (`savingNotice(isShown:)`).
+    static var refusesSaves: Bool {
+        UserDefaults.standard.bool(forKey: "refuseSaves")
+    }
 }
 #endif

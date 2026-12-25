@@ -81,6 +81,15 @@ struct UnreadScreen: View {
     }
 }
 
+extension View {
+    /// While the store refuses what the screen shows, a quiet line over it that says so
+    /// (`quietNotice(_:isShown:)`): the workout goes on, and is saved as soon as it can be, but the
+    /// app closed first loses it. Full storage is the likely reason, never known to be the one.
+    func savingNotice(isShown: Bool) -> some View {
+        quietNotice(String(localized: "Not saving. Your iPhone may be full."), isShown: isShown)
+    }
+}
+
 #Preview("Update") {
     UpdateScreen()
 }

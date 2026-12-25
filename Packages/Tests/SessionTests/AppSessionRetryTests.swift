@@ -54,6 +54,37 @@ struct AppSessionRetryTests {
         #expect(try await fixture.launch().workoutSession == session.workoutSession)
     }
 
+    @Test("The workout reads as unsaved from a refused write until one lands, its Finish included")
+    func readsUnsaved() async throws {
+        let session = try await fixture.launched()
+        session.start(on: fixture.upper.id)
+        await session.writesTried()
+        let id = try #require(session.workoutSession?.id)
+        #expect(!session.isOpenWorkoutUnsaved)
+        await fixture.refuse()
+        session.logNext()
+        await session.writesTried()
+        #expect(session.isOpenWorkoutUnsaved)
+        session.finish()
+        await session.landWritesForLeaving()
+        #expect(session.isUnsaved(id))
+        await fixture.allow()
+        await session.landWritesForLeaving()
+        #expect(!session.isUnsaved(id))
+        #expect(!session.isOpenWorkoutUnsaved)
+    }
+
+    @Test("Another workout's refused edit leaves the open one reading as saved")
+    func otherUnsaved() async throws {
+        let session = try await fixture.launched()
+        await fixture.refuse()
+        session.save(fixture.upper.named("Upper two"))
+        await session.writesTried()
+        #expect(session.isOpenWorkoutUnsaved)
+        await session.open(fixture.lower.id, weightUnit: .pounds)
+        #expect(!session.isOpenWorkoutUnsaved)
+    }
+
     @Test("A refused Finish lands once: one workout in Log, one in Apple Health, none in progress")
     func finish() async throws {
         let session = try await fixture.launched()

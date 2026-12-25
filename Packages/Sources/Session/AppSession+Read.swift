@@ -30,3 +30,16 @@ extension AppSession {
         writes.waiting.isEmpty ? read : writes.over(read).map { $0.read(as: exercises) }
     }
 }
+
+/// What the store has refused and the app would lose if it closed now, for the screens to say so.
+extension AppSession {
+    /// Whether the store lacks the open workout's last edit, or anything done in it so far.
+    public var isOpenWorkoutUnsaved: Bool {
+        unsaved.contains(.workout(current.id)) || workoutSession.map { isUnsaved($0.id) } == true
+    }
+
+    /// Whether the store lacks workout session `id` as it is now, in progress or finished.
+    public func isUnsaved(_ id: WorkoutSession.ID) -> Bool {
+        unsaved.contains(.workoutSession(id))
+    }
+}

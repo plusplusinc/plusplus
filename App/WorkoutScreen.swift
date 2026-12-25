@@ -327,6 +327,7 @@ struct WorkoutScreen: View {
             tappedList(at: tap.location)
         })
         .overlay(alignment: .top) { heartRateCard }
+        .savingNotice(isShown: session.isOpenWorkoutUnsaved)
         .primaryKeyBar(
             isPresented: showsKey,
             face: liveKey.role,

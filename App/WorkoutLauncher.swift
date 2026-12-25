@@ -226,13 +226,19 @@ struct WorkoutLauncher: View {
                 try await LaunchOptions.resetStore(opened, weightUnit: weightUnit, namer: namer)
             }
             #endif
-            return try await AppSession(
+            let session = try await AppSession(
                 opening: opened,
                 weightUnit: weightUnit,
                 now: now(),
                 namer: namer,
                 health: HealthSaving(client: healthClient),
             )
+            #if DEBUG
+            if LaunchOptions.refusesSaves {
+                await opened.refuseSaves { _ in true }
+            }
+            #endif
+            return session
         } catch is Store.SavedByNewerVersion {
             Logger.app.error("A newer version saved the store: asking for the update")
             isSavedByNewerVersion = true

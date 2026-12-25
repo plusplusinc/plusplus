@@ -3,7 +3,9 @@ import OSLog
 import WorkoutStore
 
 /// The one way the session writes to the store. A write the store refuses, as with the phone's
-/// storage full, shows nothing: it waits here, and is made again until it lands.
+/// storage full, waits here, and is made again until it lands. The open workout's screen and the
+/// one after a finish say so meanwhile (`AppSession.isOpenWorkoutUnsaved`, `isUnsaved(_:)`);
+/// nothing else shows it.
 ///
 /// It is made again as part of the next write of the same thing, which holds the whole of it
 /// (`StoreWrite.replacing(_:)`); on a beat that starts at `firstWait` and doubles up to
@@ -16,7 +18,17 @@ import WorkoutStore
 /// workout or a delete (`UnsavedEnds`).
 final class StoreWrites {
     /// The writes the store refused, one of each key, the one sent first first.
-    private(set) var waiting: [StoreWrite] = []
+    private(set) var waiting: [StoreWrite] = [] {
+        didSet {
+            let keys = Set(waiting.map(\.key))
+            if keys != Set(oldValue.map(\.key)) {
+                onWaitingChange(keys)
+            }
+        }
+    }
+
+    /// Called with what the writes waiting are of as that changes.
+    var onWaitingChange: (Set<StoreWrite.Key>) -> Void = { _ in }
     /// Called as a workout session's write lands after one of it had to wait: Apple Health may
     /// be owed it.
     var onLateWorkoutSession: () -> Void = { }
@@ -146,12 +158,15 @@ final class StoreWrites {
             write = .workout(save)
         }
         let landed = await attempt(write)
+        // Changed once, so a write refused again never reads as landed in between.
+        var stillWaiting = waiting
         if landed || waits {
-            waiting.removeAll { $0.key == write.key }
+            stillWaiting.removeAll { $0.key == write.key }
         }
         if landed ? needsExercise(write) : waits {
-            waiting.append(write)
+            stillWaiting.append(write)
         }
+        waiting = stillWaiting
         if landed, older != nil {
             lateLandings += 1
             if case .workoutSession = write.key {
